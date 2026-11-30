@@ -299,8 +299,17 @@ private fun loadBitmap(
 }
 
 private fun getOrCreateRemoteImageCacheFile(context: android.content.Context, url: String): File? {
-    val cacheDir = File(context.cacheDir, "remote-image-cache").apply { mkdirs() }
+    val cacheDir = com.sbro.emucorex.data.CoverStorage.remoteImageRoot(context).apply { mkdirs() }
     pruneRemoteImageCacheOnce(cacheDir)
+    // Serve any cached variant (e.g. the .png fallback of a .jpg URL) before touching the
+    // network; otherwise every cold load re-requests a URL that is known to 404, and offline
+    // loads wait on a failed connection first.
+    remoteImageCandidates(url).firstNotNullOfOrNull { candidateUrl ->
+        val extension = candidateUrl.substringAfterLast('.', "").substringBefore('?').lowercase()
+            .takeIf { it in setOf("jpg", "jpeg", "png", "webp") }
+            ?: "img"
+        File(cacheDir, "${candidateUrl.sha1()}.$extension").takeIf(::isDecodableCachedImage)
+    }?.let { return it }
     val missFile = File(cacheDir, "${url.sha1()}.miss")
     if (missFile.exists()) {
         if (System.currentTimeMillis() - missFile.lastModified() < REMOTE_MISS_TTL_MS) return null

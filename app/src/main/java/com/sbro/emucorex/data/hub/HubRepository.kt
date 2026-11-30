@@ -27,7 +27,13 @@ class HubRepository private constructor(context: Context) {
         ignoreUnknownKeys = true
         explicitNulls = false
     }
-    private val assetCacheDirectory = File(appContext.cacheDir, "emucore-hub-assets").apply { mkdirs() }
+    // Verified Hub artwork must survive cacheDir trims, or it vanishes offline and re-downloads.
+    private val assetCacheDirectory = File(appContext.filesDir, "emucore-hub-assets").apply {
+        val legacy = File(appContext.cacheDir, "emucore-hub-assets")
+        if (legacy.isDirectory && !exists()) legacy.renameTo(this)
+        mkdirs()
+        if (legacy.isDirectory) legacy.deleteRecursively()
+    }
     private val themeCatalogFile = File(appContext.filesDir, "hub-themes.json")
     private val _themes = MutableStateFlow(readThemeSnapshot())
 
