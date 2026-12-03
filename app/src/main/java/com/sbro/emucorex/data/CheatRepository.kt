@@ -571,6 +571,20 @@ class CheatRepository(private val context: Context) {
         var currentTitle: String? = null
         var currentLines = mutableListOf<String>()
         var index = 1
+        // Once a [section] opens, the file uses PCSX2 groups: `//` and comment=
+        // lines are notes, and every section stays its own cheat.
+        var inSection = false
+        val sectionTitles = mutableSetOf<String>()
+
+        fun uniqueSectionTitle(name: String): String {
+            var title = name
+            var count = 1
+            while (!sectionTitles.add(title.lowercase())) {
+                count++
+                title = "$name ($count)"
+            }
+            return title
+        }
 
         fun flush() {
             val usefulLines = currentLines.filter { line ->
@@ -582,7 +596,8 @@ class CheatRepository(private val context: Context) {
                 currentLines = mutableListOf()
                 return
             }
-            val title = currentTitle?.takeIf { it.isNotBlank() } ?: "Cheat $index"
+            val baseTitle = currentTitle?.takeIf { it.isNotBlank() } ?: "Cheat $index"
+            val title = if (inSection) uniqueSectionTitle(baseTitle) else baseTitle
             val slug = title.lowercase().replace(Regex("[^a-z0-9]+"), "_").trim('_')
             blocks += CheatBlock(
                 id = "${slug.ifBlank { "cheat" }}_$index",
@@ -597,10 +612,13 @@ class CheatRepository(private val context: Context) {
 
         lines.forEach { line ->
             val trimmed = line.trim()
+            val section = trimmed.takeIf { it.startsWith("[") && it.endsWith("]") }
+                ?.removeSurrounding("[", "]")?.trim()
             val label = when {
+                section != null -> section
+                inSection -> null
                 trimmed.startsWith("//") -> trimmed.removePrefix("//").trim()
                 trimmed.startsWith("comment=", ignoreCase = true) -> trimmed.substringAfter('=').trim()
-                trimmed.startsWith("[") && trimmed.endsWith("]") -> trimmed.removeSurrounding("[", "]").trim()
                 else -> null
             }
             if (!label.isNullOrBlank()) {
@@ -608,6 +626,7 @@ class CheatRepository(private val context: Context) {
                     flush()
                 }
                 currentTitle = label
+                if (section != null) inSection = true
             } else if (
                 trimmed.startsWith("patch=", ignoreCase = true) ||
                 trimmed.startsWith("dpatch=", ignoreCase = true)
