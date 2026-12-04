@@ -24,6 +24,7 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlin.time.Duration.Companion.milliseconds
 import java.util.Locale
@@ -31,6 +32,30 @@ import kotlin.math.abs
 import kotlin.math.pow
 import kotlin.math.roundToInt
 import kotlin.math.sign
+
+internal class TurboJobRegistry {
+    private val lock = Any()
+    private val jobs = mutableMapOf<Pair<Int, Int>, Job>()
+
+    fun replace(key: Pair<Int, Int>, job: Job) {
+        val previous = synchronized(lock) { jobs.put(key, job) }
+        previous?.cancel()
+    }
+
+    fun remove(key: Pair<Int, Int>) {
+        val previous = synchronized(lock) { jobs.remove(key) }
+        previous?.cancel()
+    }
+
+    fun cancelAll() {
+        val active = synchronized(lock) {
+            jobs.values.toList().also { jobs.clear() }
+        }
+        active.forEach { it.cancel() }
+    }
+
+    fun size(): Int = synchronized(lock) { jobs.size }
+}
 
 object GamepadManager {
     data class MappableButtonAction(
@@ -819,6 +844,7 @@ private const val MAX_PAD_SLOTS = 2
                 axisBaselines.clear()
             }
             removeFastForwardHolders { it.startsWith("ff:") }
+            turboJobs.cancelAll()
             cancelStartTransportHolds()
             resetAnalogState()
             stopAllGamepadVibrations()
@@ -974,7 +1000,7 @@ private const val MAX_PAD_SLOTS = 2
         val heldButton = synchronized(connectionLock) { heldButtonsByDeviceAndKey[physicalKey] }
         if (event.action == KeyEvent.ACTION_UP && heldButton != null) {
             synchronized(connectionLock) { heldButtonsByDeviceAndKey.remove(physicalKey) }
-            turboJobs.remove(physicalKey)?.cancel()
+            turboJobs.remove(physicalKey)
             if (heldButton.padKey == PadKey.Start) {
                 return handleStartTransportEvent(heldButton.padIndex, event)
             }
@@ -1049,7 +1075,7 @@ private const val MAX_PAD_SLOTS = 2
         return true
     }
 
-    private val turboJobs = mutableMapOf<Pair<Int, Int>, Job>()
+    private val turboJobs = TurboJobRegistry()
     private val heldAxisButtons = mutableSetOf<Pair<Int, Int>>()
     private val axisBaselines = mutableMapOf<Pair<Int, Int>, Float>()
     private val fastForwardHolders = FastForwardHolders()
@@ -1072,15 +1098,19 @@ private const val MAX_PAD_SLOTS = 2
     }
 
     private fun startTurbo(key: Pair<Int, Int>, padIndex: Int, padKey: Int) {
-        turboJobs.remove(key)?.cancel()
-        turboJobs[key] = scope.launch {
-            while (synchronized(connectionLock) { heldButtonsByDeviceAndKey.containsKey(key) }) {
-                setGamepadButton(padIndex, padKey, 0, true)
-                delay(TURBO_HALF_PERIOD_MS.milliseconds)
-                setGamepadButton(padIndex, padKey, 0, false)
-                delay(TURBO_HALF_PERIOD_MS.milliseconds)
+        turboJobs.remove(key)
+        turboJobs.replace(
+            key,
+            scope.launch {
+                while (isActive && emulationInputEnabled && synchronized(connectionLock) { heldButtonsByDeviceAndKey.containsKey(key) }) {
+                    setGamepadButton(padIndex, padKey, 0, true)
+                    delay(TURBO_HALF_PERIOD_MS.milliseconds)
+                    if (!isActive || !emulationInputEnabled) break
+                    setGamepadButton(padIndex, padKey, 0, false)
+                    delay(TURBO_HALF_PERIOD_MS.milliseconds)
+                }
             }
-        }
+        )
     }
 
     /** Feeds generic-axis "buttons" (see [axisButtonCode]) through the normal key path. */

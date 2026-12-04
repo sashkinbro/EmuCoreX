@@ -2,7 +2,9 @@ package com.sbro.emucorex.core
 
 import android.view.KeyEvent
 import com.sbro.emucorex.data.GamepadBindingRules
+import kotlinx.coroutines.Job
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -531,6 +533,42 @@ class GamepadManagerTest {
         assertTrue(!GamepadManager.axisButtonPressed(0f, 0.5f))
         assertTrue(!GamepadManager.axisButtonPressed(1f, 1f))
         assertTrue(!GamepadManager.axisButtonPressed(0.8f, 1f))
+    }
+
+    @Test
+    fun turboJobRegistryCancelsAndClearsAllActiveJobs() {
+        val registry = TurboJobRegistry()
+        val first = Job()
+        val second = Job()
+
+        registry.replace(1 to 96, first)
+        registry.replace(1 to 97, second)
+        assertEquals(2, registry.size())
+
+        registry.cancelAll()
+
+        assertTrue(first.isCancelled)
+        assertTrue(second.isCancelled)
+        assertEquals(0, registry.size())
+    }
+
+    @Test
+    fun turboJobRegistryReplaceAndRemoveCancelPreviousJob() {
+        val registry = TurboJobRegistry()
+        val initial = Job()
+        val replacement = Job()
+
+        registry.replace(2 to 99, initial)
+        registry.replace(2 to 99, replacement)
+
+        assertTrue(initial.isCancelled)
+        assertFalse(replacement.isCancelled)
+        assertEquals(1, registry.size())
+
+        registry.remove(2 to 99)
+
+        assertTrue(replacement.isCancelled)
+        assertEquals(0, registry.size())
     }
 
     private companion object {
