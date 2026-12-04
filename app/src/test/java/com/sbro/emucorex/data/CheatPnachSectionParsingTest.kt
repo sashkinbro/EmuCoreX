@@ -93,6 +93,49 @@ class CheatPnachSectionParsingTest {
         )
     }
 
+    @Test
+    fun legacyHeaderAndSectionWithSameNameStaySeparate() {
+        val blocks = importAndRead(
+            """
+            // Infinite Health
+            patch=1,EE,00100000,word,00000064
+            [Infinite Health]
+            comment=Health for the second slot
+            patch=1,EE,00200000,word,00000064
+            """.trimIndent()
+        )
+
+        assertEquals(
+            listOf(
+                "Infinite Health" to listOf("patch=1,EE,00100000,word,00000064"),
+                "Infinite Health (2)" to listOf("patch=1,EE,00200000,word,00000064")
+            ),
+            blocks
+        )
+    }
+
+    @Test
+    fun savedLegacyIdDoesNotEnableOtherCodesAfterUpgrade() {
+        val contents = """
+            [First slot]
+            patch=1,EE,00100000,word,00000064
+            // Second slot
+            patch=1,EE,00100004,word,00000064
+            [Second slot]
+            patch=1,EE,00200000,word,00000064
+        """.trimIndent()
+        val repository = CheatRepository(context)
+        try {
+            repository.importCheatFile(gameKey, contents)
+            repository.setEnabledBlocks(gameKey, setOf("second_slot_2"))
+            val config = requireNotNull(repository.getGameConfig(gameKey, "SLUS-20130", null))
+            assertEquals(listOf("First slot", "Second slot"), config.blocks.map { it.title })
+            assertEquals(listOf(false, false), config.blocks.map { it.enabled })
+        } finally {
+            repository.deleteImportedCheats(gameKey, "SLUS-20130", null)
+        }
+    }
+
     private fun importAndRead(contents: String): List<Pair<String, List<String>>> {
         val repository = CheatRepository(context)
         try {

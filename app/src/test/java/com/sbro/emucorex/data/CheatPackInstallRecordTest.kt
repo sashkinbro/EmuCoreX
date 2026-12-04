@@ -227,6 +227,58 @@ class CheatPackInstallRecordTest {
         }
     }
 
+    @Test
+    fun legacySectionPackCanBeRemovedAfterUpgrade() {
+        val gameKey = "SLUS-21059_652050D2"
+        val first = "patch=1,EE,00100000,word,00000064"
+        val second = "patch=1,EE,00200000,word,0000FFFF"
+        val original = "[First fighter]\n// Shared note\n$first\n[Second fighter]\ncomment=Shared note\n$second"
+        try {
+            val repository = CheatRepository(context)
+            install(repository, gameKey, "// Shared note\n$first\n$second", packA)
+            val stateFile = File(EmulatorStorage.appStateDir(context), "cheat-pack-installs.json")
+            val state = JSONObject(stateFile.readText())
+            val record = state.getJSONArray(gameKey.lowercase()).getJSONObject(0)
+            record.put("contents", original)
+            record.remove("installedContents")
+            stateFile.writeText(state.toString())
+
+            assertTrue(repository.removeInstalledCheatPack(gameKey, packA.id))
+            assertFalse(importedFile(gameKey).exists())
+            assertTrue(repository.getInstalledCheatPacks(gameKey).isEmpty())
+        } finally {
+            cleanup(gameKey)
+        }
+    }
+
+    @Test
+    fun sectionTitlesStaySeparateAcrossPacksAndOnRemoval() {
+        val gameKey = "SLUS-21059_652050D2"
+        val first = "patch=1,EE,00100000,word,00000064"
+        val second = "patch=1,EE,00200000,word,0000FFFF"
+        try {
+            val repository = CheatRepository(context)
+            install(repository, gameKey, "// Same name\n$first", packA)
+            val before = requireNotNull(repository.getGameConfig(gameKey, "SLUS-21059", "652050D2"))
+            repository.setBlockEnabled(gameKey, before.blocks.single().id, true)
+
+            val contents = "[Same name]\ncomment=An explanation\n$second"
+            install(repository, gameKey, contents, packB)
+            install(repository, gameKey, contents, packB)
+            val after = requireNotNull(repository.getGameConfig(gameKey, "SLUS-21059", "652050D2"))
+            assertEquals(listOf("Same name", "Same name (2)"), after.blocks.map { it.title })
+            assertEquals(listOf(listOf(first), listOf(second)), after.blocks.map { it.lines })
+            assertEquals(listOf(true, false), after.blocks.map { it.enabled })
+
+            assertTrue(repository.removeInstalledCheatPack(gameKey, packB.id))
+            val remaining = requireNotNull(repository.getGameConfig(gameKey, "SLUS-21059", "652050D2"))
+            assertEquals(listOf(first), remaining.blocks.single().lines)
+            assertTrue(remaining.blocks.single().enabled)
+        } finally {
+            cleanup(gameKey)
+        }
+    }
+
     private fun install(
         repository: CheatRepository,
         gameKey: String,
