@@ -1,0 +1,171 @@
+package com.sbro.emucorex.core
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.util.Collections
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.concurrent.thread
+
+class SurfaceLifecycleCoordinatorTest {
+
+    @Test
+    fun destroyWaitsForInFlightApplyAndDoesNotOvertakeNativeChanged() {
+        val coordinator = SurfaceLifecycleCoordinator<String>()
+        val version = coordinator.recordSurfaceChanged("surface-1", 1280, 720, 60f)
+
+        val insideApply = CountDownLatch(1)
+        val allowApplyFinish = CountDownLatch(1)
+        val events = Collections.synchronizedList(mutableListOf<String>())
+        val concurrentOverlap = AtomicBoolean(false)
+        val inApply = AtomicBoolean(false)
+
+        val serialThread = thread(name = "test-serial") {
+            val result = coordinator.applySurfaceChanged(
+                eventVersion = version,
+                surface = "surface-1",
+                width = 1280,
+                height = 720,
+                refreshRate = 60f,
+                isValid = { true },
+                onNativeChanged = { surface, _, _, _, gen ->
+                    inApply.set(true)
+                    events.add("changed-start:$surface:$gen")
+                    insideApply.countDown()
+                    assertTrue(allowApplyFinish.await(5, TimeUnit.SECONDS))
+                    events.add("changed-end:$surface:$gen")
+                    inApply.set(false)
+                }
+            )
+            assertEquals(SurfaceLifecycleCoordinator.ApplyResult.Applied, result)
+        }
+
+        assertTrue(insideApply.await(5, TimeUnit.SECONDS))
+
+        val destroyDone = CountDownLatch(1)
+        val mainThread = thread(name = "test-main") {
+            coordinator.onSurfaceDestroyed { destroyVersion ->
+                if (inApply.get()) {
+                    concurrentOverlap.set(true)
+                }
+                events.add("destroyed:$destroyVersion")
+            }
+            destroyDone.countDown()
+        }
+
+        // Destroy must block while native changed is still in flight.
+        assertFalse(destroyDone.await(100, TimeUnit.MILLISECONDS))
+
+        allowApplyFinish.countDown()
+        serialThread.join(5_000)
+        mainThread.join(5_000)
+
+        assertFalse(concurrentOverlap.get())
+        assertEquals(
+            listOf(
+                "changed-start:surface-1:1",
+                "changed-end:surface-1:1",
+                "destroyed:2"
+            ),
+            events
+        )
+    }
+
+    @Test
+    fun queuedSurfaceChangedIsSkippedAfterDestroy() {
+        val coordinator = SurfaceLifecycleCoordinator<String>()
+        val version = coordinator.recordSurfaceChanged("surface-1", 1280, 720, 60f)
+
+        val (oldVersion, newVersion) = coordinator.onSurfaceDestroyed {}
+        assertEquals(1L, oldVersion)
+        assertEquals(2L, newVersion)
+
+        var nativeCalled = false
+        val result = coordinator.applySurfaceChanged(
+            eventVersion = version,
+            surface = "surface-1",
+            width = 1280,
+            height = 720,
+            refreshRate = 60f,
+            isValid = { true },
+            onNativeChanged = { _, _, _, _, _ -> nativeCalled = true }
+        )
+
+        assertFalse(nativeCalled)
+        assertEquals(SurfaceLifecycleCoordinator.ApplyResult.StaleVersion(2L), result)
+    }
+
+    @Test
+    fun applySkipsInvalidSurface() {
+        val coordinator = SurfaceLifecycleCoordinator<String>()
+        val version = coordinator.recordSurfaceChanged("surface-1", 1280, 720, 60f)
+
+        var nativeCalled = false
+        val result = coordinator.applySurfaceChanged(
+            eventVersion = version,
+            surface = "surface-1",
+            width = 1280,
+            height = 720,
+            refreshRate = 60f,
+            isValid = { false },
+            onNativeChanged = { _, _, _, _, _ -> nativeCalled = true }
+        )
+
+        assertFalse(nativeCalled)
+        assertEquals(SurfaceLifecycleCoordinator.ApplyResult.InvalidSurface, result)
+    }
+
+    @Test
+    fun rebindRunsForValidLastSurfaceAndSkipsAfterDestroyOrInvalid() {
+        val coordinator = SurfaceLifecycleCoordinator<String>()
+        val version = coordinator.recordSurfaceChanged("surface-1", 1920, 1080, 120f)
+        assertEquals(1L, version)
+
+        var reboundArgs: String? = null
+        coordinator.rebindSurface(
+            isValid = { true },
+            onNativeChanged = { surface, w, h, hz, gen ->
+                reboundArgs = "$surface:${w}x$h@$hz#$gen"
+            }
+        )
+        assertEquals("surface-1:1920x1080@120.0#1", reboundArgs)
+
+        var invalidRebindCalled = false
+        var skippedCalled = false
+        coordinator.rebindSurface(
+            isValid = { false },
+            onSkippedInvalid = { skippedCalled = true },
+            onNativeChanged = { _, _, _, _, _ -> invalidRebindCalled = true }
+        )
+        assertTrue(skippedCalled)
+        assertFalse(invalidRebindCalled)
+
+        coordinator.onSurfaceDestroyed {}
+
+        var postDestroyRebindCalled = false
+        coordinator.rebindSurface(
+            isValid = { true },
+            onNativeChanged = { _, _, _, _, _ -> postDestroyRebindCalled = true }
+        )
+        assertFalse(postDestroyRebindCalled)
+    }
+
+    @Test
+    fun queuedSurfaceCreatedIsSkippedAfterDestroy() {
+        val coordinator = SurfaceLifecycleCoordinator<String>()
+        val version = coordinator.currentVersion()
+
+        coordinator.onSurfaceDestroyed {}
+
+        var nativeCreatedCalled = false
+        val result = coordinator.applySurfaceCreated(version) {
+            nativeCreatedCalled = true
+        }
+
+        assertFalse(nativeCreatedCalled)
+        assertEquals(SurfaceLifecycleCoordinator.ApplyResult.StaleVersion(1L), result)
+    }
+}
