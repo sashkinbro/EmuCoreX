@@ -24,6 +24,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.lang.ref.WeakReference
 import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.time.Duration.Companion.milliseconds
 
 object EmulatorBridge {
@@ -79,7 +80,7 @@ object EmulatorBridge {
     private var autoProgressiveScanJob: Job? = null
 
     private var contextRef: WeakReference<Context>? = null
-    private val settingsCache = HashMap<String, String>()
+    private val settingsCache = ConcurrentHashMap<String, String>()
 
     init {
         isNativeLoaded = NativeApp.hasNativeCore
