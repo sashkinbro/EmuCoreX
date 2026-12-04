@@ -216,14 +216,14 @@ class PerGameSettingsRepository(context: Context) {
     fun getAll(): List<PerGameSettings> = loadAll()
 
     /** Blocking rewrite: call off the main thread, or inside [transaction]. */
-    fun save(settings: PerGameSettings) {
-        val items = loadAll()
+    fun save(settings: PerGameSettings) = synchronized(fileIoLock) {
+        val items = readProfiles()
             .filterNot { it.gameKey == settings.gameKey } +
             settings.copy(updatedAt = System.currentTimeMillis())
         writeAll(items.sortedBy { it.gameTitle.lowercase() })
     }
 
-    fun setGpuDriverOverride(gameKey: String, customDriverPath: String?): Boolean {
+    fun setGpuDriverOverride(gameKey: String, customDriverPath: String?): Boolean = synchronized(fileIoLock) {
         val profile = get(gameKey) ?: return false
         val overrideKeys = setOf("gpuDriverType", "customDriverPath")
         save(
@@ -233,11 +233,11 @@ class PerGameSettingsRepository(context: Context) {
                 providedKeys = profile.providedKeys?.plus(overrideKeys)
             )
         )
-        return true
+        true
     }
 
-    fun delete(gameKey: String) {
-        writeAll(loadAll().filterNot { it.gameKey == gameKey })
+    fun delete(gameKey: String) = synchronized(fileIoLock) {
+        writeAll(readProfiles().filterNot { it.gameKey == gameKey })
     }
 
     fun deleteAll() {
@@ -264,41 +264,40 @@ class PerGameSettingsRepository(context: Context) {
         writeAll(items.sortedBy { it.gameTitle.lowercase() })
     }
 
-    private fun loadAll(): List<PerGameSettings> {
-        if (!file.exists()) return emptyList()
-        return runCatching {
-            val root = JSONObject(file.readText())
-            val profiles = root.optJSONArray("profiles") ?: JSONArray()
-            var hadLegacyClampingKeys = false
-            val items = buildList {
-                for (index in 0 until profiles.length()) {
-                    val item = profiles.optJSONObject(index) ?: continue
-                    hadLegacyClampingKeys = hadLegacyClampingKeys || item.hasLegacyClampingKeys()
-                    add(item.toPerGameSettings())
-                }
-            }
-            if (hadLegacyClampingKeys) {
-                writeAll(items.sortedBy { it.gameTitle.lowercase() })
-            }
-            items
-        }.getOrDefault(emptyList())
+    private fun loadAll(): List<PerGameSettings> = synchronized(fileIoLock) {
+        runCatching { readProfiles() }.getOrDefault(emptyList())
     }
 
-    private fun writeAll(items: List<PerGameSettings>) {
+    private fun readProfiles(): List<PerGameSettings> {
+        if (!file.exists()) return emptyList()
+        val profiles = JSONObject(file.readText()).getJSONArray("profiles")
+        var hadLegacyClampingKeys = false
+        val items = buildList {
+            for (index in 0 until profiles.length()) {
+                val item = profiles.optJSONObject(index) ?: continue
+                hadLegacyClampingKeys = hadLegacyClampingKeys || item.hasLegacyClampingKeys()
+                add(item.toPerGameSettings())
+            }
+        }
+        if (hadLegacyClampingKeys) {
+            runCatching { writeAll(items.sortedBy { it.gameTitle.lowercase() }) }
+        }
+        return items
+    }
+
+    private fun writeAll(items: List<PerGameSettings>) = synchronized(fileIoLock) {
+        val json = JSONObject().put(
+            "profiles",
+            JSONArray().apply { items.forEach { put(it.toJson()) } }
+        ).toString(2)
         file.parentFile?.mkdirs()
-        file.writeText(
-            JSONObject().put(
-                "profiles",
-                JSONArray().apply {
-                    items.forEach { put(it.toJson()) }
-                }
-            ).toString(2)
-        )
+        file.replaceAtomically { it.write(json.toByteArray(Charsets.UTF_8)) }
     }
 
     private companion object {
         /** Serialises read-modify-write sequences for the single profiles file. */
         val fileMutex = Mutex()
+        val fileIoLock = Any()
     }
 }
 

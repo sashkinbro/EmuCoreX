@@ -231,7 +231,7 @@ fun PerGameSettingsManagerScreen(
 
     suspend fun persistDraft(draft: PerGameSettings): List<PerGameSettings> {
         return profileMutationMutex.withLock {
-            withContext(Dispatchers.IO) {
+            repository.transaction {
                 val global = preferences.settingsSnapshot.first().toPerGameSettings(
                     GameItem(path = draft.gameKey, title = draft.gameTitle, fileName = draft.gameTitle,
                         fileSize = 0L, lastModified = 0L, serial = draft.gameSerial)
@@ -565,8 +565,8 @@ fun PerGameSettingsManagerScreen(
                     val editableProfile = remember(storedProfile, defaultProfile) {
                         (storedProfile ?: defaultProfile).resolveAgainst(defaultProfile)
                     }
-                    var draft by remember(game.path, editableProfile) { mutableStateOf(editableProfile) }
-                    var hasUserChange by remember(game.path, editableProfile) { mutableStateOf(false) }
+                    var pendingDraft by remember(game.path) { mutableStateOf<PerGameSettings?>(null) }
+                    val draft = pendingDraft ?: editableProfile
                     val maxUpscaleMultiplier = remember(draft.renderer) {
                         EmulatorBridge.getMaxUpscaleMultiplier(normalizeManagerRenderer(draft.renderer))
                     }
@@ -578,11 +578,16 @@ fun PerGameSettingsManagerScreen(
                             .toSet()
                     }
 
-                    LaunchedEffect(draft) {
-                        if (hasUserChange) {
-                            profiles = persistDraft(draft)
-                        } else {
-                            hasUserChange = true
+                    LaunchedEffect(game.path, pendingDraft) {
+                        val saving = pendingDraft ?: return@LaunchedEffect
+                        try {
+                            profiles = persistDraft(saving)
+                            if (pendingDraft === saving) pendingDraft = null
+                        } catch (error: kotlinx.coroutines.CancellationException) {
+                            throw error
+                        } catch (error: Exception) {
+                            android.util.Log.w("GameSettingsManager", "Could not save game settings", error)
+                            toast(context.getString(R.string.game_settings_manager_save_failure))
                         }
                     }
 
@@ -612,8 +617,9 @@ fun PerGameSettingsManagerScreen(
                             catch (_: Exception) { false }
                             finally {
                                 if (removalCommitted) withContext(kotlinx.coroutines.NonCancellable) {
-                                    if (removed.contains(draft.shaderChainPreset)) draft = draft.copy(
-                                        shaderChainOverrideEnabled = draft.shaderChainOverrideEnabled?.let { false },
+                                    val latestDraft = pendingDraft ?: draft
+                                    if (removed.contains(latestDraft.shaderChainPreset)) pendingDraft = latestDraft.copy(
+                                        shaderChainOverrideEnabled = latestDraft.shaderChainOverrideEnabled?.let { false },
                                         shaderChainPreset = ""
                                     )
                                     val runtimePreset = withContext(Dispatchers.IO) {
@@ -659,7 +665,7 @@ fun PerGameSettingsManagerScreen(
                                 }
                             }
                         },
-                        onDraftChange = { draft = it }
+                        onDraftChange = { pendingDraft = it }
                     )
                 }
             }

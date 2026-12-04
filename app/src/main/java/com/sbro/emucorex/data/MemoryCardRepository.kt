@@ -8,6 +8,7 @@ import com.sbro.emucorex.core.EmulatorStorage
 import com.sbro.emucorex.core.NativeApp
 import com.sbro.emucorex.core.NativeSettingsBatch
 import java.io.File
+import java.io.IOException
 import java.util.Locale
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
@@ -120,10 +121,14 @@ class MemoryCardRepository(
             ?: DocumentPathResolver.getDisplayName(context, uri.toString())
         val target = File(memoryCardsDir(), normalizeName(resolvedName))
         return runCatching {
-            target.deleteRecursively()
-            context.contentResolver.openInputStream(uri)?.use { input ->
-                target.outputStream().use { output -> input.copyTo(output) }
-            } != null
+            if (target.isDirectory) return false
+            target.replaceAtomically { output ->
+                val source = context.contentResolver.openInputStream(uri) ?: throw IOException("Missing card data")
+                source.use { input ->
+                    if (input.copyTo(output) == 0L) throw IOException("Empty card data")
+                }
+            }
+            true
         }.getOrDefault(false)
     }
 

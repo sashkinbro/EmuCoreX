@@ -1,6 +1,7 @@
 package com.sbro.emucorex.data
 
 import android.content.Context
+import com.sbro.emucorex.core.EmulatorStorage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
@@ -8,6 +9,9 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertThrows
+import org.json.JSONException
+import java.io.File
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -34,6 +38,18 @@ class PerGameSettingsTransactionTest {
     @After
     fun tearDown() {
         PerGameSettingsRepository(context).deleteAll()
+    }
+
+    @Test
+    fun editingAnUnreadableSettingsFileDoesNotOverwriteIt() {
+        val file = File(EmulatorStorage.appStateDir(context), "per-game-settings.json")
+        val damaged = """{"profiles":["""
+        file.writeText(damaged)
+
+        assertThrows(JSONException::class.java) {
+            PerGameSettingsRepository(context).save(PerGameSettings(gameKey = "new", gameTitle = "New"))
+        }
+        assertEquals(damaged, file.readText())
     }
 
     @Test

@@ -1811,6 +1811,7 @@
     <string name="game_settings_manager_export_failure">Failed to export game settings profiles.</string>
     <string name="game_settings_manager_import_success">Game settings profiles imported successfully.</string>
     <string name="game_settings_manager_import_failure">Failed to import game settings profiles.</string>
+    <string name="game_settings_manager_save_failure">Could not save game settings.</string>
     <string name="game_settings_manager_choose_game">Choose game</string>
     <string name="game_settings_manager_no_games">No games found in your current library.</string>
     <string name="game_settings_manager_profile_active_short">Profile</string>

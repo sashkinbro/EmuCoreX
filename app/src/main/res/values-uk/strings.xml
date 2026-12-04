@@ -770,6 +770,7 @@
     <string name="game_settings_manager_export_failure">Не вдалося експортувати профілі налаштувань гри.</string>
     <string name="game_settings_manager_import_success">Профілі налаштувань гри успішно імпортовано.</string>
     <string name="game_settings_manager_import_failure">Не вдалося імпортувати профілі налаштувань гри.</string>
+    <string name="game_settings_manager_save_failure">Не вдалося зберегти налаштування гри.</string>
     <string name="game_settings_manager_empty_title">Поки немає профілів ігор</string>
     <string name="game_settings_manager_empty_desc">Почніть налаштовувати гру в оверлеї, і спеціальний профіль з\'явиться тут автоматично.</string>
     <string name="game_settings_manager_delete_title">Видалити профіль гри?</string>
