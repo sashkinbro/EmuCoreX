@@ -603,6 +603,26 @@ internal data class LiveRuntimeSnapshot(
     val nativePaletteDraw: Boolean
 )
 
+internal fun buildPendingPlayTimeDelta(
+    shouldTrack: Boolean,
+    durationMs: Long,
+    gamePath: String?,
+    title: String,
+    serial: String,
+    coverArtPath: String?,
+    countSession: Boolean
+): PlayerPlayTimeDelta? {
+    if (!shouldTrack || durationMs <= 0L) return null
+    return PlayerPlayTimeDelta(
+        gamePath = gamePath,
+        title = title,
+        serial = serial.takeIf { it.isNotBlank() },
+        coverArtPath = coverArtPath,
+        durationMs = durationMs,
+        sessionCount = if (countSession) 1L else 0L
+    )
+}
+
 /**
  * Process-lifetime scope for exit work (autosave, play-time sync, VM shutdown). It must outlive the
  * ViewModel, which is cleared as soon as the emulation route is popped.
@@ -1680,34 +1700,29 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
 
     private suspend fun cachePendingPlayTime() {
         playTimeSyncMutex.withLock {
-            if (!shouldTrackCurrentProfilePlayTime) {
-                pendingPlayTimeSyncMs = 0L
-                shouldCountCurrentProfileSession = false
+            val shouldTrack = shouldTrackCurrentProfilePlayTime
+            val delta = buildPendingPlayTimeDelta(
+                shouldTrack = shouldTrack,
+                durationMs = pendingPlayTimeSyncMs,
+                gamePath = currentGamePath,
+                title = currentGameTitle,
+                serial = currentGameSerial,
+                coverArtPath = currentGameCoverArtPath,
+                countSession = shouldCountCurrentProfileSession
+            )
+            if (delta == null) {
+                if (!shouldTrack) {
+                    pendingPlayTimeSyncMs = 0L
+                    shouldCountCurrentProfileSession = false
+                }
                 return@withLock
             }
-            val durationMs = pendingPlayTimeSyncMs
-            if (durationMs <= 0L) return@withLock
-            val path = currentGamePath
-            val title = currentGameTitle
-            val serial = currentGameSerial.takeIf { it.isNotBlank() }
-            val coverArtPath = currentGameCoverArtPath
             pendingPlayTimeSyncMs = 0L
-            val cached = runCatching {
-                playTimeSyncCacheRepository.add(
-                    PlayerPlayTimeDelta(
-                        gamePath = path,
-                        title = title,
-                        serial = serial,
-                        coverArtPath = coverArtPath,
-                        durationMs = durationMs,
-                        sessionCount = if (shouldCountCurrentProfileSession) 1L else 0L
-                    )
-                )
-            }.isSuccess
+            val cached = runCatching { playTimeSyncCacheRepository.add(delta) }.isSuccess
             if (cached) {
                 shouldCountCurrentProfileSession = false
             } else {
-                pendingPlayTimeSyncMs += durationMs
+                pendingPlayTimeSyncMs += delta.durationMs
             }
         }
     }
