@@ -607,18 +607,27 @@ internal data class LiveRuntimeSnapshot(
  * Process-lifetime scope for exit work (autosave, play-time sync, VM shutdown). It must outlive the
  * ViewModel, which is cleared as soon as the emulation route is popped.
  */
-private object EmulationExitCoordinator {
+internal object EmulationExitCoordinator {
     val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.IO)
+    private val launchLock = Any()
 
     @Volatile
     var inFlight: Job? = null
 
-    fun launchTracked(block: suspend () -> Unit): Job {
-        val job = scope.launch(start = kotlinx.coroutines.CoroutineStart.LAZY) { block() }
+    fun launchTracked(block: suspend () -> Unit): Job = synchronized(launchLock) {
+        val previous = inFlight
+        val job = scope.launch(start = kotlinx.coroutines.CoroutineStart.LAZY) {
+            previous?.join()
+            block()
+        }
         inFlight = job
-        job.invokeOnCompletion { if (inFlight === job) inFlight = null }
+        job.invokeOnCompletion {
+            synchronized(launchLock) {
+                if (inFlight === job) inFlight = null
+            }
+        }
         job.start()
-        return job
+        job
     }
 }
 
@@ -634,6 +643,7 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
 
 
     private val preferences = AppPreferences(application)
+    private val stopDispatched = java.util.concurrent.atomic.AtomicBoolean(false)
     private val cheatRepository = CheatRepository(application)
     private val remoteContentCatalogRepository = RemoteContentCatalogRepository(application)
     private val retroArchShaderRepository = RetroArchShaderRepository(application)
@@ -2234,6 +2244,7 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
         var analyticsPerformanceProfile = PerformanceProfiles.SAFE
         var launchRenderer = RendererDefaults.defaultForHardware()
         cancelPendingStart = false
+        stopDispatched.set(false)
         currentLaunchRequest = launchRequest
         pausedForBackground = false
         if (pendingPlayTimeSyncMs > 0L) {
@@ -6405,6 +6416,7 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun stopEmulation(onExit: (() -> Unit)? = null) {
+        if (!stopDispatched.compareAndSet(false, true)) return
         cancelPendingStart = true
         abortPendingShaderPreparation()
         pausedForBackground = false
