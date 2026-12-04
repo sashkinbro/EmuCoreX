@@ -18,6 +18,7 @@ data class PerGameInterfaceSettings(
     val invertRightStick: Boolean = false,
     val invertLeftStickHorizontal: Boolean = false,
     val invertRightStickHorizontal: Boolean = false,
+    val leftStickAsDpad: Boolean = false,
     val fpsOverlayCorner: Int = AppPreferences.FPS_OVERLAY_CORNER_TOP_RIGHT,
     val fpsOverlayScale: Int = AppPreferences.DEFAULT_FPS_OVERLAY_SCALE,
     val fpsOverlayMetrics: Int = PerformanceOverlayMetrics.DEFAULT,
@@ -52,6 +53,7 @@ data class PerGameInterfaceSettings(
             invertRightStick = if ("invertRightStick" in own.providedKeys) own.invertRightStick else defaults.invertRightStick,
             invertLeftStickHorizontal = if ("invertLeftStickHorizontal" in own.providedKeys) own.invertLeftStickHorizontal else defaults.invertLeftStickHorizontal,
             invertRightStickHorizontal = if ("invertRightStickHorizontal" in own.providedKeys) own.invertRightStickHorizontal else defaults.invertRightStickHorizontal,
+            leftStickAsDpad = if ("leftStickAsDpad" in own.providedKeys) own.leftStickAsDpad else defaults.leftStickAsDpad,
             fpsOverlayCorner = if ("fpsOverlayCorner" in own.providedKeys) own.fpsOverlayCorner else defaults.fpsOverlayCorner,
             fpsOverlayScale = if ("fpsOverlayScale" in own.providedKeys) own.fpsOverlayScale else defaults.fpsOverlayScale,
             fpsOverlayMetrics = if ("fpsOverlayMetrics" in own.providedKeys) own.fpsOverlayMetrics else defaults.fpsOverlayMetrics,
@@ -77,6 +79,7 @@ data class PerGameInterfaceSettings(
             if (own.invertRightStick != base.invertRightStick) add("invertRightStick")
             if (own.invertLeftStickHorizontal != base.invertLeftStickHorizontal) add("invertLeftStickHorizontal")
             if (own.invertRightStickHorizontal != base.invertRightStickHorizontal) add("invertRightStickHorizontal")
+            if (own.leftStickAsDpad != base.leftStickAsDpad) add("leftStickAsDpad")
             if (own.fpsOverlayCorner != base.fpsOverlayCorner) add("fpsOverlayCorner")
             if (own.fpsOverlayScale != base.fpsOverlayScale) add("fpsOverlayScale")
             if (own.fpsOverlayMetrics != base.fpsOverlayMetrics) add("fpsOverlayMetrics")
@@ -105,6 +108,7 @@ data class PerGameInterfaceSettings(
             "invertRightStick",
             "invertLeftStickHorizontal",
             "invertRightStickHorizontal",
+            "leftStickAsDpad",
             "fpsOverlayCorner",
             "fpsOverlayScale",
             "fpsOverlayMetrics",
@@ -127,6 +131,7 @@ internal fun SettingsSnapshot.toInterfaceSettings(autoSaveEnabled: Boolean = fal
     invertRightStick = invertRightStick,
     invertLeftStickHorizontal = invertLeftStickHorizontal,
     invertRightStickHorizontal = invertRightStickHorizontal,
+    leftStickAsDpad = leftStickAsDpad,
     fpsOverlayCorner = fpsOverlayCorner,
     fpsOverlayScale = fpsOverlayScale,
     fpsOverlayMetrics = fpsOverlayMetrics,

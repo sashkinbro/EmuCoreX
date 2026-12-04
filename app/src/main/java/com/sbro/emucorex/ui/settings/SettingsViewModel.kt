@@ -304,6 +304,7 @@ data class SettingsUiState(
     val invertLeftStick: Boolean = false,
     val invertRightStick: Boolean = false,
     val invertLeftStickHorizontal: Boolean = false,
+    val leftStickAsDpad: Boolean = false,
     val invertRightStickHorizontal: Boolean = false,
     // Gamepad
     val enableAutoGamepad: Boolean = true,
@@ -644,6 +645,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
             invertLeftStick = snapshot.invertLeftStick,
             invertRightStick = snapshot.invertRightStick,
             invertLeftStickHorizontal = snapshot.invertLeftStickHorizontal,
+            leftStickAsDpad = snapshot.leftStickAsDpad,
             invertRightStickHorizontal = snapshot.invertRightStickHorizontal,
             enableAutoGamepad = snapshot.enableAutoGamepad,
             preferExternalGamepadPlayerOne = snapshot.preferExternalGamepadPlayerOne,
@@ -2426,6 +2428,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     fun setInvertLeftStick(enabled: Boolean) { viewModelScope.launch { preferences.setInvertLeftStick(enabled) } }
     fun setInvertRightStick(enabled: Boolean) { viewModelScope.launch { preferences.setInvertRightStick(enabled) } }
     fun setInvertLeftStickHorizontal(enabled: Boolean) { viewModelScope.launch { preferences.setInvertLeftStickHorizontal(enabled) } }
+    fun setLeftStickAsDpad(enabled: Boolean) { viewModelScope.launch { preferences.setLeftStickAsDpad(enabled) } }
     fun setInvertRightStickHorizontal(enabled: Boolean) { viewModelScope.launch { preferences.setInvertRightStickHorizontal(enabled) } }
 
     // Gamepad

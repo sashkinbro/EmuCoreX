@@ -5373,6 +5373,12 @@ private fun PerGameInterfaceSettingsEditor(
             onResetToDefault = { update(current.copy(invertLeftStickHorizontal = base.invertLeftStickHorizontal)) }
         )
         ToggleRow(
+            title = stringResource(R.string.settings_left_stick_as_dpad), checked = current.leftStickAsDpad,
+            onCheckedChange = { update(current.copy(leftStickAsDpad = it)) },
+            helpText = stringResource(R.string.settings_left_stick_as_dpad_desc),
+            onResetToDefault = { update(current.copy(leftStickAsDpad = base.leftStickAsDpad)) }
+        )
+        ToggleRow(
             title = stringResource(R.string.settings_invert_right_stick_horizontal), checked = current.invertRightStickHorizontal,
             onCheckedChange = { update(current.copy(invertRightStickHorizontal = it)) },
             helpText = stringResource(R.string.settings_help_invert_right_stick_horizontal),

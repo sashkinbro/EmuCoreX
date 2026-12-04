@@ -260,6 +260,7 @@ data class SettingsSnapshot(
     val invertRightStick: Boolean = false,
     val invertLeftStickHorizontal: Boolean = false,
     val invertRightStickHorizontal: Boolean = false,
+    val leftStickAsDpad: Boolean = false,
     val enableAutoGamepad: Boolean = true,
     val preferExternalGamepadPlayerOne: Boolean = AppPreferences.DEFAULT_PREFER_EXTERNAL_GAMEPAD_PLAYER_ONE,
     val hideOverlayOnGamepad: Boolean = true,
@@ -344,6 +345,7 @@ data class OverlayLayoutSnapshot(
     val invertRightStick: Boolean = false,
     val invertLeftStickHorizontal: Boolean = false,
     val invertRightStickHorizontal: Boolean = false,
+    val leftStickAsDpad: Boolean = false,
     val stickSurfaceMode: Boolean = false,
     val controlLayouts: Map<String, OverlayControlLayout> = AppPreferences.defaultOverlayControlLayouts()
 )
@@ -457,7 +459,7 @@ class AppPreferences(private val context: Context) {
             "dpadOffset", "lstickOffset", "rstickOffset", "actionOffset", "lbtnOffset",
             "rbtnOffset", "centerOffset", "stickScale", "leftStickSensitivity",
             "rightStickSensitivity", "invertLeftStick", "invertRightStick",
-            "invertLeftStickHorizontal", "invertRightStickHorizontal", "stickSurfaceMode",
+            "invertLeftStickHorizontal", "invertRightStickHorizontal", "leftStickAsDpad", "stickSurfaceMode",
             "controlLayouts", "customTouchControls", "touchControlVisualStyle",
             "touchControlPressEffect", "localMultiplayerMode"
         )
@@ -988,6 +990,7 @@ class AppPreferences(private val context: Context) {
         private val INVERT_LEFT_STICK = booleanPreferencesKey("invert_left_stick")
         private val INVERT_RIGHT_STICK = booleanPreferencesKey("invert_right_stick")
         private val INVERT_LEFT_STICK_HORIZONTAL = booleanPreferencesKey("invert_left_stick_horizontal")
+        private val LEFT_STICK_AS_DPAD = booleanPreferencesKey("left_stick_as_dpad")
         private val INVERT_RIGHT_STICK_HORIZONTAL = booleanPreferencesKey("invert_right_stick_horizontal")
         private val STICK_SURFACE_MODE = booleanPreferencesKey("stick_surface_mode")
         private val CONTROL_LAYOUTS = stringPreferencesKey("control_layouts")
@@ -2530,6 +2533,7 @@ class AppPreferences(private val context: Context) {
                 invertRightStick = prefs[INVERT_RIGHT_STICK] ?: false,
                 invertLeftStickHorizontal = prefs[INVERT_LEFT_STICK_HORIZONTAL] ?: false,
                 invertRightStickHorizontal = prefs[INVERT_RIGHT_STICK_HORIZONTAL] ?: false,
+                leftStickAsDpad = prefs[LEFT_STICK_AS_DPAD] ?: false,
                 enableAutoGamepad = prefs[ENABLE_AUTO_GAMEPAD] ?: true,
                 preferExternalGamepadPlayerOne = prefs[PREFER_EXTERNAL_GAMEPAD_PLAYER_ONE]
                     ?: DEFAULT_PREFER_EXTERNAL_GAMEPAD_PLAYER_ONE,
@@ -2700,6 +2704,7 @@ class AppPreferences(private val context: Context) {
                 invertRightStick = prefs[INVERT_RIGHT_STICK] ?: false,
                 invertLeftStickHorizontal = prefs[INVERT_LEFT_STICK_HORIZONTAL] ?: false,
                 invertRightStickHorizontal = prefs[INVERT_RIGHT_STICK_HORIZONTAL] ?: false,
+                leftStickAsDpad = prefs[LEFT_STICK_AS_DPAD] ?: false,
                 stickSurfaceMode = prefs[STICK_SURFACE_MODE] ?: false,
                 controlLayouts = decodeControlLayouts(prefs[CONTROL_LAYOUTS])
             )
@@ -4879,6 +4884,14 @@ class AppPreferences(private val context: Context) {
         }
     }
 
+    val leftStickAsDpad: Flow<Boolean> = context.dataStore.data.map { it[LEFT_STICK_AS_DPAD] ?: false }
+
+    suspend fun setLeftStickAsDpad(enabled: Boolean) {
+        context.dataStore.edit { prefs ->
+            prefs[LEFT_STICK_AS_DPAD] = enabled
+        }
+    }
+
     val invertRightStickHorizontal: Flow<Boolean> = context.dataStore.data.map { it[INVERT_RIGHT_STICK_HORIZONTAL] ?: false }
 
     suspend fun setInvertRightStickHorizontal(enabled: Boolean) {
@@ -5414,6 +5427,7 @@ class AppPreferences(private val context: Context) {
             put("invertRightStick", prefs[INVERT_RIGHT_STICK] ?: false)
             put("invertLeftStickHorizontal", prefs[INVERT_LEFT_STICK_HORIZONTAL] ?: false)
             put("invertRightStickHorizontal", prefs[INVERT_RIGHT_STICK_HORIZONTAL] ?: false)
+            put("leftStickAsDpad", prefs[LEFT_STICK_AS_DPAD] ?: false)
             put("stickSurfaceMode", prefs[STICK_SURFACE_MODE] ?: false)
             put("controlLayouts", prefs[CONTROL_LAYOUTS])
             put("memoryCardSlot1", prefs[MEMORY_CARD_SLOT1])
@@ -5945,6 +5959,7 @@ class AppPreferences(private val context: Context) {
             prefs[INVERT_RIGHT_STICK] = json.optBoolean("invertRightStick", false)
             prefs[INVERT_LEFT_STICK_HORIZONTAL] = json.optBoolean("invertLeftStickHorizontal", false)
             prefs[INVERT_RIGHT_STICK_HORIZONTAL] = json.optBoolean("invertRightStickHorizontal", false)
+            prefs[LEFT_STICK_AS_DPAD] = json.optBoolean("leftStickAsDpad", false)
             prefs[STICK_SURFACE_MODE] = json.optBoolean("stickSurfaceMode", false)
             json.optString("controlLayouts").takeIf { it.isNotBlank() }?.let { prefs[CONTROL_LAYOUTS] = it } ?: prefs.remove(CONTROL_LAYOUTS)
             migrateGlobalStickSurfaceMode(prefs)

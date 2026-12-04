@@ -73,6 +73,7 @@ object GamepadManager {
         var prevLTPadKey: Int? = PadKey.L2,
         var prevRTPadKey: Int? = PadKey.R2,
         var prevRightStickYFromTriggers: Float = 0f,
+        var prevLeftStickDpad: LeftStickDpadMapper.DpadDirections = LeftStickDpadMapper.DpadDirections.NONE,
         var prevHatX: Float = 0f,
         var prevHatY: Float = 0f
     )
@@ -263,6 +264,8 @@ private const val MAX_PAD_SLOTS = 2
     @Volatile
     private var invertLeftStickHorizontal = false
     @Volatile
+    private var leftStickAsDpad = false
+    @Volatile
     private var invertRightStickHorizontal = false
     @Volatile
     private var rightStickUpToR2 = false
@@ -307,6 +310,8 @@ private const val MAX_PAD_SLOTS = 2
     private var savedGlobalInvertRightStick: Boolean = invertRightStick
     @Volatile
     private var savedGlobalInvertLeftStickHorizontal: Boolean = invertLeftStickHorizontal
+    @Volatile
+    private var savedGlobalLeftStickAsDpad: Boolean = leftStickAsDpad
     @Volatile
     private var savedGlobalInvertRightStickHorizontal: Boolean = invertRightStickHorizontal
 
@@ -562,6 +567,11 @@ private const val MAX_PAD_SLOTS = 2
         scope.launch {
             preferences.invertLeftStickHorizontal.collectLatest { enabled ->
                 if (perGameBindingsActive) savedGlobalInvertLeftStickHorizontal = enabled else invertLeftStickHorizontal = enabled
+            }
+        }
+        scope.launch {
+            preferences.leftStickAsDpad.collectLatest { enabled ->
+                if (perGameBindingsActive) savedGlobalLeftStickAsDpad = enabled else leftStickAsDpad = enabled
             }
         }
         scope.launch {
@@ -872,7 +882,8 @@ private const val MAX_PAD_SLOTS = 2
         invertLeftStick: Boolean? = null,
         invertRightStick: Boolean? = null,
         invertLeftStickHorizontal: Boolean? = null,
-        invertRightStickHorizontal: Boolean? = null
+        invertRightStickHorizontal: Boolean? = null,
+        leftStickAsDpad: Boolean? = null
     ) {
         if (!perGameBindingsActive) {
             savedGlobalBindingsByPad = customBindingsByPad
@@ -888,6 +899,7 @@ private const val MAX_PAD_SLOTS = 2
             savedGlobalInvertLeftStick = this.invertLeftStick
             savedGlobalInvertRightStick = this.invertRightStick
             savedGlobalInvertLeftStickHorizontal = this.invertLeftStickHorizontal
+            savedGlobalLeftStickAsDpad = this.leftStickAsDpad
             savedGlobalInvertRightStickHorizontal = this.invertRightStickHorizontal
             perGameBindingsActive = true
         }
@@ -932,6 +944,7 @@ private const val MAX_PAD_SLOTS = 2
         invertLeftStick?.let { this.invertLeftStick = it }
         invertRightStick?.let { this.invertRightStick = it }
         invertLeftStickHorizontal?.let { this.invertLeftStickHorizontal = it }
+        leftStickAsDpad?.let { this.leftStickAsDpad = it }
         invertRightStickHorizontal?.let { this.invertRightStickHorizontal = it }
     }
 
@@ -958,6 +971,7 @@ private const val MAX_PAD_SLOTS = 2
         invertLeftStick = savedGlobalInvertLeftStick
         invertRightStick = savedGlobalInvertRightStick
         invertLeftStickHorizontal = savedGlobalInvertLeftStickHorizontal
+        leftStickAsDpad = savedGlobalLeftStickAsDpad
         invertRightStickHorizontal = savedGlobalInvertRightStickHorizontal
         resetChangedBindingStates(previousBindingsByPad, savedGlobalBindingsByPad)
     }
@@ -1208,18 +1222,41 @@ private const val MAX_PAD_SLOTS = 2
             antiDeadzone = leftAntiDeadzone,
             curve = leftStickCurve
         ).let { if (invertLeftStick) -it else it }
-        if (leftX != state.prevLeftX || leftY != state.prevLeftY) {
+        if (leftX != state.prevLeftX || leftY != state.prevLeftY || (leftStickAsDpad != (state.prevLeftStickDpad != LeftStickDpadMapper.DpadDirections.NONE))) {
             if (lightGunModeActive && lightGunAimSource == AppPreferences.LIGHT_GUN_AIM_LEFT_STICK) {
                 _lightGunStickByPad.value = _lightGunStickByPad.value + (padIndex to (leftX to leftY))
-            } else dispatchAnalogStick(
-                padIndex = padIndex,
-                x = leftX,
-                y = leftY,
-                upKey = PadKey.LeftStickUp,
-                rightKey = PadKey.LeftStickRight,
-                downKey = PadKey.LeftStickDown,
-                leftKey = PadKey.LeftStickLeft
-            )
+            } else if (leftStickAsDpad) {
+                if (state.prevLeftX != 0f || state.prevLeftY != 0f) {
+                    dispatchAnalogStick(
+                        padIndex = padIndex,
+                        x = 0f,
+                        y = 0f,
+                        upKey = PadKey.LeftStickUp,
+                        rightKey = PadKey.LeftStickRight,
+                        downKey = PadKey.LeftStickDown,
+                        leftKey = PadKey.LeftStickLeft
+                    )
+                }
+                val nextDpad = LeftStickDpadMapper.map(leftX, leftY)
+                if (nextDpad != state.prevLeftStickDpad) {
+                    dispatchLeftStickAsDpad(padIndex, state.prevLeftStickDpad, nextDpad)
+                    state.prevLeftStickDpad = nextDpad
+                }
+            } else {
+                if (state.prevLeftStickDpad != LeftStickDpadMapper.DpadDirections.NONE) {
+                    dispatchLeftStickAsDpad(padIndex, state.prevLeftStickDpad, LeftStickDpadMapper.DpadDirections.NONE)
+                    state.prevLeftStickDpad = LeftStickDpadMapper.DpadDirections.NONE
+                }
+                dispatchAnalogStick(
+                    padIndex = padIndex,
+                    x = leftX,
+                    y = leftY,
+                    upKey = PadKey.LeftStickUp,
+                    rightKey = PadKey.LeftStickRight,
+                    downKey = PadKey.LeftStickDown,
+                    leftKey = PadKey.LeftStickLeft
+                )
+            }
             state.prevLeftX = leftX
             state.prevLeftY = leftY
         }
@@ -1410,6 +1447,17 @@ private const val MAX_PAD_SLOTS = 2
             clearFallbackPadVibration(normalizedPadIndex)
             vibrate(resolvedTarget.target, amplitude, durationMs)
         }
+    }
+
+    private fun dispatchLeftStickAsDpad(
+        padIndex: Int,
+        previous: LeftStickDpadMapper.DpadDirections,
+        next: LeftStickDpadMapper.DpadDirections
+    ) {
+        if (previous.up != next.up) setGamepadButton(padIndex, PadKey.Up, if (next.up) 255 else 0, next.up)
+        if (previous.right != next.right) setGamepadButton(padIndex, PadKey.Right, if (next.right) 255 else 0, next.right)
+        if (previous.down != next.down) setGamepadButton(padIndex, PadKey.Down, if (next.down) 255 else 0, next.down)
+        if (previous.left != next.left) setGamepadButton(padIndex, PadKey.Left, if (next.left) 255 else 0, next.left)
     }
 
     private fun dispatchAnalogStick(

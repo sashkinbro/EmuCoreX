@@ -1018,6 +1018,8 @@
     <string name="settings_invert_left_stick_desc">Invert vertical movement on the left analog stick.</string>
     <string name="settings_invert_left_stick_horizontal">Invert Left Stick Horizontally</string>
     <string name="settings_invert_left_stick_horizontal_desc">Invert horizontal movement on the left analog stick.</string>
+    <string name="settings_left_stick_as_dpad">Left Stick as D-Pad</string>
+    <string name="settings_left_stick_as_dpad_desc">Map left analog stick movement to 8-way D-Pad inputs instead of analog stick axes.</string>
     <string name="settings_invert_right_stick">Invert Right Stick</string>
     <string name="settings_invert_right_stick_desc">Invert vertical movement on the right analog stick.</string>
     <string name="settings_invert_right_stick_horizontal">Invert Right Stick Horizontally</string>

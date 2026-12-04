@@ -2398,6 +2398,15 @@ private fun SettingsContent(
                         )
                         ToggleItem(
                             icon = Icons.Rounded.Gamepad,
+                            title = stringResource(R.string.settings_left_stick_as_dpad),
+                            subtitle = stringResource(R.string.settings_left_stick_as_dpad_desc),
+                            checked = uiState.leftStickAsDpad,
+                            onCheckedChange = viewModel::setLeftStickAsDpad,
+                            helpText = stringResource(R.string.settings_left_stick_as_dpad_desc),
+                            onResetToDefault = { viewModel.setLeftStickAsDpad(false) }
+                        )
+                        ToggleItem(
+                            icon = Icons.Rounded.Gamepad,
                             title = stringResource(R.string.settings_invert_right_stick),
                             subtitle = stringResource(R.string.settings_invert_right_stick_desc),
                             checked = uiState.invertRightStick,

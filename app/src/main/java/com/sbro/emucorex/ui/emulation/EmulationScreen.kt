@@ -200,6 +200,7 @@ import com.sbro.emucorex.core.FrameGenerationSettings
 import com.sbro.emucorex.core.LowLatencyRefreshRate
 import com.sbro.emucorex.core.NativeApp
 import com.sbro.emucorex.core.GamepadManager
+import com.sbro.emucorex.core.LeftStickDpadMapper
 import com.sbro.emucorex.core.KeyboardMouseManager
 import com.sbro.emucorex.core.LocalTvUiEnvironment
 import com.sbro.emucorex.core.buildUpscaleOptions
@@ -2071,6 +2072,7 @@ fun EmulationScreen(
                     invertRightStick = uiState.invertRightStick,
                     invertLeftStickHorizontal = uiState.invertLeftStickHorizontal,
                     invertRightStickHorizontal = uiState.invertRightStickHorizontal,
+                    leftStickAsDpad = uiState.leftStickAsDpad,
                     rightStickUpToR2 = uiState.gamepadRightStickUpToR2,
                     rightStickDownToL2 = uiState.gamepadRightStickDownToL2,
                     touchscreenRightStick = uiState.touchscreenRightStick,
@@ -2284,6 +2286,7 @@ fun EmulationScreen(
                     onSetInvertLeftStick = { viewModel.setInvertLeftStick(it) },
                     onSetInvertRightStick = { viewModel.setInvertRightStick(it) },
                     onSetInvertLeftStickHorizontal = { viewModel.setInvertLeftStickHorizontal(it) },
+                    onSetLeftStickAsDpad = { viewModel.setLeftStickAsDpad(it) },
                     onSetInvertRightStickHorizontal = { viewModel.setInvertRightStickHorizontal(it) },
                     onSetGamepadStickDeadzone = { viewModel.setGamepadStickDeadzone(it) },
                     onSetGamepadLeftStickSensitivity = { viewModel.setGamepadLeftStickSensitivity(it) },
@@ -2945,6 +2948,7 @@ private fun LocalMultiplayerTouchZone(
             invertRightStick = uiState.invertRightStick,
             invertLeftStickHorizontal = uiState.invertLeftStickHorizontal,
             invertRightStickHorizontal = uiState.invertRightStickHorizontal,
+            leftStickAsDpad = uiState.leftStickAsDpad,
             rightStickUpToR2 = uiState.gamepadRightStickUpToR2,
             rightStickDownToL2 = uiState.gamepadRightStickDownToL2,
             touchscreenRightStick = uiState.touchscreenRightStick,
@@ -3007,6 +3011,7 @@ private fun OnScreenControls(
     invertRightStick: Boolean = false,
     invertLeftStickHorizontal: Boolean = false,
     invertRightStickHorizontal: Boolean = false,
+    leftStickAsDpad: Boolean = false,
     rightStickUpToR2: Boolean = false,
     rightStickDownToL2: Boolean = false,
     touchscreenRightStick: Boolean = AppPreferences.DEFAULT_TOUCHSCREEN_RIGHT_STICK,
@@ -3294,6 +3299,7 @@ private fun OnScreenControls(
                 invertRightStickHorizontal = invertRightStickHorizontal,
                 invertLeftStick = invertLeftStick,
                 invertLeftStickHorizontal = invertLeftStickHorizontal,
+                leftStickAsDpad = leftStickAsDpad,
                 onPadInput = onPadInput,
                 visualStyle = visualStyle,
                 pressEffect = pressEffect,
@@ -3355,14 +3361,11 @@ private fun OnScreenControls(
                         )
                         onLightGunStickAim?.invoke(aimX, aimY)
                     } else {
-                        updateAnalogStick(
+                        updateLeftAnalogStick(
                             x = if (invertLeftStickHorizontal) -x else x,
                             y = if (invertLeftStick) -y else y,
                             sensitivity = leftStickSensitivity,
-                            upKey = PadKey.LEFT_STICK_UP,
-                            rightKey = PadKey.LEFT_STICK_RIGHT,
-                            downKey = PadKey.LEFT_STICK_DOWN,
-                            leftKey = PadKey.LEFT_STICK_LEFT,
+                            asDpad = leftStickAsDpad,
                             onPadInput = onPadInput
                         )
                     }
@@ -3596,6 +3599,7 @@ internal fun TouchButtonGroup(
     invertRightStickHorizontal: Boolean,
     invertLeftStick: Boolean = false,
     invertLeftStickHorizontal: Boolean = false,
+    leftStickAsDpad: Boolean = false,
     onPadInput: (Int, Int, Boolean) -> Unit,
     visualStyle: TouchControlVisualStyle,
     pressEffect: TouchControlPressEffect,
@@ -3621,6 +3625,7 @@ internal fun TouchButtonGroup(
     val currentInvertRightStickHorizontal by rememberUpdatedState(invertRightStickHorizontal)
     val currentInvertLeftStick by rememberUpdatedState(invertLeftStick)
     val currentInvertLeftStickHorizontal by rememberUpdatedState(invertLeftStickHorizontal)
+    val currentLeftStickAsDpad by rememberUpdatedState(leftStickAsDpad)
     // One independent pointer per gesture stick so both can be dragged at the same time.
     var leftGesturePointerId by remember { mutableStateOf<Long?>(null) }
     var rightGesturePointerId by remember { mutableStateOf<Long?>(null) }
@@ -3796,6 +3801,7 @@ internal fun TouchButtonGroup(
                     x = 0f,
                     y = 0f,
                     sensitivity = currentTouchscreenLeftStickSensitivity,
+                    asDpad = currentLeftStickAsDpad,
                     onPadInput = currentOnPadInput
                 )
                 leftGesturePointerId = null
@@ -3960,6 +3966,7 @@ internal fun TouchButtonGroup(
                                         x = if (currentInvertLeftStickHorizontal) -value.x else value.x,
                                         y = if (currentInvertLeftStick) -value.y else value.y,
                                         sensitivity = currentTouchscreenLeftStickSensitivity,
+                                        asDpad = currentLeftStickAsDpad,
                                         onPadInput = currentOnPadInput
                                     )
                                     change.consume()
@@ -4083,8 +4090,25 @@ private fun updateLeftAnalogStick(
     x: Float,
     y: Float,
     sensitivity: Float = 1f,
+    asDpad: Boolean = false,
     onPadInput: (Int, Int, Boolean) -> Unit
 ) {
+    if (asDpad) {
+        val clampedSensitivity = sensitivity.coerceIn(0.5f, 2f)
+        val directions = LeftStickDpadMapper.map(
+            x = x * clampedSensitivity,
+            y = y * clampedSensitivity
+        )
+        onPadInput(PadKey.LEFT_STICK_UP, 0, false)
+        onPadInput(PadKey.LEFT_STICK_RIGHT, 0, false)
+        onPadInput(PadKey.LEFT_STICK_DOWN, 0, false)
+        onPadInput(PadKey.LEFT_STICK_LEFT, 0, false)
+        onPadInput(PadKey.UP, if (directions.up) 255 else 0, directions.up)
+        onPadInput(PadKey.RIGHT, if (directions.right) 255 else 0, directions.right)
+        onPadInput(PadKey.DOWN, if (directions.down) 255 else 0, directions.down)
+        onPadInput(PadKey.LEFT, if (directions.left) 255 else 0, directions.left)
+        return
+    }
     updateAnalogStick(
         x = x,
         y = y,
@@ -4154,6 +4178,7 @@ private fun EmulationSidebarMenu(
     onSetInvertLeftStick: (Boolean) -> Unit,
     onSetInvertRightStick: (Boolean) -> Unit,
     onSetInvertLeftStickHorizontal: (Boolean) -> Unit,
+    onSetLeftStickAsDpad: (Boolean) -> Unit,
     onSetInvertRightStickHorizontal: (Boolean) -> Unit,
     onSetGamepadStickDeadzone: (Int) -> Unit,
     onSetGamepadLeftStickSensitivity: (Int) -> Unit,
@@ -5001,6 +5026,16 @@ private fun EmulationSidebarMenu(
                                                 onCheckedChange = onSetInvertLeftStickHorizontal,
                                                 helpText = stringResource(R.string.settings_help_invert_left_stick_horizontal),
                                                 onResetToDefault = { onSetInvertLeftStickHorizontal(overlayDefaults.invertLeftStickHorizontal) }
+                                            )
+                                        }
+
+                                        row("settings_left_stick_as_dpad", "SettingsToggle") {
+                                            SettingsToggle(
+                                                title = stringResource(R.string.settings_left_stick_as_dpad),
+                                                checked = uiState.leftStickAsDpad,
+                                                onCheckedChange = onSetLeftStickAsDpad,
+                                                helpText = stringResource(R.string.settings_left_stick_as_dpad_desc),
+                                                onResetToDefault = { onSetLeftStickAsDpad(overlayDefaults.leftStickAsDpad) }
                                             )
                                         }
 

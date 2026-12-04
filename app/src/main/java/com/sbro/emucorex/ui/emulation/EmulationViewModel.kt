@@ -209,6 +209,7 @@ data class EmulationUiState(
     val invertRightStick: Boolean = false,
     val invertLeftStickHorizontal: Boolean = false,
     val invertRightStickHorizontal: Boolean = false,
+    val leftStickAsDpad: Boolean = false,
     val racingMode: Boolean = false,
     val stickyButtons: Set<String> = emptySet(),
     val touchscreenRightStick: Boolean = AppPreferences.DEFAULT_TOUCHSCREEN_RIGHT_STICK,
@@ -914,7 +915,8 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
             invertLeftStick = state.invertLeftStick,
             invertRightStick = state.invertRightStick,
             invertLeftStickHorizontal = state.invertLeftStickHorizontal,
-            invertRightStickHorizontal = state.invertRightStickHorizontal
+            invertRightStickHorizontal = state.invertRightStickHorizontal,
+            leftStickAsDpad = state.leftStickAsDpad
         )
     }
 
@@ -1108,6 +1110,11 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
         viewModelScope.launch {
             preferences.invertLeftStickHorizontal.collect { enabled ->
                 applyGlobalInterfacePreferenceUpdate { it.copy(invertLeftStickHorizontal = enabled) }
+            }
+        }
+        viewModelScope.launch {
+            preferences.leftStickAsDpad.collect { enabled ->
+                applyGlobalInterfacePreferenceUpdate { it.copy(leftStickAsDpad = enabled) }
             }
         }
         viewModelScope.launch {
@@ -2648,7 +2655,8 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
                         invertLeftStick = state.invertLeftStick,
                         invertRightStick = state.invertRightStick,
                         invertLeftStickHorizontal = state.invertLeftStickHorizontal,
-                        invertRightStickHorizontal = state.invertRightStickHorizontal
+                        invertRightStickHorizontal = state.invertRightStickHorizontal,
+                        leftStickAsDpad = state.leftStickAsDpad
                     )
                 }
                 updateCrashContext(
@@ -3114,6 +3122,14 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
         viewModelScope.launch {
             persistInterfaceSettings(_uiState.value.copy(invertLeftStickHorizontal = enabled)) {
                 preferences.setInvertLeftStickHorizontal(enabled)
+            }
+        }
+    }
+
+    fun setLeftStickAsDpad(enabled: Boolean) {
+        viewModelScope.launch {
+            persistInterfaceSettings(_uiState.value.copy(leftStickAsDpad = enabled)) {
+                preferences.setLeftStickAsDpad(enabled)
             }
         }
     }
@@ -5197,7 +5213,8 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
             leftStickSensitivity = snapshot.leftStickSensitivity, rightStickSensitivity = snapshot.rightStickSensitivity,
             invertLeftStick = snapshot.invertLeftStick, invertRightStick = snapshot.invertRightStick,
             invertLeftStickHorizontal = snapshot.invertLeftStickHorizontal,
-            invertRightStickHorizontal = snapshot.invertRightStickHorizontal
+            invertRightStickHorizontal = snapshot.invertRightStickHorizontal,
+            leftStickAsDpad = snapshot.leftStickAsDpad
         )
         _uiState.value = applyInterfaceSettings(currentTouchControlsLayoutProfile?.let { overlayState.withTouchControlsLayout(it) } ?: overlayState)
         syncGamepadAnalogSettings(_uiState.value)
@@ -5222,6 +5239,7 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
             invertRightStick = snapshot.invertRightStick,
             invertLeftStickHorizontal = snapshot.invertLeftStickHorizontal,
             invertRightStickHorizontal = snapshot.invertRightStickHorizontal,
+            leftStickAsDpad = snapshot.leftStickAsDpad,
             stickSurfaceMode = snapshot.stickSurfaceMode,
             controlLayouts = snapshot.controlLayouts
         )
