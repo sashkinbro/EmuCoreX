@@ -366,7 +366,36 @@ private val LEGACY_CLAMPING_PREF_KEYS = listOf(
 
 private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "settings")
 
+internal enum class CompanionDisplayMode(val storageValue: Int) {
+    Dashboard(0), Info(1), Off(2);
+
+    companion object {
+        fun fromStorage(value: Int?): CompanionDisplayMode =
+            entries.firstOrNull { it.storageValue == value } ?: Dashboard
+    }
+}
+
+internal data class CompanionDisplaySettings(
+    val mode: CompanionDisplayMode = CompanionDisplayMode.Dashboard,
+    val showPerformance: Boolean = true
+)
+
 class AppPreferences(private val context: Context) {
+
+    private val companionModeKey = intPreferencesKey("dual_screen_companion_display_mode")
+    private val companionPerformanceKey = booleanPreferencesKey("dual_screen_companion_show_performance")
+
+    internal val companionDisplaySettings: Flow<CompanionDisplaySettings> = context.dataStore.data.map { prefs ->
+        CompanionDisplaySettings(CompanionDisplayMode.fromStorage(prefs[companionModeKey]), prefs[companionPerformanceKey] ?: true)
+    }
+
+    internal suspend fun setCompanionDisplayMode(mode: CompanionDisplayMode) {
+        context.dataStore.edit { it[companionModeKey] = mode.storageValue }
+    }
+
+    internal suspend fun setCompanionShowPerformance(enabled: Boolean) {
+        context.dataStore.edit { it[companionPerformanceKey] = enabled }
+    }
 
     private val localePrefs = context.getSharedPreferences("ui_locale", Context.MODE_PRIVATE)
 

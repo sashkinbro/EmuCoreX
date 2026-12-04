@@ -1,5 +1,9 @@
 package com.sbro.emucorex.ui.settings
 
+import com.sbro.emucorex.ui.emulation.SecondaryDisplaySettingsRows
+import com.sbro.emucorex.ui.emulation.rememberSecondaryDisplay
+import androidx.compose.material.icons.rounded.OndemandVideo
+import android.view.Display
 import com.sbro.emucorex.ui.theme.style.HeaderSurface
 import androidx.compose.ui.platform.LocalConfiguration
 import com.sbro.emucorex.data.theme.ThemePackageRepository
@@ -281,7 +285,7 @@ import androidx.compose.foundation.border
 import androidx.compose.ui.unit.sp
 
 private enum class SettingsTab {
-    General, Graphics, Controls, Emulation, Audio, Fixes, Library, Network, Customization, GameMenu, Updates, Pro, Arcade, About
+    General, Graphics, DualScreen, Controls, Emulation, Audio, Fixes, Library, Network, Customization, GameMenu, Updates, Pro, Arcade, About
 }
 
 @OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
@@ -312,6 +316,7 @@ fun SettingsScreen(
     val topInset = appScreenTopPadding()
     val bottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val horizontalSystemBarPadding = navigationBarsHorizontalPaddingValues()
+    val secondaryDisplay = rememberSecondaryDisplay()
     var selectedTab by rememberSaveable(initialTab) { mutableStateOf(initialTab.toSettingsTab()) }
     val pendingGamepadActionId = remember { mutableStateOf<String?>(null) }
     var pendingGamepadPadIndex by rememberSaveable { mutableIntStateOf(0) }
@@ -455,7 +460,12 @@ fun SettingsScreen(
         }
     )
     val openLanguageSheet = rememberDebouncedClick(onClick = { onOpenLanguageScreen?.invoke() })
-    val settingsTabs = remember { SettingsTab.entries.toList() }
+    val settingsTabs = remember(secondaryDisplay != null) {
+        SettingsTab.entries.filter { it != SettingsTab.DualScreen || secondaryDisplay != null }
+    }
+    LaunchedEffect(settingsTabs) {
+        if (selectedTab !in settingsTabs) selectedTab = SettingsTab.General
+    }
     fun selectRelativeTab(offset: Int) {
         val currentIndex = settingsTabs.indexOf(selectedTab).coerceAtLeast(0)
         selectedTab = settingsTabs[(currentIndex + offset + settingsTabs.size) % settingsTabs.size]
@@ -580,6 +590,7 @@ fun SettingsScreen(
                     showDivider = settingsTabsPinned
                 ) {
                     SettingsTabRow(
+                        tabs = settingsTabs,
                         selectedTab = selectedTab,
                         onSelected = { tab ->
                             if (selectedTab == tab) return@SettingsTabRow
@@ -595,6 +606,7 @@ fun SettingsScreen(
             SettingsContent(
                 uiState = uiState,
                 selectedTab = selectedTab,
+                secondaryDisplay = secondaryDisplay,
                 context = context,
                 launchBiosPicker = openBiosDialog,
                 launchGamePicker = launchGamePicker,
@@ -1255,11 +1267,11 @@ private fun SettingsCompactTopBar(
 
 @Composable
 private fun SettingsTabRow(
+    tabs: List<SettingsTab>,
     selectedTab: SettingsTab,
     onSelected: (SettingsTab) -> Unit,
     selectedTabFocusRequester: FocusRequester
 ) {
-    val tabs = remember { SettingsTab.entries.toList() }
     ScrollableFilterTabRow(
         tabs = tabs,
         selectedTab = selectedTab,
@@ -1276,6 +1288,7 @@ private fun SettingsTabRow(
 private fun SettingsContent(
     uiState: SettingsUiState,
     selectedTab: SettingsTab,
+    secondaryDisplay: Display?,
     searchQuery: String,
     context: android.content.Context,
     launchBiosPicker: () -> Unit,
@@ -1337,7 +1350,7 @@ private fun SettingsContent(
     val defaults = remember { SettingsSnapshot() }
     val overlayDefaults = remember { OverlayLayoutSnapshot() }
     // ~130 string lookups: only worth doing while the search box actually has a query.
-    val searchEntries = rememberSettingsSearchEntries(active = searchQuery.isNotBlank())
+    val searchEntries = rememberSettingsSearchEntries(active = searchQuery.isNotBlank(), hasSecondaryDisplay = secondaryDisplay != null)
     val notSetLabel = stringResource(R.string.settings_not_set)
     var selectedGamepadPadIndex by rememberSaveable { mutableIntStateOf(0) }
     Box(
@@ -3656,6 +3669,14 @@ private fun SettingsContent(
                     }
                 }
 
+                SettingsTab.DualScreen -> {
+                    if (secondaryDisplay != null) {
+                        SettingsSection(title = stringResource(R.string.settings_dual_screen_tab)) {
+                            SecondaryDisplaySettingsRows(secondaryDisplay, Modifier.padding(horizontal = 16.dp))
+                        }
+                    }
+                }
+
                 SettingsTab.Updates -> {
                     AppUpdateTab(
                         state = uiState.appUpdate,
@@ -5909,7 +5930,7 @@ private data class SettingsSearchEntry(
 )
 
 @Composable
-private fun rememberSettingsSearchEntries(active: Boolean): List<SettingsSearchEntry> {
+private fun rememberSettingsSearchEntries(active: Boolean, hasSecondaryDisplay: Boolean): List<SettingsSearchEntry> {
     @Composable
     fun entry(tab: SettingsTab, @StringRes titleRes: Int): SettingsSearchEntry {
         return SettingsSearchEntry(tab = tab, title = stringResource(titleRes), summary = tab.label())
@@ -6081,6 +6102,9 @@ private fun rememberSettingsSearchEntries(active: Boolean): List<SettingsSearchE
         entry(SettingsTab.Network, R.string.settings_network_dns2_mode),
         entry(SettingsTab.Network, R.string.settings_network_intercept_dhcp),
         entry(SettingsTab.Pro, R.string.settings_theme_pro),
+        if (hasSecondaryDisplay) entry(SettingsTab.DualScreen, R.string.settings_dual_screen_tab) else null,
+        if (hasSecondaryDisplay) entry(SettingsTab.DualScreen, R.string.settings_companion_display_mode) else null,
+        if (hasSecondaryDisplay) entry(SettingsTab.DualScreen, R.string.settings_companion_show_performance) else null,
         entry(SettingsTab.Updates, R.string.settings_updates_tab)
     )
 }
@@ -8139,6 +8163,7 @@ private fun SettingsTab.label(): String {
         SettingsTab.Network -> stringResource(R.string.settings_network_tab)
         SettingsTab.Library -> stringResource(R.string.settings_library_tab)
         SettingsTab.Pro -> stringResource(R.string.settings_pro_tab)
+        SettingsTab.DualScreen -> stringResource(R.string.settings_dual_screen_tab)
         SettingsTab.Updates -> stringResource(R.string.settings_updates_tab)
         SettingsTab.Arcade -> stringResource(R.string.settings_namco_arcade_tab)
         SettingsTab.About -> stringResource(R.string.settings_about)
@@ -8158,6 +8183,7 @@ private fun SettingsTab.icon(): ImageVector {
         SettingsTab.Network -> Icons.Rounded.Link
         SettingsTab.Library -> Icons.Rounded.FolderOpen
         SettingsTab.Pro -> Icons.Rounded.Star
+        SettingsTab.DualScreen -> Icons.Rounded.OndemandVideo
         SettingsTab.Updates -> Icons.Rounded.SystemUpdateAlt
         SettingsTab.Arcade -> Icons.Rounded.Gamepad
         SettingsTab.About -> Icons.Rounded.Info
@@ -8177,6 +8203,7 @@ private fun String.toSettingsTab(): SettingsTab {
         "advanced", "fixes", "hacks" -> SettingsTab.Fixes
         "network", "networking", "multiplayer", "online", "dev9" -> SettingsTab.Network
         "pro", "premium", "crimson", "support" -> SettingsTab.Pro
+        "dual_screen", "second_display", "external_display" -> SettingsTab.DualScreen
         "updates", "update", "app_update", "app-update" -> SettingsTab.Updates
         "arcade", "namco", "system246", "system256", "system-246", "system-256" -> SettingsTab.Arcade
         "about" -> SettingsTab.About

@@ -3458,4 +3458,25 @@
     <string name="store_msg_removed">Usunięto</string>
     <string name="store_msg_apply_failed">Nie udało się wykonać czynności</string>
     <string name="store_msg_not_installed">Najpierw zainstaluj ten element</string>
+
+    <string name="settings_external_display_connected">Połączono: %1$s</string>
+    <string name="settings_dual_screen_tab">Drugi ekran</string>
+    <string name="settings_companion_display_mode">Ekran pomocniczy</string>
+    <string name="settings_companion_display_mode_desc">Wybierz, co ma być widoczne na drugim ekranie w konsolach jednoekranowych.</string>
+    <string name="settings_companion_mode_dashboard">Panel sterowania</string>
+    <string name="settings_companion_mode_info">Info i statystyki</string>
+    <string name="settings_companion_mode_off">Wyłączony</string>
+    <string name="settings_companion_show_performance">Pokaż statystyki wydajności</string>
+    <string name="settings_companion_show_performance_desc">Wyświetlaj bieżący FPS, prędkość i czas sesji na drugim ekranie.</string>
+    <string name="settings_companion_mode_dashboard_note">Wyświetla gniazda zapisu, szybkie akcje i opcjonalną telemetrię na drugim ekranie.</string>
+    <string name="settings_companion_mode_info_note">Wyświetla okładkę gry i statystyki na żywo bez przycisków — idealne do monitorów i telewizorów.</string>
+    <string name="settings_companion_mode_off_note">Pozostawia drugi ekran nieaktywny podczas gry na konsolach jednoekranowych.</string>
+    <string name="companion_slot_label">Gniazdo %1$d</string>
+    <string name="companion_status_running">Działa</string>
+    <string name="companion_status_paused">Wstrzymano</string>
+    <string name="companion_sound_on">Dźwięk wł.</string>
+    <string name="companion_sound_muted">Wyciszono</string>
+    <string name="companion_speed_normal">Prędkość 1×</string>
+    <string name="companion_speed_fast">Bez limitu</string>
+    <string name="settings_dual_screen_gameplay">Wyświetl grę na drugim ekranie</string>
 </resources>

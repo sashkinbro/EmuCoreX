@@ -1054,6 +1054,7 @@ fun EmulationScreen(
         touchPadIndex != null || !gamepadConnected || !uiState.hideOverlayOnGamepad
     )
 
+    val secondDisplaySession = remember(gamePath) { SecondaryDisplaySession() }
     val toggleMenuClick = rememberDebouncedClick(onClick = { viewModel.toggleMenu() })
     val toggleControlsClick = rememberDebouncedClick(onClick = { viewModel.toggleControlsVisibility() })
     val togglePauseClick = rememberDebouncedClick(onClick = { viewModel.togglePause() })
@@ -1500,7 +1501,8 @@ fun EmulationScreen(
 
     Box(modifier = Modifier.fillMaxSize()) {
         // Game surface
-        AndroidView(
+        GameplaySurface(
+            session = secondDisplaySession,
             factory = { ctx ->
                 EmulationSurfaceView(ctx).also { surfaceView ->
                     surfaceView.applyRequestedRefreshRate(
@@ -1573,6 +1575,30 @@ fun EmulationScreen(
             onRelease = { surfaceView ->
                 surfaceView.applyRequestedRefreshRate(0f, lowLatencyEnabled = false)
             }
+        )
+
+        SecondDisplayHost(
+            session = secondDisplaySession,
+            active = uiState.isRunning,
+            game = CompanionGame(
+                title = uiState.currentGameTitle.ifBlank { uiState.currentGameSubtitle },
+                artwork = uiState.currentGameCoverArtPath,
+                paused = uiState.isPaused,
+                timePlayed = stringResource(R.string.emulation_play_time_badge, formatPlayTime(uiState.activePlayTimeMs)),
+                slot = uiState.currentSlot
+            ),
+            actions = CompanionActions(
+                pause = togglePauseClick,
+                openMenu = toggleMenuClick,
+                exit = requestExitClick,
+                save = requestQuickSaveClick.takeUnless { uiState.isActionInProgress },
+                load = requestQuickLoadClick.takeUnless { uiState.isActionInProgress },
+                toggleControls = toggleControlsClick,
+                controlsVisible = uiState.controlsVisible,
+                changeSlot = viewModel::setSlot
+            ),
+            onPerformanceRequested = viewModel::setCompanionPerformanceRequested,
+            performanceState = viewModel.performanceState
         )
 
         // SurfaceView can retain the previous game's final buffer across a fast restart.
@@ -2220,6 +2246,7 @@ fun EmulationScreen(
                 )
 
                 EmulationSidebarMenu(
+                    secondDisplaySession = secondDisplaySession,
                     uiState = uiState,
                     saveSlotMetadata = saveSlotMetadataState,
                     gamepadConnected = gamepadConnected,
@@ -4089,6 +4116,7 @@ private fun formatPlayTime(milliseconds: Long): String {
 
 @Composable
 private fun EmulationSidebarMenu(
+    secondDisplaySession: SecondaryDisplaySession,
     uiState: EmulationUiState,
     saveSlotMetadata: State<SaveSlotMetadata>,
     gamepadConnected: Boolean,
@@ -4277,6 +4305,7 @@ private fun EmulationSidebarMenu(
     val cheatsListState = rememberLazyListState()
     val shadersListState = rememberLazyListState()
     val driversListState = rememberLazyListState()
+    val secondaryDisplay = rememberSecondaryDisplay()
     val graphicsListState = rememberLazyListState()
     val fixesListState = rememberLazyListState()
     val achievementsListState = rememberLazyListState()
@@ -5612,6 +5641,11 @@ private fun EmulationSidebarMenu(
                     }
 
                     EmulationMenuTab.Graphics -> {
+                        if (secondaryDisplay != null) {
+                            item(key = "second-display-settings") {
+                                SecondaryDisplaySettingsRows(secondaryDisplay, session = secondDisplaySession)
+                            }
+                        }
                         val graphicsSections = gameMenuSectionsForTab(
                             GameMenuTabId.GRAPHICS,
                             uiState.gameMenuSectionOrder
