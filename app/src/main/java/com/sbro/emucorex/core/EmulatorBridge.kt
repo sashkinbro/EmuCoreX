@@ -63,15 +63,7 @@ object EmulatorBridge {
     @Volatile
     private var isVmActive: Boolean = false
 
-    private data class BoundSurface(
-        val surface: Surface, val width: Int, val height: Int, val refreshRate: Float, val generation: Long
-    )
-
-    @Volatile
-    private var lastSurface: BoundSurface? = null
-
-    @Volatile
-    private var surfaceEventVersion: Long = 0
+    private val surfaceLifecycle = SurfaceLifecycleCoordinator<Surface>()
 
     @Volatile
     private var shutdownRequested: Boolean = false
@@ -1475,86 +1467,98 @@ object EmulatorBridge {
         Log.i(TAG, "onSurfaceCreated: called")
         NativeApp.setCrashContextString("emu_surface_state", "created")
         NativeApp.logCrashBreadcrumb("surfaceCreated")
-        val eventVersion = surfaceEventVersion
+        val eventVersion = surfaceLifecycle.currentVersion()
         launchSerial {
-            if (surfaceEventVersion != eventVersion) {
-                Log.w(TAG, "onSurfaceCreated: eventVersion mismatch ($eventVersion != $surfaceEventVersion), skipping")
-                return@launchSerial
-            }
-            try {
-                NativeApp.onNativeSurfaceCreated()
-                Log.i(TAG, "onSurfaceCreated: native callback done")
-            } catch (e: Exception) {
-                Log.e(TAG, "onSurfaceCreated: native callback failed", e)
+            when (
+                val result = surfaceLifecycle.applySurfaceCreated(eventVersion) {
+                    try {
+                        NativeApp.onNativeSurfaceCreated()
+                        Log.i(TAG, "onSurfaceCreated: native callback done")
+                    } catch (e: Exception) {
+                        Log.e(TAG, "onSurfaceCreated: native callback failed", e)
+                    }
+                }
+            ) {
+                is SurfaceLifecycleCoordinator.ApplyResult.StaleVersion ->
+                    Log.w(TAG, "onSurfaceCreated: eventVersion mismatch ($eventVersion != ${result.currentVersion}), skipping")
+                SurfaceLifecycleCoordinator.ApplyResult.InvalidSurface,
+                SurfaceLifecycleCoordinator.ApplyResult.Applied -> Unit
             }
         }
     }
 
     fun onSurfaceChanged(surface: Surface, width: Int, height: Int, refreshRate: Float) {
         if (!isNativeLoaded) return
-        val eventVersion = ++surfaceEventVersion
         val safeRefreshRate = refreshRate.takeIf { it.isFinite() && it > 0f }?.coerceAtMost(240f) ?: 0f
+        val eventVersion = surfaceLifecycle.recordSurfaceChanged(surface, width, height, safeRefreshRate)
         Log.i(TAG, "onSurfaceChanged: width=$width height=$height refreshRate=$safeRefreshRate valid=${surface.isValid} eventVersion=$eventVersion")
-        lastSurface = BoundSurface(surface, width, height, safeRefreshRate, eventVersion)
         NativeApp.setCrashContextString("emu_surface_state", "changed")
         NativeApp.setCrashContextInt("emu_surface_width", width)
         NativeApp.setCrashContextInt("emu_surface_height", height)
         NativeApp.setCrashContextBool("emu_surface_valid", surface.isValid)
         NativeApp.logCrashBreadcrumb("surfaceChanged width=$width height=$height valid=${surface.isValid}")
         launchSerial {
-            if (surfaceEventVersion != eventVersion) {
-                Log.w(TAG, "onSurfaceChanged: eventVersion mismatch ($eventVersion != $surfaceEventVersion), skipping")
-                return@launchSerial
-            }
-            if (!surface.isValid) {
-                Log.w(TAG, "onSurfaceChanged: surface no longer valid, skipping")
-                return@launchSerial
-            }
-            try {
-                NativeApp.onNativeSurfaceChanged(surface, width, height, safeRefreshRate, eventVersion)
-                Log.i(TAG, "onSurfaceChanged: native callback done")
-            } catch (e: Exception) {
-                Log.e(TAG, "onSurfaceChanged: native callback failed", e)
+            when (
+                val result = surfaceLifecycle.applySurfaceChanged(
+                    eventVersion = eventVersion,
+                    surface = surface,
+                    width = width,
+                    height = height,
+                    refreshRate = safeRefreshRate,
+                    isValid = { it.isValid },
+                    onNativeChanged = { boundSurface, w, h, hz, version ->
+                        try {
+                            NativeApp.onNativeSurfaceChanged(boundSurface, w, h, hz, version)
+                            Log.i(TAG, "onSurfaceChanged: native callback done")
+                        } catch (e: Exception) {
+                            Log.e(TAG, "onSurfaceChanged: native callback failed", e)
+                        }
+                    }
+                )
+            ) {
+                is SurfaceLifecycleCoordinator.ApplyResult.StaleVersion ->
+                    Log.w(TAG, "onSurfaceChanged: eventVersion mismatch ($eventVersion != ${result.currentVersion}), skipping")
+                SurfaceLifecycleCoordinator.ApplyResult.InvalidSurface ->
+                    Log.w(TAG, "onSurfaceChanged: surface no longer valid, skipping")
+                SurfaceLifecycleCoordinator.ApplyResult.Applied -> Unit
             }
         }
     }
 
     fun onSurfaceDestroyed() {
         if (!isNativeLoaded) return
-        val oldVersion = surfaceEventVersion
-        val eventVersion = ++surfaceEventVersion
-        lastSurface = null
-        Log.i(TAG, "onSurfaceDestroyed: called, version $oldVersion -> $surfaceEventVersion")
-        NativeApp.setCrashContextString("emu_surface_state", "destroyed")
-        NativeApp.logCrashBreadcrumb("surfaceDestroyed")
         // Android invalidates the BufferQueue as soon as this callback returns.
+        // Hold the coordinator lock so any in-flight native surface-changed call finishes first.
         // Native owns a separate surface suspension; it must not replace the user's pause intent.
-        try {
-            NativeApp.onNativeSurfaceDestroyed(eventVersion)
-            Log.i(TAG, "onSurfaceDestroyed: native destroy done")
-        } catch (e: Exception) {
-            Log.e(TAG, "onSurfaceDestroyed: native destroy failed", e)
+        val (oldVersion, eventVersion) = surfaceLifecycle.onSurfaceDestroyed { version ->
+            NativeApp.setCrashContextString("emu_surface_state", "destroyed")
+            NativeApp.logCrashBreadcrumb("surfaceDestroyed")
+            try {
+                NativeApp.onNativeSurfaceDestroyed(version)
+                Log.i(TAG, "onSurfaceDestroyed: native destroy done")
+            } catch (e: Exception) {
+                Log.e(TAG, "onSurfaceDestroyed: native destroy failed", e)
+            }
         }
+        Log.i(TAG, "onSurfaceDestroyed: called, version $oldVersion -> $eventVersion")
     }
 
     private fun rebindSurface() {
-        val binding = lastSurface ?: return
-        val surface = binding.surface
-        val width = binding.width
-        val height = binding.height
-        val refreshRate = binding.refreshRate
-        if (!surface.isValid || width <= 0 || height <= 0) {
-            Log.w(TAG, "rebindSurface: skipped (valid=${surface.isValid} w=$width h=$height)")
-            return
-        }
-        Log.i(TAG, "rebindSurface: width=$width height=$height")
-        NativeApp.logCrashBreadcrumb("rebindSurface width=$width height=$height")
-        val eventVersion = surfaceEventVersion
-        try {
-            // Re-check right before the native call: destroy bumps the version synchronously.
-            if (surfaceEventVersion != eventVersion || lastSurface !== binding || !surface.isValid) return
-            NativeApp.onNativeSurfaceChanged(surface, width, height, refreshRate, binding.generation)
-        } catch (_: Exception) { }
+        surfaceLifecycle.rebindSurface(
+            isValid = { it.isValid },
+            onSkippedInvalid = { binding ->
+                Log.w(TAG, "rebindSurface: skipped (valid=${binding.surface.isValid} w=${binding.width} h=${binding.height})")
+            },
+            onBeforeNative = { binding ->
+                Log.i(TAG, "rebindSurface: width=${binding.width} height=${binding.height}")
+                NativeApp.logCrashBreadcrumb("rebindSurface width=${binding.width} height=${binding.height}")
+            },
+            onNativeChanged = { surface, width, height, refreshRate, generation ->
+                try {
+                    NativeApp.onNativeSurfaceChanged(surface, width, height, refreshRate, generation)
+                } catch (_: Exception) { }
+            }
+        )
     }
 
     suspend fun setSetting(section: String, key: String, type: String, value: String) {
