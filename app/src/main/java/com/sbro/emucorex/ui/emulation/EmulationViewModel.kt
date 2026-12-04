@@ -607,6 +607,26 @@ internal data class LiveRuntimeSnapshot(
  * Process-lifetime scope for exit work (autosave, play-time sync, VM shutdown). It must outlive the
  * ViewModel, which is cleared as soon as the emulation route is popped.
  */
+internal fun buildPendingPlayTimeDelta(
+    shouldTrack: Boolean,
+    durationMs: Long,
+    gamePath: String?,
+    title: String,
+    serial: String,
+    coverArtPath: String?,
+    countSession: Boolean
+): PlayerPlayTimeDelta? {
+    if (!shouldTrack || durationMs <= 0L) return null
+    return PlayerPlayTimeDelta(
+        gamePath = gamePath,
+        title = title,
+        serial = serial.takeIf { it.isNotBlank() },
+        coverArtPath = coverArtPath,
+        durationMs = durationMs,
+        sessionCount = if (countSession) 1L else 0L
+    )
+}
+
 private object EmulationExitCoordinator {
     val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.IO)
 
@@ -2236,26 +2256,21 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
         cancelPendingStart = false
         currentLaunchRequest = launchRequest
         pausedForBackground = false
-        if (pendingPlayTimeSyncMs > 0L) {
-            runCatching {
-                kotlinx.coroutines.runBlocking(Dispatchers.IO) {
-                    cachePendingPlayTime()
-                }
-            }
-        }
+        val pendingPlayTimeDelta = buildPendingPlayTimeDelta(
+            shouldTrack = shouldTrackCurrentProfilePlayTime,
+            durationMs = pendingPlayTimeSyncMs,
+            gamePath = currentGamePath,
+            title = currentGameTitle,
+            serial = currentGameSerial,
+            coverArtPath = currentGameCoverArtPath,
+            countSession = shouldCountCurrentProfileSession
+        )
         currentGamePath = if (bootToBios) null else path?.takeIf { it.isNotBlank() }
         currentPerGameKey = currentGamePath
         RetroAchievementsStateManager.setActiveGame(currentGamePath)
-        // Read the per-game touch profile synchronously so the very first rendered frame
-        // already uses it; otherwise the global layout flashes while the game is starting.
-        val launchProfile = if (!bootToBios && !autotestMode) {
-            activePerGameKey()?.let(perGameSettingsRepository::get)
-        } else {
-            null
-        }
-        currentInterfaceSettingsProfile = launchProfile?.interfaceSettings
-        currentTouchControlsLayoutProfile = launchProfile?.touchControlsLayout
-        currentCustomTouchControlsProfile = launchProfile?.customTouchControls
+        currentInterfaceSettingsProfile = null
+        currentTouchControlsLayoutProfile = null
+        currentCustomTouchControlsProfile = null
         currentGameCoverArtPath = null
         lastAutoSavePlayTimeMs = 0L
         pendingPlayTimeSyncMs = 0L
@@ -2270,12 +2285,33 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
                     currentGameCoverArtPath = null
                 )
                 .withTouchControlsProfile(
-                    layout = currentTouchControlsLayoutProfile,
-                    customControls = currentCustomTouchControlsProfile
+                    layout = null,
+                    customControls = null
                 )
         )
 
         viewModelScope.launch(Dispatchers.IO) {
+            if (pendingPlayTimeDelta != null) {
+                playTimeSyncMutex.withLock {
+                    runCatching { playTimeSyncCacheRepository.add(pendingPlayTimeDelta) }
+                }
+            }
+            val launchProfile = if (!bootToBios && !autotestMode) {
+                activePerGameKey()?.let(perGameSettingsRepository::get)
+            } else {
+                null
+            }
+            if (launchProfile != null) {
+                currentInterfaceSettingsProfile = launchProfile.interfaceSettings
+                currentTouchControlsLayoutProfile = launchProfile.touchControlsLayout
+                currentCustomTouchControlsProfile = launchProfile.customTouchControls
+                _uiState.value = applyInterfaceSettings(
+                    _uiState.value.withTouchControlsProfile(
+                        layout = currentTouchControlsLayoutProfile,
+                        customControls = currentCustomTouchControlsProfile
+                    )
+                )
+            }
             _uiState.value = _uiState.value.copy(
                 statusMessage = "status_preparing"
             )
