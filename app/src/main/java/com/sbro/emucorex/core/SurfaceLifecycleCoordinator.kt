@@ -23,6 +23,7 @@ internal class SurfaceLifecycleCoordinator<S : Any> {
     private val lock = Any()
     private var surfaceEventVersion: Long = 0
     private var lastSurface: BoundSurface<S>? = null
+    private var nativeSurface: BoundSurface<S>? = null
 
     fun currentVersion(): Long = synchronized(lock) { surfaceEventVersion }
 
@@ -64,15 +65,26 @@ internal class SurfaceLifecycleCoordinator<S : Any> {
             return ApplyResult.InvalidSurface
         }
         onNativeChanged(surface, width, height, refreshRate, eventVersion)
+        nativeSurface = lastSurface
         ApplyResult.Applied
     }
 
-    fun onSurfaceDestroyed(onNativeDestroyed: (Long) -> Unit): Pair<Long, Long> = synchronized(lock) {
-        val oldVersion = surfaceEventVersion
+    fun onSurfaceDestroyed(surface: S, onNativeDestroyed: (Long) -> Unit): Long? = synchronized(lock) {
+        val binding = lastSurface
+        if (binding != null && binding.surface !== surface) {
+            // A new view has queued an update. Detach the old native window only if it is
+            // still in use, without invalidating the new view's queued generation.
+            val oldBinding = nativeSurface?.takeIf { it.surface === surface } ?: return null
+            nativeSurface = null
+            onNativeDestroyed(oldBinding.generation)
+            return oldBinding.generation
+        }
+
         val eventVersion = ++surfaceEventVersion
         lastSurface = null
+        nativeSurface = null
         onNativeDestroyed(eventVersion)
-        oldVersion to eventVersion
+        eventVersion
     }
 
     fun rebindSurface(
@@ -95,6 +107,7 @@ internal class SurfaceLifecycleCoordinator<S : Any> {
                 binding.refreshRate,
                 binding.generation
             )
+            nativeSurface = binding
         }
     }
 }

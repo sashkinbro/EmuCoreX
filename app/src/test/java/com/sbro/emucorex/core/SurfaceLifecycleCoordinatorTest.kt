@@ -47,7 +47,7 @@ class SurfaceLifecycleCoordinatorTest {
 
         val destroyDone = CountDownLatch(1)
         val mainThread = thread(name = "test-main") {
-            coordinator.onSurfaceDestroyed { destroyVersion ->
+            coordinator.onSurfaceDestroyed("surface-1") { destroyVersion ->
                 if (inApply.get()) {
                     concurrentOverlap.set(true)
                 }
@@ -79,9 +79,7 @@ class SurfaceLifecycleCoordinatorTest {
         val coordinator = SurfaceLifecycleCoordinator<String>()
         val version = coordinator.recordSurfaceChanged("surface-1", 1280, 720, 60f)
 
-        val (oldVersion, newVersion) = coordinator.onSurfaceDestroyed {}
-        assertEquals(1L, oldVersion)
-        assertEquals(2L, newVersion)
+        assertEquals(2L, coordinator.onSurfaceDestroyed("surface-1") {})
 
         var nativeCalled = false
         val result = coordinator.applySurfaceChanged(
@@ -96,6 +94,25 @@ class SurfaceLifecycleCoordinatorTest {
 
         assertFalse(nativeCalled)
         assertEquals(SurfaceLifecycleCoordinator.ApplyResult.StaleVersion(2L), result)
+    }
+
+    @Test
+    fun destroyingOldViewDoesNotInvalidateReplacementSurface() {
+        val coordinator = SurfaceLifecycleCoordinator<Any>()
+        val first = Any()
+        val next = Any()
+        val firstVersion = coordinator.recordSurfaceChanged(first, 1280, 720, 60f)
+        coordinator.applySurfaceChanged(firstVersion, first, 1280, 720, 60f, { true }) { _, _, _, _, _ -> }
+        val nextVersion = coordinator.recordSurfaceChanged(next, 1920, 1080, 60f)
+
+        val destroyed = mutableListOf<Long>()
+        coordinator.onSurfaceDestroyed(first, destroyed::add)
+        assertEquals(listOf(firstVersion), destroyed)
+
+        val result = coordinator.applySurfaceChanged(nextVersion, next, 1920, 1080, 60f, { true }) { _, _, _, _, _ -> }
+        assertEquals(SurfaceLifecycleCoordinator.ApplyResult.Applied, result)
+        coordinator.onSurfaceDestroyed(first, destroyed::add)
+        assertEquals(listOf(firstVersion), destroyed)
     }
 
     @Test
@@ -143,7 +160,7 @@ class SurfaceLifecycleCoordinatorTest {
         assertTrue(skippedCalled)
         assertFalse(invalidRebindCalled)
 
-        coordinator.onSurfaceDestroyed {}
+        coordinator.onSurfaceDestroyed("surface-1") {}
 
         var postDestroyRebindCalled = false
         coordinator.rebindSurface(
@@ -158,7 +175,7 @@ class SurfaceLifecycleCoordinatorTest {
         val coordinator = SurfaceLifecycleCoordinator<String>()
         val version = coordinator.currentVersion()
 
-        coordinator.onSurfaceDestroyed {}
+        coordinator.onSurfaceDestroyed("surface-1") {}
 
         var nativeCreatedCalled = false
         val result = coordinator.applySurfaceCreated(version) {

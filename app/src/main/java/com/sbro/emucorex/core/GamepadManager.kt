@@ -812,6 +812,8 @@ private const val MAX_PAD_SLOTS = 2
     fun setEmulationInputEnabled(enabled: Boolean) {
         emulationInputEnabled = enabled
         if (!enabled) {
+            turboJobs.values.forEach { it.cancel() }
+            turboJobs.clear()
             _lightGunStickByPad.value = emptyMap()
             synchronized(connectionLock) {
                 heldButtonsByDeviceAndKey.clear()
@@ -1074,7 +1076,7 @@ private const val MAX_PAD_SLOTS = 2
     private fun startTurbo(key: Pair<Int, Int>, padIndex: Int, padKey: Int) {
         turboJobs.remove(key)?.cancel()
         turboJobs[key] = scope.launch {
-            while (synchronized(connectionLock) { heldButtonsByDeviceAndKey.containsKey(key) }) {
+            while (emulationInputEnabled && synchronized(connectionLock) { heldButtonsByDeviceAndKey.containsKey(key) }) {
                 setGamepadButton(padIndex, padKey, 0, true)
                 delay(TURBO_HALF_PERIOD_MS.milliseconds)
                 setGamepadButton(padIndex, padKey, 0, false)

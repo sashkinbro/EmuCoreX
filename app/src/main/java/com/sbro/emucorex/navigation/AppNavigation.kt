@@ -283,7 +283,7 @@ fun AppNavigation(
 ) {
     val context = LocalContext.current
     val activity = context as? ComponentActivity
-    val preferences = AppPreferences(context)
+    val preferences = remember(context) { AppPreferences(context) }
     val saveStateRepository = SaveStateRepository(context)
     val startupDestination by produceState<StartupDestination?>(
         initialValue = null,

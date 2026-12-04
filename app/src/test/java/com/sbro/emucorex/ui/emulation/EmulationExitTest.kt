@@ -1,5 +1,7 @@
 package com.sbro.emucorex.ui.emulation
 
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -48,7 +50,10 @@ class EmulationExitTest {
         assertNotNull(EmulationExitCoordinator.inFlight)
         assertEquals(listOf("first-start"), events)
 
+        val launchReady = async(start = CoroutineStart.UNDISPATCHED) { EmulationExitCoordinator.awaitIdle() }
+        assertTrue(launchReady.isActive)
         allowFirstFinish.countDown()
+        launchReady.await()
         first.join()
         second.join()
 

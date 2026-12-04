@@ -613,6 +613,14 @@ internal object EmulationExitCoordinator {
 
     @Volatile
     var inFlight: Job? = null
+        private set
+
+    suspend fun awaitIdle() {
+        while (true) {
+            val pending = inFlight ?: return
+            pending.join()
+        }
+    }
 
     fun launchTracked(block: suspend () -> Unit): Job = synchronized(launchLock) {
         val previous = inFlight
@@ -644,6 +652,7 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
 
     private val preferences = AppPreferences(application)
     private val stopDispatched = java.util.concurrent.atomic.AtomicBoolean(false)
+    private var startEmulationJob: Job? = null
     private val cheatRepository = CheatRepository(application)
     private val remoteContentCatalogRepository = RemoteContentCatalogRepository(application)
     private val retroArchShaderRepository = RetroArchShaderRepository(application)
@@ -2235,8 +2244,8 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
             Log.i(TAG, "Ignoring duplicate launch request retained across route recreation")
             return
         }
-        if (_uiState.value.isStarting) {
-            Log.w(TAG, "startEmulation skipped because another start is in progress")
+        if (_uiState.value.isStarting || startEmulationJob?.isActive == true || stopDispatched.get()) {
+            Log.w(TAG, "startEmulation skipped while this session is starting or exiting")
             return
         }
         val normalizedSlotToLoad = slotToLoad?.let { normalizeSaveSlot(it) }
@@ -2244,55 +2253,16 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
         var analyticsPerformanceProfile = PerformanceProfiles.SAFE
         var launchRenderer = RendererDefaults.defaultForHardware()
         cancelPendingStart = false
-        stopDispatched.set(false)
         currentLaunchRequest = launchRequest
         pausedForBackground = false
-        if (pendingPlayTimeSyncMs > 0L) {
-            runCatching {
-                kotlinx.coroutines.runBlocking(Dispatchers.IO) {
-                    cachePendingPlayTime()
-                }
-            }
-        }
-        currentGamePath = if (bootToBios) null else path?.takeIf { it.isNotBlank() }
-        currentPerGameKey = currentGamePath
-        RetroAchievementsStateManager.setActiveGame(currentGamePath)
-        // Read the per-game touch profile synchronously so the very first rendered frame
-        // already uses it; otherwise the global layout flashes while the game is starting.
-        val launchProfile = if (!bootToBios && !autotestMode) {
-            activePerGameKey()?.let(perGameSettingsRepository::get)
-        } else {
-            null
-        }
-        currentInterfaceSettingsProfile = launchProfile?.interfaceSettings
-        currentTouchControlsLayoutProfile = launchProfile?.touchControlsLayout
-        currentCustomTouchControlsProfile = launchProfile?.customTouchControls
-        currentGameCoverArtPath = null
-        lastAutoSavePlayTimeMs = 0L
-        pendingPlayTimeSyncMs = 0L
-        shouldCountCurrentProfileSession = false
-        shouldTrackCurrentProfilePlayTime = false
-        _saveSlotMetadata.value = SaveSlotMetadata()
-        _uiState.value = applyInterfaceSettings(
-            _uiState.value
-                .copy(
-                    activePlayTimeMs = 0L,
-                    isAutoSaveInProgress = false,
-                    currentGameCoverArtPath = null
-                )
-                .withTouchControlsProfile(
-                    layout = currentTouchControlsLayoutProfile,
-                    customControls = currentCustomTouchControlsProfile
-                )
-        )
-
-        viewModelScope.launch(Dispatchers.IO) {
+        startEmulationJob = viewModelScope.launch(Dispatchers.IO) {
             _uiState.value = _uiState.value.copy(
                 statusMessage = "status_preparing"
             )
 
             // A previous ViewModel may still be autosaving/shutting down; never start before it is done.
-            EmulationExitCoordinator.inFlight?.join()
+            EmulationExitCoordinator.awaitIdle()
+            if (cancelPendingStart) return@launch
             if (_uiState.value.isRunning) {
                 performShutdown()
                 delay(300.milliseconds)
@@ -2312,6 +2282,43 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
             var libraryLaunchPath: String? = null
             lifecycleMutex.withLock {
                 if (isShuttingDown || cancelPendingStart) return@launch
+
+                if (pendingPlayTimeSyncMs > 0L) {
+                    runCatching {
+                        cachePendingPlayTime()
+                    }
+                }
+                currentGamePath = launchRequest.path
+                currentPerGameKey = currentGamePath
+                RetroAchievementsStateManager.setActiveGame(currentGamePath)
+                // Read the per-game touch profile synchronously so the very first rendered frame
+                // already uses it; otherwise the global layout flashes while the game is starting.
+                val launchProfile = if (!bootToBios && !autotestMode) {
+                    activePerGameKey()?.let(perGameSettingsRepository::get)
+                } else {
+                    null
+                }
+                currentInterfaceSettingsProfile = launchProfile?.interfaceSettings
+                currentTouchControlsLayoutProfile = launchProfile?.touchControlsLayout
+                currentCustomTouchControlsProfile = launchProfile?.customTouchControls
+                currentGameCoverArtPath = null
+                lastAutoSavePlayTimeMs = 0L
+                pendingPlayTimeSyncMs = 0L
+                shouldCountCurrentProfileSession = false
+                shouldTrackCurrentProfilePlayTime = false
+                _saveSlotMetadata.value = SaveSlotMetadata()
+                _uiState.value = applyInterfaceSettings(
+                    _uiState.value
+                        .copy(
+                            activePlayTimeMs = 0L,
+                            isAutoSaveInProgress = false,
+                            currentGameCoverArtPath = null
+                        )
+                        .withTouchControlsProfile(
+                            layout = currentTouchControlsLayoutProfile,
+                            customControls = currentCustomTouchControlsProfile
+                        )
+                )
 
                 if (!bootToBios && !autotestMode) {
                     // External launchers send file:// or other content URIs; map them onto the
@@ -6622,6 +6629,7 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
 
     override fun onCleared() {
         viewModelCleared = true
+        cancelPendingStart = true
         abortPendingShaderPreparation()
         DiscordIntegration.clearGame()
         androidGamePerformance.update(AndroidGamePhase.Idle)
@@ -6629,12 +6637,12 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
             NativeApp.setPerformanceMetricsEnabled(visible = false, detailed = false, gpuTiming = false)
         }
         fastForwardRequested = false
-        // stopEmulation already runs autosave, play-time sync and shutdown in the process scope.
-        if (EmulationExitCoordinator.inFlight?.isActive == true) return
-        val wasRunning = _uiState.value.isRunning
+        // Claim this ViewModel's exit only. Another ViewModel may already have a job in the queue.
+        if (!stopDispatched.compareAndSet(false, true)) return
+        val needsShutdown = _uiState.value.let { it.isRunning || it.isStarting }
         EmulationExitCoordinator.launchTracked {
             runCatching { cachePendingPlayTime() }
-            if (wasRunning) {
+            if (needsShutdown) {
                 runCatching {
                     EmulatorBridge.resetKeyStatus()
                     EmulatorBridge.setTurboModeEnabled(false)

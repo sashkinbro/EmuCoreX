@@ -1539,7 +1539,7 @@ fun EmulationScreen(
                             }
 
                             override fun surfaceDestroyed(holder: SurfaceHolder) {
-                                try { EmulatorBridge.onSurfaceDestroyed() } catch (_: Exception) { }
+                                try { EmulatorBridge.onSurfaceDestroyed(holder.surface) } catch (_: Exception) { }
                             }
                         })
                     }

@@ -24,7 +24,6 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.lang.ref.WeakReference
 import java.util.Locale
-import java.util.concurrent.ConcurrentHashMap
 import kotlin.time.Duration.Companion.milliseconds
 
 object EmulatorBridge {
@@ -72,7 +71,8 @@ object EmulatorBridge {
     private var autoProgressiveScanJob: Job? = null
 
     private var contextRef: WeakReference<Context>? = null
-    private val settingsCache = ConcurrentHashMap<String, String>()
+    // Access on serialDispatcher, in the same operation as the corresponding native write.
+    private val settingsCache = HashMap<String, String>()
 
     init {
         isNativeLoaded = NativeApp.hasNativeCore
@@ -271,7 +271,7 @@ object EmulatorBridge {
         serialScope.launch { block() }
     }
 
-    private suspend fun performRuntimeOps(ops: List<RuntimeOp>) {
+    private suspend fun performRuntimeOps(ops: List<RuntimeOp>, skipUnchangedSetting: Boolean = false) {
         if (!isNativeLoaded || ops.isEmpty()) return
         runSerial {
             NativeSettingsBatch.run {
@@ -282,8 +282,10 @@ object EmulatorBridge {
                             val key = op.fields.getOrNull(1) ?: return@forEach
                             val type = op.fields.getOrNull(2) ?: return@forEach
                             val value = op.fields.getOrNull(3) ?: return@forEach
+                            val cacheKey = "$section:$key"
+                            if (skipUnchangedSetting && settingsCache[cacheKey] == value) return@forEach
                             NativeApp.setSetting(section, key, type, value)
-                            settingsCache["$section:$key"] = value
+                            settingsCache[cacheKey] = value
                         }
                         "upscale" -> {
                             val value = op.fields.firstOrNull()?.toFloatOrNull() ?: return@forEach
@@ -296,15 +298,14 @@ object EmulatorBridge {
                         "aspect" -> {
                             val type = op.fields.firstOrNull()?.toIntOrNull() ?: return@forEach
                             NativeApp.setAspectRatio(type)
-                            NativeApp.setSetting(
-                                "EmuCore/GS",
-                                "AspectRatio",
-                                "string",
-                                op.fields.getOrNull(1) ?: aspectRatioSettingValues.getValue(1)
-                            )
+                            val value = op.fields.getOrNull(1) ?: aspectRatioSettingValues.getValue(1)
+                            NativeApp.setSetting("EmuCore/GS", "AspectRatio", "string", value)
+                            settingsCache["EmuCore/GS:AspectRatio"] = value
                         }
                         "custom_driver" -> {
-                            NativeApp.setCustomDriverPath(op.fields.firstOrNull().orEmpty())
+                            val path = op.fields.firstOrNull().orEmpty()
+                            NativeApp.setCustomDriverPath(path)
+                            settingsCache["EmuCore/GS:CustomDriverPath"] = path
                         }
                         "refresh_bios" -> {
                             NativeApp.refreshBIOS()
@@ -316,6 +317,8 @@ object EmulatorBridge {
                             val hasCard = fileName.isNotBlank()
                             NativeApp.setSetting("MemoryCards", "Slot${slotIndex}_Enable", "bool", hasCard.toString())
                             NativeApp.setSetting("MemoryCards", "Slot${slotIndex}_Filename", "string", fileName)
+                            settingsCache["MemoryCards:Slot${slotIndex}_Enable"] = hasCard.toString()
+                            settingsCache["MemoryCards:Slot${slotIndex}_Filename"] = fileName
                         }
                     }
                 }
@@ -1282,7 +1285,6 @@ object EmulatorBridge {
         // An explicit renderer choice from the user overrides any pending crash fallback.
         VulkanStartupGuard.clearPendingFallback(getContext())
         val resolvedRenderer = normalizeRenderer(gpuType)
-        settingsCache["EmuCore/GS:Renderer"] = resolvedRenderer.toString()
         NativeApp.logCrashBreadcrumb(
             "renderer change requested renderer=${rendererName(resolvedRenderer)}($resolvedRenderer) vmActive=$isVmActive"
         )
@@ -1292,14 +1294,11 @@ object EmulatorBridge {
 
     suspend fun setUpscaleMultiplier(multiplier: Float) {
         val normalized = normalizeUpscale(multiplier)
-        settingsCache["EmuCore/GS:upscale_multiplier"] = normalized.toString()
         performRuntimeOps(listOf(upscaleOp(normalized), settingOp("EmuCore/GS", "upscale_multiplier", "float", normalized.toString())))
     }
 
     suspend fun setAspectRatio(type: Int) {
         val normalizedType = normalizeAspectRatio(type)
-        val value = aspectRatioSettingValues.getValue(normalizedType)
-        settingsCache["EmuCore/GS:AspectRatio"] = value
         performRuntimeOps(listOf(aspectOp(normalizedType)))
     }
 
@@ -1311,7 +1310,6 @@ object EmulatorBridge {
             "CropRight" to crop.right,
             "CropBottom" to crop.bottom
         )
-        values.forEach { (key, pixels) -> settingsCache["EmuCore/GS:$key"] = pixels.toString() }
         performRuntimeOps(values.map { (key, pixels) ->
             settingOp("EmuCore/GS", key, "int", pixels.toString())
         })
@@ -1322,7 +1320,6 @@ object EmulatorBridge {
             AppPreferences.LOCAL_MULTIPLAYER_OFF,
             AppPreferences.LOCAL_MULTIPLAYER_HORIZONTAL_CROP_SWAPPED
         )
-        settingsCache["EmuCore/GS:LocalMultiplayerMode"] = normalized.toString()
         performRuntimeOps(
             listOf(settingOp("EmuCore/GS", "LocalMultiplayerMode", "int", normalized.toString()))
         )
@@ -1334,7 +1331,6 @@ object EmulatorBridge {
         } else {
             ""
         }
-        settingsCache["EmuCore/GS:CustomDriverPath"] = resolvedPath
         performRuntimeOps(listOf(customDriverOp(resolvedPath)))
     }
 
@@ -1350,19 +1346,25 @@ object EmulatorBridge {
         } else {
             ""
         }
-        settingsCache["EmuCore/GS:CustomDriverPath"] = resolvedPath
-        return withContext(Dispatchers.IO) { runSerial { NativeApp.reloadGpuDriver(resolvedPath) } }
+        return runSerial {
+            try {
+                NativeApp.reloadGpuDriver(resolvedPath)
+            } finally {
+                // Failed reloads can restore the previous driver; let the next write reach native.
+                settingsCache.remove("EmuCore/GS:CustomDriverPath")
+            }
+        }
     }
 
     suspend fun setFrameLimitEnabled(enabled: Boolean) {
         if (!isNativeLoaded) return
         val value = enabled.toString()
         val cacheKey = "EmuCore/GS:FrameLimitEnable"
-        if (settingsCache[cacheKey] == value) return
         runSerial {
+            if (settingsCache[cacheKey] == value) return@runSerial
             NativeApp.setFrameLimitEnabled(enabled)
+            settingsCache[cacheKey] = value
         }
-        settingsCache[cacheKey] = value
     }
 
     suspend fun setVSyncEnabled(enabled: Boolean) {
@@ -1525,12 +1527,12 @@ object EmulatorBridge {
         }
     }
 
-    fun onSurfaceDestroyed() {
+    fun onSurfaceDestroyed(surface: Surface) {
         if (!isNativeLoaded) return
         // Android invalidates the BufferQueue as soon as this callback returns.
         // Hold the coordinator lock so any in-flight native surface-changed call finishes first.
         // Native owns a separate surface suspension; it must not replace the user's pause intent.
-        val (oldVersion, eventVersion) = surfaceLifecycle.onSurfaceDestroyed { version ->
+        val destroyedVersion = surfaceLifecycle.onSurfaceDestroyed(surface) { version ->
             NativeApp.setCrashContextString("emu_surface_state", "destroyed")
             NativeApp.logCrashBreadcrumb("surfaceDestroyed")
             try {
@@ -1540,7 +1542,7 @@ object EmulatorBridge {
                 Log.e(TAG, "onSurfaceDestroyed: native destroy failed", e)
             }
         }
-        Log.i(TAG, "onSurfaceDestroyed: called, version $oldVersion -> $eventVersion")
+        Log.i(TAG, "onSurfaceDestroyed: generation=$destroyedVersion")
     }
 
     private fun rebindSurface() {
@@ -1563,10 +1565,7 @@ object EmulatorBridge {
 
     suspend fun setSetting(section: String, key: String, type: String, value: String) {
         if (!isNativeLoaded) return
-        val cacheKey = "$section:$key"
-        if (settingsCache[cacheKey] == value) return
-        performRuntimeOps(listOf(settingOp(section, key, type, value)))
-        settingsCache[cacheKey] = value
+        performRuntimeOps(listOf(settingOp(section, key, type, value)), skipUnchangedSetting = true)
     }
 
     suspend fun reloadPatches() {
