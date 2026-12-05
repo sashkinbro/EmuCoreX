@@ -1223,6 +1223,8 @@
     <string name="settings_invert_right_stick_horizontal_desc">Inverti il movimento orizzontale sulla levetta analogica destra.</string>
     <string name="settings_invert_left_stick_horizontal">Inverti orizzontalmente la levetta sinistra</string>
     <string name="settings_invert_left_stick_horizontal_desc">Inverti il movimento orizzontale sulla levetta analogica sinistra.</string>
+    <string name="settings_left_stick_as_dpad">Levetta sinistra come D-Pad</string>
+    <string name="settings_left_stick_as_dpad_desc">Associa il movimento della levetta analogica sinistra a input D-Pad a 8 direzioni invece che agli assi analogici.</string>
     <string name="settings_help_thread_pinning">Fissa i thread principali di emulazione sui core della CPU più veloci anziché lasciare il posizionamento interamente ad Android. Può migliorare la stabilità su chip potenti o console portatili raffreddate, ma potrebbe aumentare il calore o ridurre le prestazioni su alcuni dispositivi se lo scheduler avesse bilanciato meglio il carico.</string>
     <string name="settings_thread_pinning">Ancoraggio dei thread (Thread pinning)</string>
     <string name="settings_thread_pinning_desc">Mantiene il lavoro di EE, VU1 e GS sui core della CPU più veloci, se supportato.</string>

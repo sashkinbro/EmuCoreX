@@ -1223,6 +1223,8 @@
     <string name="settings_invert_right_stick_horizontal_desc">दाएँ एनालॉग स्टिक पर क्षैतिज गति को उल्टा करें।</string>
     <string name="settings_invert_left_stick_horizontal">लेफ्ट स्टिक को क्षैतिज रूप से उल्टा करें</string>
     <string name="settings_invert_left_stick_horizontal_desc">बाएँ एनालॉग स्टिक पर क्षैतिज गति को उल्टा करें।</string>
+    <string name="settings_left_stick_as_dpad">बायाँ स्टिक D-Pad के रूप में</string>
+    <string name="settings_left_stick_as_dpad_desc">बाएँ एनालॉग स्टिक की गति को एनालॉग अक्षों के बजाय 8-दिशात्मक D-Pad इनपुट में बदलें।</string>
     <string name="settings_help_thread_pinning">मुख्य एमुलेशन थ्रेड्स को पूरी तरह से Android पर छोड़ने के बजाय सबसे तेज़ CPU कोर पर पिन करता है। यह शक्तिशाली चिप्स या कूल्ड हैंडहेल्ड्स पर स्थिरता में सुधार कर सकता है, लेकिन कुछ उपकरणों पर गर्मी बढ़ा सकता है या प्रदर्शन को कम कर सकता है यदि शेड्यूलर ने लोड को बेहतर ढंग से संतुलित किया होता।</string>
     <string name="settings_thread_pinning">थ्रेड पिनिंग (Thread pinning)</string>
     <string name="settings_thread_pinning_desc">समर्थित होने पर EE, VU1 और GS के काम को सबसे तेज़ CPU कोर पर रखता है।</string>

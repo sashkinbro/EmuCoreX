@@ -1225,6 +1225,8 @@
     <string name="settings_invert_right_stick_horizontal_desc">反转右摇杆的水平移动。</string>
     <string name="settings_invert_left_stick_horizontal">水平反转左摇杆</string>
     <string name="settings_invert_left_stick_horizontal_desc">反转左摇杆的水平移动。</string>
+    <string name="settings_left_stick_as_dpad">左摇杆作为方向键</string>
+    <string name="settings_left_stick_as_dpad_desc">将左摇杆的移动映射为8方向的方向键输入，而不是模拟摇杆轴。</string>
     <string name="settings_help_thread_pinning">将主要模拟线程固定到最快的 CPU 核心上，而不是完全交由 Android 调度。这可以提高强大芯片或带散热的掌机的稳定性，但如果调度程序本可以更好地平衡负载，则可能会导致某些设备发热增加或性能下降。</string>
     <string name="settings_thread_pinning">线程绑定 (Thread pinning)</string>
     <string name="settings_thread_pinning_desc">在支持的情况下，使 EE、VU1 和 GS 工作保持在最快的 CPU 核心上。</string>

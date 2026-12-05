@@ -1225,6 +1225,8 @@
     <string name="settings_invert_right_stick_horizontal_desc">Horizontale Bewegung auf dem rechten Analogstick invertieren.</string>
     <string name="settings_invert_left_stick_horizontal">Linken Stick horizontal invertieren</string>
     <string name="settings_invert_left_stick_horizontal_desc">Horizontale Bewegung auf dem linken Analogstick invertieren.</string>
+    <string name="settings_left_stick_as_dpad">Linker Stick als D-Pad</string>
+    <string name="settings_left_stick_as_dpad_desc">Bewegungen des linken Analogsticks als 8-Wege-D-Pad-Eingaben statt als Analogachsen verwenden.</string>
     <string name="settings_help_thread_pinning">Heftet die Hauptemulations-Threads an die schnellsten CPU-Kerne an, anstatt die Platzierung vollständig Android zu überlassen. Es kann die Stabilität auf leistungsstarken Chips oder gekühlten Handhelds verbessern, kann aber auf einigen Geräten die Hitze erhöhen oder die Leistung verringern, wenn der Scheduler die Last besser ausgeglichen hätte.</string>
     <string name="settings_thread_pinning">Thread-Pinning</string>
     <string name="settings_thread_pinning_desc">Hält die Arbeit von EE, VU1 und GS auf den schnellsten CPU-Kernen, sofern unterstützt.</string>

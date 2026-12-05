@@ -1223,6 +1223,8 @@
     <string name="settings_invert_right_stick_horizontal_desc">Sağ analog çubuktaki yatay hareketi tersine çevir.</string>
     <string name="settings_invert_left_stick_horizontal">Sol Çubuğu Yatay Olarak Ters Çevir</string>
     <string name="settings_invert_left_stick_horizontal_desc">Sol analog çubuktaki yatay hareketi tersine çevir.</string>
+    <string name="settings_left_stick_as_dpad">Sol Çubuk D-Pad Olarak</string>
+    <string name="settings_left_stick_as_dpad_desc">Sol analog çubuk hareketini analog eksenler yerine 8 yönlü D-Pad girişlerine eşle.</string>
     <string name="settings_help_thread_pinning">Ana emülasyon iş parçacıklarını yerleşimini tamamen Android\'e bırakmak yerine en hızlı CPU çekirdeklerine sabitler. Güçlü çiplerde veya soğutmalı avuç içi cihazlarda kararlılığı artırabilir, ancak zamanlayıcının yükü daha iyi dengeleyebileceği bazı cihazlarda ısıyı artırabilir veya performansı düşürebilir.</string>
     <string name="settings_thread_pinning">İş parçacığı sabitleme (Thread pinning)</string>
     <string name="settings_thread_pinning_desc">Desteklendiğinde EE, VU1 ve GS işlerini en hızlı CPU çekirdeklerinde tutar.</string>

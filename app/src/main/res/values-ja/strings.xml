@@ -1223,6 +1223,8 @@
     <string name="settings_invert_right_stick_horizontal_desc">右アナログスティックの左右の動きを反転させます。</string>
     <string name="settings_invert_left_stick_horizontal">左スティックを水平方向に反転</string>
     <string name="settings_invert_left_stick_horizontal_desc">左アナログスティックの左右の動きを反転させます。</string>
+    <string name="settings_left_stick_as_dpad">左スティックを十字キーとして使用</string>
+    <string name="settings_left_stick_as_dpad_desc">左アナログスティックの動きを、アナログ軸の代わりに8方向の十字キー入力に割り当てます。</string>
     <string name="settings_help_thread_pinning">メインのエミュレーションスレッドをAndroidに完全に任せるのではなく、最速のCPUコアに固定します。強力なチップや冷却機能付きの携帯機では安定性が向上する可能性がありますが、スケジューラが負荷をより適切に分散できた場合は、一部のデバイスで発熱が増加したり、パフォーマンスが低下したりする可能性があります。</string>
     <string name="settings_thread_pinning">スレッドピニング (Thread pinning)</string>
     <string name="settings_thread_pinning_desc">サポートされている場合、EE、VU1、GSの処理を最速のCPUコアに維持します。</string>

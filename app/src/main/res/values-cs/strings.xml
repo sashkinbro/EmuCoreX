@@ -968,6 +968,8 @@
     <string name="settings_invert_left_stick_desc">Obrátí svislý (vertikální) pohyb levé analogové páčky.</string>
     <string name="settings_invert_left_stick_horizontal">Obrátit levou páčku horizontálně (Osa X)</string>
     <string name="settings_invert_left_stick_horizontal_desc">Obrátí vodorovný (horizontální) pohyb levé analogové páčky.</string>
+    <string name="settings_left_stick_as_dpad">Levá páčka jako D-Pad</string>
+    <string name="settings_left_stick_as_dpad_desc">Převede pohyb levé analogové páčky na 8směrné vstupy D-Padu místo os analogové páčky.</string>
     <string name="settings_invert_right_stick">Obrátit pravou páčku (Osa Y)</string>
     <string name="settings_invert_right_stick_desc">Obrátí svislý (vertikální) pohyb pravé analogové páčky.</string>
     <string name="settings_invert_right_stick_horizontal">Obrátit pravou páčku horizontálně (Osa X)</string>

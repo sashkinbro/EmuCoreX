@@ -1226,6 +1226,8 @@
     <string name="settings_invert_right_stick_horizontal_desc">Инвертировать горизонтальное движение на правом аналоговом стике.</string>
     <string name="settings_invert_left_stick_horizontal">Инвертировать левый стик по горизонтали</string>
     <string name="settings_invert_left_stick_horizontal_desc">Инвертировать горизонтальное движение на левом аналоговом стике.</string>
+    <string name="settings_left_stick_as_dpad">Левый стик как D-Pad</string>
+    <string name="settings_left_stick_as_dpad_desc">Преобразовывать движение левого аналогового стика в 8-стороннее управление крестовиной вместо аналоговых осей.</string>
     <string name="settings_help_thread_pinning">Привязывает основные потоки эмуляции к самым быстрым ядрам процессора вместо того, чтобы полностью доверять их распределение Android. Это может улучшить стабильность на мощных чипах или портативных консолях с охлаждением, но может увеличить нагрев или снизить производительность на некоторых устройствах, если бы планировщик распределил нагрузку лучше.</string>
     <string name="settings_thread_pinning">Привязка потоков (Thread pinning)</string>
     <string name="settings_thread_pinning_desc">Удерживает работу EE, VU1 и GS на самых быстрых ядрам ЦП, если это поддерживается.</string>

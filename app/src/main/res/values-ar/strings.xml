@@ -1223,6 +1223,8 @@
     <string name="settings_invert_right_stick_horizontal_desc">عكس الحركة الأفقية على العصا التناظرية اليمنى.</string>
     <string name="settings_invert_left_stick_horizontal">عكس العصا اليسرى أفقياً</string>
     <string name="settings_invert_left_stick_horizontal_desc">عكس الحركة الأفقية على العصا التناظرية اليسرى.</string>
+    <string name="settings_left_stick_as_dpad">اليد اليسرى كأسهم الاتجاه</string>
+    <string name="settings_left_stick_as_dpad_desc">تحويل حركة العصا التناظرية اليسرى إلى إدخالات أسهم اتجاه بثمانية اتجاهات بدلاً من محاور العصا التناظرية.</string>
     <string name="settings_help_thread_pinning">يثبت خيوط المحاكاة الرئيسية على أسرع أنوية وحدة المعالجة المركزية بدلاً من ترك تحديد المكان بالكامل لنظام Android. يمكن أن يحسن الاستقرار على الرقائق القوية أو الأجهزة المحمولة المبردة، لكنه قد يزيد الحرارة أو يقلل الأداء على بعض الأجهزة إذا كان المجدول سيوازن الحمل بشكل أفضل.</string>
     <string name="settings_thread_pinning">تثبيت الخيوط (Thread pinning)</string>
     <string name="settings_thread_pinning_desc">يحافظ على عمل EE و VU1 و GS على أسرع أنوية وحدة المعالجة المركزية عند الدعم.</string>

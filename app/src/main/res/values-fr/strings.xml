@@ -1225,6 +1225,8 @@
     <string name="settings_invert_right_stick_horizontal_desc">Inverser le mouvement horizontal sur le stick analogique droit.</string>
     <string name="settings_invert_left_stick_horizontal">Inverser le stick gauche horizontalement</string>
     <string name="settings_invert_left_stick_horizontal_desc">Inverser le mouvement horizontal sur le stick analogique gauche.</string>
+    <string name="settings_left_stick_as_dpad">Stick gauche comme croix directionnelle</string>
+    <string name="settings_left_stick_as_dpad_desc">Associe le mouvement du stick analogique gauche à des entrées de croix directionnelle à 8 directions au lieu des axes analogiques.</string>
     <string name="settings_help_thread_pinning">Épingle les threads d\'émulation principaux sur les cœurs de processeur les plus rapides au lieu de laisser le placement entièrement à Android. Cela peut améliorer la stabilité sur les puces puissantes ou les consoles portables refroidies, mais peut augmenter la chaleur ou réduire les performances sur certains appareils si le planificateur avait mieux équilibré la charge.</string>
     <string name="settings_thread_pinning">Épinglage des threads (Thread pinning)</string>
     <string name="settings_thread_pinning_desc">Maintient le travail de l\'EE, du VU1 et du GS sur les cœurs de processeur les plus rapides lorsque cela est pris en charge.</string>

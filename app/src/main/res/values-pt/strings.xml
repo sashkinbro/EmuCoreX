@@ -1225,6 +1225,8 @@
     <string name="settings_invert_right_stick_horizontal_desc">Inverter o movimento horizontal no analógico direito.</string>
     <string name="settings_invert_left_stick_horizontal">Inverter analógico esquerdo horizontalmente</string>
     <string name="settings_invert_left_stick_horizontal_desc">Inverter o movimento horizontal no analógico esquerdo.</string>
+    <string name="settings_left_stick_as_dpad">Analógico esquerdo como D-Pad</string>
+    <string name="settings_left_stick_as_dpad_desc">Mapeia o movimento do analógico esquerdo para entradas de D-Pad de 8 direções em vez de eixos analógicos.</string>
     <string name="settings_help_thread_pinning">Fixa as principais threads de emulação nos núcleos de CPU mais rápidos em vez de deixar a alocação inteiramente para o Android. Pode melhorar a estabilidade em chips poderosos ou portáteis refrigerados, mas pode aumentar o calor ou reduzir o desempenho em alguns dispositivos se o agendador tivesse equilibrado melhor a carga.</string>
     <string name="settings_thread_pinning">Fixação de threads (Thread pinning)</string>
     <string name="settings_thread_pinning_desc">Mantém o trabalho de EE, VU1 e GS nos núcleos de CPU mais rápidos, quando suportado.</string>

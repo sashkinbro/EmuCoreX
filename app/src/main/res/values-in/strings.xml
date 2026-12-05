@@ -907,6 +907,8 @@
     <string name="settings_invert_left_stick_desc">Balikkan gerakan vertikal pada stik analog kiri.</string>
     <string name="settings_invert_left_stick_horizontal">Balikkan Stik Kiri Secara Horizontal</string>
     <string name="settings_invert_left_stick_horizontal_desc">Balikkan gerakan horizontal pada stik analog kiri.</string>
+    <string name="settings_left_stick_as_dpad">Stik Kiri sebagai D-Pad</string>
+    <string name="settings_left_stick_as_dpad_desc">Petakan gerakan stik analog kiri ke input D-Pad 8 arah, bukan sumbu stik analog.</string>
     <string name="settings_invert_right_stick">Balikkan Stik Kanan</string>
     <string name="settings_invert_right_stick_desc">Balikkan gerakan vertikal pada stik analog kanan.</string>
     <string name="settings_invert_right_stick_horizontal">Balikkan Stik Kanan Secara Horizontal</string>

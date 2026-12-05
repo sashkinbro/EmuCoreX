@@ -1223,6 +1223,8 @@
     <string name="settings_invert_right_stick_horizontal_desc">오른쪽 아날로그 스틱의 수평 움직임을 반전합니다.</string>
     <string name="settings_invert_left_stick_horizontal">왼쪽 스틱 수평 반전</string>
     <string name="settings_invert_left_stick_horizontal_desc">왼쪽 아날로그 스틱의 수평 움직임을 반전합니다.</string>
+    <string name="settings_left_stick_as_dpad">왼쪽 스틱을 방향키로 사용</string>
+    <string name="settings_left_stick_as_dpad_desc">왼쪽 아날로그 스틱의 움직임을 아날로그 축 대신 8방향 방향키 입력으로 매핑합니다.</string>
     <string name="settings_help_thread_pinning">주요 에뮬레이션 스레드 배치를 Android에 전적으로 맡기지 않고 가장 빠른 CPU 코어에 고정합니다. 강력한 칩이나 냉각 기능이 있는 휴대용 기기에서는 안정성을 향상시킬 수 있지만, 스케줄러가 부하를 더 잘 분산시킬 수 있었던 일부 기기에서는 발열이 증가하거나 성능이 저하될 수 있습니다.</string>
     <string name="settings_thread_pinning">스레드 피닝 (Thread pinning)</string>
     <string name="settings_thread_pinning_desc">지원되는 경우 EE, VU1 및 GS 작업을 가장 빠른 CPU 코어에 유지합니다.</string>

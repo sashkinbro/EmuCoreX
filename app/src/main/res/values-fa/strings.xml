@@ -907,6 +907,8 @@
     <string name="settings_invert_left_stick_desc">معکوس کردن حرکت عمودی در استیک آنالوگ چپ.</string>
     <string name="settings_invert_left_stick_horizontal">معکوس کردن استیک چپ به صورت افقی</string>
     <string name="settings_invert_left_stick_horizontal_desc">معکوس کردن حرکت افقی در استیک آنالوگ چپ.</string>
+    <string name="settings_left_stick_as_dpad">استیک چپ به‌عنوان D-Pad</string>
+    <string name="settings_left_stick_as_dpad_desc">حرکت استیک آنالوگ چپ را به‌جای محورهای آنالوگ، به ورودی‌های D-Pad هشت‌جهته نگاشت می‌کند.</string>
     <string name="settings_invert_right_stick">معکوس کردن استیک راست</string>
     <string name="settings_invert_right_stick_desc">معکوس کردن حرکت عمودی در استیک آنالوگ راست.</string>
     <string name="settings_invert_right_stick_horizontal">معکوس کردن استیک راست به صورت افقی</string>

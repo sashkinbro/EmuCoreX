@@ -1225,6 +1225,8 @@
     <string name="settings_invert_right_stick_horizontal_desc">Invertir el movimiento horizontal en el joystick analógico derecho.</string>
     <string name="settings_invert_left_stick_horizontal">Invertir joystick izquierdo horizontalmente</string>
     <string name="settings_invert_left_stick_horizontal_desc">Invertir el movimiento horizontal en el joystick analógico izquierdo.</string>
+    <string name="settings_left_stick_as_dpad">Joystick izquierdo como cruceta</string>
+    <string name="settings_left_stick_as_dpad_desc">Asigna el movimiento del joystick analógico izquierdo a entradas de cruceta de 8 direcciones en lugar de ejes analógicos.</string>
     <string name="settings_help_thread_pinning">Fija los hilos principales de emulación a los núcleos de CPU más rápidos en lugar de dejar la asignación completamente a Android. Puede mejorar la estabilidad en chips potentes o consolas portátiles con refrigeración, pero puede aumentar la temperatura o reducir el rendimiento en algunos dispositivos si el programador hubiera equilibrado mejor la carga.</string>
     <string name="settings_thread_pinning">Fijación de hilos (Thread pinning)</string>
     <string name="settings_thread_pinning_desc">Mantiene el trabajo de EE, VU1 y GS en los núcleos de CPU más rápidos cuando es compatible.</string>

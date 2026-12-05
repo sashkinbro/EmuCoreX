@@ -966,6 +966,8 @@
     <string name="settings_invert_left_stick_desc">Odwróć pionowy ruch na lewej gałce analogowej.</string>
     <string name="settings_invert_left_stick_horizontal">Odwróć lewą gałkę w poziomie</string>
     <string name="settings_invert_left_stick_horizontal_desc">Odwróć poziomy ruch na lewej gałce analogowej.</string>
+    <string name="settings_left_stick_as_dpad">Lewa gałka jako D-Pad</string>
+    <string name="settings_left_stick_as_dpad_desc">Mapuj ruch lewej gałki analogowej na 8-kierunkowe wejścia D-Pada zamiast osi analogowych.</string>
     <string name="settings_invert_right_stick">Odwróć prawą gałkę</string>
     <string name="settings_invert_right_stick_desc">Odwróć pionowy ruch na prawej gałce analogowej.</string>
     <string name="settings_invert_right_stick_horizontal">Odwróć prawą gałkę w poziomie</string>
