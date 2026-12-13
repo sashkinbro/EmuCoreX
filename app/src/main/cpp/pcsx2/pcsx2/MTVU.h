@@ -87,14 +87,35 @@ public:
 	// Waits till MTVU is done processing
 	void WaitVU(SYNCPROF_CALLER_PARAM);
 
-	// Most EE/GS polling points have no new VU-thread messages. Keep the
-	// acquire load here and call out only when something needs applying.
+	// Most EE/GS polling points have no new VU-thread messages. Avoid an acquire
+	// barrier on the common empty read; Apply_MTVUChanges runs acquire/acq_rel
+	// barriers when any interrupt bit is actually set.
 	__fi void Get_MTVUChanges()
 	{
-		const u32 interrupts = mtvuInterrupts.load(std::memory_order_acquire);
+		const u32 interrupts = mtvuInterrupts.load(std::memory_order_relaxed);
 		if (interrupts)
 			Apply_MTVUChanges(interrupts);
 	}
+
+	struct ScopedBatch
+	{
+		VU_Thread& thread;
+		bool active;
+		explicit ScopedBatch(VU_Thread& t, bool enable = true)
+			: thread(t)
+			, active(enable)
+		{
+			if (active)
+				++thread.m_batch_depth;
+		}
+		~ScopedBatch()
+		{
+			if (active && --thread.m_batch_depth == 0)
+				thread.FlushPendingWrites();
+		}
+		ScopedBatch(const ScopedBatch&) = delete;
+		ScopedBatch& operator=(const ScopedBatch&) = delete;
+	};
 
 	void ExecuteVU(u32 vu_addr, u32 vif_top, u32 vif_itop, u32 fbrst);
 
@@ -125,7 +146,10 @@ private:
 
 	u32* GetWritePtr();
 
+	u64 UncommittedWords() const;
 	void CommitWritePos();
+	void CommitOrDefer();
+	void FlushPendingWrites();
 	void CommitReadPos();
 
 	u32 Read();
@@ -142,6 +166,7 @@ private:
 	u32 Get_vuCycles();
 
 	u64 m_next_packet_order = 1;
+	u32 m_batch_depth = 0;
 };
 
 extern VU_Thread& vu1Thread;

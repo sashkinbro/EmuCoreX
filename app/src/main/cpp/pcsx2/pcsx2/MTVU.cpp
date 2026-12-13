@@ -137,6 +137,7 @@ void VU_Thread::Reset()
 	m_write_sequence = 0;
 	m_cached_read_sequence = 0;
 	m_committed_write_pos = 0;
+	m_batch_depth = 0;
 	std::memset(&vif, 0, sizeof(vif));
 	std::memset(&vifRegs, 0, sizeof(vifRegs));
 	for (size_t i = 0; i < 4; ++i)
@@ -200,7 +201,7 @@ void VU_Thread::ExecuteRingBuffer()
 
 					gifUnit.gifPath[GIF_PATH_1].FinishGSPacketMTVU();
 					pending_xgkick_posts++;
-					vuCycles[vuCycleIdx].store(VU1.cycle, std::memory_order_release);
+					vuCycles[vuCycleIdx].store(VU1.cycle, std::memory_order_relaxed);
 					vuCycleIdx = (vuCycleIdx + 1) & 3;
 					break;
 				}
@@ -287,15 +288,16 @@ __ri void VU_Thread::WaitOnSize(s32 size)
 #ifdef EMUCOREX_SYNC_PROF
 	SyncProf::BlockTimer prof(SyncProf::SiteVuWaitOnSize, false);
 #endif
+	const u64 pending_write_sequence = m_write_sequence + UncommittedWords();
 	for (;;)
 	{
-		const u64 cached_used_words = m_write_sequence - m_cached_read_sequence;
+		const u64 cached_used_words = pending_write_sequence - m_cached_read_sequence;
 		pxAssert(cached_used_words <= static_cast<u64>(buffer_size));
 		if ((cached_used_words + static_cast<u64>(size) + SAFETY_WORDS) < static_cast<u64>(buffer_size))
 			break;
 
 		m_cached_read_sequence = m_ato_read_sequence.load(std::memory_order_acquire);
-		const u64 used_words = m_write_sequence - m_cached_read_sequence;
+		const u64 used_words = pending_write_sequence - m_cached_read_sequence;
 		pxAssert(used_words <= static_cast<u64>(buffer_size));
 		if ((used_words + static_cast<u64>(size) + SAFETY_WORDS) < static_cast<u64>(buffer_size))
 			break;
@@ -304,6 +306,8 @@ __ri void VU_Thread::WaitOnSize(s32 size)
 #ifdef EMUCOREX_SYNC_PROF
 			prof.Arm();
 #endif
+			if (m_write_pos != m_committed_write_pos)
+				CommitWritePos();
 			KickStart();
 			// Locking might trigger a full flush of the ring buffer. Yield
 			// will be more aggressive, and only flush the minimal size.
@@ -331,6 +335,8 @@ void VU_Thread::ReserveSpace(s32 size)
 		// Reset local write pointer/position
 		m_write_pos = 0;
 		CommitWritePos();
+		if (m_batch_depth > 0)
+			KickStart();
 	}
 
 	WaitOnSize(size);
@@ -349,11 +355,16 @@ __fi u32* VU_Thread::GetWritePtr()
 	return &buffer[m_write_pos];
 }
 
-__fi void VU_Thread::CommitWritePos()
+__fi u64 VU_Thread::UncommittedWords() const
 {
-	const u64 committed_words = (m_write_pos >= m_committed_write_pos) ?
+	return (m_write_pos >= m_committed_write_pos) ?
 		static_cast<u64>(m_write_pos - m_committed_write_pos) :
 		static_cast<u64>(buffer_size - m_committed_write_pos + m_write_pos);
+}
+
+__fi void VU_Thread::CommitWritePos()
+{
+	const u64 committed_words = UncommittedWords();
 	m_write_sequence += committed_words;
 	m_committed_write_pos = m_write_pos;
 	m_ato_write_pos.store(m_write_pos, std::memory_order_release);
@@ -362,6 +373,25 @@ __fi void VU_Thread::CommitWritePos()
 		KickStart();
 	if (MTVU_SYNC_MODE)
 		WaitVU(SYNCPROF_CALLER(Internal));
+}
+
+__fi void VU_Thread::FlushPendingWrites()
+{
+	if (m_write_pos != m_committed_write_pos)
+	{
+		CommitWritePos();
+		KickStart();
+	}
+}
+
+__fi void VU_Thread::CommitOrDefer()
+{
+	if (m_batch_depth == 0 || MTVU_ALWAYS_KICK || MTVU_SYNC_MODE ||
+		UncommittedWords() >= (_16kb / sizeof(u32)))
+	{
+		CommitWritePos();
+		KickStart();
+	}
 }
 
 __fi void VU_Thread::CommitReadPos()
@@ -422,10 +452,10 @@ __fi void VU_Thread::WriteRegs(VIFregisters* src)
 // Used for vu cycle stealing hack
 u32 VU_Thread::Get_vuCycles()
 {
-	return (vuCycles[0].load(std::memory_order_acquire) +
-			vuCycles[1].load(std::memory_order_acquire) +
-			vuCycles[2].load(std::memory_order_acquire) +
-			vuCycles[3].load(std::memory_order_acquire)) >>
+	return (vuCycles[0].load(std::memory_order_relaxed) +
+			vuCycles[1].load(std::memory_order_relaxed) +
+			vuCycles[2].load(std::memory_order_relaxed) +
+			vuCycles[3].load(std::memory_order_relaxed)) >>
 		   2;
 }
 
@@ -508,12 +538,14 @@ void VU_Thread::KickStart()
 
 bool VU_Thread::IsDone()
 {
-	return m_ato_read_sequence.load(std::memory_order_acquire) == m_write_sequence;
+	return (m_write_pos == m_committed_write_pos) &&
+		(m_ato_read_sequence.load(std::memory_order_acquire) == m_write_sequence);
 }
 
 void VU_Thread::WaitVU(SYNCPROF_CALLER_DEF)
 {
 	MTVU_LOG("MTVU - WaitVU!");
+	FlushPendingWrites();
 #ifdef EMUCOREX_SYNC_PROF
 	SyncProf::BlockTimer prof(SyncProf::SiteWaitVUFirst + static_cast<uint32_t>(sp_caller), !IsDone());
 #endif
@@ -559,8 +591,7 @@ void VU_Thread::VifUnpack(vifStruct& _vif, VIFregisters& _vifRegs, const u8* dat
 	WriteRegs(&_vifRegs);
 	Write(size);
 	Write(data, size);
-	CommitWritePos();
-	KickStart();
+	CommitOrDefer();
 }
 
 void VU_Thread::WriteMicroMem(u32 vu_micro_addr, const void* data, u32 size)
@@ -571,8 +602,7 @@ void VU_Thread::WriteMicroMem(u32 vu_micro_addr, const void* data, u32 size)
 	Write(vu_micro_addr);
 	Write(size);
 	Write(data, size);
-	CommitWritePos();
-	KickStart();
+	CommitOrDefer();
 }
 
 void VU_Thread::WriteDataMem(u32 vu_data_addr, const void* data, u32 size)
@@ -583,8 +613,7 @@ void VU_Thread::WriteDataMem(u32 vu_data_addr, const void* data, u32 size)
 	Write(vu_data_addr);
 	Write(size);
 	Write(data, size);
-	CommitWritePos();
-	KickStart();
+	CommitOrDefer();
 }
 
 void VU_Thread::WriteVIRegs(REG_VI* viRegs)
@@ -613,8 +642,7 @@ void VU_Thread::WriteCol(vifStruct& _vif)
 	ReserveSpace(1 + size_u32(sizeof(_vif.MaskCol)));
 	Write(MTVU_VIF_WRITE_COL);
 	Write(&_vif.MaskCol, sizeof(_vif.MaskCol));
-	CommitWritePos();
-	KickStart();
+	CommitOrDefer();
 }
 
 void VU_Thread::WriteRow(vifStruct& _vif)
@@ -623,6 +651,5 @@ void VU_Thread::WriteRow(vifStruct& _vif)
 	ReserveSpace(1 + size_u32(sizeof(_vif.MaskRow)));
 	Write(MTVU_VIF_WRITE_ROW);
 	Write(&_vif.MaskRow, sizeof(_vif.MaskRow));
-	CommitWritePos();
-	KickStart();
+	CommitOrDefer();
 }

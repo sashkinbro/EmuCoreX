@@ -5613,7 +5613,8 @@ void GSDeviceVK::IASetVertexBuffer(const void* vertex, size_t stride, size_t cou
 			pxFailRel("Failed to reserve space for vertices");
 	}
 
-	m_vertex.start = m_vertex_stream_buffer.GetCurrentOffset() / stride;
+	const u32 offset = m_vertex_stream_buffer.GetCurrentOffset();
+	m_vertex.start = ((stride & (stride - 1)) == 0) ? (offset >> std::countr_zero(stride)) : static_cast<u32>(offset / stride);
 	m_vertex.count = count;
 
 	GSVector4i::storent(m_vertex_stream_buffer.GetCurrentHostPointer(), vertex, count * stride);

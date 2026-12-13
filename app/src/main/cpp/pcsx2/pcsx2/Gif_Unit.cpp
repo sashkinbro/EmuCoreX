@@ -224,6 +224,7 @@ bool SaveStateBase::gifPathFreeze(u32 path)
 	{
 		gifPath.readAmount = 0;
 		gifPath.gsPack.readAmount = 0;
+		gifPath.mtvu.cachedReadAmount = 0;
 	}
 
 	return IsOkay();

@@ -220,6 +220,9 @@ struct Gif_Path_MTVU
 	// memory overhead. Note the struct is instantied 3 times (for each gif
 	// path)
 	ringbuffer_base<GS_Packet, MTGS::RingBufferSize / 2> gsPackQueue;
+	// Producer-private conservative upper bound on readAmount; lives in mtvu so
+	// FreezeMem(&gifPath, sizeof(gifPath) - sizeof(gifPath.mtvu)) stays byte-identical.
+	s32 cachedReadAmount = 0;
 	Gif_Path_MTVU() { Reset(); }
 	void Reset()
 	{
@@ -227,6 +230,7 @@ struct Gif_Path_MTVU
 		gsPackQueue.reset();
 		fakePacket.Reset();
 		fakePacket.size = ~0u; // Used to indicate that its a fake packet
+		cachedReadAmount = 0;
 	}
 };
 
@@ -303,6 +307,11 @@ struct Gif_Path
 
 	bool isMTVU() const { return !idx && THREAD_VU1; }
 	s32 getReadAmount() const { return readAmount.load(std::memory_order_acquire) + gsPack.readAmount; }
+	__fi void addReadAmount(s32 delta)
+	{
+		mtvu.cachedReadAmount += delta;
+		readAmount.fetch_add(delta, std::memory_order_relaxed);
+	}
 	bool hasDataRemaining() const { return curOffset < curSize; }
 	bool isDone() const { return isMTVU() ? !mtvu.fakePackets : (!hasDataRemaining() && (state == GIF_PATH_IDLE || state == GIF_PATH_WAIT)); }
 
@@ -335,12 +344,17 @@ struct Gif_Path
 		s32 intersect = sizeToAdd - offset;
 		if (intersect < 0)
 			intersect = 0;
-		for (;;)
+		const s32 needed = sizeToAdd - intersect;
+		if ((offset - (mtvu.cachedReadAmount + gsPack.readAmount)) < needed) [[unlikely]]
 		{
-			s32 frontFree = offset - getReadAmount();
-			if (frontFree >= sizeToAdd - intersect)
-				break;
-			mtgsReadWait();
+			for (;;)
+			{
+				const s32 ra = readAmount.load(std::memory_order_acquire);
+				mtvu.cachedReadAmount = ra;
+				if ((offset - (ra + gsPack.readAmount)) >= needed)
+					break;
+				mtgsReadWait();
+			}
 		}
 		if (offset < (s32)buffLimit)
 		{ // Needed for correct readAmount values
@@ -372,15 +386,21 @@ struct Gif_Path
 			GUNIT_LOG("CopyGSPacketData: Realigning packet!");
 			RealignPacket();
 		}
-		for (;;)
+		const s32 offset = curOffset - gsPack.size;
+		auto hasRoom = [&](s32 readAmt) {
+			const s32 readPos = offset - (readAmt + gsPack.readAmount);
+			return (readPos >= 0) || (((s32)buffLimit + readPos) > ((s32)curSize + (s32)size));
+		};
+		if (!hasRoom(mtvu.cachedReadAmount)) [[unlikely]]
 		{
-			s32 offset = curOffset - gsPack.size;
-			s32 readPos = offset - getReadAmount();
-			if (readPos >= 0)
-				break; // MTGS is reading in back of curOffset
-			if ((s32)buffLimit + readPos > (s32)curSize + (s32)size)
-				break;      // Enough free front space
-			mtgsReadWait(); // Let MTGS run to free up buffer space
+			for (;;)
+			{
+				const s32 ra = readAmount.load(std::memory_order_acquire);
+				mtvu.cachedReadAmount = ra;
+				if (hasRoom(ra))
+					break;
+				mtgsReadWait(); // Let MTGS run to free up buffer space
+			}
 		}
 		pxAssertMsg(curSize + size <= buffSize, "Gif Path Buffer Overflow!");
 		memcpy(&buffer[curSize], pMem, size);
@@ -543,7 +563,7 @@ struct Gif_Path
 	{
 		// Performance note: fetch_add atomic operation might create some stall for atomic
 		// operation in gsPack.push
-		readAmount.fetch_add(gsPack.size + gsPack.readAmount, std::memory_order_acq_rel);
+		addReadAmount(gsPack.size + gsPack.readAmount);
 		u32 push_attempts = 0;
 #ifdef EMUCOREX_SYNC_PROF
 		SyncProf::BlockTimer prof_push(SyncProf::SiteGifPushFull, false);

@@ -471,7 +471,7 @@ void MTGS::MainLoop()
 					{
 						GSgifTransfer((u8*)&path.buffer[offset], size / 16);
 					}
-					path.readAmount.fetch_sub(size, std::memory_order_acq_rel);
+					path.readAmount.fetch_sub(size, std::memory_order_release);
 					break;
 				}
 
@@ -1223,7 +1223,7 @@ void Gif_AddCompletedGSPacket(GS_Packet& gsPack, GIF_PATH path)
 	else
 	{
 		pxAssertMsg(!gsPack.readAmount, "Gif Unit - gsPack.readAmount only valid for MTVU path 1!");
-		gifUnit.gifPath[path].readAmount.fetch_add(gsPack.size);
+		gifUnit.gifPath[path].addReadAmount(gsPack.size);
 		MTGS::SendSimpleGSPacket(MTGS::Command::GSPacket, gsPack.offset, gsPack.size, path);
 	}
 }
@@ -1231,7 +1231,7 @@ void Gif_AddCompletedGSPacket(GS_Packet& gsPack, GIF_PATH path)
 void Gif_AddBlankGSPacket(u32 size, GIF_PATH path)
 {
 	//DevCon.WriteLn("Adding Blank Gif Packet [size=%x]", size);
-	gifUnit.gifPath[path].readAmount.fetch_add(size);
+	gifUnit.gifPath[path].addReadAmount(size);
 	MTGS::SendSimpleGSPacket(MTGS::Command::GSPacket, ~0u, size, path);
 }
 

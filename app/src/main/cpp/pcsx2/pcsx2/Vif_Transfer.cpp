@@ -4,6 +4,7 @@
 #include "Common.h"
 #include "Vif_Dma.h"
 #include "Vif_Dynarec.h"
+#include "MTVU.h"
 
 //------------------------------------------------------------------
 // VifCode Transfer Interpreter (Vif0/Vif1)
@@ -20,6 +21,7 @@ _vifT void vifTransferLoop(u32* &data) {
 	vifXRegs.stat.VPS |= VPS_TRANSFERRING;
 	vifXRegs.stat.ER1  = false;
 	//VIF_LOG("Starting VIF%d loop, pSize = %x, stalled = %x", idx, pSize, vifX.vifstalled.enabled );
+	VU_Thread::ScopedBatch mtvu_batch(vu1Thread, (idx == 1) && THREAD_VU1);
 	while (pSize > 0 && !vifX.IsWaitingForStallState()) {
 
 		if(!vifX.cmd) { // Get new VifCode

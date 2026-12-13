@@ -158,6 +158,40 @@ static void GSVectorArm64Tests()
         Check(dst[3].U64[0] == static_cast<u64>(table[idx.extract16<6>()]),
             "gs-vector-arm64 gather64_16 dst[3] reads index 6 (not 8)");
     }
+
+    // 9. storent(dst, src, size) block copy parity across aligned & unaligned sizes and tails
+    {
+        static constexpr size_t kSizes[] = {0, 1, 7, 15, 16, 17, 24, 31, 32, 33, 48, 63, 64, 65, 96, 112, 128, 192, 255, 256, 304};
+        alignas(64) u8 src_buf[512];
+        alignas(64) u8 dst_buf[512];
+        alignas(64) u8 ref_buf[512];
+        for (size_t i = 0; i < sizeof(src_buf); ++i)
+            src_buf[i] = static_cast<u8>((i * 73u + 19u) ^ (i >> 3));
+
+        bool all_ok = true;
+        for (size_t align_off : {size_t(0), size_t(4), size_t(8), size_t(15)})
+        {
+            for (size_t sz : kSizes)
+            {
+                std::memset(dst_buf, 0xA5, sizeof(dst_buf));
+                std::memset(ref_buf, 0xA5, sizeof(ref_buf));
+                const u8* s = src_buf + 32 + align_off;
+                u8* d = dst_buf + 32 + align_off;
+                u8* r = ref_buf + 32 + align_off;
+                if (sz > 0)
+                    std::memcpy(r, s, sz);
+                GSVector4i::storent(d, s, sz);
+                if (std::memcmp(dst_buf, ref_buf, sizeof(dst_buf)) != 0)
+                {
+                    all_ok = false;
+                    break;
+                }
+            }
+            if (!all_ok)
+                break;
+        }
+        Check(all_ok, "gs-vector-arm64 storent block copy parity and canary integrity");
+    }
 }
 
 static void Spu2ReverbResampleTests()

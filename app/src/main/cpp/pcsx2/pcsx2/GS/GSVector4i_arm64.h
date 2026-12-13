@@ -1665,29 +1665,54 @@ public:
 
 	__forceinline static void storent(void* RESTRICT dst, const void* RESTRICT src, size_t size)
 	{
-		const GSVector4i* s = (const GSVector4i*)src;
-		GSVector4i* d = (GSVector4i*)dst;
-
 		if (size == 0)
 			return;
 
-		size_t i = 0;
-		size_t j = size >> 6;
+		const u8* s = static_cast<const u8*>(src);
+		u8* d = static_cast<u8*>(dst);
 
-		for (; i < j; i++, s += 4, d += 4)
+		size_t chunks = size >> 6;
+		if (chunks)
 		{
-			storent(&d[0], s[0]);
-			storent(&d[1], s[1]);
-			storent(&d[2], s[2]);
-			storent(&d[3], s[3]);
+			do
+			{
+				__asm__ __volatile__(
+					"ldp q0, q1, [%[s]]\n\t"
+					"ldp q2, q3, [%[s], #32]\n\t"
+					"stnp q0, q1, [%[d]]\n\t"
+					"stnp q2, q3, [%[d], #32]\n\t"
+					:
+					: [s] "r"(s), [d] "r"(d)
+					: "v0", "v1", "v2", "v3", "memory");
+				s += 64;
+				d += 64;
+			} while (--chunks);
 		}
 
 		size &= 63;
-
-		if (size == 0)
-			return;
-
-		memcpy(d, s, size);
+		if (size >= 32)
+		{
+			__asm__ __volatile__(
+				"ldp q0, q1, [%[s]]\n\t"
+				"stnp q0, q1, [%[d]]\n\t"
+				:
+				: [s] "r"(s), [d] "r"(d)
+				: "v0", "v1", "memory");
+			s += 32;
+			d += 32;
+			size -= 32;
+		}
+		if (size >= 16)
+		{
+			vst1q_s32(reinterpret_cast<int32_t*>(d), vld1q_s32(reinterpret_cast<const int32_t*>(s)));
+			s += 16;
+			d += 16;
+			size -= 16;
+		}
+		if (size != 0)
+		{
+			std::memcpy(d, s, size);
+		}
 	}
 
 	__forceinline static void mix4(GSVector4i& a, GSVector4i& b)
