@@ -151,6 +151,7 @@ class GameplayProfilingDeviceTest {
                                 // Operator must inspect the screenshot before selecting gameplay.
                                 screenshot("phase-$id-$requested")
                                 phase = requested
+                                NativeApp.setPerformanceMetricsEnabled(true, true, gpuTiming)
                             }
                             "dump" -> {
                                 val frames = command.optInt("frames", 3).also { require(it in 1..120) }
@@ -167,6 +168,7 @@ class GameplayProfilingDeviceTest {
                                 held.keys.toList().forEach { NativeApp.setPadButton(0, it, 0, false); held.remove(it) }
                                 check(NativeApp.loadStateFromSlot(command.getInt("slot").also { require(it in 0..9) }))
                                 NativeApp.setFrameLimitEnabled(!unlimited)
+                                NativeApp.setPerformanceMetricsEnabled(true, true, gpuTiming)
                             }
                             "stop" -> stop = true
                             else -> error("Unknown gameplay command")
@@ -182,6 +184,7 @@ class GameplayProfilingDeviceTest {
                 if (now - lastSample >= 500) {
                     val sample = readMetricsSample()
                     val sequence = sample.substringBefore('\n').toLong()
+                    if (sequence == 0L) NativeApp.setPerformanceMetricsEnabled(true, true, gpuTiming)
                     val snapshot = sample.substringAfter('\n')
                     val fps = snapshot.lineSequence().firstOrNull()?.toDoubleOrNull()
                     val fresh = sequence > lastSequence && snapshot.isNotEmpty()

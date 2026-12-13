@@ -15,6 +15,5 @@ internal fun EmulationUiState.withCurrentSession(current: EmulationUiState): Emu
     currentGameTitle = current.currentGameTitle,
     currentGameSubtitle = current.currentGameSubtitle,
     currentGameCoverArtPath = current.currentGameCoverArtPath,
-    isAutoSaveInProgress = current.isAutoSaveInProgress,
-    activePlayTimeMs = current.activePlayTimeMs
+    isAutoSaveInProgress = current.isAutoSaveInProgress
 )

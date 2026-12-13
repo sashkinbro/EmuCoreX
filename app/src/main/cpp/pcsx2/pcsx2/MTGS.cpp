@@ -149,7 +149,11 @@ void MTGS::ThreadEntryPoint()
 
 	// Set GS thread to normal priority (slightly lower than VU1)
 #ifdef __linux__
+#if defined(__ANDROID__)
+	Threading::ThreadHandle::GetForCallingThread().SetNicePriority(-4);
+#else
 	nice(0); // Default priority
+#endif
 #endif
 
 	// GS can hit SMC write traps when executing InitAndReadFIFO

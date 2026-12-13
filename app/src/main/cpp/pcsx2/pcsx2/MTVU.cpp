@@ -150,8 +150,12 @@ void VU_Thread::ExecuteRingBuffer()
 
 	// Set VU1 thread to slightly higher priority for better performance
 #ifdef __linux__
+#if defined(__ANDROID__)
+	Threading::ThreadHandle::GetForCallingThread().SetNicePriority(-4);
+#else
 	// Use nice() to increase priority (negative value = higher priority)
 	nice(-2);
+#endif
 #endif
 
 	for (;;)
@@ -220,10 +224,10 @@ void VU_Thread::ExecuteRingBuffer()
 					break;
 				}
 				case MTVU_VU_WRITE_VIREGS:
-					Read(&VU1.VI, size_u32(32));
+					Read(&VU1.VI, sizeof(VU1.VI));
 					break;
 				case MTVU_VU_WRITE_VFREGS:
-					Read(&VU1.VF, size_u32(4*32));
+					Read(&VU1.VF, sizeof(VU1.VF));
 					break;
 				case MTVU_VIF_WRITE_COL:
 					Read(&vif.MaskCol, sizeof(vif.MaskCol));
@@ -586,9 +590,9 @@ void VU_Thread::WriteDataMem(u32 vu_data_addr, const void* data, u32 size)
 void VU_Thread::WriteVIRegs(REG_VI* viRegs)
 {
 	MTVU_LOG("MTVU - WriteRegs!");
-	ReserveSpace(1 + size_u32(32));
+	ReserveSpace(1 + size_u32(sizeof(VU1.VI)));
 	Write(MTVU_VU_WRITE_VIREGS);
-	Write(viRegs, size_u32(32));
+	Write(viRegs, sizeof(VU1.VI));
 	CommitWritePos();
 	KickStart();
 }
@@ -596,9 +600,9 @@ void VU_Thread::WriteVIRegs(REG_VI* viRegs)
 void VU_Thread::WriteVFRegs(VECTOR* vfRegs)
 {
 	MTVU_LOG("MTVU - WriteRegs!");
-	ReserveSpace(1 + size_u32(32*4));
+	ReserveSpace(1 + size_u32(sizeof(VU1.VF)));
 	Write(MTVU_VU_WRITE_VFREGS);
-	Write(vfRegs, size_u32(32*4));
+	Write(vfRegs, sizeof(VU1.VF));
 	CommitWritePos();
 	KickStart();
 }

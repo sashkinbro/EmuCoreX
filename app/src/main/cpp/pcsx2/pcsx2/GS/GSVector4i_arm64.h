@@ -707,7 +707,7 @@ public:
 	__forceinline GSVector4i srlv16(const GSVector4i& v) const
 	{
 		return GSVector4i(
-			vreinterpretq_s32_s16(vshlq_s16(vreinterpretq_s16_s32(v4s), vnegq_s16(vreinterpretq_s16_s32(v.v4s)))));
+			vreinterpretq_s32_u16(vshlq_u16(vreinterpretq_u16_s32(v4s), vnegq_s16(vreinterpretq_s16_s32(v.v4s)))));
 	}
 
 	template <int i>
@@ -725,7 +725,7 @@ public:
 	__forceinline GSVector4i srav16(const GSVector4i& v) const
 	{
 		return GSVector4i(
-			vreinterpretq_s32_u16(vshlq_u16(vreinterpretq_u16_s32(v4s), vnegq_s16(vreinterpretq_s16_s32(v.v4s)))));
+			vreinterpretq_s32_s16(vshlq_s16(vreinterpretq_s16_s32(v4s), vnegq_s16(vreinterpretq_s16_s32(v.v4s)))));
 	}
 
 	template <int i>
@@ -764,7 +764,7 @@ public:
 
 	__forceinline GSVector4i srav32(const GSVector4i& v) const
 	{
-		return GSVector4i(vshlq_s32(vreinterpretq_u32_s32(v4s), vnegq_s32(v.v4s)));
+		return GSVector4i(vshlq_s32(v4s, vnegq_s32(v.v4s)));
 	}
 
 	template <int i>
@@ -775,7 +775,7 @@ public:
 
 	__forceinline GSVector4i sll64(s32 i) const
 	{
-		return GSVector4i(vreinterpretq_s32_s64(vshlq_s64(vreinterpretq_s64_s32(v4s), vdupq_n_s16(i))));
+		return GSVector4i(vreinterpretq_s32_s64(vshlq_s64(vreinterpretq_s64_s32(v4s), vdupq_n_s64(i))));
 	}
 
 	__forceinline GSVector4i sllv64(const GSVector4i& v) const
@@ -791,7 +791,7 @@ public:
 
 	__forceinline GSVector4i sra64(s32 i) const
 	{
-		return GSVector4i(vreinterpretq_s32_s64(vshlq_s64(vreinterpretq_s64_s32(v4s), vdupq_n_s16(-i))));
+		return GSVector4i(vreinterpretq_s32_s64(vshlq_s64(vreinterpretq_s64_s32(v4s), vdupq_n_s64(-i))));
 	}
 
 	__forceinline GSVector4i srav64(const GSVector4i& v) const
@@ -808,7 +808,7 @@ public:
 
 	__forceinline GSVector4i srl64(s32 i) const
 	{
-		return GSVector4i(vreinterpretq_s32_u64(vshlq_u64(vreinterpretq_u64_s32(v4s), vdupq_n_u16(-i))));
+		return GSVector4i(vreinterpretq_s32_u64(vshlq_u64(vreinterpretq_u64_s32(v4s), vdupq_n_s64(-i))));
 	}
 
 	__forceinline GSVector4i srlv64(const GSVector4i& v) const
@@ -1111,8 +1111,7 @@ public:
 
 	__forceinline bool allfalse() const
 	{
-		// MSB should be clear in all 8-bit lanes.
-		return (vmaxvq_u32(vreinterpretq_u8_s32(v4s)) & 0x80) != 0x80;
+		return (vgetq_lane_u64(vreinterpretq_u64_s32(v4s), 0) | vgetq_lane_u64(vreinterpretq_u64_s32(v4s), 1)) == 0;
 	}
 
 	template <int i>
@@ -1557,7 +1556,7 @@ public:
 		dst[0] = gather64_16<0>(ptr);
 		dst[1] = gather64_16<2>(ptr);
 		dst[2] = gather64_16<4>(ptr);
-		dst[3] = gather64_16<8>(ptr);
+		dst[3] = gather64_16<6>(ptr);
 	}
 
 	template <class T>

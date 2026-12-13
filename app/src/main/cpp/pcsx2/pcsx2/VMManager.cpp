@@ -58,6 +58,9 @@
 #include "arm64/vuaot/VuAotLive.h"
 #endif
 #if defined(__ANDROID__)
+#include "emucorex/android_adpf.h"
+#include <array>
+#include <bit>
 #include <sys/resource.h>
 #endif
 #if defined(__ANDROID__) && defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS) && !defined(NDEBUG)
@@ -2850,6 +2853,30 @@ void VMManager::UpdateTargetSpeed()
 		}
 		ResetFrameLimiter();
 	}
+#if defined(__ANDROID__)
+	if (GetState() == VMState::Shutdown || s_limiter_mode != LimiterModeType::Nominal ||
+		s_target_speed <= 0.0f || s_target_speed > 1.05f)
+	{
+		AndroidAdpf::Shutdown();
+	}
+	else
+	{
+		const float clamped_fps = (frame_rate > 1.0f) ? std::clamp(frame_rate * s_target_speed, 25.0f, 120.0f) : 60.0f;
+		const int64_t target_ns = static_cast<int64_t>(1'000'000'000.0 / static_cast<double>(clamped_fps));
+		std::array<int32_t, 3> adpf_tids{};
+		size_t adpf_count = 0;
+		if (const u32 tid = s_vm_thread_handle.GetNativeId(); tid != 0)
+			adpf_tids[adpf_count++] = static_cast<int32_t>(tid);
+		if (const u32 tid = MTGS::GetThreadHandle().GetNativeId(); tid != 0)
+			adpf_tids[adpf_count++] = static_cast<int32_t>(tid);
+		if (EmuConfig.Speedhacks.vuThread)
+		{
+			if (const u32 tid = vu1Thread.GetThreadHandle().GetNativeId(); tid != 0)
+				adpf_tids[adpf_count++] = static_cast<int32_t>(tid);
+		}
+		AndroidAdpf::UpdateSessionThreads(adpf_tids.data(), adpf_count, target_ns);
+	}
+#endif
 }
 
 bool VMManager::IsTargetSpeedAdjustedToHost()
@@ -4410,6 +4437,75 @@ static u64 ChooseGSBackThreadAffinity(u64 gs_mask,u64 occupied)
 #endif
 }
 
+#if defined(__ANDROID__)
+static void SyncAndroidAdpfState(bool mtvu)
+{
+	if (VMManager::GetState() == VMState::Shutdown || s_limiter_mode != LimiterModeType::Nominal ||
+		s_target_speed <= 0.0f || s_target_speed > 1.05f)
+	{
+		AndroidAdpf::Shutdown();
+		return;
+	}
+
+	std::array<int32_t, 3> adpf_tids{};
+	size_t adpf_count = 0;
+	if (const u32 tid = s_vm_thread_handle.GetNativeId(); tid != 0)
+		adpf_tids[adpf_count++] = static_cast<int32_t>(tid);
+	if (const u32 tid = MTGS::GetThreadHandle().GetNativeId(); tid != 0)
+		adpf_tids[adpf_count++] = static_cast<int32_t>(tid);
+	if (mtvu)
+	{
+		if (const u32 tid = vu1Thread.GetThreadHandle().GetNativeId(); tid != 0)
+			adpf_tids[adpf_count++] = static_cast<int32_t>(tid);
+	}
+	const float fps = VMManager::GetFrameRate();
+	const float clamped_fps = (fps > 1.0f) ? std::clamp(fps * s_target_speed, 25.0f, 120.0f) : 60.0f;
+	AndroidAdpf::UpdateSessionThreads(adpf_tids.data(), adpf_count,
+		static_cast<int64_t>(1'000'000'000.0 / static_cast<double>(clamped_fps)));
+}
+
+static u64 ResolveAndroidIopAffinityOverride(u64 default_mask)
+{
+#if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS) && !defined(NDEBUG)
+	if (default_mask != 0)
+	{
+		char value[PROP_VALUE_MAX] = {};
+		const int length = __system_property_get("debug.emucorex.iop_affinity_mask", value);
+		if (length > 0)
+		{
+			std::string_view digits(value, static_cast<size_t>(length));
+			if (digits.starts_with("0x") || digits.starts_with("0X"))
+				digits.remove_prefix(2);
+
+			u64 known_processor_mask = 0;
+			for (const u32 processor_id : s_processor_list)
+			{
+				if (processor_id < 64)
+					known_processor_mask |= u64{1} << processor_id;
+			}
+
+			std::string_view remaining;
+			const std::optional<u64> parsed = (digits.empty() || digits.size() > 16) ? std::nullopt :
+				StringUtil::FromChars<u64>(digits, 16, &remaining);
+			if (parsed.has_value() && remaining.empty() && *parsed != 0 && known_processor_mask != 0 &&
+				(*parsed & ~known_processor_mask) == 0)
+			{
+				static bool logged = false;
+				if (!logged)
+				{
+					INFO_LOG("Debug IOP affinity mask override selected: 0x{:x} (known processor mask 0x{:x})",
+						*parsed, known_processor_mask);
+					logged = true;
+				}
+				return *parsed;
+			}
+		}
+	}
+#endif
+	return default_mask;
+}
+#endif
+
 void VMManager::SetEmuThreadAffinities()
 {
 	const bool new_pin_enable = (GetState() != VMState::Shutdown && EmuConfig.EnableThreadPinning);
@@ -4435,6 +4531,17 @@ void VMManager::SetEmuThreadAffinities()
 	placed_tier = new_tier_enable;
 	if (IopThread::g_thread.IsRunning())
 		IopThread::g_thread.GetThreadHandle().SetAffinity(0);
+
+#if defined(__ANDROID__)
+	if (GetState() != VMState::Shutdown)
+	{
+		s_vm_thread_handle.SetNicePriority(-4);
+		MTGS::GetThreadHandle().SetNicePriority(-4);
+		if (mtvu)
+			vu1Thread.GetThreadHandle().SetNicePriority(-4);
+	}
+	SyncAndroidAdpfState(mtvu);
+#endif
 
 	s_thread_affinities_set = new_pin_enable;
 	s_software_renderer_processor_list.clear();
@@ -4462,44 +4569,7 @@ void VMManager::SetEmuThreadAffinities()
 		vu1Thread.GetThreadHandle().SetAffinity(mtvu ? mask : 0);
 		if (IopThread::g_thread.IsRunning())
 		{
-			u64 iop_mask = mask;
-#if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS) && !defined(NDEBUG)
-			// Debug-only experiment knob. Keep requests inside the enumerated processor topology.
-			if (mask != 0)
-			{
-				char value[PROP_VALUE_MAX] = {};
-				const int length = __system_property_get("debug.emucorex.iop_affinity_mask", value);
-				if (length > 0)
-				{
-					std::string_view digits(value, static_cast<size_t>(length));
-					if (digits.starts_with("0x") || digits.starts_with("0X"))
-						digits.remove_prefix(2);
-
-					u64 known_processor_mask = 0;
-					for (const u32 processor_id : s_processor_list)
-					{
-						if (processor_id < 64)
-							known_processor_mask |= u64{1} << processor_id;
-					}
-
-					std::string_view remaining;
-					const std::optional<u64> parsed = (digits.empty() || digits.size() > 16) ? std::nullopt :
-						StringUtil::FromChars<u64>(digits, 16, &remaining);
-					if (parsed.has_value() && remaining.empty() && *parsed != 0 && known_processor_mask != 0 &&
-						(*parsed & ~known_processor_mask) == 0)
-					{
-						iop_mask = *parsed;
-						static bool logged = false;
-						if (!logged)
-						{
-							INFO_LOG("Debug IOP affinity mask override selected: 0x{:x} (known processor mask 0x{:x})",
-								iop_mask, known_processor_mask);
-							logged = true;
-						}
-					}
-				}
-			}
-#endif
+			const u64 iop_mask = ResolveAndroidIopAffinityOverride(mask);
 			IopThread::g_thread.GetThreadHandle().SetAffinity(iop_mask);
 		}
 		const u32 needed=2+(mtvu?1:0)+(iop_thread?1:0)+1;

@@ -1494,12 +1494,12 @@ void recBackpropMMI(u32 code, EEINST* prev, EEINST* pinst)
 
 				case 8: // PMFHI
 					recBackpropSetGPRWrite128(rd);
-					recBackpropSetGPRRead128(XMMGPR_LO);
+					recBackpropSetGPRRead128(XMMGPR_HI);
 					break;
 
 				case 9: // PMFLO
 					recBackpropSetGPRWrite128(rd);
-					recBackpropSetGPRRead128(XMMGPR_HI);
+					recBackpropSetGPRRead128(XMMGPR_LO);
 					break;
 
 				case 26: // PEXEH

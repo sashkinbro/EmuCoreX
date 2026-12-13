@@ -130,7 +130,7 @@ namespace GSFusedVertexTrace
             {
                 const GSVector4 s(1 << tw, 1 << th, 1, 1);
                 trace.m_min.t = GSVector4::cast(a.tmin) * s; trace.m_max.t = GSVector4::cast(a.tmax) * s;
-                trace.nan.value = a.tnan.mask() & ~4u;
+                trace.nan.value = GSVector4::cast(a.tnan).mask() & ~4u;
             }
         }
         else

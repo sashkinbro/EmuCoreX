@@ -272,6 +272,7 @@ if(EMUCOREX_LINK_UPSTREAM_PCSX2)
 	)
 	target_sources(PCSX2 PRIVATE
 		"${CMAKE_CURRENT_LIST_DIR}/src/integration/pcsx2_achievements_android.cpp"
+		"${CMAKE_CURRENT_LIST_DIR}/src/runtime/android_adpf.cpp"
 		"${CMAKE_CURRENT_LIST_DIR}/src/platform/android_aaudio_stream.cpp"
 		"${CMAKE_CURRENT_LIST_DIR}/src/platform/android_opensles_stream.cpp"
 		"${CMAKE_CURRENT_LIST_DIR}/src/platform/android_network_adapters.cpp"
@@ -303,8 +304,26 @@ if(EMUCOREX_LINK_UPSTREAM_PCSX2)
 		target_compile_options(PCSX2_LTO PRIVATE
 			"SHELL:-include ${CMAKE_CURRENT_LIST_DIR}/include/emucorex/android_posix_compat.h"
 		)
-		set_property(TARGET PCSX2_LTO PROPERTY CXX_STANDARD 20)
+	set_property(TARGET PCSX2_LTO PROPERTY CXX_STANDARD 20)
 		set_property(TARGET PCSX2_LTO PROPERTY CXX_STANDARD_REQUIRED ON)
+	endif()
+
+	foreach(_emucorex_vis_target common PCSX2)
+		target_compile_options(${_emucorex_vis_target} PRIVATE -fvisibility=hidden -fvisibility-inlines-hidden)
+	endforeach()
+	if(LTO_PCSX2_CORE)
+		target_compile_options(PCSX2_LTO PRIVATE -fvisibility=hidden -fvisibility-inlines-hidden)
+	endif()
+	if(NOT CMAKE_BUILD_TYPE STREQUAL "Debug")
+		foreach(_emucorex_lto_target common PCSX2)
+			target_compile_options(${_emucorex_lto_target} PRIVATE -flto=thin)
+		endforeach()
+		if(LTO_PCSX2_CORE)
+			target_compile_options(PCSX2_LTO PRIVATE -flto=thin)
+		endif()
+		set_source_files_properties("${PCSX2_UPSTREAM_DIR}/common/FastJmp.cpp"
+			TARGET_DIRECTORY common
+			PROPERTIES COMPILE_FLAGS -fno-lto)
 	endif()
 endif()
 
@@ -321,7 +340,7 @@ if(EMUCOREX_NATIVE_TUNE)
 	endforeach()
 endif()
 
-if(EXISTS "${CMAKE_CURRENT_LIST_DIR}/third_party/capstone/CMakeLists.txt")
+if(EMUCOREX_ENABLE_NATIVE_SELF_TESTS AND EXISTS "${CMAKE_CURRENT_LIST_DIR}/third_party/capstone/CMakeLists.txt")
 	set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
 	set(BUILD_STATIC_LIBS ON CACHE BOOL "" FORCE)
 	set(CAPSTONE_ARCHITECTURE_DEFAULT OFF CACHE BOOL "" FORCE)
@@ -371,7 +390,11 @@ if(EMUCOREX_NATIVE_TUNE)
 	target_link_options(emucore PRIVATE -mtune=cortex-a76)
 endif()
 target_compile_features(emucore PRIVATE cxx_std_20)
-target_compile_options(emucore PRIVATE -Wall -Wextra -Wpedantic)
+target_compile_options(emucore PRIVATE -Wall -Wextra -Wpedantic -fvisibility=hidden -fvisibility-inlines-hidden)
+if(NOT CMAKE_BUILD_TYPE STREQUAL "Debug")
+	target_compile_options(emucore PRIVATE -flto=thin)
+	target_link_options(emucore PRIVATE -flto=thin "LINKER:--lto-O3")
+endif()
 target_include_directories(emucore
 	PRIVATE
 		"${CMAKE_CURRENT_LIST_DIR}/include"

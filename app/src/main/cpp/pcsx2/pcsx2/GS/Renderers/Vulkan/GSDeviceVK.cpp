@@ -10374,6 +10374,7 @@ void GSDeviceVK::BeginClearRenderPass(VkRenderPass rp, const GSVector4i& rect, c
 		m_current_framebuffer, {{rect.x, rect.y}, {static_cast<u32>(rect.width()), static_cast<u32>(rect.height())}},
 		cv_count, cv};
 
+	m_command_buffer_render_passes++;
 	EMUCOREX_PASS_COUNT();
 	EMUCOREX_PASS_TIMING_BEGIN(GetCurrentCommandBuffer(), rp, rect);
 	vkCmdBeginRenderPass(GetCurrentCommandBuffer(), &begin_info, VK_SUBPASS_CONTENTS_INLINE);

@@ -471,12 +471,28 @@ object NativeApp {
 
     @JvmStatic
     fun initializeOnce(context: Context) {
-        contextRef = WeakReference(context.applicationContext)
-        val dataRoot = resolveDataRoot(context.applicationContext)
-        prepareNativeDataRoot(File(dataRoot))
-        copyAssetTree(context.applicationContext, RESOURCE_ROOT, File(dataRoot, RESOURCE_ROOT))
-        renderGameDbUserOverrides(context.applicationContext, File(dataRoot))
-        verifyBundledPatchArchive(File(dataRoot, "$RESOURCE_ROOT/patches.zip"))
+        val appContext = context.applicationContext
+        contextRef = WeakReference(appContext)
+        val dataRoot = resolveDataRoot(appContext)
+        val dataRootDir = File(dataRoot)
+        prepareNativeDataRoot(dataRootDir)
+        val resourceDir = File(dataRootDir, RESOURCE_ROOT)
+        val assetsStamp = resolveAssetsStamp(appContext)
+        val stampFile = File(resourceDir, ".assets_stamp")
+        val patchesFile = File(resourceDir, "patches.zip")
+        val shadersDir = File(resourceDir, "shaders")
+        val assetsUpToDate = assetsStamp != null &&
+            runCatching { stampFile.takeIf { it.isFile }?.readText()?.trim() }.getOrNull() == assetsStamp &&
+            patchesFile.isFile &&
+            shadersDir.isDirectory
+        if (!assetsUpToDate) {
+            copyAssetTree(appContext, RESOURCE_ROOT, resourceDir)
+            verifyBundledPatchArchive(patchesFile)
+            if (assetsStamp != null) {
+                runCatching { stampFile.writeText(assetsStamp) }
+            }
+        }
+        renderGameDbUserOverrides(appContext, dataRootDir)
         val caBundle = File(dataRoot, "system-ca-bundle.pem")
         exportSystemCaBundle(caBundle)
         setSystemCaBundlePath(caBundle.absolutePath)
@@ -485,8 +501,21 @@ object NativeApp {
         nativeCrashLog.parentFile?.mkdirs()
         setNativeCrashLogFilePath(nativeCrashLog.absolutePath)
         initialize(dataRoot, android.os.Build.VERSION.SDK_INT)
-        RetroAchievementsHostOverrideReceiver.applyAfterNativeInitialization(context.applicationContext)
+        RetroAchievementsHostOverrideReceiver.applyAfterNativeInitialization(appContext)
     }
+
+    @Suppress("DEPRECATION")
+    private fun resolveAssetsStamp(context: Context): String? = runCatching {
+        val pkgInfo = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+            context.packageManager.getPackageInfo(
+                context.packageName,
+                android.content.pm.PackageManager.PackageInfoFlags.of(0)
+            )
+        } else {
+            context.packageManager.getPackageInfo(context.packageName, 0)
+        }
+        "${androidx.core.content.pm.PackageInfoCompat.getLongVersionCode(pkgInfo)}:${pkgInfo.lastUpdateTime}"
+    }.getOrNull()
 
     @JvmStatic
     fun getContext(): Context? = contextRef?.get()

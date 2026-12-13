@@ -7,11 +7,6 @@ internal data class PerformanceOverlayLayout(
     val bottomLines: List<String>
 )
 
-private val overlayColonSpacing = Regex(":\\s+")
-private val overlayPipeSpacing = Regex("\\s*\\|\\s*")
-private val overlaySlashSpacing = Regex("\\s*/\\s*")
-private val overlayGroupingSpacing = Regex("\\s+(?=[\\[(])")
-private val overlayUnitSpacing = Regex("(?<=\\d)\\s+(?=(?:ms|MB)\\b)")
 private val lsfgDisplayRate = Regex("(?m)^LSFG:\\s*([0-9]+(?:\\.[0-9]+)?)\\s*$")
 
 internal fun effectivePerformanceFps(baseFps: Float, overlayText: String): Float {
@@ -22,14 +17,45 @@ internal fun effectivePerformanceFps(baseFps: Float, overlayText: String): Float
         ?: baseFps
 }
 
+private fun Char.isWordTokenChar(): Boolean = isLetterOrDigit() || this == '_'
+
 internal fun compactPerformanceOverlayLine(line: String): String {
-    return line
-        .replace(overlayColonSpacing, ":")
-        .replace(overlayPipeSpacing, "|")
-        .replace(overlaySlashSpacing, "/")
-        .replace(overlayGroupingSpacing, "")
-        .replace(overlayUnitSpacing, "")
-        .trim()
+    var start = 0
+    var end = line.length - 1
+    while (start <= end && line[start].isWhitespace()) start++
+    while (end >= start && line[end].isWhitespace()) end--
+    if (start > end) return ""
+
+    val sb = StringBuilder(end - start + 1)
+    var i = start
+    while (i <= end) {
+        val c = line[i]
+        if (!c.isWhitespace()) {
+            sb.append(c)
+            i++
+            continue
+        }
+        var j = i + 1
+        while (j <= end && line[j].isWhitespace()) j++
+
+        val prev = if (i > start) line[i - 1] else '\u0000'
+        val next = line[j]
+        val drop = prev == ':' ||
+            prev == '|' ||
+            prev == '/' ||
+            next == '|' ||
+            next == '/' ||
+            next == '[' ||
+            next == '(' ||
+            (prev.isDigit() && j + 1 <= end &&
+                ((line[j] == 'm' && line[j + 1] == 's') || (line[j] == 'M' && line[j + 1] == 'B')) &&
+                (j + 2 > end || !line[j + 2].isWordTokenChar()))
+        if (!drop) {
+            sb.append(line, i, j)
+        }
+        i = j
+    }
+    return sb.toString()
 }
 
 internal fun buildPerformanceOverlayLayout(

@@ -41,11 +41,14 @@
 #include <array>
 #include <chrono>
 #include <cmath>
+#include <condition_variable>
 #include <cstdio>
 #include <cstring>
 #include <mutex>
 #include <string>
 #include <sys/mman.h>
+#include <sys/prctl.h>
+#include <thread>
 #include <unistd.h>
 #include <vector>
 
@@ -277,8 +280,97 @@ struct PadVibrationDispatchState
 
 std::array<PadVibrationDispatchState, 2> s_pad_vibration_dispatch_states{};
 
+struct PadVibrationWorkerState
+{
+	std::mutex mutex;
+	std::condition_variable cv;
+	bool pending[2] = {false, false};
+	float large[2] = {0.0f, 0.0f};
+	float small[2] = {0.0f, 0.0f};
+	bool stop_requested = false;
+	std::thread thread;
+};
+
+PadVibrationWorkerState s_pad_vibration_worker;
+
 constexpr auto PAD_VIBRATION_REFRESH_INTERVAL = std::chrono::milliseconds(40);
 constexpr float PAD_VIBRATION_CHANGE_EPSILON = 0.002f;
+
+void PadVibrationWorkerLoop()
+{
+	prctl(PR_SET_NAME, "PadRumble", 0, 0, 0);
+	JavaVM* java_vm = nullptr;
+	{
+		std::lock_guard lock(s_callback_mutex);
+		java_vm = s_java_vm;
+	}
+	if (!java_vm)
+		return;
+
+	JNIEnv* env = nullptr;
+	bool did_attach = false;
+	if (java_vm->GetEnv(reinterpret_cast<void**>(&env), JNI_VERSION_1_6) != JNI_OK)
+	{
+		if (java_vm->AttachCurrentThread(&env, nullptr) != JNI_OK || !env)
+			return;
+		did_attach = true;
+	}
+
+	for (;;)
+	{
+		bool pending_local[2] = {false, false};
+		float large_local[2] = {0.0f, 0.0f};
+		float small_local[2] = {0.0f, 0.0f};
+		{
+			std::unique_lock lock(s_pad_vibration_worker.mutex);
+			s_pad_vibration_worker.cv.wait(lock, []() {
+				return s_pad_vibration_worker.stop_requested ||
+					s_pad_vibration_worker.pending[0] ||
+					s_pad_vibration_worker.pending[1];
+			});
+			for (int i = 0; i < 2; i++)
+			{
+				if (s_pad_vibration_worker.pending[i])
+				{
+					pending_local[i] = true;
+					large_local[i] = s_pad_vibration_worker.large[i];
+					small_local[i] = s_pad_vibration_worker.small[i];
+					s_pad_vibration_worker.pending[i] = false;
+				}
+			}
+			if (s_pad_vibration_worker.stop_requested && !pending_local[0] && !pending_local[1])
+				break;
+		}
+
+		jclass native_app_class = nullptr;
+		jmethodID pad_vibration_method = nullptr;
+		{
+			std::lock_guard lock(s_callback_mutex);
+			if (s_native_app_class && s_pad_vibration_method)
+			{
+				native_app_class = static_cast<jclass>(env->NewLocalRef(s_native_app_class));
+				pad_vibration_method = s_pad_vibration_method;
+			}
+		}
+
+		if (native_app_class && pad_vibration_method)
+		{
+			for (int i = 0; i < 2; i++)
+			{
+				if (!pending_local[i])
+					continue;
+				env->CallStaticVoidMethod(native_app_class, pad_vibration_method, static_cast<jint>(i),
+					static_cast<jfloat>(large_local[i]), static_cast<jfloat>(small_local[i]));
+				if (env->ExceptionCheck())
+					env->ExceptionClear();
+			}
+			env->DeleteLocalRef(native_app_class);
+		}
+	}
+
+	if (did_attach)
+		java_vm->DetachCurrentThread();
+}
 
 void LogUnsupported(const char* feature)
 {
@@ -416,6 +508,21 @@ JavaVM* GetJavaVM()
 	return s_java_vm;
 }
 
+void ShutdownPadVibrationWorker()
+{
+	std::thread worker_to_join;
+	{
+		std::lock_guard lock(s_pad_vibration_worker.mutex);
+		if (!s_pad_vibration_worker.thread.joinable())
+			return;
+		s_pad_vibration_worker.stop_requested = true;
+		s_pad_vibration_worker.cv.notify_all();
+		worker_to_join = std::move(s_pad_vibration_worker.thread);
+	}
+	if (worker_to_join.joinable())
+		worker_to_join.join();
+}
+
 void DispatchPadVibration(int pad_index, float large_motor, float small_motor)
 {
 	if (pad_index < 0 || pad_index >= static_cast<int>(s_pad_vibration_dispatch_states.size()))
@@ -423,62 +530,38 @@ void DispatchPadVibration(int pad_index, float large_motor, float small_motor)
 
 	large_motor = std::clamp(large_motor, 0.0f, 1.0f);
 	small_motor = std::clamp(small_motor, 0.0f, 1.0f);
-	const auto now = std::chrono::steady_clock::now();
-	JavaVM* java_vm = nullptr;
 	{
 		std::lock_guard lock(s_callback_mutex);
-		PadVibrationDispatchState& state = s_pad_vibration_dispatch_states[pad_index];
-		const bool stopped = large_motor == 0.0f && small_motor == 0.0f;
-		const bool transitioned_to_stop = stopped &&
-			(state.large_motor != 0.0f || state.small_motor != 0.0f);
-		const bool changed = !state.dispatched || transitioned_to_stop ||
-			std::abs(state.large_motor - large_motor) > PAD_VIBRATION_CHANGE_EPSILON ||
-			std::abs(state.small_motor - small_motor) > PAD_VIBRATION_CHANGE_EPSILON;
-		if (!changed && (stopped || (now - state.last_dispatch) < PAD_VIBRATION_REFRESH_INTERVAL))
+		if (!s_java_vm || !s_native_app_class || !s_pad_vibration_method)
 			return;
-
-		state.large_motor = large_motor;
-		state.small_motor = small_motor;
-		state.last_dispatch = now;
-		state.dispatched = true;
-		java_vm = s_java_vm;
 	}
 
-	if (!java_vm)
+	const auto now = std::chrono::steady_clock::now();
+	std::lock_guard lock(s_pad_vibration_worker.mutex);
+	PadVibrationDispatchState& state = s_pad_vibration_dispatch_states[pad_index];
+	const bool stopped = large_motor == 0.0f && small_motor == 0.0f;
+	const bool transitioned_to_stop = stopped &&
+		(state.large_motor != 0.0f || state.small_motor != 0.0f);
+	const bool changed = !state.dispatched || transitioned_to_stop ||
+		std::abs(state.large_motor - large_motor) > PAD_VIBRATION_CHANGE_EPSILON ||
+		std::abs(state.small_motor - small_motor) > PAD_VIBRATION_CHANGE_EPSILON;
+	if (!changed && (stopped || (now - state.last_dispatch) < PAD_VIBRATION_REFRESH_INTERVAL))
 		return;
 
-	JNIEnv* env = nullptr;
-	bool did_attach = false;
-	if (java_vm->GetEnv(reinterpret_cast<void**>(&env), JNI_VERSION_1_6) != JNI_OK)
+	state.large_motor = large_motor;
+	state.small_motor = small_motor;
+	state.last_dispatch = now;
+	state.dispatched = true;
+
+	s_pad_vibration_worker.large[pad_index] = large_motor;
+	s_pad_vibration_worker.small[pad_index] = small_motor;
+	s_pad_vibration_worker.pending[pad_index] = true;
+	if (!s_pad_vibration_worker.thread.joinable())
 	{
-		if (java_vm->AttachCurrentThread(&env, nullptr) != JNI_OK || !env)
-			return;
-		did_attach = true;
+		s_pad_vibration_worker.stop_requested = false;
+		s_pad_vibration_worker.thread = std::thread(PadVibrationWorkerLoop);
 	}
-
-	jclass native_app_class = nullptr;
-	jmethodID pad_vibration_method = nullptr;
-	{
-		std::lock_guard lock(s_callback_mutex);
-		if (s_native_app_class && s_pad_vibration_method)
-		{
-			native_app_class = static_cast<jclass>(env->NewLocalRef(s_native_app_class));
-			pad_vibration_method = s_pad_vibration_method;
-		}
-	}
-
-	if (native_app_class && pad_vibration_method)
-	{
-		env->CallStaticVoidMethod(native_app_class, pad_vibration_method, static_cast<jint>(pad_index),
-			static_cast<jfloat>(large_motor), static_cast<jfloat>(small_motor));
-		env->DeleteLocalRef(native_app_class);
-	}
-
-	if (env->ExceptionCheck())
-		env->ExceptionClear();
-
-	if (did_attach)
-		java_vm->DetachCurrentThread();
+	s_pad_vibration_worker.cv.notify_one();
 }
 
 void DispatchRetroAchievementsNotification(const char* kind, const char* title, const char* message, const char* image_path)
@@ -1107,7 +1190,7 @@ extern "C" JNIEXPORT jboolean JNICALL Java_com_sbro_emucorex_core_NativeApp_boot
 extern "C" JNIEXPORT jboolean JNICALL Java_com_sbro_emucorex_core_NativeApp_bootIrx(JNIEnv* env, jclass, jstring path) { return AndroidRuntime::Instance().StartVm(JStringToString(env, path), false, 0, true) ? JNI_TRUE : JNI_FALSE; }
 extern "C" JNIEXPORT void JNICALL Java_com_sbro_emucorex_core_NativeApp_pause(JNIEnv*, jclass) { AndroidRuntime::Instance().Pause(); }
 extern "C" JNIEXPORT void JNICALL Java_com_sbro_emucorex_core_NativeApp_resume(JNIEnv*, jclass) { AndroidRuntime::Instance().Resume(); }
-extern "C" JNIEXPORT void JNICALL Java_com_sbro_emucorex_core_NativeApp_shutdown(JNIEnv*, jclass) { AndroidRuntime::Instance().Shutdown(); }
+extern "C" JNIEXPORT void JNICALL Java_com_sbro_emucorex_core_NativeApp_shutdown(JNIEnv*, jclass) { AndroidRuntime::Instance().Shutdown(); emucorex::android::ShutdownPadVibrationWorker(); }
 extern "C" JNIEXPORT void JNICALL Java_com_sbro_emucorex_core_NativeApp_refreshBIOS(JNIEnv*, jclass) { AndroidRuntime::Instance().SetSetting("EmuCoreX", "RefreshBIOS", "bool", "true"); }
 extern "C" JNIEXPORT jboolean JNICALL Java_com_sbro_emucorex_core_NativeApp_hasValidVm(JNIEnv*, jclass) { return AndroidRuntime::Instance().HasValidVm() ? JNI_TRUE : JNI_FALSE; }
 extern "C" JNIEXPORT jstring JNICALL Java_com_sbro_emucorex_core_NativeApp_getGameSerial(JNIEnv* env, jclass) { return StringToJString(env, AndroidRuntime::Instance().GetGameSerial()); }
@@ -1361,3 +1444,8 @@ extern "C" __attribute__((visibility("default"))) int EmuCoreXRunTFXPreparationS
 extern "C" JNIEXPORT void JNICALL Java_com_sbro_emucorex_core_NativeApp_invalidateLosslessDll(JNIEnv*,jclass){GSLsfg::InvalidateDllVerdict();}
 
 extern "C" JNIEXPORT jboolean JNICALL Java_com_sbro_emucorex_core_NativeApp_supportsFrameGenerationRenderer(JNIEnv*,jclass){return GSLsfg::HasSupportedRenderer()?JNI_TRUE:JNI_FALSE;}
+
+extern "C" JNIEXPORT void JNICALL JNI_OnUnload(JavaVM*, void*)
+{
+	emucorex::android::ShutdownPadVibrationWorker();
+}

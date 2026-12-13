@@ -22,5 +22,5 @@ void RecordNativeErrorForCrashDiagnostics(std::string_view title, std::string_vi
 void InstallNativeCrashSignalHandler();
 } // namespace emucorex::android
 
-extern "C" void EmuCoreXDumpNativeCrashDiagnostics(
+extern "C" __attribute__((visibility("default"))) void EmuCoreXDumpNativeCrashDiagnostics(
 	int signal, void* exception_pc, void* exception_address, bool is_write, int handler_result);

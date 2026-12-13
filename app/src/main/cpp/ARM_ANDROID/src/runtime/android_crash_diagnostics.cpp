@@ -454,7 +454,7 @@ extern "C" void EmuCoreXClearTFXCompileSelector()
 }
 } // namespace emucorex::android
 
-extern "C" void EmuCoreXDumpNativeCrashDiagnostics(
+extern "C" __attribute__((visibility("default"))) void EmuCoreXDumpNativeCrashDiagnostics(
 	int signal, void* exception_pc, void* exception_address, bool is_write, int handler_result)
 {
 	__android_log_print(ANDROID_LOG_ERROR, emucorex::android::LOG_TAG,

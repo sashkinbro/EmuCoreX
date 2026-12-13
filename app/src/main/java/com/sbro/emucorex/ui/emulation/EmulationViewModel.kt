@@ -343,8 +343,7 @@ data class EmulationUiState(
     val autoSaveIntervalMinutes: Int = 1,
     val autoSaveOnExit: Boolean = false,
     val autoLoadOnStart: Boolean = false,
-    val isAutoSaveInProgress: Boolean = false,
-    val activePlayTimeMs: Long = 0L
+    val isAutoSaveInProgress: Boolean = false
 )
 
 internal data class EmulationLaunchConfig(
@@ -704,6 +703,8 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
     val saveSlotMetadata: StateFlow<SaveSlotMetadata> = _saveSlotMetadata.asStateFlow()
     private val _performanceState = MutableStateFlow(EmulationPerformanceState())
     val performanceState: StateFlow<EmulationPerformanceState> = _performanceState.asStateFlow()
+    private val _activePlayTimeMs = MutableStateFlow(0L)
+    val activePlayTimeMs: StateFlow<Long> = _activePlayTimeMs.asStateFlow()
     private val _shaderPreparationUiState = MutableStateFlow(
         ShaderPreparationUiSnapshot(
             phase = ShaderPreparationUiPhase.Hidden,
@@ -867,7 +868,7 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
                 gameSettingsProfileActive = gameKey != null && profileActive
             )
         }
-        if (!autoSaveWasEnabled && finalState.autoSaveEnabled) lastAutoSavePlayTimeMs = finalState.activePlayTimeMs
+        if (!autoSaveWasEnabled && finalState.autoSaveEnabled) lastAutoSavePlayTimeMs = _activePlayTimeMs.value
         syncNativePerformanceOverlayState(finalState)
         syncGamepadAnalogSettings(finalState)
         refreshKeyboardMouseOverride()
@@ -1638,7 +1639,7 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
             preferences.autoSaveEnabled.collect { enabled ->
                 applyGlobalInterfacePreferenceUpdate { it.copy(autoSaveEnabled = enabled) }
                 if (_uiState.value.autoSaveEnabled) {
-                    lastAutoSavePlayTimeMs = _uiState.value.activePlayTimeMs
+                    lastAutoSavePlayTimeMs = _activePlayTimeMs.value
                 }
             }
         }
@@ -1669,8 +1670,8 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
             return
         }
 
-        val nextPlayTimeMs = state.activePlayTimeMs + 1_000L
-        _uiState.value = state.copy(activePlayTimeMs = nextPlayTimeMs)
+        val nextPlayTimeMs = _activePlayTimeMs.value + 1_000L
+        _activePlayTimeMs.value = nextPlayTimeMs
         if (shouldTrackCurrentProfilePlayTime) {
             pendingPlayTimeSyncMs += 1_000L
             if (pendingPlayTimeSyncMs >= PLAY_TIME_LOCAL_CACHE_INTERVAL_MS) {
@@ -2328,11 +2329,11 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
                 pendingPlayTimeSyncMs = 0L
                 shouldCountCurrentProfileSession = false
                 shouldTrackCurrentProfilePlayTime = false
+                _activePlayTimeMs.value = 0L
                 _saveSlotMetadata.value = SaveSlotMetadata()
                 _uiState.value = applyInterfaceSettings(
                     _uiState.value
                         .copy(
-                            activePlayTimeMs = 0L,
                             isAutoSaveInProgress = false,
                             currentGameCoverArtPath = null
                         )
@@ -5571,7 +5572,7 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
                     ps2GunProfileActive = false
                 )
             if (resetState.autoSaveEnabled) {
-                lastAutoSavePlayTimeMs = resetState.activePlayTimeMs
+                lastAutoSavePlayTimeMs = _activePlayTimeMs.value
             }
             _uiState.value = resetState
             syncNativePerformanceOverlayState(resetState)
@@ -6525,6 +6526,7 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
             if (!_uiState.value.isRunning && !_uiState.value.isStarting) return
             if (isShuttingDown) return
             val analyticsState = _uiState.value
+            val analyticsActivePlayTimeMs = _activePlayTimeMs.value
             val completedRunningSession = analyticsState.isRunning
             isShuttingDown = true
             pausedForBackground = false
@@ -6563,11 +6565,12 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
                     statusMessage = null
                 )
                 _performanceState.value = EmulationPerformanceState(fps = "0")
+                _activePlayTimeMs.value = 0L
                 syncNativePerformanceOverlayState(_uiState.value)
                 clearCrashContext()
                 if (completedRunningSession) {
                     AppAnalytics.logEmulationEnded(
-                        activePlayTimeMs = analyticsState.activePlayTimeMs,
+                        activePlayTimeMs = analyticsActivePlayTimeMs,
                         renderer = analyticsState.renderer,
                         audioBackend = currentAnalyticsAudioBackend
                     )

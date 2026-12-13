@@ -616,8 +616,9 @@ namespace R3000A
 			else if (!hostRoot.empty()) // relative paths
 				new_path = Path::Combine(hostRoot, native_path);
 
-			// Allow opening the ELF override.
-			if (new_path == VMManager::Internal::GetELFOverride())
+			// Allow opening the ELF override (including symlinked Android paths such as /data/user/0 -> /data/data).
+			const std::string& elf_override = VMManager::Internal::GetELFOverride();
+			if (new_path == elf_override || (!elf_override.empty() && new_path == Path::RealPath(elf_override)))
 				return new_path;
 
 			// Allow nothing if hostfs isn't enabled.

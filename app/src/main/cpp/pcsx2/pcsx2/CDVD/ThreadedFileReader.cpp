@@ -56,6 +56,9 @@ size_t ThreadedFileReader::CopyBlocks(void* dst, const void* src, size_t size) c
 void ThreadedFileReader::Loop()
 {
 	Threading::SetNameOfCurrentThread("ISO Decompress");
+#if defined(__ANDROID__)
+	Threading::ThreadHandle::GetForCallingThread().SetNicePriority(5);
+#endif
 
 	std::unique_lock<std::mutex> lock(m_mtx);
 

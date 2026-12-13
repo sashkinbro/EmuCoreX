@@ -26,7 +26,9 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.time.Duration.Companion.milliseconds
+import java.util.Collections
 import java.util.Locale
+import java.util.WeakHashMap
 import kotlin.math.abs
 import kotlin.math.pow
 import kotlin.math.roundToInt
@@ -1952,11 +1954,20 @@ private const val MAX_PAD_SLOTS = 2
         }
     }
 
+    private val amplitudeControlCache = Collections.synchronizedMap(WeakHashMap<Vibrator, Boolean>())
+
+    private fun Vibrator.hasCachedAmplitudeControl(): Boolean {
+        amplitudeControlCache[this]?.let { return it }
+        val supported = hasAmplitudeControl()
+        amplitudeControlCache[this] = supported
+        return supported
+    }
+
     @Suppress("DEPRECATION")
     private fun vibrate(target: VibrationTarget, amplitude: Int, durationMs: Long) {
         when (target) {
             is VibrationTarget.Single -> {
-                val resolvedAmplitude = if (target.vibrator.hasAmplitudeControl()) {
+                val resolvedAmplitude = if (target.vibrator.hasCachedAmplitudeControl()) {
                     amplitude
                 } else {
                     VibrationEffect.DEFAULT_AMPLITUDE
@@ -1965,7 +1976,12 @@ private const val MAX_PAD_SLOTS = 2
             }
             is VibrationTarget.Managed -> {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                    val effect = VibrationEffect.createOneShot(durationMs, amplitude)
+                    val resolvedAmplitude = if (target.manager.defaultVibrator.hasCachedAmplitudeControl()) {
+                        amplitude
+                    } else {
+                        VibrationEffect.DEFAULT_AMPLITUDE
+                    }
+                    val effect = VibrationEffect.createOneShot(durationMs, resolvedAmplitude)
                     target.manager.vibrate(CombinedVibration.createParallel(effect))
                 }
             }

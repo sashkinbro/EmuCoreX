@@ -4395,6 +4395,7 @@ void EECoverageCop2Spec2()
 #include "jit_oracle_ee_fpu_hw.inl"
 #include "jit_oracle_x86_parity.inl"
 #include "jit_oracle_gap_ee.inl"
+#include "jit_oracle_wave1_ee.inl"
 
 void EEVuAbsSharedTests()
 {
@@ -10329,6 +10330,16 @@ void EETests(bool cop1_mov_only = false, bool vu_abs_only = false, bool scalar_s
         EEVuFmacAccTests();
         return;
     }
+    if (direct_suite && std::strcmp(direct_suite, "ee-ramcopy-smc") == 0)
+    {
+        EERamCopySmcTests();
+        return;
+    }
+    if (direct_suite && std::strcmp(direct_suite, "ee-vu-mac-handoff") == 0)
+    {
+        EEVuMacHandoffTests();
+        return;
+    }
     if (direct_suite && std::strcmp(direct_suite, "ee-vu-lower-zero-tail") == 0)
     {
         EEVuLowerZeroTailClampTests();
@@ -12677,6 +12688,8 @@ extern "C" __attribute__((visibility("default"))) int EmuCoreXReplayVU1Fallback(
     return ReplayVU1(path, true);
 }
 
+#include "jit_oracle_wave1_regressions.inl"
+
 extern "C" __attribute__((visibility("default"))) int EmuCoreXRunJitOracle(const char* suite)
 {
     failures = checks = 0;
@@ -12844,7 +12857,7 @@ extern "C" __attribute__((visibility("default"))) int EmuCoreXRunJitOracle(const
         std::strcmp(suite, "ee-unaligned-stores") == 0 || std::strcmp(suite, "ee-unaligned-word-stores") == 0 ||
         std::strcmp(suite, "ee-vu-local") == 0 || std::strcmp(suite, "ee-vu-status") == 0 ||
         std::strcmp(suite, "ee-vu-local-clip") == 0 || std::strcmp(suite, "ee-vu-local-identity") == 0 || std::strcmp(suite, "ee-vu-zero-tail") == 0 || std::strcmp(suite, "ee-vu-lower-zero-tail") == 0 ||
-        std::strcmp(suite, "ee-vu-fmac-acc") == 0 || std::strcmp(suite, "ee-vu-micro-sync") == 0 || std::strcmp(suite, "ee-vu-mac-tail") == 0 || std::strncmp(suite, "x86-parity", 10) == 0 ||
+        std::strcmp(suite, "ee-vu-fmac-acc") == 0 || std::strcmp(suite, "ee-ramcopy-smc") == 0 || std::strcmp(suite, "ee-vu-mac-handoff") == 0 || std::strcmp(suite, "ee-vu-micro-sync") == 0 || std::strcmp(suite, "ee-vu-mac-tail") == 0 || std::strncmp(suite, "x86-parity", 10) == 0 ||
         gapee::GapEeIsSuite(suite))
         EETests(false, false, false, false, false, false, false, false, false,
             false, false, false, false, false, false, 0, false, false, false, false, suite);
@@ -13043,6 +13056,10 @@ extern "C" __attribute__((visibility("default"))) int EmuCoreXRunJitOracle(const
         GSSTQPackTests();
     else if (std::strcmp(suite, "gs-masked-fill") == 0)
         GSMaskedFillTests();
+    else if (std::strcmp(suite, "gs-vector-arm64") == 0)
+        wave1_oracle::GSVectorArm64Tests();
+    else if (std::strcmp(suite, "spu2-reverb") == 0)
+        wave1_oracle::Spu2ReverbResampleTests();
     else if (std::strcmp(suite, "gs-init-failure") == 0)
 #if defined(EMUCOREX_ENABLE_TFX_PREPARATION)
         GSInitializationFailureTests();

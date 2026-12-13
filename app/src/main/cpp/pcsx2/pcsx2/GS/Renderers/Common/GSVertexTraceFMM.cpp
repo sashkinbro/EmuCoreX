@@ -229,7 +229,7 @@ void GSVertexTraceFMM::FindMinMax(GSVertexTrace& vt, const void* vertex, const u
 		vt.m_max.t = tmax * s;
 
 		if (!fst)
-			vt.nan.value = tnan.mask() & ~4; // Remove pad bit.
+			vt.nan.value = GSVector4::cast(tnan).mask() & ~4; // Remove pad bit.
 	}
 	else
 	{

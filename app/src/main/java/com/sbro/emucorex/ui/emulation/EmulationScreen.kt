@@ -188,6 +188,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
+import kotlinx.coroutines.flow.StateFlow
 import com.sbro.emucorex.R
 import com.sbro.emucorex.core.AndroidTouchHaptics
 import com.sbro.emucorex.core.UiSoundManager
@@ -878,7 +879,6 @@ fun EmulationScreen(
     val currentOverlayPadIndex by rememberUpdatedState(overlayPadIndex)
     val currentGyroStickTarget by rememberUpdatedState(uiState.gyroStickTarget)
     val currentLightGunAimSource by rememberUpdatedState(uiState.lightGunAim)
-    val currentActivePlayTimeMs by rememberUpdatedState(uiState.activePlayTimeMs)
     val gyroView = LocalView.current
     var lastLightGunStickNanos by remember { mutableLongStateOf(0L) }
     // -1 means the running VM has not yet reported its cabinet type.
@@ -1094,7 +1094,7 @@ fun EmulationScreen(
         if (exitDispatched) return@rememberDebouncedClick
         exitDispatched = true
         showExitDialog = false
-        val completedActivePlayTimeMs = currentActivePlayTimeMs
+        val completedActivePlayTimeMs = viewModel.activePlayTimeMs.value
         viewModel.stopEmulation(onExit = {
             completeEmulationExit(
                 activePlayTimeMs = completedActivePlayTimeMs,
@@ -1578,16 +1578,14 @@ fun EmulationScreen(
             }
         )
 
-        SecondDisplayHost(
+        SecondDisplayPlayTimeHost(
             session = secondDisplaySession,
             active = uiState.isRunning,
-            game = CompanionGame(
-                title = uiState.currentGameTitle.ifBlank { uiState.currentGameSubtitle },
-                artwork = uiState.currentGameCoverArtPath,
-                paused = uiState.isPaused,
-                timePlayed = stringResource(R.string.emulation_play_time_badge, formatPlayTime(uiState.activePlayTimeMs)),
-                slot = uiState.currentSlot
-            ),
+            title = uiState.currentGameTitle.ifBlank { uiState.currentGameSubtitle },
+            artwork = uiState.currentGameCoverArtPath,
+            paused = uiState.isPaused,
+            activePlayTimeMsFlow = viewModel.activePlayTimeMs,
+            slot = uiState.currentSlot,
             actions = CompanionActions(
                 pause = togglePauseClick,
                 openMenu = toggleMenuClick,
@@ -2250,6 +2248,7 @@ fun EmulationScreen(
                 EmulationSidebarMenu(
                     secondDisplaySession = secondDisplaySession,
                     uiState = uiState,
+                    activePlayTimeMsFlow = viewModel.activePlayTimeMs,
                     saveSlotMetadata = saveSlotMetadataState,
                     gamepadConnected = gamepadConnected,
                     currentGamePath = gamePath,
@@ -4142,6 +4141,7 @@ private fun formatPlayTime(milliseconds: Long): String {
 private fun EmulationSidebarMenu(
     secondDisplaySession: SecondaryDisplaySession,
     uiState: EmulationUiState,
+    activePlayTimeMsFlow: StateFlow<Long>,
     saveSlotMetadata: State<SaveSlotMetadata>,
     gamepadConnected: Boolean,
     currentGamePath: String?,
@@ -4462,13 +4462,8 @@ private fun EmulationSidebarMenu(
                                     color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.42f),
                                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.18f))
                                 ) {
-                                    Text(
-                                        text = stringResource(
-                                            R.string.emulation_play_time_badge,
-                                            formatPlayTime(uiState.activePlayTimeMs)
-                                        ),
-                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                                        color = MaterialTheme.colorScheme.primary,
+                                    PlayTimeBadgeText(
+                                        activePlayTimeMsFlow = activePlayTimeMsFlow,
                                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                                     )
                                 }
@@ -8315,6 +8310,67 @@ private fun SimpleFpsCounter(
 }
 
 @Composable
+private fun SecondDisplayPlayTimeHost(
+    session: SecondaryDisplaySession,
+    active: Boolean,
+    title: String,
+    artwork: String?,
+    paused: Boolean,
+    activePlayTimeMsFlow: StateFlow<Long>,
+    slot: Int,
+    actions: CompanionActions,
+    onPerformanceRequested: (Boolean) -> Unit,
+    performanceState: StateFlow<EmulationPerformanceState>
+) {
+    val activePlayTimeMs by activePlayTimeMsFlow.collectAsState()
+    SecondDisplayHost(
+        session = session,
+        active = active,
+        game = CompanionGame(
+            title = title,
+            artwork = artwork,
+            paused = paused,
+            timePlayed = stringResource(R.string.emulation_play_time_badge, formatPlayTime(activePlayTimeMs)),
+            slot = slot
+        ),
+        actions = actions,
+        onPerformanceRequested = onPerformanceRequested,
+        performanceState = performanceState
+    )
+}
+
+@Composable
+private fun PlayTimeBadgeText(
+    activePlayTimeMsFlow: StateFlow<Long>,
+    modifier: Modifier = Modifier
+) {
+    val activePlayTimeMs by activePlayTimeMsFlow.collectAsState()
+    Text(
+        text = stringResource(
+            R.string.emulation_play_time_badge,
+            formatPlayTime(activePlayTimeMs)
+        ),
+        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+        color = MaterialTheme.colorScheme.primary,
+        modifier = modifier
+    )
+}
+
+private val PerformanceLabelStyle = SpanStyle(color = Color(0xFF9DD7FF))
+private val PerformanceValueStyle = SpanStyle(color = Color(0xFFB9F7CF))
+private val PerformanceShadow = Shadow(
+    color = Color(0xD9000000),
+    offset = Offset(1f, 1f),
+    blurRadius = 0f
+)
+private val PerformanceHighlightLabels = listOf(
+    "EmuCoreX", "FPS:", "VPS:", "LSFG:", "Speed:", "Target:",
+    "Frame:", "GS Queue:", "Res:", "CPU:", "GPU:", "Driver:",
+    "Audio:", "EE:", "GS:", "VU:", "IOP:", "SW-", "VRAM:",
+    "Vulkan", "OpenGL", "Software", "Null"
+)
+
+@Composable
 private fun SystemPerformanceHud(
     speedPercent: Float,
     text: String,
@@ -8329,6 +8385,33 @@ private fun SystemPerformanceHud(
     }
     val mainLines = lines.mainLines
     val bottomLines = lines.bottomLines
+    val mainText = remember(mainLines) {
+        if (mainLines.isEmpty()) "" else mainLines.joinToString("\n")
+    }
+    val bottomText = remember(bottomLines) {
+        if (bottomLines.isEmpty()) "" else bottomLines.joinToString("\n")
+    }
+    val baseLabelStyle = MaterialTheme.typography.labelMedium
+    val mainStyle = remember(baseLabelStyle, safeScale) {
+        baseLabelStyle.copy(
+            fontFamily = FontFamily.Monospace,
+            fontWeight = FontWeight.Bold,
+            fontSize = 10.sp * safeScale,
+            lineHeight = 13.sp * safeScale,
+            letterSpacing = 0.sp,
+            shadow = PerformanceShadow
+        )
+    }
+    val bottomStyle = remember(baseLabelStyle, safeScale) {
+        baseLabelStyle.copy(
+            fontFamily = FontFamily.Monospace,
+            fontWeight = FontWeight.Medium,
+            fontSize = 8.5.sp * safeScale,
+            lineHeight = 11.sp * safeScale,
+            letterSpacing = 0.sp,
+            shadow = PerformanceShadow
+        )
+    }
     val textAlign = if (isRightCorner) TextAlign.End else TextAlign.Start
     Column(
         modifier = Modifier
@@ -8336,52 +8419,28 @@ private fun SystemPerformanceHud(
             .padding(horizontal = 6.dp * safeScale, vertical = 4.dp * safeScale),
         verticalArrangement = Arrangement.spacedBy(1.dp * safeScale)
     ) {
-        mainLines.forEach { line ->
+        if (mainText.isNotEmpty()) {
             Text(
-                text = buildPerformanceAnnotatedText(line, speedPercent),
+                text = buildPerformanceAnnotatedText(mainText, speedPercent),
                 modifier = Modifier.fillMaxWidth(),
-                style = MaterialTheme.typography.labelMedium.copy(
-                    fontFamily = FontFamily.Monospace,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 10.sp * safeScale,
-                    lineHeight = 13.sp * safeScale,
-                    letterSpacing = 0.sp,
-                    shadow = Shadow(
-                        color = Color.Black.copy(alpha = 1f),
-                        offset = Offset(0f, 0f),
-                        blurRadius = 6f * safeScale
-                    )
-                ),
+                style = mainStyle,
                 color = Color.White.copy(alpha = 0.97f),
                 textAlign = textAlign,
                 softWrap = true
             )
         }
-        if (bottomLines.isNotEmpty()) {
-            if (mainLines.isNotEmpty()) {
+        if (bottomText.isNotEmpty()) {
+            if (mainText.isNotEmpty()) {
                 Spacer(modifier = Modifier.height(4.dp * safeScale))
             }
-            bottomLines.forEach { line ->
-                Text(
-                    text = buildPerformanceAnnotatedText(line, speedPercent),
-                    modifier = Modifier.fillMaxWidth(),
-                    style = MaterialTheme.typography.labelMedium.copy(
-                        fontFamily = FontFamily.Monospace,
-                        fontWeight = FontWeight.Medium,
-                        fontSize = 8.5.sp * safeScale,
-                        lineHeight = 11.sp * safeScale,
-                        letterSpacing = 0.sp,
-                        shadow = Shadow(
-                            color = Color.Black.copy(alpha = 1f),
-                            offset = Offset(0f, 0f),
-                            blurRadius = 5f * safeScale
-                        )
-                    ),
-                    color = Color.White.copy(alpha = 0.97f),
-                    textAlign = textAlign,
-                    softWrap = true
-                )
-            }
+            Text(
+                text = buildPerformanceAnnotatedText(bottomText, speedPercent),
+                modifier = Modifier.fillMaxWidth(),
+                style = bottomStyle,
+                color = Color.White.copy(alpha = 0.97f),
+                textAlign = textAlign,
+                softWrap = true
+            )
         }
     }
 }
@@ -8396,25 +8455,12 @@ private fun buildPerformanceAnnotatedText(text: String, speedPercent: Float): An
     }
     return buildAnnotatedString {
         append(text)
-        addRepeatedStyle(
-            text,
-            listOf(
-                "EmuCoreX", "FPS:", "VPS:", "LSFG:", "Speed:", "Target:",
-                "Frame:", "GS Queue:", "Res:", "CPU:", "GPU:", "Driver:",
-                "Audio:", "EE:", "GS:", "VU:", "IOP:", "SW-", "VRAM:"
-            ),
-            SpanStyle(color = Color(0xFF9DD7FF))
-        )
-        addRepeatedStyle(
-            text,
-            listOf("Vulkan", "OpenGL", "Software", "Null"),
-            SpanStyle(color = Color(0xFF9DD7FF))
-        )
-        addLineValueStyle(text, "Speed:", speedColor)
-        addLineValueStyle(text, "FPS:", Color(0xFFB9F7CF), stopAt = " | ")
-        addLineValueStyle(text, "VPS:", Color(0xFFB9F7CF), stopAt = " | ")
-        addLineValueStyle(text, "LSFG:", Color(0xFFB9F7CF))
-        addLineValueStyle(text, "Target:", Color(0xFFB9F7CF), stopAt = " | ")
+        addRepeatedStyle(text, PerformanceHighlightLabels, PerformanceLabelStyle)
+        addLineValueStyle(text, "Speed:", SpanStyle(color = speedColor))
+        addLineValueStyle(text, "FPS:", PerformanceValueStyle, stopAt = " | ")
+        addLineValueStyle(text, "VPS:", PerformanceValueStyle, stopAt = " | ")
+        addLineValueStyle(text, "LSFG:", PerformanceValueStyle)
+        addLineValueStyle(text, "Target:", PerformanceValueStyle, stopAt = " | ")
     }
 }
 
@@ -8435,7 +8481,7 @@ private fun AnnotatedString.Builder.addRepeatedStyle(
 private fun AnnotatedString.Builder.addLineValueStyle(
     text: String,
     label: String,
-    color: Color,
+    style: SpanStyle,
     stopAt: String? = null
 ) {
     val labelStart = text.indexOf(label)
@@ -8446,7 +8492,7 @@ private fun AnnotatedString.Builder.addLineValueStyle(
         ?.let { separator -> text.indexOf(separator, startIndex = valueStart).takeIf { it in 0..<lineEnd } }
         ?: lineEnd
     if (valueStart < valueEnd)
-        addStyle(SpanStyle(color = color), valueStart, valueEnd)
+        addStyle(style, valueStart, valueEnd)
 }
 
 @Composable

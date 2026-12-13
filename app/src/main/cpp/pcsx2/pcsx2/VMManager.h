@@ -75,7 +75,7 @@ namespace VMManager
 	static constexpr s32 NUM_SAVE_STATE_SLOTS = 10;
 
 	/// The stack size to use for threads running recompilers
-	static constexpr std::size_t EMU_THREAD_STACK_SIZE = 2 * 1024 * 1024; // µVU likes recursion
+	static constexpr std::size_t EMU_THREAD_STACK_SIZE = 8 * 1024 * 1024; // µVU likes recursion
 
 	/// Makes sure that AVX2 is available if we were compiled with it.
 	bool PerformEarlyHardwareChecks(const char** error);

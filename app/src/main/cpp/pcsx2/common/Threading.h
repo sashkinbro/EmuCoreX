@@ -83,6 +83,9 @@ namespace Threading
 		// We need the thread ID for affinity adjustments on Linux.
 #if defined(__linux__)
 		unsigned int m_native_id = 0;
+public:
+		u32 GetNativeId() const { return m_native_id; }
+protected:
 #endif
 	};
 

@@ -1085,7 +1085,7 @@ namespace GSVertexKernels
 				const GSVector4 sc = GSVector4(1 << static_cast<int>(tw), 1 << static_cast<int>(th), 1, 1);
 				out.min_t = GSVector4::cast(a.tmin) * sc;
 				out.max_t = GSVector4::cast(a.tmax) * sc;
-				out.nan_value = static_cast<u32>(a.tnan.mask()) & ~4u;
+				out.nan_value = static_cast<u32>(GSVector4::cast(a.tnan).mask()) & ~4u;
 			}
 		}
 		else

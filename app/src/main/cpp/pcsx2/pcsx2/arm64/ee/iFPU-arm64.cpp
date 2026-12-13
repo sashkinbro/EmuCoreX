@@ -877,7 +877,6 @@ static void recCVT_W_emit_oaknut()
 		oakLoad32(OAK_WSCRATCH2, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, fpuRegs.fpr[_Fs_].UL))});
 
 	oakAsm->FMOV(OAK_SSCRATCH2, OAK_WSCRATCH2);
-	oakAsm->FCVTZS(OAK_WSCRATCH, OAK_SSCRATCH2);
 
 	oakAsm->MOV(oak::util::W4, 0x7fffffff);
 	oakAsm->TST(OAK_WSCRATCH2, 0x80000000);

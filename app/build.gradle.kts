@@ -276,6 +276,9 @@ val secondary16kObjectDirectory = layout.buildDirectory.dir("native-secondary/16
 val secondary16kCore = secondary16kObjectDirectory.map { it.file("libemucore_16k.so") }
 val generated16kJniDirectory = layout.buildDirectory.dir("generated/page-size-jni-libs/arm64-v8a")
 
+val releaseNativeEnabled = providers.gradleProperty("emucorex.releaseNative").orNull == "true"
+val nativeTuneEnabled = providers.gradleProperty("emucorex.nativeTune").orNull == "true"
+
 val configureEmucore16k by tasks.registering(Exec::class) {
     group = "build"
     description = "Configures the secondary 16 KiB Android emulator core."
@@ -285,6 +288,8 @@ val configureEmucore16k by tasks.registering(Exec::class) {
     inputs.property("cmakeVersion", emucorexCmakeVersion)
     inputs.property("ndkVersion", emucorexNdkVersion)
     inputs.property("androidSdkPath", androidSdkDirectory.absolutePath)
+    inputs.property("releaseNative", releaseNativeEnabled)
+    inputs.property("nativeTune", nativeTuneEnabled)
     outputs.file(secondary16kBuildDirectory.map { it.file("CMakeCache.txt") })
 
     doFirst {
@@ -293,7 +298,7 @@ val configureEmucore16k by tasks.registering(Exec::class) {
         check(androidNdkDirectory.isDirectory) { "Android NDK was not found: $androidNdkDirectory" }
     }
 
-    commandLine(
+    val cmakeArgs = mutableListOf(
         cmakeExecutable.absolutePath,
         "-S", file("src/main/cpp").absolutePath,
         "-B", secondary16kBuildDirectory.get().asFile.absolutePath,
@@ -313,11 +318,22 @@ val configureEmucore16k by tasks.registering(Exec::class) {
         "-DANDROID=true",
         "-DCMAKE_BUILD_TYPE=Release",
         "-DEMUCOREX_ENABLE_TFX_PREPARATION=OFF",
+        "-DEMUCOREX_ENABLE_NATIVE_SELF_TESTS=OFF",
+        "-DEMUCOREX_ENABLE_EXPERIMENTAL_IR=OFF",
+        "-DEMUCOREX_ENABLE_GS_ORACLE=OFF",
         "-DANDROID_STL=c++_static",
         "-DCMAKE_TRY_COMPILE_TARGET_TYPE=STATIC_LIBRARY",
         "-DEMUCOREX_ANDROID_HOST_PAGE_SIZE=0x4000",
         "-DEMUCOREX_NATIVE_LIBRARY_NAME=emucore_16k"
     )
+    if (nativeTuneEnabled) {
+        cmakeArgs.add("-DEMUCOREX_NATIVE_TUNE=ON")
+    }
+    if (releaseNativeEnabled) {
+        cmakeArgs.add("-DCMAKE_C_FLAGS=-g1")
+        cmakeArgs.add("-DCMAKE_CXX_FLAGS=-g1")
+    }
+    commandLine(cmakeArgs)
 }
 
 val buildEmucore16k by tasks.registering(Exec::class) {
