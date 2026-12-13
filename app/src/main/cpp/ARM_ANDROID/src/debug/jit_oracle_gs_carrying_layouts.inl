@@ -15,8 +15,10 @@ namespace GSCarryingLayoutOracle
         if(family==2)regs={GIF_REG_UV,GIF_REG_XYZ2};
         if(family==3)regs={GIF_REG_RGBA,GIF_REG_XYZ2};
         if(family==4)regs={GIF_REG_UV,GIF_REG_RGBA,GIF_REG_XYZF2};
-        if(padding==4&&family>=1&&family<=3){const auto repeat=regs;regs.insert(regs.end(),repeat.begin(),repeat.end());return regs;}
-        if(family==0||padding)
+        if(family==5)regs={GIF_REG_STQ,GIF_REG_RGBA,GIF_REG_XYZ2};
+        if(family==6)regs={GIF_REG_RGBA,GIF_REG_XYZF2};
+        if(padding==4&&((family>=1&&family<=3)||family==6)){const auto repeat=regs;regs.insert(regs.end(),repeat.begin(),repeat.end());return regs;}
+        if(family==0||family==5||padding)
         {
             const u32 where=padding==0?0:padding==1?1:padding==2?static_cast<u32>(regs.size()):1;
             regs.insert(regs.begin()+where,GIF_REG_NOP);
@@ -97,7 +99,7 @@ void GSCarryingLayoutTests()
     GSConfig.UserHacks_ReadTCOnClose=false;
     GSConfig.UserHacks_Limit24BitDepth=GSLimit24BitDepth::Disabled;
     bool classified=true,repeatCounts=true,rejects=true;
-    for(u32 family=0;family<5;++family)for(u32 padding=0;padding<(family>=1&&family<=3?5u:4u);++padding)
+    for(u32 family=0;family<7;++family)for(u32 padding=0;padding<(((family>=1&&family<=3)||family==6)?5u:4u);++padding)
     {
         const auto regs=Descriptors(family,padding);const auto tag=Tag(regs,17);
         u32 info[8]{};const bool recognized=EmuCoreXOracleGSClassifyCarryingLayout(&tag,info);
@@ -105,7 +107,7 @@ void GSCarryingLayoutTests()
         const u32 xyz=static_cast<u32>(std::find_if(regs.begin(),regs.end(),[](u8 d){return d==GIF_REG_XYZ2||d==GIF_REG_XYZF2;})-regs.begin());
         const u32 a=static_cast<u32>(std::find_if(regs.begin(),regs.end(),[](u8 d){return d!=GIF_REG_NOP;})-regs.begin());
         const auto rgba=std::find(regs.begin(),regs.end(),GIF_REG_RGBA);
-        const u32 rgbaOffset=(family==0||family==4)?static_cast<u32>(rgba-regs.begin()):0;
+        const u32 rgbaOffset=(family==0||family==4||family==5)?static_cast<u32>(rgba-regs.begin()):0;
         classified&=recognized&&info[0]==4+family&&info[4]==(repeated?2u:regs.size())&&
             info[5]==a&&info[6]==rgbaOffset&&info[7]==xyz;
         const auto large=Tag(regs,32767);EmuCoreXOracleGSClassifyCarryingLayout(&large,info);
@@ -123,8 +125,8 @@ void GSCarryingLayoutTests()
     auto state=std::make_unique<GSPackedBatchOracle>();
     bool exact=true,flushExact=true;
     u64 cases=0,handlers=0,vertices=0,kernel=0,referenceDispatch=0,candidateDispatch=0;
-    for(u32 family=0;family<5;++family)for(u32 prim:{GS_TRIANGLESTRIP,GS_TRIANGLELIST,GS_SPRITE,GS_TRIANGLEFAN})
-    for(u32 padding=0;padding<(family>=1&&family<=3?5u:4u);++padding)
+    for(u32 family=0;family<7;++family)for(u32 prim:{GS_TRIANGLESTRIP,GS_TRIANGLELIST,GS_SPRITE,GS_TRIANGLEFAN})
+    for(u32 padding=0;padding<(((family>=1&&family<=3)||family==6)?5u:4u);++padding)
     for(u32 variant=0;variant<3;++variant)for(u32 count:{0u,1u,2u,5u,6u,127u,128u,129u,257u})
     {
         const auto packet=Packet(family,padding,count,variant);
@@ -154,7 +156,7 @@ void GSCarryingLayoutTests()
     Check(candidateDispatch<referenceDispatch,"carrying handlers remove indirect per-descriptor dispatch on qualified runs");
 
     bool partial=true,uvHack=true;
-    for(u32 family=0;family<5;++family)for(u32 path:{2u,3u})for(u32 chunk:{1u,2u,5u})
+    for(u32 family=0;family<7;++family)for(u32 path:{2u,3u})for(u32 chunk:{1u,2u,5u})
     {
         const auto packet=Packet(family,1,129,2);std::vector<u8> reference,draws;
         for(bool candidate:{false,true})
@@ -175,7 +177,7 @@ void GSCarryingLayoutTests()
     Check(partial&&uvHack,"dirty descriptor prefixes partial PATH2 PATH3 resumes context changes and packed UV sticky state preserve scalar behavior");
 
     bool restored=true,continued=true;
-    for(u32 family=0;family<5;++family)
+    for(u32 family=0;family<7;++family)
     {
         const auto regs=Descriptors(family,1);const auto packet=Packet(family,1,17,0);
         const u32 xyz=static_cast<u32>(std::find_if(regs.begin(),regs.end(),[](u8 d){return d==GIF_REG_XYZ2||d==GIF_REG_XYZF2;})-regs.begin());
@@ -210,7 +212,7 @@ void GSCarryingLayoutTests()
     }
     Check(restored&&continued,"mid-tag savestate restores the exact descriptor cursor and continues carrying vertex semantics");
 
-    for(u32 family:{0u,3u,4u})
+    for(u32 family:{0u,3u,4u,5u,6u})
     {
         const auto packet=Packet(family,0,22000,0);std::vector<u8> reference,draws;
         state->captureTrace=true;
@@ -229,7 +231,7 @@ void GSCarryingLayoutTests()
 
     bool depthExact=true,depthKnown=true,depthKernel=true;
     for(auto mode:{GSLimit24BitDepth::PrioritizeUpper,GSLimit24BitDepth::PrioritizeLower})
-    for(u32 family=0;family<5;++family)for(u32 count:{5u,129u})
+    for(u32 family=0;family<7;++family)for(u32 count:{5u,129u})
     {
         GSConfig.UserHacks_Limit24BitDepth=mode;
         const u32 prim=(family==1||family==2)?GS_SPRITE:GS_TRIANGLESTRIP;
@@ -240,7 +242,7 @@ void GSCarryingLayoutTests()
             state->Prepare(prim,true,false,false,true);state->SetTraceFlags(true,false,false,false);
             state->SeedCarryingLayout();state->SubmitCarrying(packet,0,3);
             auto actual=state->CarryingSnapshot();const auto trace=state->TraceNow();actual.insert(actual.end(),trace.begin(),trace.end());
-            const bool fog=family==0||family==4;
+            const bool fog=family==0||family==4||family==6;
             const u32 expected=mode==GSLimit24BitDepth::PrioritizeUpper?(fog?0x1256u:0x89abe0u):(fog?0x123456u:0xabcde0u);
             depthKnown&=state->CarryingCurrentZ()==expected;
             if(!candidate){reference=actual;draws=state->draws;}
@@ -258,7 +260,7 @@ void GSCarryingLayoutTests()
     bool afExact=true,afRoute=true;
     u64 afFlushes=0,stagedVertices=0;
     for(auto level:{GSHWAutoFlushLevel::SpritesOnly,GSHWAutoFlushLevel::Enabled})
-    for(u32 family=0;family<5;++family)
+    for(u32 family=0;family<7;++family)
     {
         GSConfig.UserHacks_AutoFlush=level;GSConfig.AutoFlushSW=true;
         const u32 prim=(family==1||family==2)?GS_SPRITE:GS_TRIANGLESTRIP;

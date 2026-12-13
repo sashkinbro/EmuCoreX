@@ -16,6 +16,10 @@
 #define GS_BLOCK_NO_UNROLL
 #endif
 
+#if defined(ARCH_ARM64) && !defined(FAST_UNALIGNED)
+#define FAST_UNALIGNED 1
+#endif
+
 MULTI_ISA_UNSHARED_START
 
 class GSBlock

@@ -210,22 +210,25 @@ void GSLocalMemoryFunctions::WriteImageColumn(GSLocalMemory& mem, int l, int r, 
 	u32 bp = BITBLTBUF.DBP;
 	u32 bw = BITBLTBUF.DBW;
 
+	const GSOffset off = GSOffset::fromKnownPSM(bp, bw, static_cast<GS_PSM>(psm));
 	const int csy = bsy / 4;
 
 	for (int offset = srcpitch * csy; h >= csy; h -= csy, y += csy, src += offset)
 	{
-		for (int x = l; x < r; x += bsx)
+		GSOffset::BNHelper bn = off.bnMulti(l, y);
+		for (int x = l; x < r; x += bsx, bn.nextBlockX())
 		{
+			u8* dst = mem.BlockPtr(bn.value());
 			switch (psm)
 			{
-				case PSMCT32: GSBlock::WriteColumn32<alignment, 0xffffffff>(y, mem.BlockPtr32(x, y, bp, bw), &src[x * 4], srcpitch); break;
-				case PSMCT16: GSBlock::WriteColumn16<alignment>(y, mem.BlockPtr16(x, y, bp, bw), &src[x * 2], srcpitch); break;
-				case PSMCT16S: GSBlock::WriteColumn16<alignment>(y, mem.BlockPtr16S(x, y, bp, bw), &src[x * 2], srcpitch); break;
-				case PSMT8: GSBlock::WriteColumn8<alignment>(y, mem.BlockPtr8(x, y, bp, bw), &src[x], srcpitch); break;
-				case PSMT4: GSBlock::WriteColumn4<alignment>(y, mem.BlockPtr4(x, y, bp, bw), &src[x >> 1], srcpitch); break;
-				case PSMZ32: GSBlock::WriteColumn32<alignment, 0xffffffff>(y, mem.BlockPtr32Z(x, y, bp, bw), &src[x * 4], srcpitch); break;
-				case PSMZ16: GSBlock::WriteColumn16<alignment>(y, mem.BlockPtr16Z(x, y, bp, bw), &src[x * 2], srcpitch); break;
-				case PSMZ16S: GSBlock::WriteColumn16<alignment>(y, mem.BlockPtr16SZ(x, y, bp, bw), &src[x * 2], srcpitch); break;
+				case PSMCT32: GSBlock::WriteColumn32<alignment, 0xffffffff>(y, dst, &src[x * 4], srcpitch); break;
+				case PSMCT16: GSBlock::WriteColumn16<alignment>(y, dst, &src[x * 2], srcpitch); break;
+				case PSMCT16S: GSBlock::WriteColumn16<alignment>(y, dst, &src[x * 2], srcpitch); break;
+				case PSMT8: GSBlock::WriteColumn8<alignment>(y, dst, &src[x], srcpitch); break;
+				case PSMT4: GSBlock::WriteColumn4<alignment>(y, dst, &src[x >> 1], srcpitch); break;
+				case PSMZ32: GSBlock::WriteColumn32<alignment, 0xffffffff>(y, dst, &src[x * 4], srcpitch); break;
+				case PSMZ16: GSBlock::WriteColumn16<alignment>(y, dst, &src[x * 2], srcpitch); break;
+				case PSMZ16S: GSBlock::WriteColumn16<alignment>(y, dst, &src[x * 2], srcpitch); break;
 				// TODO
 				default: ASSUME(0);
 			}
@@ -239,20 +242,24 @@ void GSLocalMemoryFunctions::WriteImageBlock(GSLocalMemory& mem, int l, int r, i
 	u32 bp = BITBLTBUF.DBP;
 	u32 bw = BITBLTBUF.DBW;
 
-	for (int offset = srcpitch * bsy; h >= bsy; h -= bsy, y += bsy, src += offset)
+	const GSOffset off = GSOffset::fromKnownPSM(bp, bw, static_cast<GS_PSM>(psm));
+	GSOffset::BNHelper bn = off.bnMulti(l, y);
+
+	for (int offset = srcpitch * bsy; h >= bsy; h -= bsy, bn.nextBlockY(), src += offset)
 	{
-		for (int x = l; x < r; x += bsx)
+		for (int x = l; x < r; x += bsx, bn.nextBlockX())
 		{
+			u8* dst = mem.BlockPtr(bn.value());
 			switch (psm)
 			{
-				case PSMCT32: GSBlock::WriteBlock32<alignment, 0xffffffff>(mem.BlockPtr32(x, y, bp, bw), &src[x * 4], srcpitch); break;
-				case PSMCT16: GSBlock::WriteBlock16<alignment>(mem.BlockPtr16(x, y, bp, bw), &src[x * 2], srcpitch); break;
-				case PSMCT16S: GSBlock::WriteBlock16<alignment>(mem.BlockPtr16S(x, y, bp, bw), &src[x * 2], srcpitch); break;
-				case PSMT8: GSBlock::WriteBlock8<alignment>(mem.BlockPtr8(x, y, bp, bw), &src[x], srcpitch); break;
-				case PSMT4: GSBlock::WriteBlock4<alignment>(mem.BlockPtr4(x, y, bp, bw), &src[x >> 1], srcpitch); break;
-				case PSMZ32: GSBlock::WriteBlock32<alignment, 0xffffffff>(mem.BlockPtr32Z(x, y, bp, bw), &src[x * 4], srcpitch); break;
-				case PSMZ16: GSBlock::WriteBlock16<alignment>(mem.BlockPtr16Z(x, y, bp, bw), &src[x * 2], srcpitch); break;
-				case PSMZ16S: GSBlock::WriteBlock16<alignment>(mem.BlockPtr16SZ(x, y, bp, bw), &src[x * 2], srcpitch); break;
+				case PSMCT32: GSBlock::WriteBlock32<alignment, 0xffffffff>(dst, &src[x * 4], srcpitch); break;
+				case PSMCT16: GSBlock::WriteBlock16<alignment>(dst, &src[x * 2], srcpitch); break;
+				case PSMCT16S: GSBlock::WriteBlock16<alignment>(dst, &src[x * 2], srcpitch); break;
+				case PSMT8: GSBlock::WriteBlock8<alignment>(dst, &src[x], srcpitch); break;
+				case PSMT4: GSBlock::WriteBlock4<alignment>(dst, &src[x >> 1], srcpitch); break;
+				case PSMZ32: GSBlock::WriteBlock32<alignment, 0xffffffff>(dst, &src[x * 4], srcpitch); break;
+				case PSMZ16: GSBlock::WriteBlock16<alignment>(dst, &src[x * 2], srcpitch); break;
+				case PSMZ16S: GSBlock::WriteBlock16<alignment>(dst, &src[x * 2], srcpitch); break;
 				// TODO
 				default: ASSUME(0);
 			}

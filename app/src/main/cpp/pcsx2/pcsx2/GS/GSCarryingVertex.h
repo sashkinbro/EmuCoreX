@@ -11,7 +11,7 @@
 // triples retain their own raw-Q policy and never enter these parsers.
 namespace GSCarryingVertex
 {
-    enum class Layout : u32 { NopTriple, STQPair, UVPair, RGBAPair, UVTriple };
+    enum class Layout : u32 { NopTriple, STQPair, UVPair, RGBAPair, UVTriple, NopTripleXYZ2, RGBAPairXYZF2 };
     constexpr GSVertexKernels::PackedLayout KernelLayout(Layout l)
     {
         using K=GSVertexKernels::PackedLayout;
@@ -22,14 +22,16 @@ namespace GSCarryingVertex
             case Layout::UVPair:return K::PairUVXYZ2;
             case Layout::RGBAPair:return K::PairRGBAQXYZ2;
             case Layout::UVTriple:return K::UvTripleXYZF2;
+            case Layout::NopTripleXYZ2:return K::NopTripleXYZ2;
+            case Layout::RGBAPairXYZF2:return K::PairRGBAQXYZF2;
         }
         return K::NopTripleXYZF2;
     }
     constexpr bool HasUV(Layout l) { return l == Layout::UVPair || l == Layout::UVTriple; }
-    constexpr bool HasRGBA(Layout l) { return l == Layout::NopTriple || l == Layout::UVTriple; }
-    constexpr bool XYZF(Layout l) { return l == Layout::NopTriple || l == Layout::UVTriple; }
-    constexpr bool LatchesQ(Layout l) { return l == Layout::NopTriple || l == Layout::STQPair; }
-    constexpr bool ColourOverCarry(Layout l) { return l == Layout::RGBAPair || l == Layout::UVTriple; }
+    constexpr bool HasRGBA(Layout l) { return l == Layout::NopTriple || l == Layout::NopTripleXYZ2 || l == Layout::UVTriple; }
+    constexpr bool XYZF(Layout l) { return l == Layout::NopTriple || l == Layout::UVTriple || l == Layout::RGBAPairXYZF2; }
+    constexpr bool LatchesQ(Layout l) { return l == Layout::NopTriple || l == Layout::NopTripleXYZ2 || l == Layout::STQPair; }
+    constexpr bool ColourOverCarry(Layout l) { return l == Layout::RGBAPair || l == Layout::RGBAPairXYZF2 || l == Layout::UVTriple; }
 
     __forceinline_odr u32 NormalizeQ(u32 q)
     {
@@ -62,20 +64,21 @@ namespace GSCarryingVertex
             m0 = GSVector4i::loadl(&r[off.off_a].U64[0]).upl64(carry.zwzw());
         else
         {
-            const u32 rgba = L == Layout::RGBAPair ? off.off_a : off.off_rgba;
+            const u32 rgba = (L == Layout::RGBAPair || L == Layout::RGBAPairXYZF2) ? off.off_a : off.off_rgba;
+            constexpr bool is_nop_triple = (L == Layout::NopTriple || L == Layout::NopTripleXYZ2);
 #if defined(ARCH_ARM64)
-            const uint8x16_t a = L == Layout::NopTriple ?
+            const uint8x16_t a = is_nop_triple ?
                 vld1q_u8(reinterpret_cast<const u8*>(r + off.off_a)) : vreinterpretq_u8_s32(carry.v4s);
             const uint8x16x2_t table = {{a, vld1q_u8(reinterpret_cast<const u8*>(r + rgba))}};
             m0 = GSVector4i(vreinterpretq_s32_u8(vqtbl2q_u8(table, k.colour)));
 #else
             m0 = carry;
-            if constexpr (L == Layout::NopTriple) m0.U64[0] = r[off.off_a].U64[0];
+            if constexpr (is_nop_triple) m0.U64[0] = r[off.off_a].U64[0];
             m0.U32[2] = (r[rgba].U32[0]&255) | ((r[rgba].U32[1]&255)<<8) |
                 ((r[rgba].U32[2]&255)<<16) | ((r[rgba].U32[3]&255)<<24);
-            m0.U32[3] = L == Layout::NopTriple ? r[off.off_a].U32[2] : carry.U32[2];
+            m0.U32[3] = is_nop_triple ? r[off.off_a].U32[2] : carry.U32[2];
 #endif
-            if constexpr (L == Layout::NopTriple) m0.U32[3] = NormalizeQ(m0.U32[3]);
+            if constexpr (is_nop_triple) m0.U32[3] = NormalizeQ(m0.U32[3]);
         }
 #if defined(ARCH_ARM64)
         const uint8x16_t raw = vld1q_u8(reinterpret_cast<const u8*>(r + off.off_xyz));

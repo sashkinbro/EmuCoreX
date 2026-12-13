@@ -647,7 +647,9 @@ template <u32 prim, GSCarryingVertex::Layout layout, bool auto_flush>
 constexpr GSState::GIFPackedRegHandlerC GSState::CarryingHandlerOrNull()
 {
 	using GSCarryingVertex::Layout;
-	if constexpr ((prim == GS_TRIANGLESTRIP && (layout == Layout::NopTriple || layout == Layout::RGBAPair || layout == Layout::UVTriple)) ||
+	if constexpr ((prim == GS_TRIANGLESTRIP && (layout == Layout::NopTriple || layout == Layout::NopTripleXYZ2 ||
+			layout == Layout::STQPair || layout == Layout::RGBAPair || layout == Layout::RGBAPairXYZF2 || layout == Layout::UVTriple)) ||
+		(prim == GS_TRIANGLELIST && (layout == Layout::NopTriple || layout == Layout::NopTripleXYZ2 || layout == Layout::RGBAPairXYZF2)) ||
 		(prim == GS_SPRITE && (layout == Layout::STQPair || layout == Layout::UVPair)))
 		return &GSState::GIFPackedRegHandlerCarrying<prim, layout, auto_flush>;
 	else
@@ -674,7 +676,9 @@ void GSState::SetPrimHandlers()
 	m_fpGIFPackedCarrying[1][P] = CarryingHandlerOrNull<P, GSCarryingVertex::Layout::STQPair, auto_flush>(); \
 	m_fpGIFPackedCarrying[2][P] = CarryingHandlerOrNull<P, GSCarryingVertex::Layout::UVPair, auto_flush>(); \
 	m_fpGIFPackedCarrying[3][P] = CarryingHandlerOrNull<P, GSCarryingVertex::Layout::RGBAPair, auto_flush>(); \
-	m_fpGIFPackedCarrying[4][P] = CarryingHandlerOrNull<P, GSCarryingVertex::Layout::UVTriple, auto_flush>();
+	m_fpGIFPackedCarrying[4][P] = CarryingHandlerOrNull<P, GSCarryingVertex::Layout::UVTriple, auto_flush>(); \
+	m_fpGIFPackedCarrying[5][P] = CarryingHandlerOrNull<P, GSCarryingVertex::Layout::NopTripleXYZ2, auto_flush>(); \
+	m_fpGIFPackedCarrying[6][P] = CarryingHandlerOrNull<P, GSCarryingVertex::Layout::RGBAPairXYZF2, auto_flush>();
 
 	SetHandlerXYZ(GS_POINTLIST, true);
 	SetHandlerXYZ(GS_LINELIST, non_sprite_af);
@@ -1399,12 +1403,24 @@ __noinline bool GIFClassifyPaddedLayout(const GSVector4i& regs, u32 nreg, u32& t
 		layout = {nreg, positions[0], positions[1], positions[2]};
 		return true;
 	}
+	if (count == 3 && descriptors[1] == GIF_REG_RGBA && descriptors[2] == GIF_REG_XYZ2 && descriptors[0] == GIF_REG_STQ)
+	{
+		type = GIFPath::TYPE_NOPSTQRGBAXYZ2;
+		layout = {nreg, positions[0], positions[1], positions[2]};
+		return true;
+	}
 	if (count == 2 && descriptors[1] == GIF_REG_XYZ2)
 	{
 		if (descriptors[0] == GIF_REG_STQ) type = GIFPath::TYPE_STQXYZ2;
 		else if (descriptors[0] == GIF_REG_UV) type = GIFPath::TYPE_UVXYZ2;
 		else if (descriptors[0] == GIF_REG_RGBA) type = GIFPath::TYPE_RGBAQXYZ2;
 		else return false;
+		layout = {nreg, positions[0], 0, positions[1]};
+		return true;
+	}
+	if (count == 2 && descriptors[1] == GIF_REG_XYZF2 && descriptors[0] == GIF_REG_RGBA)
+	{
+		type = GIFPath::TYPE_RGBAQXYZF2;
 		layout = {nreg, positions[0], 0, positions[1]};
 		return true;
 	}
@@ -3781,6 +3797,8 @@ void GSState::Transfer(const u8* mem, u32 size)
 							case GIFPath::TYPE_UVXYZ2:
 							case GIFPath::TYPE_RGBAQXYZ2:
 							case GIFPath::TYPE_UVRGBAQXYZF2:
+							case GIFPath::TYPE_NOPSTQRGBAXYZ2:
+							case GIFPath::TYPE_RGBAQXYZF2:
 							{
 								const auto handler = m_fpGIFPackedCarryingC[path.type - GIFPath::TYPE_NOPSTQRGBAXYZF2];
 								if (handler)
@@ -7144,7 +7162,7 @@ void GSState::GIFPackedRegHandlerCarrying(const GIFPackedReg* RESTRICT r, u32 si
 	while (done < count && m_dirty_gs_regs)
 	{
 		const GIFPackedReg* record = r + done * off.stride;
-		constexpr u32 first = HasUV(layout) ? GIF_REG_UV : layout == Layout::RGBAPair ? GIF_REG_RGBA : GIF_REG_STQ;
+		constexpr u32 first = HasUV(layout) ? GIF_REG_UV : (layout == Layout::RGBAPair || layout == Layout::RGBAPairXYZF2) ? GIF_REG_RGBA : GIF_REG_STQ;
 		replay(first, record + off.off_a);
 		if constexpr (HasRGBA(layout)) replay(GIF_REG_RGBA, record + off.off_rgba);
 		replay(XYZF(layout) ? GIF_REG_XYZF2 : GIF_REG_XYZ2, record + off.off_xyz);
@@ -10384,7 +10402,9 @@ template<bool auto_flush,bool sprites_only> void GSState::SetBufferedPrimHandler
  m_fpGIFPackedCarrying[1][P]=BufferedCarryingHandlerOrNull<P,GSCarryingVertex::Layout::STQPair,AF>(); \
  m_fpGIFPackedCarrying[2][P]=BufferedCarryingHandlerOrNull<P,GSCarryingVertex::Layout::UVPair,AF>(); \
  m_fpGIFPackedCarrying[3][P]=BufferedCarryingHandlerOrNull<P,GSCarryingVertex::Layout::RGBAPair,AF>(); \
- m_fpGIFPackedCarrying[4][P]=BufferedCarryingHandlerOrNull<P,GSCarryingVertex::Layout::UVTriple,AF>();
+ m_fpGIFPackedCarrying[4][P]=BufferedCarryingHandlerOrNull<P,GSCarryingVertex::Layout::UVTriple,AF>(); \
+ m_fpGIFPackedCarrying[5][P]=BufferedCarryingHandlerOrNull<P,GSCarryingVertex::Layout::NopTripleXYZ2,AF>(); \
+ m_fpGIFPackedCarrying[6][P]=BufferedCarryingHandlerOrNull<P,GSCarryingVertex::Layout::RGBAPairXYZF2,AF>();
     BUFFERED(GS_POINTLIST,true);BUFFERED(GS_LINELIST,non_sprite_af);BUFFERED(GS_LINESTRIP,non_sprite_af);
     BUFFERED(GS_TRIANGLELIST,non_sprite_af);BUFFERED(GS_TRIANGLESTRIP,non_sprite_af);BUFFERED(GS_TRIANGLEFAN,non_sprite_af);
     BUFFERED(GS_SPRITE,auto_flush);BUFFERED(GS_INVALID,non_sprite_af);

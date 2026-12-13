@@ -74,7 +74,9 @@ enum GIF_REG_COMPLEX
 	GIF_REG_UVXYZ2 = 0x04,
 	GIF_REG_RGBAQXYZ2 = 0x05,
 	GIF_REG_UVRGBAQXYZF2 = 0x06,
-	GIF_REG_COMPLEX_COUNT = 0x07,
+	GIF_REG_NOPSTQRGBAXYZ2 = 0x07,
+	GIF_REG_RGBAQXYZF2 = 0x08,
+	GIF_REG_COMPLEX_COUNT = 0x09,
 };
 
 enum GIF_A_D_REG
@@ -1152,7 +1154,9 @@ struct alignas(32) GIFPath
 		TYPE_STQXYZ2,
 		TYPE_UVXYZ2,
 		TYPE_RGBAQXYZ2,
-		TYPE_UVRGBAQXYZF2
+		TYPE_UVRGBAQXYZF2,
+		TYPE_NOPSTQRGBAXYZ2,
+		TYPE_RGBAQXYZF2
 	};
 
 	__forceinline void SetTag(const void* mem)
@@ -1198,6 +1202,7 @@ struct alignas(32) GIFPath
 							if (regs.U32[0] == 0x00000502) type = TYPE_STQXYZ2;
 							else if (regs.U32[0] == 0x00000503) type = TYPE_UVXYZ2;
 							else if (regs.U32[0] == 0x00000501) type = TYPE_RGBAQXYZ2;
+							else if (regs.U32[0] == 0x00000401) type = TYPE_RGBAQXYZF2;
 							if (type != TYPE_UNKNOWN) layout = {2, 0, 0, 1};
 						}
 						break;
@@ -1219,6 +1224,7 @@ struct alignas(32) GIFPath
 							if (regs.U32[0] == 0x05020502) type = TYPE_STQXYZ2;
 							else if (regs.U32[0] == 0x05030503) type = TYPE_UVXYZ2;
 							else if (regs.U32[0] == 0x05010501) type = TYPE_RGBAQXYZ2;
+							else if (regs.U32[0] == 0x04010401) type = TYPE_RGBAQXYZF2;
 							// Preserve the original tag's NREG/NLOOP. Expanding a
 							// 15-bit loop count would truncate it during Freeze.
 							if (type != TYPE_UNKNOWN) layout = {2, 0, 0, 1};
@@ -1302,6 +1308,8 @@ struct alignas(32) GIFPath
 static_assert(sizeof(GIFPath) == 64 && alignof(GIFPath) == 32 && offsetof(GIFPath, regs) == 32);
 static_assert(GIFPath::TYPE_NOPSTQRGBAXYZF2 - GIFPath::TYPE_STQRGBAXYZF2 == GIF_REG_NOPSTQRGBAXYZF2);
 static_assert(GIFPath::TYPE_UVRGBAQXYZF2 - GIFPath::TYPE_STQRGBAXYZF2 == GIF_REG_UVRGBAQXYZF2);
+static_assert(GIFPath::TYPE_NOPSTQRGBAXYZ2 - GIFPath::TYPE_STQRGBAXYZF2 == GIF_REG_NOPSTQRGBAXYZ2);
+static_assert(GIFPath::TYPE_RGBAQXYZF2 - GIFPath::TYPE_STQRGBAXYZF2 == GIF_REG_RGBAQXYZF2);
 
 struct GSPrivRegSet
 {

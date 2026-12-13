@@ -148,6 +148,9 @@ __noinline static void GSMaskedFill(GSVector4i* RESTRICT ptr, const GSVector4i* 
 #endif
 	while ((ptr_end - ptr) >= 4)
 	{
+#if defined(__ANDROID__) && defined(ARCH_ARM64)
+		__builtin_prefetch(ptr + 16, 1, 0);
+#endif
 		ptr[0] = fill(ptr[0]);
 		ptr[1] = fill(ptr[1]);
 		ptr[2] = fill(ptr[2]);
@@ -158,6 +161,24 @@ __noinline static void GSMaskedFill(GSVector4i* RESTRICT ptr, const GSVector4i* 
 	while (ptr != ptr_end)
 	{
 		*ptr = fill(*ptr);
+		ptr++;
+	}
+}
+
+static void GSVectorFill(GSVector4i* RESTRICT ptr, const GSVector4i* ptr_end, const GSVector4i& color)
+{
+	while ((ptr_end - ptr) >= 4)
+	{
+		ptr[0] = color;
+		ptr[1] = color;
+		ptr[2] = color;
+		ptr[3] = color;
+		ptr += 4;
+	}
+
+	while (ptr != ptr_end)
+	{
+		*ptr = color;
 		ptr++;
 	}
 }
@@ -12358,6 +12379,25 @@ void GSRendererHW::ClearGSLocalMemory(const GSOffset& off, const GSVector4i& r, 
 	const int bottom = r.bottom;
 	int top = r.top;
 	u32 drawing_mask = GSLocalMemory::m_psm[psm].depth ? 0x0 : m_cached_ctx.FRAME.FBMSK;
+	u16 converted_mask = 0;
+
+	if (format == GSLocalMemory::PSM_FMT_32)
+	{
+		if (drawing_mask == 0xFFFFFFFFu)
+			return;
+	}
+	else if (format == GSLocalMemory::PSM_FMT_24)
+	{
+		if ((drawing_mask & 0x00FFFFFFu) == 0x00FFFFFFu)
+			return;
+	}
+	else if (format == GSLocalMemory::PSM_FMT_16)
+	{
+		converted_mask = ((drawing_mask >> 16) & 0x8000) | ((drawing_mask >> 9) & 0x7C00) |
+		                 ((drawing_mask >> 6) & 0x7E0) | ((drawing_mask >> 3) & 0x1F);
+		if (converted_mask == 0xFFFFu)
+			return;
+	}
 
 	// Process the page aligned region first, then fall back to anything which is not.
 	// Since pages are linear in memory, we can do it basically with a vector memset.
@@ -12366,10 +12406,11 @@ void GSRendererHW::ClearGSLocalMemory(const GSOffset& off, const GSVector4i& r, 
 	const u32 fbw = m_cached_ctx.FRAME.FBW;
 	const u32 pages_wide = r.z / 64u;
 	const GSVector2i& pgs = GSLocalMemory::m_psm[psm].pgs;
-	if (left == 0 && top == 0 && (right & (pgs.x - 1)) == 0 && pages_wide <= fbw)
+	if (left == 0 && top >= 0 && (top & (pgs.y - 1)) == 0 && (right & (pgs.x - 1)) == 0 && pages_wide <= fbw)
 	{
 		const u32 pixels_per_page = pgs.x * pgs.y;
 		const int page_aligned_bottom = (bottom & ~(pgs.y - 1));
+		const u32 start_page = (off.bp() >> 5) + (static_cast<u32>(top) / static_cast<u32>(pgs.y)) * fbw;
 
 		if (format == GSLocalMemory::PSM_FMT_32)
 		{
@@ -12377,21 +12418,16 @@ void GSRendererHW::ClearGSLocalMemory(const GSOffset& off, const GSVector4i& r, 
 			const u32 iterations_per_page = (pages_wide * pixels_per_page) / 4;
 			const GSVector4i mask = GSVector4i(drawing_mask);
 			pxAssert((off.bp() & (GS_BLOCKS_PER_PAGE - 1)) == 0);
-			for (u32 current_page = off.bp() >> 5; top < page_aligned_bottom; top += pgs.y, current_page += fbw)
+			for (u32 current_page = start_page; top < page_aligned_bottom; top += pgs.y, current_page += fbw)
 			{
 				current_page &= (GS_MAX_PAGES - 1);
 				m_mem.MarkPageRangeWritten(current_page, pages_wide);
 				GSVector4i* ptr = reinterpret_cast<GSVector4i*>(m_mem.vm8() + current_page * GS_PAGE_SIZE);
 				GSVector4i* const ptr_end = ptr + iterations_per_page;
 				if (drawing_mask)
-				{
 					GSMaskedFill(ptr, ptr_end, mask, vcolor);
-				}
 				else
-				{
-					while (ptr != ptr_end)
-						*(ptr++) = vcolor;
-				}
+					GSVectorFill(ptr, ptr_end, vcolor);
 			}
 		}
 		else if (format == GSLocalMemory::PSM_FMT_24)
@@ -12400,7 +12436,7 @@ void GSRendererHW::ClearGSLocalMemory(const GSOffset& off, const GSVector4i& r, 
 			const GSVector4i vcolor = GSVector4i((vert_color & 0x00ffffffu) & ~drawing_mask);
 			const u32 iterations_per_page = (pages_wide * pixels_per_page) / 4;
 			pxAssert((off.bp() & (GS_BLOCKS_PER_PAGE - 1)) == 0);
-			for (u32 current_page = off.bp() >> 5; top < page_aligned_bottom; top += pgs.y, current_page += fbw)
+			for (u32 current_page = start_page; top < page_aligned_bottom; top += pgs.y, current_page += fbw)
 			{
 				current_page &= (GS_MAX_PAGES - 1);
 				m_mem.MarkPageRangeWritten(current_page, pages_wide);
@@ -12411,31 +12447,27 @@ void GSRendererHW::ClearGSLocalMemory(const GSOffset& off, const GSVector4i& r, 
 		}
 		else if (format == GSLocalMemory::PSM_FMT_16)
 		{
-			const u16 converted_color = ((vert_color >> 16) & 0x8000) | ((vert_color >> 9) & 0x7C00) |
-			                            ((vert_color >> 6) & 0x7E0) | ((vert_color >> 3) & 0x1F);
-			const u16 converted_mask = ((drawing_mask >> 16) & 0x8000) | ((drawing_mask >> 9) & 0x7C00) |
-			                           ((drawing_mask >> 6) & 0x7E0) | ((drawing_mask >> 3) & 0x1F);
+			const u16 converted_color = (((vert_color >> 16) & 0x8000) | ((vert_color >> 9) & 0x7C00) |
+			                            ((vert_color >> 6) & 0x7E0) | ((vert_color >> 3) & 0x1F)) & ~converted_mask;
 			const GSVector4i vcolor = GSVector4i::broadcast16(converted_color);
 			const GSVector4i mask = GSVector4i::broadcast16(converted_mask);
 			const u32 iterations_per_page = (pages_wide * pixels_per_page) / 8;
 			pxAssert((off.bp() & (GS_BLOCKS_PER_PAGE - 1)) == 0);
-			for (u32 current_page = off.bp() >> 5; top < page_aligned_bottom; top += pgs.y, current_page += fbw)
+			for (u32 current_page = start_page; top < page_aligned_bottom; top += pgs.y, current_page += fbw)
 			{
 				current_page &= (GS_MAX_PAGES - 1);
 				m_mem.MarkPageRangeWritten(current_page, pages_wide);
 				GSVector4i* ptr = reinterpret_cast<GSVector4i*>(m_mem.vm8() + current_page * GS_PAGE_SIZE);
 				GSVector4i* const ptr_end = ptr + iterations_per_page;
 				if (converted_mask)
-				{
 					GSMaskedFill(ptr, ptr_end, mask, vcolor);
-				}
 				else
-				{
-					while (ptr != ptr_end)
-						*(ptr++) = vcolor;
-				}
+					GSVectorFill(ptr, ptr_end, vcolor);
 			}
 		}
+
+		if (top >= bottom)
+			return;
 	}
 
 	if (format == GSLocalMemory::PSM_FMT_32)
@@ -12468,8 +12500,6 @@ void GSRendererHW::ClearGSLocalMemory(const GSOffset& off, const GSVector4i& r, 
 	}
 	else if (format == GSLocalMemory::PSM_FMT_16)
 	{
-		const u16 converted_mask = ((drawing_mask >> 16) & 0x8000) | ((drawing_mask >> 9) & 0x7C00) |
-		                           ((drawing_mask >> 6) & 0x7E0) | ((drawing_mask >> 3) & 0x1F);
 		const u16 converted_color = (((vert_color >> 16) & 0x8000) | ((vert_color >> 9) & 0x7C00) | ((vert_color >> 6) & 0x7E0) | ((vert_color >> 3) & 0x1F)) & ~converted_mask;
 
 		// Based on WritePixel16

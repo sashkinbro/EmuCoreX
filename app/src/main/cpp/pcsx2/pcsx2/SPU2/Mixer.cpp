@@ -11,6 +11,10 @@
 
 #include "common/Assertions.h"
 
+#if defined(ARCH_ARM64)
+#include <arm_neon.h>
+#endif
+
 // LOOP/END sets the ENDX bit and sets NAX to LSA, and the voice is muted if LOOP is not set
 // LOOP seems to only have any effect on the block with LOOP/END set, where it prevents muting the voice
 // (the documented requirement that every block in a loop has the LOOP bit set is nonsense according to tests)
@@ -73,21 +77,24 @@ static void __forceinline XA_decode_block(s16* buffer, const s16* block, s32& pr
 	}
 }
 
-static void __forceinline IncrementNextA(V_Core& thiscore, uint voiceidx)
+static void __forceinline IncrementNextA(V_Core& thiscore, uint voiceidx, bool any_irq)
 {
 	V_Voice& vc(thiscore.Voices[voiceidx]);
 
 	// Important!  Both cores signal IRQ when an address is read, regardless of
 	// which core actually reads the address.
 
-	for (int i = 0; i < 2; i++)
+	if (any_irq) [[unlikely]]
 	{
-		if (Cores[i].IRQEnable && (vc.NextA == Cores[i].IRQA))
+		for (int i = 0; i < 2; i++)
 		{
-			//if( IsDevBuild )
-			//	ConLog(" * SPU2 Core %d: IRQ Requested (IRQA (%05X) passed; voice %d).\n", i, Cores[i].IRQA, thiscore.Index * 24 + voiceidx);
+			if (Cores[i].IRQEnable && (vc.NextA == Cores[i].IRQA))
+			{
+				//if( IsDevBuild )
+				//	ConLog(" * SPU2 Core %d: IRQ Requested (IRQA (%05X) passed; voice %d).\n", i, Cores[i].IRQA, thiscore.Index * 24 + voiceidx);
 
-			SetIrqCall(i);
+				SetIrqCall(i);
+			}
 		}
 	}
 
@@ -173,13 +180,17 @@ static __forceinline StereoOut32 ApplyVolume(const StereoOut32& data, const V_Vo
 		ApplyVolume(data.Right, volume.Right.Value));
 }
 
-static __forceinline void UpdateBlockHeader(V_Core& thiscore, uint voiceidx)
+static __forceinline void UpdateBlockHeader(V_Core& thiscore, uint voiceidx, bool any_irq)
 {
-	V_Voice& vc(thiscore.Voices[voiceidx]);
+	V_Core& tc(thiscore);
+	V_Voice& vc(tc.Voices[voiceidx]);
 
-	for (int i = 0; i < 2; i++)
-		if (Cores[i].IRQEnable && Cores[i].IRQA == (vc.NextA & 0xFFFF8))
-			SetIrqCall(i);
+	if (any_irq) [[unlikely]]
+	{
+		for (int i = 0; i < 2; i++)
+			if (Cores[i].IRQEnable && Cores[i].IRQA == (vc.NextA & 0xFFFF8))
+				SetIrqCall(i);
+	}
 
 	s16* memptr = GetMemPtr(vc.NextA & 0xFFFF8);
 	vc.LoopFlags = *memptr >> 8; // grab loop flags from the upper byte.
@@ -190,13 +201,13 @@ static __forceinline void UpdateBlockHeader(V_Core& thiscore, uint voiceidx)
 	}
 }
 
-static __forceinline void DecodeSamples(uint coreidx, uint voiceidx)
+static __forceinline void DecodeSamples(uint coreidx, uint voiceidx, bool any_irq)
 {
 	V_Core& thiscore(Cores[coreidx]);
 	V_Voice& vc(thiscore.Voices[voiceidx]);
 
 	// Update the block header on every audio frame
-	UpdateBlockHeader(thiscore, voiceidx);
+	UpdateBlockHeader(thiscore, voiceidx, any_irq);
 
 	// When a voice is started at 0 pitch, NAX quickly advances to SSA + 5
 	// So that would mean the decode buffer holds around 12 samples
@@ -212,7 +223,7 @@ static __forceinline void DecodeSamples(uint coreidx, uint voiceidx)
 
 	vc.DecPosWrite += 4;
 
-	IncrementNextA(thiscore, voiceidx);
+	IncrementNextA(thiscore, voiceidx, any_irq);
 	if ((vc.NextA & 7) == 0)
 	{
 		if (vc.LoopFlags & XAFLAG_LOOP_END)
@@ -231,7 +242,7 @@ static __forceinline void DecodeSamples(uint coreidx, uint voiceidx)
 			}
 		}
 
-		IncrementNextA(thiscore, voiceidx);
+		IncrementNextA(thiscore, voiceidx, any_irq);
 		vc.SBuffer = nullptr;
 	}
 }
@@ -286,27 +297,37 @@ static __forceinline void ConsumeSamples(V_Core& thiscore, uint voiceidx)
 	vc.DecPosRead += consumed;
 }
 
-static __forceinline s32 GetVoiceValues(V_Core& thiscore, uint voiceidx)
+static __forceinline s32 GetVoiceValues(V_Core& thiscore, uint voiceidx,
+	Pcsx2Config::SPU2Options::SPU2InterpolationMode interp_mode)
 {
 	V_Voice& vc(thiscore.Voices[voiceidx]);
+	const u32 idx = vc.DecPosRead & 31u;
 
-	const s32 p0 = vc.DecodeFifo[(vc.DecPosRead + 0) % 32];
-	const s32 p1 = vc.DecodeFifo[(vc.DecPosRead + 1) % 32];
-	const s32 p2 = vc.DecodeFifo[(vc.DecPosRead + 2) % 32];
-	const s32 p3 = vc.DecodeFifo[(vc.DecPosRead + 3) % 32];
-	const s32 fraction = vc.SP & 0x0fff;
-
-	switch (EmuConfig.SPU2.InterpolationMode)
+	switch (interp_mode)
 	{
 		case Pcsx2Config::SPU2Options::SPU2InterpolationMode::Nearest:
+		{
+			const s32 fraction = vc.SP & 0x0fff;
+			const s32 p1 = vc.DecodeFifo[(idx + 1) & 31u];
+			const s32 p2 = vc.DecodeFifo[(idx + 2) & 31u];
 			return (fraction < 0x800) ? p1 : p2;
+		}
 
 		case Pcsx2Config::SPU2Options::SPU2InterpolationMode::Linear:
+		{
+			const s32 fraction = vc.SP & 0x0fff;
+			const s32 p1 = vc.DecodeFifo[(idx + 1) & 31u];
+			const s32 p2 = vc.DecodeFifo[(idx + 2) & 31u];
 			return p1 + static_cast<s32>((static_cast<s64>(p2 - p1) * fraction) >> 12);
+		}
 
 		case Pcsx2Config::SPU2Options::SPU2InterpolationMode::Cubic:
 		{
-			const s64 t = fraction;
+			const s32 p0 = vc.DecodeFifo[(idx + 0) & 31u];
+			const s32 p1 = vc.DecodeFifo[(idx + 1) & 31u];
+			const s32 p2 = vc.DecodeFifo[(idx + 2) & 31u];
+			const s32 p3 = vc.DecodeFifo[(idx + 3) & 31u];
+			const s64 t = vc.SP & 0x0fff;
 			const s64 t2 = (t * t) >> 12;
 			const s64 t3 = (t2 * t) >> 12;
 			const s64 value =
@@ -321,6 +342,18 @@ static __forceinline s32 GetVoiceValues(V_Core& thiscore, uint voiceidx)
 		default:
 		{
 			const int phase = (vc.SP & 0x0ff0) >> 4;
+#if defined(ARCH_ARM64)
+			if (idx <= 28u)
+			{
+				const int32x4_t samples = vld1q_s32(&vc.DecodeFifo[idx]);
+				const int32x4_t coeffs = vmovl_s16(vld1_s16(interpTable[phase].data()));
+				return vaddvq_s32(vshrq_n_s32(vmulq_s32(coeffs, samples), 15));
+			}
+#endif
+			const s32 p0 = vc.DecodeFifo[(idx + 0) & 31u];
+			const s32 p1 = vc.DecodeFifo[(idx + 1) & 31u];
+			const s32 p2 = vc.DecodeFifo[(idx + 2) & 31u];
+			const s32 p3 = vc.DecodeFifo[(idx + 3) & 31u];
 			s32 out = 0;
 			out += (interpTable[phase][0] * p0) >> 15;
 			out += (interpTable[phase][1] * p1) >> 15;
@@ -382,15 +415,18 @@ static __forceinline s32 GetNoiseValues(V_Core& thiscore)
 // writes a signed value to the SPU2 ram
 // Performs no cache invalidation -- use only for dynamic memory ranges
 // of the SPU2 (between 0x0000 and SPU2_DYN_MEMLINE)
-static __forceinline void spu2M_WriteFast(u32 addr, s16 value)
+static __forceinline void spu2M_WriteFast(u32 addr, s16 value, bool any_irq)
 {
 	// Fixes some of the oldest hangs in pcsx2's history! :p
-	for (int i = 0; i < 2; i++)
+	if (any_irq) [[unlikely]]
 	{
-		if (Cores[i].IRQEnable && Cores[i].IRQA == addr)
+		for (int i = 0; i < 2; i++)
 		{
-			//printf("Core %d special write IRQ Called (IRQ passed). IRQA = %x\n",i,addr);
-			SetIrqCall(i);
+			if (Cores[i].IRQEnable && Cores[i].IRQA == addr)
+			{
+				//printf("Core %d special write IRQ Called (IRQ passed). IRQA = %x\n",i,addr);
+				SetIrqCall(i);
+			}
 		}
 	}
 // throw an assertion if the memory range is invalid:
@@ -401,7 +437,8 @@ static __forceinline void spu2M_WriteFast(u32 addr, s16 value)
 }
 
 
-static __forceinline StereoOut32 MixVoice(uint coreidx, uint voiceidx)
+static __forceinline StereoOut32 MixVoice(uint coreidx, uint voiceidx, bool any_irq,
+	Pcsx2Config::SPU2Options::SPU2InterpolationMode interp_mode)
 {
 	V_Core& thiscore(Cores[coreidx]);
 	V_Voice& vc(thiscore.Voices[voiceidx]);
@@ -412,7 +449,7 @@ static __forceinline StereoOut32 MixVoice(uint coreidx, uint voiceidx)
 
 	vc.Volume.Update();
 
-	DecodeSamples(coreidx, voiceidx);
+	DecodeSamples(coreidx, voiceidx, any_irq);
 
 	StereoOut32 voiceOut(0, 0);
 	s32 Value = 0;
@@ -422,7 +459,7 @@ static __forceinline StereoOut32 MixVoice(uint coreidx, uint voiceidx)
 		if (vc.Noise)
 			Value = GetNoiseValues(thiscore);
 		else
-			Value = GetVoiceValues(thiscore, voiceidx);
+			Value = GetVoiceValues(thiscore, voiceidx, interp_mode);
 
 		// Update and Apply ADSR  (applies to normal and noise sources)
 
@@ -446,20 +483,21 @@ static __forceinline StereoOut32 MixVoice(uint coreidx, uint voiceidx)
 
 	// Write-back of raw voice data (post ADSR applied)
 	if (voiceidx == 1)
-		spu2M_WriteFast(((0 == coreidx) ? 0x400 : 0xc00) + OutPos, Value);
+		spu2M_WriteFast(((0 == coreidx) ? 0x400 : 0xc00) + OutPos, Value, any_irq);
 	else if (voiceidx == 3)
-		spu2M_WriteFast(((0 == coreidx) ? 0x600 : 0xe00) + OutPos, Value);
+		spu2M_WriteFast(((0 == coreidx) ? 0x600 : 0xe00) + OutPos, Value, any_irq);
 
 	return voiceOut;
 }
 
-static __forceinline void MixCoreVoices(VoiceMixSet& dest, const uint coreidx)
+static __forceinline void MixCoreVoices(VoiceMixSet& dest, const uint coreidx, bool any_irq,
+	Pcsx2Config::SPU2Options::SPU2InterpolationMode interp_mode)
 {
 	V_Core& thiscore(Cores[coreidx]);
 
 	for (uint voiceidx = 0; voiceidx < V_Core::NumVoices; ++voiceidx)
 	{
-		StereoOut32 VVal(MixVoice(coreidx, voiceidx));
+		StereoOut32 VVal(MixVoice(coreidx, voiceidx, any_irq, interp_mode));
 
 		// Note: Results from MixVoice are ranged at 16 bits.
 
@@ -470,7 +508,7 @@ static __forceinline void MixCoreVoices(VoiceMixSet& dest, const uint coreidx)
 	}
 }
 
-static __forceinline StereoOut32 MixCore(const uint coreidx, const VoiceMixSet& inVoices, const StereoOut32& Input, const StereoOut32& Ext)
+static __forceinline StereoOut32 MixCore(const uint coreidx, const VoiceMixSet& inVoices, const StereoOut32& Input, const StereoOut32& Ext, bool any_irq)
 {
 	V_Core& thiscore(Cores[coreidx]);
 
@@ -481,10 +519,10 @@ static __forceinline StereoOut32 MixCore(const uint coreidx, const VoiceMixSet& 
 	const VoiceMixSet Voices(clamp_mix(inVoices.Dry), clamp_mix(inVoices.Wet));
 
 	// Write Mixed results To Output Area
-	spu2M_WriteFast(((0 == thiscore.Index) ? 0x1000 : 0x1800) + OutPos, Voices.Dry.Left);
-	spu2M_WriteFast(((0 == thiscore.Index) ? 0x1200 : 0x1A00) + OutPos, Voices.Dry.Right);
-	spu2M_WriteFast(((0 == thiscore.Index) ? 0x1400 : 0x1C00) + OutPos, Voices.Wet.Left);
-	spu2M_WriteFast(((0 == thiscore.Index) ? 0x1600 : 0x1E00) + OutPos, Voices.Wet.Right);
+	spu2M_WriteFast(((0 == thiscore.Index) ? 0x1000 : 0x1800) + OutPos, Voices.Dry.Left, any_irq);
+	spu2M_WriteFast(((0 == thiscore.Index) ? 0x1200 : 0x1A00) + OutPos, Voices.Dry.Right, any_irq);
+	spu2M_WriteFast(((0 == thiscore.Index) ? 0x1400 : 0x1C00) + OutPos, Voices.Wet.Left, any_irq);
+	spu2M_WriteFast(((0 == thiscore.Index) ? 0x1600 : 0x1E00) + OutPos, Voices.Wet.Right, any_irq);
 
 	// Write mixed results to logfile (if enabled)
 
@@ -565,7 +603,9 @@ void spu2Mix()
 	// double the normal ADMA rate.
 	// ReadInput_HiFi returns packed 32-bit values; split into two 16-bit
 	// samples for left and right channels.
-	const bool arcade_spdif = !ACJV::GetGameId().empty() && (PlayMode & 4);
+	const bool arcade_spdif = (PlayMode & 4) && !ACJV::GetGameId().empty();
+	const bool any_irq = (Cores[0].IRQEnable | Cores[1].IRQEnable) != 0;
+	const auto interp_mode = EmuConfig.SPU2.InterpolationMode;
 	StereoOut32 RawInput0;
 	if (arcade_spdif)
 	{
@@ -596,10 +636,10 @@ void spu2Mix()
 	// Todo: Replace me with memzero initializer!
 	VoiceMixSet VoiceData[2] = {{StereoOut32(), StereoOut32()}, {StereoOut32(), StereoOut32()}}; // mixed voice data for each core.
 
-	MixCoreVoices(VoiceData[0], 0);
-	MixCoreVoices(VoiceData[1], 1);
+	MixCoreVoices(VoiceData[0], 0, any_irq, interp_mode);
+	MixCoreVoices(VoiceData[1], 1, any_irq, interp_mode);
 
-	StereoOut32 Ext(MixCore(0, VoiceData[0], InputData[0], StereoOut32::Empty));
+	StereoOut32 Ext(MixCore(0, VoiceData[0], InputData[0], StereoOut32::Empty, any_irq));
 
 	// When PlayMode=4 (SPDIF), the game routes ADMA input to the S/PDIF
 	// transmitter (e.g. Time Crisis 4 EXSOUND board). Since we don't emulate S/PDIF
@@ -619,15 +659,15 @@ void spu2Mix()
 	}
 
 	// Commit Core 0 output to ram before mixing Core 1:
-	spu2M_WriteFast(0x800 + OutPos, Ext.Left);
-	spu2M_WriteFast(0xA00 + OutPos, Ext.Right);
+	spu2M_WriteFast(0x800 + OutPos, Ext.Left, any_irq);
+	spu2M_WriteFast(0xA00 + OutPos, Ext.Right, any_irq);
 
 #ifdef PCSX2_DEVBUILD
 	WaveDump::WriteCore(0, CoreSrc_External, Ext);
 #endif
 
 	Ext = ApplyVolume(Ext, Cores[1].ExtVol);
-	StereoOut32 Out(MixCore(1, VoiceData[1], InputData[1], Ext));
+	StereoOut32 Out(MixCore(1, VoiceData[1], InputData[1], Ext, any_irq));
 
 	if (PlayMode & 8)
 	{
