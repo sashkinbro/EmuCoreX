@@ -1253,6 +1253,22 @@ static __fi void recClearIOP(u32 Addr, u32 Size)
 		pc += PSXREC_CLEARM(pc);
 }
 
+const void* iopGetRecRam()
+{
+	static_assert(sizeof(BASEBLOCK) == 8, "IOP inline SMC check assumes 8-byte BASEBLOCK");
+	return recRAM;
+}
+
+const void* iopGetJitCompileFn()
+{
+	return reinterpret_cast<const void*>(iopJITCompile);
+}
+
+void iopRecClearSingleWord(u32 canonical_ram_offset)
+{
+	recClearIOP(canonical_ram_offset, 1);
+}
+
 void psxSetBranchReg(u32 reg)
 {
 	psxbranch = 1;

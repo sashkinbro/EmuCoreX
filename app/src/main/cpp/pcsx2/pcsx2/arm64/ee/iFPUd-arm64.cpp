@@ -149,23 +149,12 @@ static void fpuDoubleSetFpcr_emit_oaknut(u64 fpcr)
 
 static void fpuDoubleLoadScalarFromFpr_emit_oaknut(int hostreg, int fpureg)
 {
-	oakLoad32(OAK_WSCRATCH2, OakMemOperand{oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, fpuRegs.fpr) + sizeof(fpuRegs.fpr[0]) * fpureg)});
-	oakAsm->FMOV(oakSRegister(hostreg), OAK_WSCRATCH2);
-}
-
-static void fpuDoubleFlushCachedFprToMemory_emit_oaknut(int fpureg)
-{
-	for (u32 i = 0; i < iREGCNT_XMM; i++)
-	{
-		if (xmmregs[i].inuse && xmmregs[i].type == XMMTYPE_FPREG && xmmregs[i].reg == fpureg && (xmmregs[i].mode & MODE_WRITE))
-			_writebackXMMreg(i);
-	}
+	oakLoadScalar32(oakSRegister(hostreg), OakMemOperand{oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, fpuRegs.fpr) + sizeof(fpuRegs.fpr[0]) * fpureg)});
 }
 
 static void fpuDoubleLoadAcc_emit_oaknut(int hostreg)
 {
-	oakLoad32(OAK_WSCRATCH2, OAK_CPU(fpuRegs.ACC));
-	oakAsm->FMOV(oakSRegister(hostreg), OAK_WSCRATCH2);
+	oakLoadScalar32(oakSRegister(hostreg), OAK_CPU(fpuRegs.ACC));
 }
 
 static void fpuDoubleMovmskps_emit_oaknut(oak::WReg dst, oak::QReg src)
@@ -635,25 +624,8 @@ void FPU_MUL(int info, int regd, int sreg, int treg, bool acc)
 static void recADD_S_emit_oaknut(int info)
 {
 	int sreg, treg;
-	const bool d_aliases_s = (_Fd_ == _Fs_);
-	const bool d_aliases_t = (_Fd_ == _Ft_);
-
-	if (d_aliases_s)
-		fpuDoubleFlushCachedFprToMemory_emit_oaknut(_Fs_);
-	if (d_aliases_t && _Ft_ != _Fs_)
-		fpuDoubleFlushCachedFprToMemory_emit_oaknut(_Ft_);
-
-	sreg = _allocTempXMMreg(XMMT_FPS);
-	if (d_aliases_s)
-		fpuDoubleLoadScalarFromFpr_emit_oaknut(sreg, _Fs_);
-	else
-		GET_S(sreg);
-
-	treg = _allocTempXMMreg(XMMT_FPS);
-	if (d_aliases_t)
-		fpuDoubleLoadScalarFromFpr_emit_oaknut(treg, _Ft_);
-	else
-		GET_T(treg);
+	ALLOC_S(sreg);
+	ALLOC_T(treg);
 
 	if (FPU_CORRECT_ADD_SUB)
 		FPU_ADD_SUB(sreg, treg);
@@ -1309,25 +1281,8 @@ FPURECOMPILE_CONSTCODE(NEG_S, XMMINFO_WRITED | XMMINFO_READS);
 static void recSUB_S_emit_oaknut(int info)
 {
 	int sreg, treg;
-	const bool d_aliases_s = (_Fd_ == _Fs_);
-	const bool d_aliases_t = (_Fd_ == _Ft_);
-
-	if (d_aliases_s)
-		fpuDoubleFlushCachedFprToMemory_emit_oaknut(_Fs_);
-	if (d_aliases_t && _Ft_ != _Fs_)
-		fpuDoubleFlushCachedFprToMemory_emit_oaknut(_Ft_);
-
-	sreg = _allocTempXMMreg(XMMT_FPS);
-	if (d_aliases_s)
-		fpuDoubleLoadScalarFromFpr_emit_oaknut(sreg, _Fs_);
-	else
-		GET_S(sreg);
-
-	treg = _allocTempXMMreg(XMMT_FPS);
-	if (d_aliases_t)
-		fpuDoubleLoadScalarFromFpr_emit_oaknut(treg, _Ft_);
-	else
-		GET_T(treg);
+	ALLOC_S(sreg);
+	ALLOC_T(treg);
 
 	if (FPU_CORRECT_ADD_SUB)
 		FPU_ADD_SUB(sreg, treg);

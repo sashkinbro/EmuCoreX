@@ -148,22 +148,28 @@ u8 iopMemRead8(u32 mem)
 			default:
 				return psxHu8(mem);
 		}
-	} else if (IsArcadeHardwareActive() && t == ACSRAM_RANGE) {
-		return ACSRAM::Read16(mem);
-	// Arcade HW 8-bit dispatch: IOP firmware does byte reads on 16-bit MMIO.
-	// Without this, byte reads to ACRAM/ATA/JVS/ACCORE returned 0.
-	} else if (IsArcadeHardwareActive() && (t & 0xFF00) == ACRAM_RANGE) {
-		u16 val16 = ACRAM::Read16(mem & ~1);
-		return (mem & 1) ? (u8)(val16 >> 8) : (u8)val16;
-	} else if (IsArcadeHardwareActive() && (t & 0xFF00) == ACATA_RANGE) {
-		u16 val16 = ACATA::read16(mem & ~1);
-		return (mem & 1) ? (u8)(val16 >> 8) : (u8)val16;
-	} else if (IsArcadeHardwareActive() && t == ACJV_RANGE) {
-		u16 val16 = ACJV::Read16(mem & ~1);
-		return (mem & 1) ? (u8)(val16 >> 8) : (u8)val16;
-	} else if (IsArcadeHardwareActive() && t == 0x1241) {
-		u16 val16 = ACCORE::Read16(mem & ~1);
-		return (mem & 1) ? (u8)(val16 >> 8) : (u8)val16;
+	} else if (t >= 0x1200 && t < 0x1700 && IsArcadeHardwareActive()) [[unlikely]] {
+		if (t == ACSRAM_RANGE) {
+			return ACSRAM::Read16(mem);
+		// Arcade HW 8-bit dispatch: IOP firmware does byte reads on 16-bit MMIO.
+		// Without this, byte reads to ACRAM/ATA/JVS/ACCORE returned 0.
+		} else if ((t & 0xFF00) == ACRAM_RANGE) {
+			u16 val16 = ACRAM::Read16(mem & ~1);
+			return (mem & 1) ? (u8)(val16 >> 8) : (u8)val16;
+		} else if ((t & 0xFF00) == ACATA_RANGE) {
+			u16 val16 = ACATA::read16(mem & ~1);
+			return (mem & 1) ? (u8)(val16 >> 8) : (u8)val16;
+		} else if (t == ACJV_RANGE) {
+			u16 val16 = ACJV::Read16(mem & ~1);
+			return (mem & 1) ? (u8)(val16 >> 8) : (u8)val16;
+		} else if (t == 0x1241) {
+			u16 val16 = ACCORE::Read16(mem & ~1);
+			return (mem & 1) ? (u8)(val16 >> 8) : (u8)val16;
+		}
+		const u8* p = (const u8*)(psxMemRLUT[mem >> 16]);
+		if (p != NULL)
+			return *(const u8 *)(p + (mem & 0xffff));
+		return 0;
 	} else if (t == 0x1f40) {
 		return psxHw4Read8(mem);
 	}
@@ -201,23 +207,29 @@ u16 iopMemRead16(u32 mem)
 			default:
 				return psxHu16(mem);
 		}
-	} else if (IsArcadeHardwareActive() && t == 0x1241) {
-		if (IS_ACUART_RANGE(mem)) {
-			V = ACUART::Read16(mem);
-		} else {
-			V = ACCORE::Read16(mem);
+	} else if (t >= 0x1200 && t < 0x1700 && IsArcadeHardwareActive()) [[unlikely]] {
+		if (t == 0x1241) {
+			if (IS_ACUART_RANGE(mem)) {
+				V = ACUART::Read16(mem);
+			} else {
+				V = ACCORE::Read16(mem);
+			}
+			return V;
+		} else if (t == ACJV_RANGE) {
+			V = ACJV::Read16(mem);
+			return V;
+		} else if (t == ACSRAM_RANGE) {
+			return ACSRAM::Read16(mem);
+		} else if ((t & 0xFF00) == ACRAM_RANGE) {
+			return ACRAM::Read16(mem);
+		} else if ((t & 0xFF00) == ACATA_RANGE) {
+			V = ACATA::read16(mem);
+			return V;
 		}
-		return V;
-	} else if (IsArcadeHardwareActive() && t == ACJV_RANGE) {
-		V = ACJV::Read16(mem);
-		return V;
-	} else if (IsArcadeHardwareActive() && t == ACSRAM_RANGE) {
-		return ACSRAM::Read16(mem);
-	} else if (IsArcadeHardwareActive() && (t & 0xFF00) == ACRAM_RANGE) {
-		return ACRAM::Read16(mem);
-	} else if (IsArcadeHardwareActive() && (t & 0xFF00) == ACATA_RANGE) {
-		V = ACATA::read16(mem);
-		return V;
+		const u8* p = (const u8*)(psxMemRLUT[mem >> 16]);
+		if (p != NULL)
+			return *(const u16 *)(p + (mem & 0xffff));
+		return 0;
 	}
 	else
 	{
@@ -348,27 +360,40 @@ void iopMemWrite8(u32 mem, u8 value)
 	{
 		psxHw4Write8(mem, value);
 	}
-	else if (IsArcadeHardwareActive() && (t & 0xFF00) == ACRAM_RANGE)
+	else if (t >= 0x1200 && t < 0x1700 && IsArcadeHardwareActive()) [[unlikely]]
 	{
-		u16 cur = ACRAM::Read16(mem & ~1);
-		if (mem & 1) cur = (cur & 0x00FF) | ((u16)value << 8);
-		else         cur = (cur & 0xFF00) | value;
-		ACRAM::Write16(mem & ~1, cur);
-	}
-	else if (IsArcadeHardwareActive() && (t & 0xFF00) == ACATA_RANGE)
-	{
-		u16 cur = ACATA::read16(mem & ~1);
-		if (mem & 1) cur = (cur & 0x00FF) | ((u16)value << 8);
-		else         cur = (cur & 0xFF00) | value;
-		ACATA::write16(mem & ~1, cur);
-	}
-	else if (IsArcadeHardwareActive() && t == ACJV_RANGE)
-	{
-		if (ACJV::enabled) ACJV::Write16(mem & ~1, value);
-	}
-	else if (IsArcadeHardwareActive() && t == 0x1241)
-	{
-		ACCORE::Write16(mem & ~1, value);
+		if ((t & 0xFF00) == ACRAM_RANGE)
+		{
+			u16 cur = ACRAM::Read16(mem & ~1);
+			if (mem & 1) cur = (cur & 0x00FF) | ((u16)value << 8);
+			else         cur = (cur & 0xFF00) | value;
+			ACRAM::Write16(mem & ~1, cur);
+			return;
+		}
+		else if ((t & 0xFF00) == ACATA_RANGE)
+		{
+			u16 cur = ACATA::read16(mem & ~1);
+			if (mem & 1) cur = (cur & 0x00FF) | ((u16)value << 8);
+			else         cur = (cur & 0xFF00) | value;
+			ACATA::write16(mem & ~1, cur);
+			return;
+		}
+		else if (t == ACJV_RANGE)
+		{
+			if (ACJV::enabled) ACJV::Write16(mem & ~1, value);
+			return;
+		}
+		else if (t == 0x1241)
+		{
+			ACCORE::Write16(mem & ~1, value);
+			return;
+		}
+		u8* p = (u8 *)(psxMemWLUT[mem >> 16]);
+		if (p != NULL && !(psxRegs.CP0.n.Status & 0x10000))
+		{
+			*(u8 *)(p + (mem & 0xffff)) = value;
+			psxCpu->Clear(mem & ~3, 1);
+		}
 	}
 	else
 	{
@@ -413,23 +438,33 @@ void iopMemWrite16(u32 mem, u16 value)
 				break;
 		}
 
-	} else if (IsArcadeHardwareActive() && (t & 0xFF00) == ACATA_RANGE) {
-		ACATA::write16(mem, value);
-	} else if (IsArcadeHardwareActive() && t == ACJV_RANGE) {
-		if (ACJV::enabled) {
-			ACJV::Write16(mem, value);
+	} else if (t >= 0x1200 && t < 0x1700 && IsArcadeHardwareActive()) [[unlikely]] {
+		if ((t & 0xFF00) == ACATA_RANGE) {
+			ACATA::write16(mem, value); return;
+		} else if (t == ACJV_RANGE) {
+			if (ACJV::enabled) {
+				ACJV::Write16(mem, value);
+			}
+			return;
+		} else if ((t & 0xFF00) == ACRAM_RANGE) {
+			ACRAM::Write16(mem, value); return;
+		} else if (t == ACSRAM_RANGE) {
+			ACSRAM::Write16(mem, value); return;
+		} else if (t == 0x1241) {
+			if (IS_ACUART_RANGE(mem))
+				ACUART::Write16(mem, value);
+			else
+				ACCORE::Write16(mem, value);
+			return;
+		} else if ((t & 0xFF00) == 0x1300) {
+			ACCORE::Interrupt(mem, value); return;
 		}
-	} else if (IsArcadeHardwareActive() && (t & 0xFF00) == ACRAM_RANGE) {
-		ACRAM::Write16(mem, value);
-	} else if (IsArcadeHardwareActive() && t == ACSRAM_RANGE) {
-		ACSRAM::Write16(mem, value);
-	} else if (IsArcadeHardwareActive() && t == 0x1241) {
-		if (IS_ACUART_RANGE(mem))
-			ACUART::Write16(mem, value);
-		else
-			ACCORE::Write16(mem, value);
-	} else if (IsArcadeHardwareActive() && (t & 0xFF00) == 0x1300) {
-		ACCORE::Interrupt(mem, value);
+		u8* p = (u8 *)(psxMemWLUT[mem >> 16]);
+		if (p != NULL && !(psxRegs.CP0.n.Status & 0x10000))
+		{
+			*(u16 *)(p + (mem & 0xffff)) = value;
+			psxCpu->Clear(mem & ~3, 1);
+		}
 	} else
 	{
 		u8* p = (u8 *)(psxMemWLUT[mem >> 16]);
@@ -490,7 +525,7 @@ void iopMemWrite32(u32 mem, u32 value)
 				psxHu32(mem) = value;
 			break;
 		}
-	} else if (IsArcadeHardwareActive() && (t & 0xFF00) == ACATA_RANGE) {
+	} else if ((t & 0xFF00) == ACATA_RANGE && IsArcadeHardwareActive()) [[unlikely]] {
 		Console.Error("%-16s %08X:  %08X", "ACATA::Write32", mem, value);
 	} else
 	{

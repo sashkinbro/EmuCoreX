@@ -1615,46 +1615,66 @@ static void rpsxPrepareStoreCall_emit_oaknut(int& addr_temp, int& value_temp)
 	_psxFlushCall(FLUSH_FULLVTLB);
 }
 
-static void rpsxSB_emit_oaknut()
+static void rpsxEmitStore_emit_oaknut(u32 bits, const void* slow_fn)
 {
 	int addr_temp;
 	int value_temp;
 	rpsxPrepareStoreCall_emit_oaknut(addr_temp, value_temp);
+
 	recBeginOaknutEmit();
 	oakAsm->MOV(OAK_WARG1, oakWRegister(addr_temp));
 	oakAsm->MOV(OAK_WARG2, oakWRegister(value_temp));
-	oakEmitCall(reinterpret_cast<void*>(iopMemWrite8));
+
+	oak::Label slow_write;
+	oak::Label done;
+	// Direct IOP RAM covers pages < 0x0080 (mirrors 0x0000/0x8000/0xA000; 2 MiB on PS2 or 8 MiB on Arcade).
+	oakAsm->TST(OAK_WARG1, 0x1F800000u);
+	oakAsm->B(oak::Cond::NE, slow_write);
+	oakLoad32(OAK_WSCRATCH, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, psxRegs.CP0.n.Status))});
+	oakAsm->TBNZ(OAK_WSCRATCH, 16, slow_write);
+
+	oakAsm->AND(OAK_WSCRATCH, OAK_WARG1, Ps2MemSize::ExposedIopRam - 1);
+	if (bits == 8)
+		oakAsm->STRB(OAK_WARG2, oak::util::X26, OAK_XSCRATCH);
+	else if (bits == 16)
+		oakAsm->STRH(OAK_WARG2, oak::util::X26, OAK_XSCRATCH);
+	else
+		oakAsm->STR(OAK_WARG2, oak::util::X26, OAK_XSCRATCH);
+
+	// Fast inline SMC check: recRAM[offset >> 2].m_pFnptr == iopJITCompile means no compiled block at this word.
+	oakAsm->LSR(OAK_WARG3, OAK_WSCRATCH, 2);
+	oakMoveAddressToReg(OAK_XSCRATCH2, iopGetRecRam());
+	oakAsm->LDR(OAK_XSCRATCH2, OAK_XSCRATCH2, OAK_XARG3, oak::IndexExt::LSL, 3);
+	oakMoveAddressToReg(OAK_XSCRATCH, iopGetJitCompileFn());
+	oakAsm->CMP(OAK_XSCRATCH2, OAK_XSCRATCH);
+	oakAsm->B(oak::Cond::EQ, done);
+
+	oakAsm->LSL(OAK_WARG1, OAK_WARG3, 2);
+	oakEmitCall(reinterpret_cast<const void*>(iopRecClearSingleWord));
+	oakAsm->B(done);
+
+	oakAsm->l(slow_write);
+	oakEmitCall(slow_fn);
+	oakAsm->l(done);
 	recEndOaknutEmit();
+
 	_freeX86reg(value_temp);
 	_freeX86reg(addr_temp);
+}
+
+static void rpsxSB_emit_oaknut()
+{
+	rpsxEmitStore_emit_oaknut(8, reinterpret_cast<const void*>(iopMemWrite8));
 }
 
 static void rpsxSH_emit_oaknut()
 {
-	int addr_temp;
-	int value_temp;
-	rpsxPrepareStoreCall_emit_oaknut(addr_temp, value_temp);
-	recBeginOaknutEmit();
-	oakAsm->MOV(OAK_WARG1, oakWRegister(addr_temp));
-	oakAsm->MOV(OAK_WARG2, oakWRegister(value_temp));
-	oakEmitCall(reinterpret_cast<void*>(iopMemWrite16));
-	recEndOaknutEmit();
-	_freeX86reg(value_temp);
-	_freeX86reg(addr_temp);
+	rpsxEmitStore_emit_oaknut(16, reinterpret_cast<const void*>(iopMemWrite16));
 }
 
 static void rpsxSW_emit_oaknut()
 {
-	int addr_temp;
-	int value_temp;
-	rpsxPrepareStoreCall_emit_oaknut(addr_temp, value_temp);
-	recBeginOaknutEmit();
-	oakAsm->MOV(OAK_WARG1, oakWRegister(addr_temp));
-	oakAsm->MOV(OAK_WARG2, oakWRegister(value_temp));
-	oakEmitCall(reinterpret_cast<void*>(iopMemWrite32));
-	recEndOaknutEmit();
-	_freeX86reg(value_temp);
-	_freeX86reg(addr_temp);
+	rpsxEmitStore_emit_oaknut(32, reinterpret_cast<const void*>(iopMemWrite32));
 }
 
 static int rpsxPrepareUnalignedLoadSource_emit_oaknut()

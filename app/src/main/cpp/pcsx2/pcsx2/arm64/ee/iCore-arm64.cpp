@@ -26,16 +26,14 @@ thread_local _x86regs x86regs[iREGCNT_GPR], s_saveX86regs[iREGCNT_GPR];
 static void eeSharedLoadFpu32ToXmm_emit_oaknut(int xmmreg, int fpreg)
 {
 	recBeginOaknutEmit();
-	oakLoad32(OAK_WSCRATCH, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, fpuRegs.fpr[fpreg].f))});
-	oakAsm->FMOV(oakSRegister(xmmreg), OAK_WSCRATCH);
+	oakLoadScalar32(oakSRegister(xmmreg), {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, fpuRegs.fpr[fpreg].f))});
 	recEndOaknutEmit();
 }
 
 static void eeSharedLoadFpuAcc32ToXmm_emit_oaknut(int xmmreg)
 {
 	recBeginOaknutEmit();
-	oakLoad32(OAK_WSCRATCH, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, fpuRegs.ACC.f))});
-	oakAsm->FMOV(oakSRegister(xmmreg), OAK_WSCRATCH);
+	oakLoadScalar32(oakSRegister(xmmreg), {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, fpuRegs.ACC.f))});
 	recEndOaknutEmit();
 }
 
@@ -95,24 +93,21 @@ static void eeSharedStoreGpr128FromXmm_emit_oaknut(int guestreg, int xmmreg)
 static void eeSharedStoreFpu32FromXmm_emit_oaknut(int fpreg, int xmmreg)
 {
 	recBeginOaknutEmit();
-	oakAsm->FMOV(OAK_WSCRATCH, oakSRegister(xmmreg));
-	oakStore32(OAK_WSCRATCH, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, fpuRegs.fpr[fpreg]))});
+	oakStoreScalar32(oakSRegister(xmmreg), {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, fpuRegs.fpr[fpreg]))});
 	recEndOaknutEmit();
 }
 
 static void eeSharedStoreFpuAcc32FromXmm_emit_oaknut(int xmmreg)
 {
 	recBeginOaknutEmit();
-	oakAsm->FMOV(OAK_WSCRATCH, oakSRegister(xmmreg));
-	oakStore32(OAK_WSCRATCH, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, fpuRegs.ACC.f))});
+	oakStoreScalar32(oakSRegister(xmmreg), {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, fpuRegs.ACC.f))});
 	recEndOaknutEmit();
 }
 
 static void eeSharedStoreVu0I32FromXmm_emit_oaknut(int xmmreg)
 {
 	recBeginOaknutEmit();
-	oakAsm->FMOV(OAK_WSCRATCH, oakSRegister(xmmreg));
-	oakStore32(OAK_WSCRATCH, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, vuRegs[0].VI[REG_I].F))});
+	oakStoreScalar32(oakSRegister(xmmreg), {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, vuRegs[0].VI[REG_I].F))});
 	recEndOaknutEmit();
 }
 
@@ -133,8 +128,7 @@ static void eeSharedStoreVu0Vf128FromXmm_emit_oaknut(int vfreg, int xmmreg)
 static void eeSharedLoadVu0I32ToXmm_emit_oaknut(int xmmreg)
 {
 	recBeginOaknutEmit();
-	oakLoad32(OAK_WSCRATCH, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, vuRegs[0].VI[REG_I].F))});
-	oakAsm->FMOV(oakSRegister(xmmreg), OAK_WSCRATCH);
+	oakLoadScalar32(oakSRegister(xmmreg), {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, vuRegs[0].VI[REG_I].F))});
 	recEndOaknutEmit();
 }
 
