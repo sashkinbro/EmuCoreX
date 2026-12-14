@@ -9,6 +9,8 @@
 
 #include "common/Console.h"
 
+#include <bit>
+
 
 #if !defined(__ANDROID__)
 using namespace x86Emitter;
@@ -143,16 +145,19 @@ static void rpsxADDIU_emit_direct(int info)
 {
 	// Rt = Rs + Im
 	recBeginOaknutEmit();
-	rpsxMoveStoT_emit_oaknut(info);
-	if (_Imm_ > 0)
+	const oak::WReg regt = oakWRegister(EEREC_T);
+	if (info & PROCESS_EE_S)
 	{
-		oakAsm->MOV(OAK_WSCRATCH, static_cast<u32>(_Imm_));
-		oakAsm->ADD(oakWRegister(EEREC_T), oakWRegister(EEREC_T), OAK_WSCRATCH);
+		if (_Imm_ != 0)
+			oakAddSignedImm(regt, oakWRegister(EEREC_S), static_cast<s32>(_Imm_), OAK_WSCRATCH);
+		else if (EEREC_T != EEREC_S)
+			oakAsm->MOV(regt, oakWRegister(EEREC_S));
 	}
-	else if (_Imm_ < 0)
+	else
 	{
-		oakAsm->MOV(OAK_WSCRATCH, static_cast<u32>(-_Imm_));
-		oakAsm->SUB(oakWRegister(EEREC_T), oakWRegister(EEREC_T), OAK_WSCRATCH);
+		oakLoad32(regt, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, psxRegs.GPR.r[_Rs_]))});
+		if (_Imm_ != 0)
+			oakAddSignedImm(regt, regt, static_cast<s32>(_Imm_), OAK_WSCRATCH);
 	}
 	recEndOaknutEmit();
 }
@@ -176,37 +181,63 @@ static void rpsxSLTI_const()
 	g_psxConstRegs[_Rt_] = *(int*)&g_psxConstRegs[_Rs_] < _Imm_;
 }
 
-static void rpsxSLTI_emit_direct(int info)
+static void rpsxEmitCmpImm32_oaknut(oak::WReg src, s32 imm)
 {
-	const int dreg_id = (_Rt_ == _Rs_) ? _allocX86reg(X86TYPE_TEMP, 0, 0) : EEREC_T;
-	recBeginOaknutEmit();
-	const oak::WReg dreg = oakWRegister(dreg_id);
-	oakAsm->MOV(OAK_WSCRATCH2, static_cast<u32>(_Imm_));
-
-	if (info & PROCESS_EE_S)
-		oakAsm->CMP(oakWRegister(EEREC_S), OAK_WSCRATCH2);
+	if (imm >= 0 && imm <= 4095)
+	{
+		oakAsm->CMP(src, static_cast<u32>(imm));
+	}
+	else if (imm < 0 && imm >= -4095)
+	{
+		oakAsm->CMN(src, static_cast<u32>(-static_cast<s64>(imm)));
+	}
 	else
 	{
-		oakLoad32(OAK_WSCRATCH, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, psxRegs.GPR.r[_Rs_]))});
-		oakAsm->CMP(OAK_WSCRATCH, OAK_WSCRATCH2);
+		oakAsm->MOV(OAK_WSCRATCH2, static_cast<u32>(imm));
+		oakAsm->CMP(src, OAK_WSCRATCH2);
 	}
+}
 
-	oakAsm->CSET(dreg, oak::Cond::LT);
-	recEndOaknutEmit();
-
-	if (dreg_id != EEREC_T)
+static void rpsxSLTI_common_emit_oaknut(int info, bool is_signed)
+{
+	recBeginOaknutEmit();
+	const oak::WReg dreg = oakWRegister(EEREC_T);
+	if (_Imm_ == 0)
 	{
-		std::swap(x86regs[dreg_id], x86regs[EEREC_T]);
-		_freeX86reg(EEREC_T);
+		if (is_signed)
+		{
+			oak::WReg src = OAK_WSCRATCH;
+			if (info & PROCESS_EE_S)
+				src = oakWRegister(EEREC_S);
+			else
+				oakLoad32(src, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, psxRegs.GPR.r[_Rs_]))});
+			oakAsm->LSR(dreg, src, 31);
+		}
+		else
+		{
+			oakAsm->MOV(dreg, oak::util::WZR);
+		}
+		recEndOaknutEmit();
+		return;
 	}
+
+	oak::WReg src = OAK_WSCRATCH;
+	if (info & PROCESS_EE_S)
+		src = oakWRegister(EEREC_S);
+	else
+		oakLoad32(src, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, psxRegs.GPR.r[_Rs_]))});
+
+	rpsxEmitCmpImm32_oaknut(src, static_cast<s32>(_Imm_));
+	oakAsm->CSET(dreg, is_signed ? oak::Cond::LT : oak::Cond::CC);
+	recEndOaknutEmit();
 }
 
 static void rpsxSLTI_(int info)
 {
-	rpsxSLTI_emit_direct(info);
+	rpsxSLTI_common_emit_oaknut(info, true);
 }
 
-PSXRECOMPILE_CONSTCODE1(SLTI, XMMINFO_WRITET | XMMINFO_READS | XMMINFO_NORENAME);
+PSXRECOMPILE_CONSTCODE1(SLTI, XMMINFO_WRITET | XMMINFO_READS);
 
 //// SLTIU
 static void rpsxSLTIU_const()
@@ -214,63 +245,82 @@ static void rpsxSLTIU_const()
 	g_psxConstRegs[_Rt_] = g_psxConstRegs[_Rs_] < (u32)_Imm_;
 }
 
-static void rpsxSLTIU_emit_direct(int info)
-{
-	const int dreg_id = (_Rt_ == _Rs_) ? _allocX86reg(X86TYPE_TEMP, 0, 0) : EEREC_T;
-	recBeginOaknutEmit();
-	const oak::WReg dreg = oakWRegister(dreg_id);
-	oakAsm->MOV(OAK_WSCRATCH2, static_cast<u32>(_Imm_));
-
-	if (info & PROCESS_EE_S)
-		oakAsm->CMP(oakWRegister(EEREC_S), OAK_WSCRATCH2);
-	else
-	{
-		oakLoad32(OAK_WSCRATCH, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, psxRegs.GPR.r[_Rs_]))});
-		oakAsm->CMP(OAK_WSCRATCH, OAK_WSCRATCH2);
-	}
-
-	oakAsm->CSET(dreg, oak::Cond::CC);
-	recEndOaknutEmit();
-
-	if (dreg_id != EEREC_T)
-	{
-		std::swap(x86regs[dreg_id], x86regs[EEREC_T]);
-		_freeX86reg(EEREC_T);
-	}
-}
-
 static void rpsxSLTIU_(int info)
 {
-	rpsxSLTIU_emit_direct(info);
+	rpsxSLTI_common_emit_oaknut(info, false);
 }
 
-PSXRECOMPILE_CONSTCODE1(SLTIU, XMMINFO_WRITET | XMMINFO_READS | XMMINFO_NORENAME);
+PSXRECOMPILE_CONSTCODE1(SLTIU, XMMINFO_WRITET | XMMINFO_READS);
 
 static void rpsxANDI_const()
 {
 	g_psxConstRegs[_Rt_] = g_psxConstRegs[_Rs_] & _ImmU_;
 }
 
-static void rpsxANDI_emit_direct(int info)
+namespace
 {
-	recBeginOaknutEmit();
-	if (_ImmU_ != 0)
+	enum class IopLogicImmOp
 	{
-		rpsxMoveStoT_emit_oaknut(info);
-		oakAsm->MOV(OAK_WSCRATCH, _ImmU_);
-		oakAsm->AND(oakWRegister(EEREC_T), oakWRegister(EEREC_T), OAK_WSCRATCH);
+		AND,
+		OR,
+		XOR
+	};
+} // namespace
+
+static void rpsxEmitLogicImm32_oaknut(IopLogicImmOp op, oak::WReg dst, oak::WReg src, u32 imm)
+{
+	if (oak::detail::encode_bit_imm(imm))
+	{
+		switch (op)
+		{
+			case IopLogicImmOp::AND: oakAsm->AND(dst, src, oak::BitImm32(imm)); break;
+			case IopLogicImmOp::OR:  oakAsm->ORR(dst, src, oak::BitImm32(imm)); break;
+			case IopLogicImmOp::XOR: oakAsm->EOR(dst, src, oak::BitImm32(imm)); break;
+		}
 	}
 	else
 	{
-		const oak::WReg regt = oakWRegister(EEREC_T);
-		oakAsm->EOR(regt, regt, regt);
+		oakAsm->MOV(OAK_WSCRATCH, imm);
+		switch (op)
+		{
+			case IopLogicImmOp::AND: oakAsm->AND(dst, src, OAK_WSCRATCH); break;
+			case IopLogicImmOp::OR:  oakAsm->ORR(dst, src, OAK_WSCRATCH); break;
+			case IopLogicImmOp::XOR: oakAsm->EOR(dst, src, OAK_WSCRATCH); break;
+		}
+	}
+}
+
+static void rpsxLogicalImm_emit_direct(int info, IopLogicImmOp op)
+{
+	recBeginOaknutEmit();
+	const oak::WReg regt = oakWRegister(EEREC_T);
+	const u32 imm = static_cast<u32>(_ImmU_);
+	if (op == IopLogicImmOp::AND && imm == 0)
+	{
+		oakAsm->MOV(regt, oak::util::WZR);
+		recEndOaknutEmit();
+		return;
+	}
+
+	if (info & PROCESS_EE_S)
+	{
+		if (imm != 0)
+			rpsxEmitLogicImm32_oaknut(op, regt, oakWRegister(EEREC_S), imm);
+		else if (EEREC_T != EEREC_S)
+			oakAsm->MOV(regt, oakWRegister(EEREC_S));
+	}
+	else
+	{
+		oakLoad32(regt, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, psxRegs.GPR.r[_Rs_]))});
+		if (imm != 0)
+			rpsxEmitLogicImm32_oaknut(op, regt, regt, imm);
 	}
 	recEndOaknutEmit();
 }
 
 static void rpsxANDI_(int info)
 {
-	rpsxANDI_emit_direct(info);
+	rpsxLogicalImm_emit_direct(info, IopLogicImmOp::AND);
 }
 
 PSXRECOMPILE_CONSTCODE1(ANDI, XMMINFO_WRITET | XMMINFO_READS);
@@ -281,25 +331,9 @@ static void rpsxORI_const()
 	g_psxConstRegs[_Rt_] = g_psxConstRegs[_Rs_] | _ImmU_;
 }
 
-static void rpsxORI_emit_direct(int info)
-{
-	recBeginOaknutEmit();
-	if (_ImmU_ != 0)
-	{
-		rpsxMoveStoT_emit_oaknut(info);
-		oakAsm->MOV(OAK_WSCRATCH, _ImmU_);
-		oakAsm->ORR(oakWRegister(EEREC_T), oakWRegister(EEREC_T), OAK_WSCRATCH);
-	}
-	else if (EEREC_T != EEREC_S)
-	{
-		rpsxMoveStoT_emit_oaknut(info);
-	}
-	recEndOaknutEmit();
-}
-
 static void rpsxORI_(int info)
 {
-	rpsxORI_emit_direct(info);
+	rpsxLogicalImm_emit_direct(info, IopLogicImmOp::OR);
 }
 
 PSXRECOMPILE_CONSTCODE1(ORI, XMMINFO_WRITET | XMMINFO_READS);
@@ -311,18 +345,7 @@ static void rpsxXORI_const()
 
 static void rpsxXORI_emit_direct(int info)
 {
-	recBeginOaknutEmit();
-	if (_ImmU_ != 0)
-	{
-		rpsxMoveStoT_emit_oaknut(info);
-		oakAsm->MOV(OAK_WSCRATCH, _ImmU_);
-		oakAsm->EOR(oakWRegister(EEREC_T), oakWRegister(EEREC_T), OAK_WSCRATCH);
-	}
-	else if (EEREC_T != EEREC_S)
-	{
-		rpsxMoveStoT_emit_oaknut(info);
-	}
-	recEndOaknutEmit();
+	rpsxLogicalImm_emit_direct(info, IopLogicImmOp::XOR);
 }
 
 static void rpsxXORI_(int info)
@@ -347,72 +370,67 @@ static void rpsxADDU_const()
 	g_psxConstRegs[_Rd_] = g_psxConstRegs[_Rs_] + g_psxConstRegs[_Rt_];
 }
 
-static void rpsxADDU_consts(int info)
+static void rpsxADDU_constv(int info, s32 cval, u32 vreg, int regv)
 {
-	const s32 cval = static_cast<s32>(g_psxConstRegs[_Rs_]);
 	recBeginOaknutEmit();
-	rpsxMoveGuestToOakW_emit_oaknut(oakWRegister(EEREC_D), _Rt_, (info & PROCESS_EE_T) ? EEREC_T : -1);
-	if (cval != 0)
+	const oak::WReg dreg = oakWRegister(EEREC_D);
+	if (regv >= 0)
 	{
-		oakAsm->MOV(OAK_WSCRATCH, static_cast<u32>(cval));
-		oakAsm->ADD(oakWRegister(EEREC_D), oakWRegister(EEREC_D), OAK_WSCRATCH);
+		if (cval != 0)
+			oakAddSignedImm(dreg, oakWRegister(regv), cval, OAK_WSCRATCH);
+		else if (EEREC_D != regv)
+			oakAsm->MOV(dreg, oakWRegister(regv));
+	}
+	else
+	{
+		oakLoad32(dreg, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, psxRegs.GPR.r[vreg]))});
+		if (cval != 0)
+			oakAddSignedImm(dreg, dreg, cval, OAK_WSCRATCH);
 	}
 	recEndOaknutEmit();
 }
 
+static void rpsxADDU_consts(int info)
+{
+	rpsxADDU_constv(info, static_cast<s32>(g_psxConstRegs[_Rs_]), _Rt_, (info & PROCESS_EE_T) ? EEREC_T : -1);
+}
+
 static void rpsxADDU_constt(int info)
 {
-	const s32 cval = static_cast<s32>(g_psxConstRegs[_Rt_]);
-	recBeginOaknutEmit();
-	rpsxMoveGuestToOakW_emit_oaknut(oakWRegister(EEREC_D), _Rs_, (info & PROCESS_EE_S) ? EEREC_S : -1);
-	if (cval != 0)
-	{
-		oakAsm->MOV(OAK_WSCRATCH, static_cast<u32>(cval));
-		oakAsm->ADD(oakWRegister(EEREC_D), oakWRegister(EEREC_D), OAK_WSCRATCH);
-	}
-	recEndOaknutEmit();
+	rpsxADDU_constv(info, static_cast<s32>(g_psxConstRegs[_Rt_]), _Rs_, (info & PROCESS_EE_S) ? EEREC_S : -1);
 }
 
 static void rpsxADDU_emit_direct(int info)
 {
 	const oak::WReg dreg = oakWRegister(EEREC_D);
-	recBeginOaknutEmit();
+	u32 rs = _Rs_, rt = _Rt_;
+	int regs = (info & PROCESS_EE_S) ? EEREC_S : -1;
+	int regt = (info & PROCESS_EE_T) ? EEREC_T : -1;
+	if (regs < 0 && regt >= 0)
+	{
+		std::swap(rs, rt);
+		std::swap(regs, regt);
+	}
 
-	if ((info & PROCESS_EE_S) && (info & PROCESS_EE_T))
+	recBeginOaknutEmit();
+	if (regs >= 0 && regt >= 0)
 	{
-		if (EEREC_D == EEREC_S)
-			oakAsm->ADD(dreg, dreg, oakWRegister(EEREC_T));
-		else if (EEREC_D == EEREC_T)
-			oakAsm->ADD(dreg, dreg, oakWRegister(EEREC_S));
-		else
-		{
-			oakAsm->MOV(dreg, oakWRegister(EEREC_S));
-			oakAsm->ADD(dreg, dreg, oakWRegister(EEREC_T));
-		}
+		oakAsm->ADD(dreg, oakWRegister(regs), oakWRegister(regt));
 	}
-	else if (info & PROCESS_EE_S)
+	else if (regs >= 0)
 	{
-		rpsxMoveGuestToOakW_emit_oaknut(dreg, _Rs_, EEREC_S);
-		oakLoad32(OAK_WSCRATCH, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, psxRegs.GPR.r[_Rt_]))});
-		oakAsm->ADD(dreg, dreg, OAK_WSCRATCH);
+		oakLoad32(OAK_WSCRATCH, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, psxRegs.GPR.r[rt]))});
+		oakAsm->ADD(dreg, oakWRegister(regs), OAK_WSCRATCH);
 	}
-	else if (info & PROCESS_EE_T)
+	else if (rs == rt)
 	{
-		if (EEREC_D == EEREC_T)
-		{
-			oakLoad32(OAK_WSCRATCH, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, psxRegs.GPR.r[_Rs_]))});
-			oakAsm->ADD(dreg, OAK_WSCRATCH, dreg);
-		}
-		else
-		{
-			oakLoad32(dreg, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, psxRegs.GPR.r[_Rs_]))});
-			oakAsm->ADD(dreg, dreg, oakWRegister(EEREC_T));
-		}
+		oakLoad32(dreg, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, psxRegs.GPR.r[rs]))});
+		oakAsm->ADD(dreg, dreg, dreg);
 	}
 	else
 	{
-		oakLoad32(dreg, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, psxRegs.GPR.r[_Rs_]))});
-		oakLoad32(OAK_WSCRATCH, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, psxRegs.GPR.r[_Rt_]))});
+		oakLoad32(dreg, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, psxRegs.GPR.r[rs]))});
+		oakLoad32(OAK_WSCRATCH, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, psxRegs.GPR.r[rt]))});
 		oakAsm->ADD(dreg, dreg, OAK_WSCRATCH);
 	}
 	recEndOaknutEmit();
@@ -434,35 +452,61 @@ static void rpsxSUBU_const()
 
 static void rpsxSUBU_consts(int info)
 {
-	// more complex because Rt can be Rd, and we're reversing the op
-	const s32 sval = g_psxConstRegs[_Rs_];
-	const int dreg_id = (_Rt_ == _Rd_) ? IOP_HOST_W0 : EEREC_D;
-	const oak::WReg dreg = oakWRegister(dreg_id);
+	const s32 sval = static_cast<s32>(g_psxConstRegs[_Rs_]);
+	const oak::WReg dreg = oakWRegister(EEREC_D);
 	recBeginOaknutEmit();
-	oakAsm->MOV(dreg, static_cast<u32>(sval));
-
+	oak::WReg regt = OAK_WSCRATCH2;
 	if (info & PROCESS_EE_T)
-		oakAsm->SUB(dreg, dreg, oakWRegister(EEREC_T));
+		regt = oakWRegister(EEREC_T);
+	else
+		oakLoad32(regt, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, psxRegs.GPR.r[_Rt_]))});
+
+	if (sval == 0)
+	{
+		oakAsm->NEG(dreg, regt);
+	}
 	else
 	{
-		oakLoad32(OAK_WSCRATCH, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, psxRegs.GPR.r[_Rt_]))});
-		oakAsm->SUB(dreg, dreg, OAK_WSCRATCH);
+		oakAsm->MOV(OAK_WSCRATCH, static_cast<u32>(sval));
+		oakAsm->SUB(dreg, OAK_WSCRATCH, regt);
 	}
-
-	if (dreg_id != EEREC_D)
-		oakAsm->MOV(oakWRegister(EEREC_D), dreg);
 	recEndOaknutEmit();
 }
 
 static void rpsxSUBU_constt(int info)
 {
-	const s32 tval = g_psxConstRegs[_Rt_];
+	const s32 tval = static_cast<s32>(g_psxConstRegs[_Rt_]);
+	const oak::WReg dreg = oakWRegister(EEREC_D);
 	recBeginOaknutEmit();
-	rpsxMoveGuestToOakW_emit_oaknut(oakWRegister(EEREC_D), _Rs_, (info & PROCESS_EE_S) ? EEREC_S : -1);
-	if (tval != 0)
+	oak::WReg regs = dreg;
+	if (info & PROCESS_EE_S)
+	{
+		if (tval == 0)
+		{
+			if (EEREC_D != EEREC_S)
+				oakAsm->MOV(dreg, oakWRegister(EEREC_S));
+			recEndOaknutEmit();
+			return;
+		}
+		regs = oakWRegister(EEREC_S);
+	}
+	else
+	{
+		oakLoad32(dreg, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, psxRegs.GPR.r[_Rs_]))});
+	}
+
+	if (tval > 0 && tval <= 4095)
+	{
+		oakAsm->SUB(dreg, regs, static_cast<u32>(tval));
+	}
+	else if (tval < 0 && tval >= -4095)
+	{
+		oakAsm->ADD(dreg, regs, static_cast<u32>(-static_cast<s64>(tval)));
+	}
+	else if (tval != 0)
 	{
 		oakAsm->MOV(OAK_WSCRATCH, static_cast<u32>(tval));
-		oakAsm->SUB(oakWRegister(EEREC_D), oakWRegister(EEREC_D), OAK_WSCRATCH);
+		oakAsm->SUB(dreg, regs, OAK_WSCRATCH);
 	}
 	recEndOaknutEmit();
 }
@@ -475,54 +519,24 @@ static void rpsxSUBU_emit_direct(int info)
 	// Rd = Rs - Rt
 	if (_Rs_ == _Rt_)
 	{
-		oakAsm->EOR(dreg, dreg, dreg);
+		oakAsm->MOV(dreg, oak::util::WZR);
 		recEndOaknutEmit();
 		return;
 	}
 
-	// a bit messier here because it's not commutative..
-	if ((info & PROCESS_EE_S) && (info & PROCESS_EE_T))
-	{
-		if (EEREC_D == EEREC_S)
-			oakAsm->SUB(dreg, dreg, oakWRegister(EEREC_T));
-		else if (EEREC_D == EEREC_T)
-		{
-			oakAsm->MOV(OAK_WSCRATCH, oakWRegister(EEREC_S));
-			oakAsm->SUB(OAK_WSCRATCH, OAK_WSCRATCH, dreg);
-			oakAsm->MOV(dreg, OAK_WSCRATCH);
-		}
-		else
-		{
-			oakAsm->MOV(dreg, oakWRegister(EEREC_S));
-			oakAsm->SUB(dreg, dreg, oakWRegister(EEREC_T));
-		}
-	}
-	else if (info & PROCESS_EE_S)
-	{
-		rpsxMoveGuestToOakW_emit_oaknut(dreg, _Rs_, EEREC_S);
-		oakLoad32(OAK_WSCRATCH, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, psxRegs.GPR.r[_Rt_]))});
-		oakAsm->SUB(dreg, dreg, OAK_WSCRATCH);
-	}
-	else if (info & PROCESS_EE_T)
-	{
-		if (EEREC_D == EEREC_T)
-		{
-			oakLoad32(OAK_WSCRATCH, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, psxRegs.GPR.r[_Rs_]))});
-			oakAsm->SUB(OAK_WSCRATCH, OAK_WSCRATCH, dreg);
-			oakAsm->MOV(dreg, OAK_WSCRATCH);
-		}
-		else
-		{
-			oakLoad32(dreg, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, psxRegs.GPR.r[_Rs_]))});
-			oakAsm->SUB(dreg, dreg, oakWRegister(EEREC_T));
-		}
-	}
+	oak::WReg regs = OAK_WSCRATCH;
+	if (info & PROCESS_EE_S)
+		regs = oakWRegister(EEREC_S);
 	else
-	{
-		oakLoad32(dreg, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, psxRegs.GPR.r[_Rs_]))});
-		oakLoad32(OAK_WSCRATCH, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, psxRegs.GPR.r[_Rt_]))});
-		oakAsm->SUB(dreg, dreg, OAK_WSCRATCH);
-	}
+		oakLoad32(regs, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, psxRegs.GPR.r[_Rs_]))});
+
+	oak::WReg regt = OAK_WSCRATCH2;
+	if (info & PROCESS_EE_T)
+		regt = oakWRegister(EEREC_T);
+	else
+		oakLoad32(regt, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, psxRegs.GPR.r[_Rt_]))});
+
+	oakAsm->SUB(dreg, regs, regt);
 	recEndOaknutEmit();
 }
 
@@ -546,129 +560,98 @@ namespace
 	};
 } // namespace
 
+static void rpsxEmitLogRegImm32_oaknut(LogicalOp op, oak::WReg dst, oak::WReg src, u32 imm)
+{
+	const LogicalOp emit_op = (op == LogicalOp::NOR) ? LogicalOp::OR : op;
+	if (oak::detail::encode_bit_imm(imm))
+	{
+		switch (emit_op)
+		{
+			case LogicalOp::AND: oakAsm->AND(dst, src, oak::BitImm32(imm)); break;
+			case LogicalOp::OR:  oakAsm->ORR(dst, src, oak::BitImm32(imm)); break;
+			case LogicalOp::XOR: oakAsm->EOR(dst, src, oak::BitImm32(imm)); break;
+			default: pxAssert(0);
+		}
+	}
+	else
+	{
+		oakAsm->MOV(OAK_WSCRATCH, imm);
+		switch (emit_op)
+		{
+			case LogicalOp::AND: oakAsm->AND(dst, src, OAK_WSCRATCH); break;
+			case LogicalOp::OR:  oakAsm->ORR(dst, src, OAK_WSCRATCH); break;
+			case LogicalOp::XOR: oakAsm->EOR(dst, src, OAK_WSCRATCH); break;
+			default: pxAssert(0);
+		}
+	}
+}
+
+static void rpsxEmitLogRegReg32_oaknut(LogicalOp op, oak::WReg dst, oak::WReg lhs, oak::WReg rhs)
+{
+	switch (op)
+	{
+		case LogicalOp::AND: oakAsm->AND(dst, lhs, rhs); break;
+		case LogicalOp::OR:
+		case LogicalOp::NOR: oakAsm->ORR(dst, lhs, rhs); break;
+		case LogicalOp::XOR: oakAsm->EOR(dst, lhs, rhs); break;
+	}
+}
+
 static void rpsxLogicalOp_constv(LogicalOp op, int info, int creg, u32 vreg, int regv)
 {
-	const LogicalOp xOP = op == LogicalOp::NOR ? LogicalOp::OR : op;
-	s32 fixedInput, fixedOutput, identityInput;
+	s32 fixedInput = 0, fixedOutput = 0, identityInput = 0;
 	bool hasFixed = true;
 	switch (op)
 	{
-		case LogicalOp::AND:
-			fixedInput = 0;
-			fixedOutput = 0;
-			identityInput = -1;
-			break;
-		case LogicalOp::OR:
-			fixedInput = -1;
-			fixedOutput = -1;
-			identityInput = 0;
-			break;
-		case LogicalOp::XOR:
-			hasFixed = false;
-			identityInput = 0;
-			break;
-		case LogicalOp::NOR:
-			fixedInput = -1;
-			fixedOutput = 0;
-			identityInput = 0;
-			break;
-		default:
-			pxAssert(0);
+		case LogicalOp::AND: fixedInput = 0; fixedOutput = 0; identityInput = -1; break;
+		case LogicalOp::OR:  fixedInput = -1; fixedOutput = -1; identityInput = 0; break;
+		case LogicalOp::XOR: hasFixed = false; identityInput = 0; break;
+		case LogicalOp::NOR: fixedInput = -1; fixedOutput = 0; identityInput = 0; break;
+		default: pxAssert(0);
 	}
 
 	const s32 cval = static_cast<s32>(g_psxConstRegs[creg]);
-
 	const oak::WReg reg32 = oakWRegister(EEREC_D);
 	recBeginOaknutEmit();
 	if (hasFixed && cval == fixedInput)
 	{
-		oakAsm->MOV(reg32, static_cast<u32>(fixedOutput));
-	}
-	else
-	{
-		if (regv >= 0)
-			oakAsm->MOV(reg32, oakWRegister(regv));
+		if (fixedOutput == 0)
+			oakAsm->MOV(reg32, oak::util::WZR);
 		else
-			oakLoad32(reg32, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, psxRegs.GPR.r[vreg]))});
+			oakAsm->MOV(reg32, static_cast<u32>(fixedOutput));
+		recEndOaknutEmit();
+		return;
+	}
 
-		if (cval != identityInput)
-		{
-			oakAsm->MOV(OAK_WSCRATCH, static_cast<u32>(cval));
-			switch (xOP)
-			{
-				case LogicalOp::AND:
-					oakAsm->AND(reg32, reg32, OAK_WSCRATCH);
-					break;
-				case LogicalOp::OR:
-					oakAsm->ORR(reg32, reg32, OAK_WSCRATCH);
-					break;
-				case LogicalOp::XOR:
-					oakAsm->EOR(reg32, reg32, OAK_WSCRATCH);
-					break;
-				default:
-					pxAssert(0);
-			}
-		}
+	oak::WReg src = reg32;
+	if (regv >= 0)
+		src = oakWRegister(regv);
+	else
+		oakLoad32(reg32, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, psxRegs.GPR.r[vreg]))});
+
+	if (cval != identityInput)
+	{
+		rpsxEmitLogRegImm32_oaknut(op, reg32, src, static_cast<u32>(cval));
 		if (op == LogicalOp::NOR)
 			oakAsm->MVN(reg32, reg32);
 	}
-	recEndOaknutEmit();
-}
-
-static void rpsxAND_emit_direct(int info)
-{
-	u32 rs = _Rs_, rt = _Rt_;
-	int regs = (info & PROCESS_EE_S) ? EEREC_S : -1;
-	int regt = (info & PROCESS_EE_T) ? EEREC_T : -1;
-	if (_Rd_ == _Rt_)
+	else if (op == LogicalOp::NOR)
 	{
-		std::swap(rs, rt);
-		std::swap(regs, regt);
+		oakAsm->MVN(reg32, src);
 	}
-
-	const oak::WReg dreg = oakWRegister(EEREC_D);
-	recBeginOaknutEmit();
-	rpsxMoveGuestToOakW_emit_oaknut(dreg, rs, regs);
-	if (regt >= 0)
-		oakAsm->AND(dreg, dreg, oakWRegister(regt));
-	else
+	else if (regv >= 0 && EEREC_D != regv)
 	{
-		oakLoad32(OAK_WSCRATCH, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, psxRegs.GPR.r[rt]))});
-		oakAsm->AND(dreg, dreg, OAK_WSCRATCH);
+		oakAsm->MOV(reg32, src);
 	}
 	recEndOaknutEmit();
 }
 
-static void rpsxOR_emit_direct(int info)
+static void rpsxLogicalOp_emit_direct(LogicalOp op, int info)
 {
 	u32 rs = _Rs_, rt = _Rt_;
 	int regs = (info & PROCESS_EE_S) ? EEREC_S : -1;
 	int regt = (info & PROCESS_EE_T) ? EEREC_T : -1;
-	if (_Rd_ == _Rt_)
-	{
-		std::swap(rs, rt);
-		std::swap(regs, regt);
-	}
-
-	const oak::WReg dreg = oakWRegister(EEREC_D);
-	recBeginOaknutEmit();
-	rpsxMoveGuestToOakW_emit_oaknut(dreg, rs, regs);
-	if (regt >= 0)
-		oakAsm->ORR(dreg, dreg, oakWRegister(regt));
-	else
-	{
-		oakLoad32(OAK_WSCRATCH, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, psxRegs.GPR.r[rt]))});
-		oakAsm->ORR(dreg, dreg, OAK_WSCRATCH);
-	}
-	recEndOaknutEmit();
-}
-
-static void rpsxXOR_emit_direct(int info)
-{
-	u32 rs = _Rs_, rt = _Rt_;
-	int regs = (info & PROCESS_EE_S) ? EEREC_S : -1;
-	int regt = (info & PROCESS_EE_T) ? EEREC_T : -1;
-	if (_Rd_ == _Rt_)
+	if (regs < 0 && regt >= 0)
 	{
 		std::swap(rs, rt);
 		std::swap(regs, regt);
@@ -678,46 +661,50 @@ static void rpsxXOR_emit_direct(int info)
 	recBeginOaknutEmit();
 	if (rs == rt)
 	{
-		oakAsm->EOR(dreg, dreg, dreg);
+		if (op == LogicalOp::XOR)
+		{
+			oakAsm->MOV(dreg, oak::util::WZR);
+			recEndOaknutEmit();
+			return;
+		}
+		oak::WReg src = dreg;
+		if (regs >= 0)
+			src = oakWRegister(regs);
+		else
+			oakLoad32(dreg, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, psxRegs.GPR.r[rs]))});
+
+		if (op == LogicalOp::NOR)
+			oakAsm->MVN(dreg, src);
+		else if (regs >= 0 && EEREC_D != regs)
+			oakAsm->MOV(dreg, src);
 		recEndOaknutEmit();
 		return;
 	}
 
-	rpsxMoveGuestToOakW_emit_oaknut(dreg, rs, regs);
-	if (regt >= 0)
-		oakAsm->EOR(dreg, dreg, oakWRegister(regt));
-	else
+	if (regs >= 0 && regt >= 0)
+	{
+		rpsxEmitLogRegReg32_oaknut(op, dreg, oakWRegister(regs), oakWRegister(regt));
+	}
+	else if (regs >= 0)
 	{
 		oakLoad32(OAK_WSCRATCH, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, psxRegs.GPR.r[rt]))});
-		oakAsm->EOR(dreg, dreg, OAK_WSCRATCH);
+		rpsxEmitLogRegReg32_oaknut(op, dreg, oakWRegister(regs), OAK_WSCRATCH);
 	}
+	else
+	{
+		oakLoad32(dreg, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, psxRegs.GPR.r[rs]))});
+		oakLoad32(OAK_WSCRATCH, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, psxRegs.GPR.r[rt]))});
+		rpsxEmitLogRegReg32_oaknut(op, dreg, dreg, OAK_WSCRATCH);
+	}
+	if (op == LogicalOp::NOR)
+		oakAsm->MVN(dreg, dreg);
 	recEndOaknutEmit();
 }
 
-static void rpsxNOR_emit_direct(int info)
-{
-	u32 rs = _Rs_, rt = _Rt_;
-	int regs = (info & PROCESS_EE_S) ? EEREC_S : -1;
-	int regt = (info & PROCESS_EE_T) ? EEREC_T : -1;
-	if (_Rd_ == _Rt_)
-	{
-		std::swap(rs, rt);
-		std::swap(regs, regt);
-	}
-
-	const oak::WReg dreg = oakWRegister(EEREC_D);
-	recBeginOaknutEmit();
-	rpsxMoveGuestToOakW_emit_oaknut(dreg, rs, regs);
-	if (regt >= 0)
-		oakAsm->ORR(dreg, dreg, oakWRegister(regt));
-	else
-	{
-		oakLoad32(OAK_WSCRATCH, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, psxRegs.GPR.r[rt]))});
-		oakAsm->ORR(dreg, dreg, OAK_WSCRATCH);
-	}
-	oakAsm->MVN(dreg, dreg);
-	recEndOaknutEmit();
-}
+static void rpsxAND_emit_direct(int info) { rpsxLogicalOp_emit_direct(LogicalOp::AND, info); }
+static void rpsxOR_emit_direct(int info)  { rpsxLogicalOp_emit_direct(LogicalOp::OR, info); }
+static void rpsxXOR_emit_direct(int info) { rpsxLogicalOp_emit_direct(LogicalOp::XOR, info); }
+static void rpsxNOR_emit_direct(int info) { rpsxLogicalOp_emit_direct(LogicalOp::NOR, info); }
 
 static void rpsxAND_const()
 {
@@ -817,30 +804,41 @@ static void rpsxSLT_const()
 
 static void rpsxSLTs_const(int info, int sign, int st)
 {
-	const s32 cval = g_psxConstRegs[st ? _Rt_ : _Rs_];
+	const s32 cval = static_cast<s32>(g_psxConstRegs[st ? _Rt_ : _Rs_]);
 	const oak::Cond SET = st ? (sign ? oak::Cond::LT : oak::Cond::CC) : (sign ? oak::Cond::GT : oak::Cond::HI);
-
-	const int dreg_id = (_Rd_ == (st ? _Rs_ : _Rt_)) ? _allocX86reg(X86TYPE_TEMP, 0, 0) : EEREC_D;
-	const oak::WReg dreg = oakWRegister(dreg_id);
+	const u32 other_gpr = st ? _Rs_ : _Rt_;
 	const int regs = st ? ((info & PROCESS_EE_S) ? EEREC_S : -1) : ((info & PROCESS_EE_T) ? EEREC_T : -1);
+	const oak::WReg dreg = oakWRegister(EEREC_D);
 
 	recBeginOaknutEmit();
-	oakAsm->MOV(OAK_WSCRATCH2, static_cast<u32>(cval));
-	if (regs >= 0)
-		oakAsm->CMP(oakWRegister(regs), OAK_WSCRATCH2);
-	else
+	if (st && cval == 0)
 	{
-		oakLoad32(OAK_WSCRATCH, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, psxRegs.GPR.r[st ? _Rs_ : _Rt_]))});
-		oakAsm->CMP(OAK_WSCRATCH, OAK_WSCRATCH2);
+		if (sign)
+		{
+			oak::WReg src = OAK_WSCRATCH;
+			if (regs >= 0)
+				src = oakWRegister(regs);
+			else
+				oakLoad32(src, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, psxRegs.GPR.r[other_gpr]))});
+			oakAsm->LSR(dreg, src, 31);
+		}
+		else
+		{
+			oakAsm->MOV(dreg, oak::util::WZR);
+		}
+		recEndOaknutEmit();
+		return;
 	}
+
+	oak::WReg src = OAK_WSCRATCH;
+	if (regs >= 0)
+		src = oakWRegister(regs);
+	else
+		oakLoad32(src, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, psxRegs.GPR.r[other_gpr]))});
+
+	rpsxEmitCmpImm32_oaknut(src, cval);
 	oakAsm->CSET(dreg, SET);
 	recEndOaknutEmit();
-
-	if (dreg_id != EEREC_D)
-	{
-		std::swap(x86regs[dreg_id], x86regs[EEREC_D]);
-		_freeX86reg(EEREC_D);
-	}
 }
 
 static void rpsxSLT_consts(int info)
@@ -853,36 +851,40 @@ static void rpsxSLT_constt(int info)
 	rpsxSLTs_const(info, 1, 1);
 }
 
-static void rpsxSLT_emit_direct(int info)
+static void rpsxSLT_common_emit_direct(int info, bool is_signed)
 {
-	const int dreg_id = (_Rd_ == _Rt_ || _Rd_ == _Rs_) ? _allocX86reg(X86TYPE_TEMP, 0, 0) : EEREC_D;
-	const int regs = (info & PROCESS_EE_S) ? EEREC_S : _allocX86reg(X86TYPE_PSX, _Rs_, MODE_READ);
-	const oak::WReg dreg = oakWRegister(dreg_id);
-
+	const oak::WReg dreg = oakWRegister(EEREC_D);
 	recBeginOaknutEmit();
-	if (info & PROCESS_EE_T)
-		oakAsm->CMP(oakWRegister(regs), oakWRegister(EEREC_T));
-	else
+	if (_Rs_ == _Rt_)
 	{
-		oakLoad32(OAK_WSCRATCH, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, psxRegs.GPR.r[_Rt_]))});
-		oakAsm->CMP(oakWRegister(regs), OAK_WSCRATCH);
+		oakAsm->MOV(dreg, oak::util::WZR);
+		recEndOaknutEmit();
+		return;
 	}
-	oakAsm->CSET(dreg, oak::Cond::LT);
-	recEndOaknutEmit();
 
-	if (dreg_id != EEREC_D)
-	{
-		std::swap(x86regs[dreg_id], x86regs[EEREC_D]);
-		_freeX86reg(EEREC_D);
-	}
+	oak::WReg regs = OAK_WSCRATCH;
+	if (info & PROCESS_EE_S)
+		regs = oakWRegister(EEREC_S);
+	else
+		oakLoad32(regs, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, psxRegs.GPR.r[_Rs_]))});
+
+	oak::WReg regt = OAK_WSCRATCH2;
+	if (info & PROCESS_EE_T)
+		regt = oakWRegister(EEREC_T);
+	else
+		oakLoad32(regt, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, psxRegs.GPR.r[_Rt_]))});
+
+	oakAsm->CMP(regs, regt);
+	oakAsm->CSET(dreg, is_signed ? oak::Cond::LT : oak::Cond::CC);
+	recEndOaknutEmit();
 }
 
 static void rpsxSLT_(int info)
 {
-	rpsxSLT_emit_direct(info);
+	rpsxSLT_common_emit_direct(info, true);
 }
 
-PSXRECOMPILE_CONSTCODE0(SLT, XMMINFO_WRITED | XMMINFO_READS | XMMINFO_READT | XMMINFO_NORENAME);
+PSXRECOMPILE_CONSTCODE0(SLT, XMMINFO_WRITED | XMMINFO_READS | XMMINFO_READT);
 
 //// SLTU
 static void rpsxSLTU_const()
@@ -900,36 +902,12 @@ static void rpsxSLTU_constt(int info)
 	rpsxSLTs_const(info, 0, 1);
 }
 
-static void rpsxSLTU_emit_direct(int info)
-{
-	const int dreg_id = (_Rd_ == _Rt_ || _Rd_ == _Rs_) ? _allocX86reg(X86TYPE_TEMP, 0, 0) : EEREC_D;
-	const int regs = (info & PROCESS_EE_S) ? EEREC_S : _allocX86reg(X86TYPE_PSX, _Rs_, MODE_READ);
-	const oak::WReg dreg = oakWRegister(dreg_id);
-
-	recBeginOaknutEmit();
-	if (info & PROCESS_EE_T)
-		oakAsm->CMP(oakWRegister(regs), oakWRegister(EEREC_T));
-	else
-	{
-		oakLoad32(OAK_WSCRATCH, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, psxRegs.GPR.r[_Rt_]))});
-		oakAsm->CMP(oakWRegister(regs), OAK_WSCRATCH);
-	}
-	oakAsm->CSET(dreg, oak::Cond::CC);
-	recEndOaknutEmit();
-
-	if (dreg_id != EEREC_D)
-	{
-		std::swap(x86regs[dreg_id], x86regs[EEREC_D]);
-		_freeX86reg(EEREC_D);
-	}
-}
-
 static void rpsxSLTU_(int info)
 {
-	rpsxSLTU_emit_direct(info);
+	rpsxSLT_common_emit_direct(info, false);
 }
 
-PSXRECOMPILE_CONSTCODE0(SLTU, XMMINFO_WRITED | XMMINFO_READS | XMMINFO_READT | XMMINFO_NORENAME);
+PSXRECOMPILE_CONSTCODE0(SLTU, XMMINFO_WRITED | XMMINFO_READS | XMMINFO_READT);
 
 //// MULT
 static void rpsxMULT_const()
@@ -1304,21 +1282,102 @@ static int rpsxCaptureStoreOperand_emit_oaknut()
 	return temp;
 }
 
-static int rpsxPrepareLoadTarget_emit_oaknut()
+static u32 rpsxGetLiveCallerSavedMask(int exclude_reg = -1)
 {
-	int rt = -1;
-	if (_Rt_ != 0)
+	u32 mask = 0;
+	for (u32 i = 0; i < iREGCNT_GPR; ++i)
 	{
-		PSX_DEL_CONST(_Rt_);
-		_deletePSXtoX86reg(_Rt_, DELETE_REG_FREE_NO_WRITEBACK);
+		if (x86regs[i].inuse && static_cast<int>(i) != exclude_reg && oakIsCallerSaved(i))
+			mask |= (1u << i);
+	}
+	return mask;
+}
+
+static void rpsxEmitSaveCallerSaved(u32 mask)
+{
+	const u32 count = static_cast<u32>(std::popcount(mask));
+	if (count == 0)
+		return;
+
+	const u32 stack_bytes = ((count + 1u) & ~1u) * 8u;
+	oakAsm->SUB(oak::util::SP, oak::util::SP, stack_bytes);
+
+	u32 offset = 0;
+	int pending = -1;
+	u32 rem = mask;
+	while (rem != 0)
+	{
+		const int reg = std::countr_zero(rem);
+		rem &= rem - 1;
+		if (pending < 0)
+		{
+			pending = reg;
+		}
+		else
+		{
+			oakAsm->STP(oakXRegister(pending), oakXRegister(reg), oak::util::SP, oak::SOffset<10, 3>(offset));
+			offset += 16;
+			pending = -1;
+		}
+	}
+	if (pending >= 0)
+		oakAsm->STR(oakXRegister(pending), oak::util::SP, oak::POffset<15, 3>(offset));
+}
+
+static void rpsxEmitRestoreCallerSaved(u32 mask)
+{
+	const u32 count = static_cast<u32>(std::popcount(mask));
+	if (count == 0)
+		return;
+
+	const u32 stack_bytes = ((count + 1u) & ~1u) * 8u;
+	u32 offset = 0;
+	int pending = -1;
+	u32 rem = mask;
+	while (rem != 0)
+	{
+		const int reg = std::countr_zero(rem);
+		rem &= rem - 1;
+		if (pending < 0)
+		{
+			pending = reg;
+		}
+		else
+		{
+			oakAsm->LDP(oakXRegister(pending), oakXRegister(reg), oak::util::SP, oak::SOffset<10, 3>(offset));
+			offset += 16;
+			pending = -1;
+		}
+	}
+	if (pending >= 0)
+		oakAsm->LDR(oakXRegister(pending), oak::util::SP, oak::POffset<15, 3>(offset));
+
+	oakAsm->ADD(oak::util::SP, oak::util::SP, stack_bytes);
+}
+
+static void rpsxComputeAddressToScratch_emit_oaknut(int rs)
+{
+	if (rs < 0 && PSX_IS_CONST1(_Rs_))
+	{
+		oakAsm->MOV(OAK_WSCRATCH, g_psxConstRegs[_Rs_] + static_cast<u32>(_Imm_));
+		return;
+	}
+	if (rs >= 0 && _Imm_ >= -4095 && _Imm_ <= 4095)
+	{
+		oakAddSignedImm(OAK_WSCRATCH, oakWRegister(rs), static_cast<s32>(_Imm_), OAK_WSCRATCH2);
+		return;
 	}
 
-	_psxFlushCall(FLUSH_FULLVTLB);
+	if (rs >= 0)
+		oakAsm->MOV(OAK_WSCRATCH, oakWRegister(rs));
+	else
+		oakLoad32(OAK_WSCRATCH, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, psxRegs.GPR.r[_Rs_]))});
 
-	if (_Rt_ != 0)
-		rt = rpsxAllocRegIfUsed(_Rt_, MODE_WRITE);
-
-	return rt;
+	if (_Imm_)
+	{
+		oakAsm->MOV(OAK_WSCRATCH2, static_cast<u32>(_Imm_));
+		oakAsm->ADD(OAK_WSCRATCH, OAK_WSCRATCH, OAK_WSCRATCH2);
+	}
 }
 
 static void rpsxFinishLoad8Signed_emit_oaknut(int rt)
@@ -1392,274 +1451,166 @@ static bool rpsxTryEmitConstantRamLoad_emit_oaknut(IopConstantRamLoad load)
 	_deletePSXtoX86reg(_Rt_, DELETE_REG_FREE_NO_WRITEBACK);
 	const int rt = rpsxAllocRegIfUsed(_Rt_, MODE_WRITE);
 
-	// Keep the address in an allocator-owned callee-saved temporary. This avoids
-	// clobbering a live caller-saved register while preserving the rest of the
-	// IOP register cache across the direct RAM load.
-	const int address_temp = _allocX86reg(X86TYPE_TEMP, 0, MODE_CALLEESAVED);
-	const oak::WReg address = oakWRegister(address_temp);
-	const oak::WReg result = (rt < 0) ? address : oakWRegister(rt);
+	const oak::WReg result = (rt < 0) ? OAK_WSCRATCH2 : oakWRegister(rt);
 
 	recBeginOaknutEmit();
-	oakAsm->MOV(address, effective_address & (Ps2MemSize::ExposedIopRam - 1));
+	oakAsm->MOV(OAK_WSCRATCH, effective_address & (Ps2MemSize::ExposedIopRam - 1));
 	switch (load)
 	{
-		case IopConstantRamLoad::Signed8:
-			oakAsm->LDRSB(result, oak::util::X26, oakXRegister(address_temp));
-			break;
-
-		case IopConstantRamLoad::Unsigned8:
-			oakAsm->LDRB(result, oak::util::X26, oakXRegister(address_temp));
-			break;
-
-		case IopConstantRamLoad::Signed16:
-			oakAsm->LDRSH(result, oak::util::X26, oakXRegister(address_temp));
-			break;
-
-		case IopConstantRamLoad::Unsigned16:
-			oakAsm->LDRH(result, oak::util::X26, oakXRegister(address_temp));
-			break;
-
-		case IopConstantRamLoad::Unsigned32:
-			oakAsm->LDR(result, oak::util::X26, oakXRegister(address_temp));
-			break;
+		case IopConstantRamLoad::Signed8:    oakAsm->LDRSB(result, oak::util::X26, OAK_XSCRATCH); break;
+		case IopConstantRamLoad::Unsigned8:  oakAsm->LDRB(result, oak::util::X26, OAK_XSCRATCH); break;
+		case IopConstantRamLoad::Signed16:   oakAsm->LDRSH(result, oak::util::X26, OAK_XSCRATCH); break;
+		case IopConstantRamLoad::Unsigned16: oakAsm->LDRH(result, oak::util::X26, OAK_XSCRATCH); break;
+		case IopConstantRamLoad::Unsigned32: oakAsm->LDR(result, oak::util::X26, OAK_XSCRATCH); break;
 	}
 
 	if (rt < 0)
 		oakStore32(result, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, psxRegs.GPR.r[_Rt_]))});
 	recEndOaknutEmit();
-
-	_freeX86reg(address_temp);
 	return true;
 }
 
-static void rpsxLB_emit_oaknut()
+static void rpsxEmitDynLoad_emit_oaknut(IopConstantRamLoad load, const void* slow_fn)
 {
-	if (rpsxTryEmitConstantRamLoad_emit_oaknut(IopConstantRamLoad::Signed8))
+	if (rpsxTryEmitConstantRamLoad_emit_oaknut(load))
 		return;
 
-	const int addr_temp = rpsxCaptureAddressOperand_emit_oaknut();
-	const int rt = rpsxPrepareLoadTarget_emit_oaknut();
+	const int rs = _checkX86reg(X86TYPE_PSX, _Rs_, MODE_READ);
+	recBeginOaknutEmit();
+	rpsxComputeAddressToScratch_emit_oaknut(rs);
+	recEndOaknutEmit();
+
+	int rt = -1;
+	if (_Rt_ != 0)
+	{
+		PSX_DEL_CONST(_Rt_);
+		_deletePSXtoX86reg(_Rt_, DELETE_REG_FREE_NO_WRITEBACK);
+		rt = rpsxAllocRegIfUsed(_Rt_, MODE_WRITE);
+	}
+	const u32 caller_mask = rpsxGetLiveCallerSavedMask(rt);
 
 	recBeginOaknutEmit();
-	oakAsm->MOV(OAK_WARG1, oakWRegister(addr_temp));
-
-	oak::Label is_ram_read;
+	oak::Label slow_read;
 	oak::Label done;
-	oakAsm->TBZ(OAK_WARG1, 28, is_ram_read);
-	oakEmitCall(reinterpret_cast<const void*>(iopMemRead8));
-	if (_Rt_ == 0)
+	oakAsm->TBNZ(OAK_WSCRATCH, 28, slow_read);
+	if (_Rt_ != 0)
 	{
-		oakAsm->l(is_ram_read);
-		recEndOaknutEmit();
-		_freeX86reg(addr_temp);
-		return;
+		oakAsm->AND(OAK_WSCRATCH, OAK_WSCRATCH, Ps2MemSize::ExposedIopRam - 1);
+		const oak::WReg result = (rt < 0) ? OAK_WSCRATCH2 : oakWRegister(rt);
+		switch (load)
+		{
+			case IopConstantRamLoad::Signed8:    oakAsm->LDRSB(result, oak::util::X26, OAK_XSCRATCH); break;
+			case IopConstantRamLoad::Unsigned8:  oakAsm->LDRB(result, oak::util::X26, OAK_XSCRATCH); break;
+			case IopConstantRamLoad::Signed16:   oakAsm->LDRSH(result, oak::util::X26, OAK_XSCRATCH); break;
+			case IopConstantRamLoad::Unsigned16: oakAsm->LDRH(result, oak::util::X26, OAK_XSCRATCH); break;
+			case IopConstantRamLoad::Unsigned32: oakAsm->LDR(result, oak::util::X26, OAK_XSCRATCH); break;
+		}
+		if (rt < 0)
+			oakStore32(result, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, psxRegs.GPR.r[_Rt_]))});
 	}
-	rpsxFinishLoad8Signed_emit_oaknut(rt);
 	oakAsm->B(done);
-	oakAsm->l(is_ram_read);
-	oakAsm->AND(OAK_WARG1, OAK_WARG1, Ps2MemSize::ExposedIopRam - 1);
-	const oak::WReg result = (rt < 0) ? OAK_WARG1 : oakWRegister(rt);
-	oakAsm->LDRSB(result, oak::util::X26, oak::util::X0);
-	if (rt < 0)
-		oakStore32(result, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, psxRegs.GPR.r[_Rt_]))});
+
+	oakAsm->l(slow_read);
+	rpsxEmitSaveCallerSaved(caller_mask);
+	oakAsm->MOV(OAK_WARG1, OAK_WSCRATCH);
+	oakEmitCall(slow_fn);
+	if (_Rt_ != 0)
+	{
+		switch (load)
+		{
+			case IopConstantRamLoad::Signed8:    rpsxFinishLoad8Signed_emit_oaknut(rt); break;
+			case IopConstantRamLoad::Unsigned8:  rpsxFinishLoad8Unsigned_emit_oaknut(rt); break;
+			case IopConstantRamLoad::Signed16:   rpsxFinishLoad16Signed_emit_oaknut(rt); break;
+			case IopConstantRamLoad::Unsigned16: rpsxFinishLoad16Unsigned_emit_oaknut(rt); break;
+			case IopConstantRamLoad::Unsigned32: rpsxFinishLoad32_emit_oaknut(rt); break;
+		}
+	}
+	rpsxEmitRestoreCallerSaved(caller_mask);
 	oakAsm->l(done);
 	recEndOaknutEmit();
-	_freeX86reg(addr_temp);
 }
 
-static void rpsxLBU_emit_oaknut()
-{
-	if (rpsxTryEmitConstantRamLoad_emit_oaknut(IopConstantRamLoad::Unsigned8))
-		return;
-
-	const int addr_temp = rpsxCaptureAddressOperand_emit_oaknut();
-	const int rt = rpsxPrepareLoadTarget_emit_oaknut();
-
-	recBeginOaknutEmit();
-	oakAsm->MOV(OAK_WARG1, oakWRegister(addr_temp));
-
-	oak::Label is_ram_read;
-	oak::Label done;
-	oakAsm->TBZ(OAK_WARG1, 28, is_ram_read);
-	oakEmitCall(reinterpret_cast<const void*>(iopMemRead8));
-	if (_Rt_ == 0)
-	{
-		oakAsm->l(is_ram_read);
-		recEndOaknutEmit();
-		_freeX86reg(addr_temp);
-		return;
-	}
-	rpsxFinishLoad8Unsigned_emit_oaknut(rt);
-	oakAsm->B(done);
-	oakAsm->l(is_ram_read);
-	oakAsm->AND(OAK_WARG1, OAK_WARG1, Ps2MemSize::ExposedIopRam - 1);
-	const oak::WReg result = (rt < 0) ? OAK_WARG1 : oakWRegister(rt);
-	oakAsm->LDRB(result, oak::util::X26, oak::util::X0);
-	if (rt < 0)
-		oakStore32(result, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, psxRegs.GPR.r[_Rt_]))});
-	oakAsm->l(done);
-	recEndOaknutEmit();
-	_freeX86reg(addr_temp);
-}
-
-static void rpsxLH_emit_oaknut()
-{
-	if (rpsxTryEmitConstantRamLoad_emit_oaknut(IopConstantRamLoad::Signed16))
-		return;
-
-	const int addr_temp = rpsxCaptureAddressOperand_emit_oaknut();
-	const int rt = rpsxPrepareLoadTarget_emit_oaknut();
-
-	recBeginOaknutEmit();
-	oakAsm->MOV(OAK_WARG1, oakWRegister(addr_temp));
-
-	oak::Label is_ram_read;
-	oak::Label done;
-	oakAsm->TBZ(OAK_WARG1, 28, is_ram_read);
-	oakEmitCall(reinterpret_cast<const void*>(iopMemRead16));
-	if (_Rt_ == 0)
-	{
-		oakAsm->l(is_ram_read);
-		recEndOaknutEmit();
-		_freeX86reg(addr_temp);
-		return;
-	}
-	rpsxFinishLoad16Signed_emit_oaknut(rt);
-	oakAsm->B(done);
-	oakAsm->l(is_ram_read);
-	oakAsm->AND(OAK_WARG1, OAK_WARG1, Ps2MemSize::ExposedIopRam - 1);
-	const oak::WReg result = (rt < 0) ? OAK_WARG1 : oakWRegister(rt);
-	oakAsm->LDRSH(result, oak::util::X26, oak::util::X0);
-	if (rt < 0)
-		oakStore32(result, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, psxRegs.GPR.r[_Rt_]))});
-	oakAsm->l(done);
-	recEndOaknutEmit();
-	_freeX86reg(addr_temp);
-}
-
-static void rpsxLHU_emit_oaknut()
-{
-	if (rpsxTryEmitConstantRamLoad_emit_oaknut(IopConstantRamLoad::Unsigned16))
-		return;
-
-	const int addr_temp = rpsxCaptureAddressOperand_emit_oaknut();
-	const int rt = rpsxPrepareLoadTarget_emit_oaknut();
-
-	recBeginOaknutEmit();
-	oakAsm->MOV(OAK_WARG1, oakWRegister(addr_temp));
-
-	oak::Label is_ram_read;
-	oak::Label done;
-	oakAsm->TBZ(OAK_WARG1, 28, is_ram_read);
-	oakEmitCall(reinterpret_cast<const void*>(iopMemRead16));
-	if (_Rt_ == 0)
-	{
-		oakAsm->l(is_ram_read);
-		recEndOaknutEmit();
-		_freeX86reg(addr_temp);
-		return;
-	}
-	rpsxFinishLoad16Unsigned_emit_oaknut(rt);
-	oakAsm->B(done);
-	oakAsm->l(is_ram_read);
-	oakAsm->AND(OAK_WARG1, OAK_WARG1, Ps2MemSize::ExposedIopRam - 1);
-	const oak::WReg result = (rt < 0) ? OAK_WARG1 : oakWRegister(rt);
-	oakAsm->LDRH(result, oak::util::X26, oak::util::X0);
-	if (rt < 0)
-		oakStore32(result, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, psxRegs.GPR.r[_Rt_]))});
-	oakAsm->l(done);
-	recEndOaknutEmit();
-	_freeX86reg(addr_temp);
-}
-
-static void rpsxLW_emit_oaknut()
-{
-	if (rpsxTryEmitConstantRamLoad_emit_oaknut(IopConstantRamLoad::Unsigned32))
-		return;
-
-	const int addr_temp = rpsxCaptureAddressOperand_emit_oaknut();
-	const int rt = rpsxPrepareLoadTarget_emit_oaknut();
-
-	recBeginOaknutEmit();
-	oakAsm->MOV(OAK_WARG1, oakWRegister(addr_temp));
-
-	oak::Label is_ram_read;
-	oak::Label done;
-	oakAsm->TBZ(OAK_WARG1, 28, is_ram_read);
-	oakEmitCall(reinterpret_cast<const void*>(iopMemRead32));
-	if (_Rt_ == 0)
-	{
-		oakAsm->l(is_ram_read);
-		recEndOaknutEmit();
-		_freeX86reg(addr_temp);
-		return;
-	}
-	rpsxFinishLoad32_emit_oaknut(rt);
-	oakAsm->B(done);
-	oakAsm->l(is_ram_read);
-	oakAsm->AND(OAK_WARG1, OAK_WARG1, Ps2MemSize::ExposedIopRam - 1);
-	const oak::WReg result = (rt < 0) ? OAK_WARG1 : oakWRegister(rt);
-	oakAsm->LDR(result, oak::util::X26, oak::util::X0);
-	if (rt < 0)
-		oakStore32(result, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, psxRegs.GPR.r[_Rt_]))});
-	oakAsm->l(done);
-
-	recEndOaknutEmit();
-	_freeX86reg(addr_temp);
-}
-
-static void rpsxPrepareStoreCall_emit_oaknut(int& addr_temp, int& value_temp)
-{
-	addr_temp = rpsxCaptureAddressOperand_emit_oaknut();
-	value_temp = rpsxCaptureStoreOperand_emit_oaknut();
-	_psxFlushCall(FLUSH_FULLVTLB);
-}
+static void rpsxLB_emit_oaknut()  { rpsxEmitDynLoad_emit_oaknut(IopConstantRamLoad::Signed8,    reinterpret_cast<const void*>(iopMemRead8)); }
+static void rpsxLBU_emit_oaknut() { rpsxEmitDynLoad_emit_oaknut(IopConstantRamLoad::Unsigned8,  reinterpret_cast<const void*>(iopMemRead8)); }
+static void rpsxLH_emit_oaknut()  { rpsxEmitDynLoad_emit_oaknut(IopConstantRamLoad::Signed16,   reinterpret_cast<const void*>(iopMemRead16)); }
+static void rpsxLHU_emit_oaknut() { rpsxEmitDynLoad_emit_oaknut(IopConstantRamLoad::Unsigned16, reinterpret_cast<const void*>(iopMemRead16)); }
+static void rpsxLW_emit_oaknut()  { rpsxEmitDynLoad_emit_oaknut(IopConstantRamLoad::Unsigned32, reinterpret_cast<const void*>(iopMemRead32)); }
 
 static void rpsxEmitStore_emit_oaknut(u32 bits, const void* slow_fn)
 {
-	int addr_temp;
-	int value_temp;
-	rpsxPrepareStoreCall_emit_oaknut(addr_temp, value_temp);
+	const int rs = PSX_IS_CONST1(_Rs_) ? -1 : _checkX86reg(X86TYPE_PSX, _Rs_, MODE_READ);
+	const u32 mask = (bits == 8) ? 0xffu : ((bits == 16) ? 0xffffu : 0xffffffffu);
+	const bool is_const_rt = PSX_IS_CONST1(_Rt_);
+	const u32 const_rt = is_const_rt ? g_psxConstRegs[_Rt_] : 0u;
+	const bool is_zero = (_Rt_ == 0) || (is_const_rt && ((const_rt & mask) == 0));
+	const int rt_host = (!is_zero && !is_const_rt) ? _checkX86reg(X86TYPE_PSX, _Rt_, MODE_READ) : -1;
+	const u32 caller_mask = rpsxGetLiveCallerSavedMask(-1);
 
 	recBeginOaknutEmit();
-	oakAsm->MOV(OAK_WARG1, oakWRegister(addr_temp));
-	oakAsm->MOV(OAK_WARG2, oakWRegister(value_temp));
+	rpsxComputeAddressToScratch_emit_oaknut(rs);
 
 	oak::Label slow_write;
 	oak::Label done;
 	// Direct IOP RAM covers pages < 0x0080 (mirrors 0x0000/0x8000/0xA000; 2 MiB on PS2 or 8 MiB on Arcade).
-	oakAsm->TST(OAK_WARG1, 0x1F800000u);
+	oakAsm->TST(OAK_WSCRATCH, 0x1F800000u);
 	oakAsm->B(oak::Cond::NE, slow_write);
-	oakLoad32(OAK_WSCRATCH, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, psxRegs.CP0.n.Status))});
-	oakAsm->TBNZ(OAK_WSCRATCH, 16, slow_write);
+	oakLoad32(OAK_WSCRATCH2, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, psxRegs.CP0.n.Status))});
+	oakAsm->TBNZ(OAK_WSCRATCH2, 16, slow_write);
 
-	oakAsm->AND(OAK_WSCRATCH, OAK_WARG1, Ps2MemSize::ExposedIopRam - 1);
+	oakAsm->AND(OAK_WSCRATCH, OAK_WSCRATCH, Ps2MemSize::ExposedIopRam - 1);
+	oak::WReg val_w = oak::util::WZR;
+	if (!is_zero)
+	{
+		if (is_const_rt)
+		{
+			oakAsm->MOV(OAK_WSCRATCH2, const_rt);
+			val_w = OAK_WSCRATCH2;
+		}
+		else if (rt_host >= 0)
+		{
+			val_w = oakWRegister(rt_host);
+		}
+		else
+		{
+			oakLoad32(OAK_WSCRATCH2, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, psxRegs.GPR.r[_Rt_]))});
+			val_w = OAK_WSCRATCH2;
+		}
+	}
+
 	if (bits == 8)
-		oakAsm->STRB(OAK_WARG2, oak::util::X26, OAK_XSCRATCH);
+		oakAsm->STRB(val_w, oak::util::X26, OAK_XSCRATCH);
 	else if (bits == 16)
-		oakAsm->STRH(OAK_WARG2, oak::util::X26, OAK_XSCRATCH);
+		oakAsm->STRH(val_w, oak::util::X26, OAK_XSCRATCH);
 	else
-		oakAsm->STR(OAK_WARG2, oak::util::X26, OAK_XSCRATCH);
+		oakAsm->STR(val_w, oak::util::X26, OAK_XSCRATCH);
 
-	// Fast inline SMC check: recRAM[offset >> 2].m_pFnptr == iopJITCompile means no compiled block at this word.
-	oakAsm->LSR(OAK_WARG3, OAK_WSCRATCH, 2);
-	oakMoveAddressToReg(OAK_XSCRATCH2, iopGetRecRam());
-	oakAsm->LDR(OAK_XSCRATCH2, OAK_XSCRATCH2, OAK_XARG3, oak::IndexExt::LSL, 3);
-	oakMoveAddressToReg(OAK_XSCRATCH, iopGetJitCompileFn());
-	oakAsm->CMP(OAK_XSCRATCH2, OAK_XSCRATCH);
+	// Fast inline SMC check using pinned X24 (recRAM) and X25 (iopJITCompile).
+	oakAsm->LSR(OAK_WSCRATCH, OAK_WSCRATCH, 2);
+	oakAsm->LDR(OAK_XSCRATCH2, oak::util::X24, OAK_XSCRATCH, oak::IndexExt::LSL, 3);
+	oakAsm->CMP(OAK_XSCRATCH2, oak::util::X25);
 	oakAsm->B(oak::Cond::EQ, done);
 
-	oakAsm->LSL(OAK_WARG1, OAK_WARG3, 2);
+	rpsxEmitSaveCallerSaved(caller_mask);
+	oakAsm->LSL(OAK_WARG1, OAK_WSCRATCH, 2);
 	oakEmitCall(reinterpret_cast<const void*>(iopRecClearSingleWord));
+	rpsxEmitRestoreCallerSaved(caller_mask);
 	oakAsm->B(done);
 
 	oakAsm->l(slow_write);
+	rpsxEmitSaveCallerSaved(caller_mask);
+	if (is_zero)
+		oakAsm->MOV(OAK_WARG2, oak::util::WZR);
+	else if (is_const_rt)
+		oakAsm->MOV(OAK_WARG2, const_rt);
+	else if (rt_host >= 0)
+		oakAsm->MOV(OAK_WARG2, oakWRegister(rt_host));
+	else
+		oakLoad32(OAK_WARG2, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, psxRegs.GPR.r[_Rt_]))});
+	oakAsm->MOV(OAK_WARG1, OAK_WSCRATCH);
 	oakEmitCall(slow_fn);
+	rpsxEmitRestoreCallerSaved(caller_mask);
 	oakAsm->l(done);
 	recEndOaknutEmit();
-
-	_freeX86reg(value_temp);
-	_freeX86reg(addr_temp);
 }
 
 static void rpsxSB_emit_oaknut()
@@ -1714,43 +1665,70 @@ static void rpsxWriteUnalignedLoadResult_emit_oaknut(int rt, oak::WReg result)
 		oakStore32(result, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, psxRegs.GPR.r[_Rt_]))});
 }
 
-static void rpsxLWL_emit_oaknut()
+static void rpsxEmitUnalignedLoad_emit_oaknut(bool is_left)
 {
 	const int addr_temp = _allocX86reg(X86TYPE_TEMP, 0, MODE_CALLEESAVED);
 	const int shift_temp = _allocX86reg(X86TYPE_TEMP, 0, MODE_CALLEESAVED);
 	const int oldrt_temp = _allocX86reg(X86TYPE_TEMP, 0, MODE_CALLEESAVED);
-	const int rs = rpsxPrepareAddressOperand_emit_oaknut();
+	const int rs = PSX_IS_CONST1(_Rs_) ? -1 : _checkX86reg(X86TYPE_PSX, _Rs_, MODE_READ);
 	const int rt_src = rpsxPrepareUnalignedLoadSource_emit_oaknut();
 
 	recBeginOaknutEmit();
 	const oak::WReg addr = oakWRegister(addr_temp);
 	const oak::WReg shift = oakWRegister(shift_temp);
 	const oak::WReg oldrt = oakWRegister(oldrt_temp);
-	rpsxCalcAddressOperand_emit_oaknut(rs);
-	oakAsm->MOV(shift, OAK_WARG1);
-	oakAsm->AND(shift, shift, oak::BitImm32(3));
-	oakAsm->LSL(shift, shift, 3);
+	rpsxComputeAddressToScratch_emit_oaknut(rs);
+	oakAsm->UBFIZ(shift, OAK_WSCRATCH, 3, 2);
 	rpsxMoveOldRtToTemp_emit_oaknut(oldrt, rt_src);
-	oakAsm->AND(addr, OAK_WARG1, oak::BitImm32(~3u));
+	oakAsm->AND(addr, OAK_WSCRATCH, oak::BitImm32(~3u));
 	recEndOaknutEmit();
 
-	_psxFlushCall(FLUSH_FULLVTLB);
 	const int rt = rpsxPrepareUnalignedLoadTarget_emit_oaknut();
+	const u32 caller_mask = rpsxGetLiveCallerSavedMask(rt);
 
 	recBeginOaknutEmit();
-	oakAsm->MOV(OAK_WARG1, addr);
-	oakEmitCall(reinterpret_cast<const void*>(iopMemRead32));
-
+	oak::Label slow_read;
+	oak::Label got_word;
+	oakAsm->TBNZ(addr, 28, slow_read);
 	if (_Rt_)
 	{
-		oakAsm->MOV(OAK_WSCRATCH, 0x00ffffffu);
-		oakAsm->LSR(OAK_WSCRATCH, OAK_WSCRATCH, shift);
-		oakAsm->AND(OAK_WSCRATCH, OAK_WSCRATCH, oldrt);
-		oakAsm->MOV(OAK_WSCRATCH2, 24);
-		oakAsm->SUB(OAK_WSCRATCH2, OAK_WSCRATCH2, shift);
-		oakAsm->LSL(OAK_WARG1, OAK_WARG1, OAK_WSCRATCH2);
-		oakAsm->ORR(OAK_WARG1, OAK_WARG1, OAK_WSCRATCH);
-		rpsxWriteUnalignedLoadResult_emit_oaknut(rt, OAK_WARG1);
+		oakAsm->AND(OAK_WSCRATCH, addr, Ps2MemSize::ExposedIopRam - 1);
+		oakAsm->LDR(addr, oak::util::X26, OAK_XSCRATCH);
+	}
+	oakAsm->B(got_word);
+
+	oakAsm->l(slow_read);
+	rpsxEmitSaveCallerSaved(caller_mask);
+	oakAsm->MOV(OAK_WARG1, addr);
+	oakEmitCall(reinterpret_cast<const void*>(iopMemRead32));
+	if (_Rt_)
+		oakAsm->MOV(addr, OAK_WARG1);
+	rpsxEmitRestoreCallerSaved(caller_mask);
+
+	oakAsm->l(got_word);
+	if (_Rt_)
+	{
+		if (is_left)
+		{
+			oakAsm->MOV(OAK_WSCRATCH, 0x00ffffffu);
+			oakAsm->LSR(OAK_WSCRATCH, OAK_WSCRATCH, shift);
+			oakAsm->AND(oldrt, oldrt, OAK_WSCRATCH);
+			oakAsm->MOV(OAK_WSCRATCH2, 24);
+			oakAsm->SUB(OAK_WSCRATCH2, OAK_WSCRATCH2, shift);
+			oakAsm->LSL(addr, addr, OAK_WSCRATCH2);
+			oakAsm->ORR(addr, addr, oldrt);
+		}
+		else
+		{
+			oakAsm->MOV(OAK_WSCRATCH2, 24);
+			oakAsm->SUB(OAK_WSCRATCH2, OAK_WSCRATCH2, shift);
+			oakAsm->MOV(OAK_WSCRATCH, 0xffffff00u);
+			oakAsm->LSL(OAK_WSCRATCH, OAK_WSCRATCH, OAK_WSCRATCH2);
+			oakAsm->AND(oldrt, oldrt, OAK_WSCRATCH);
+			oakAsm->LSR(addr, addr, shift);
+			oakAsm->ORR(addr, addr, oldrt);
+		}
+		rpsxWriteUnalignedLoadResult_emit_oaknut(rt, addr);
 	}
 
 	recEndOaknutEmit();
@@ -1759,135 +1737,106 @@ static void rpsxLWL_emit_oaknut()
 	_freeX86reg(addr_temp);
 }
 
-static void rpsxLWR_emit_oaknut()
+static void rpsxLWL_emit_oaknut() { rpsxEmitUnalignedLoad_emit_oaknut(true); }
+static void rpsxLWR_emit_oaknut() { rpsxEmitUnalignedLoad_emit_oaknut(false); }
+
+static void rpsxEmitUnalignedStore_emit_oaknut(bool is_left)
 {
-	const int addr_temp = _allocX86reg(X86TYPE_TEMP, 0, MODE_CALLEESAVED);
 	const int shift_temp = _allocX86reg(X86TYPE_TEMP, 0, MODE_CALLEESAVED);
+	const int addr_temp = _allocX86reg(X86TYPE_TEMP, 0, MODE_CALLEESAVED);
 	const int oldrt_temp = _allocX86reg(X86TYPE_TEMP, 0, MODE_CALLEESAVED);
-	const int rs = rpsxPrepareAddressOperand_emit_oaknut();
-	const int rt_src = rpsxPrepareUnalignedLoadSource_emit_oaknut();
+	const int rs = PSX_IS_CONST1(_Rs_) ? -1 : _checkX86reg(X86TYPE_PSX, _Rs_, MODE_READ);
+	const int rt_src = PSX_IS_CONST1(_Rt_) ? -1 : _checkX86reg(X86TYPE_PSX, _Rt_, MODE_READ);
 
 	recBeginOaknutEmit();
-	const oak::WReg addr = oakWRegister(addr_temp);
 	const oak::WReg shift = oakWRegister(shift_temp);
+	const oak::WReg addr = oakWRegister(addr_temp);
 	const oak::WReg oldrt = oakWRegister(oldrt_temp);
-	rpsxCalcAddressOperand_emit_oaknut(rs);
-	oakAsm->MOV(shift, OAK_WARG1);
-	oakAsm->AND(shift, shift, oak::BitImm32(3));
-	oakAsm->LSL(shift, shift, 3);
-	rpsxMoveOldRtToTemp_emit_oaknut(oldrt, rt_src);
-	oakAsm->AND(addr, OAK_WARG1, oak::BitImm32(~3u));
+	rpsxComputeAddressToScratch_emit_oaknut(rs);
+	oakAsm->UBFIZ(shift, OAK_WSCRATCH, 3, 2);
+	oakAsm->AND(addr, OAK_WSCRATCH, oak::BitImm32(~3u));
+	rpsxMoveGuestToOakW_emit_oaknut(oldrt, _Rt_, rt_src);
 	recEndOaknutEmit();
 
-	_psxFlushCall(FLUSH_FULLVTLB);
-	const int rt = rpsxPrepareUnalignedLoadTarget_emit_oaknut();
-
+	const u32 caller_mask = rpsxGetLiveCallerSavedMask(-1);
 	recBeginOaknutEmit();
-	oakAsm->MOV(OAK_WARG1, addr);
-	oakEmitCall(reinterpret_cast<const void*>(iopMemRead32));
+	oak::Label slow_rw;
+	oak::Label done;
+	oakAsm->TST(addr, 0x1F800000u);
+	oakAsm->B(oak::Cond::NE, slow_rw);
+	oakLoad32(OAK_WSCRATCH2, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, psxRegs.CP0.n.Status))});
+	oakAsm->TBNZ(OAK_WSCRATCH2, 16, slow_rw);
 
-	if (_Rt_)
+	// Hot RAM path: keep ram_off in OAK_WSCRATCH across read-modify-write and SMC check.
+	oakAsm->AND(OAK_WSCRATCH, addr, Ps2MemSize::ExposedIopRam - 1);
+	oakAsm->LDR(addr, oak::util::X26, OAK_XSCRATCH);
+	if (is_left)
 	{
+		oakAsm->MOV(OAK_WSCRATCH2, 0xffffff00u);
+		oakAsm->LSL(OAK_WSCRATCH2, OAK_WSCRATCH2, shift);
+		oakAsm->AND(addr, addr, OAK_WSCRATCH2);
 		oakAsm->MOV(OAK_WSCRATCH2, 24);
 		oakAsm->SUB(OAK_WSCRATCH2, OAK_WSCRATCH2, shift);
+		oakAsm->LSR(oldrt, oldrt, OAK_WSCRATCH2);
+		oakAsm->ORR(oldrt, oldrt, addr);
+	}
+	else
+	{
+		oakAsm->LSL(oldrt, oldrt, shift);
+		oakAsm->MOV(OAK_WSCRATCH2, 0xffffffffu);
+		oakAsm->LSL(OAK_WSCRATCH2, OAK_WSCRATCH2, shift);
+		oakAsm->BIC(addr, addr, OAK_WSCRATCH2);
+		oakAsm->ORR(oldrt, oldrt, addr);
+	}
+	oakAsm->STR(oldrt, oak::util::X26, OAK_XSCRATCH);
+
+	oakAsm->LSR(OAK_WSCRATCH, OAK_WSCRATCH, 2);
+	oakAsm->LDR(OAK_XSCRATCH2, oak::util::X24, OAK_XSCRATCH, oak::IndexExt::LSL, 3);
+	oakAsm->CMP(OAK_XSCRATCH2, oak::util::X25);
+	oakAsm->B(oak::Cond::EQ, done);
+	rpsxEmitSaveCallerSaved(caller_mask);
+	oakAsm->LSL(OAK_WARG1, OAK_WSCRATCH, 2);
+	oakEmitCall(reinterpret_cast<const void*>(iopRecClearSingleWord));
+	rpsxEmitRestoreCallerSaved(caller_mask);
+	oakAsm->B(done);
+
+	oakAsm->l(slow_rw);
+	rpsxEmitSaveCallerSaved(caller_mask);
+	oakAsm->MOV(OAK_WARG1, addr);
+	oakEmitCall(reinterpret_cast<const void*>(iopMemRead32));
+	if (is_left)
+	{
 		oakAsm->MOV(OAK_WSCRATCH, 0xffffff00u);
-		oakAsm->LSL(OAK_WSCRATCH, OAK_WSCRATCH, OAK_WSCRATCH2);
-		oakAsm->AND(OAK_WSCRATCH, OAK_WSCRATCH, oldrt);
-		oakAsm->LSR(OAK_WARG1, OAK_WARG1, shift);
-		oakAsm->ORR(OAK_WARG1, OAK_WARG1, OAK_WSCRATCH);
-		rpsxWriteUnalignedLoadResult_emit_oaknut(rt, OAK_WARG1);
+		oakAsm->LSL(OAK_WSCRATCH, OAK_WSCRATCH, shift);
+		oakAsm->AND(OAK_WSCRATCH, OAK_WSCRATCH, OAK_WARG1);
+		oakAsm->MOV(OAK_WSCRATCH2, 24);
+		oakAsm->SUB(OAK_WSCRATCH2, OAK_WSCRATCH2, shift);
+		oakAsm->LSR(OAK_WARG2, oldrt, OAK_WSCRATCH2);
+		oakAsm->ORR(OAK_WARG2, OAK_WARG2, OAK_WSCRATCH);
 	}
-
-	recEndOaknutEmit();
-	_freeX86reg(oldrt_temp);
-	_freeX86reg(shift_temp);
-	_freeX86reg(addr_temp);
-}
-
-static void rpsxPrepareUnalignedStoreOperands_emit_oaknut(int& shift_temp, int& addr_temp, int& oldrt_temp)
-{
-	shift_temp = _allocX86reg(X86TYPE_TEMP, 0, MODE_CALLEESAVED);
-	addr_temp = _allocX86reg(X86TYPE_TEMP, 0, MODE_CALLEESAVED);
-	oldrt_temp = _allocX86reg(X86TYPE_TEMP, 0, MODE_CALLEESAVED);
-
-	const int rs = rpsxPrepareAddressOperand_emit_oaknut();
-	const int rt_src = rpsxPrepareStoreOperand_emit_oaknut();
-
-	recBeginOaknutEmit();
-	const oak::WReg shift = oakWRegister(shift_temp);
-	const oak::WReg addr = oakWRegister(addr_temp);
-	const oak::WReg oldrt = oakWRegister(oldrt_temp);
-	rpsxCalcAddressOperand_emit_oaknut(rs);
-	oakAsm->MOV(shift, OAK_WARG1);
-	oakAsm->AND(shift, shift, oak::BitImm32(3));
-	oakAsm->LSL(shift, shift, 3);
-	rpsxCalcStoreOperand_emit_oaknut(rt_src);
-	oakAsm->MOV(oldrt, OAK_WARG2);
-	oakAsm->AND(addr, OAK_WARG1, oak::BitImm32(~3u));
-	recEndOaknutEmit();
-}
-
-static void rpsxSWL_emit_oaknut()
-{
-	int shift_temp;
-	int addr_temp;
-	int oldrt_temp;
-	rpsxPrepareUnalignedStoreOperands_emit_oaknut(shift_temp, addr_temp, oldrt_temp);
-	_psxFlushCall(FLUSH_FULLVTLB);
-
-	recBeginOaknutEmit();
-	const oak::WReg shift = oakWRegister(shift_temp);
-	const oak::WReg addr = oakWRegister(addr_temp);
-	const oak::WReg oldrt = oakWRegister(oldrt_temp);
+	else
+	{
+		oakAsm->MOV(OAK_WSCRATCH2, 24);
+		oakAsm->SUB(OAK_WSCRATCH2, OAK_WSCRATCH2, shift);
+		oakAsm->MOV(OAK_WSCRATCH, 0x00ffffffu);
+		oakAsm->LSR(OAK_WSCRATCH, OAK_WSCRATCH, OAK_WSCRATCH2);
+		oakAsm->AND(OAK_WSCRATCH, OAK_WSCRATCH, OAK_WARG1);
+		oakAsm->LSL(OAK_WARG2, oldrt, shift);
+		oakAsm->ORR(OAK_WARG2, OAK_WARG2, OAK_WSCRATCH);
+	}
 	oakAsm->MOV(OAK_WARG1, addr);
-	oakEmitCall(reinterpret_cast<const void*>(iopMemRead32));
+	oakEmitCall(reinterpret_cast<const void*>(iopMemWrite32));
+	rpsxEmitRestoreCallerSaved(caller_mask);
 
-	oakAsm->MOV(OAK_WSCRATCH, 0xffffff00u);
-	oakAsm->LSL(OAK_WSCRATCH, OAK_WSCRATCH, shift);
-	oakAsm->AND(OAK_WSCRATCH, OAK_WSCRATCH, OAK_WARG1);
-	oakAsm->MOV(OAK_WSCRATCH2, 24);
-	oakAsm->SUB(OAK_WSCRATCH2, OAK_WSCRATCH2, shift);
-	oakAsm->LSR(OAK_WARG2, oldrt, OAK_WSCRATCH2);
-	oakAsm->ORR(OAK_WARG2, OAK_WARG2, OAK_WSCRATCH);
-	oakAsm->MOV(OAK_WARG1, addr);
-	oakEmitCall(reinterpret_cast<void*>(iopMemWrite32));
-
+	oakAsm->l(done);
 	recEndOaknutEmit();
 	_freeX86reg(oldrt_temp);
 	_freeX86reg(addr_temp);
 	_freeX86reg(shift_temp);
 }
 
-static void rpsxSWR_emit_oaknut()
-{
-	int shift_temp;
-	int addr_temp;
-	int oldrt_temp;
-	rpsxPrepareUnalignedStoreOperands_emit_oaknut(shift_temp, addr_temp, oldrt_temp);
-	_psxFlushCall(FLUSH_FULLVTLB);
-
-	recBeginOaknutEmit();
-	const oak::WReg shift = oakWRegister(shift_temp);
-	const oak::WReg addr = oakWRegister(addr_temp);
-	const oak::WReg oldrt = oakWRegister(oldrt_temp);
-	oakAsm->MOV(OAK_WARG1, addr);
-	oakEmitCall(reinterpret_cast<const void*>(iopMemRead32));
-
-	oakAsm->MOV(OAK_WSCRATCH2, 24);
-	oakAsm->SUB(OAK_WSCRATCH2, OAK_WSCRATCH2, shift);
-	oakAsm->MOV(OAK_WSCRATCH, 0x00ffffffu);
-	oakAsm->LSR(OAK_WSCRATCH, OAK_WSCRATCH, OAK_WSCRATCH2);
-	oakAsm->AND(OAK_WSCRATCH, OAK_WSCRATCH, OAK_WARG1);
-	oakAsm->LSL(OAK_WARG2, oldrt, shift);
-	oakAsm->ORR(OAK_WARG2, OAK_WARG2, OAK_WSCRATCH);
-	oakAsm->MOV(OAK_WARG1, addr);
-	oakEmitCall(reinterpret_cast<void*>(iopMemWrite32));
-
-	recEndOaknutEmit();
-	_freeX86reg(oldrt_temp);
-	_freeX86reg(addr_temp);
-	_freeX86reg(shift_temp);
-}
+static void rpsxSWL_emit_oaknut() { rpsxEmitUnalignedStore_emit_oaknut(true); }
+static void rpsxSWR_emit_oaknut() { rpsxEmitUnalignedStore_emit_oaknut(false); }
 
 static void rpsxLWL()
 {
@@ -1958,9 +1907,17 @@ static void rpsxSLL_const()
 static void rpsxSLLs_(int info, int sa)
 {
 	recBeginOaknutEmit();
-	rpsxMoveTtoD_emit_oaknut(info);
+	const oak::WReg dreg = oakWRegister(EEREC_D);
+	oak::WReg src = dreg;
+	if (info & PROCESS_EE_T)
+		src = oakWRegister(EEREC_T);
+	else
+		oakLoad32(dreg, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, psxRegs.GPR.r[_Rt_]))});
+
 	if (sa != 0)
-		oakAsm->LSL(oakWRegister(EEREC_D), oakWRegister(EEREC_D), sa);
+		oakAsm->LSL(dreg, src, sa);
+	else if ((info & PROCESS_EE_T) && EEREC_D != EEREC_T)
+		oakAsm->MOV(dreg, src);
 	recEndOaknutEmit();
 }
 
@@ -1985,9 +1942,17 @@ static void rpsxSRL_const()
 static void rpsxSRLs_(int info, int sa)
 {
 	recBeginOaknutEmit();
-	rpsxMoveTtoD_emit_oaknut(info);
+	const oak::WReg dreg = oakWRegister(EEREC_D);
+	oak::WReg src = dreg;
+	if (info & PROCESS_EE_T)
+		src = oakWRegister(EEREC_T);
+	else
+		oakLoad32(dreg, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, psxRegs.GPR.r[_Rt_]))});
+
 	if (sa != 0)
-		oakAsm->LSR(oakWRegister(EEREC_D), oakWRegister(EEREC_D), sa);
+		oakAsm->LSR(dreg, src, sa);
+	else if ((info & PROCESS_EE_T) && EEREC_D != EEREC_T)
+		oakAsm->MOV(dreg, src);
 	recEndOaknutEmit();
 }
 
@@ -2012,9 +1977,17 @@ static void rpsxSRA_const()
 static void rpsxSRAs_(int info, int sa)
 {
 	recBeginOaknutEmit();
-	rpsxMoveTtoD_emit_oaknut(info);
+	const oak::WReg dreg = oakWRegister(EEREC_D);
+	oak::WReg src = dreg;
+	if (info & PROCESS_EE_T)
+		src = oakWRegister(EEREC_T);
+	else
+		oakLoad32(dreg, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, psxRegs.GPR.r[_Rt_]))});
+
 	if (sa != 0)
-		oakAsm->ASR(oakWRegister(EEREC_D), oakWRegister(EEREC_D), sa);
+		oakAsm->ASR(dreg, src, sa);
+	else if ((info & PROCESS_EE_T) && EEREC_D != EEREC_T)
+		oakAsm->MOV(dreg, src);
 	recEndOaknutEmit();
 }
 
@@ -2055,9 +2028,16 @@ static void rpsxSLLV_emit_direct(int info)
 {
 	pxAssert(_Rs_ != 0);
 	recBeginOaknutEmit();
-	rpsxMoveGuestToOakW_emit_oaknut(OAK_WSCRATCH, _Rs_, (info & PROCESS_EE_S) ? EEREC_S : -1);
-	rpsxMoveTtoD_emit_oaknut(info);
-	oakAsm->LSL(oakWRegister(EEREC_D), oakWRegister(EEREC_D), OAK_WSCRATCH);
+	const oak::WReg dreg = oakWRegister(EEREC_D);
+	const oak::WReg amt = (info & PROCESS_EE_S) ? oakWRegister(EEREC_S) : OAK_WSCRATCH;
+	if (!(info & PROCESS_EE_S))
+		oakLoad32(amt, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, psxRegs.GPR.r[_Rs_]))});
+	oak::WReg src = OAK_WSCRATCH2;
+	if (info & PROCESS_EE_T)
+		src = oakWRegister(EEREC_T);
+	else
+		oakLoad32(src, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, psxRegs.GPR.r[_Rt_]))});
+	oakAsm->LSL(dreg, src, amt);
 	recEndOaknutEmit();
 }
 
@@ -2093,9 +2073,16 @@ static void rpsxSRLV_emit_direct(int info)
 {
 	pxAssert(_Rs_ != 0);
 	recBeginOaknutEmit();
-	rpsxMoveGuestToOakW_emit_oaknut(OAK_WSCRATCH, _Rs_, (info & PROCESS_EE_S) ? EEREC_S : -1);
-	rpsxMoveTtoD_emit_oaknut(info);
-	oakAsm->LSR(oakWRegister(EEREC_D), oakWRegister(EEREC_D), OAK_WSCRATCH);
+	const oak::WReg dreg = oakWRegister(EEREC_D);
+	const oak::WReg amt = (info & PROCESS_EE_S) ? oakWRegister(EEREC_S) : OAK_WSCRATCH;
+	if (!(info & PROCESS_EE_S))
+		oakLoad32(amt, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, psxRegs.GPR.r[_Rs_]))});
+	oak::WReg src = OAK_WSCRATCH2;
+	if (info & PROCESS_EE_T)
+		src = oakWRegister(EEREC_T);
+	else
+		oakLoad32(src, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, psxRegs.GPR.r[_Rt_]))});
+	oakAsm->LSR(dreg, src, amt);
 	recEndOaknutEmit();
 }
 
@@ -2131,9 +2118,16 @@ static void rpsxSRAV_emit_direct(int info)
 {
 	pxAssert(_Rs_ != 0);
 	recBeginOaknutEmit();
-	rpsxMoveGuestToOakW_emit_oaknut(OAK_WSCRATCH, _Rs_, (info & PROCESS_EE_S) ? EEREC_S : -1);
-	rpsxMoveTtoD_emit_oaknut(info);
-	oakAsm->ASR(oakWRegister(EEREC_D), oakWRegister(EEREC_D), OAK_WSCRATCH);
+	const oak::WReg dreg = oakWRegister(EEREC_D);
+	const oak::WReg amt = (info & PROCESS_EE_S) ? oakWRegister(EEREC_S) : OAK_WSCRATCH;
+	if (!(info & PROCESS_EE_S))
+		oakLoad32(amt, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, psxRegs.GPR.r[_Rs_]))});
+	oak::WReg src = OAK_WSCRATCH2;
+	if (info & PROCESS_EE_T)
+		src = oakWRegister(EEREC_T);
+	else
+		oakLoad32(src, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, psxRegs.GPR.r[_Rt_]))});
+	oakAsm->ASR(dreg, src, amt);
 	recEndOaknutEmit();
 }
 
@@ -2267,8 +2261,48 @@ static void rpsxJALR()
 	psxSetBranchReg(0xffffffff);
 }
 
+struct RpsxBranchPatchpoint
+{
+	u8* branch;
+	int reg = -1;
+};
+
+static void rpsxPatchEqBranch(const RpsxBranchPatchpoint& patch, const void* target, oak::Cond cond)
+{
+	if (patch.reg < 0)
+	{
+		oakPatchCondBranch(patch.branch, target, cond, false);
+		return;
+	}
+
+	pxAssert(cond == oak::Cond::EQ || cond == oak::Cond::NE);
+	pxAssert(patch.reg < 32);
+	const s64 displacement = static_cast<s64>(reinterpret_cast<intptr_t>(target) - reinterpret_cast<intptr_t>(patch.branch));
+	pxAssert((displacement & 3) == 0);
+	pxAssert(displacement >= -(1ll << 20) && displacement < (1ll << 20));
+	const u32 imm19 = static_cast<u32>((displacement >> 2) & 0x7ffff);
+	// 32-bit CBZ (0x34000000) / CBNZ (0x35000000).
+	const u32 base = (cond == oak::Cond::NE) ? 0x35000000u : 0x34000000u;
+	const u32 encoded = base | (imm19 << 5) | static_cast<u32>(patch.reg);
+	std::memcpy(patch.branch, &encoded, sizeof(encoded));
+}
+
+static void rpsxPatchSignBranch(const RpsxBranchPatchpoint& patch, const void* target, oak::Cond cond)
+{
+	pxAssert(cond == oak::Cond::GE || cond == oak::Cond::LT);
+	pxAssert(patch.reg >= 0 && patch.reg < 32);
+	const s64 displacement = static_cast<s64>(reinterpret_cast<intptr_t>(target) - reinterpret_cast<intptr_t>(patch.branch));
+	pxAssert((displacement & 3) == 0);
+	pxAssert(displacement >= -(1ll << 15) && displacement < (1ll << 15));
+	const u32 imm14 = static_cast<u32>((displacement >> 2) & 0x3fff);
+	// 32-bit TBZ bit 31 (0x36f80000) for >= 0 (Cond::GE); TBNZ bit 31 (0x37f80000) for < 0 (Cond::LT).
+	const u32 base = (cond == oak::Cond::LT) ? 0x37f80000u : 0x36f80000u;
+	const u32 encoded = base | (imm14 << 5) | static_cast<u32>(patch.reg);
+	std::memcpy(patch.branch, &encoded, sizeof(encoded));
+}
+
 //// BEQ
-static u8* rpsxSetBranchEQ_emit_oaknut(int process)
+static RpsxBranchPatchpoint rpsxSetBranchEQ_emit_oaknut(int process)
 {
 	int regs = -1;
 	int regt = -1;
@@ -2283,27 +2317,29 @@ static u8* rpsxSetBranchEQ_emit_oaknut(int process)
 		regt = _checkX86reg(X86TYPE_PSX, _Rt_, MODE_READ);
 	}
 
+	int zero_reg = -1;
 	recBeginOaknutEmit();
+	auto emit_const_cmp = [&](u32 var_gpr, int var_host, u32 cval) {
+		oak::WReg src = OAK_WSCRATCH;
+		if (var_host >= 0)
+			src = oakWRegister(var_host);
+		else
+			oakLoad32(src, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, psxRegs.GPR.r[var_gpr]))});
+
+		if (cval == 0)
+		{
+			zero_reg = static_cast<int>(src.index());
+		}
+		else
+		{
+			rpsxEmitCmpImm32_oaknut(src, static_cast<s32>(cval));
+		}
+	};
+
 	if (process & PROCESS_CONSTS)
-	{
-		if (regt >= 0)
-			oakAsm->MOV(OAK_WSCRATCH, oakWRegister(regt));
-		else
-			oakLoad32(OAK_WSCRATCH, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, psxRegs.GPR.r[_Rt_]))});
-
-		oakAsm->MOV(OAK_WSCRATCH2, g_psxConstRegs[_Rs_]);
-		oakAsm->CMP(OAK_WSCRATCH, OAK_WSCRATCH2);
-	}
+		emit_const_cmp(_Rt_, regt, g_psxConstRegs[_Rs_]);
 	else if (process & PROCESS_CONSTT)
-	{
-		if (regs >= 0)
-			oakAsm->MOV(OAK_WSCRATCH, oakWRegister(regs));
-		else
-			oakLoad32(OAK_WSCRATCH, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, psxRegs.GPR.r[_Rs_]))});
-
-		oakAsm->MOV(OAK_WSCRATCH2, g_psxConstRegs[_Rt_]);
-		oakAsm->CMP(OAK_WSCRATCH, OAK_WSCRATCH2);
-	}
+		emit_const_cmp(_Rs_, regs, g_psxConstRegs[_Rt_]);
 	else
 	{
 		if (regt >= 0)
@@ -2315,6 +2351,27 @@ static u8* rpsxSetBranchEQ_emit_oaknut(int process)
 		}
 	}
 
+	u8* branch = oakGetCurrentCodePointer();
+	oakAsm->NOP();
+	recEndOaknutEmit();
+	return {branch, zero_reg};
+}
+
+static int rpsxLoadBranchRsSignReg_emit_oaknut()
+{
+	const int regs = _checkX86reg(X86TYPE_PSX, _Rs_, MODE_READ);
+	if (regs >= 0)
+		return regs;
+
+	recBeginOaknutEmit();
+	oakLoad32(OAK_WSCRATCH, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, psxRegs.GPR.r[_Rs_]))});
+	recEndOaknutEmit();
+	return static_cast<int>(OAK_WSCRATCH.index());
+}
+
+static u8* rpsxBranchPatchpoint_emit_oaknut()
+{
+	recBeginOaknutEmit();
 	u8* branch = oakGetCurrentCodePointer();
 	oakAsm->NOP();
 	recEndOaknutEmit();
@@ -2366,7 +2423,7 @@ static void rpsxBEQ_process(int process)
 		const bool swap = psxTrySwapDelaySlot(_Rs_, _Rt_, 0);
 		_psxFlushAllDirty();
 
-		u8* s_pbranchjmp = rpsxSetBranchEQ_emit_oaknut(process);
+		const RpsxBranchPatchpoint s_pbranchjmp = rpsxSetBranchEQ_emit_oaknut(process);
 
 		if (!swap)
 		{
@@ -2376,7 +2433,7 @@ static void rpsxBEQ_process(int process)
 
 		psxSetBranchImm(branchTo);
 
-		oakPatchCondBranch(s_pbranchjmp, oakGetCurrentCodePointer(), oak::Cond::NE, false);
+		rpsxPatchEqBranch(s_pbranchjmp, oakGetCurrentCodePointer(), oak::Cond::NE);
 
 		if (!swap)
 		{
@@ -2431,7 +2488,7 @@ static void rpsxBNE_process(int process)
 	const bool swap = psxTrySwapDelaySlot(_Rs_, _Rt_, 0);
 	_psxFlushAllDirty();
 
-	u8* s_pbranchjmp = rpsxSetBranchEQ_emit_oaknut(process);
+	const RpsxBranchPatchpoint s_pbranchjmp = rpsxSetBranchEQ_emit_oaknut(process);
 
 	if (!swap)
 	{
@@ -2441,7 +2498,7 @@ static void rpsxBNE_process(int process)
 
 	psxSetBranchImm(psxpc);
 
-	oakPatchCondBranch(s_pbranchjmp, oakGetCurrentCodePointer(), oak::Cond::NE, false);
+	rpsxPatchEqBranch(s_pbranchjmp, oakGetCurrentCodePointer(), oak::Cond::NE);
 
 	if (!swap)
 	{
@@ -2485,7 +2542,8 @@ static void rpsxBLTZ()
 	const bool swap = psxTrySwapDelaySlot(_Rs_, 0, 0);
 	_psxFlushAllDirty();
 
-	u8* pjmp = rpsxSetBranchRsZero_emit_oaknut();
+	const int sign_reg = rpsxLoadBranchRsSignReg_emit_oaknut();
+	const RpsxBranchPatchpoint pjmp{rpsxBranchPatchpoint_emit_oaknut(), sign_reg};
 
 	if (!swap)
 	{
@@ -2495,7 +2553,7 @@ static void rpsxBLTZ()
 
 	psxSetBranchImm(psxpc);
 
-	oakPatchCondBranch(pjmp, oakGetCurrentCodePointer(), oak::Cond::LT, false);
+	rpsxPatchSignBranch(pjmp, oakGetCurrentCodePointer(), oak::Cond::LT);
 
 	if (!swap)
 	{
@@ -2526,7 +2584,8 @@ static void rpsxBGEZ()
 	const bool swap = psxTrySwapDelaySlot(_Rs_, 0, 0);
 	_psxFlushAllDirty();
 
-	u8* pjmp = rpsxSetBranchRsZero_emit_oaknut();
+	const int sign_reg = rpsxLoadBranchRsSignReg_emit_oaknut();
+	const RpsxBranchPatchpoint pjmp{rpsxBranchPatchpoint_emit_oaknut(), sign_reg};
 
 	if (!swap)
 	{
@@ -2536,7 +2595,7 @@ static void rpsxBGEZ()
 
 	psxSetBranchImm(psxpc);
 
-	oakPatchCondBranch(pjmp, oakGetCurrentCodePointer(), oak::Cond::GE, false);
+	rpsxPatchSignBranch(pjmp, oakGetCurrentCodePointer(), oak::Cond::GE);
 
 	if (!swap)
 	{
@@ -2573,7 +2632,8 @@ static void rpsxBLTZAL()
 	const bool swap = psxTrySwapDelaySlot(_Rs_, 0, 0);
 	_psxFlushAllDirty();
 
-	u8* pjmp = rpsxSetBranchRsZero_emit_oaknut();
+	const int sign_reg = rpsxLoadBranchRsSignReg_emit_oaknut();
+	const RpsxBranchPatchpoint pjmp{rpsxBranchPatchpoint_emit_oaknut(), sign_reg};
 
 	if (!swap)
 	{
@@ -2583,7 +2643,7 @@ static void rpsxBLTZAL()
 
 	psxSetBranchImm(psxpc);
 
-	oakPatchCondBranch(pjmp, oakGetCurrentCodePointer(), oak::Cond::LT, false);
+	rpsxPatchSignBranch(pjmp, oakGetCurrentCodePointer(), oak::Cond::LT);
 
 	if (!swap)
 	{
@@ -2619,7 +2679,8 @@ static void rpsxBGEZAL()
 	const bool swap = psxTrySwapDelaySlot(_Rs_, 0, 0);
 	_psxFlushAllDirty();
 
-	u8* pjmp = rpsxSetBranchRsZero_emit_oaknut();
+	const int sign_reg = rpsxLoadBranchRsSignReg_emit_oaknut();
+	const RpsxBranchPatchpoint pjmp{rpsxBranchPatchpoint_emit_oaknut(), sign_reg};
 
 	if (!swap)
 	{
@@ -2629,7 +2690,7 @@ static void rpsxBGEZAL()
 
 	psxSetBranchImm(psxpc);
 
-	oakPatchCondBranch(pjmp, oakGetCurrentCodePointer(), oak::Cond::GE, false);
+	rpsxPatchSignBranch(pjmp, oakGetCurrentCodePointer(), oak::Cond::GE);
 
 	if (!swap)
 	{
@@ -4435,6 +4496,7 @@ static void rgteLWC2_emit_oaknut()
 	oakEmitCall(reinterpret_cast<const void*>(iopMemRead32));
 	rgteMTC2Value_emit_oaknut(OAK_WARG1, _Rt_);
 	recEndOaknutEmit();
+	_freeX86reg(addr_temp);
 }
 
 static void rgteLWC2()
@@ -4458,6 +4520,8 @@ static void rgteSWC2_emit_oaknut()
 	oakAsm->MOV(OAK_WARG2, oakWRegister(value_temp));
 	oakEmitCall(reinterpret_cast<void*>(iopMemWrite32));
 	recEndOaknutEmit();
+	_freeX86reg(value_temp);
+	_freeX86reg(addr_temp);
 }
 
 static void rgteSWC2()

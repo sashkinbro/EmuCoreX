@@ -50,96 +50,124 @@ enum class ShiftOp
 };
 } // namespace
 
-static void emitShiftW_oaknut(oak::WReg dst, oak::WReg amount, ShiftOp op)
+static void emitShiftW_oaknut(oak::WReg dst, oak::WReg src, oak::WReg amount, ShiftOp op)
 {
 	switch (op)
 	{
 		case ShiftOp::LSL:
-			oakAsm->LSL(dst, dst, amount);
+			oakAsm->LSL(dst, src, amount);
 			break;
 		case ShiftOp::LSR:
-			oakAsm->LSR(dst, dst, amount);
+			oakAsm->LSR(dst, src, amount);
 			break;
 		case ShiftOp::ASR:
-			oakAsm->ASR(dst, dst, amount);
+			oakAsm->ASR(dst, src, amount);
 			break;
 	}
 }
 
-static void emitShiftW_oaknut(oak::WReg dst, int amount, ShiftOp op)
-{
-	if (amount == 0)
-		return;
-
-	switch (op)
-	{
-		case ShiftOp::LSL:
-			oakAsm->LSL(dst, dst, amount);
-			break;
-		case ShiftOp::LSR:
-			oakAsm->LSR(dst, dst, amount);
-			break;
-		case ShiftOp::ASR:
-			oakAsm->ASR(dst, dst, amount);
-			break;
-	}
-}
-
-static void emitShiftX_oaknut(oak::XReg dst, oak::XReg amount, ShiftOp op)
+static void emitShiftX_oaknut(oak::XReg dst, oak::XReg src, oak::XReg amount, ShiftOp op)
 {
 	switch (op)
 	{
 		case ShiftOp::LSL:
-			oakAsm->LSL(dst, dst, amount);
+			oakAsm->LSL(dst, src, amount);
 			break;
 		case ShiftOp::LSR:
-			oakAsm->LSR(dst, dst, amount);
+			oakAsm->LSR(dst, src, amount);
 			break;
 		case ShiftOp::ASR:
-			oakAsm->ASR(dst, dst, amount);
+			oakAsm->ASR(dst, src, amount);
 			break;
 	}
 }
 
-static void emitShiftX_oaknut(oak::XReg dst, int amount, ShiftOp op)
+static void emitShiftX_oaknut(oak::XReg dst, oak::XReg src, int amount, ShiftOp op)
 {
 	if (amount == 0)
+	{
+		if (dst.index() != src.index())
+			oakAsm->MOV(dst, src);
 		return;
+	}
 
 	switch (op)
 	{
 		case ShiftOp::LSL:
-			oakAsm->LSL(dst, dst, amount);
+			oakAsm->LSL(dst, src, amount);
 			break;
 		case ShiftOp::LSR:
-			oakAsm->LSR(dst, dst, amount);
+			oakAsm->LSR(dst, src, amount);
 			break;
 		case ShiftOp::ASR:
-			oakAsm->ASR(dst, dst, amount);
+			oakAsm->ASR(dst, src, amount);
 			break;
 	}
 }
 
-static void loadShiftAmount_oaknut(int info)
+static oak::WReg resolveShiftAmountW_oaknut(int info)
 {
 	if (info & PROCESS_EE_S)
-		oakAsm->MOV(oak::util::X17, oakXRegister(EEREC_S));
-	else
-		oakLoad64(oak::util::X17, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, cpuRegs.GPR.r[_Rs_].UD[0]))});
+		return oakWRegister(EEREC_S);
+	oakLoad32(oak::util::W17, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, cpuRegs.GPR.r[_Rs_].UL[0]))});
+	return oak::util::W17;
+}
+
+static oak::XReg resolveShiftAmountX_oaknut(int info)
+{
+	if (info & PROCESS_EE_S)
+		return oakXRegister(EEREC_S);
+	oakLoad64(oak::util::X17, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, cpuRegs.GPR.r[_Rs_].UD[0]))});
+	return oak::util::X17;
 }
 
 static void recShift32Imm_emit_oaknut(int info, int amount, ShiftOp op)
 {
 	pxAssert(!(info & PROCESS_EE_XMM));
+	pxAssert(amount >= 0 && amount <= 31);
 	recBeginOaknutEmit();
 
 	const oak::WReg regd_w = oakWRegister(EEREC_D);
+	const oak::XReg regd_x = oakXRegister(EEREC_D);
+	oak::WReg src_w = regd_w;
+	oak::XReg src_x = regd_x;
 	if (info & PROCESS_EE_T)
-		oakAsm->MOV(regd_w, oakWRegister(EEREC_T));
+	{
+		src_w = oakWRegister(EEREC_T);
+		src_x = oakXRegister(EEREC_T);
+	}
+	else if (amount == 0)
+	{
+		oakAsm->LDRSW(regd_x, oak::util::X27,
+			oak::POffset<14, 2>(static_cast<s64>(offsetof(cpuRegistersPack, cpuRegs.GPR.r[_Rt_].UL[0]))));
+		recEndOaknutEmit();
+		return;
+	}
 	else
+	{
 		oakLoad32(regd_w, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, cpuRegs.GPR.r[_Rt_].UL[0]))});
-	emitShiftW_oaknut(regd_w, amount, op);
-	oakAsm->SXTW(oakXRegister(EEREC_D), regd_w);
+	}
+
+	if (amount == 0)
+	{
+		oakAsm->SXTW(regd_x, src_w);
+	}
+	else
+	{
+		switch (op)
+		{
+			case ShiftOp::LSL:
+				oakAsm->SBFIZ(regd_x, src_x, amount, 32 - amount);
+				break;
+			case ShiftOp::LSR:
+				// amount >= 1 guarantees bit 31 is 0, so zero-extending Wd matches 32-bit sign extension.
+				oakAsm->LSR(regd_w, src_w, amount);
+				break;
+			case ShiftOp::ASR:
+				oakAsm->SBFX(regd_x, src_x, amount, 32 - amount);
+				break;
+		}
+	}
 
 	recEndOaknutEmit();
 }
@@ -150,11 +178,12 @@ static void recShift64Imm_emit_oaknut(int info, int amount, ShiftOp op)
 	recBeginOaknutEmit();
 
 	const oak::XReg regd_x = oakXRegister(EEREC_D);
+	oak::XReg src_x = regd_x;
 	if (info & PROCESS_EE_T)
-		oakAsm->MOV(regd_x, oakXRegister(EEREC_T));
+		src_x = oakXRegister(EEREC_T);
 	else
 		oakLoad64(regd_x, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, cpuRegs.GPR.r[_Rt_].UD[0]))});
-	emitShiftX_oaknut(regd_x, amount, op);
+	emitShiftX_oaknut(regd_x, src_x, amount, op);
 
 	recEndOaknutEmit();
 }
@@ -164,10 +193,18 @@ static void recShift32VarConstT_emit_oaknut(int info, ShiftOp op)
 	pxAssert(_Rs_ != 0);
 	recBeginOaknutEmit();
 
-	loadShiftAmount_oaknut(info);
+	const u32 cval = g_cpuConstRegs[_Rt_].UL[0];
 	const oak::WReg regd_w = oakWRegister(EEREC_D);
-	oakAsm->MOV(regd_w, g_cpuConstRegs[_Rt_].UL[0]);
-	emitShiftW_oaknut(regd_w, oak::util::W17, op);
+	if (cval == 0)
+	{
+		oakAsm->MOV(regd_w, 0);
+		recEndOaknutEmit();
+		return;
+	}
+
+	const oak::WReg amt_w = resolveShiftAmountW_oaknut(info);
+	oakAsm->MOV(OAK_WSCRATCH, cval);
+	emitShiftW_oaknut(regd_w, OAK_WSCRATCH, amt_w, op);
 	oakAsm->SXTW(oakXRegister(EEREC_D), regd_w);
 
 	recEndOaknutEmit();
@@ -178,13 +215,20 @@ static void recShift32Var_emit_oaknut(int info, ShiftOp op)
 	pxAssert(_Rs_ != 0);
 	recBeginOaknutEmit();
 
-	loadShiftAmount_oaknut(info);
+	const oak::WReg amt_w = resolveShiftAmountW_oaknut(info);
 	const oak::WReg regd_w = oakWRegister(EEREC_D);
+	oak::WReg src_w = regd_w;
 	if (info & PROCESS_EE_T)
-		oakAsm->MOV(regd_w, oakWRegister(EEREC_T));
+	{
+		src_w = oakWRegister(EEREC_T);
+	}
 	else
-		oakLoad32(regd_w, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, cpuRegs.GPR.r[_Rt_].UL[0]))});
-	emitShiftW_oaknut(regd_w, oak::util::W17, op);
+	{
+		if (amt_w.index() == regd_w.index())
+			src_w = OAK_WSCRATCH;
+		oakLoad32(src_w, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, cpuRegs.GPR.r[_Rt_].UL[0]))});
+	}
+	emitShiftW_oaknut(regd_w, src_w, amt_w, op);
 	oakAsm->SXTW(oakXRegister(EEREC_D), regd_w);
 
 	recEndOaknutEmit();
@@ -195,10 +239,18 @@ static void recShift64VarConstT_emit_oaknut(int info, ShiftOp op)
 	pxAssert(_Rs_ != 0);
 	recBeginOaknutEmit();
 
-	loadShiftAmount_oaknut(info);
+	const u64 cval = g_cpuConstRegs[_Rt_].UD[0];
 	const oak::XReg regd_x = oakXRegister(EEREC_D);
-	oakAsm->MOV(regd_x, g_cpuConstRegs[_Rt_].UD[0]);
-	emitShiftX_oaknut(regd_x, oak::util::X17, op);
+	if (cval == 0)
+	{
+		oakAsm->MOV(oakWRegister(EEREC_D), 0);
+		recEndOaknutEmit();
+		return;
+	}
+
+	const oak::XReg amt_x = resolveShiftAmountX_oaknut(info);
+	oakAsm->MOV(OAK_XSCRATCH, cval);
+	emitShiftX_oaknut(regd_x, OAK_XSCRATCH, amt_x, op);
 
 	recEndOaknutEmit();
 }
@@ -208,13 +260,20 @@ static void recShift64Var_emit_oaknut(int info, ShiftOp op)
 	pxAssert(_Rs_ != 0);
 	recBeginOaknutEmit();
 
-	loadShiftAmount_oaknut(info);
+	const oak::XReg amt_x = resolveShiftAmountX_oaknut(info);
 	const oak::XReg regd_x = oakXRegister(EEREC_D);
+	oak::XReg src_x = regd_x;
 	if (info & PROCESS_EE_T)
-		oakAsm->MOV(regd_x, oakXRegister(EEREC_T));
+	{
+		src_x = oakXRegister(EEREC_T);
+	}
 	else
-		oakLoad64(regd_x, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, cpuRegs.GPR.r[_Rt_].UD[0]))});
-	emitShiftX_oaknut(regd_x, oak::util::X17, op);
+	{
+		if (amt_x.index() == regd_x.index())
+			src_x = OAK_XSCRATCH;
+		oakLoad64(src_x, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, cpuRegs.GPR.r[_Rt_].UD[0]))});
+	}
+	emitShiftX_oaknut(regd_x, src_x, amt_x, op);
 
 	recEndOaknutEmit();
 }

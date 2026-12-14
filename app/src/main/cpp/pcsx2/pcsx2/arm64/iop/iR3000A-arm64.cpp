@@ -284,14 +284,14 @@ static void iopOakBeginStackFrame()
 
 #if defined(__ANDROID__)
 	// X20-X23 are the only callee-saved registers available to the Android IOP
-	// allocator. X26/X27/X29 are pinned for RAM, CPU state, and the block LUT;
-	// X30 holds the native return address. The old frame also saved X19/X24/X25/X28,
-	// none of which can be modified by IOP-generated code.
-	oakAsm->SUB(SP, SP, 64);
+	// allocator. X24/X25/X26/X27/X29 are pinned for recRAM, iopJITCompile, RAM,
+	// CPU state, and the block LUT; X30 holds the native return address.
+	oakAsm->SUB(SP, SP, 80);
 	oakAsm->STP(X20, X21, SP, oak::SOffset<10, 3>(0));
 	oakAsm->STP(X22, X23, SP, oak::SOffset<10, 3>(16));
-	oakAsm->STP(X26, X27, SP, oak::SOffset<10, 3>(32));
-	oakAsm->STP(X29, X30, SP, oak::SOffset<10, 3>(48));
+	oakAsm->STP(X24, X25, SP, oak::SOffset<10, 3>(32));
+	oakAsm->STP(X26, X27, SP, oak::SOffset<10, 3>(48));
+	oakAsm->STP(X29, X30, SP, oak::SOffset<10, 3>(64));
 #else
 	oakAsm->SUB(SP, SP, 144);
 	oakAsm->STP(X19, X20, SP, oak::SOffset<10, 3>(32));
@@ -308,11 +308,12 @@ static void iopOakEndStackFrame()
 	using namespace oak::util;
 
 #if defined(__ANDROID__)
-	oakAsm->LDP(X29, X30, SP, oak::SOffset<10, 3>(48));
-	oakAsm->LDP(X26, X27, SP, oak::SOffset<10, 3>(32));
+	oakAsm->LDP(X29, X30, SP, oak::SOffset<10, 3>(64));
+	oakAsm->LDP(X26, X27, SP, oak::SOffset<10, 3>(48));
+	oakAsm->LDP(X24, X25, SP, oak::SOffset<10, 3>(32));
 	oakAsm->LDP(X22, X23, SP, oak::SOffset<10, 3>(16));
 	oakAsm->LDP(X20, X21, SP, oak::SOffset<10, 3>(0));
-	oakAsm->ADD(SP, SP, 64);
+	oakAsm->ADD(SP, SP, 80);
 #else
 	oakAsm->LDP(X29, X30, SP, oak::SOffset<10, 3>(112));
 	oakAsm->LDP(X27, X28, SP, oak::SOffset<10, 3>(96));
@@ -341,9 +342,7 @@ static void iopOakEmitDispatcherRegBody()
 	// canonicalizes aliases or fast-forwards over gaps.
 	oak::Label mapped;
 	oakAsm->CBNZ(X1, mapped);
-	oakMoveAddressToReg(X2, &iopJITCompile);
-	oakAsm->LDR(X2, X2);
-	oakAsm->BR(X2);
+	oakAsm->BR(X25);
 	oakAsm->l(mapped);
 	oakAsm->LSR(W0, W0, 2);
 	oakAsm->LDR(X0, X1, X0, oak::IndexExt::LSL, 3);
@@ -356,12 +355,13 @@ static const void* _DynGen_JITCompile()
 {
 	pxAssertMsg(iopDispatcherReg != NULL, "Please compile the DispatcherReg subroutine *before* JITComple.  Thanks.");
 
-//	u8* retval = xGetPtr();
 	u8* retval = oakGetCurrentCodePointer();
 
 	iopOakLoadCurrentPc();
 	oakEmitCall(reinterpret_cast<void*>(iopRecRecompile));
-
+	// Refresh pinned X25 in case iopRecRecompile triggered recResetIOP().
+	oakMoveAddressToReg(oak::util::X25, &iopJITCompile);
+	oakAsm->LDR(oak::util::X25, oak::util::X25);
 
 	iopOakEmitDispatcherRegBody();
 
@@ -399,6 +399,8 @@ static const void* _DynGen_EnterRecompiledCode()
 #else
 		iopOakBeginStackFrame();
 #endif
+		oakMoveAddressToReg(X24, recRAM);
+		oakMoveAddressToReg(X25, iopJITCompile);
 		oakMoveAddressToReg(X26, iopMem->Main);
 		oakMoveAddressToReg(X27, &g_cpuRegistersPack);
 		oakMoveAddressToReg(X29, &psxRecLUT);
@@ -1314,7 +1316,9 @@ void psxSetBranchReg(u32 reg)
 	_psxFlushCall(FLUSH_EVERYTHING);
 	iPsxBranchTest(0xffffffff, 1);
 
-	oakEmitJmp(iopDispatcherReg);
+	recBeginOaknutEmit();
+	iopOakEmitDispatcherRegBody();
+	recEndOaknutEmit();
 }
 
 void psxSetBranchImm(u32 imm)

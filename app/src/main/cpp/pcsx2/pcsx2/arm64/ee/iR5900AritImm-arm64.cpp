@@ -49,11 +49,21 @@ static void recADDI_emit_oaknut(int info)
 	const oak::WReg regt_w = oakWRegister(EEREC_T);
 	const oak::XReg regt_x = oakXRegister(EEREC_T);
 	if (info & PROCESS_EE_S)
-		oakAsm->MOV(regt_w, oakWRegister(EEREC_S));
+	{
+		if (_Imm_ == 0)
+		{
+			oakAsm->SXTW(regt_x, oakWRegister(EEREC_S));
+			recEndOaknutEmit();
+			return;
+		}
+		oakAddSignedImm(regt_w, oakWRegister(EEREC_S), static_cast<s32>(_Imm_), W16);
+	}
 	else
+	{
 		oakLoad32(regt_w, {X27, static_cast<s64>(offsetof(cpuRegistersPack, cpuRegs.GPR.r[_Rs_].UL[0]))});
-
-	oakAddSignedImm(regt_w, regt_w, static_cast<s32>(_Imm_), W16);
+		if (_Imm_ != 0)
+			oakAddSignedImm(regt_w, regt_w, static_cast<s32>(_Imm_), W16);
+	}
 	oakAsm->SXTW(regt_x, regt_w);
 
 	recEndOaknutEmit();
@@ -91,11 +101,23 @@ static void recDADDI_emit_oaknut(int info)
 
 	const oak::XReg regt_x = oakXRegister(EEREC_T);
 	if (info & PROCESS_EE_S)
-		oakAsm->MOV(regt_x, oakXRegister(EEREC_S));
+	{
+		if (_Imm_ == 0)
+		{
+			if (EEREC_T != EEREC_S)
+				oakAsm->MOV(regt_x, oakXRegister(EEREC_S));
+		}
+		else
+		{
+			oakAddSignedImm(regt_x, oakXRegister(EEREC_S), static_cast<s64>(_Imm_), X16);
+		}
+	}
 	else
+	{
 		oakLoad64(regt_x, {X27, static_cast<s64>(offsetof(cpuRegistersPack, cpuRegs.GPR.r[_Rs_].UD[0]))});
-
-	oakAddSignedImm(regt_x, regt_x, static_cast<s64>(_Imm_), X16);
+		if (_Imm_ != 0)
+			oakAddSignedImm(regt_x, regt_x, static_cast<s64>(_Imm_), X16);
+	}
 
 	recEndOaknutEmit();
 }
@@ -125,21 +147,53 @@ static void recSLTIU_const()
 	g_cpuConstRegs[_Rt_].UD[0] = g_cpuConstRegs[_Rs_].UD[0] < (u64)(_Imm_);
 }
 
-static void recSLTIU_emit_oaknut(int info, int regt)
+static void recSLTI_common_emit_oaknut(int info, bool is_signed)
 {
 	using namespace oak::util;
 
 	recBeginOaknutEmit();
 
-	const oak::XReg src = OAK_XSCRATCH2;
+	const s64 imm = static_cast<s64>(_Imm_);
+	const oak::WReg regt_w = oakWRegister(EEREC_T);
+	if (imm == 0)
+	{
+		if (is_signed)
+		{
+			oak::XReg src = OAK_XSCRATCH;
+			if (info & PROCESS_EE_S)
+				src = oakXRegister(EEREC_S);
+			else
+				oakLoad64(src, {X27, static_cast<s64>(offsetof(cpuRegistersPack, cpuRegs.GPR.r[_Rs_].UD[0]))});
+			oakAsm->LSR(oakXRegister(EEREC_T), src, 63);
+		}
+		else
+		{
+			oakAsm->MOV(oakXRegister(EEREC_T), XZR);
+		}
+		recEndOaknutEmit();
+		return;
+	}
+
+	oak::XReg src = OAK_XSCRATCH2;
 	if (info & PROCESS_EE_S)
-		oakAsm->MOV(src, oakXRegister(EEREC_S));
+		src = oakXRegister(EEREC_S);
 	else
 		oakLoad64(src, {X27, static_cast<s64>(offsetof(cpuRegistersPack, cpuRegs.GPR.r[_Rs_].UD[0]))});
 
-	oakAsm->MOV(OAK_XSCRATCH, static_cast<u64>(static_cast<s64>(_Imm_)));
-	oakAsm->CMP(src, OAK_XSCRATCH);
-	oakAsm->CSET(oakWRegister(regt), CC);
+	if (imm > 0 && imm <= 4095)
+	{
+		oakAsm->CMP(src, static_cast<u32>(imm));
+	}
+	else if (imm < 0 && imm >= -4095)
+	{
+		oakAsm->CMN(src, static_cast<u32>(-imm));
+	}
+	else
+	{
+		oakAsm->MOV(OAK_XSCRATCH, static_cast<u64>(imm));
+		oakAsm->CMP(src, OAK_XSCRATCH);
+	}
+	oakAsm->CSET(regt_w, is_signed ? LT : CC);
 
 	recEndOaknutEmit();
 }
@@ -147,19 +201,10 @@ static void recSLTIU_emit_oaknut(int info, int regt)
 static void recSLTIU_(int info)
 {
 	pxAssert(!(info & PROCESS_EE_XMM));
-
-	// TODO(Stenzek): this can be made to suck less by turning Rs into a temp and reallocating Rt.
-	const int dreg = (_Rt_ == _Rs_) ? _allocX86reg(X86TYPE_TEMP, 0, 0) : EEREC_T;
-	recSLTIU_emit_oaknut(info, dreg);
-
-	if (dreg != EEREC_T)
-	{
-		std::swap(x86regs[dreg], x86regs[EEREC_T]);
-		_freeX86reg(EEREC_T);
-	}
+	recSLTI_common_emit_oaknut(info, false);
 }
 
-EERECOMPILE_CODEX(eeRecompileCodeRC1, SLTIU, XMMINFO_WRITET | XMMINFO_READS | XMMINFO_64BITOP | XMMINFO_NORENAME);
+EERECOMPILE_CODEX(eeRecompileCodeRC1, SLTIU, XMMINFO_WRITET | XMMINFO_READS | XMMINFO_64BITOP);
 
 //// SLTI
 static void recSLTI_const()
@@ -167,38 +212,13 @@ static void recSLTI_const()
 	g_cpuConstRegs[_Rt_].UD[0] = g_cpuConstRegs[_Rs_].SD[0] < (s64)(_Imm_);
 }
 
-static void recSLTI_emit_oaknut(int info, int regt)
-{
-	using namespace oak::util;
-
-	recBeginOaknutEmit();
-
-	const oak::XReg src = OAK_XSCRATCH2;
-	if (info & PROCESS_EE_S)
-		oakAsm->MOV(src, oakXRegister(EEREC_S));
-	else
-		oakLoad64(src, {X27, static_cast<s64>(offsetof(cpuRegistersPack, cpuRegs.GPR.r[_Rs_].UD[0]))});
-
-	oakAsm->MOV(OAK_XSCRATCH, static_cast<u64>(static_cast<s64>(_Imm_)));
-	oakAsm->CMP(src, OAK_XSCRATCH);
-	oakAsm->CSET(oakWRegister(regt), LT);
-
-	recEndOaknutEmit();
-}
-
 static void recSLTI_(int info)
 {
-	const int dreg = (_Rt_ == _Rs_) ? _allocX86reg(X86TYPE_TEMP, 0, 0) : EEREC_T;
-	recSLTI_emit_oaknut(info, dreg);
-
-	if (dreg != EEREC_T)
-	{
-		std::swap(x86regs[dreg], x86regs[EEREC_T]);
-		_freeX86reg(EEREC_T);
-	}
+	pxAssert(!(info & PROCESS_EE_XMM));
+	recSLTI_common_emit_oaknut(info, true);
 }
 
-EERECOMPILE_CODEX(eeRecompileCodeRC1, SLTI, XMMINFO_WRITET | XMMINFO_READS | XMMINFO_64BITOP | XMMINFO_NORENAME);
+EERECOMPILE_CODEX(eeRecompileCodeRC1, SLTI, XMMINFO_WRITET | XMMINFO_READS | XMMINFO_64BITOP);
 
 //// ANDI
 static void recANDI_const()
@@ -216,20 +236,20 @@ enum class LogicalImmOp
 };
 } // namespace
 
-static void emitLogicalImm_oaknut(LogicalImmOp op, oak::XReg dst, u64 imm)
+static void emitLogicalImm_oaknut(LogicalImmOp op, oak::XReg dst, oak::XReg src, u64 imm)
 {
 	if (oak::detail::encode_bit_imm(imm))
 	{
 		switch (op)
 		{
 			case LogicalImmOp::AND:
-				oakAsm->AND(dst, dst, oak::BitImm64(imm));
+				oakAsm->AND(dst, src, oak::BitImm64(imm));
 				break;
 			case LogicalImmOp::OR:
-				oakAsm->ORR(dst, dst, oak::BitImm64(imm));
+				oakAsm->ORR(dst, src, oak::BitImm64(imm));
 				break;
 			case LogicalImmOp::XOR:
-				oakAsm->EOR(dst, dst, oak::BitImm64(imm));
+				oakAsm->EOR(dst, src, oak::BitImm64(imm));
 				break;
 		}
 	}
@@ -239,13 +259,13 @@ static void emitLogicalImm_oaknut(LogicalImmOp op, oak::XReg dst, u64 imm)
 		switch (op)
 		{
 			case LogicalImmOp::AND:
-				oakAsm->AND(dst, dst, OAK_XSCRATCH);
+				oakAsm->AND(dst, src, OAK_XSCRATCH);
 				break;
 			case LogicalImmOp::OR:
-				oakAsm->ORR(dst, dst, OAK_XSCRATCH);
+				oakAsm->ORR(dst, src, OAK_XSCRATCH);
 				break;
 			case LogicalImmOp::XOR:
-				oakAsm->EOR(dst, dst, OAK_XSCRATCH);
+				oakAsm->EOR(dst, src, OAK_XSCRATCH);
 				break;
 		}
 	}
@@ -261,18 +281,24 @@ static void recLogicalOpI_emit_oaknut(int info, LogicalImmOp op)
 	const u64 imm = static_cast<u64>(_ImmU_);
 	if (op == LogicalImmOp::AND && imm == 0)
 	{
-		oakAsm->EOR(oakWRegister(EEREC_T), oakWRegister(EEREC_T), oakWRegister(EEREC_T));
+		oakAsm->MOV(regt_x, XZR);
 		recEndOaknutEmit();
 		return;
 	}
 
 	if (info & PROCESS_EE_S)
-		oakAsm->MOV(regt_x, oakXRegister(EEREC_S));
+	{
+		if (imm != 0)
+			emitLogicalImm_oaknut(op, regt_x, oakXRegister(EEREC_S), imm);
+		else if (EEREC_T != EEREC_S)
+			oakAsm->MOV(regt_x, oakXRegister(EEREC_S));
+	}
 	else
+	{
 		oakLoad64(regt_x, {X27, static_cast<s64>(offsetof(cpuRegistersPack, cpuRegs.GPR.r[_Rs_].UD[0]))});
-
-	if (imm != 0)
-		emitLogicalImm_oaknut(op, regt_x, imm);
+		if (imm != 0)
+			emitLogicalImm_oaknut(op, regt_x, regt_x, imm);
+	}
 
 	recEndOaknutEmit();
 }

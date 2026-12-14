@@ -39,6 +39,7 @@ void InstallHandler()
 
 Result Run(bool jit, const std::vector<u32>& code)
 {
+    psxRegs.CP0.n.Status = 0;
     InstallHandler();
     for (u32 i = 0; i < kWindow; i += 4)
         iopMemWrite32(IOP_TEST_SCRATCH + i, 0x9e3779b1u * (i + 1));

@@ -70,6 +70,7 @@ constexpr const char* LOG_TAG = "EmuCoreX";
 
 std::mutex s_cpu_tasks_mutex;
 std::deque<std::function<void()>> s_cpu_tasks;
+std::atomic_bool s_has_cpu_tasks{false};
 std::thread::id s_cpu_thread_id;
 std::chrono::steady_clock::time_point s_last_metrics_dispatch;
 std::mutex s_metrics_mutex;
@@ -220,6 +221,7 @@ void ClearPendingHostCpuTasks()
 {
 	std::lock_guard lock(s_cpu_tasks_mutex);
 	s_cpu_tasks.clear();
+	s_has_cpu_tasks.store(false, std::memory_order_relaxed);
 	s_cpu_thread_id = {};
 }
 
@@ -709,6 +711,7 @@ void Host::RunOnCPUThread(std::function<void()> function, bool block)
 		{
 			std::lock_guard lock(s_cpu_tasks_mutex);
 			s_cpu_tasks.push_back(std::move(function));
+			s_has_cpu_tasks.store(true, std::memory_order_release);
 		}
 		return;
 	}
@@ -732,6 +735,7 @@ void Host::RunOnCPUThread(std::function<void()> function, bool block)
 			}
 			completion->cv.notify_one();
 		});
+		s_has_cpu_tasks.store(true, std::memory_order_release);
 	}
 	std::unique_lock done_lock(completion->mutex);
 	if (!completion->cv.wait_for(done_lock, std::chrono::seconds(10), [&]() { return completion->done; }))
@@ -805,27 +809,26 @@ void Host::PumpMessagesOnCPUThread()
 	// Leave the tasks queued for the outer VM loop, after Execute() has returned.
 	if (eeEventTestIsActive)
 	{
-		bool pending;
-		{
-			std::lock_guard lock(s_cpu_tasks_mutex);
-			pending = !s_cpu_tasks.empty();
-		}
-		if (pending)
+		if (s_has_cpu_tasks.load(std::memory_order_acquire))
 			Cpu->ExitExecution();
 		emucorex::android::PollPendingPadUpdatesOnCPUThread();
 		return;
 	}
 
-	std::deque<std::function<void()>> tasks;
+	if (s_has_cpu_tasks.load(std::memory_order_acquire))
 	{
-		std::lock_guard lock(s_cpu_tasks_mutex);
-		tasks.swap(s_cpu_tasks);
-	}
+		std::deque<std::function<void()>> tasks;
+		{
+			std::lock_guard lock(s_cpu_tasks_mutex);
+			tasks.swap(s_cpu_tasks);
+			s_has_cpu_tasks.store(false, std::memory_order_relaxed);
+		}
 
-	for (std::function<void()>& task : tasks)
-	{
-		if (task)
-			task();
+		for (std::function<void()>& task : tasks)
+		{
+			if (task)
+				task();
+		}
 	}
 
 	emucorex::android::PollPendingPadUpdatesOnCPUThread();

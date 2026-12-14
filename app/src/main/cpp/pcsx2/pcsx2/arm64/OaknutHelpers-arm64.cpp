@@ -25,6 +25,11 @@ static bool oakIsUnsignedScaled(s64 value, u32 scale, u32 bits)
 	return encoded < (1ull << bits);
 }
 
+static bool oakIsAddLsl12Scaled(s64 value, u32 scale)
+{
+	return value > 0 && (value >> 12) <= 4095 && oakIsUnsignedScaled(value & 0xfff, scale, 12);
+}
+
 static oak::XReg oakScratchAvoiding(oak::XReg reg)
 {
 	return (reg.index() == OAK_XSCRATCH.index()) ? OAK_XSCRATCH2 : OAK_XSCRATCH;
@@ -385,6 +390,11 @@ void oakLoad32(oak::WReg dst, OakMemOperand mem)
 		return oakAsm->LDUR(dst, mem.base, oak::SOffset<9, 0>(mem.offset));
 
 	const oak::XReg scratch = oakScratchAvoiding(mem.base);
+	if (oakIsAddLsl12Scaled(mem.offset, 4))
+	{
+		oakAsm->ADD(scratch, mem.base, static_cast<u32>(mem.offset >> 12), oak::util::LSL, 12);
+		return oakAsm->LDR(dst, scratch, oak::POffset<14, 2>(mem.offset & 0xfff));
+	}
 	oakAsm->MOV(scratch, static_cast<u64>(mem.offset));
 	oakAsm->ADD(scratch, mem.base, scratch);
 	oakAsm->LDR(dst, scratch);
@@ -399,6 +409,11 @@ void oakLoadScalar32(oak::SReg dst, OakMemOperand mem)
 		return oakAsm->LDUR(dst, mem.base, oak::SOffset<9, 0>(mem.offset));
 
 	const oak::XReg scratch = oakScratchAvoiding(mem.base);
+	if (oakIsAddLsl12Scaled(mem.offset, 4))
+	{
+		oakAsm->ADD(scratch, mem.base, static_cast<u32>(mem.offset >> 12), oak::util::LSL, 12);
+		return oakAsm->LDR(dst, scratch, oak::POffset<14, 2>(mem.offset & 0xfff));
+	}
 	oakAsm->MOV(scratch, static_cast<u64>(mem.offset));
 	oakAsm->ADD(scratch, mem.base, scratch);
 	oakAsm->LDR(dst, scratch);
@@ -413,6 +428,11 @@ void oakLoad64(oak::XReg dst, OakMemOperand mem)
 		return oakAsm->LDUR(dst, mem.base, oak::SOffset<9, 0>(mem.offset));
 
 	const oak::XReg scratch = oakScratchAvoiding(mem.base);
+	if (oakIsAddLsl12Scaled(mem.offset, 8))
+	{
+		oakAsm->ADD(scratch, mem.base, static_cast<u32>(mem.offset >> 12), oak::util::LSL, 12);
+		return oakAsm->LDR(dst, scratch, oak::POffset<15, 3>(mem.offset & 0xfff));
+	}
 	oakAsm->MOV(scratch, static_cast<u64>(mem.offset));
 	oakAsm->ADD(scratch, mem.base, scratch);
 	oakAsm->LDR(dst, scratch);
@@ -427,6 +447,11 @@ void oakLoadVector64(oak::DReg dst, OakMemOperand mem)
 		return oakAsm->LDUR(dst, mem.base, oak::SOffset<9, 0>(mem.offset));
 
 	const oak::XReg scratch = oakScratchAvoiding(mem.base);
+	if (oakIsAddLsl12Scaled(mem.offset, 8))
+	{
+		oakAsm->ADD(scratch, mem.base, static_cast<u32>(mem.offset >> 12), oak::util::LSL, 12);
+		return oakAsm->LDR(dst, scratch, oak::POffset<15, 3>(mem.offset & 0xfff));
+	}
 	oakAsm->MOV(scratch, static_cast<u64>(mem.offset));
 	oakAsm->ADD(scratch, mem.base, scratch);
 	oakAsm->LDR(dst, scratch);
@@ -441,6 +466,11 @@ void oakLoad16(oak::WReg dst, OakMemOperand mem)
 		return oakAsm->LDURH(dst, mem.base, oak::SOffset<9, 0>(mem.offset));
 
 	const oak::XReg scratch = oakScratchAvoiding(mem.base);
+	if (oakIsAddLsl12Scaled(mem.offset, 2))
+	{
+		oakAsm->ADD(scratch, mem.base, static_cast<u32>(mem.offset >> 12), oak::util::LSL, 12);
+		return oakAsm->LDRH(dst, scratch, oak::POffset<13, 1>(mem.offset & 0xfff));
+	}
 	oakAsm->MOV(scratch, static_cast<u64>(mem.offset));
 	oakAsm->ADD(scratch, mem.base, scratch);
 	oakAsm->LDRH(dst, scratch);
@@ -455,6 +485,11 @@ void oakLoad128(oak::QReg dst, OakMemOperand mem)
 		return oakAsm->LDUR(dst, mem.base, oak::SOffset<9, 0>(mem.offset));
 
 	const oak::XReg scratch = oakScratchAvoiding(mem.base);
+	if (oakIsAddLsl12Scaled(mem.offset, 16))
+	{
+		oakAsm->ADD(scratch, mem.base, static_cast<u32>(mem.offset >> 12), oak::util::LSL, 12);
+		return oakAsm->LDR(dst, scratch, oak::POffset<16, 4>(mem.offset & 0xfff));
+	}
 	oakAsm->MOV(scratch, static_cast<u64>(mem.offset));
 	oakAsm->ADD(scratch, mem.base, scratch);
 	oakAsm->LDR(dst, scratch);
@@ -476,6 +511,11 @@ void oakStore32(oak::WReg src, OakMemOperand mem)
 		return oakAsm->STUR(src, mem.base, oak::SOffset<9, 0>(mem.offset));
 
 	const oak::XReg scratch = oakScratchAvoiding(src.toX(), mem.base);
+	if (oakIsAddLsl12Scaled(mem.offset, 4))
+	{
+		oakAsm->ADD(scratch, mem.base, static_cast<u32>(mem.offset >> 12), oak::util::LSL, 12);
+		return oakAsm->STR(src, scratch, oak::POffset<14, 2>(mem.offset & 0xfff));
+	}
 	oakAsm->MOV(scratch, static_cast<u64>(mem.offset));
 	oakAsm->ADD(scratch, mem.base, scratch);
 	oakAsm->STR(src, scratch);
@@ -490,6 +530,11 @@ void oakStoreScalar32(oak::SReg src, OakMemOperand mem)
 		return oakAsm->STUR(src, mem.base, oak::SOffset<9, 0>(mem.offset));
 
 	const oak::XReg scratch = oakScratchAvoiding(mem.base);
+	if (oakIsAddLsl12Scaled(mem.offset, 4))
+	{
+		oakAsm->ADD(scratch, mem.base, static_cast<u32>(mem.offset >> 12), oak::util::LSL, 12);
+		return oakAsm->STR(src, scratch, oak::POffset<14, 2>(mem.offset & 0xfff));
+	}
 	oakAsm->MOV(scratch, static_cast<u64>(mem.offset));
 	oakAsm->ADD(scratch, mem.base, scratch);
 	oakAsm->STR(src, scratch);
@@ -511,6 +556,11 @@ void oakStore64(oak::XReg src, OakMemOperand mem)
 		return oakAsm->STUR(src, mem.base, oak::SOffset<9, 0>(mem.offset));
 
 	const oak::XReg scratch = oakScratchAvoiding(src, mem.base);
+	if (oakIsAddLsl12Scaled(mem.offset, 8))
+	{
+		oakAsm->ADD(scratch, mem.base, static_cast<u32>(mem.offset >> 12), oak::util::LSL, 12);
+		return oakAsm->STR(src, scratch, oak::POffset<15, 3>(mem.offset & 0xfff));
+	}
 	oakAsm->MOV(scratch, static_cast<u64>(mem.offset));
 	oakAsm->ADD(scratch, mem.base, scratch);
 	oakAsm->STR(src, scratch);
@@ -525,6 +575,11 @@ void oakStoreVector64(oak::DReg src, OakMemOperand mem)
 		return oakAsm->STUR(src, mem.base, oak::SOffset<9, 0>(mem.offset));
 
 	const oak::XReg scratch = oakScratchAvoiding(mem.base);
+	if (oakIsAddLsl12Scaled(mem.offset, 8))
+	{
+		oakAsm->ADD(scratch, mem.base, static_cast<u32>(mem.offset >> 12), oak::util::LSL, 12);
+		return oakAsm->STR(src, scratch, oak::POffset<15, 3>(mem.offset & 0xfff));
+	}
 	oakAsm->MOV(scratch, static_cast<u64>(mem.offset));
 	oakAsm->ADD(scratch, mem.base, scratch);
 	oakAsm->STR(src, scratch);
@@ -546,6 +601,11 @@ void oakStore16(oak::WReg src, OakMemOperand mem)
 		return oakAsm->STURH(src, mem.base, oak::SOffset<9, 0>(mem.offset));
 
 	const oak::XReg scratch = oakScratchAvoiding(src.toX(), mem.base);
+	if (oakIsAddLsl12Scaled(mem.offset, 2))
+	{
+		oakAsm->ADD(scratch, mem.base, static_cast<u32>(mem.offset >> 12), oak::util::LSL, 12);
+		return oakAsm->STRH(src, scratch, oak::POffset<13, 1>(mem.offset & 0xfff));
+	}
 	oakAsm->MOV(scratch, static_cast<u64>(mem.offset));
 	oakAsm->ADD(scratch, mem.base, scratch);
 	oakAsm->STRH(src, scratch);
@@ -560,6 +620,11 @@ void oakStore128(oak::QReg src, OakMemOperand mem)
 		return oakAsm->STUR(src, mem.base, oak::SOffset<9, 0>(mem.offset));
 
 	const oak::XReg scratch = oakScratchAvoiding(mem.base);
+	if (oakIsAddLsl12Scaled(mem.offset, 16))
+	{
+		oakAsm->ADD(scratch, mem.base, static_cast<u32>(mem.offset >> 12), oak::util::LSL, 12);
+		return oakAsm->STR(src, scratch, oak::POffset<16, 4>(mem.offset & 0xfff));
+	}
 	oakAsm->MOV(scratch, static_cast<u64>(mem.offset));
 	oakAsm->ADD(scratch, mem.base, scratch);
 	oakAsm->STR(src, scratch);

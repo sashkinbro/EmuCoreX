@@ -11,6 +11,7 @@
 #include "VUDef.h"
 #include "vtlbDef.h"
 #include "arm64/vu/ShuffleLanes-arm64.h"
+#include <cstddef>
 
 struct cpuRegistersPack
 {
@@ -25,6 +26,10 @@ struct cpuRegistersPack
     alignas(32) mVU_Globals mVUglob;
     alignas(64) vtlb_private::MapData vtlbdata;
 };
+static_assert(offsetof(cpuRegistersPack, vtlbdata.vmap) <= 32760 &&
+              offsetof(cpuRegistersPack, vtlbdata.ppmap) <= 32760 &&
+              offsetof(cpuRegistersPack, vtlbdata.fastmem_base) <= 32760,
+              "Hot VTLB pointers must remain directly addressable via X27 + scaled imm12");
 alignas(64) extern cpuRegistersPack g_cpuRegistersPack;
 ////
 extern cpuRegisters& cpuRegs;

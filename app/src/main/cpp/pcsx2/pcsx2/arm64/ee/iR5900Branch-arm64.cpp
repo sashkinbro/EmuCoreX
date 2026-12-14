@@ -62,22 +62,32 @@ static void recSetBranchZeroCompare_emit_oaknut(int regs)
 	recEndOaknutEmit();
 }
 
-static void recSetBranchSignXmmCompare_emit_oaknut(int regsxmm)
-{
-	recBeginOaknutEmit();
-	// EE scalar branches only inspect the signed low 64 bits of the guest GPR.
-	// Move that lane to a GPR and let CMP set N/Z directly instead of reducing
-	// four SIMD sign lanes through a mask and horizontal add.
-	oakAsm->FMOV(OAK_XSCRATCH, oakDRegister(regsxmm));
-	oakAsm->CMP(OAK_XSCRATCH, 0);
-	recEndOaknutEmit();
-}
-
 struct RecBranchPatchpoint
 {
 	u8* branch;
 	oak::Cond cond;
+	int sign_register = -1;
 };
+
+static void recPatchSignBranch(const RecBranchPatchpoint& patch, const void* target)
+{
+	if (patch.sign_register < 0)
+	{
+		oakPatchCondBranch(patch.branch, target, patch.cond, false);
+		return;
+	}
+
+	pxAssert(patch.cond == oak::Cond::GE || patch.cond == oak::Cond::LT);
+	pxAssert(patch.sign_register < 32);
+	const s64 displacement = static_cast<s64>(reinterpret_cast<intptr_t>(target) - reinterpret_cast<intptr_t>(patch.branch));
+	pxAssert((displacement & 3) == 0);
+	pxAssert(displacement >= -(1ll << 15) && displacement < (1ll << 15));
+	const u32 imm14 = static_cast<u32>((displacement >> 2) & 0x3fff);
+	// TBZ tests bit 63 == 0 (>= 0, Cond::GE); TBNZ tests bit 63 == 1 (< 0, Cond::LT).
+	const u32 base = (patch.cond == oak::Cond::LT) ? 0xb7f80000u : 0xb6f80000u;
+	const u32 encoded = base | (imm14 << 5) | static_cast<u32>(patch.sign_register);
+	std::memcpy(patch.branch, &encoded, sizeof(encoded));
+}
 
 static u8* recBranchPatchpoint_emit_oaknut()
 {
@@ -201,25 +211,24 @@ static RecBranchPatchpoint recSetBranchSignExact_emit_oaknut()
 	if constexpr (FlushBeforeCompare)
 		_eeFlushAllDirty();
 
+	const oak::Cond cond = BranchOnLessThanZero ? oak::Cond::GE : oak::Cond::LT;
 	if (regsxmm >= 0)
 	{
-		recSetBranchSignXmmCompare_emit_oaknut(regsxmm);
-		return {recBranchPatchpoint_emit_oaknut(), BranchOnLessThanZero ? oak::Cond::GE : oak::Cond::LT};
+		recBeginOaknutEmit();
+		// EE scalar sign branches only inspect bit 63; TBZ/TBNZ handles it without CMP #0.
+		oakAsm->FMOV(OAK_XSCRATCH, oakDRegister(regsxmm));
+		recEndOaknutEmit();
+		return {recBranchPatchpoint_emit_oaknut(), cond, static_cast<int>(OAK_XSCRATCH.index())};
 	}
+
+	if (regs >= 0)
+		return {recBranchPatchpoint_emit_oaknut(), cond, regs};
 
 	recBeginOaknutEmit();
-	if (regs >= 0)
-	{
-		oakAsm->CMP(oakXRegister(regs), 0);
-	}
-	else
-	{
-		oakLoad64(OAK_XSCRATCH, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, cpuRegs.GPR.r[_Rs_].UD[0]))});
-		oakAsm->CMP(OAK_XSCRATCH, 0);
-	}
+	oakLoad64(OAK_XSCRATCH, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, cpuRegs.GPR.r[_Rs_].UD[0]))});
 	recEndOaknutEmit();
 
-	return {recBranchPatchpoint_emit_oaknut(), BranchOnLessThanZero ? oak::Cond::GE : oak::Cond::LT};
+	return {recBranchPatchpoint_emit_oaknut(), cond, static_cast<int>(OAK_XSCRATCH.index())};
 }
 
 static bool recResolveTakenBeqDelayChain(u32 delay_pc, u32* branchTo)
@@ -517,7 +526,7 @@ void recBLTZAL()
 
 	SetBranchImm(branchTo);
 
-	oakPatchCondBranch(j32Ptr.branch, oakGetCurrentCodePointer(), j32Ptr.cond, false);
+	recPatchSignBranch(j32Ptr, oakGetCurrentCodePointer());
 
 	if (!swap)
 	{
@@ -565,7 +574,7 @@ void recBGEZAL()
 
 	SetBranchImm(branchTo);
 
-	oakPatchCondBranch(j32Ptr.branch, oakGetCurrentCodePointer(), j32Ptr.cond, false);
+	recPatchSignBranch(j32Ptr, oakGetCurrentCodePointer());
 
 	if (!swap)
 	{
@@ -609,7 +618,7 @@ void recBLTZALL()
 	recompileNextInstruction(true, false);
 	SetBranchImm(branchTo);
 
-	oakPatchCondBranch(j32Ptr.branch, oakGetCurrentCodePointer(), j32Ptr.cond, false);
+	recPatchSignBranch(j32Ptr, oakGetCurrentCodePointer());
 
 	LoadBranchState();
 	SetBranchImm(pc);
@@ -646,7 +655,7 @@ void recBGEZALL()
 	recompileNextInstruction(true, false);
 	SetBranchImm(branchTo);
 
-	oakPatchCondBranch(j32Ptr.branch, oakGetCurrentCodePointer(), j32Ptr.cond, false);
+	recPatchSignBranch(j32Ptr, oakGetCurrentCodePointer());
 
 	LoadBranchState();
 	SetBranchImm(pc);
@@ -774,7 +783,7 @@ void recBLTZ()
 
 	SetBranchImm(branchTo);
 
-	oakPatchCondBranch(j32Ptr.branch, oakGetCurrentCodePointer(), j32Ptr.cond, false);
+	recPatchSignBranch(j32Ptr, oakGetCurrentCodePointer());
 
 	if (!swap)
 	{
@@ -816,7 +825,7 @@ void recBGEZ()
 
 	SetBranchImm(branchTo);
 
-	oakPatchCondBranch(j32Ptr.branch, oakGetCurrentCodePointer(), j32Ptr.cond, false);
+	recPatchSignBranch(j32Ptr, oakGetCurrentCodePointer());
 
 	if (!swap)
 	{
@@ -854,7 +863,7 @@ void recBLTZL()
 	recompileNextInstruction(true, false);
 	SetBranchImm(branchTo);
 
-	oakPatchCondBranch(j32Ptr.branch, oakGetCurrentCodePointer(), j32Ptr.cond, false);
+	recPatchSignBranch(j32Ptr, oakGetCurrentCodePointer());
 
 	LoadBranchState();
 	SetBranchImm(pc);
@@ -886,7 +895,7 @@ void recBGEZL()
 	recompileNextInstruction(true, false);
 	SetBranchImm(branchTo);
 
-	oakPatchCondBranch(j32Ptr.branch, oakGetCurrentCodePointer(), j32Ptr.cond, false);
+	recPatchSignBranch(j32Ptr, oakGetCurrentCodePointer());
 
 	LoadBranchState();
 	SetBranchImm(pc);

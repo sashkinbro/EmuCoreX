@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0+
 
 #include <time.h>
+#include <bit>
 #include <cmath>
 
 #include "Common.h"
@@ -746,10 +747,22 @@ __fi void rcntSyncCounter(int i)
 {
 	if (counters[i].mode.ClockSource != 0x3) // don't count hblank sources
 	{
-		const u32 change = (cpuRegs.cycle - counters[i].startCycle) / counters[i].rate;
-		counters[i].startCycle += change * counters[i].rate;
+		const u32 rate = counters[i].rate;
+		const u32 elapsed = cpuRegs.cycle - counters[i].startCycle;
+		u32 change;
+		if (std::has_single_bit(rate))
+		{
+			const int shift = std::countr_zero(rate);
+			change = elapsed >> shift;
+			counters[i].startCycle += change << shift;
+		}
+		else
+		{
+			change = elapsed / rate;
+			counters[i].startCycle += change * rate;
+		}
 
-		counters[i].startCycle &= ~(counters[i].rate - 1);
+		counters[i].startCycle &= ~(rate - 1);
 
 		if (rcntCanCount(i))
 			counters[i].count += change;

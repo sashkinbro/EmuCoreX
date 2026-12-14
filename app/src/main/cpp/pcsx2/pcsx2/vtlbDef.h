@@ -106,18 +106,18 @@ namespace vtlb_private
 
     struct MapData
     {
+        // Hot tables kept first so offsetof(cpuRegistersPack, vtlbdata.*) fits
+        // directly in ARM64 scaled LDR [X27, #imm12] (<= 32760 bytes).
+        VTLBVirtual* vmap;                //4MB (allocated by vtlb_init) // PS2 virtual to x86 physical
+        u32* ppmap;               //4MB (allocated by vtlb_init) // PS2 virtual to PS2 physical
+        uptr fastmem_base;
+
         // first indexer -- 8/16/32/64/128 bit tables [values 0-4]
         // second indexer -- read/write  [0 or 1]
         // third indexer -- 128 possible handlers!
         void* RWFT[5][2][VTLB_HANDLER_ITEMS];
 
         VTLBPhysical pmap[VTLB_PMAP_ITEMS]; //512KB // PS2 physical to x86 physical
-
-        VTLBVirtual* vmap;                //4MB (allocated by vtlb_init) // PS2 virtual to x86 physical
-
-        u32* ppmap;               //4MB (allocated by vtlb_init) // PS2 virtual to PS2 physical
-
-        uptr fastmem_base;
 
         MapData()
         {

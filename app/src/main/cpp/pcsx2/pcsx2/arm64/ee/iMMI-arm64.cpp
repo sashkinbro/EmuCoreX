@@ -90,10 +90,7 @@ void recPLZCW()
 			oakLoad32(OAK_WSCRATCH, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, cpuRegs.GPR.r[_Rs_].UL[lane]))});
 		}
 
-		oakAsm->ASR(OAK_WSCRATCH2, OAK_WSCRATCH, 31);
-		oakAsm->EOR(OAK_WSCRATCH, OAK_WSCRATCH, OAK_WSCRATCH2);
-		oakAsm->CLZ(OAK_WSCRATCH, OAK_WSCRATCH);
-		oakAsm->SUB(OAK_WSCRATCH, OAK_WSCRATCH, 1);
+		oakAsm->CLS(OAK_WSCRATCH, OAK_WSCRATCH);
 		oakStore32(OAK_WSCRATCH, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, cpuRegs.GPR.r[_Rd_].UL[lane]))});
 	}
 	recEndOaknutEmit();
@@ -1980,48 +1977,34 @@ void recPDIVBW()
 
 ////////////////////////////////////////////////////
 
-static void mmi2AccHalfProduct_emit_oaknut(int loreg, int hireg, int sreg, int treg, int half_lane, bool rs_zero, bool rt_zero, bool add)
-{
-	const int accreg = ((half_lane & 2) != 0) ? hireg : loreg;
-	const int acclane = (half_lane & 1) + (((half_lane & 4) != 0) ? 2 : 0);
-	mmi2SignedHalfProduct_emit_oaknut(sreg, treg, half_lane, rs_zero, rt_zero);
-	mmi2LoadWordSource_emit_oaknut(oak::util::W1, accreg, acclane, false);
-	if (add)
-		oakAsm->ADD(oak::util::W1, oak::util::W1, oak::util::W0);
-	else
-		oakAsm->SUB(oak::util::W1, oak::util::W1, oak::util::W0);
-	oakAsm->MOV(oakQRegister(accreg).Selem()[acclane], oak::util::W1);
-}
-
-static void mmi2StoreHorizontalHalfPair_emit_oaknut(int targetreg, int firstlane, int sreg, int treg, int even_half, bool rs_zero, bool rt_zero, bool subtract_even)
-{
-	mmi2SignedHalfProduct_emit_oaknut(sreg, treg, even_half + 1, rs_zero, rt_zero);
-	oakAsm->MOV(oak::util::W2, oak::util::W0);
-	mmi2SignedHalfProduct_emit_oaknut(sreg, treg, even_half, rs_zero, rt_zero);
-	if (subtract_even)
-	{
-		oakAsm->SUB(oak::util::W0, oak::util::W2, oak::util::W0);
-		oakAsm->MOV(oakQRegister(targetreg).Selem()[firstlane], oak::util::W0);
-		oakAsm->MVN(oak::util::W2, oak::util::W2);
-		oakAsm->MOV(oakQRegister(targetreg).Selem()[firstlane + 1], oak::util::W2);
-	}
-	else
-	{
-		oakAsm->ADD(oak::util::W0, oak::util::W0, oak::util::W2);
-		oakAsm->MOV(oakQRegister(targetreg).Selem()[firstlane], oak::util::W0);
-		oakAsm->MOV(oakQRegister(targetreg).Selem()[firstlane + 1], oak::util::W2);
-	}
-}
-
 static void recPHMADH_emit_oaknut(int dstreg, int loreg, int hireg, int sreg, int treg, bool has_rd, bool rs_zero, bool rt_zero)
 {
 	recBeginOaknutEmit();
-	mmi2StoreHorizontalHalfPair_emit_oaknut(loreg, 0, sreg, treg, 0, rs_zero, rt_zero, false);
-	mmi2StoreHorizontalHalfPair_emit_oaknut(hireg, 0, sreg, treg, 2, rs_zero, rt_zero, false);
-	mmi2StoreHorizontalHalfPair_emit_oaknut(loreg, 2, sreg, treg, 4, rs_zero, rt_zero, false);
-	mmi2StoreHorizontalHalfPair_emit_oaknut(hireg, 2, sreg, treg, 6, rs_zero, rt_zero, false);
+	const oak::QReg lo_q = oakQRegister(loreg);
+	const oak::QReg hi_q = oakQRegister(hireg);
+	if (rs_zero || rt_zero)
+	{
+		oakAsm->MOVI(lo_q.B16(), 0);
+		oakAsm->MOVI(hi_q.B16(), 0);
+		if (has_rd)
+			oakAsm->MOVI(oakQRegister(dstreg).B16(), 0);
+		recEndOaknutEmit();
+		return;
+	}
+
+	const oak::QReg s_q = oakQRegister(sreg);
+	const oak::QReg t_q = oakQRegister(treg);
+	oakAsm->SMULL(OAK_QSCRATCH.S4(), oakDRegister(sreg).H4(), oakDRegister(treg).H4());
+	oakAsm->SMULL2(OAK_QSCRATCH2.S4(), s_q.H8(), t_q.H8());
+	oakAsm->UZP1(OAK_QSCRATCH3.S4(), OAK_QSCRATCH.S4(), OAK_QSCRATCH2.S4());
+	oakAsm->UZP2(OAK_QSCRATCH.S4(), OAK_QSCRATCH.S4(), OAK_QSCRATCH2.S4());
+	oakAsm->ADD(OAK_QSCRATCH3.S4(), OAK_QSCRATCH3.S4(), OAK_QSCRATCH.S4());
 	if (has_rd)
-		mmi2WriteRdFromLoHiEvenWords_emit_oaknut(dstreg, loreg, hireg);
+		oakAsm->MOV(oakQRegister(dstreg).B16(), OAK_QSCRATCH3.B16());
+	oakAsm->ZIP1(OAK_QSCRATCH2.S4(), OAK_QSCRATCH3.S4(), OAK_QSCRATCH.S4());
+	oakAsm->ZIP2(OAK_QSCRATCH3.S4(), OAK_QSCRATCH3.S4(), OAK_QSCRATCH.S4());
+	oakAsm->ZIP1(lo_q.D2(), OAK_QSCRATCH2.D2(), OAK_QSCRATCH3.D2());
+	oakAsm->ZIP2(hi_q.D2(), OAK_QSCRATCH2.D2(), OAK_QSCRATCH3.D2());
 	recEndOaknutEmit();
 }
 
@@ -2034,14 +2017,38 @@ void recPHMADH()
 	_clearNeededXMMregs();
 }
 
-static void recPMSUBH_emit_oaknut(int dstreg, int loreg, int hireg, int sreg, int treg, bool has_rd, bool rs_zero, bool rt_zero)
+static void recHalfMulAcc_emit_oaknut(int dstreg, int loreg, int hireg, int sreg, int treg, bool has_rd, bool rs_zero, bool rt_zero, bool add)
 {
 	recBeginOaknutEmit();
-	for (int lane = 0; lane < 8; lane++)
-		mmi2AccHalfProduct_emit_oaknut(loreg, hireg, sreg, treg, lane, rs_zero, rt_zero, false);
+	const oak::QReg lo_q = oakQRegister(loreg);
+	const oak::QReg hi_q = oakQRegister(hireg);
+	if (!rs_zero && !rt_zero)
+	{
+		const oak::QReg s_q = oakQRegister(sreg);
+		const oak::QReg t_q = oakQRegister(treg);
+		oakAsm->SMULL(OAK_QSCRATCH.S4(), oakDRegister(sreg).H4(), oakDRegister(treg).H4());
+		oakAsm->SMULL2(OAK_QSCRATCH2.S4(), s_q.H8(), t_q.H8());
+		oakAsm->ZIP1(OAK_QSCRATCH3.D2(), OAK_QSCRATCH.D2(), OAK_QSCRATCH2.D2());
+		oakAsm->ZIP2(OAK_QSCRATCH2.D2(), OAK_QSCRATCH.D2(), OAK_QSCRATCH2.D2());
+		if (add)
+		{
+			oakAsm->ADD(lo_q.S4(), lo_q.S4(), OAK_QSCRATCH3.S4());
+			oakAsm->ADD(hi_q.S4(), hi_q.S4(), OAK_QSCRATCH2.S4());
+		}
+		else
+		{
+			oakAsm->SUB(lo_q.S4(), lo_q.S4(), OAK_QSCRATCH3.S4());
+			oakAsm->SUB(hi_q.S4(), hi_q.S4(), OAK_QSCRATCH2.S4());
+		}
+	}
 	if (has_rd)
 		mmi2WriteRdFromLoHiEvenWords_emit_oaknut(dstreg, loreg, hireg);
 	recEndOaknutEmit();
+}
+
+static void recPMSUBH_emit_oaknut(int dstreg, int loreg, int hireg, int sreg, int treg, bool has_rd, bool rs_zero, bool rt_zero)
+{
+	recHalfMulAcc_emit_oaknut(dstreg, loreg, hireg, sreg, treg, has_rd, rs_zero, rt_zero, false);
 }
 
 void recPMSUBH()
@@ -2057,12 +2064,34 @@ void recPMSUBH()
 static void recPHMSBH_emit_oaknut(int dstreg, int loreg, int hireg, int sreg, int treg, bool has_rd, bool rs_zero, bool rt_zero)
 {
 	recBeginOaknutEmit();
-	mmi2StoreHorizontalHalfPair_emit_oaknut(loreg, 0, sreg, treg, 0, rs_zero, rt_zero, true);
-	mmi2StoreHorizontalHalfPair_emit_oaknut(hireg, 0, sreg, treg, 2, rs_zero, rt_zero, true);
-	mmi2StoreHorizontalHalfPair_emit_oaknut(loreg, 2, sreg, treg, 4, rs_zero, rt_zero, true);
-	mmi2StoreHorizontalHalfPair_emit_oaknut(hireg, 2, sreg, treg, 6, rs_zero, rt_zero, true);
+	const oak::QReg lo_q = oakQRegister(loreg);
+	const oak::QReg hi_q = oakQRegister(hireg);
+	if (rs_zero || rt_zero)
+	{
+		// Even words = 0 - 0 = 0; odd words = ~0 = 0xffffffff.
+		oakAsm->MOV(OAK_XSCRATCH, 0xffffffff00000000ull);
+		oakAsm->DUP(lo_q.D2(), OAK_XSCRATCH);
+		oakAsm->MOV(hi_q.B16(), lo_q.B16());
+		if (has_rd)
+			oakAsm->MOVI(oakQRegister(dstreg).B16(), 0);
+		recEndOaknutEmit();
+		return;
+	}
+
+	const oak::QReg s_q = oakQRegister(sreg);
+	const oak::QReg t_q = oakQRegister(treg);
+	oakAsm->SMULL(OAK_QSCRATCH.S4(), oakDRegister(sreg).H4(), oakDRegister(treg).H4());
+	oakAsm->SMULL2(OAK_QSCRATCH2.S4(), s_q.H8(), t_q.H8());
+	oakAsm->UZP1(OAK_QSCRATCH3.S4(), OAK_QSCRATCH.S4(), OAK_QSCRATCH2.S4());
+	oakAsm->UZP2(OAK_QSCRATCH.S4(), OAK_QSCRATCH.S4(), OAK_QSCRATCH2.S4());
+	oakAsm->SUB(OAK_QSCRATCH3.S4(), OAK_QSCRATCH.S4(), OAK_QSCRATCH3.S4());
 	if (has_rd)
-		mmi2WriteRdFromLoHiEvenWords_emit_oaknut(dstreg, loreg, hireg);
+		oakAsm->MOV(oakQRegister(dstreg).B16(), OAK_QSCRATCH3.B16());
+	oakAsm->NOT(OAK_QSCRATCH.B16(), OAK_QSCRATCH.B16());
+	oakAsm->ZIP1(OAK_QSCRATCH2.S4(), OAK_QSCRATCH3.S4(), OAK_QSCRATCH.S4());
+	oakAsm->ZIP2(OAK_QSCRATCH3.S4(), OAK_QSCRATCH3.S4(), OAK_QSCRATCH.S4());
+	oakAsm->ZIP1(lo_q.D2(), OAK_QSCRATCH2.D2(), OAK_QSCRATCH3.D2());
+	oakAsm->ZIP2(hi_q.D2(), OAK_QSCRATCH2.D2(), OAK_QSCRATCH3.D2());
 	recEndOaknutEmit();
 }
 
@@ -2216,13 +2245,24 @@ void recPROT3W()
 static void recPMULTH_emit_oaknut(int dstreg, int loreg, int hireg, int sreg, int treg, bool has_rd, bool rs_zero, bool rt_zero)
 {
 	recBeginOaknutEmit();
-	for (int lane = 0; lane < 8; lane++)
+	const oak::QReg lo_q = oakQRegister(loreg);
+	const oak::QReg hi_q = oakQRegister(hireg);
+	if (rs_zero || rt_zero)
 	{
-		const int accreg = ((lane & 2) != 0) ? hireg : loreg;
-		const int acclane = (lane & 1) + (((lane & 4) != 0) ? 2 : 0);
-		mmi2SignedHalfProduct_emit_oaknut(sreg, treg, lane, rs_zero, rt_zero);
-		oakAsm->MOV(oakQRegister(accreg).Selem()[acclane], oak::util::W0);
+		oakAsm->MOVI(lo_q.B16(), 0);
+		oakAsm->MOVI(hi_q.B16(), 0);
+		if (has_rd)
+			oakAsm->MOVI(oakQRegister(dstreg).B16(), 0);
+		recEndOaknutEmit();
+		return;
 	}
+
+	const oak::QReg s_q = oakQRegister(sreg);
+	const oak::QReg t_q = oakQRegister(treg);
+	oakAsm->SMULL(OAK_QSCRATCH.S4(), oakDRegister(sreg).H4(), oakDRegister(treg).H4());
+	oakAsm->SMULL2(OAK_QSCRATCH2.S4(), s_q.H8(), t_q.H8());
+	oakAsm->ZIP1(lo_q.D2(), OAK_QSCRATCH.D2(), OAK_QSCRATCH2.D2());
+	oakAsm->ZIP2(hi_q.D2(), OAK_QSCRATCH.D2(), OAK_QSCRATCH2.D2());
 	if (has_rd)
 		mmi2WriteRdFromLoHiEvenWords_emit_oaknut(dstreg, loreg, hireg);
 	recEndOaknutEmit();
@@ -2348,12 +2388,7 @@ void recPCPYLD()
 
 static void recPMADDH_emit_oaknut(int dstreg, int loreg, int hireg, int sreg, int treg, bool has_rd, bool rs_zero, bool rt_zero)
 {
-	recBeginOaknutEmit();
-	for (int lane = 0; lane < 8; lane++)
-		mmi2AccHalfProduct_emit_oaknut(loreg, hireg, sreg, treg, lane, rs_zero, rt_zero, true);
-	if (has_rd)
-		mmi2WriteRdFromLoHiEvenWords_emit_oaknut(dstreg, loreg, hireg);
-	recEndOaknutEmit();
+	recHalfMulAcc_emit_oaknut(dstreg, loreg, hireg, sreg, treg, has_rd, rs_zero, rt_zero, true);
 }
 
 void recPMADDH()

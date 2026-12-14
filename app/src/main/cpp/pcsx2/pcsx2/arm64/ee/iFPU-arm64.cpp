@@ -181,15 +181,11 @@ static void recMFC1_emit_oaknut()
 	{
 		pxAssert(!GPR_IS_CONST1(_Rt_));
 
-		const int temp = _allocTempXMMreg(XMMT_FPS);
 		recBeginOaknutEmit();
-		const oak::QReg temp_q = oakQRegister(temp);
-		oakAsm->ORR(temp_q.B16(), oakQRegister(regs).B16(), oakQRegister(regs).B16());
-		oakAsm->SSHR(temp_q.S4(), temp_q.S4(), 31);
+		oakAsm->SSHR(OAK_QSCRATCH.S4(), oakQRegister(regs).S4(), 31);
 		oakAsm->MOV(oakQRegister(xmmregt).Selem()[0], oakQRegister(regs).Selem()[0]);
-		oakAsm->MOV(oakQRegister(xmmregt).Selem()[1], temp_q.Selem()[0]);
+		oakAsm->MOV(oakQRegister(xmmregt).Selem()[1], OAK_QSCRATCH.Selem()[0]);
 		recEndOaknutEmit();
-		_freeXMMreg(temp);
 		return;
 	}
 
@@ -830,29 +826,25 @@ static void recCVT_W_emit_oaknut()
 	_deleteFPtoXMMreg(_Fd_, DELETE_REG_FREE_NO_WRITEBACK);
 
 	recBeginOaknutEmit();
+	// FCVTZS already saturates all finite/Inf values with |x| >= 2^31 identically
+	// to EE CVT.W.S; only NaN (exp == 255) needs sign-based saturation fixup.
 	if (regs >= 0)
+	{
+		oakAsm->FCVTZS(OAK_WSCRATCH, oakSRegister(regs));
 		oakAsm->FMOV(OAK_WSCRATCH2, oakSRegister(regs));
+	}
 	else
-		oakLoad32(OAK_WSCRATCH2, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, fpuRegs.fpr[_Fs_].UL))});
-
-	oakAsm->FMOV(OAK_SSCRATCH2, OAK_WSCRATCH2);
-
-	oakAsm->MOV(oak::util::W4, 0x7fffffff);
-	oakAsm->TST(OAK_WSCRATCH2, 0x80000000);
-	oakAsm->MOV(OAK_WSCRATCH2, 0x80000000);
-	oakAsm->CSEL(oak::util::W4, OAK_WSCRATCH2, oak::util::W4, oak::util::NE);
-	oakAsm->FMOV(OAK_WSCRATCH2, OAK_SSCRATCH2);
-	oakAsm->AND(OAK_WSCRATCH2, OAK_WSCRATCH2, 0x7f800000);
-	oakAsm->MOV(OAK_WSCRATCH, 0x4f000000);
-	oakAsm->CMP(OAK_WSCRATCH2, OAK_WSCRATCH);
-	oak::Label cvt_no_saturate;
-	oak::Label cvt_done;
-	oakAsm->B(oak::util::LO, cvt_no_saturate);
-	oakAsm->MOV(OAK_WSCRATCH, oak::util::W4);
-	oakAsm->B(cvt_done);
-	oakAsm->l(cvt_no_saturate);
-	oakAsm->FCVTZS(OAK_WSCRATCH, OAK_SSCRATCH2);
-	oakAsm->l(cvt_done);
+	{
+		oakLoadScalar32(OAK_SSCRATCH2, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, fpuRegs.fpr[_Fs_].UL))});
+		oakAsm->FCVTZS(OAK_WSCRATCH, OAK_SSCRATCH2);
+		oakAsm->FMOV(OAK_WSCRATCH2, OAK_SSCRATCH2);
+	}
+	oakAsm->MOV(oak::util::W4, 0x7fffffffu);
+	oakAsm->TST(OAK_WSCRATCH2, 0x80000000u);
+	oakAsm->CINC(oak::util::W4, oak::util::W4, oak::Cond::NE);
+	oakAsm->UBFX(OAK_WSCRATCH2, OAK_WSCRATCH2, 23, 8);
+	oakAsm->CMP(OAK_WSCRATCH2, 255);
+	oakAsm->CSEL(OAK_WSCRATCH, oak::util::W4, OAK_WSCRATCH, oak::Cond::EQ);
 	oakStore32(OAK_WSCRATCH, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, fpuRegs.fpr[_Fd_].UL))});
 	recEndOaknutEmit();
 }
@@ -887,27 +879,23 @@ static void recDIV_S_emit_oaknut(int info)
 
 	oak::Label nonzero_divisor;
 	oak::Label done;
-	const int sreg = _allocTempXMMreg(XMMT_FPS);
-	const int treg = _allocTempXMMreg(XMMT_FPS);
-	const int srawreg = _allocTempXMMreg(XMMT_FPS);
-	const int trawreg = _allocTempXMMreg(XMMT_FPS);
+	const int sreg = OAK_SSCRATCH.index();
+	const int treg = OAK_SSCRATCH2.index();
 
 	recBeginOaknutEmit();
 	recFpuLoadScalarOperand_emit_oaknut(sreg, _Fs_, EEREC_S, info & PROCESS_EE_S);
 	recFpuLoadScalarOperand_emit_oaknut(treg, _Ft_, EEREC_T, info & PROCESS_EE_T);
-	oakAsm->MOV(oakQRegister(srawreg).Selem()[0], oakQRegister(sreg).Selem()[0]);
-	oakAsm->MOV(oakQRegister(trawreg).Selem()[0], oakQRegister(treg).Selem()[0]);
 	{
 		// x86 recDIVhelper1 parity: the divide-by-zero/invalid path runs in
 		// every clamp mode and is the only place DIV touches the I and D flags.
 		recFpuClearFcr31_emit_oaknut(FPUflagD | FPUflagI);
-		oakAsm->FMOV(OAK_WSCRATCH, oakSRegister(trawreg));
+		oakAsm->FMOV(OAK_WSCRATCH, oakSRegister(treg));
 		oakAsm->AND(OAK_WSCRATCH2, OAK_WSCRATCH, 0x7f800000u);
 		oakAsm->CBNZ(OAK_WSCRATCH2, nonzero_divisor);
 
 		// Denormals are divisors of zero on the EE. Preserve the result sign and
 		// select invalid (0/0) versus divide-by-zero from the raw numerator.
-		oakAsm->FMOV(OAK_WSCRATCH2, oakSRegister(srawreg));
+		oakAsm->FMOV(OAK_WSCRATCH2, oakSRegister(sreg));
 		oakAsm->EOR(OAK_WSCRATCH, OAK_WSCRATCH, OAK_WSCRATCH2);
 		oakAsm->AND(OAK_WSCRATCH, OAK_WSCRATCH, 0x80000000u);
 		oakAsm->MOV(oak::util::W4, 0x7f7fffffu);
@@ -938,11 +926,6 @@ static void recDIV_S_emit_oaknut(int info)
 
 	oakAsm->l(done);
 	recEndOaknutEmit();
-
-	_freeXMMreg(trawreg);
-	_freeXMMreg(srawreg);
-	_freeXMMreg(treg);
-	_freeXMMreg(sreg);
 }
 
 void recDIV_S_xmm(int info)
@@ -1067,26 +1050,21 @@ static void recFpuLoadScalarBitsOperand_emit_oaknut(oak::WReg dst, int fpu_reg, 
 static void recMaxMin_emit_oaknut(int info, bool is_max)
 {
 	const bool clamp = CHECK_FPU_OVERFLOW;
-	int tmp_s = -1, tmp_t = -1, tmp_r = -1;
-	if (clamp || !(info & PROCESS_EE_S))
-		tmp_s = _allocTempXMMreg(XMMT_FPS);
-	if (clamp || !(info & PROCESS_EE_T))
-		tmp_t = _allocTempXMMreg(XMMT_FPS);
-	if (!clamp)
-		tmp_r = _allocTempXMMreg(XMMT_FPS);
+	const bool load_s = clamp || !(info & PROCESS_EE_S);
+	const bool load_t = clamp || !(info & PROCESS_EE_T);
 
 	recBeginOaknutEmit();
 	int sreg = EEREC_S, treg = EEREC_T;
-	if (tmp_s >= 0)
+	if (load_s)
 	{
-		sreg = tmp_s;
+		sreg = OAK_SSCRATCH.index();
 		recFpuLoadScalarOperand_emit_oaknut(sreg, _Fs_, EEREC_S, info & PROCESS_EE_S);
 		if (clamp)
 			recFpuClampSign_emit_oaknut(sreg);
 	}
-	if (tmp_t >= 0)
+	if (load_t)
 	{
-		treg = tmp_t;
+		treg = OAK_SSCRATCH2.index();
 		recFpuLoadScalarOperand_emit_oaknut(treg, _Ft_, EEREC_T, info & PROCESS_EE_T);
 		if (clamp)
 			recFpuClampSign_emit_oaknut(treg);
@@ -1102,19 +1080,12 @@ static void recMaxMin_emit_oaknut(int info, bool is_max)
 	{
 		oakAsm->FCMP(oakSRegister(sreg), oakSRegister(treg));
 		if (is_max)
-			oakAsm->FMAX(oakSRegister(tmp_r), oakSRegister(sreg), oakSRegister(treg));
+			oakAsm->FMAX(OAK_SSCRATCH3, oakSRegister(sreg), oakSRegister(treg));
 		else
-			oakAsm->FMIN(oakSRegister(tmp_r), oakSRegister(sreg), oakSRegister(treg));
-		oakAsm->FCSEL(oakSRegister(EEREC_D), oakSRegister(tmp_r), oakSRegister(treg), oak::Cond::VC); // unordered -> second operand
+			oakAsm->FMIN(OAK_SSCRATCH3, oakSRegister(sreg), oakSRegister(treg));
+		oakAsm->FCSEL(oakSRegister(EEREC_D), OAK_SSCRATCH3, oakSRegister(treg), oak::Cond::VC); // unordered -> second operand
 	}
 	recEndOaknutEmit();
-
-	if (tmp_r >= 0)
-		_freeXMMreg(tmp_r);
-	if (tmp_t >= 0)
-		_freeXMMreg(tmp_t);
-	if (tmp_s >= 0)
-		_freeXMMreg(tmp_s);
 }
 
 static void recMAX_S_emit_oaknut(int info)
@@ -1404,7 +1375,7 @@ static void recRSQRT_S_emit_oaknut(int info)
 	// (DAZ) gives +-max with the sign of Fs and I|SI for 0/0 else D|SD, otherwise
 	// Fs / sqrt(Ft) in the current rounding mode with Extra operand clamps and the
 	// fpuFloat result clamp.
-	const int treg = _allocTempXMMreg(XMMT_FPS);
+	const int treg = OAK_SSCRATCH.index();
 
 	oak::Label nonzero;
 	oak::Label done;
@@ -1452,8 +1423,6 @@ static void recRSQRT_S_emit_oaknut(int info)
 	recFpuClampFloatResult_emit_oaknut(EEREC_D);
 	oakAsm->l(done);
 	recEndOaknutEmit();
-
-	_freeXMMreg(treg);
 }
 
 void recRSQRT_S_xmm(int info)

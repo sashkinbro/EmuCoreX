@@ -2342,7 +2342,7 @@ static u8* recShortBlockLink_emit_oaknut(u32 next_pc, u32 scaled_cycles)
 	recBeginOaknutEmit();
 	oakAsm->MOV(OAK_WSCRATCH, next_pc);
 	oakStore32(OAK_WSCRATCH, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, cpuRegs.pc))});
-	// Update RECCYCLE and sync cycle to memory for the linked block
+	// Update RECCYCLE for the linked block (JITCompile / event handlers call recFlushReccycle).
 	if (scaled_cycles <= 4095)
 		oakAsm->ADD(oak::util::W24, oak::util::W24, (int)scaled_cycles);
 	else
@@ -2350,7 +2350,6 @@ static u8* recShortBlockLink_emit_oaknut(u32 next_pc, u32 scaled_cycles)
 		oakAsm->MOV(OAK_WSCRATCH, scaled_cycles);
 		oakAsm->ADD(oak::util::W24, oak::util::W24, OAK_WSCRATCH);
 	}
-	recFlushReccycle();
 	link_patch = oakGetCurrentCodePointer();
 	oakAsm->NOP();
 	recEndOaknutEmit();

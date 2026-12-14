@@ -424,19 +424,18 @@ public:
 
 	__forceinline int mask() const
 	{
-    static const int32_t shifts[] = { 0, 1, 2, 3 };
-    return static_cast<int>(vaddvq_u32(vshlq_u32(vshrq_n_u32(vreinterpretq_u32_f32(v4s), 31), vld1q_s32(shifts))));
+		static constexpr uint32_t bitmask[4] = {1, 2, 4, 8};
+		return static_cast<int>(vaddvq_u32(vandq_u32(vreinterpretq_u32_s32(vshrq_n_s32(vreinterpretq_s32_f32(v4s), 31)), vld1q_u32(bitmask))));
 	}
 
 	__forceinline bool alltrue() const
 	{
-		// return mask() == 0xf;
-		return ~(vgetq_lane_u64(vreinterpretq_u64_f32(v4s), 0) & vgetq_lane_u64(vreinterpretq_u64_f32(v4s), 1)) == 0;
+		return vminvq_u32(vreinterpretq_u32_f32(v4s)) == 0xffffffffu;
 	}
 
 	__forceinline bool allfalse() const
 	{
-		return (vgetq_lane_u64(vreinterpretq_u64_f32(v4s), 0) | vgetq_lane_u64(vreinterpretq_u64_f32(v4s), 1)) == 0;
+		return vmaxvq_u32(vreinterpretq_u32_f32(v4s)) == 0;
 	}
 
 	__forceinline GSVector4 replace_nan(const GSVector4& v) const

@@ -235,6 +235,68 @@ static int recPrepareStoreAddressToECX_emit_oaknut(bool align16, int value_reg =
 	return value_reg;
 }
 
+static bool recIsZeroStoreGPR(int gpr, u32 bits)
+{
+	if (gpr == 0)
+		return true;
+	if (!GPR_IS_CONST1(gpr))
+		return false;
+
+	switch (bits)
+	{
+		case 8: return (g_cpuConstRegs[gpr].UL[0] & 0xffu) == 0;
+		case 16: return (g_cpuConstRegs[gpr].UL[0] & 0xffffu) == 0;
+		case 32: return g_cpuConstRegs[gpr].UL[0] == 0;
+		case 64: return g_cpuConstRegs[gpr].UD[0] == 0;
+		default: return false;
+	}
+}
+
+static int recReadNonQuadWithAddress(u32 bits, bool sign, bool xmm, const vtlb_ReadRegAllocCallback& alloc_cb)
+{
+	if ((_Rt_ != 0 || xmm) && !GPR_IS_CONST1(_Rs_) && _Imm_ == 0 && _Rs_ != 0 &&
+		CHECK_FASTMEM && !vtlb_IsFaultingPC(recLoadStoreGuestPC()))
+	{
+		const int base = _checkX86reg(X86TYPE_GPR, _Rs_, MODE_READ);
+		if (base >= 0)
+		{
+			_addNeededX86reg(X86TYPE_GPR, _Rs_);
+			return vtlb_DynGenReadNonQuad(bits, sign, xmm, base, alloc_cb);
+		}
+	}
+
+	recLoadAddressToECX_emit_oaknut(false);
+	return vtlb_DynGenReadNonQuad(bits, sign, xmm, EE_HOST_RCX, alloc_cb);
+}
+
+static void recWriteNonQuadGpr_emit_oaknut(u32 bits)
+{
+	const bool try_direct_base = !GPR_IS_CONST1(_Rs_) && _Imm_ == 0 && _Rs_ != 0 &&
+		CHECK_FASTMEM && !vtlb_IsFaultingPC(recLoadStoreGuestPC());
+	if (try_direct_base)
+		_addNeededX86reg(X86TYPE_GPR, _Rs_);
+
+	const int regt = recIsZeroStoreGPR(_Rt_, bits) ? 31 : _allocX86reg(X86TYPE_GPR, _Rt_, MODE_READ);
+	if (GPR_IS_CONST1(_Rs_))
+	{
+		vtlb_DynGenWrite_Const(bits, false, g_cpuConstRegs[_Rs_].UL[0] + _Imm_, regt);
+		return;
+	}
+
+	if (try_direct_base)
+	{
+		const int base = _checkX86reg(X86TYPE_GPR, _Rs_, MODE_READ);
+		if (base >= 0)
+		{
+			vtlb_DynGenWrite(bits, false, base, regt);
+			return;
+		}
+	}
+
+	const int value_reg = recPrepareStoreAddressToECX_emit_oaknut(false, regt);
+	vtlb_DynGenWrite(bits, false, EE_HOST_RCX, value_reg);
+}
+
 
 //////////////////////////////////////////////////////////////////////////////////////////
 //
@@ -244,7 +306,7 @@ static void recLB_emit_oaknut()
 	vtlb_ReadRegAllocCallback alloc_cb = _Rt_ ? []() { return _allocX86reg(X86TYPE_GPR, _Rt_, MODE_WRITE); } : nullptr;
 	const int x86reg = GPR_IS_CONST1(_Rs_) ?
 		vtlb_DynGenReadNonQuad_Const(8, true, false, g_cpuConstRegs[_Rs_].UL[0] + _Imm_, alloc_cb) :
-		(recLoadAddressToECX_emit_oaknut(false), vtlb_DynGenReadNonQuad(8, true, false, EE_HOST_RCX, alloc_cb));
+		recReadNonQuadWithAddress(8, true, false, alloc_cb);
 	pxAssert(!_Rt_ || !GPR_IS_CONST1(_Rt_));
 	if (!_Rt_)
 		_freeX86reg(x86reg);
@@ -264,7 +326,7 @@ static void recLBU_emit_oaknut()
 	vtlb_ReadRegAllocCallback alloc_cb = _Rt_ ? []() { return _allocX86reg(X86TYPE_GPR, _Rt_, MODE_WRITE); } : nullptr;
 	const int x86reg = GPR_IS_CONST1(_Rs_) ?
 		vtlb_DynGenReadNonQuad_Const(8, false, false, g_cpuConstRegs[_Rs_].UL[0] + _Imm_, alloc_cb) :
-		(recLoadAddressToECX_emit_oaknut(false), vtlb_DynGenReadNonQuad(8, false, false, EE_HOST_RCX, alloc_cb));
+		recReadNonQuadWithAddress(8, false, false, alloc_cb);
 	pxAssert(!_Rt_ || !GPR_IS_CONST1(_Rt_));
 	if (!_Rt_)
 		_freeX86reg(x86reg);
@@ -284,7 +346,7 @@ static void recLH_emit_oaknut()
 	vtlb_ReadRegAllocCallback alloc_cb = _Rt_ ? []() { return _allocX86reg(X86TYPE_GPR, _Rt_, MODE_WRITE); } : nullptr;
 	const int x86reg = GPR_IS_CONST1(_Rs_) ?
 		vtlb_DynGenReadNonQuad_Const(16, true, false, g_cpuConstRegs[_Rs_].UL[0] + _Imm_, alloc_cb) :
-		(recLoadAddressToECX_emit_oaknut(false), vtlb_DynGenReadNonQuad(16, true, false, EE_HOST_RCX, alloc_cb));
+		recReadNonQuadWithAddress(16, true, false, alloc_cb);
 	pxAssert(!_Rt_ || !GPR_IS_CONST1(_Rt_));
 	if (!_Rt_)
 		_freeX86reg(x86reg);
@@ -304,7 +366,7 @@ static void recLHU_emit_oaknut()
 	vtlb_ReadRegAllocCallback alloc_cb = _Rt_ ? []() { return _allocX86reg(X86TYPE_GPR, _Rt_, MODE_WRITE); } : nullptr;
 	const int x86reg = GPR_IS_CONST1(_Rs_) ?
 		vtlb_DynGenReadNonQuad_Const(16, false, false, g_cpuConstRegs[_Rs_].UL[0] + _Imm_, alloc_cb) :
-		(recLoadAddressToECX_emit_oaknut(false), vtlb_DynGenReadNonQuad(16, false, false, EE_HOST_RCX, alloc_cb));
+		recReadNonQuadWithAddress(16, false, false, alloc_cb);
 	pxAssert(!_Rt_ || !GPR_IS_CONST1(_Rt_));
 	if (!_Rt_)
 		_freeX86reg(x86reg);
@@ -324,7 +386,7 @@ static void recLW_emit_oaknut()
 	vtlb_ReadRegAllocCallback alloc_cb = _Rt_ ? []() { return _allocX86reg(X86TYPE_GPR, _Rt_, MODE_WRITE); } : nullptr;
 	const int x86reg = GPR_IS_CONST1(_Rs_) ?
 		vtlb_DynGenReadNonQuad_Const(32, true, false, g_cpuConstRegs[_Rs_].UL[0] + _Imm_, alloc_cb) :
-		(recLoadAddressToECX_emit_oaknut(false), vtlb_DynGenReadNonQuad(32, true, false, EE_HOST_RCX, alloc_cb));
+		recReadNonQuadWithAddress(32, true, false, alloc_cb);
 	pxAssert(!_Rt_ || !GPR_IS_CONST1(_Rt_));
 	if (!_Rt_)
 		_freeX86reg(x86reg);
@@ -344,7 +406,7 @@ static void recLWU_emit_oaknut()
 	vtlb_ReadRegAllocCallback alloc_cb = _Rt_ ? []() { return _allocX86reg(X86TYPE_GPR, _Rt_, MODE_WRITE); } : nullptr;
 	const int x86reg = GPR_IS_CONST1(_Rs_) ?
 		vtlb_DynGenReadNonQuad_Const(32, false, false, g_cpuConstRegs[_Rs_].UL[0] + _Imm_, alloc_cb) :
-		(recLoadAddressToECX_emit_oaknut(false), vtlb_DynGenReadNonQuad(32, false, false, EE_HOST_RCX, alloc_cb));
+		recReadNonQuadWithAddress(32, false, false, alloc_cb);
 	pxAssert(!_Rt_ || !GPR_IS_CONST1(_Rt_));
 	if (!_Rt_)
 		_freeX86reg(x86reg);
@@ -363,7 +425,7 @@ static void recLD_emit_oaknut()
 	vtlb_ReadRegAllocCallback alloc_cb = _Rt_ ? []() { return _allocX86reg(X86TYPE_GPR, _Rt_, MODE_WRITE); } : nullptr;
 	const int x86reg = GPR_IS_CONST1(_Rs_) ?
 		vtlb_DynGenReadNonQuad_Const(64, false, false, g_cpuConstRegs[_Rs_].UL[0] + _Imm_, alloc_cb) :
-		(recLoadAddressToECX_emit_oaknut(false), vtlb_DynGenReadNonQuad(64, false, false, EE_HOST_RCX, alloc_cb));
+		recReadNonQuadWithAddress(64, false, false, alloc_cb);
 	pxAssert(!_Rt_ || !GPR_IS_CONST1(_Rt_));
 	if (!_Rt_)
 		_freeX86reg(x86reg);
@@ -394,14 +456,7 @@ void recLQ()
 
 static void recSB_emit_oaknut()
 {
-	const int regt = _allocX86reg(X86TYPE_GPR, _Rt_, MODE_READ);
-	if (GPR_IS_CONST1(_Rs_))
-		vtlb_DynGenWrite_Const(8, false, g_cpuConstRegs[_Rs_].UL[0] + _Imm_, regt);
-	else
-	{
-		const int value_reg = recPrepareStoreAddressToECX_emit_oaknut(false, regt);
-		vtlb_DynGenWrite(8, false, EE_HOST_RCX, value_reg);
-	}
+	recWriteNonQuadGpr_emit_oaknut(8);
 }
 
 void recSB()
@@ -412,14 +467,7 @@ void recSB()
 
 static void recSH_emit_oaknut()
 {
-	const int regt = _allocX86reg(X86TYPE_GPR, _Rt_, MODE_READ);
-	if (GPR_IS_CONST1(_Rs_))
-		vtlb_DynGenWrite_Const(16, false, g_cpuConstRegs[_Rs_].UL[0] + _Imm_, regt);
-	else
-	{
-		const int value_reg = recPrepareStoreAddressToECX_emit_oaknut(false, regt);
-		vtlb_DynGenWrite(16, false, EE_HOST_RCX, value_reg);
-	}
+	recWriteNonQuadGpr_emit_oaknut(16);
 }
 
 void recSH()
@@ -430,14 +478,7 @@ void recSH()
 
 static void recSW_emit_oaknut()
 {
-	const int regt = _allocX86reg(X86TYPE_GPR, _Rt_, MODE_READ);
-	if (GPR_IS_CONST1(_Rs_))
-		vtlb_DynGenWrite_Const(32, false, g_cpuConstRegs[_Rs_].UL[0] + _Imm_, regt);
-	else
-	{
-		const int value_reg = recPrepareStoreAddressToECX_emit_oaknut(false, regt);
-		vtlb_DynGenWrite(32, false, EE_HOST_RCX, value_reg);
-	}
+	recWriteNonQuadGpr_emit_oaknut(32);
 }
 
 void recSW()
@@ -448,14 +489,7 @@ void recSW()
 
 static void recSD_emit_oaknut()
 {
-	const int regt = _allocX86reg(X86TYPE_GPR, _Rt_, MODE_READ);
-	if (GPR_IS_CONST1(_Rs_))
-		vtlb_DynGenWrite_Const(64, false, g_cpuConstRegs[_Rs_].UL[0] + _Imm_, regt);
-	else
-	{
-		const int value_reg = recPrepareStoreAddressToECX_emit_oaknut(false, regt);
-		vtlb_DynGenWrite(64, false, EE_HOST_RCX, value_reg);
-	}
+	recWriteNonQuadGpr_emit_oaknut(64);
 }
 
 void recSD()
@@ -1377,10 +1411,7 @@ static void recLWC1_emit_oaknut()
 	}
 	else
 	{
-		_freeX86reg(EE_HOST_RCX);
-		recLoadAddressToECX_emit_oaknut(false);
-
-		vtlb_DynGenReadNonQuad(32, false, true, EE_HOST_RCX, alloc_cb);
+		recReadNonQuadWithAddress(32, false, true, alloc_cb);
 	}
 
 #endif
@@ -1399,11 +1430,27 @@ static void recSWC1_emit_oaknut()
 #ifndef FPU_RECOMPILE
 	recCall(::R5900::Interpreter::OpcodeImpl::SWC1);
 #else
+	const bool try_direct_base = !GPR_IS_CONST1(_Rs_) && _Imm_ == 0 && _Rs_ != 0 &&
+		CHECK_FASTMEM && !vtlb_IsFaultingPC(recLoadStoreGuestPC());
+	if (try_direct_base)
+		_addNeededX86reg(X86TYPE_GPR, _Rs_);
+
 	const int regt = _allocFPtoXMMreg(_Rt_, MODE_READ);
 	if (GPR_IS_CONST1(_Rs_))
 	{
 		const u32 addr = g_cpuConstRegs[_Rs_].UL[0] + _Imm_;
 		vtlb_DynGenWrite_Const(32, true, addr, regt);
+	}
+	else if (try_direct_base)
+	{
+		const int base = _checkX86reg(X86TYPE_GPR, _Rs_, MODE_READ);
+		if (base >= 0)
+			vtlb_DynGenWrite(32, true, base, regt);
+		else
+		{
+			recPrepareStoreAddressToECX_emit_oaknut(false);
+			vtlb_DynGenWrite(32, true, EE_HOST_RCX, regt);
+		}
 	}
 	else
 	{

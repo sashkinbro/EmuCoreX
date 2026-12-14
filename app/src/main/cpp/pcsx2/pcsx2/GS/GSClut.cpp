@@ -11,6 +11,10 @@
 #include "common/AlignedMalloc.h"
 #include "common/Console.h"
 
+#if defined(_M_ARM64)
+#include <arm_neon.h>
+#endif
+
 GSClut::GSClut(GSLocalMemory* mem)
 	: m_mem(mem)
 {
@@ -497,6 +501,33 @@ void GSClut::GetAlphaMinMax32(int& amin_out, int& amax_out)
 		}
 		else
 		{
+#if defined(_M_ARM64)
+			const u8* src = reinterpret_cast<const u8*>(m_buff32);
+
+			if (GSLocalMemory::m_psm[m_read.TEX0.PSM].pal == 256)
+			{
+				uint8x16_t amin = vdupq_n_u8(0xff);
+				uint8x16_t amax = vdupq_n_u8(0);
+
+				for (int i = 0; i < 16; i++)
+				{
+					const uint8x16_t a = vld4q_u8(src + i * 64).val[3];
+					amin = vminq_u8(amin, a);
+					amax = vmaxq_u8(amax, a);
+				}
+
+				m_read.amin = vminvq_u8(amin);
+				m_read.amax = vmaxvq_u8(amax);
+			}
+			else
+			{
+				pxAssert(GSLocalMemory::m_psm[m_read.TEX0.PSM].pal == 16);
+
+				const uint8x16_t a = vld4q_u8(src).val[3];
+				m_read.amin = vminvq_u8(a);
+				m_read.amax = vmaxvq_u8(a);
+			}
+#else
 			const GSVector4i* p = (const GSVector4i*)m_buff32;
 
 			GSVector4i amin, amax;
@@ -540,6 +571,7 @@ void GSClut::GetAlphaMinMax32(int& amin_out, int& amax_out)
 
 			m_read.amin = v0.min_i16(v1).extract16<0>();
 			m_read.amax = v0.max_i16(v1).extract16<1>();
+#endif
 		}
 	}
 

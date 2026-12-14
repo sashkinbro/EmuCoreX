@@ -10865,7 +10865,6 @@ bool GSDeviceVK::ApplyTFXState(bool already_execed)
 		flags |= DIRTY_FLAG_TFX_UBO;
 	}
 
-	Vulkan::DescriptorSetUpdateBuilder dsub;
 	if (m_current_pipeline_layout != PipelineLayout::TFX)
 	{
 		m_current_pipeline_layout = PipelineLayout::TFX;
@@ -10894,66 +10893,65 @@ bool GSDeviceVK::ApplyTFXState(bool already_execed)
 
 	if (flags & DIRTY_FLAG_TFX_TEXTURES)
 	{
-		// Push descriptors can update only changed bindings. A freshly allocated descriptor set cannot:
-		// every binding must be initialized before the draw which consumes the set.
-		if (!m_use_push_descriptors)
-			flags |= DIRTY_FLAG_TFX_TEXTURES;
-
-		if (flags & DIRTY_FLAG_TFX_TEXTURE_TEX)
-		{
-			dsub.AddCombinedImageSamplerDescriptorWrite(VK_NULL_HANDLE, TFX_TEXTURE_TEXTURE,
-				m_tfx_textures[TFX_TEXTURE_TEXTURE]->GetView(), m_tfx_sampler,
-				m_tfx_textures[TFX_TEXTURE_TEXTURE]->GetVkLayout());
-		}
-		if (flags & DIRTY_FLAG_TFX_TEXTURE_PALETTE)
-		{
-			dsub.AddImageDescriptorWrite(VK_NULL_HANDLE, TFX_TEXTURE_PALETTE,
-				m_tfx_textures[TFX_TEXTURE_PALETTE]->GetView(), m_tfx_textures[TFX_TEXTURE_PALETTE]->GetVkLayout());
-		}
-		if (flags & DIRTY_FLAG_TFX_TEXTURE_RT)
-		{
-			if (UsesInputAttachmentFeedbackPath())
+		auto populate_tfx_writes = [&](Vulkan::DescriptorSetUpdateBuilder& dsub, u32 tex_flags) {
+			if (tex_flags & DIRTY_FLAG_TFX_TEXTURE_TEX)
 			{
-				dsub.AddInputAttachmentDescriptorWrite(
-					VK_NULL_HANDLE, TFX_TEXTURE_RT, m_tfx_textures[TFX_TEXTURE_RT]->GetView(), VK_IMAGE_LAYOUT_GENERAL);
+				dsub.AddCombinedImageSamplerDescriptorWrite(VK_NULL_HANDLE, TFX_TEXTURE_TEXTURE,
+					m_tfx_textures[TFX_TEXTURE_TEXTURE]->GetView(), m_tfx_sampler,
+					m_tfx_textures[TFX_TEXTURE_TEXTURE]->GetVkLayout());
 			}
-			else
+			if (tex_flags & DIRTY_FLAG_TFX_TEXTURE_PALETTE)
 			{
-				dsub.AddImageDescriptorWrite(VK_NULL_HANDLE, TFX_TEXTURE_RT, m_tfx_textures[TFX_TEXTURE_RT]->GetView(),
-					m_tfx_textures[TFX_TEXTURE_RT]->GetVkLayout());
+				dsub.AddImageDescriptorWrite(VK_NULL_HANDLE, TFX_TEXTURE_PALETTE,
+					m_tfx_textures[TFX_TEXTURE_PALETTE]->GetView(), m_tfx_textures[TFX_TEXTURE_PALETTE]->GetVkLayout());
 			}
-		}
-		if (flags & DIRTY_FLAG_TFX_TEXTURE_PRIMID)
-		{
-			dsub.AddImageDescriptorWrite(VK_NULL_HANDLE, TFX_TEXTURE_PRIMID,
-				m_tfx_textures[TFX_TEXTURE_PRIMID]->GetView(), m_tfx_textures[TFX_TEXTURE_PRIMID]->GetVkLayout());
-		}
-		if (flags & DIRTY_FLAG_TFX_TEXTURE_DEPTH)
-		{
-			if (UsesInputAttachmentFeedbackPath())
+			if (tex_flags & DIRTY_FLAG_TFX_TEXTURE_RT)
 			{
-				dsub.AddInputAttachmentDescriptorWrite(
-					VK_NULL_HANDLE, TFX_TEXTURE_DEPTH, m_tfx_textures[TFX_TEXTURE_DEPTH]->GetView(), VK_IMAGE_LAYOUT_GENERAL);
+				if (UsesInputAttachmentFeedbackPath())
+				{
+					dsub.AddInputAttachmentDescriptorWrite(
+						VK_NULL_HANDLE, TFX_TEXTURE_RT, m_tfx_textures[TFX_TEXTURE_RT]->GetView(), VK_IMAGE_LAYOUT_GENERAL);
+				}
+				else
+				{
+					dsub.AddImageDescriptorWrite(VK_NULL_HANDLE, TFX_TEXTURE_RT, m_tfx_textures[TFX_TEXTURE_RT]->GetView(),
+						m_tfx_textures[TFX_TEXTURE_RT]->GetVkLayout());
+				}
 			}
-			else
+			if (tex_flags & DIRTY_FLAG_TFX_TEXTURE_PRIMID)
 			{
-				dsub.AddImageDescriptorWrite(VK_NULL_HANDLE, TFX_TEXTURE_DEPTH, m_tfx_textures[TFX_TEXTURE_DEPTH]->GetView(),
-					m_tfx_textures[TFX_TEXTURE_DEPTH]->GetVkLayout());
+				dsub.AddImageDescriptorWrite(VK_NULL_HANDLE, TFX_TEXTURE_PRIMID,
+					m_tfx_textures[TFX_TEXTURE_PRIMID]->GetView(), m_tfx_textures[TFX_TEXTURE_PRIMID]->GetVkLayout());
 			}
-		}
-		if (flags & DIRTY_FLAG_TFX_TEXTURE_RT_ROV)
-		{
-			dsub.AddImageDescriptorWrite(VK_NULL_HANDLE, TFX_TEXTURE_RT_ROV, m_tfx_textures[TFX_TEXTURE_RT_ROV]->GetView(),
-				m_tfx_textures[TFX_TEXTURE_RT_ROV]->GetVkLayout(), true);
-		}
-		if (flags & DIRTY_FLAG_TFX_TEXTURE_DEPTH_ROV)
-		{
-			dsub.AddImageDescriptorWrite(VK_NULL_HANDLE, TFX_TEXTURE_DEPTH_ROV, m_tfx_textures[TFX_TEXTURE_DEPTH_ROV]->GetView(),
-				m_tfx_textures[TFX_TEXTURE_DEPTH_ROV]->GetVkLayout(), true);
-		}
+			if (tex_flags & DIRTY_FLAG_TFX_TEXTURE_DEPTH)
+			{
+				if (UsesInputAttachmentFeedbackPath())
+				{
+					dsub.AddInputAttachmentDescriptorWrite(
+						VK_NULL_HANDLE, TFX_TEXTURE_DEPTH, m_tfx_textures[TFX_TEXTURE_DEPTH]->GetView(), VK_IMAGE_LAYOUT_GENERAL);
+				}
+				else
+				{
+					dsub.AddImageDescriptorWrite(VK_NULL_HANDLE, TFX_TEXTURE_DEPTH, m_tfx_textures[TFX_TEXTURE_DEPTH]->GetView(),
+						m_tfx_textures[TFX_TEXTURE_DEPTH]->GetVkLayout());
+				}
+			}
+			if (tex_flags & DIRTY_FLAG_TFX_TEXTURE_RT_ROV)
+			{
+				dsub.AddImageDescriptorWrite(VK_NULL_HANDLE, TFX_TEXTURE_RT_ROV, m_tfx_textures[TFX_TEXTURE_RT_ROV]->GetView(),
+					m_tfx_textures[TFX_TEXTURE_RT_ROV]->GetVkLayout(), true);
+			}
+			if (tex_flags & DIRTY_FLAG_TFX_TEXTURE_DEPTH_ROV)
+			{
+				dsub.AddImageDescriptorWrite(VK_NULL_HANDLE, TFX_TEXTURE_DEPTH_ROV, m_tfx_textures[TFX_TEXTURE_DEPTH_ROV]->GetView(),
+					m_tfx_textures[TFX_TEXTURE_DEPTH_ROV]->GetVkLayout(), true);
+			}
+		};
 
 		if (m_use_push_descriptors)
 		{
+			Vulkan::DescriptorSetUpdateBuilder dsub;
+			populate_tfx_writes(dsub, flags);
 			dsub.PushUpdate(cmdbuf, VK_PIPELINE_BIND_POINT_GRAPHICS, m_tfx_pipeline_layout, TFX_DESCRIPTOR_SET_TEXTURES);
 		}
 		else
@@ -10978,6 +10976,8 @@ bool GSDeviceVK::ApplyTFXState(bool already_execed)
 				ds = AllocateFrameDescriptorSet(m_tfx_texture_ds_layout);
 				if (ds == VK_NULL_HANDLE)
 					return false;
+				Vulkan::DescriptorSetUpdateBuilder dsub;
+				populate_tfx_writes(dsub, flags | DIRTY_FLAG_TFX_TEXTURES);
 				dsub.UpdateToDescriptorSet(m_device, ds, true);
 				cache.emplace(key, ds);
 			}
@@ -11003,11 +11003,11 @@ bool GSDeviceVK::ApplyUtilityState(bool already_execed)
 	{
 		m_current_pipeline_layout = PipelineLayout::Utility;
 
-		Vulkan::DescriptorSetUpdateBuilder dsub;
-		dsub.AddCombinedImageSamplerDescriptorWrite(
-			VK_NULL_HANDLE, 0, m_utility_texture->GetView(), m_utility_sampler, m_utility_texture->GetVkLayout());
 		if (m_use_push_descriptors)
 		{
+			Vulkan::DescriptorSetUpdateBuilder dsub;
+			dsub.AddCombinedImageSamplerDescriptorWrite(
+				VK_NULL_HANDLE, 0, m_utility_texture->GetView(), m_utility_sampler, m_utility_texture->GetVkLayout());
 			dsub.PushUpdate(cmdbuf, VK_PIPELINE_BIND_POINT_GRAPHICS, m_utility_pipeline_layout, 0, false);
 		}
 		else
@@ -11027,6 +11027,9 @@ bool GSDeviceVK::ApplyUtilityState(bool already_execed)
 				ds = AllocateFrameDescriptorSet(m_utility_ds_layout);
 				if (ds == VK_NULL_HANDLE)
 					return false;
+				Vulkan::DescriptorSetUpdateBuilder dsub;
+				dsub.AddCombinedImageSamplerDescriptorWrite(
+					VK_NULL_HANDLE, 0, m_utility_texture->GetView(), m_utility_sampler, m_utility_texture->GetVkLayout());
 				dsub.UpdateToDescriptorSet(m_device, ds, true);
 				cache.emplace(key, ds);
 			}

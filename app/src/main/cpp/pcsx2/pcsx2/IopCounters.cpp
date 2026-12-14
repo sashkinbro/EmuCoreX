@@ -17,6 +17,7 @@
 #include "CDVD/CDVD.h"
 
 #include <math.h>
+#include <bit>
 
 /* Config.PsxType == 1: PAL:
 	 VBlank interlaced		50.00 Hz
@@ -92,13 +93,43 @@ static void psxRcntSync(int cntidx)
 
 	if (psxRcntCanCount(cntidx) && psxCounters[cntidx].rate != PSXHBLANK)
 	{
-		const u32 change = (psxRegs.cycle - psxCounters[cntidx].startCycle) / psxCounters[cntidx].rate;
-		if (change > 0)
+		const u32 rate = static_cast<u32>(psxCounters[cntidx].rate);
+		const u32 elapsed = psxRegs.cycle - psxCounters[cntidx].startCycle;
+		if (rate == 1)
 		{
-			psxCounters[cntidx].count += change;
-			psxCounters[cntidx].startCycle += change * psxCounters[cntidx].rate;
-
-			psxCounters[cntidx].startCycle &= ~(psxCounters[cntidx].rate - 1);
+			if (elapsed > 0)
+			{
+				psxCounters[cntidx].count += elapsed;
+				psxCounters[cntidx].startCycle = psxRegs.cycle;
+			}
+		}
+		else if (std::has_single_bit(rate))
+		{
+			const int shift = std::countr_zero(rate);
+			const u32 change = elapsed >> shift;
+			if (change > 0)
+			{
+				psxCounters[cntidx].count += change;
+				psxCounters[cntidx].startCycle = (psxCounters[cntidx].startCycle + (change << shift)) & ~(rate - 1);
+			}
+		}
+		else if (rate == PSXPIXEL)
+		{
+			const u32 change = elapsed / static_cast<u32>(PSXPIXEL);
+			if (change > 0)
+			{
+				psxCounters[cntidx].count += change;
+				psxCounters[cntidx].startCycle = (psxCounters[cntidx].startCycle + change * static_cast<u32>(PSXPIXEL)) & ~(rate - 1);
+			}
+		}
+		else
+		{
+			const u32 change = elapsed / rate;
+			if (change > 0)
+			{
+				psxCounters[cntidx].count += change;
+				psxCounters[cntidx].startCycle = (psxCounters[cntidx].startCycle + change * rate) & ~(rate - 1);
+			}
 		}
 	}
 	else
@@ -499,8 +530,11 @@ void psxRcntUpdate()
 	if (diffusb >= psxCounters[7].deltaCycles)
 	{
 		USBasync(diffusb);
-		psxCounters[7].startCycle += psxCounters[7].rate * (diffusb / psxCounters[7].rate);
-		psxCounters[7].deltaCycles = psxCounters[7].rate;
+		constexpr s32 usb_rate = 36864;
+		const s32 rate = psxCounters[7].rate;
+		const s32 ticks = (rate == usb_rate) ? (diffusb / usb_rate) : (diffusb / rate);
+		psxCounters[7].startCycle += rate * ticks;
+		psxCounters[7].deltaCycles = rate;
 	}
 	else
 		cusb -= diffusb;

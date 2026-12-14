@@ -405,15 +405,23 @@ public:
 	template <int mask>
 	__forceinline GSVector4i blend16(const GSVector4i& a) const
 	{
-		const uint16_t _mask[8] = {((mask) & (1 << 0)) ? (uint16_t)-1 : 0x0,
-			((mask) & (1 << 1)) ? (uint16_t)-1 : 0x0,
-			((mask) & (1 << 2)) ? (uint16_t)-1 : 0x0,
-			((mask) & (1 << 3)) ? (uint16_t)-1 : 0x0,
-			((mask) & (1 << 4)) ? (uint16_t)-1 : 0x0,
-			((mask) & (1 << 5)) ? (uint16_t)-1 : 0x0,
-			((mask) & (1 << 6)) ? (uint16_t)-1 : 0x0,
-			((mask) & (1 << 7)) ? (uint16_t)-1 : 0x0};
-		return GSVector4i(vreinterpretq_s32_u16(vbslq_u16(vld1q_u16(_mask), vreinterpretq_u16_s32(a.v4s), vreinterpretq_u16_s32(v4s))));
+		if constexpr ((mask & 0xff) == 0)
+			return *this;
+		else if constexpr ((mask & 0xff) == 0xff)
+			return a;
+		else
+		{
+			static constexpr uint16_t _mask[8] = {
+				((mask) & (1 << 0)) ? (uint16_t)-1 : 0x0,
+				((mask) & (1 << 1)) ? (uint16_t)-1 : 0x0,
+				((mask) & (1 << 2)) ? (uint16_t)-1 : 0x0,
+				((mask) & (1 << 3)) ? (uint16_t)-1 : 0x0,
+				((mask) & (1 << 4)) ? (uint16_t)-1 : 0x0,
+				((mask) & (1 << 5)) ? (uint16_t)-1 : 0x0,
+				((mask) & (1 << 6)) ? (uint16_t)-1 : 0x0,
+				((mask) & (1 << 7)) ? (uint16_t)-1 : 0x0};
+			return GSVector4i(vreinterpretq_s32_u16(vbslq_u16(vld1q_u16(_mask), vreinterpretq_u16_s32(a.v4s), vreinterpretq_u16_s32(v4s))));
+		}
 	}
 
 	template <int mask>
@@ -431,29 +439,17 @@ public:
 	template <u32 mask>
 	__forceinline GSVector4i smartblend(const GSVector4i& a) const
 	{
-		if (mask == 0)
+		if constexpr (mask == 0)
 			return *this;
-		if (mask == 0xffffffff)
+		else if constexpr (mask == 0xffffffffu)
 			return a;
-
-		if (mask == 0x0000ffff)
-			return blend16<0x55>(a);
-		if (mask == 0xffff0000)
-			return blend16<0xaa>(a);
-
-		for (int i = 0; i < 32; i += 8)
-		{
-			u8 byte = (mask >> i) & 0xff;
-			if (byte != 0xff && byte != 0)
-				return blend(a, GSVector4i(mask));
-		}
-
-		return blend8(a, GSVector4i(mask));
+		else
+			return blend(a, GSVector4i(static_cast<int>(mask)));
 	}
 
 	__forceinline GSVector4i blend(const GSVector4i& a, const GSVector4i& mask) const
 	{
-		return GSVector4i(vreinterpretq_s32_s8(vorrq_s8(vbicq_s8(vreinterpretq_s8_s32(v4s), vreinterpretq_s8_s32(mask.v4s)), vandq_s8(vreinterpretq_s8_s32(mask.v4s), vreinterpretq_s8_s32(a.v4s)))));
+		return GSVector4i(vreinterpretq_s32_s8(vbslq_s8(vreinterpretq_u8_s32(mask.v4s), vreinterpretq_s8_s32(a.v4s), vreinterpretq_s8_s32(v4s))));
 	}
 
 	__forceinline GSVector4i mix16(const GSVector4i& a) const
@@ -1111,7 +1107,7 @@ public:
 
 	__forceinline bool allfalse() const
 	{
-		return (vgetq_lane_u64(vreinterpretq_u64_s32(v4s), 0) | vgetq_lane_u64(vreinterpretq_u64_s32(v4s), 1)) == 0;
+		return vmaxvq_u32(vreinterpretq_u32_s32(v4s)) == 0;
 	}
 
 	template <int i>

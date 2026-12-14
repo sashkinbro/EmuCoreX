@@ -133,14 +133,6 @@ static void eeCoreZeroHostW_emit_oaknut(int hostreg)
 	recEndOaknutEmit();
 }
 
-static void eeCoreNotHostX_emit_oaknut(int hostreg)
-{
-	const oak::XReg host = oakXRegister(hostreg);
-	recBeginOaknutEmit();
-	oakAsm->MVN(host, host);
-	recEndOaknutEmit();
-}
-
 static void eeCoreMoveHostWImm_emit_oaknut(int hostreg, u32 imm)
 {
 	recBeginOaknutEmit();
@@ -193,8 +185,15 @@ static void eeCoreStoreGpr64FromHost_emit_oaknut(int guestreg, int hostreg)
 static void eeCoreStoreGpr64Imm_emit_oaknut(int guestreg, u64 imm)
 {
 	recBeginOaknutEmit();
-	oakAsm->MOV(OAK_XSCRATCH, imm);
-	oakStore64(OAK_XSCRATCH, {oak::util::X27, eeGpr128Offset(guestreg)});
+	if (imm == 0)
+	{
+		oakStore64(oak::util::XZR, {oak::util::X27, eeGpr128Offset(guestreg)});
+	}
+	else
+	{
+		oakAsm->MOV(OAK_XSCRATCH, imm);
+		oakStore64(OAK_XSCRATCH, {oak::util::X27, eeGpr128Offset(guestreg)});
+	}
 	recEndOaknutEmit();
 }
 
@@ -246,49 +245,23 @@ void _flushConstReg(int reg)
 
 void _flushConstRegs(bool delete_const)
 {
-	int zero_reg_count = 0;
 	int minusone_reg_count = 0;
-    u32 i;
+	u32 i;
 	for (i = 0; i < 32; ++i)
 	{
 		if (!GPR_IS_CONST1(i) || g_cpuFlushedConstReg & (1u << i))
 			continue;
 
-		if (g_cpuConstRegs[i].SD[0] == 0)
-			zero_reg_count++;
-		else if (g_cpuConstRegs[i].SD[0] == -1)
+		if (g_cpuConstRegs[i].SD[0] == -1)
 			minusone_reg_count++;
 	}
 
-	// if we have more than one of zero/minus-one, precompute
-	bool rax_is_zero = false;
-	if (zero_reg_count > 1)
-	{
-		eeCoreZeroHostX_emit_oaknut(EE_HOST_RAX);
-		for (i = 0; i < 32; ++i)
-		{
-			if (!GPR_IS_CONST1(i) || g_cpuFlushedConstReg & (1u << i))
-				continue;
-
-			if (g_cpuConstRegs[i].SD[0] == 0)
-			{
-				eeCoreStoreGpr64FromHost_emit_oaknut(i, EE_HOST_RAX);
-				g_cpuFlushedConstReg |= 1u << i;
-				if (delete_const)
-					g_cpuHasConstReg &= ~(1u << i);
-			}
-		}
-		rax_is_zero = true;
-	}
+	// Zero constants already lower to STR XZR without materializing a constant.
+	// Only preload -1 once into OAK_XSCRATCH when multiple registers flush -1.
 	if (minusone_reg_count > 1)
 	{
-		if (!rax_is_zero) {
-			eeCoreMoveHostXImm_emit_oaknut(EE_HOST_RAX, UINT64_MAX);
-        }
-		else {
-			eeCoreNotHostX_emit_oaknut(EE_HOST_RAX);
-        }
-
+		recBeginOaknutEmit();
+		oakAsm->MOV(OAK_XSCRATCH, UINT64_MAX);
 		for (i = 0; i < 32; ++i)
 		{
 			if (!GPR_IS_CONST1(i) || g_cpuFlushedConstReg & (1u << i))
@@ -296,12 +269,13 @@ void _flushConstRegs(bool delete_const)
 
 			if (g_cpuConstRegs[i].SD[0] == -1)
 			{
-				eeCoreStoreGpr64FromHost_emit_oaknut(i, EE_HOST_RAX);
+				oakStore64(OAK_XSCRATCH, {oak::util::X27, eeGpr128Offset(i)});
 				g_cpuFlushedConstReg |= 1u << i;
 				if (delete_const)
 					g_cpuHasConstReg &= ~(1u << i);
 			}
 		}
+		recEndOaknutEmit();
 	}
 
 	// and whatever's left over..

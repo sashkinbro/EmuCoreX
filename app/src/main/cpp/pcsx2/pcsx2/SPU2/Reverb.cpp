@@ -43,16 +43,39 @@ void V_Core::AnalyzeReverbPreset()
 	Console.WriteLn("----------------------------------------------------------");
 }
 
+static __forceinline u64 RevbFastModM(u32 size)
+{
+	struct CacheEntry
+	{
+		u32 size;
+		u64 M;
+	};
+	static thread_local CacheEntry s_cache[2] = {{0, 0}, {0, 0}};
+	if (s_cache[0].size == size)
+		return s_cache[0].M;
+	if (s_cache[1].size == size)
+		return s_cache[1].M;
+	const u64 M = (UINT64_C(0xFFFFFFFFFFFFFFFF) / size) + 1;
+	s_cache[1] = s_cache[0];
+	s_cache[0] = {size, M};
+	return M;
+}
+
+static __forceinline u32 RevbFastIndex(u32 start, u32 size, u64 M, u32 base, s32 offset)
+{
+	const u32 val = base + static_cast<u32>(offset);
+	const u64 lowbits = M * val;
+	const u32 rem = static_cast<u32>((static_cast<unsigned __int128>(lowbits) * size) >> 64);
+	return (rem + start) & 0xf'ffff;
+}
+
 __forceinline s32 V_Core::RevbGetIndexer(s32 offset)
 {
-	u32 start = EffectsStartA & 0x3f'ffff;
-	u32 end = (EffectsEndA & 0x3f'ffff) | 0xffff;
-
-	u32 x = ((Cycles >> 1) + offset) % ((end - start) + 1);
-
-	x += start;
-
-	return x & 0xf'ffff;
+	const u32 start = EffectsStartA & 0x3f'ffff;
+	const u32 end = (EffectsEndA & 0x3f'ffff) | 0xffff;
+	const u32 size = (end - start) + 1;
+	const u64 M = RevbFastModM(size);
+	return static_cast<s32>(RevbFastIndex(start, size, M, Cycles >> 1, offset));
 }
 
 StereoOut32 V_Core::DoReverb(StereoOut32 Input)
@@ -72,24 +95,29 @@ StereoOut32 V_Core::DoReverb(StereoOut32 Input)
 	bool R = Cycles & 1;
 
 	// Calculate the read/write addresses we'll be needing for this session of reverb.
+	const u32 start = EffectsStartA & 0x3f'ffff;
+	const u32 end = (EffectsEndA & 0x3f'ffff) | 0xffff;
+	const u32 size = (end - start) + 1;
+	const u64 M = RevbFastModM(size);
+	const u32 base = Cycles >> 1;
 
-	const u32 same_src = RevbGetIndexer(R ? Revb.SAME_R_SRC : Revb.SAME_L_SRC);
-	const u32 same_dst = RevbGetIndexer(R ? Revb.SAME_R_DST : Revb.SAME_L_DST);
-	const u32 same_prv = RevbGetIndexer(R ? Revb.SAME_R_DST - 1 : Revb.SAME_L_DST - 1);
+	const u32 same_src = RevbFastIndex(start, size, M, base, R ? Revb.SAME_R_SRC : Revb.SAME_L_SRC);
+	const u32 same_dst = RevbFastIndex(start, size, M, base, R ? Revb.SAME_R_DST : Revb.SAME_L_DST);
+	const u32 same_prv = RevbFastIndex(start, size, M, base, R ? Revb.SAME_R_DST - 1 : Revb.SAME_L_DST - 1);
 
-	const u32 diff_src = RevbGetIndexer(R ? Revb.DIFF_L_SRC : Revb.DIFF_R_SRC);
-	const u32 diff_dst = RevbGetIndexer(R ? Revb.DIFF_R_DST : Revb.DIFF_L_DST);
-	const u32 diff_prv = RevbGetIndexer(R ? Revb.DIFF_R_DST - 1 : Revb.DIFF_L_DST - 1);
+	const u32 diff_src = RevbFastIndex(start, size, M, base, R ? Revb.DIFF_L_SRC : Revb.DIFF_R_SRC);
+	const u32 diff_dst = RevbFastIndex(start, size, M, base, R ? Revb.DIFF_R_DST : Revb.DIFF_L_DST);
+	const u32 diff_prv = RevbFastIndex(start, size, M, base, R ? Revb.DIFF_R_DST - 1 : Revb.DIFF_L_DST - 1);
 
-	const u32 comb1_src = RevbGetIndexer(R ? Revb.COMB1_R_SRC : Revb.COMB1_L_SRC);
-	const u32 comb2_src = RevbGetIndexer(R ? Revb.COMB2_R_SRC : Revb.COMB2_L_SRC);
-	const u32 comb3_src = RevbGetIndexer(R ? Revb.COMB3_R_SRC : Revb.COMB3_L_SRC);
-	const u32 comb4_src = RevbGetIndexer(R ? Revb.COMB4_R_SRC : Revb.COMB4_L_SRC);
+	const u32 comb1_src = RevbFastIndex(start, size, M, base, R ? Revb.COMB1_R_SRC : Revb.COMB1_L_SRC);
+	const u32 comb2_src = RevbFastIndex(start, size, M, base, R ? Revb.COMB2_R_SRC : Revb.COMB2_L_SRC);
+	const u32 comb3_src = RevbFastIndex(start, size, M, base, R ? Revb.COMB3_R_SRC : Revb.COMB3_L_SRC);
+	const u32 comb4_src = RevbFastIndex(start, size, M, base, R ? Revb.COMB4_R_SRC : Revb.COMB4_L_SRC);
 
-	const u32 apf1_src = RevbGetIndexer(R ? (Revb.APF1_R_DST - Revb.APF1_SIZE) : (Revb.APF1_L_DST - Revb.APF1_SIZE));
-	const u32 apf1_dst = RevbGetIndexer(R ? Revb.APF1_R_DST : Revb.APF1_L_DST);
-	const u32 apf2_src = RevbGetIndexer(R ? (Revb.APF2_R_DST - Revb.APF2_SIZE) : (Revb.APF2_L_DST - Revb.APF2_SIZE));
-	const u32 apf2_dst = RevbGetIndexer(R ? Revb.APF2_R_DST : Revb.APF2_L_DST);
+	const u32 apf1_src = RevbFastIndex(start, size, M, base, R ? (Revb.APF1_R_DST - Revb.APF1_SIZE) : (Revb.APF1_L_DST - Revb.APF1_SIZE));
+	const u32 apf1_dst = RevbFastIndex(start, size, M, base, R ? Revb.APF1_R_DST : Revb.APF1_L_DST);
+	const u32 apf2_src = RevbFastIndex(start, size, M, base, R ? (Revb.APF2_R_DST - Revb.APF2_SIZE) : (Revb.APF2_L_DST - Revb.APF2_SIZE));
+	const u32 apf2_dst = RevbFastIndex(start, size, M, base, R ? Revb.APF2_R_DST : Revb.APF2_L_DST);
 
 	// -----------------------------------------
 	//          Optimized IRQ Testing !
