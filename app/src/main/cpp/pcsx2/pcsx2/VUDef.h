@@ -245,6 +245,13 @@ struct mVU_Globals
     // ARM64 FP default NaN (positive). x86 SSE yields 0xffc00000 for invalid operations, so the flag
     // packs read a result lane equal to this as negative (x86 S flag parity).
     u32   defNaN  [4] = __four(0x7fc00000);
+    // Single-lane weight 0x11 at each NEON lane (avoids runtime EXT on natural-lane scalar flag packs).
+    u32   macWeightLane[4][4] = {
+        { 0x11, 0, 0, 0 },
+        { 0, 0x11, 0, 0 },
+        { 0, 0, 0x11, 0 },
+        { 0, 0, 0, 0x11 },
+    };
 #undef __four
 };
 

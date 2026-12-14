@@ -87,19 +87,15 @@ static __fi void mVUIrLoadReg_oaknut(int reg, s64 offset, int xyzw)
 	switch (xyzw & 0xf)
 	{
 		case 8:
-			oakAsm->EOR(dst_q.B16(), dst_q.B16(), dst_q.B16());
 			oakLoadScalar32(dst_s, mVUIrOakCpuMem(offset));
 			break;
 		case 4:
-			oakAsm->EOR(dst_q.B16(), dst_q.B16(), dst_q.B16());
 			oakLoadScalar32(dst_s, mVUIrOakCpuMem(offset + 4));
 			break;
 		case 2:
-			oakAsm->EOR(dst_q.B16(), dst_q.B16(), dst_q.B16());
 			oakLoadScalar32(dst_s, mVUIrOakCpuMem(offset + 8));
 			break;
 		case 1:
-			oakAsm->EOR(dst_q.B16(), dst_q.B16(), dst_q.B16());
 			oakLoadScalar32(dst_s, mVUIrOakCpuMem(offset + 12));
 			break;
 		case 12:
@@ -137,11 +133,18 @@ static __fi void mVUIrPshufd_oaknut(int dst, int src, u8 imm)
 static __fi void mVUIrSaveReg_oaknut(int reg, s64 offset, int xyzw, bool modXYZW)
 {
 	const oak::QReg src_q = oakQRegister(reg);
-	const int mask = xyzw & 0xf;
+	int mask = xyzw & 0xf;
 	recBeginOaknutEmit();
 	if (mask == 0xf)
 	{
 		oakStore128(src_q, mVUIrOakCpuMem(offset));
+		recEndOaknutEmit();
+		return;
+	}
+
+	if (mask == 8)
+	{
+		oakStoreScalar32(oakSRegister(reg), mVUIrOakCpuMem(offset));
 		recEndOaknutEmit();
 		return;
 	}
@@ -152,6 +155,18 @@ static __fi void mVUIrSaveReg_oaknut(int reg, s64 offset, int xyzw, bool modXYZW
 		mVUIrStoreLane_oaknut(src_q, offset, modXYZW ? 0 : lane, lane);
 		recEndOaknutEmit();
 		return;
+	}
+
+	if ((mask & 0xc) == 0xc)
+	{
+		oakStoreVector64(oakDRegister(reg), mVUIrOakCpuMem(offset));
+		mask &= ~0xc;
+	}
+	if ((mask & 0x3) == 0x3)
+	{
+		oakAsm->UMOV(OAK_XSCRATCH, src_q.Delem()[1]);
+		oakStore64(OAK_XSCRATCH, mVUIrOakCpuMem(offset + 8));
+		mask &= ~0x3;
 	}
 
 	if (mask & 8)
@@ -203,10 +218,20 @@ static __fi void mVUIrMergeRegs_oaknut(int dest, int src, int xyzw, bool modXYZW
 		}
 	}
 
-	xyzw = ((xyzw & 1) << 3) | ((xyzw & 2) << 1) | ((xyzw & 4) >> 1) | ((xyzw & 8) >> 3);
+	u32 bits = static_cast<u32>(((xyzw & 1) << 3) | ((xyzw & 2) << 1) | ((xyzw & 4) >> 1) | ((xyzw & 8) >> 3));
+	if ((bits & 0x3u) == 0x3u)
+	{
+		oakAsm->MOV(dst_q.Delem()[0], src_q.Delem()[0]);
+		bits &= ~0x3u;
+	}
+	if ((bits & 0xcu) == 0xcu)
+	{
+		oakAsm->MOV(dst_q.Delem()[1], src_q.Delem()[1]);
+		bits &= ~0xcu;
+	}
 	for (u32 i = 0; i < 4; ++i)
 	{
-		if (xyzw & (1u << i))
+		if (bits & (1u << i))
 			oakAsm->MOV(dst_q.Selem()[i], src_q.Selem()[i]);
 	}
 	recEndOaknutEmit();
@@ -481,11 +506,10 @@ protected:
 			{
 				recBeginOaknutEmit();
 				const oak::QReg dst_q = oakQRegister(reg);
-				oakAsm->EOR(dst_q.B16(), dst_q.B16(), dst_q.B16());
-				oakAsm->FMOV(oakSRegister(reg), oakWRegister(i));
-				if (!_XYZWss(xyzw)) {
-					oakAsm->DUP(dst_q.S4(), dst_q.Selem()[0]);
-                }
+				if (_XYZWss(xyzw))
+					oakAsm->FMOV(oakSRegister(reg), oakWRegister(i));
+				else
+					oakAsm->DUP(dst_q.S4(), oakWRegister(i));
 				recEndOaknutEmit();
                 return;
 			}
@@ -493,9 +517,7 @@ protected:
 
 		recBeginOaknutEmit();
 		const oak::QReg dst_q = oakQRegister(reg);
-		oakAsm->EOR(dst_q.B16(), dst_q.B16(), dst_q.B16());
-		oakLoad32(OAK_WSCRATCH, mVUIrOakCpuMem(static_cast<s64>(offsetof(cpuRegistersPack, vuRegs[index].VI[REG_I]))));
-		oakAsm->FMOV(oakSRegister(reg), OAK_WSCRATCH);
+		oakLoadScalar32(oakSRegister(reg), mVUIrOakCpuMem(static_cast<s64>(offsetof(cpuRegistersPack, vuRegs[index].VI[REG_I]))));
 		if (!_XYZWss(xyzw)) {
 			oakAsm->DUP(dst_q.S4(), dst_q.Selem()[0]);
         }

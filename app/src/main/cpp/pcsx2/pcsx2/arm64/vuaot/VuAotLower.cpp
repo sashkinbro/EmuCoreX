@@ -1749,16 +1749,13 @@ namespace vuaot
 			// so the select needs no copy.
 			const bool inOut = out != to && out != from;
 			const int a = inOut ? out : TempV(), b = TempV();
-			armAsm->Sshr(V(a).V4S(), V(to).V4S(), 31);
-			armAsm->Ushr(V(a).V4S(), V(a).V4S(), 1);
-			armAsm->Eor(V(a).V16B(), V(a).V16B(), V(to).V16B());
-			armAsm->Sshr(V(b).V4S(), V(from).V4S(), 31);
-			armAsm->Ushr(V(b).V4S(), V(b).V4S(), 1);
-			armAsm->Eor(V(b).V16B(), V(b).V16B(), V(from).V16B());
+			armAsm->And(V(b).V16B(), V(to).V16B(), V(from).V16B());
+			armAsm->Sshr(V(b).V4S(), V(b).V4S(), 31);
 			if (isMax)
-				armAsm->Cmgt(V(a).V4S(), V(a).V4S(), V(b).V4S());
+				armAsm->Cmgt(V(a).V4S(), V(to).V4S(), V(from).V4S());
 			else
-				armAsm->Cmgt(V(a).V4S(), V(b).V4S(), V(a).V4S());
+				armAsm->Cmgt(V(a).V4S(), V(from).V4S(), V(to).V4S());
+			armAsm->Eor(V(a).V16B(), V(a).V16B(), V(b).V16B());
 			// out = a ? to : from
 			if (!inOut)
 				armAsm->Mov(V(out).V16B(), V(a).V16B());
@@ -2628,7 +2625,6 @@ namespace vuaot
 					emit(t);
 					const int d = DefV(id);
 					armAsm->Fminnm(V(d).V4S(), V(t).V4S(), V(kCMax).V4S());
-					armAsm->Fminnm(V(d).V4S(), V(d).V4S(), V(kCMax).V4S()); // second MINNM: any NaN becomes +max like x86 MINPS
 					armAsm->Fmaxnm(V(d).V4S(), V(d).V4S(), V(kCMin).V4S());
 				}
 				else
@@ -2758,7 +2754,6 @@ namespace vuaot
 			}
 			const auto clampF = [&](int d, int t) {
 				armAsm->Fminnm(V(d).V4S(), V(t).V4S(), V(kCMax).V4S());
-				armAsm->Fminnm(V(d).V4S(), V(d).V4S(), V(kCMax).V4S()); // second MINNM: any NaN becomes +max like x86 MINPS
 				armAsm->Fmaxnm(V(d).V4S(), V(d).V4S(), V(kCMin).V4S());
 			};
 			if (in.op == Op::Opmula)
@@ -2805,7 +2800,6 @@ namespace vuaot
 			const int fs = VecOperand(in.args, 0);
 			const UOp op = static_cast<UOp>(in.sub);
 			const float* ftoi[4] = {nullptr, mVUglob.FTOI_4, mVUglob.FTOI_12, mVUglob.FTOI_15};
-			const float* itof[4] = {nullptr, mVUglob.ITOF_4, mVUglob.ITOF_12, mVUglob.ITOF_15};
 			switch (op)
 			{
 				case UOp::ABS:
@@ -2816,42 +2810,32 @@ namespace vuaot
 				}
 				case UOp::FTOI0: case UOp::FTOI4: case UOp::FTOI12: case UOp::FTOI15:
 				{
-					// mVU_FTOIx: scale, NaN lanes saturate by sign, Fcvtzs.
+					// mVU_FTOIx: scale, saturate Inf/NaN via SMIN+UMIN with kCMax/kCMin, Fcvtzs.
 					const int k = static_cast<int>(op) - static_cast<int>(UOp::FTOI0);
 					int x = fs;
-					const int c = TempV();
 					if (ftoi[k])
 					{
+						const int c = TempV();
 						x = TempV();
 						armAsm->Ldr(V(c), a64::MemOperand(xGlob, G(ftoi[k])));
 						armAsm->Fmul(V(x).V4S(), V(fs).V4S(), V(c).V4S());
 					}
-					const int nn = TempV(), sat = TempV();
-					armAsm->Fcmeq(V(nn).V4S(), V(x).V4S(), V(x).V4S());
-					armAsm->Sshr(V(sat).V4S(), V(x).V4S(), 31);
-					armAsm->Ldr(V(c), a64::MemOperand(xGlob, G(&mVUglob.absclip[0])));
-					armAsm->Eor(V(sat).V16B(), V(sat).V16B(), V(c).V16B());
+					const int t = TempV();
+					armAsm->Smin(V(t).V4S(), V(x).V4S(), V(kCMax).V4S());
+					armAsm->Umin(V(t).V4S(), V(t).V4S(), V(kCMin).V4S());
 					const int d = DefV(id);
-					armAsm->Fcvtzs(V(d).V4S(), V(x).V4S());
-					armAsm->Bif(V(d).V16B(), V(sat).V16B(), V(nn).V16B());
+					armAsm->Fcvtzs(V(d).V4S(), V(t).V4S());
 					break;
 				}
 				default:
 				{
+					static constexpr int itofBits[4] = {0, 4, 12, 15};
 					const int k = static_cast<int>(op) - static_cast<int>(UOp::ITOF0);
-					if (itof[k])
-					{
-						const int c = TempV(), t = TempV();
-						armAsm->Scvtf(V(t).V4S(), V(fs).V4S());
-						armAsm->Ldr(V(c), a64::MemOperand(xGlob, G(itof[k])));
-						const int d = DefV(id);
-						armAsm->Fmul(V(d).V4S(), V(t).V4S(), V(c).V4S());
-					}
+					const int d = DefV(id);
+					if (itofBits[k])
+						armAsm->Scvtf(V(d).V4S(), V(fs).V4S(), itofBits[k]);
 					else
-					{
-						const int d = DefV(id);
 						armAsm->Scvtf(V(d).V4S(), V(fs).V4S());
-					}
 					break;
 				}
 			}
@@ -2871,10 +2855,8 @@ namespace vuaot
 			armAsm->And(V(t2).V16B(), V(fs).V16B(), V(c).V16B());
 			armAsm->Cmeq(V(t2).V4S(), V(t2).V4S(), 0);
 			armAsm->Bic(V(t2).V16B(), V(fs).V16B(), V(t2).V16B());
-			armAsm->Ldr(V(c), a64::MemOperand(xGlob, G(&mVUglob.absclip[0])));
-			armAsm->And(V(t1).V16B(), V(t1).V16B(), V(c).V16B());
-			armAsm->Ldr(V(c), a64::MemOperand(xGlob, G(&mVUglob.signbit[0])));
-			armAsm->Eor(V(t0).V16B(), V(t2).V16B(), V(c).V16B());
+			armAsm->Fabs(V(t1).V4S(), V(t1).V4S());
+			armAsm->Fneg(V(t0).V4S(), V(t2).V4S());
 			armAsm->Cmgt(V(t2).V4S(), V(t2).V4S(), V(t1).V4S());
 			armAsm->Cmgt(V(t0).V4S(), V(t0).V4S(), V(t1).V4S());
 			armAsm->Ldr(V(c), a64::MemOperand(xGlob, G(&mVUglob.clipWeights[0])));
@@ -3099,7 +3081,6 @@ namespace vuaot
 			const int g9 = TempG(), g10 = TempG(), g11 = TempG(), g12 = TempG();
 			// Every register is taken before the first branch: allocating
 			// later could emit a spill on one path only.
-			const int absc = (op == LOp::DIV) ? -1 : TempV();
 			const int cf = env_.clampExtra ? TempV() : -1, cd = env_.clampExtra ? TempV() : -1;
 			// x86 SSE_DIVSS clamps both operands (mVUclamp3) at the Extra and Preserve Sign modes.
 			const auto clampInto = [&](int dst, int src) {
@@ -3134,7 +3115,6 @@ namespace vuaot
 				if (!skipClamp && (env_.clampOverflow || env_.clampExtra))
 				{
 					armAsm->Fminnm(S(q), S(q), S(kCMax));
-					armAsm->Fminnm(S(q), S(q), S(kCMax)); // second MINNM: any NaN becomes +max like x86 MINPS
 					armAsm->Fmaxnm(S(q), S(q), S(kCMin));
 				}
 				if (env_.softwareFlush)
@@ -3184,12 +3164,7 @@ namespace vuaot
 					break;
 				case LOp::SQRT:
 				{
-					a64::Label notNeg;
-					armAsm->Umov(W(g9), V(ftR).V4S(), 0);
-					armAsm->Tbz(W(g9), 31, &notNeg);
-					armAsm->Ldr(V(absc), a64::MemOperand(xGlob, G(&mVUglob.absclip[0])));
-					armAsm->And(V(ftR).V16B(), V(ftR).V16B(), V(absc).V16B());
-					armAsm->Bind(&notNeg);
+					armAsm->Fabs(S(ftR), S(ftR));
 					if (env_.softwareFlush)
 						armAsm->Umov(W(g10), V(ftR).V4S(), 0);
 					if (env_.clampOverflow)
@@ -3209,12 +3184,7 @@ namespace vuaot
 				}
 				default:
 				{
-					a64::Label notNeg;
-					armAsm->Umov(W(g9), V(ftR).V4S(), 0);
-					armAsm->Tbz(W(g9), 31, &notNeg);
-					armAsm->Ldr(V(absc), a64::MemOperand(xGlob, G(&mVUglob.absclip[0])));
-					armAsm->And(V(ftR).V16B(), V(ftR).V16B(), V(absc).V16B());
-					armAsm->Bind(&notNeg);
+					armAsm->Fabs(S(ftR), S(ftR));
 					armAsm->Umov(W(g12), V(ftR).V4S(), 0);
 					armAsm->Fsqrt(S(ftR), S(ftR));
 					armAsm->Tst(W(g12), kExpMask);
@@ -3335,7 +3305,8 @@ namespace vuaot
 				else
 				{
 					armAsm->Fminnm(S(x), S(x), S(kCMax));
-					armAsm->Fminnm(S(x), S(x), S(kCMax)); // second MINNM: any NaN becomes +max like x86 MINPS
+					if (!result)
+						armAsm->Fminnm(S(x), S(x), S(kCMax)); // second MINNM: any NaN becomes +max like x86 MINPS
 					armAsm->Fmaxnm(S(x), S(x), S(kCMin));
 				}
 			};
@@ -3382,10 +3353,8 @@ namespace vuaot
 			};
 			// x86 mVU_sumXYZ (DPPS 0x71): (x*x + y*y) + z*z into lane 0 of dst.
 			const auto sumXYZ = [&](int dst, int src, int t) {
-				armAsm->Fmul(V(dst).V4S(), V(src).V4S(), V(src).V4S());
-				lane(t, dst, 1);
-				armAsm->Fadd(S(dst), S(dst), S(t));
 				armAsm->Fmul(V(t).V4S(), V(src).V4S(), V(src).V4S());
+				armAsm->Faddp(S(dst), V(t).V2S());
 				lane(t, t, 2);
 				armAsm->Fadd(S(dst), S(dst), S(t));
 			};

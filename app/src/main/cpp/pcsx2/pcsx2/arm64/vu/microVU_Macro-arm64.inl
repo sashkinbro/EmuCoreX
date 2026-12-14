@@ -1370,9 +1370,7 @@ static void recCFC2LoadSigned32FromCpu_emit_oaknut(int regt, s64 offset)
 static void recCFC2LoadUnsigned16FromCpu_emit_oaknut(int regt, s64 offset)
 {
 	recBeginOaknutEmit();
-	oakAsm->MOV(OAK_XSCRATCH, static_cast<u64>(offset));
-	oakAsm->ADD(OAK_XSCRATCH, oak::util::X27, OAK_XSCRATCH);
-	oakAsm->LDRH(oakWRegister(regt), OAK_XSCRATCH);
+	oakLoad16(oakWRegister(regt), {oak::util::X27, offset});
 	recEndOaknutEmit();
 }
 
@@ -1531,9 +1529,7 @@ static void recCTC2WriteStatus_emit_oaknut(int xmmtemp)
 	oakAsm->ORR(OAK_WSCRATCH2, OAK_WSCRATCH2, OAK_WSCRATCH);
 
 	oakAsm->DUP(oakQRegister(xmmtemp).S4(), OAK_WSCRATCH2);
-	oakAsm->MOV(OAK_XSCRATCH, static_cast<u64>(offsetof(cpuRegistersPack, vuRegs[0].micro_statusflags)));
-	oakAsm->ADD(OAK_XSCRATCH, oak::util::X27, OAK_XSCRATCH);
-	oakAsm->STR(oakQRegister(xmmtemp), OAK_XSCRATCH);
+	oakStore128(oakQRegister(xmmtemp), {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, vuRegs[0].micro_statusflags))});
 
 	recEndOaknutEmit();
 }
@@ -1736,18 +1732,14 @@ static void recMoveQ_emit_oaknut(int dst, int src)
 static void recLoadQFromCpu_emit_oaknut(int dst, s64 offset)
 {
 	recBeginOaknutEmit();
-	oakAsm->MOV(OAK_XSCRATCH, static_cast<u64>(offset));
-	oakAsm->ADD(OAK_XSCRATCH, oak::util::X27, OAK_XSCRATCH);
-	oakAsm->LDR(oakQRegister(dst), OAK_XSCRATCH);
+	oakLoad128(oakQRegister(dst), {oak::util::X27, offset});
 	recEndOaknutEmit();
 }
 
 static void recStoreQToCpu_emit_oaknut(int src, s64 offset)
 {
 	recBeginOaknutEmit();
-	oakAsm->MOV(OAK_XSCRATCH, static_cast<u64>(offset));
-	oakAsm->ADD(OAK_XSCRATCH, oak::util::X27, OAK_XSCRATCH);
-	oakAsm->STR(oakQRegister(src), OAK_XSCRATCH);
+	oakStore128(oakQRegister(src), {oak::util::X27, offset});
 	recEndOaknutEmit();
 }
 
@@ -1995,10 +1987,7 @@ static void recLQC2AddressToECX_emit_oaknut()
 	const oak::WReg addr = oakWRegister(VU_HOST_T2);
 	recMoveGPRtoOakWForMacroVU(addr, _Rs_);
 	if (_Imm_ != 0)
-	{
-		oakAsm->MOV(oak::util::W4, static_cast<u32>(_Imm_));
-		oakAsm->ADD(addr, addr, oak::util::W4);
-	}
+		oakAddSignedImm(addr, addr, _Imm_, oak::util::W4);
 	oakAsm->AND(addr, addr, oak::BitImm32(~0x0fu));
 
 	recEndOaknutEmit();
@@ -2015,10 +2004,7 @@ static void recSQC2AddressToECX_emit_oaknut()
 	{
 		recMoveGPRtoOakWForMacroVU(addr, _Rs_);
 		if (_Imm_ != 0)
-		{
-			oakAsm->MOV(oak::util::W4, static_cast<u32>(_Imm_));
-			oakAsm->ADD(addr, addr, oak::util::W4);
-		}
+			oakAddSignedImm(addr, addr, _Imm_, oak::util::W4);
 	}
 	else
 	{
@@ -2033,9 +2019,7 @@ static void recSQC2VF00ToTemp_emit_oaknut(int ftreg)
 {
 	recBeginOaknutEmit();
 
-	oakAsm->MOV(OAK_XSCRATCH, static_cast<u64>(offsetof(cpuRegistersPack, vuRegs[0].VF[0].F)));
-	oakAsm->ADD(OAK_XSCRATCH, oak::util::X27, OAK_XSCRATCH);
-	oakAsm->LDR(oakQRegister(ftreg), OAK_XSCRATCH);
+	oakLoad128(oakQRegister(ftreg), {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, vuRegs[0].VF[0].F))});
 
 	recEndOaknutEmit();
 }

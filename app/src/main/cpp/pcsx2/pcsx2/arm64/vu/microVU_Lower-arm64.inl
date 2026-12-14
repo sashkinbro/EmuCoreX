@@ -353,15 +353,20 @@ static __fi void mVU_pshufd_oaknut(int dst, int src, u8 imm)
 {
 	const oak::QReg dst_q = oakQRegister(dst);
 	const oak::QReg src_q = oakQRegister(src);
+	if (imm == 0xe4) { if (dst != src) oakAsm->MOV(dst_q.B16(), src_q.B16()); return; }
+	if (imm == 0x00) { oakAsm->DUP(dst_q.S4(), src_q.Selem()[0]); return; }
+	if (imm == 0x55) { oakAsm->DUP(dst_q.S4(), src_q.Selem()[1]); return; }
+	if (imm == 0xaa) { oakAsm->DUP(dst_q.S4(), src_q.Selem()[2]); return; }
+	if (imm == 0xff) { oakAsm->DUP(dst_q.S4(), src_q.Selem()[3]); return; }
+	if (imm == 0x1b)
+	{
+		oakAsm->REV64(OAK_QSCRATCH3.S4(), src_q.S4());
+		oakAsm->EXT(dst_q.B16(), OAK_QSCRATCH3.B16(), OAK_QSCRATCH3.B16(), 8);
+		return;
+	}
 	oakLoad128(OAK_QSCRATCH3,
 		mVUAllocOakCpuMem(static_cast<s64>(offsetof(cpuRegistersPack, shuffle.data[imm][0]))));
-	oakAsm->MOV(OAK_QSCRATCH2.B16(), src_q.B16());
-	oakAsm->TBL(dst_q.B16(), oak::List(OAK_QSCRATCH2.B16()), OAK_QSCRATCH3.B16());
-}
-
-static __fi void mVU_flipPQ_oaknut(mV)
-{
-	mVU_pshufd_oaknut(VU_HOST_XMMPQ, VU_HOST_XMMPQ, mVUinfo.writeP ? 0x27 : 0xC6);
+	oakAsm->TBL(dst_q.B16(), oak::List(src_q.B16()), OAK_QSCRATCH3.B16());
 }
 
 // x86 microVU EFU parity: single-precision ops in x86 order, each rounded
@@ -369,9 +374,7 @@ static __fi void mVU_flipPQ_oaknut(mV)
 // sanitising). Operand/result clamps come only from the SSE_*SS wrappers.
 static __fi void mVU_EFUwriteP_oaknut(mV, int src)
 {
-	mVU_flipPQ_oaknut(mVU);
-	oakAsm->MOV(oakQRegister(VU_HOST_XMMPQ).Selem()[0], oakQRegister(src).Selem()[0]);
-	mVU_flipPQ_oaknut(mVU);
+	oakAsm->MOV(oakQRegister(VU_HOST_XMMPQ).Selem()[mVUinfo.writeP ? 3 : 2], oakQRegister(src).Selem()[0]);
 }
 
 static __fi void mVU_EFUclearGlobSS_oaknut(int reg)
@@ -1708,10 +1711,10 @@ static void mVU_MFIR_direct_emit_oaknut(mP)
 		const oak::WReg src = oakWRegister(regS);
 		recBeginOaknutEmit();
 		oakAsm->SXTH(OAK_WSCRATCH, src);
-		oakAsm->EOR(dst.B16(), dst.B16(), dst.B16());
-		oakAsm->FMOV(oakSRegister(Ft), OAK_WSCRATCH);
-		if (!_XYZW_SS)
-			oakAsm->DUP(dst.S4(), dst.Selem()[0]);
+		if (_XYZW_SS)
+			oakAsm->FMOV(oakSRegister(Ft), OAK_WSCRATCH);
+		else
+			oakAsm->DUP(dst.S4(), OAK_WSCRATCH);
 		recEndOaknutEmit();
 		mVU.regAlloc->clearNeeded(regS);
 	}
@@ -1917,11 +1920,7 @@ static void mVU_MR32_direct_emit_oaknut(mP)
 	}
 	else
 	{
-		oakAsm->MOV(OAK_QSCRATCH.Selem()[0], src.Selem()[1]);
-		oakAsm->MOV(OAK_QSCRATCH.Selem()[1], src.Selem()[2]);
-		oakAsm->MOV(OAK_QSCRATCH.Selem()[2], src.Selem()[3]);
-		oakAsm->MOV(OAK_QSCRATCH.Selem()[3], src.Selem()[0]);
-		oakAsm->MOV(dst.B16(), OAK_QSCRATCH.B16());
+		oakAsm->EXT(dst.B16(), src.B16(), src.B16(), 4);
 	}
 	recEndOaknutEmit();
 
@@ -2332,19 +2331,15 @@ static void mVU_loadVectorFromAddress_oaknut(int dst, oak::XReg base, int xyzw, 
 	switch (xyzw & 0xf)
 	{
 		case 8:
-			oakAsm->EOR(dst_q.B16(), dst_q.B16(), dst_q.B16());
 			oakLoadScalar32(dst_s, {base, byte_offset + 0});
 			break;
 		case 4:
-			oakAsm->EOR(dst_q.B16(), dst_q.B16(), dst_q.B16());
 			oakLoadScalar32(dst_s, {base, byte_offset + 4});
 			break;
 		case 2:
-			oakAsm->EOR(dst_q.B16(), dst_q.B16(), dst_q.B16());
 			oakLoadScalar32(dst_s, {base, byte_offset + 8});
 			break;
 		case 1:
-			oakAsm->EOR(dst_q.B16(), dst_q.B16(), dst_q.B16());
 			oakLoadScalar32(dst_s, {base, byte_offset + 12});
 			break;
 		case 12:
@@ -2397,9 +2392,7 @@ static bool mVU_loadSingleLaneIndexedQword_oaknut(mP, int dst, int addr, int vi,
 		return false;
 
 	const oak::WReg addr_w = oakWRegister(addr);
-	const oak::QReg dst_q = oakQRegister(dst);
 	recBeginOaknutEmit();
-	oakAsm->EOR(dst_q.B16(), dst_q.B16(), dst_q.B16());
 	oakAsm->LSL(addr_w, addr_w, 2);
 	if (lane_word != 0)
 		oakAsm->ADD(addr_w, addr_w, static_cast<u32>(lane_word));
@@ -2411,28 +2404,49 @@ static bool mVU_loadSingleLaneIndexedQword_oaknut(mP, int dst, int addr, int vi,
 static void mVU_storeVectorLanes_oaknut(int src, oak::XReg base, int xyzw, bool scalarSource = false, s64 byte_offset = 0)
 {
 	const oak::QReg src_q = oakQRegister(src);
-	if ((xyzw & 0xf) == 0xf)
+	int mask = xyzw & 0xf;
+	if (mask == 0xf)
 	{
 		oakStore128(src_q, {base, byte_offset});
 		return;
 	}
 
-	if (xyzw & 8)
+	if (!scalarSource)
+	{
+		if (mask == 8)
+		{
+			oakStoreScalar32(oakSRegister(src), {base, byte_offset});
+			return;
+		}
+		if ((mask & 0xc) == 0xc)
+		{
+			oakStoreVector64(oakDRegister(src), {base, byte_offset});
+			mask &= ~0xc;
+		}
+		if ((mask & 0x3) == 0x3)
+		{
+			oakAsm->UMOV(OAK_XSCRATCH, src_q.Delem()[1]);
+			oakStore64(OAK_XSCRATCH, {base, byte_offset + 8});
+			mask &= ~0x3;
+		}
+	}
+
+	if (mask & 8)
 	{
 		oakAsm->UMOV(OAK_WSCRATCH, src_q.Selem()[0]);
 		oakStore32(OAK_WSCRATCH, {base, byte_offset + 0});
 	}
-	if (xyzw & 4)
+	if (mask & 4)
 	{
 		oakAsm->UMOV(OAK_WSCRATCH, src_q.Selem()[scalarSource ? 0 : 1]);
 		oakStore32(OAK_WSCRATCH, {base, byte_offset + 4});
 	}
-	if (xyzw & 2)
+	if (mask & 2)
 	{
 		oakAsm->UMOV(OAK_WSCRATCH, src_q.Selem()[scalarSource ? 0 : 2]);
 		oakStore32(OAK_WSCRATCH, {base, byte_offset + 8});
 	}
-	if (xyzw & 1)
+	if (mask & 1)
 	{
 		oakAsm->UMOV(OAK_WSCRATCH, src_q.Selem()[scalarSource ? 0 : 3]);
 		oakStore32(OAK_WSCRATCH, {base, byte_offset + 12});
@@ -2441,6 +2455,23 @@ static void mVU_storeVectorLanes_oaknut(int src, oak::XReg base, int xyzw, bool 
 
 static void mVU_makePostIncrementMemoryAddress_oaknut(mP, int addr, int vi, bool signext)
 {
+	if (isVU1 && vi)
+	{
+		const int reg = mVU.regAlloc->allocGPRId(vi, vi, mVUlow.backupVI);
+		const oak::WReg addr_w = oakWRegister(addr);
+		const oak::WReg reg_w = oakWRegister(reg);
+		recBeginOaknutEmit();
+		oakAsm->UBFIZ(addr_w, reg_w, 4, 10);
+		oakAsm->ADD(reg_w, reg_w, 1);
+		recEndOaknutEmit();
+		mVU_normalizeVIWrite_oaknut(reg);
+		mVU.regAlloc->clearNeeded(reg);
+		recBeginOaknutEmit();
+		mVU_prepareMemoryBase_oaknut(mVU);
+		oakAsm->ADD(oakXRegister(VU_HOST_T2), mVU_memoryBaseRegister_oaknut(mVU), oakXRegister(addr));
+		recEndOaknutEmit();
+		return;
+	}
 	if (vi)
 	{
 		const int reg = mVU.regAlloc->allocGPRId(vi, vi, mVUlow.backupVI);
@@ -2474,6 +2505,23 @@ static void mVU_makePostIncrementMemoryAddress_oaknut(mP, int addr, int vi, bool
 
 static void mVU_makePreDecrementMemoryAddress_oaknut(mP, int addr, int vi, bool signext)
 {
+	if (isVU1 && vi)
+	{
+		const int reg = mVU.regAlloc->allocGPRId(vi, vi, mVUlow.backupVI);
+		const oak::WReg addr_w = oakWRegister(addr);
+		const oak::WReg reg_w = oakWRegister(reg);
+		recBeginOaknutEmit();
+		oakAsm->SUB(reg_w, reg_w, 1);
+		oakAsm->UBFIZ(addr_w, reg_w, 4, 10);
+		recEndOaknutEmit();
+		mVU_normalizeVIWrite_oaknut(reg);
+		mVU.regAlloc->clearNeeded(reg);
+		recBeginOaknutEmit();
+		mVU_prepareMemoryBase_oaknut(mVU);
+		oakAsm->ADD(oakXRegister(VU_HOST_T2), mVU_memoryBaseRegister_oaknut(mVU), oakXRegister(addr));
+		recEndOaknutEmit();
+		return;
+	}
 	if (vi || isVU0)
 	{
 		const oak::WReg addr_w = oakWRegister(addr);
@@ -2884,10 +2932,10 @@ static void mVU_RGET_direct_emit_oaknut(mP)
 	if (!mVUlow.noWriteVF)
 	{
 		const oak::QReg dst = oakQRegister(Ft);
-		oakAsm->EOR(dst.B16(), dst.B16(), dst.B16());
-		oakAsm->FMOV(oakSRegister(Ft), OAK_WSCRATCH);
-		if (!_XYZW_SS)
-			oakAsm->DUP(dst.S4(), dst.Selem()[0]);
+		if (_XYZW_SS)
+			oakAsm->FMOV(oakSRegister(Ft), OAK_WSCRATCH);
+		else
+			oakAsm->DUP(dst.S4(), OAK_WSCRATCH);
 		recEndOaknutEmit();
 		mVU.regAlloc->clearNeededXmmId(Ft);
 	}
@@ -2926,10 +2974,10 @@ static void mVU_RNEXT_direct_emit_oaknut(mP)
 	if (!mVUlow.noWriteVF)
 	{
 		const oak::QReg dst = oakQRegister(Ft);
-		oakAsm->EOR(dst.B16(), dst.B16(), dst.B16());
-		oakAsm->FMOV(oakSRegister(Ft), rnd);
-		if (!_XYZW_SS)
-			oakAsm->DUP(dst.S4(), dst.Selem()[0]);
+		if (_XYZW_SS)
+			oakAsm->FMOV(oakSRegister(Ft), rnd);
+		else
+			oakAsm->DUP(dst.S4(), rnd);
 		recEndOaknutEmit();
 		mVU.regAlloc->clearNeededXmmId(Ft);
 	}

@@ -933,9 +933,10 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
 
     private fun syncNativePerformanceOverlayState(state: EmulationUiState) {
         if (!NativeApp.hasNativeCore) return
-        val detailed = state.showFps && state.fpsOverlayMode != FPS_OVERLAY_MODE_SIMPLE
+        val visible = state.showFps || companionPerformanceRequested
+        val detailed = visible && (companionPerformanceRequested || state.fpsOverlayMode != FPS_OVERLAY_MODE_SIMPLE)
         NativeApp.setPerformanceMetricsEnabled(
-            visible = state.showFps,
+            visible = visible,
             detailed = detailed,
             gpuTiming = detailed && PerformanceOverlayMetrics.isEnabled(
                 state.fpsOverlayMetrics,
@@ -1860,10 +1861,14 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
+    @Volatile
     private var companionPerformanceRequested = false
 
     internal fun setCompanionPerformanceRequested(requested: Boolean) {
-        companionPerformanceRequested = requested
+        if (companionPerformanceRequested != requested) {
+            companionPerformanceRequested = requested
+            syncNativePerformanceOverlayState(_uiState.value)
+        }
     }
 
     private fun pollNativePerformanceMetrics() {

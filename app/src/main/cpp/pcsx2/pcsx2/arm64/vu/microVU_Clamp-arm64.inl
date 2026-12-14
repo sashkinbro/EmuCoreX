@@ -12,11 +12,11 @@ static __fi OakMemOperand mVUClampOakSs4Mem(s64 offset)
 	return mVUAllocOakCpuMem(static_cast<s64>(offsetof(cpuRegistersPack, mVUss4)) + offset);
 }
 
-static __fi void mVUUpperClamp1VectorIf_oaknut(mV, int reg, bool bClampE, bool canClamp, bool limits_ready = false)
+static __fi void mVUUpperClamp1VectorIf_oaknut(mV, int reg, bool bClampE, bool canClamp, bool limits_ready = false, bool result_only = false)
 {
 	if (((!clampE && CHECK_VU_OVERFLOW(mVU.index)) || (clampE && bClampE)) && canClamp)
 	{
-		mVUClamp1VectorFast_oaknut(reg, limits_ready);
+		mVUClamp1VectorFast_oaknut(reg, limits_ready, result_only);
 	}
 }
 
@@ -52,14 +52,14 @@ static __fi void mVUUpperClamp4Vector_oaknut(mV, int reg, bool limits_ready = fa
 {
 	const bool canClamp = mVU.regAlloc->checkVFClamp(reg);
 	if (clampE && !CHECK_VU_SIGN_OVERFLOW(mVU.index) && canClamp)
-		mVUUpperClamp1VectorIf_oaknut(mVU, reg, true, true, limits_ready);
+		mVUUpperClamp1VectorIf_oaknut(mVU, reg, true, true, limits_ready, true);
 }
 
-static __fi void mVUUpperClamp1ScalarIf_oaknut(mV, int reg, bool bClampE, bool canClamp)
+static __fi void mVUUpperClamp1ScalarIf_oaknut(mV, int reg, bool bClampE, bool canClamp, bool result_only = false)
 {
 	if (((!clampE && CHECK_VU_OVERFLOW(mVU.index)) || (clampE && bClampE)) && canClamp)
 	{
-		mVUClamp1ScalarFast_oaknut(reg);
+		mVUClamp1ScalarFast_oaknut(reg, result_only);
 	}
 }
 
@@ -102,7 +102,7 @@ static __fi void mVUUpperClamp4Scalar_oaknut(mV, int reg)
 {
 	const bool canClamp = mVU.regAlloc->checkVFClamp(reg);
 	if (clampE && !CHECK_VU_SIGN_OVERFLOW(mVU.index) && canClamp)
-		mVUUpperClamp1ScalarIf_oaknut(mVU, reg, true, true);
+		mVUUpperClamp1ScalarIf_oaknut(mVU, reg, true, true, true);
 	else if (isVU0 && canClamp && !EmuConfig.Cpu.VU0FPCR.GetDenormalsAreZero())
 		mVUClampDenormalScalarBits_oaknut(reg);
 }

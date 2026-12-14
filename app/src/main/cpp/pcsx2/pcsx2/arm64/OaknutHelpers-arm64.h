@@ -99,6 +99,7 @@ void oakLoad128(oak::QReg dst, OakMemOperand mem);
 void oakStore32(oak::WReg src, OakMemOperand mem);
 void oakStoreScalar32(oak::SReg src, OakMemOperand mem);
 void oakStore64(oak::XReg src, OakMemOperand mem);
+void oakStoreVector64(oak::DReg src, OakMemOperand mem);
 void oakStore16(oak::WReg src, OakMemOperand mem);
 void oakStore128(oak::QReg src, OakMemOperand mem);
 

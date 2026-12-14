@@ -21,14 +21,12 @@ static void vifStoreLane32(oak::QReg reg, int lane, OakMemOperand addr)
 
 static void vifStoreLow32(oak::QReg reg, OakMemOperand addr)
 {
-	oakAsm->FMOV(OAK_WSCRATCH2, reg.toS());
-	oakStore32(OAK_WSCRATCH2, addr);
+	oakStoreScalar32(reg.toS(), addr);
 }
 
 static void vifStoreLow64(oak::QReg reg, OakMemOperand addr)
 {
-	oakAsm->FMOV(OAK_XSCRATCH2, reg.toD());
-	oakStore64(OAK_XSCRATCH2, addr);
+	oakStoreVector64(reg.toD(), addr);
 }
 
 static void vifStoreHigh64(oak::QReg reg, OakMemOperand addr)
@@ -292,13 +290,13 @@ void VifUnpackNEON_Dynarec::doMaskWrite(oak::QReg regX) const
 
 		if (m5 < 0xf)
 		{
-			oakAsm->MOVI(VIF_Q_TEMP.S4(), 0);
 			if (doMode == 3)
 			{
 				mVUmergeRegs(VIF_Q_ROW, regX, m5, false, false);
 			}
 			else
 			{
+				oakAsm->MOVI(VIF_Q_TEMP.S4(), 0);
 				mVUmergeRegs(VIF_Q_TEMP, VIF_Q_ROW, m5, false, false);
 				oakAsm->ADD(regX.S4(), regX.S4(), VIF_Q_TEMP.S4());
 				if (doMode == 2)
@@ -486,6 +484,12 @@ void VifUnpackNEON_Dynarec::CompileRoutine()
 	{
 		// Determine if reads/processing can be skipped.
 		ProcessMasks();
+
+		if (!straightCopy && srcIndirect.offset >= 240)
+		{
+			oakAddSignedImm(srcIndirect.base, srcIndirect.base, srcIndirect.offset, OAK_XSCRATCH);
+			srcIndirect.offset = 0;
+		}
 
 		if (vCL < cycleSize)
 		{

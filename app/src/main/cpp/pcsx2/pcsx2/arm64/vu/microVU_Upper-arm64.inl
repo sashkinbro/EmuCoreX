@@ -34,6 +34,7 @@ static __fi void mVUUpperPshufd_oaknut(int dst, int src, u8 imm)
 	const oak::QReg dst_q = oakQRegister(dst);
 	const oak::QReg src_q = oakQRegister(src);
 
+	if (imm == 0xe4) { if (dst != src) oakAsm->MOV(dst_q.B16(), src_q.B16()); return; }
 	if (imm == 0x00) { oakAsm->DUP(dst_q.S4(), src_q.Selem()[0]); return; }
 	if (imm == 0x55) { oakAsm->DUP(dst_q.S4(), src_q.Selem()[1]); return; }
 	if (imm == 0xaa) { oakAsm->DUP(dst_q.S4(), src_q.Selem()[2]); return; }
@@ -44,11 +45,30 @@ static __fi void mVUUpperPshufd_oaknut(int dst, int src, u8 imm)
 		oakAsm->EXT(dst_q.B16(), OAK_QSCRATCH3.B16(), OAK_QSCRATCH3.B16(), 8);
 		return;
 	}
+	if (imm == 0xc9)
+	{
+		const oak::QReg out = (dst != src) ? dst_q : OAK_QSCRATCH3;
+		oakAsm->EXT(out.B16(), src_q.B16(), src_q.B16(), 4);
+		oakAsm->MOV(out.Selem()[2], src_q.Selem()[0]);
+		oakAsm->MOV(out.Selem()[3], src_q.Selem()[3]);
+		if (dst == src)
+			oakAsm->MOV(dst_q.B16(), out.B16());
+		return;
+	}
+	if (imm == 0xd2)
+	{
+		const oak::QReg out = (dst != src) ? dst_q : OAK_QSCRATCH3;
+		oakAsm->EXT(out.B16(), src_q.B16(), src_q.B16(), 12);
+		oakAsm->MOV(out.Selem()[0], src_q.Selem()[2]);
+		oakAsm->MOV(out.Selem()[3], src_q.Selem()[3]);
+		if (dst == src)
+			oakAsm->MOV(dst_q.B16(), out.B16());
+		return;
+	}
 
 	oakLoad128(OAK_QSCRATCH3,
 		mVUAllocOakCpuMem(static_cast<s64>(offsetof(cpuRegistersPack, shuffle.data[imm][0]))));
-	oakAsm->MOV(OAK_QSCRATCH2.B16(), src_q.B16());
-	oakAsm->TBL(dst_q.B16(), oak::List(OAK_QSCRATCH2.B16()), OAK_QSCRATCH3.B16());
+	oakAsm->TBL(dst_q.B16(), oak::List(src_q.B16()), OAK_QSCRATCH3.B16());
 }
 
 enum clampModes
@@ -412,6 +432,36 @@ static __fi void mVUUpperFmlaSsLane_oaknut(mV, int acc, int left, int right, int
 	oakAsm->MOV(oakQRegister(acc).Selem()[0], OAK_QSCRATCH.Selem()[0]);
 }
 
+static __fi void mVUUpperFmlsPsLane_oaknut(int acc, int left, int right, int lane)
+{
+	oakAsm->FMUL(OAK_QSCRATCH.S4(), oakQRegister(left).S4(), oakQRegister(right).Selem()[lane]);
+	oakAsm->FSUB(oakQRegister(acc).S4(), oakQRegister(acc).S4(), OAK_QSCRATCH.S4());
+}
+
+static __fi void mVUUpperFmlsSsLane_oaknut(mV, int acc, int left, int right, int lane)
+{
+	if (mVUUpperNatural_oaknut(mVU))
+	{
+		mVUUpperFmlsPsLane_oaknut(acc, left, right, lane);
+		return;
+	}
+	oakAsm->FMUL(OAK_SSCRATCH, oakSRegister(left), oakQRegister(right).Selem()[lane]);
+	oakAsm->FSUB(OAK_SSCRATCH, oakSRegister(acc), OAK_SSCRATCH);
+	oakAsm->MOV(oakQRegister(acc).Selem()[0], OAK_QSCRATCH.Selem()[0]);
+}
+
+static __fi void mVUUpperFmlaAccPs_oaknut(int acc, int left, int right)
+{
+	oakAsm->FMUL(OAK_QSCRATCH.S4(), oakQRegister(left).S4(), oakQRegister(right).S4());
+	oakAsm->FADD(oakQRegister(acc).S4(), oakQRegister(acc).S4(), OAK_QSCRATCH.S4());
+}
+
+static __fi void mVUUpperFmlaAccPsLane_oaknut(int acc, int left, int right, int lane)
+{
+	oakAsm->FMUL(OAK_QSCRATCH.S4(), oakQRegister(left).S4(), oakQRegister(right).Selem()[lane]);
+	oakAsm->FADD(oakQRegister(acc).S4(), oakQRegister(acc).S4(), OAK_QSCRATCH.S4());
+}
+
 static __fi void mVUUpperPrepareVuDoubleBounds_oaknut(mV)
 {
 	// Keep both bounds in reserved scratch across adjacent clamps. Load them
@@ -564,10 +614,20 @@ static __fi void mVUUpperMergeRegs_oaknut(int dest, int src, int xyzw, bool modX
 		}
 	}
 
-	xyzw = ((xyzw & 1) << 3) | ((xyzw & 2) << 1) | ((xyzw & 4) >> 1) | ((xyzw & 8) >> 3);
+	u32 bits = static_cast<u32>(((xyzw & 1) << 3) | ((xyzw & 2) << 1) | ((xyzw & 4) >> 1) | ((xyzw & 8) >> 3));
+	if ((bits & 0x3u) == 0x3u)
+	{
+		oakAsm->MOV(dst_q.Delem()[0], src_q.Delem()[0]);
+		bits &= ~0x3u;
+	}
+	if ((bits & 0xcu) == 0xcu)
+	{
+		oakAsm->MOV(dst_q.Delem()[1], src_q.Delem()[1]);
+		bits &= ~0xcu;
+	}
 	for (u32 i = 0; i < 4; ++i)
 	{
-		if (xyzw & (1u << i))
+		if (bits & (1u << i))
 			oakAsm->MOV(dst_q.Selem()[i], src_q.Selem()[i]);
 	}
 }
@@ -733,12 +793,27 @@ static void mVUupdateFlags_oaknut(mV, int reg, int regT1in = VU_HOST_NO_XMM, int
 	}
 	oakAsm->FCMEQ(vZero.S4(), src_q.S4(), 0.0);
 	oakAsm->SLI(vZero.S4(), vSign.S4(), 4);
-	oakLoad128(vSign, mVUmacWeightVecMem_oaknut(keepMask, macPath, foldShift));
-	if (source_lane != 0)
+	if (source_lane != 0 && modXYZW)
 	{
-		// The scalar weight is in lane zero. Move the weight to the result's
-		// natural lane; do not move the result into a scratch that ADDV clobbers.
-		oakAsm->EXT(vSign.B16(), vSign.B16(), vSign.B16(), (4 - source_lane) * 4);
+		// Natural-lane single-scalar: load the pre-positioned weight vector directly without EXT.
+		// When writing MAC flags without the overflow hack, byMask[1][_X_Y_Z_W] already places
+		// (1<<(3-source_lane)) * 0x11 at lane source_lane. Otherwise macWeightLane[source_lane]
+		// places 0x11 at lane source_lane.
+		if (mFLAG.doFlag && !doOverflowHack)
+			oakLoad128(vSign, mVUmacWeightVecMem_oaknut(static_cast<u32>(_X_Y_Z_W), true, 0));
+		else
+			oakLoad128(vSign, mVUAllocOakCpuMem(static_cast<s64>(offsetof(cpuRegistersPack, mVUglob)) +
+				static_cast<s64>(offsetof(mVU_Globals, macWeightLane[source_lane][0]))));
+	}
+	else
+	{
+		oakLoad128(vSign, mVUmacWeightVecMem_oaknut(keepMask, macPath, foldShift));
+		if (source_lane != 0)
+		{
+			// The scalar weight is in lane zero. Move the weight to the result's
+			// natural lane; do not move the result into a scratch that ADDV clobbers.
+			oakAsm->EXT(vSign.B16(), vSign.B16(), vSign.B16(), (4 - source_lane) * 4);
+		}
 	}
 	oakAsm->AND(vZero.B16(), vZero.B16(), vSign.B16());
 	oakAsm->ADDV(OAK_SSCRATCH, vZero.S4());
@@ -1187,8 +1262,9 @@ static void mVU_ADDAw_emit(mP)
 static void mVU_MADDAi_direct_emit_oaknut(mP)
 {
 	mVUUpperNaturalScope natural_scope(mVU);
+	const bool useReadOnlyFs = !clampE && (!_XYZW_SS || mVUUpperNatural_oaknut(mVU));
 	const int Fi = mVU.regAlloc->allocRegId(33, 0, _X_Y_Z_W);
-	const int Fs = mVU.regAlloc->allocRegId(_Fs_, 0, _X_Y_Z_W);
+	const int Fs = useReadOnlyFs ? mVU.regAlloc->allocRegId(_Fs_) : mVU.regAlloc->allocRegId(_Fs_, 0, _X_Y_Z_W);
 	const int ACC = mVU.regAlloc->allocRegId(32, 32, 0xf, false);
 
 	if (_XYZW_SS || _X_Y_Z_W == 0xf)
@@ -1202,7 +1278,10 @@ static void mVU_MADDAi_direct_emit_oaknut(mP)
 				oakAsm->MOV(oakQRegister(tempACC).B16(), oakQRegister(ACC).B16());
 			else
 				oakAsm->MOV(oakQRegister(tempACC).Selem()[0], oakQRegister(ACC).Selem()[laneIdx]);
-			mVU_FMACbAddSs_oaknut(mVU, tempACC, Fs, Fi);
+			if (useReadOnlyFs)
+				mVUUpperFmlaAccPs_oaknut(tempACC, Fs, Fi);
+			else
+				mVU_FMACbAddSs_oaknut(mVU, tempACC, Fs, Fi);
 			recEndOaknutEmit();
 			mVUupdateFlags_oaknut(mVU, tempACC, Fs, Fi);
 			recBeginOaknutEmit();
@@ -1215,7 +1294,10 @@ static void mVU_MADDAi_direct_emit_oaknut(mP)
 		else
 		{
 			recBeginOaknutEmit();
-			mVU_FMACbAddPs_oaknut(mVU, ACC, Fs, Fi);
+			if (useReadOnlyFs)
+				mVUUpperFmlaAccPs_oaknut(ACC, Fs, Fi);
+			else
+				mVU_FMACbAddPs_oaknut(mVU, ACC, Fs, Fi);
 			recEndOaknutEmit();
 			mVUupdateFlags_oaknut(mVU, ACC, Fs, Fi);
 		}
@@ -1225,7 +1307,10 @@ static void mVU_MADDAi_direct_emit_oaknut(mP)
 		const int tempACC = mVU.regAlloc->allocRegId();
 		recBeginOaknutEmit();
 		oakAsm->MOV(oakQRegister(tempACC).B16(), oakQRegister(ACC).B16());
-		mVU_FMACbAddPs_oaknut(mVU, tempACC, Fs, Fi);
+		if (useReadOnlyFs)
+			mVUUpperFmlaAccPs_oaknut(tempACC, Fs, Fi);
+		else
+			mVU_FMACbAddPs_oaknut(mVU, tempACC, Fs, Fi);
 		mVUUpperMergeRegs_oaknut(ACC, tempACC, _X_Y_Z_W);
 		recEndOaknutEmit();
 		mVUupdateFlags_oaknut(mVU, ACC, Fs, Fi);
@@ -1275,7 +1360,8 @@ static void mVU_MADDA_direct_emit_oaknut(mP)
 		tempFt = VU_HOST_NO_XMM;
 	}
 
-	const int Fs = mVU.regAlloc->allocRegId(_Fs_, 0, _X_Y_Z_W);
+	const bool useReadOnlyFs = !clampE && (!_XYZW_SS || mVUUpperNatural_oaknut(mVU));
+	const int Fs = useReadOnlyFs ? mVU.regAlloc->allocRegId(_Fs_) : mVU.regAlloc->allocRegId(_Fs_, 0, _X_Y_Z_W);
 	const int ACC = mVU.regAlloc->allocRegId(32, 32, 0xf, false);
 
 	if (_XYZW_SS || _X_Y_Z_W == 0xf)
@@ -1289,7 +1375,10 @@ static void mVU_MADDA_direct_emit_oaknut(mP)
 				oakAsm->MOV(oakQRegister(tempACC).B16(), oakQRegister(ACC).B16());
 			else
 				oakAsm->MOV(oakQRegister(tempACC).Selem()[0], oakQRegister(ACC).Selem()[laneIdx]);
-			mVU_FMACbAddSs_oaknut(mVU, tempACC, Fs, Ft);
+			if (useReadOnlyFs)
+				mVUUpperFmlaAccPs_oaknut(tempACC, Fs, Ft);
+			else
+				mVU_FMACbAddSs_oaknut(mVU, tempACC, Fs, Ft);
 			recEndOaknutEmit();
 			mVUupdateFlags_oaknut(mVU, tempACC, Fs, tempFt);
 			recBeginOaknutEmit();
@@ -1300,7 +1389,9 @@ static void mVU_MADDA_direct_emit_oaknut(mP)
 		else
 		{
 			recBeginOaknutEmit();
-			if (_XYZW_SS)
+			if (useReadOnlyFs)
+				mVUUpperFmlaAccPs_oaknut(ACC, Fs, Ft);
+			else if (_XYZW_SS)
 				mVU_FMACbAddSs_oaknut(mVU, ACC, Fs, Ft);
 			else
 				mVU_FMACbAddPs_oaknut(mVU, ACC, Fs, Ft);
@@ -1313,7 +1404,10 @@ static void mVU_MADDA_direct_emit_oaknut(mP)
 		const int tempACC = mVU.regAlloc->allocRegId();
 		recBeginOaknutEmit();
 		oakAsm->MOV(oakQRegister(tempACC).B16(), oakQRegister(ACC).B16());
-		mVU_FMACbAddPs_oaknut(mVU, tempACC, Fs, Ft);
+		if (useReadOnlyFs)
+			mVUUpperFmlaAccPs_oaknut(tempACC, Fs, Ft);
+		else
+			mVU_FMACbAddPs_oaknut(mVU, tempACC, Fs, Ft);
 		mVUUpperMergeRegs_oaknut(ACC, tempACC, _X_Y_Z_W);
 		recEndOaknutEmit();
 		mVUupdateFlags_oaknut(mVU, ACC, Fs, tempFt);
@@ -1342,14 +1436,10 @@ static void mVU_MADDA_emit(mP)
 static void mVU_MADDAq_direct_emit_oaknut(mP)
 {
 	mVUUpperNaturalScope natural_scope(mVU);
-	int Fq;
-	int tempFq;
-	if (!clampE && _XYZW_SS && !mVUinfo.readQ && !mVUUpperNatural_oaknut(mVU))
-	{
-		Fq = VU_HOST_XMMPQ;
-		tempFq = VU_HOST_NO_XMM;
-	}
-	else
+	const bool useQLane = !clampE;
+	int Fq = VU_HOST_NO_XMM;
+	int tempFq = VU_HOST_NO_XMM;
+	if (!useQLane)
 	{
 		Fq = mVU.regAlloc->allocRegId();
 		tempFq = Fq;
@@ -1358,7 +1448,8 @@ static void mVU_MADDAq_direct_emit_oaknut(mP)
 		recEndOaknutEmit();
 	}
 
-	const int Fs = mVU.regAlloc->allocRegId(_Fs_, 0, _X_Y_Z_W);
+	const bool useReadOnlyFs = !clampE && (!_XYZW_SS || mVUUpperNatural_oaknut(mVU));
+	const int Fs = useReadOnlyFs ? mVU.regAlloc->allocRegId(_Fs_) : mVU.regAlloc->allocRegId(_Fs_, 0, _X_Y_Z_W);
 	const int ACC = mVU.regAlloc->allocRegId(32, 32, 0xf, false);
 
 	if (_XYZW_SS || _X_Y_Z_W == 0xf)
@@ -1372,7 +1463,15 @@ static void mVU_MADDAq_direct_emit_oaknut(mP)
 				oakAsm->MOV(oakQRegister(tempACC).B16(), oakQRegister(ACC).B16());
 			else
 				oakAsm->MOV(oakQRegister(tempACC).Selem()[0], oakQRegister(ACC).Selem()[laneIdx]);
-			mVU_FMACbAddSs_oaknut(mVU, tempACC, Fs, Fq);
+			if (useReadOnlyFs)
+				mVUUpperFmlaAccPsLane_oaknut(tempACC, Fs, VU_HOST_XMMPQ, mVUinfo.readQ);
+			else if (useQLane)
+			{
+				mVUUpperMulSsLane_oaknut(mVU, Fs, VU_HOST_XMMPQ, mVUinfo.readQ);
+				mVUUpperAddSs_oaknut(mVU, tempACC, Fs);
+			}
+			else
+				mVU_FMACbAddSs_oaknut(mVU, tempACC, Fs, Fq);
 			recEndOaknutEmit();
 			mVUupdateFlags_oaknut(mVU, tempACC, Fs, tempFq);
 			recBeginOaknutEmit();
@@ -1383,7 +1482,14 @@ static void mVU_MADDAq_direct_emit_oaknut(mP)
 		else
 		{
 			recBeginOaknutEmit();
-			if (_XYZW_SS)
+			if (useReadOnlyFs)
+				mVUUpperFmlaAccPsLane_oaknut(ACC, Fs, VU_HOST_XMMPQ, mVUinfo.readQ);
+			else if (useQLane)
+			{
+				mVUUpperMulSsLane_oaknut(mVU, Fs, VU_HOST_XMMPQ, mVUinfo.readQ);
+				mVUUpperAddSs_oaknut(mVU, ACC, Fs);
+			}
+			else if (_XYZW_SS)
 				mVU_FMACbAddSs_oaknut(mVU, ACC, Fs, Fq);
 			else
 				mVU_FMACbAddPs_oaknut(mVU, ACC, Fs, Fq);
@@ -1396,7 +1502,10 @@ static void mVU_MADDAq_direct_emit_oaknut(mP)
 		const int tempACC = mVU.regAlloc->allocRegId();
 		recBeginOaknutEmit();
 		oakAsm->MOV(oakQRegister(tempACC).B16(), oakQRegister(ACC).B16());
-		mVU_FMACbAddPs_oaknut(mVU, tempACC, Fs, Fq);
+		if (useReadOnlyFs)
+			mVUUpperFmlaAccPsLane_oaknut(tempACC, Fs, VU_HOST_XMMPQ, mVUinfo.readQ);
+		else
+			mVU_FMACbAddPs_oaknut(mVU, tempACC, Fs, Fq);
 		mVUUpperMergeRegs_oaknut(ACC, tempACC, _X_Y_Z_W);
 		recEndOaknutEmit();
 		mVUupdateFlags_oaknut(mVU, ACC, Fs, tempFq);
@@ -1405,7 +1514,8 @@ static void mVU_MADDAq_direct_emit_oaknut(mP)
 
 	mVU.regAlloc->clearNeededXmmId(ACC);
 	mVU.regAlloc->clearNeededXmmId(Fs);
-	mVU.regAlloc->clearNeededXmmId(Fq);
+	if (Fq != VU_HOST_NO_XMM)
+		mVU.regAlloc->clearNeededXmmId(Fq);
 }
 
 static void mVU_MADDAq_emit(mP)
@@ -1425,15 +1535,23 @@ static void mVU_MADDAq_emit(mP)
 static void mVU_MADDA_lane_direct_emit_oaknut(microVU& mVU, int recPass, int lane, bool updateFlags = true)
 {
 	mVUUpperNaturalScope natural_scope(mVU);
+	const bool useFtLane = !clampE;
 	const int FtRaw = mVU.regAlloc->allocRegId(_Ft_);
-	const int FtL = mVU.regAlloc->allocRegId();
-	recBeginOaknutEmit();
-	mVUUpperDupLane_oaknut(FtL, FtRaw, lane);
-	recEndOaknutEmit();
-	mVU.regAlloc->clearNeededXmmId(FtRaw);
+	int FtL = VU_HOST_NO_XMM;
+	if (!useFtLane)
+	{
+		FtL = mVU.regAlloc->allocRegId();
+		recBeginOaknutEmit();
+		mVUUpperDupLane_oaknut(FtL, FtRaw, lane);
+		recEndOaknutEmit();
+		mVU.regAlloc->clearNeededXmmId(FtRaw);
+	}
 
-	const int Fs = mVU.regAlloc->allocRegId(_Fs_, 0, _X_Y_Z_W);
+	const bool clampsFs = clampE || CHECK_VU_OVERFLOW(mVU.index) || CHECK_VU_SIGN_OVERFLOW(mVU.index);
+	const bool useReadOnlyFs = !clampsFs && (!_XYZW_SS || mVUUpperNatural_oaknut(mVU));
+	const int Fs = useReadOnlyFs ? mVU.regAlloc->allocRegId(_Fs_) : mVU.regAlloc->allocRegId(_Fs_, 0, _X_Y_Z_W);
 	const int ACC = mVU.regAlloc->allocRegId(32, 32, 0xf, false);
+	const int tempFt = useFtLane ? VU_HOST_NO_XMM : FtL;
 
 	if (_XYZW_SS || _X_Y_Z_W == 0xf)
 	{
@@ -1446,11 +1564,20 @@ static void mVU_MADDA_lane_direct_emit_oaknut(microVU& mVU, int recPass, int lan
 				oakAsm->MOV(oakQRegister(tempACC).B16(), oakQRegister(ACC).B16());
 			else
 				oakAsm->MOV(oakQRegister(tempACC).Selem()[0], oakQRegister(ACC).Selem()[laneIdx]);
-			mVUUpperClampAccLaneFs_oaknut(mVU, Fs, !mVUUpperNatural_oaknut(mVU));
-			mVU_FMACbAddSs_oaknut(mVU, tempACC, Fs, FtL);
+			if (!useReadOnlyFs)
+				mVUUpperClampAccLaneFs_oaknut(mVU, Fs, !mVUUpperNatural_oaknut(mVU));
+			if (useReadOnlyFs)
+				mVUUpperFmlaAccPsLane_oaknut(tempACC, Fs, FtRaw, lane);
+			else if (useFtLane)
+			{
+				mVUUpperMulSsLane_oaknut(mVU, Fs, FtRaw, lane);
+				mVUUpperAddSs_oaknut(mVU, tempACC, Fs);
+			}
+			else
+				mVU_FMACbAddSs_oaknut(mVU, tempACC, Fs, FtL);
 			recEndOaknutEmit();
 			if (updateFlags)
-				mVUupdateFlags_oaknut(mVU, tempACC, Fs, FtL);
+				mVUupdateFlags_oaknut(mVU, tempACC, Fs, tempFt);
 			recBeginOaknutEmit();
 			oakAsm->MOV(oakQRegister(ACC).Selem()[laneIdx], oakQRegister(tempACC).Selem()[mVUUpperNatural_oaknut(mVU) ? laneIdx : 0]);
 			recEndOaknutEmit();
@@ -1459,11 +1586,20 @@ static void mVU_MADDA_lane_direct_emit_oaknut(microVU& mVU, int recPass, int lan
 		else
 		{
 			recBeginOaknutEmit();
-			mVUUpperClampAccLaneFs_oaknut(mVU, Fs, false);
-			mVU_FMACbAddPs_oaknut(mVU, ACC, Fs, FtL);
+			if (!useReadOnlyFs)
+				mVUUpperClampAccLaneFs_oaknut(mVU, Fs, false);
+			if (useReadOnlyFs)
+				mVUUpperFmlaAccPsLane_oaknut(ACC, Fs, FtRaw, lane);
+			else if (useFtLane)
+			{
+				mVUUpperMulPsLane_oaknut(Fs, FtRaw, lane);
+				mVUUpperAddPs_oaknut(mVU, ACC, Fs);
+			}
+			else
+				mVU_FMACbAddPs_oaknut(mVU, ACC, Fs, FtL);
 			recEndOaknutEmit();
 			if (updateFlags)
-				mVUupdateFlags_oaknut(mVU, ACC, Fs, FtL);
+				mVUupdateFlags_oaknut(mVU, ACC, Fs, tempFt);
 		}
 	}
 	else
@@ -1471,18 +1607,27 @@ static void mVU_MADDA_lane_direct_emit_oaknut(microVU& mVU, int recPass, int lan
 		const int tempACC = mVU.regAlloc->allocRegId();
 		recBeginOaknutEmit();
 		oakAsm->MOV(oakQRegister(tempACC).B16(), oakQRegister(ACC).B16());
-		mVUUpperClampAccLaneFs_oaknut(mVU, Fs, false);
-		mVU_FMACbAddPs_oaknut(mVU, tempACC, Fs, FtL);
+		if (!useReadOnlyFs)
+			mVUUpperClampAccLaneFs_oaknut(mVU, Fs, false);
+		if (useReadOnlyFs)
+			mVUUpperFmlaAccPsLane_oaknut(tempACC, Fs, FtRaw, lane);
+		else if (useFtLane)
+		{
+			mVUUpperMulPsLane_oaknut(Fs, FtRaw, lane);
+			mVUUpperAddPs_oaknut(mVU, tempACC, Fs);
+		}
+		else
+			mVU_FMACbAddPs_oaknut(mVU, tempACC, Fs, FtL);
 		mVUUpperMergeRegs_oaknut(ACC, tempACC, _X_Y_Z_W);
 		recEndOaknutEmit();
 		if (updateFlags)
-			mVUupdateFlags_oaknut(mVU, ACC, Fs, FtL);
+			mVUupdateFlags_oaknut(mVU, ACC, Fs, tempFt);
 		mVU.regAlloc->clearNeededXmmId(tempACC);
 	}
 
 	mVU.regAlloc->clearNeededXmmId(ACC);
 	mVU.regAlloc->clearNeededXmmId(Fs);
-	mVU.regAlloc->clearNeededXmmId(FtL);
+	mVU.regAlloc->clearNeededXmmId(useFtLane ? FtRaw : FtL);
 }
 
 static void mVU_MADDAx_emit(mP)
@@ -1542,29 +1687,22 @@ static void mVU_MADD_direct_emit_oaknut(mP)
 		tempFt = VU_HOST_NO_XMM;
 	}
 
-	const int ACC = mVU.regAlloc->allocRegId(32);
-	const int Fs = mVU.regAlloc->allocRegId(_Fs_, _Fd_, _X_Y_Z_W);
-	mVUUpperAccumulatorIsClampable_oaknut(mVU, Fs);
-	const int tempFs = mVU.regAlloc->allocRegId();
+	const bool needsWritableFs = clampE || (_XYZW_SS2 && !mVUUpperNatural_oaknut(mVU));
+	const int Fs = needsWritableFs ? mVU.regAlloc->allocRegId(_Fs_, 0, _X_Y_Z_W) : mVU.regAlloc->allocRegId(_Fs_);
+	const int Fd = mVU.regAlloc->allocRegId(32, _Fd_, _X_Y_Z_W);
 
 	recBeginOaknutEmit();
-	oakAsm->MOV(oakQRegister(tempFs).B16(), oakQRegister(Fs).B16());
-	oakAsm->MOV(oakQRegister(Fs).B16(), oakQRegister(ACC).B16());
-	if (_XYZW_SS2 && !mVUUpperNatural_oaknut(mVU))
-		mVUUpperPshufd_oaknut(Fs, Fs, shuffleSS(_X_Y_Z_W));
 	if (_XYZW_SS)
-		mVUUpperFmlaSs_oaknut(mVU, Fs, tempFs, Ft);
+		mVUUpperFmlaSs_oaknut(mVU, Fd, Fs, Ft);
 	else
-		mVUUpperFmlaPs_oaknut(mVU, Fs, tempFs, Ft);
+		mVUUpperFmlaPs_oaknut(mVU, Fd, Fs, Ft);
 	recEndOaknutEmit();
 
-	mVU.regAlloc->clearNeededXmmId(tempFs);
+	mVUupdateFlags_oaknut(mVU, Fd, Fs, tempFt);
 
-	mVUupdateFlags_oaknut(mVU, Fs, tempFt);
-
-	mVU.regAlloc->clearNeededXmmId(Fs);
+	mVU.regAlloc->clearNeededXmmId(Fd);
 	mVU.regAlloc->clearNeededXmmId(Ft);
-	mVU.regAlloc->clearNeededXmmId(ACC);
+	mVU.regAlloc->clearNeededXmmId(Fs);
 }
 
 static void mVU_MADD_emit(mP)
@@ -1587,30 +1725,23 @@ static void mVU_MADDi_direct_emit_oaknut(mP)
 	if (mVUtryEmitNoLaneFmacFlags_oaknut(mVU))
 		return;
 
+	const bool needsWritableFs = clampE || (_XYZW_SS2 && !mVUUpperNatural_oaknut(mVU));
 	const int Fi = mVU.regAlloc->allocRegId(33, 0, _X_Y_Z_W);
-	const int ACC = mVU.regAlloc->allocRegId(32);
-	const int Fs = mVU.regAlloc->allocRegId(_Fs_, _Fd_, _X_Y_Z_W);
-	mVUUpperAccumulatorIsClampable_oaknut(mVU, Fs);
-	const int tempFs = mVU.regAlloc->allocRegId();
+	const int Fs = needsWritableFs ? mVU.regAlloc->allocRegId(_Fs_, 0, _X_Y_Z_W) : mVU.regAlloc->allocRegId(_Fs_);
+	const int Fd = mVU.regAlloc->allocRegId(32, _Fd_, _X_Y_Z_W);
 
 	recBeginOaknutEmit();
-	oakAsm->MOV(oakQRegister(tempFs).B16(), oakQRegister(Fs).B16());
-	oakAsm->MOV(oakQRegister(Fs).B16(), oakQRegister(ACC).B16());
-	if (_XYZW_SS2 && !mVUUpperNatural_oaknut(mVU))
-		mVUUpperPshufd_oaknut(Fs, Fs, shuffleSS(_X_Y_Z_W));
 	if (_XYZW_SS)
-		mVUUpperFmlaSs_oaknut(mVU, Fs, tempFs, Fi);
+		mVUUpperFmlaSs_oaknut(mVU, Fd, Fs, Fi);
 	else
-		mVUUpperFmlaPs_oaknut(mVU, Fs, tempFs, Fi);
+		mVUUpperFmlaPs_oaknut(mVU, Fd, Fs, Fi);
 	recEndOaknutEmit();
 
-	mVU.regAlloc->clearNeededXmmId(tempFs);
+	mVUupdateFlags_oaknut(mVU, Fd, Fs, Fi);
 
-	mVUupdateFlags_oaknut(mVU, Fs, Fi);
-
-	mVU.regAlloc->clearNeededXmmId(Fs);
+	mVU.regAlloc->clearNeededXmmId(Fd);
 	mVU.regAlloc->clearNeededXmmId(Fi);
-	mVU.regAlloc->clearNeededXmmId(ACC);
+	mVU.regAlloc->clearNeededXmmId(Fs);
 }
 
 static void mVU_MADDi_emit(mP)
@@ -1636,14 +1767,10 @@ static void mVU_MADDq_direct_emit_oaknut(mP)
 	if (mVUtryEmitNoLaneFmacFlags_oaknut(mVU))
 		return;
 
-	int Fq;
-	int tempFq;
-	if (!clampE && _XYZW_SS && !mVUinfo.readQ && !mVUUpperNatural_oaknut(mVU))
-	{
-		Fq = VU_HOST_XMMPQ;
-		tempFq = VU_HOST_NO_XMM;
-	}
-	else
+	const bool useQLane = !clampE;
+	int Fq = VU_HOST_NO_XMM;
+	int tempFq = VU_HOST_NO_XMM;
+	if (!useQLane)
 	{
 		Fq = mVU.regAlloc->allocRegId();
 		tempFq = Fq;
@@ -1652,29 +1779,33 @@ static void mVU_MADDq_direct_emit_oaknut(mP)
 		recEndOaknutEmit();
 	}
 
-	const int ACC = mVU.regAlloc->allocRegId(32);
-	const int Fs = mVU.regAlloc->allocRegId(_Fs_, _Fd_, _X_Y_Z_W);
-	mVUUpperAccumulatorIsClampable_oaknut(mVU, Fs);
-	const int tempFs = mVU.regAlloc->allocRegId();
+	const bool needsWritableFs = clampE || (_XYZW_SS2 && !mVUUpperNatural_oaknut(mVU));
+	const int Fs = needsWritableFs ? mVU.regAlloc->allocRegId(_Fs_, 0, _X_Y_Z_W) : mVU.regAlloc->allocRegId(_Fs_);
+	const int Fd = mVU.regAlloc->allocRegId(32, _Fd_, _X_Y_Z_W);
 
 	recBeginOaknutEmit();
-	oakAsm->MOV(oakQRegister(tempFs).B16(), oakQRegister(Fs).B16());
-	oakAsm->MOV(oakQRegister(Fs).B16(), oakQRegister(ACC).B16());
-	if (_XYZW_SS2 && !mVUUpperNatural_oaknut(mVU))
-		mVUUpperPshufd_oaknut(Fs, Fs, shuffleSS(_X_Y_Z_W));
 	if (_XYZW_SS)
-		mVUUpperFmlaSs_oaknut(mVU, Fs, tempFs, Fq);
+	{
+		if (useQLane)
+			mVUUpperFmlaSsLane_oaknut(mVU, Fd, Fs, VU_HOST_XMMPQ, mVUinfo.readQ);
+		else
+			mVUUpperFmlaSs_oaknut(mVU, Fd, Fs, Fq);
+	}
 	else
-		mVUUpperFmlaPs_oaknut(mVU, Fs, tempFs, Fq);
+	{
+		if (useQLane)
+			mVUUpperFmlaPsLane_oaknut(Fd, Fs, VU_HOST_XMMPQ, mVUinfo.readQ);
+		else
+			mVUUpperFmlaPs_oaknut(mVU, Fd, Fs, Fq);
+	}
 	recEndOaknutEmit();
 
-	mVU.regAlloc->clearNeededXmmId(tempFs);
+	mVUupdateFlags_oaknut(mVU, Fd, Fs, tempFq);
 
-	mVUupdateFlags_oaknut(mVU, Fs, tempFq);
-
+	mVU.regAlloc->clearNeededXmmId(Fd);
+	if (Fq != VU_HOST_NO_XMM)
+		mVU.regAlloc->clearNeededXmmId(Fq);
 	mVU.regAlloc->clearNeededXmmId(Fs);
-	mVU.regAlloc->clearNeededXmmId(Fq);
-	mVU.regAlloc->clearNeededXmmId(ACC);
 }
 
 static void mVU_MADDq_emit(mP)
@@ -1711,61 +1842,51 @@ static void mVU_MADD_lane_direct_emit_oaknut(microVU& mVU, int recPass, int lane
 		mVU.regAlloc->clearNeededXmmId(FtRaw);
 	}
 
-	const int ACC = mVU.regAlloc->allocRegId(32);
-	const int Fs = mVU.regAlloc->allocRegId(_Fs_, _Fd_, _X_Y_Z_W);
-	mVUUpperAccumulatorIsClampable_oaknut(mVU, Fs);
-	if (cop2MaddW)
-		mVU.regAlloc->clearVFZeroHint(Fs); // ACC is clamped even when Fs was loaded from VF00
-	const int tempFs = mVU.regAlloc->allocRegId();
+	const bool clampsFs = clampE || CHECK_VU_OVERFLOW(mVU.index) || CHECK_VU_SIGN_OVERFLOW(mVU.index);
+	const bool needsWritableFs = clampsFs || (_XYZW_SS2 && !mVUUpperNatural_oaknut(mVU));
+	const int Fs = needsWritableFs ? mVU.regAlloc->allocRegId(_Fs_, 0, _X_Y_Z_W) : mVU.regAlloc->allocRegId(_Fs_);
+	const int Fd = mVU.regAlloc->allocRegId(32, _Fd_, _X_Y_Z_W);
 
 	recBeginOaknutEmit();
-	oakAsm->MOV(oakQRegister(tempFs).B16(), oakQRegister(Fs).B16());
-	oakAsm->MOV(oakQRegister(Fs).B16(), oakQRegister(ACC).B16());
-	if (_XYZW_SS2 && !mVUUpperNatural_oaknut(mVU))
-		mVUUpperPshufd_oaknut(Fs, Fs, shuffleSS(_X_Y_Z_W));
 	if (_XYZW_SS)
 	{
-		mVUUpperClampOperandScalar_oaknut(mVU, tempFs, false);
+		mVUUpperClampOperandScalar_oaknut(mVU, Fs, false);
 		if (cop2MaddW)
 		{
 			mVUUpperClampOperandScalar_oaknut(mVU, FtL, false);
-			mVUUpperClampOperandScalar_oaknut(mVU, Fs, false);
+			mVUUpperClampOperandScalar_oaknut(mVU, Fd, false);
 		}
 	}
 	else
 	{
-		mVUUpperClamp2Vector_oaknut(mVU, tempFs, false);
+		mVUUpperClamp2Vector_oaknut(mVU, Fs, false);
 		if (cop2MaddW)
 		{
 			mVUUpperClamp2Vector_oaknut(mVU, FtL, false);
-			mVUUpperClamp2Vector_oaknut(mVU, Fs, false);
+			mVUUpperClamp2Vector_oaknut(mVU, Fd, false);
 		}
 	}
 	if (_XYZW_SS)
 	{
 		if (useFtLane)
-			mVUUpperFmlaSsLane_oaknut(mVU, Fs, tempFs, FtRaw, lane);
+			mVUUpperFmlaSsLane_oaknut(mVU, Fd, Fs, FtRaw, lane);
 		else
-			mVUUpperFmlaSs_oaknut(mVU, Fs, tempFs, FtL);
+			mVUUpperFmlaSs_oaknut(mVU, Fd, Fs, FtL);
 	}
 	else
 	{
 		if (useFtLane)
-			mVUUpperFmlaPsLane_oaknut(Fs, tempFs, FtRaw, lane);
+			mVUUpperFmlaPsLane_oaknut(Fd, Fs, FtRaw, lane);
 		else
-			mVUUpperFmlaPs_oaknut(mVU, Fs, tempFs, FtL);
+			mVUUpperFmlaPs_oaknut(mVU, Fd, Fs, FtL);
 	}
 	recEndOaknutEmit();
 
-	mVUupdateFlags_oaknut(mVU, Fs, useFtLane ? tempFs : FtL);
+	mVUupdateFlags_oaknut(mVU, Fd, Fs, useFtLane ? VU_HOST_NO_XMM : FtL);
 
-	mVU.regAlloc->clearNeededXmmId(tempFs);
+	mVU.regAlloc->clearNeededXmmId(Fd);
+	mVU.regAlloc->clearNeededXmmId(useFtLane ? FtRaw : FtL);
 	mVU.regAlloc->clearNeededXmmId(Fs);
-	if (useFtLane)
-		mVU.regAlloc->clearNeededXmmId(FtRaw);
-	else
-		mVU.regAlloc->clearNeededXmmId(FtL);
-	mVU.regAlloc->clearNeededXmmId(ACC);
 }
 
 static void mVU_MADDx_emit(mP)
@@ -1825,7 +1946,8 @@ static void mVU_MSUB_direct_emit_oaknut(mP)
 		tempFt = VU_HOST_NO_XMM;
 	}
 
-	const int Fs = mVU.regAlloc->allocRegId(_Fs_, 0, _X_Y_Z_W);
+	const bool needsWritableFs = clampE || isCOP2 || (_XYZW_SS2 && !mVUUpperNatural_oaknut(mVU));
+	const int Fs = needsWritableFs ? mVU.regAlloc->allocRegId(_Fs_, 0, _X_Y_Z_W) : mVU.regAlloc->allocRegId(_Fs_);
 	const int Fd = mVU.regAlloc->allocRegId(32, _Fd_, _X_Y_Z_W);
 
 	recBeginOaknutEmit();
@@ -1869,8 +1991,9 @@ static void mVU_MSUBi_direct_emit_oaknut(mP)
 	if (mVUtryEmitNoLaneFmacFlags_oaknut(mVU))
 		return;
 
+	const bool needsWritableFs = clampE || (_XYZW_SS2 && !mVUUpperNatural_oaknut(mVU));
 	const int Fi = mVU.regAlloc->allocRegId(33, 0, _X_Y_Z_W);
-	const int Fs = mVU.regAlloc->allocRegId(_Fs_, 0, _X_Y_Z_W);
+	const int Fs = needsWritableFs ? mVU.regAlloc->allocRegId(_Fs_, 0, _X_Y_Z_W) : mVU.regAlloc->allocRegId(_Fs_);
 	const int Fd = mVU.regAlloc->allocRegId(32, _Fd_, _X_Y_Z_W);
 
 	recBeginOaknutEmit();
@@ -1907,14 +2030,10 @@ static void mVU_MSUBq_direct_emit_oaknut(mP)
 	if (mVUtryEmitNoLaneFmacFlags_oaknut(mVU))
 		return;
 
-	int Fq;
-	int tempFq;
-	if (!clampE && _XYZW_SS && !mVUinfo.readQ && !mVUUpperNatural_oaknut(mVU))
-	{
-		Fq = VU_HOST_XMMPQ;
-		tempFq = VU_HOST_NO_XMM;
-	}
-	else
+	const bool useQLane = !clampE;
+	int Fq = VU_HOST_NO_XMM;
+	int tempFq = VU_HOST_NO_XMM;
+	if (!useQLane)
 	{
 		Fq = mVU.regAlloc->allocRegId();
 		tempFq = Fq;
@@ -1923,20 +2042,32 @@ static void mVU_MSUBq_direct_emit_oaknut(mP)
 		recEndOaknutEmit();
 	}
 
-	const int Fs = mVU.regAlloc->allocRegId(_Fs_, 0, _X_Y_Z_W);
+	const bool needsWritableFs = clampE || (_XYZW_SS2 && !mVUUpperNatural_oaknut(mVU));
+	const int Fs = needsWritableFs ? mVU.regAlloc->allocRegId(_Fs_, 0, _X_Y_Z_W) : mVU.regAlloc->allocRegId(_Fs_);
 	const int Fd = mVU.regAlloc->allocRegId(32, _Fd_, _X_Y_Z_W);
 
 	recBeginOaknutEmit();
 	if (_XYZW_SS)
-		mVUUpperFmlsSs_oaknut(mVU, Fd, Fs, Fq);
+	{
+		if (useQLane)
+			mVUUpperFmlsSsLane_oaknut(mVU, Fd, Fs, VU_HOST_XMMPQ, mVUinfo.readQ);
+		else
+			mVUUpperFmlsSs_oaknut(mVU, Fd, Fs, Fq);
+	}
 	else
-		mVUUpperFmlsPs_oaknut(mVU, Fd, Fs, Fq);
+	{
+		if (useQLane)
+			mVUUpperFmlsPsLane_oaknut(Fd, Fs, VU_HOST_XMMPQ, mVUinfo.readQ);
+		else
+			mVUUpperFmlsPs_oaknut(mVU, Fd, Fs, Fq);
+	}
 	recEndOaknutEmit();
 
 	mVUupdateFlags_oaknut(mVU, Fd, Fs, tempFq);
 
 	mVU.regAlloc->clearNeededXmmId(Fd);
-	mVU.regAlloc->clearNeededXmmId(Fq);
+	if (Fq != VU_HOST_NO_XMM)
+		mVU.regAlloc->clearNeededXmmId(Fq);
 	mVU.regAlloc->clearNeededXmmId(Fs);
 }
 
@@ -1959,27 +2090,43 @@ static void mVU_MSUB_lane_direct_emit_oaknut(microVU& mVU, int recPass, int lane
 	if (mVUtryEmitNoLaneFmacFlags_oaknut(mVU))
 		return;
 
+	const bool useFtLane = !clampE;
 	const int FtRaw = mVU.regAlloc->allocRegId(_Ft_);
-	const int FtL = mVU.regAlloc->allocRegId();
-	recBeginOaknutEmit();
-	mVUUpperDupLane_oaknut(FtL, FtRaw, lane);
-	recEndOaknutEmit();
-	mVU.regAlloc->clearNeededXmmId(FtRaw);
+	int FtL = VU_HOST_NO_XMM;
+	if (!useFtLane)
+	{
+		FtL = mVU.regAlloc->allocRegId();
+		recBeginOaknutEmit();
+		mVUUpperDupLane_oaknut(FtL, FtRaw, lane);
+		recEndOaknutEmit();
+		mVU.regAlloc->clearNeededXmmId(FtRaw);
+	}
 
-	const int Fs = mVU.regAlloc->allocRegId(_Fs_, 0, _X_Y_Z_W);
+	const bool needsWritableFs = clampE || (_XYZW_SS2 && !mVUUpperNatural_oaknut(mVU));
+	const int Fs = needsWritableFs ? mVU.regAlloc->allocRegId(_Fs_, 0, _X_Y_Z_W) : mVU.regAlloc->allocRegId(_Fs_);
 	const int Fd = mVU.regAlloc->allocRegId(32, _Fd_, _X_Y_Z_W);
 
 	recBeginOaknutEmit();
 	if (_XYZW_SS)
-		mVUUpperFmlsSs_oaknut(mVU, Fd, Fs, FtL);
+	{
+		if (useFtLane)
+			mVUUpperFmlsSsLane_oaknut(mVU, Fd, Fs, FtRaw, lane);
+		else
+			mVUUpperFmlsSs_oaknut(mVU, Fd, Fs, FtL);
+	}
 	else
-		mVUUpperFmlsPs_oaknut(mVU, Fd, Fs, FtL);
+	{
+		if (useFtLane)
+			mVUUpperFmlsPsLane_oaknut(Fd, Fs, FtRaw, lane);
+		else
+			mVUUpperFmlsPs_oaknut(mVU, Fd, Fs, FtL);
+	}
 	recEndOaknutEmit();
 
-	mVUupdateFlags_oaknut(mVU, Fd, Fs, FtL);
+	mVUupdateFlags_oaknut(mVU, Fd, Fs, useFtLane ? VU_HOST_NO_XMM : FtL);
 
 	mVU.regAlloc->clearNeededXmmId(Fd);
-	mVU.regAlloc->clearNeededXmmId(FtL);
+	mVU.regAlloc->clearNeededXmmId(useFtLane ? FtRaw : FtL);
 	mVU.regAlloc->clearNeededXmmId(Fs);
 }
 
@@ -2037,7 +2184,8 @@ static void mVU_MSUBA_direct_emit_oaknut(mP)
 		tempFt = VU_HOST_NO_XMM;
 	}
 
-	const int Fs = mVU.regAlloc->allocRegId(_Fs_, 0, _X_Y_Z_W);
+	const bool useReadOnlyFs = !clampE && (!_XYZW_SS || mVUUpperNatural_oaknut(mVU));
+	const int Fs = useReadOnlyFs ? mVU.regAlloc->allocRegId(_Fs_) : mVU.regAlloc->allocRegId(_Fs_, 0, _X_Y_Z_W);
 	const int ACC = mVU.regAlloc->allocRegId(32, 32, 0xf, false);
 
 	if (_XYZW_SS || _X_Y_Z_W == 0xf)
@@ -2051,7 +2199,10 @@ static void mVU_MSUBA_direct_emit_oaknut(mP)
 				oakAsm->MOV(oakQRegister(tempACC).B16(), oakQRegister(ACC).B16());
 			else
 				oakAsm->MOV(oakQRegister(tempACC).Selem()[0], oakQRegister(ACC).Selem()[laneIdx]);
-			mVUUpperFmlsSs_oaknut(mVU, tempACC, Fs, Ft);
+			if (useReadOnlyFs)
+				mVUUpperFmlsPs_oaknut(mVU, tempACC, Fs, Ft);
+			else
+				mVUUpperFmlsSs_oaknut(mVU, tempACC, Fs, Ft);
 			recEndOaknutEmit();
 			mVUupdateFlags_oaknut(mVU, tempACC, Fs, tempFt);
 			recBeginOaknutEmit();
@@ -2062,7 +2213,9 @@ static void mVU_MSUBA_direct_emit_oaknut(mP)
 		else
 		{
 			recBeginOaknutEmit();
-			if (_XYZW_SS)
+			if (useReadOnlyFs)
+				mVUUpperFmlsPs_oaknut(mVU, ACC, Fs, Ft);
+			else if (_XYZW_SS)
 				mVUUpperFmlsSs_oaknut(mVU, ACC, Fs, Ft);
 			else
 				mVU_FMACbSubPs_oaknut(mVU, ACC, Fs, Ft);
@@ -2075,7 +2228,10 @@ static void mVU_MSUBA_direct_emit_oaknut(mP)
 		const int tempACC = mVU.regAlloc->allocRegId();
 		recBeginOaknutEmit();
 		oakAsm->MOV(oakQRegister(tempACC).B16(), oakQRegister(ACC).B16());
-		mVU_FMACbSubPs_oaknut(mVU, tempACC, Fs, Ft);
+		if (useReadOnlyFs)
+			mVUUpperFmlsPs_oaknut(mVU, tempACC, Fs, Ft);
+		else
+			mVU_FMACbSubPs_oaknut(mVU, tempACC, Fs, Ft);
 		mVUUpperMergeRegs_oaknut(ACC, tempACC, _X_Y_Z_W);
 		recEndOaknutEmit();
 		mVUupdateFlags_oaknut(mVU, ACC, Fs, tempFt);
@@ -2109,8 +2265,9 @@ static void mVU_MSUBA_emit(mP)
 static void mVU_MSUBAi_direct_emit_oaknut(mP)
 {
 	mVUUpperNaturalScope natural_scope(mVU);
+	const bool useReadOnlyFs = !clampE && (!_XYZW_SS || mVUUpperNatural_oaknut(mVU));
 	const int Fi = mVU.regAlloc->allocRegId(33, 0, _X_Y_Z_W);
-	const int Fs = mVU.regAlloc->allocRegId(_Fs_, 0, _X_Y_Z_W);
+	const int Fs = useReadOnlyFs ? mVU.regAlloc->allocRegId(_Fs_) : mVU.regAlloc->allocRegId(_Fs_, 0, _X_Y_Z_W);
 	const int ACC = mVU.regAlloc->allocRegId(32, 32, 0xf, false);
 
 	if (_XYZW_SS || _X_Y_Z_W == 0xf)
@@ -2124,7 +2281,10 @@ static void mVU_MSUBAi_direct_emit_oaknut(mP)
 				oakAsm->MOV(oakQRegister(tempACC).B16(), oakQRegister(ACC).B16());
 			else
 				oakAsm->MOV(oakQRegister(tempACC).Selem()[0], oakQRegister(ACC).Selem()[laneIdx]);
-			mVU_FMACbSubSs_oaknut(mVU, tempACC, Fs, Fi);
+			if (useReadOnlyFs)
+				mVUUpperFmlsPs_oaknut(mVU, tempACC, Fs, Fi);
+			else
+				mVU_FMACbSubSs_oaknut(mVU, tempACC, Fs, Fi);
 			recEndOaknutEmit();
 			mVUupdateFlags_oaknut(mVU, tempACC, Fs, Fi);
 			recBeginOaknutEmit();
@@ -2135,7 +2295,9 @@ static void mVU_MSUBAi_direct_emit_oaknut(mP)
 		else
 		{
 			recBeginOaknutEmit();
-			if (_XYZW_SS)
+			if (useReadOnlyFs)
+				mVUUpperFmlsPs_oaknut(mVU, ACC, Fs, Fi);
+			else if (_XYZW_SS)
 				mVU_FMACbSubSs_oaknut(mVU, ACC, Fs, Fi);
 			else
 				mVU_FMACbSubPs_oaknut(mVU, ACC, Fs, Fi);
@@ -2148,7 +2310,10 @@ static void mVU_MSUBAi_direct_emit_oaknut(mP)
 		const int tempACC = mVU.regAlloc->allocRegId();
 		recBeginOaknutEmit();
 		oakAsm->MOV(oakQRegister(tempACC).B16(), oakQRegister(ACC).B16());
-		mVU_FMACbSubPs_oaknut(mVU, tempACC, Fs, Fi);
+		if (useReadOnlyFs)
+			mVUUpperFmlsPs_oaknut(mVU, tempACC, Fs, Fi);
+		else
+			mVU_FMACbSubPs_oaknut(mVU, tempACC, Fs, Fi);
 		mVUUpperMergeRegs_oaknut(ACC, tempACC, _X_Y_Z_W);
 		recEndOaknutEmit();
 		mVUupdateFlags_oaknut(mVU, ACC, Fs, Fi);
@@ -2177,14 +2342,10 @@ static void mVU_MSUBAi_emit(mP)
 static void mVU_MSUBAq_direct_emit_oaknut(mP)
 {
 	mVUUpperNaturalScope natural_scope(mVU);
-	int Fq;
-	int tempFq;
-	if (!clampE && _XYZW_SS && !mVUinfo.readQ && !mVUUpperNatural_oaknut(mVU))
-	{
-		Fq = VU_HOST_XMMPQ;
-		tempFq = VU_HOST_NO_XMM;
-	}
-	else
+	const bool useQLane = !clampE;
+	int Fq = VU_HOST_NO_XMM;
+	int tempFq = VU_HOST_NO_XMM;
+	if (!useQLane)
 	{
 		Fq = mVU.regAlloc->allocRegId();
 		tempFq = Fq;
@@ -2193,7 +2354,8 @@ static void mVU_MSUBAq_direct_emit_oaknut(mP)
 		recEndOaknutEmit();
 	}
 
-	const int Fs = mVU.regAlloc->allocRegId(_Fs_, 0, _X_Y_Z_W);
+	const bool useReadOnlyFs = !clampE && (!_XYZW_SS || mVUUpperNatural_oaknut(mVU));
+	const int Fs = useReadOnlyFs ? mVU.regAlloc->allocRegId(_Fs_) : mVU.regAlloc->allocRegId(_Fs_, 0, _X_Y_Z_W);
 	const int ACC = mVU.regAlloc->allocRegId(32, 32, 0xf, false);
 
 	if (_XYZW_SS || _X_Y_Z_W == 0xf)
@@ -2207,7 +2369,15 @@ static void mVU_MSUBAq_direct_emit_oaknut(mP)
 				oakAsm->MOV(oakQRegister(tempACC).B16(), oakQRegister(ACC).B16());
 			else
 				oakAsm->MOV(oakQRegister(tempACC).Selem()[0], oakQRegister(ACC).Selem()[laneIdx]);
-			mVU_FMACbSubSs_oaknut(mVU, tempACC, Fs, Fq);
+			if (useReadOnlyFs)
+				mVUUpperFmlsPsLane_oaknut(tempACC, Fs, VU_HOST_XMMPQ, mVUinfo.readQ);
+			else if (useQLane)
+			{
+				mVUUpperMulSsLane_oaknut(mVU, Fs, VU_HOST_XMMPQ, mVUinfo.readQ);
+				mVUUpperSubSs_oaknut(mVU, tempACC, Fs);
+			}
+			else
+				mVU_FMACbSubSs_oaknut(mVU, tempACC, Fs, Fq);
 			recEndOaknutEmit();
 			mVUupdateFlags_oaknut(mVU, tempACC, Fs, tempFq);
 			recBeginOaknutEmit();
@@ -2218,7 +2388,14 @@ static void mVU_MSUBAq_direct_emit_oaknut(mP)
 		else
 		{
 			recBeginOaknutEmit();
-			if (_XYZW_SS)
+			if (useReadOnlyFs)
+				mVUUpperFmlsPsLane_oaknut(ACC, Fs, VU_HOST_XMMPQ, mVUinfo.readQ);
+			else if (useQLane)
+			{
+				mVUUpperMulSsLane_oaknut(mVU, Fs, VU_HOST_XMMPQ, mVUinfo.readQ);
+				mVUUpperSubSs_oaknut(mVU, ACC, Fs);
+			}
+			else if (_XYZW_SS)
 				mVU_FMACbSubSs_oaknut(mVU, ACC, Fs, Fq);
 			else
 				mVU_FMACbSubPs_oaknut(mVU, ACC, Fs, Fq);
@@ -2231,7 +2408,10 @@ static void mVU_MSUBAq_direct_emit_oaknut(mP)
 		const int tempACC = mVU.regAlloc->allocRegId();
 		recBeginOaknutEmit();
 		oakAsm->MOV(oakQRegister(tempACC).B16(), oakQRegister(ACC).B16());
-		mVU_FMACbSubPs_oaknut(mVU, tempACC, Fs, Fq);
+		if (useReadOnlyFs)
+			mVUUpperFmlsPsLane_oaknut(tempACC, Fs, VU_HOST_XMMPQ, mVUinfo.readQ);
+		else
+			mVU_FMACbSubPs_oaknut(mVU, tempACC, Fs, Fq);
 		mVUUpperMergeRegs_oaknut(ACC, tempACC, _X_Y_Z_W);
 		recEndOaknutEmit();
 		mVUupdateFlags_oaknut(mVU, ACC, Fs, tempFq);
@@ -2240,7 +2420,8 @@ static void mVU_MSUBAq_direct_emit_oaknut(mP)
 
 	mVU.regAlloc->clearNeededXmmId(ACC);
 	mVU.regAlloc->clearNeededXmmId(Fs);
-	mVU.regAlloc->clearNeededXmmId(Fq);
+	if (Fq != VU_HOST_NO_XMM)
+		mVU.regAlloc->clearNeededXmmId(Fq);
 }
 
 static void mVU_MSUBAq_emit(mP)
@@ -2259,15 +2440,22 @@ static void mVU_MSUBAq_emit(mP)
 static void mVU_MSUBA_lane_direct_emit_oaknut(microVU& mVU, int recPass, int lane, bool updateFlags = true)
 {
 	mVUUpperNaturalScope natural_scope(mVU);
+	const bool useFtLane = !clampE;
 	const int FtRaw = mVU.regAlloc->allocRegId(_Ft_);
-	const int FtL = mVU.regAlloc->allocRegId();
-	recBeginOaknutEmit();
-	mVUUpperDupLane_oaknut(FtL, FtRaw, lane);
-	recEndOaknutEmit();
-	mVU.regAlloc->clearNeededXmmId(FtRaw);
+	int FtL = VU_HOST_NO_XMM;
+	if (!useFtLane)
+	{
+		FtL = mVU.regAlloc->allocRegId();
+		recBeginOaknutEmit();
+		mVUUpperDupLane_oaknut(FtL, FtRaw, lane);
+		recEndOaknutEmit();
+		mVU.regAlloc->clearNeededXmmId(FtRaw);
+	}
 
-	const int Fs = mVU.regAlloc->allocRegId(_Fs_, 0, _X_Y_Z_W);
+	const bool useReadOnlyFs = !clampE && (!_XYZW_SS || mVUUpperNatural_oaknut(mVU));
+	const int Fs = useReadOnlyFs ? mVU.regAlloc->allocRegId(_Fs_) : mVU.regAlloc->allocRegId(_Fs_, 0, _X_Y_Z_W);
 	const int ACC = mVU.regAlloc->allocRegId(32, 32, 0xf, false);
+	const int tempFt = useFtLane ? VU_HOST_NO_XMM : FtL;
 	if (_XYZW_SS || _X_Y_Z_W == 0xf)
 	{
 		if (_XYZW_SS)
@@ -2279,10 +2467,18 @@ static void mVU_MSUBA_lane_direct_emit_oaknut(microVU& mVU, int recPass, int lan
 				oakAsm->MOV(oakQRegister(tempACC).B16(), oakQRegister(ACC).B16());
 			else
 				oakAsm->MOV(oakQRegister(tempACC).Selem()[0], oakQRegister(ACC).Selem()[laneIdx]);
-			mVU_FMACbSubSs_oaknut(mVU, tempACC, Fs, FtL);
+			if (useReadOnlyFs)
+				mVUUpperFmlsPsLane_oaknut(tempACC, Fs, FtRaw, lane);
+			else if (useFtLane)
+			{
+				mVUUpperMulSsLane_oaknut(mVU, Fs, FtRaw, lane);
+				mVUUpperSubSs_oaknut(mVU, tempACC, Fs);
+			}
+			else
+				mVU_FMACbSubSs_oaknut(mVU, tempACC, Fs, FtL);
 			recEndOaknutEmit();
 			if (updateFlags)
-				mVUupdateFlags_oaknut(mVU, tempACC, Fs, FtL);
+				mVUupdateFlags_oaknut(mVU, tempACC, Fs, tempFt);
 			recBeginOaknutEmit();
 			// The canonical scalar-ACC test covered MADD/MSUB in every lane and
 			// FPCR mode (40,655,360 cases) with bit-exact results and flags input.
@@ -2293,13 +2489,18 @@ static void mVU_MSUBA_lane_direct_emit_oaknut(microVU& mVU, int recPass, int lan
 		else
 		{
 			recBeginOaknutEmit();
-			if (_XYZW_SS)
-				mVU_FMACbSubSs_oaknut(mVU, ACC, Fs, FtL);
+			if (useReadOnlyFs)
+				mVUUpperFmlsPsLane_oaknut(ACC, Fs, FtRaw, lane);
+			else if (useFtLane)
+			{
+				mVUUpperMulPsLane_oaknut(Fs, FtRaw, lane);
+				mVUUpperSubPs_oaknut(mVU, ACC, Fs);
+			}
 			else
 				mVU_FMACbSubPs_oaknut(mVU, ACC, Fs, FtL);
 			recEndOaknutEmit();
 			if (updateFlags)
-				mVUupdateFlags_oaknut(mVU, ACC, Fs, FtL);
+				mVUupdateFlags_oaknut(mVU, ACC, Fs, tempFt);
 		}
 	}
 	else
@@ -2307,17 +2508,25 @@ static void mVU_MSUBA_lane_direct_emit_oaknut(microVU& mVU, int recPass, int lan
 		const int tempACC = mVU.regAlloc->allocRegId();
 		recBeginOaknutEmit();
 		oakAsm->MOV(oakQRegister(tempACC).B16(), oakQRegister(ACC).B16());
-		mVU_FMACbSubPs_oaknut(mVU, tempACC, Fs, FtL);
+		if (useReadOnlyFs)
+			mVUUpperFmlsPsLane_oaknut(tempACC, Fs, FtRaw, lane);
+		else if (useFtLane)
+		{
+			mVUUpperMulPsLane_oaknut(Fs, FtRaw, lane);
+			mVUUpperSubPs_oaknut(mVU, tempACC, Fs);
+		}
+		else
+			mVU_FMACbSubPs_oaknut(mVU, tempACC, Fs, FtL);
 		mVUUpperMergeRegs_oaknut(ACC, tempACC, _X_Y_Z_W);
 		recEndOaknutEmit();
 		if (updateFlags)
-			mVUupdateFlags_oaknut(mVU, ACC, Fs, FtL);
+			mVUupdateFlags_oaknut(mVU, ACC, Fs, tempFt);
 		mVU.regAlloc->clearNeededXmmId(tempACC);
 	}
 
 	mVU.regAlloc->clearNeededXmmId(ACC);
 	mVU.regAlloc->clearNeededXmmId(Fs);
-	mVU.regAlloc->clearNeededXmmId(FtL);
+	mVU.regAlloc->clearNeededXmmId(useFtLane ? FtRaw : FtL);
 }
 
 static void mVU_MSUBAx_emit(mP)
@@ -3708,14 +3917,10 @@ static void mVU_MULAi_emit(mP)
 static void mVU_MULAq_direct_emit_oaknut(mP)
 {
 	mVUUpperNaturalScope natural_scope(mVU, true);
-	int Fq;
-	int tempFq;
-	if (!clampE && _XYZW_SS && !mVUinfo.readQ && !mVUUpperNatural_oaknut(mVU))
-	{
-		Fq = VU_HOST_XMMPQ;
-		tempFq = VU_HOST_NO_XMM;
-	}
-	else
+	const bool useQLane = !clampE;
+	int Fq = VU_HOST_NO_XMM;
+	int tempFq = VU_HOST_NO_XMM;
+	if (!useQLane)
 	{
 		Fq = mVU.regAlloc->allocRegId();
 		tempFq = Fq;
@@ -3731,7 +3936,10 @@ static void mVU_MULAq_direct_emit_oaknut(mP)
 	if (_XYZW_SS2)
 	{
 		recBeginOaknutEmit();
-		mVUUpperMulSs_oaknut(mVU, Fs, Fq);
+		if (useQLane)
+			mVUUpperMulSsLane_oaknut(mVU, Fs, VU_HOST_XMMPQ, mVUinfo.readQ);
+		else
+			mVUUpperMulSs_oaknut(mVU, Fs, Fq);
 		recEndOaknutEmit();
 		mVUupdateFlags_oaknut(mVU, Fs, tempFq);
 		recBeginOaknutEmit();
@@ -3744,12 +3952,18 @@ static void mVU_MULAq_direct_emit_oaknut(mP)
 		recBeginOaknutEmit();
 		if (_XYZW_SS)
 		{
-			mVUUpperMulSs_oaknut(mVU, Fs, Fq);
+			if (useQLane)
+				mVUUpperMulSsLane_oaknut(mVU, Fs, VU_HOST_XMMPQ, mVUinfo.readQ);
+			else
+				mVUUpperMulSs_oaknut(mVU, Fs, Fq);
 			oakAsm->MOV(oakQRegister(ACC).Selem()[0], oakQRegister(Fs).Selem()[0]);
 		}
 		else
 		{
-			mVUUpperMulPs_oaknut(mVU, Fs, Fq);
+			if (useQLane)
+				mVUUpperMulPsLane_oaknut(Fs, VU_HOST_XMMPQ, mVUinfo.readQ);
+			else
+				mVUUpperMulPs_oaknut(mVU, Fs, Fq);
 			if (mVUlocalRuleEnabled(15) && _XYZW_PS)
 				mVU.regAlloc->rebindFullWrite(Fs, 32);
 			else
@@ -3761,7 +3975,8 @@ static void mVU_MULAq_direct_emit_oaknut(mP)
 
 	mVU.regAlloc->clearNeededXmmId(ACC);
 	mVU.regAlloc->clearNeededXmmId(Fs);
-	mVU.regAlloc->clearNeededXmmId(Fq);
+	if (Fq != VU_HOST_NO_XMM)
+		mVU.regAlloc->clearNeededXmmId(Fq);
 }
 
 static void mVU_MULAq_emit(mP)
@@ -4123,8 +4338,7 @@ static void mVU_ABS_direct_emit_oaknut(mP)
 		return;
 	const int Fs = mVU.regAlloc->allocRegId(_Fs_, _Ft_, _X_Y_Z_W, !((_Fs_ == _Ft_) && (_X_Y_Z_W == 0xf)));
 	recBeginOaknutEmit();
-	mVUEmitAbsclipVector_oaknut(OAK_QSCRATCH3);
-	oakAsm->AND(oakQRegister(Fs).B16(), oakQRegister(Fs).B16(), OAK_QSCRATCH3.B16());
+	oakAsm->FABS(oakQRegister(Fs).S4(), oakQRegister(Fs).S4());
 	recEndOaknutEmit();
 	mVU.regAlloc->clearNeededXmmId(Fs);
 }
@@ -4782,9 +4996,7 @@ static void mVU_ITOF4_direct_emit_oaknut(mP)
 		return;
 	const int Fs = mVU.regAlloc->allocRegId(_Fs_, _Ft_, _X_Y_Z_W, !((_Fs_ == _Ft_) && (_X_Y_Z_W == 0xf)));
 	recBeginOaknutEmit();
-	oakAsm->SCVTF(oakQRegister(Fs).S4(), oakQRegister(Fs).S4());
-	oakLoad128(OAK_QSCRATCH3, mVUUpperOakGlobMem(offsetof(mVU_Globals, ITOF_4)));
-	oakAsm->FMUL(oakQRegister(Fs).S4(), oakQRegister(Fs).S4(), OAK_QSCRATCH3.S4());
+	oakAsm->SCVTF(oakQRegister(Fs).S4(), oakQRegister(Fs).S4(), 4);
 	recEndOaknutEmit();
 	mVU.regAlloc->clearNeededXmmId(Fs);
 }
@@ -4811,9 +5023,7 @@ static void mVU_ITOF12_direct_emit_oaknut(mP)
 		return;
 	const int Fs = mVU.regAlloc->allocRegId(_Fs_, _Ft_, _X_Y_Z_W, !((_Fs_ == _Ft_) && (_X_Y_Z_W == 0xf)));
 	recBeginOaknutEmit();
-	oakAsm->SCVTF(oakQRegister(Fs).S4(), oakQRegister(Fs).S4());
-	oakLoad128(OAK_QSCRATCH3, mVUUpperOakGlobMem(offsetof(mVU_Globals, ITOF_12)));
-	oakAsm->FMUL(oakQRegister(Fs).S4(), oakQRegister(Fs).S4(), OAK_QSCRATCH3.S4());
+	oakAsm->SCVTF(oakQRegister(Fs).S4(), oakQRegister(Fs).S4(), 12);
 	recEndOaknutEmit();
 	mVU.regAlloc->clearNeededXmmId(Fs);
 }
@@ -4840,9 +5050,7 @@ static void mVU_ITOF15_direct_emit_oaknut(mP)
 		return;
 	const int Fs = mVU.regAlloc->allocRegId(_Fs_, _Ft_, _X_Y_Z_W, !((_Fs_ == _Ft_) && (_X_Y_Z_W == 0xf)));
 	recBeginOaknutEmit();
-	oakAsm->SCVTF(oakQRegister(Fs).S4(), oakQRegister(Fs).S4());
-	oakLoad128(OAK_QSCRATCH3, mVUUpperOakGlobMem(offsetof(mVU_Globals, ITOF_15)));
-	oakAsm->FMUL(oakQRegister(Fs).S4(), oakQRegister(Fs).S4(), OAK_QSCRATCH3.S4());
+	oakAsm->SCVTF(oakQRegister(Fs).S4(), oakQRegister(Fs).S4(), 15);
 	recEndOaknutEmit();
 	mVU.regAlloc->clearNeededXmmId(Fs);
 }

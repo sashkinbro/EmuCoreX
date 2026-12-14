@@ -516,6 +516,20 @@ void oakStore64(oak::XReg src, OakMemOperand mem)
 	oakAsm->STR(src, scratch);
 }
 
+void oakStoreVector64(oak::DReg src, OakMemOperand mem)
+{
+	pxAssert(oakAsm);
+	if (oakIsUnsignedScaled(mem.offset, 8, 12))
+		return oakAsm->STR(src, mem.base, oak::POffset<15, 3>(mem.offset));
+	if (oakIsSigned9(mem.offset))
+		return oakAsm->STUR(src, mem.base, oak::SOffset<9, 0>(mem.offset));
+
+	const oak::XReg scratch = oakScratchAvoiding(mem.base);
+	oakAsm->MOV(scratch, static_cast<u64>(mem.offset));
+	oakAsm->ADD(scratch, mem.base, scratch);
+	oakAsm->STR(src, scratch);
+}
+
 void oakStore16(oak::WReg src, OakMemOperand mem)
 {
 	pxAssert(oakAsm);

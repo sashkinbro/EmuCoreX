@@ -3500,7 +3500,7 @@ void GSState::Read(u8* mem, int len)
 		const int second_transfer = len - first_transfer;
 		memcpy(mem, &m_tr.buff[m_tr.end], first_transfer);
 		m_tr.end = 0;
-		memcpy(&mem[first_transfer], &m_tr.buff, second_transfer);
+		memcpy(&mem[first_transfer], m_tr.buff, second_transfer);
 		m_tr.end = second_transfer;
 	}
 	else
@@ -3644,7 +3644,7 @@ void GSState::ReadLocalMemoryUnsync(u8* mem, int qwc, GIFRegBITBLTBUF BITBLTBUF,
 		const int first_transfer = m_mem.m_vmsize - masked_end;
 		const int second_transfer = len - first_transfer;
 		memcpy(mem, &tb.buff[masked_end], first_transfer);
-		memcpy(&mem[first_transfer], &tb.buff, second_transfer);
+		memcpy(&mem[first_transfer], tb.buff, second_transfer);
 		tb.end += len;
 	}
 	else

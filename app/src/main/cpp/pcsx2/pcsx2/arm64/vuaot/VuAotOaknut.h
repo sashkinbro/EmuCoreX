@@ -42,6 +42,7 @@ namespace vuaot
 			{
 			}
 			oaknut::VReg_16B V16B() const { return oaknut::VReg_16B(index()); }
+			oaknut::VReg_2S V2S() const { return oaknut::VReg_2S(index()); }
 			oaknut::VReg_4S V4S() const { return oaknut::VReg_4S(index()); }
 			oaknut::VReg_8H V8H() const { return oaknut::VReg_8H(index()); }
 			oaknut::VReg_2D V2D() const { return oaknut::VReg_2D(index()); }
@@ -321,6 +322,12 @@ namespace vuaot
 			{
 				Check();
 				cg_->FABS(a...);
+			}
+			template <class... A>
+			void Fneg(A... a)
+			{
+				Check();
+				cg_->FNEG(a...);
 			}
 			template <class... A>
 			void Fadd(A... a)
