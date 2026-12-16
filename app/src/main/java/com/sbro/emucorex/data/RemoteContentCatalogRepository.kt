@@ -123,16 +123,24 @@ class RemoteContentCatalogRepository(context: Context) {
 
     fun downloadCheatText(pack: RemoteCheatPack): String {
         require(pack.downloadUrl.isHttpsUrl()) { "Cheat download must use HTTPS" }
-        val bytes = fetchBytes(pack.downloadUrl, MAX_CHEAT_BYTES)
-        val text = bytes.toString(Charsets.UTF_8).removePrefix("\uFEFF")
-        require(
-            text.lineSequence().any { line ->
-                val trimmed = line.trimStart()
-                trimmed.startsWith("patch=", ignoreCase = true) ||
-                    trimmed.startsWith("dpatch=", ignoreCase = true)
-            }
-        ) { "Downloaded file does not contain supported PNACH patches" }
-        return text
+        var lastError: Throwable? = null
+        // Same file through GitHub raw, github.com/raw and jsDelivr, so one blocked host does not break installs.
+        githubFileMirrors(pack.downloadUrl).forEach { url ->
+            val text = runCatching {
+                val bytes = fetchBytes(url, MAX_CHEAT_BYTES)
+                bytes.toString(Charsets.UTF_8).removePrefix("\uFEFF").also { text ->
+                    require(
+                        text.lineSequence().any { line ->
+                            val trimmed = line.trimStart()
+                            trimmed.startsWith("patch=", ignoreCase = true) ||
+                                trimmed.startsWith("dpatch=", ignoreCase = true)
+                        }
+                    ) { "Downloaded file does not contain supported PNACH patches" }
+                }
+            }.onFailure { lastError = it }.getOrNull()
+            if (text != null) return text
+        }
+        throw lastError ?: IOException("Cheat download failed")
     }
 
     fun discardDownload(file: File?) {
@@ -437,4 +445,21 @@ private fun normalizeSerial(value: String): String? {
     val compact = value.trim().uppercase(Locale.US).replace(Regex("[-_ ]"), "")
     if (!compact.matches(Regex("[A-Z]{4}[0-9]{5}"))) return null
     return "${compact.take(4)}-${compact.drop(4)}"
+}
+
+/**
+ * Mirrors for a file in a GitHub repository: the raw URL itself, github.com/raw and jsDelivr.
+ * Other URLs (release assets, external hosts) have no mirror and are returned as they are.
+ */
+internal fun githubFileMirrors(url: String): List<String> {
+    val prefix = "https://raw.githubusercontent.com/"
+    if (!url.startsWith(prefix)) return listOf(url)
+    val segments = url.removePrefix(prefix).split('/', limit = 4)
+    if (segments.size < 4 || segments.any(String::isEmpty)) return listOf(url)
+    val (owner, repo, ref, path) = segments
+    return listOf(
+        url,
+        "https://github.com/$owner/$repo/raw/$ref/$path",
+        "https://cdn.jsdelivr.net/gh/$owner/$repo@$ref/$path"
+    )
 }
