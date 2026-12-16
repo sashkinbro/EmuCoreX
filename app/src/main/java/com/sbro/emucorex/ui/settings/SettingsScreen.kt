@@ -6014,6 +6014,7 @@ private fun rememberSettingsSearchEntries(active: Boolean, hasSecondaryDisplay: 
         entry(SettingsTab.Controls, R.string.settings_invert_right_stick),
         entry(SettingsTab.Controls, R.string.settings_invert_right_stick_horizontal),
         entry(SettingsTab.Controls, R.string.settings_gamepad_mode),
+        entry(SettingsTab.Controls, R.string.settings_gamepad_external_player_one),
         entry(SettingsTab.Controls, R.string.settings_gamepad_assignment_title),
         entry(SettingsTab.Controls, R.string.settings_gamepad_hide_overlay),
         entry(SettingsTab.Controls, R.string.settings_auto_progressive_scan),
