@@ -23,15 +23,6 @@ import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Restore
 import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material3.Icon
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.material3.rememberTooltipState
-import androidx.compose.material3.TooltipDefaults
-import androidx.compose.material3.TooltipBox
-import androidx.compose.material3.TooltipAnchorPosition
-import androidx.compose.material3.Text
-import androidx.compose.material3.PlainTooltip
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
@@ -71,14 +62,14 @@ internal data class QuickDockAction(
 internal fun GameQuickDock(actions: List<QuickDockAction>, onInteraction: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     Surface(
-        shape = neonShape(26.dp),
+        shape = neonShape(22.dp),
         color = scheme.surface.copy(alpha = 0.92f),
         border = BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 0.55f)),
         shadowElevation = 8.dp
     ) {
         Column(
-            modifier = Modifier.padding(5.dp),
-            verticalArrangement = Arrangement.spacedBy(QuickDockGap),
+            modifier = Modifier.padding(vertical = 8.dp, horizontal = 6.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             actions.forEach { action -> QuickDockButton(action, onInteraction) }
@@ -88,9 +79,6 @@ internal fun GameQuickDock(actions: List<QuickDockAction>, onInteraction: () -> 
 
 /** Space kept between the dock and the top and bottom of the screen. */
 internal val QuickDockScreenMargin = 8.dp
-
-private val QuickDockButtonSize = 40.dp
-private val QuickDockGap = 4.dp
 
 /** The icon of a dock button. */
 internal fun quickDockIcon(id: QuickDockActionId, paused: Boolean = false): ImageVector = when (id) {
@@ -115,44 +103,55 @@ internal fun quickDockLabel(id: QuickDockActionId, paused: Boolean = false): Str
     QuickDockActionId.MENU -> stringResource(R.string.game_menu_title_short)
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun QuickDockButton(action: QuickDockAction, onInteraction: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val haptics = LocalHapticFeedback.current
     val interaction = remember { MutableInteractionSource() }
-    // Icons only, so the dock stays a slim strip; the name shows on a long press (and to TalkBack).
-    TooltipBox(
-        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Start),
-        tooltip = { PlainTooltip { Text(action.label) } },
-        state = rememberTooltipState()
+    Column(
+        modifier = Modifier
+            .width(72.dp)
+            .clip(neonShape(14.dp))
+            .clickable(
+                interactionSource = interaction,
+                indication = ripple(),
+                enabled = action.enabled,
+                role = Role.Button,
+                onClickLabel = action.label
+            ) {
+                onInteraction()
+                haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
+                action.onClick()
+            }
+            .padding(vertical = 5.dp)
+            .alpha(if (action.enabled) 1f else 0.38f),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(3.dp)
     ) {
         Box(
             modifier = Modifier
-                .size(QuickDockButtonSize)
-                .alpha(if (action.enabled) 1f else 0.38f)
+                .size(38.dp)
                 .clip(CircleShape)
-                .background(if (action.active) scheme.primary else scheme.primary.copy(alpha = 0.12f))
-                .clickable(
-                    interactionSource = interaction,
-                    indication = ripple(),
-                    enabled = action.enabled,
-                    role = Role.Button,
-                    onClickLabel = action.label
-                ) {
-                    onInteraction()
-                    haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
-                    action.onClick()
-                }
-                .semantics { contentDescription = action.label },
+                .background(if (action.active) scheme.primary else scheme.primary.copy(alpha = 0.14f)),
             contentAlignment = Alignment.Center
         ) {
             Icon(
                 imageVector = action.icon,
                 contentDescription = null,
                 tint = if (action.active) scheme.onPrimary else scheme.primary,
-                modifier = Modifier.size(20.dp)
+                modifier = Modifier.size(21.dp)
             )
         }
+        // Shrinks long translations instead of cutting them off.
+        BasicText(
+            text = action.label,
+            style = MaterialTheme.typography.labelSmall.copy(
+                color = if (action.active) scheme.primary else scheme.onSurface,
+                textAlign = TextAlign.Center
+            ),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            autoSize = TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = 11.sp, stepSize = 0.5.sp)
+        )
     }
 }
