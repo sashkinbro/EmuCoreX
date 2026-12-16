@@ -11,6 +11,7 @@ import com.sbro.emucorex.ui.theme.style.TextButton
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -431,7 +432,7 @@ private fun StyledDialogScaffold(
         onDismissRequest = onDismissRequest,
         properties = properties
     ) {
-        Box(
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
                 // Only the dialog card keeps clear of the camera cutout (in landscape it sits on a side
@@ -448,8 +449,10 @@ private fun StyledDialogScaffold(
             Surface(
                 // fillMaxWidth() fixes the width, so a widthIn(max) after it never applied and every
                 // dialog stretched to the window fraction. Resolve min(fraction of window, max) instead.
+                // The cap is taken from the space left after the cutout and the margins, not the whole
+                // window: in landscape the cutout inset would otherwise push the card off-centre.
                 modifier = modifier
-                    .width(minOf(windowWidth * dialogWidthFraction, dialogMaxWidth)),
+                    .width(minOf(maxWidth * dialogWidthFraction, dialogMaxWidth)),
                 shape = shape,
                 color = containerColor
             ) {
