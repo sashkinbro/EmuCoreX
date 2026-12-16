@@ -561,7 +561,7 @@
     <string name="onboarding_page_4_subtitle">Füge eine BIOS-Datei hinzu und wähle deinen Spieleordner, um loszulegen.</string>
     <string name="onboarding_title">Mach dich bereit zum Spielen</string>
     <string name="onboarding_subtitle">Füge eine BIOS-Datei hinzu und wähle deinen Spieleordner.</string>
-    <string name="onboarding_bios_title">BIOS-Datei auswählen</string>
+    <string name="onboarding_bios_title">BIOS-Ordner auswählen</string>
     <string name="onboarding_games_title">Spieleordner auswählen</string>
     <string name="onboarding_games_desc">Wähle den Ordner aus, der deine Spiele enthält.</string>
     <string name="onboarding_status_required">Erforderlich</string>

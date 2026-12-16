@@ -1349,7 +1349,7 @@
     <string name="onboarding_title">Gotowy do odpalenia gry w PS2 u EmuCoreX w swoim urządzeniu Android. Miłego powrotu u najlepszych platform wspieranych platformą emulacji PCSX u nas (Rozpocznij u EmuCoreX by móc powrócić i po raz kolejny przechodzić na telefonie Twoje ulubione wspaniałe klasyki konsol od gier używając EmuCoreX u gier z PS2 pod użyciem interfejsu aplikacji).</string>
 
     <string name="onboarding_subtitle">Dodaj plik BIOS, wybierz foldery z grami i przyznaj dostęp do plików.</string>
-    <string name="onboarding_bios_title">Wybierz plik BIOS</string>
+    <string name="onboarding_bios_title">Wybierz folder BIOS</string>
     <string name="onboarding_bios_desc">Wybierz jeden folder BIOS ze zwykłym BIOS-em PS2 i ROM-ami Namco System 246/256.</string>
     <string name="onboarding_games_title">Dodaj foldery z grami</string>
     <string name="onboarding_games_desc">Dodaj jeden lub więcej folderów zawierających Twoje gry.</string>

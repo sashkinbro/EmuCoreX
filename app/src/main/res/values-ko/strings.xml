@@ -888,7 +888,7 @@
     <string name="onboarding_profile_ultra_desc">매우 저사양 기기를 위한 최고 속도 설정입니다. 네이티브 1x 해상도와 가장 강력한 속도 핵을 강제합니다. 많은 게임에서 오류와 불안정이 나타날 수 있습니다.</string>
     <string name="onboarding_title">플레이할 준비를 하세요</string>
     <string name="onboarding_subtitle">BIOS 파일을 추가하고, 게임 폴더를 선택하고, 전체 파일 액세스 권한을 부여하세요.</string>
-    <string name="onboarding_bios_title">BIOS 파일 선택</string>
+    <string name="onboarding_bios_title">BIOS 폴더 선택</string>
     <string name="onboarding_bios_desc">일반 PS2 BIOS와 Namco System 246/256 ROM이 들어 있는 하나의 BIOS 폴더를 선택하세요.</string>
     <string name="onboarding_games_title">게임 폴더 선택</string>
     <string name="onboarding_games_desc">게임이 포함된 폴더를 선택하세요.</string>

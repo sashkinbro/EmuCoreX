@@ -587,7 +587,7 @@
     <string name="onboarding_profile_ultra_desc">Максимальна швидкість для дуже слабких пристроїв. Примусово вмикає рідну роздільність 1x і найагресивніші прискорювальні хаки. У багатьох іграх можливі збої та нестабільність.</string>
     <string name="onboarding_title">Готуйтеся до гри</string>
     <string name="onboarding_subtitle">Додайте файл BIOS та виберіть папку з іграми.</string>
-    <string name="onboarding_bios_title">Виберіть файл BIOS</string>
+    <string name="onboarding_bios_title">Виберіть папку BIOS</string>
     <string name="onboarding_bios_desc">Виберіть одну папку BIOS зі звичайним BIOS PS2 та ROM-файлами Namco System 246/256.</string>
     <string name="onboarding_games_title">Виберіть папку з іграми</string>
     <string name="onboarding_games_desc">Виберіть папку, яка містить ваші ігри.</string>

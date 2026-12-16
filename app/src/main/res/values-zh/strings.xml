@@ -561,7 +561,7 @@
     <string name="onboarding_page_4_subtitle">新增 BIOS 檔案並選擇您的遊戲資料夾以開始。</string>
     <string name="onboarding_title">準備開始遊玩</string>
     <string name="onboarding_subtitle">新增 BIOS 檔案並選擇您的遊戲資料夾。</string>
-    <string name="onboarding_bios_title">選擇 BIOS 檔案</string>
+    <string name="onboarding_bios_title">選擇 BIOS 資料夾</string>
     <string name="onboarding_games_title">選擇遊戲資料夾</string>
     <string name="onboarding_games_desc">選擇包含您遊戲的資料夾。</string>
     <string name="onboarding_status_required">必填</string>

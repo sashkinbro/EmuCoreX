@@ -561,7 +561,7 @@
     <string name="onboarding_page_4_subtitle">Añade un archivo BIOS y elige tu carpeta de juegos para empezar.</string>
     <string name="onboarding_title">Prepárate para jugar</string>
     <string name="onboarding_subtitle">Añade un archivo BIOS y elige tu carpeta de juegos.</string>
-    <string name="onboarding_bios_title">Elegir archivo BIOS</string>
+    <string name="onboarding_bios_title">Elegir carpeta BIOS</string>
     <string name="onboarding_games_title">Elegir carpeta de juegos</string>
     <string name="onboarding_games_desc">Selecciona la carpeta que contiene tus juegos.</string>
     <string name="onboarding_status_required">Requerido</string>

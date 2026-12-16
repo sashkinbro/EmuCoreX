@@ -1400,7 +1400,7 @@
     <string name="settings_mediatek_notice_message">MediaTek support is still experimental. Crashes, visual artifacts, and unstable behavior may occur while we continue improving compatibility and performance.\n\nIf you experience graphics issues, try OpenGL with ANGLE enabled. If the issues persist, use the Software renderer.</string>
     <string name="onboarding_title">Get ready to play</string>
     <string name="onboarding_subtitle">Add a BIOS file, choose your game folders, and grant file access.</string>
-    <string name="onboarding_bios_title">Choose BIOS File</string>
+    <string name="onboarding_bios_title">Choose BIOS Folder</string>
     <string name="onboarding_bios_desc">Select one BIOS folder containing your regular PS2 BIOS and any Namco System 246/256 ROMs.</string>
     <string name="onboarding_games_title">Add game folders</string>
     <string name="onboarding_games_desc">Add one or more folders that contain your games.</string>

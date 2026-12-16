@@ -888,7 +888,7 @@
     <string name="onboarding_profile_ultra_desc">非常に低性能な端末向けの最高速設定。ネイティブ1x解像度と最も強力な高速化ハックを強制します。多くのゲームで不具合や不安定さが出る可能性があります。</string>
     <string name="onboarding_title">プレイの準備をしましょう</string>
     <string name="onboarding_subtitle">BIOSファイルを追加し、ゲームフォルダを選択し、すべてのファイルへのアクセスを許可します。</string>
-    <string name="onboarding_bios_title">BIOSファイルの選択</string>
+    <string name="onboarding_bios_title">BIOSフォルダーの選択</string>
     <string name="onboarding_bios_desc">通常のPS2 BIOSとNamco System 246/256 ROMを含む1つのBIOSフォルダーを選択します。</string>
     <string name="onboarding_games_title">ゲームフォルダを選択</string>
     <string name="onboarding_games_desc">ゲームが含まれているフォルダを選択します。</string>

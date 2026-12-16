@@ -888,7 +888,7 @@
     <string name="onboarding_profile_ultra_desc">أقصى سرعة للأجهزة الضعيفة جدًا. يفرض دقة أصلية 1x وأقوى حيل السرعة. توقّع أخطاء وعدم استقرار في كثير من الألعاب.</string>
     <string name="onboarding_title">استعد للعب</string>
     <string name="onboarding_subtitle">أضف ملف BIOS، واختر مجلد ألعابك، وامنح وصولاً كاملاً للملفات.</string>
-    <string name="onboarding_bios_title">اختر ملف BIOS</string>
+    <string name="onboarding_bios_title">اختر مجلد BIOS</string>
     <string name="onboarding_bios_desc">اختر مجلد BIOS واحدًا يحتوي على BIOS العادي لـ PS2 وملفات ROM الخاصة بـ Namco System 246/256.</string>
     <string name="onboarding_games_title">اختر مجلد الألعاب</string>
     <string name="onboarding_games_desc">حدد المجلد الذي يحتوي على ألعابك.</string>

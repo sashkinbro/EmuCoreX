@@ -801,7 +801,7 @@
     <string name="onboarding_profile_ultra_desc">Velocità massima per dispositivi molto deboli. Forza la risoluzione nativa 1x e gli speed hack più aggressivi. Aspettati glitch e instabilità in molti giochi.</string>
     <string name="onboarding_title">Preparati a giocare</string>
     <string name="onboarding_subtitle">Aggiungi un file BIOS e scegli la tua cartella dei giochi.</string>
-    <string name="onboarding_bios_title">Scegli file BIOS</string>
+    <string name="onboarding_bios_title">Scegli cartella BIOS</string>
     <string name="onboarding_bios_desc">Seleziona una cartella BIOS con il normale BIOS PS2 e le ROM Namco System 246/256.</string>
     <string name="onboarding_games_title">Scegli cartella giochi</string>
     <string name="onboarding_games_desc">Seleziona la cartella che contiene i tuoi giochi.</string>

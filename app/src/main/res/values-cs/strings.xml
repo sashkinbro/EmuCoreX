@@ -1351,7 +1351,7 @@
     <string name="settings_mediatek_notice_message">Podpora pro MediaTek je stále experimentální. Během naší práce na vylepšení kompatibility a výkonu může docházet k pádům, vizuálním chybám a nestabilnímu chování.\n\nPokud zaznamenáte grafické problémy, zkuste OpenGL se zapnutým ANGLE. Pokud problémy přetrvávají, použijte softwarový vykreslovač.</string>
     <string name="onboarding_title">Připravte se hrát</string>
     <string name="onboarding_subtitle">Přidejte soubor BIOS, vyberte složky s hrami a udělte přístup k souborům.</string>
-    <string name="onboarding_bios_title">Vyberte soubor BIOS</string>
+    <string name="onboarding_bios_title">Vyberte složku BIOS</string>
     <string name="onboarding_bios_desc">Vyberte jednu složku BIOS s běžným BIOSem PS2 a ROM soubory Namco System 246/256.</string>
     <string name="onboarding_games_title">Přidat složky s hrami</string>
     <string name="onboarding_games_desc">Přidejte jednu nebo více složek obsahujících vaše hry.</string>

@@ -1279,7 +1279,7 @@
     <string name="settings_mediatek_notice_message">پشتیبانی از MediaTek هنوز آزمایشی است. تا زمانی که به بهبود سازگاری و عملکرد ادامه می‌دهیم، ممکن است خرابی، اشکالات گرافیکی و عملکرد ناپایدار رخ دهد.\n\nاگر با مشکل گرافیکی روبه‌رو شدید، OpenGL را با ANGLE فعال امتحان کنید. اگر مشکل ادامه داشت، از رندرکننده نرم‌افزاری استفاده کنید.</string>
     <string name="onboarding_title">برای بازی آماده شوید</string>
     <string name="onboarding_subtitle">یک فایل BIOS اضافه کنید، پوشه بازی‌های خود را انتخاب کنید و دسترسی کامل به فایل را بدهید.</string>
-    <string name="onboarding_bios_title">انتخاب فایل BIOS</string>
+    <string name="onboarding_bios_title">انتخاب پوشه BIOS</string>
     <string name="onboarding_bios_desc">یک پوشه BIOS شامل BIOS عادی PS2 و ROMهای Namco System 246/256 انتخاب کنید.</string>
     <string name="onboarding_games_title">انتخاب پوشه بازی‌ها</string>
     <string name="onboarding_games_desc">پوشه‌ای را که حاوی بازی‌های شماست انتخاب کنید.</string>

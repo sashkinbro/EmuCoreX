@@ -568,7 +568,7 @@
     <string name="onboarding_page_4_subtitle">Добавьте файл BIOS и выберите папку с играми для начала.</string>
     <string name="onboarding_title">Подготовьтесь к игре</string>
     <string name="onboarding_subtitle">Добавьте файл BIOS и выберите папку с играми.</string>
-    <string name="onboarding_bios_title">Выберите файл BIOS</string>
+    <string name="onboarding_bios_title">Выберите папку BIOS</string>
     <string name="onboarding_bios_desc">Выберите одну папку BIOS с обычным BIOS PS2 и ROM-файлами Namco System 246/256.</string>
     <string name="onboarding_games_title">Выберите папку с играми</string>
     <string name="onboarding_games_desc">Выберите папку, которая содержит ваши игры.</string>

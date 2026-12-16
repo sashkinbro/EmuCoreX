@@ -888,7 +888,7 @@
     <string name="onboarding_profile_ultra_desc">Çok zayıf cihazlar için azami hız. Yerel 1x çözünürlüğü ve en güçlü hız hilelerini zorlar. Birçok oyunda hata ve kararsızlık bekleyin.</string>
     <string name="onboarding_title">Oynamak için hazırlanın</string>
     <string name="onboarding_subtitle">Bir BIOS dosyası ekleyin, oyun klasörünüzü seçin ve tam dosya erişimi verin.</string>
-    <string name="onboarding_bios_title">BIOS Dosyası Seç</string>
+    <string name="onboarding_bios_title">BIOS Klasörü Seç</string>
     <string name="onboarding_bios_desc">Normal PS2 BIOS’u ve Namco System 246/256 ROM’larını içeren tek bir BIOS klasörü seçin.</string>
     <string name="onboarding_games_title">Oyun klasörünü seç</string>
     <string name="onboarding_games_desc">Oyunlarınızı içeren klasörü seçin.</string>

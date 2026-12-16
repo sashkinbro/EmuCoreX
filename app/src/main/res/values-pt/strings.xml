@@ -561,7 +561,7 @@
     <string name="onboarding_page_4_subtitle">Escolha um arquivo da BIOS e sua pasta de jogos para começar.</string>
     <string name="onboarding_title">Prepare-se para jogar</string>
     <string name="onboarding_subtitle">Escolha um arquivo da BIOS e sua pasta de jogos.</string>
-    <string name="onboarding_bios_title">Escolher arquivo da BIOS</string>
+    <string name="onboarding_bios_title">Escolher pasta da BIOS</string>
     <string name="onboarding_games_title">Escolher pasta de jogos</string>
     <string name="onboarding_games_desc">Selecione a pasta que contém seus jogos.</string>
     <string name="onboarding_status_required">Obrigatório</string>

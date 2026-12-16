@@ -801,7 +801,7 @@
     <string name="onboarding_profile_ultra_desc">बहुत कमज़ोर डिवाइस के लिए अधिकतम गति। नेटिव 1x रेज़ॉल्यूशन और सबसे तेज़ स्पीड हैक लागू करता है। कई गेम में गड़बड़ियों और अस्थिरता की उम्मीद रखें।</string>
     <string name="onboarding_title">खेलने के लिए तैयार हो जाएं</string>
     <string name="onboarding_subtitle">एक BIOS फ़ाइल जोड़ें और अपना गेम्स फ़ोल्डर चुनें।</string>
-    <string name="onboarding_bios_title">BIOS फ़ाइल चुनें</string>
+    <string name="onboarding_bios_title">BIOS फ़ोल्डर चुनें</string>
     <string name="onboarding_bios_desc">सामान्य PS2 BIOS और Namco System 246/256 ROM वाला एक BIOS फ़ोल्डर चुनें।</string>
     <string name="onboarding_games_title">गेम्स फ़ोल्डर चुनें</string>
     <string name="onboarding_games_desc">वह फ़ोल्डर चुनें जिसमें आपके गेम्स हैं।</string>
