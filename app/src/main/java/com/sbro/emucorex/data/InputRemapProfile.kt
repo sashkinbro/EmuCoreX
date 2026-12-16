@@ -4,6 +4,7 @@ import android.content.Context
 import com.sbro.emucorex.core.EmulatorStorage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.json.JSONObject
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.Serializable
@@ -168,15 +169,25 @@ class InputRemapRepository(context: Context) {
 
     fun read(): InputRemapStore = runCatching {
         if (!file.isFile) return InputRemapStore()
-        val store = JSON.decodeFromString(InputRemapStore.serializer(), file.readText())
-        store.copy(
-            global = store.global.sanitized(),
-            games = store.games.mapValues { it.value.sanitized() }.filterKeys { it.isNotBlank() }.entries
-                .take(MAX_GAME_PROFILES).associate { it.key to it.value },
-            feel = store.feel.mapValues { it.value.sanitized() }.filterKeys { it.isNotBlank() }.entries
-                .take(MAX_GAME_PROFILES).associate { it.key to it.value }
-        )
+        JSON.decodeFromString(InputRemapStore.serializer(), file.readText()).sanitizedStore()
     }.getOrDefault(InputRemapStore())
+
+    /** The whole store (global and per-game remaps, per-game stick feel) for settings backups. */
+    fun exportJson(): JSONObject = JSONObject(JSON.encodeToString(InputRemapStore.serializer(), read()))
+
+    /** Replaces the store with one from a backup; invalid entries are dropped, not trusted. */
+    suspend fun importJson(json: JSONObject) {
+        val incoming = JSON.decodeFromString(InputRemapStore.serializer(), json.toString()).sanitizedStore()
+        update { incoming }
+    }
+
+    private fun InputRemapStore.sanitizedStore(): InputRemapStore = copy(
+        global = global.sanitized(),
+        games = games.mapValues { it.value.sanitized() }.filterKeys { it.isNotBlank() }.entries
+            .take(MAX_GAME_PROFILES).associate { it.key to it.value },
+        feel = feel.mapValues { it.value.sanitized() }.filterKeys { it.isNotBlank() }.entries
+            .take(MAX_GAME_PROFILES).associate { it.key to it.value }
+    )
 
     suspend fun update(transform: (InputRemapStore) -> InputRemapStore): InputRemapStore = withContext(Dispatchers.IO) {
         LOCK.withLock {

@@ -3562,7 +3562,6 @@
     <string name="controls_feel_game_own_toggle">Eigene Einstellungen für dieses Spiel</string>
     <string name="controls_feel_game_own_toggle_desc">Aus: Das Spiel folgt Einstellungen → Steuerung</string>
     <string name="game_menu_edge_handle">Spielmenü-Griff am Rand</string>
-    <string name="game_menu_edge_handle_open">Spielmenü öffnen</string>
     <string name="game_menu_handle_style">Griff-Stil</string>
     <string name="game_menu_handle_style_pill">Linie</string>
     <string name="game_menu_handle_style_glass">Glas</string>
@@ -3576,6 +3575,23 @@
     <string name="game_menu_handle_opacity">Griff-Deckkraft</string>
     <string name="game_menu_handle_move_hint">Im Spiel den Griff nach oben oder unten ziehen, um ihn zu verschieben. Er blendet zusammen mit der ungenutzten Bildschirmsteuerung ab.</string>
     <string name="game_menu_handle_reset_position">Position zurücksetzen</string>
-    <string name="game_menu_edge_handle_desc">Eine schmale Lasche am Bildschirmrand: ziehen oder tippen, um das Spielmenü zu öffnen.</string>
-    <string name="game_menu_edge_handle_help">Zeigt eine kleine, halbtransparente Lasche am Rand des Spielbildschirms. Nach innen ziehen oder tippen öffnet das Spielmenü, ohne zur Menütaste greifen zu müssen. Nach oben oder unten ziehen verschiebt sie; Wischen auf der Lasche gilt nicht als System-Zurück-Geste. Wähle unten Aussehen, Seite, Größe und Deckkraft oder schalte sie aus, wenn sie die Bildschirmsteuerung stört.</string>
+    <string name="game_menu_edge_handle_open">Spielmenü-Griff</string>
+    <string name="game_menu_edge_handle_desc">Eine schmale Lasche am Bildschirmrand: ziehen für das Spielmenü, tippen für Schnellaktionen.</string>
+    <string name="game_menu_edge_handle_help">Zeigt eine kleine, halbtransparente Lasche am Rand des Spielbildschirms. Nach innen ziehen oder tippen öffnet ohne Pause das Spielmenü oder das Schnellaktionen-Panel; welche Geste was tut, legst du unten fest. Nach oben oder unten ziehen verschiebt sie; Gesten auf der Lasche gelten nicht als System-Zurück-Geste. Wähle unten Aussehen, Seite, Größe und Deckkraft oder schalte sie aus, wenn sie die Bildschirmsteuerung stört.</string>
+    <string name="game_menu_title_short">Menü</string>
+    <string name="game_screenshot">Screenshot</string>
+    <string name="game_screenshot_saved">Screenshot in Pictures/EmuCoreX gespeichert</string>
+    <string name="game_screenshot_failed">Screenshot konnte nicht gespeichert werden</string>
+    <string name="game_menu_handle_gestures">Griff-Gesten</string>
+    <string name="game_menu_handle_gestures_tap_dock">Tippen: Schnellaktionen · Ziehen: Menü</string>
+    <string name="game_menu_handle_gestures_pull_dock">Tippen: Menü · Ziehen: Schnellaktionen</string>
+    <string name="game_menu_handle_gestures_menu_only">Nur Menü</string>
+    <string name="game_menu_handle_gestures_dock_only">Nur Schnellaktionen</string>
+    <string name="game_menu_handle_gestures_help">Schnellaktionen sind ein kleines Panel neben dem Griff: Schnellspeichern, Schnellladen, Vorspulen, Screenshot und Menü, ohne das Spiel zu pausieren. Wähle, welche Geste das Panel und welche das volle Spielmenü öffnet. Bei „Nur Schnellaktionen“ ist das Menü eine Taste im Panel. Screenshots landen in Pictures/EmuCoreX.</string>
+    <string name="game_dock_fast_forward">Turbo</string>
+    <string name="game_dock_controls">Tasten</string>
+    <string name="game_dock_actions_title">Schnellaktions-Tasten</string>
+    <string name="game_dock_actions_desc">Wähle, was das Schnellaktionen-Panel zeigt und in welcher Reihenfolge. „Tasten“ blendet die Bildschirmsteuerung aus oder ein.</string>
+    <string name="game_dock_actions_reset">Tasten zurücksetzen</string>
+    <string name="game_dock_actions_count">Angezeigt: %1$d von %2$d</string>
 </resources>

@@ -3560,7 +3560,6 @@
     <string name="controls_feel_game_own_toggle">Bu oyuna özel ayarlar</string>
     <string name="controls_feel_game_own_toggle_desc">Kapalı: oyun Ayarlar → Kontroller\'i izler</string>
     <string name="game_menu_edge_handle">Oyun menüsü kenar tutamacı</string>
-    <string name="game_menu_edge_handle_open">Oyun menüsünü aç</string>
     <string name="game_menu_handle_style">Tutamaç stili</string>
     <string name="game_menu_handle_style_pill">Çizgi</string>
     <string name="game_menu_handle_style_glass">Cam</string>
@@ -3574,6 +3573,23 @@
     <string name="game_menu_handle_opacity">Tutamaç opaklığı</string>
     <string name="game_menu_handle_move_hint">Oyunda tutamacı yukarı veya aşağı sürükleyerek yerini değiştirin. Ekran kontrolleri kullanılmadığında onlarla birlikte soluklaşır.</string>
     <string name="game_menu_handle_reset_position">Konumu sıfırla</string>
-    <string name="game_menu_edge_handle_desc">Ekran kenarında ince bir sekme: oyun menüsünü açmak için çekin veya dokunun.</string>
-    <string name="game_menu_edge_handle_help">Oyun ekranının kenarında küçük, yarı saydam bir sekme gösterir. Menü düğmesine uzanmadan oyun menüsünü açmak için içeri çekin veya dokunun. Taşımak için yukarı veya aşağı sürükleyin; sekme üzerindeki kaydırmalar sistem geri hareketi sayılmaz. Görünümünü, tarafını, boyutunu ve opaklığını aşağıdan seçin ya da ekran kontrollerine engel olursa kapatın.</string>
+    <string name="game_menu_edge_handle_open">Oyun menüsü tutamacı</string>
+    <string name="game_menu_edge_handle_desc">Ekran kenarında ince bir sekme: oyun menüsü için çekin, hızlı işlemler için dokunun.</string>
+    <string name="game_menu_edge_handle_help">Oyun ekranının kenarında küçük, yarı saydam bir sekme gösterir. Oyunu duraklatmadan oyun menüsünü veya hızlı işlemler panelini açmak için içeri çekin ya da dokunun; hangi hareketin ne yaptığını aşağıdan seçin. Taşımak için yukarı veya aşağı sürükleyin; sekme üzerindeki hareketler sistem geri hareketi sayılmaz. Görünümünü, tarafını, boyutunu ve opaklığını aşağıdan seçin ya da ekran kontrollerine engel olursa kapatın.</string>
+    <string name="game_menu_title_short">Menü</string>
+    <string name="game_screenshot">Görüntü al</string>
+    <string name="game_screenshot_saved">Ekran görüntüsü Pictures/EmuCoreX klasörüne kaydedildi</string>
+    <string name="game_screenshot_failed">Ekran görüntüsü kaydedilemedi</string>
+    <string name="game_menu_handle_gestures">Tutamaç hareketleri</string>
+    <string name="game_menu_handle_gestures_tap_dock">Dokun: hızlı işlemler · Çek: menü</string>
+    <string name="game_menu_handle_gestures_pull_dock">Dokun: menü · Çek: hızlı işlemler</string>
+    <string name="game_menu_handle_gestures_menu_only">Yalnızca menü</string>
+    <string name="game_menu_handle_gestures_dock_only">Yalnızca hızlı işlemler</string>
+    <string name="game_menu_handle_gestures_help">Hızlı işlemler, tutamacın yanında açılan küçük bir paneldir: hızlı kayıt, hızlı yükleme, hızlandırma, ekran görüntüsü ve menü, oyunu duraklatmadan. Hangi hareketin paneli, hangisinin tam oyun menüsünü açacağını seçin. \"Yalnızca hızlı işlemler\" modunda menü paneldeki bir düğmeyle açılır. Ekran görüntüleri Pictures/EmuCoreX klasörüne kaydedilir.</string>
+    <string name="game_dock_fast_forward">Turbo</string>
+    <string name="game_dock_controls">Düğmeler</string>
+    <string name="game_dock_actions_title">Hızlı işlem düğmeleri</string>
+    <string name="game_dock_actions_desc">Hızlı işlemler panelinin neleri hangi sırayla göstereceğini seçin. \"Düğmeler\" ekran kontrollerini gizler veya gösterir.</string>
+    <string name="game_dock_actions_reset">Düğmeleri sıfırla</string>
+    <string name="game_dock_actions_count">Gösterilen: %1$d / %2$d</string>
 </resources>

@@ -3582,7 +3582,6 @@
     <string name="controls_feel_game_own_toggle">Własne ustawienia tej gry</string>
     <string name="controls_feel_game_own_toggle_desc">Wyłączone: gra używa Ustawienia → Sterowanie</string>
     <string name="game_menu_edge_handle">Uchwyt menu gry przy krawędzi</string>
-    <string name="game_menu_edge_handle_open">Otwórz menu gry</string>
     <string name="game_menu_handle_style">Wygląd uchwytu</string>
     <string name="game_menu_handle_style_pill">Pasek</string>
     <string name="game_menu_handle_style_glass">Szkło</string>
@@ -3596,6 +3595,23 @@
     <string name="game_menu_handle_opacity">Krycie uchwytu</string>
     <string name="game_menu_handle_move_hint">W grze przeciągnij uchwyt w górę lub w dół, aby go przesunąć. Blednie razem z nieużywanymi przyciskami ekranowymi.</string>
     <string name="game_menu_handle_reset_position">Resetuj położenie</string>
-    <string name="game_menu_edge_handle_desc">Cienki języczek przy krawędzi ekranu: pociągnij lub dotknij, aby otworzyć menu gry.</string>
-    <string name="game_menu_edge_handle_help">Pokazuje mały, półprzezroczysty języczek przy krawędzi ekranu gry. Pociągnij go do środka lub dotknij, aby otworzyć menu gry bez sięgania po przycisk menu. Przeciągnij w górę lub w dół, aby go przesunąć; przesunięcia po języczku nie są traktowane jak systemowy gest wstecz. Poniżej wybierz wygląd, stronę, rozmiar i krycie albo wyłącz go, jeśli przeszkadza przyciskom ekranowym.</string>
+    <string name="game_menu_edge_handle_open">Uchwyt menu gry</string>
+    <string name="game_menu_edge_handle_desc">Cienki języczek przy krawędzi ekranu: pociągnij po menu gry, dotknij po szybkie akcje.</string>
+    <string name="game_menu_edge_handle_help">Pokazuje mały, półprzezroczysty języczek przy krawędzi ekranu gry. Pociągnij go do środka lub dotknij, aby bez pauzy otworzyć menu gry albo panel szybkich akcji; co robi każdy gest, ustawisz poniżej. Przeciągnij w górę lub w dół, aby go przesunąć; gesty na języczku nie są traktowane jak systemowy gest wstecz. Poniżej wybierz wygląd, stronę, rozmiar i krycie albo wyłącz go, jeśli przeszkadza przyciskom ekranowym.</string>
+    <string name="game_menu_title_short">Menu</string>
+    <string name="game_screenshot">Zrzut</string>
+    <string name="game_screenshot_saved">Zrzut zapisano w Pictures/EmuCoreX</string>
+    <string name="game_screenshot_failed">Nie udało się zapisać zrzutu</string>
+    <string name="game_menu_handle_gestures">Gesty uchwytu</string>
+    <string name="game_menu_handle_gestures_tap_dock">Dotyk: szybkie akcje · Pociągnij: menu</string>
+    <string name="game_menu_handle_gestures_pull_dock">Dotyk: menu · Pociągnij: szybkie akcje</string>
+    <string name="game_menu_handle_gestures_menu_only">Tylko menu</string>
+    <string name="game_menu_handle_gestures_dock_only">Tylko szybkie akcje</string>
+    <string name="game_menu_handle_gestures_help">Szybkie akcje to mały panel obok uchwytu: szybki zapis, szybkie wczytanie, przyspieszenie, zrzut ekranu i menu, bez pauzowania gry. Wybierz, który gest otwiera panel, a który pełne menu gry. W trybie „Tylko szybkie akcje” menu otwiera przycisk w panelu. Zrzuty trafiają do Pictures/EmuCoreX.</string>
+    <string name="game_dock_fast_forward">Turbo</string>
+    <string name="game_dock_controls">Przyciski</string>
+    <string name="game_dock_actions_title">Przyciski szybkich akcji</string>
+    <string name="game_dock_actions_desc">Wybierz, co pokazuje panel szybkich akcji i w jakiej kolejności. „Przyciski” ukrywa lub pokazuje sterowanie ekranowe.</string>
+    <string name="game_dock_actions_reset">Resetuj przyciski</string>
+    <string name="game_dock_actions_count">Widoczne: %1$d z %2$d</string>
 </resources>

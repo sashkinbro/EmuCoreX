@@ -62,6 +62,7 @@ class SettingsBackupRepository(
             zip.writeJsonEntry("per-game-settings.json", perGameSettingsRepository.exportJson())
             zip.writeJsonEntry("gamedb-overrides.json", GameDbUserOverrides(context).exportJson())
             zip.writeJsonEntry("cheats.json", cheatRepository.exportJson())
+            zip.writeJsonEntry(INPUT_REMAP_ENTRY, InputRemapRepository(context).exportJson())
             zip.writeFlatDirectory(
                 "cheat-files",
                 EmulatorStorage.importedCheatsDir(context),
@@ -100,6 +101,7 @@ class SettingsBackupRepository(
                     "per-game-settings.json" -> perGameSettingsRepository.importJson(JSONObject(zip.readBytes().decodeToString()))
                     "gamedb-overrides.json" -> GameDbUserOverrides(context).importJson(JSONObject(zip.readBytes().decodeToString()))
                     "cheats.json" -> cheatRepository.importJson(JSONObject(zip.readBytes().decodeToString()))
+                    INPUT_REMAP_ENTRY -> InputRemapRepository(context).importJson(JSONObject(zip.readBytes().decodeToString()))
                     CustomFontRepository.BACKUP_ENTRY -> {
                         customFontRepository.restoreFromBackup(zip).getOrThrow()
                         restoredCustomFont = true
@@ -256,3 +258,6 @@ private fun ZipOutputStream.writeFileEntry(name: String, file: File) {
     file.inputStream().use { it.copyTo(this) }
     closeEntry()
 }
+
+/** Button remapping (global and per game) and per-game stick feel; absent in older backups. */
+private const val INPUT_REMAP_ENTRY = "input-remap.json"

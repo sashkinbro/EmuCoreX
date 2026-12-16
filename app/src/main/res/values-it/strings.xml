@@ -3560,7 +3560,6 @@
     <string name="controls_feel_game_own_toggle">Impostazioni proprie per questo gioco</string>
     <string name="controls_feel_game_own_toggle_desc">Disattivato: il gioco segue Impostazioni → Controlli</string>
     <string name="game_menu_edge_handle">Linguetta del menu di gioco</string>
-    <string name="game_menu_edge_handle_open">Apri menu di gioco</string>
     <string name="game_menu_handle_style">Stile della linguetta</string>
     <string name="game_menu_handle_style_pill">Linea</string>
     <string name="game_menu_handle_style_glass">Vetro</string>
@@ -3574,6 +3573,23 @@
     <string name="game_menu_handle_opacity">Opacità della linguetta</string>
     <string name="game_menu_handle_move_hint">In gioco, trascina la linguetta su o giù per spostarla. Si attenua insieme ai controlli a schermo quando non li usi.</string>
     <string name="game_menu_handle_reset_position">Ripristina posizione</string>
-    <string name="game_menu_edge_handle_desc">Una linguetta sottile sul bordo dello schermo: tirala o toccala per aprire il menu di gioco.</string>
-    <string name="game_menu_edge_handle_help">Mostra una piccola linguetta semitrasparente sul bordo dello schermo di gioco. Tirala verso l’interno o toccala per aprire il menu di gioco senza cercare il pulsante menu. Trascinala su o giù per spostarla; i gesti sulla linguetta non contano come gesto Indietro di sistema. Scegli qui sotto stile, lato, dimensione e opacità, oppure disattivala se intralcia i controlli a schermo.</string>
+    <string name="game_menu_edge_handle_open">Linguetta del menu di gioco</string>
+    <string name="game_menu_edge_handle_desc">Una linguetta sottile sul bordo: tirala per il menu di gioco, toccala per le azioni rapide.</string>
+    <string name="game_menu_edge_handle_help">Mostra una piccola linguetta semitrasparente sul bordo dello schermo di gioco. Tirala verso l’interno o toccala per aprire senza pausa il menu di gioco o il pannello delle azioni rapide; cosa fa ogni gesto si sceglie qui sotto. Trascinala su o giù per spostarla; i gesti sulla linguetta non contano come gesto Indietro di sistema. Scegli qui sotto stile, lato, dimensione e opacità, oppure disattivala se intralcia i controlli a schermo.</string>
+    <string name="game_menu_title_short">Menu</string>
+    <string name="game_screenshot">Screenshot</string>
+    <string name="game_screenshot_saved">Screenshot salvato in Pictures/EmuCoreX</string>
+    <string name="game_screenshot_failed">Impossibile salvare lo screenshot</string>
+    <string name="game_menu_handle_gestures">Gesti della linguetta</string>
+    <string name="game_menu_handle_gestures_tap_dock">Tocco: azioni rapide · Tira: menu</string>
+    <string name="game_menu_handle_gestures_pull_dock">Tocco: menu · Tira: azioni rapide</string>
+    <string name="game_menu_handle_gestures_menu_only">Solo menu</string>
+    <string name="game_menu_handle_gestures_dock_only">Solo azioni rapide</string>
+    <string name="game_menu_handle_gestures_help">Le azioni rapide sono un piccolo pannello accanto alla linguetta: salvataggio rapido, caricamento rapido, avanti veloce, screenshot e menu, senza mettere in pausa il gioco. Scegli quale gesto lo apre e quale apre il menu di gioco completo. Con «Solo azioni rapide», il menu è un pulsante nel pannello. Gli screenshot vanno in Pictures/EmuCoreX.</string>
+    <string name="game_dock_fast_forward">Turbo</string>
+    <string name="game_dock_controls">Pulsanti</string>
+    <string name="game_dock_actions_title">Pulsanti delle azioni rapide</string>
+    <string name="game_dock_actions_desc">Scegli cosa mostra il pannello delle azioni rapide e in che ordine. «Pulsanti» nasconde o mostra i controlli a schermo.</string>
+    <string name="game_dock_actions_reset">Ripristina pulsanti</string>
+    <string name="game_dock_actions_count">Mostrati: %1$d di %2$d</string>
 </resources>

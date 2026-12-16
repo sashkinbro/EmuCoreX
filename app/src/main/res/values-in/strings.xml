@@ -3574,7 +3574,6 @@
     <string name="controls_feel_game_own_toggle">Pengaturan khusus game ini</string>
     <string name="controls_feel_game_own_toggle_desc">Mati: game mengikuti Pengaturan → Kontrol</string>
     <string name="game_menu_edge_handle">Gagang menu game di tepi</string>
-    <string name="game_menu_edge_handle_open">Buka menu game</string>
     <string name="game_menu_handle_style">Gaya gagang</string>
     <string name="game_menu_handle_style_pill">Garis</string>
     <string name="game_menu_handle_style_glass">Kaca</string>
@@ -3588,6 +3587,23 @@
     <string name="game_menu_handle_opacity">Opasitas gagang</string>
     <string name="game_menu_handle_move_hint">Di dalam game, seret gagang ke atas atau ke bawah untuk memindahkannya. Gagang ikut meredup bersama kontrol layar saat tidak dipakai.</string>
     <string name="game_menu_handle_reset_position">Atur ulang posisi</string>
-    <string name="game_menu_edge_handle_desc">Tab tipis di tepi layar: tarik atau ketuk untuk membuka menu game.</string>
-    <string name="game_menu_edge_handle_help">Menampilkan tab kecil semi-transparan di tepi layar game. Tarik ke dalam atau ketuk untuk membuka menu game tanpa menjangkau tombol menu. Seret ke atas atau ke bawah untuk memindahkannya; tarikan pada tab tidak dianggap gestur kembali sistem. Pilih tampilan, sisi, ukuran, dan opasitasnya di bawah, atau matikan jika mengganggu kontrol layar.</string>
+    <string name="game_menu_edge_handle_open">Gagang menu game</string>
+    <string name="game_menu_edge_handle_desc">Tab tipis di tepi layar: tarik untuk menu game, ketuk untuk aksi cepat.</string>
+    <string name="game_menu_edge_handle_help">Menampilkan tab kecil semi-transparan di tepi layar game. Tarik ke dalam atau ketuk untuk membuka menu game atau panel aksi cepat tanpa menjeda; fungsi tiap gestur diatur di bawah. Seret ke atas atau ke bawah untuk memindahkannya; gestur pada tab tidak dianggap gestur kembali sistem. Pilih tampilan, sisi, ukuran, dan opasitasnya di bawah, atau matikan jika mengganggu kontrol layar.</string>
+    <string name="game_menu_title_short">Menu</string>
+    <string name="game_screenshot">Tangkapan</string>
+    <string name="game_screenshot_saved">Tangkapan layar disimpan ke Pictures/EmuCoreX</string>
+    <string name="game_screenshot_failed">Tidak dapat menyimpan tangkapan layar</string>
+    <string name="game_menu_handle_gestures">Gestur gagang</string>
+    <string name="game_menu_handle_gestures_tap_dock">Ketuk: aksi cepat · Tarik: menu</string>
+    <string name="game_menu_handle_gestures_pull_dock">Ketuk: menu · Tarik: aksi cepat</string>
+    <string name="game_menu_handle_gestures_menu_only">Hanya menu</string>
+    <string name="game_menu_handle_gestures_dock_only">Hanya aksi cepat</string>
+    <string name="game_menu_handle_gestures_help">Aksi cepat adalah panel kecil di samping gagang: simpan cepat, muat cepat, percepat, tangkapan layar, dan menu, tanpa menjeda game. Pilih gestur yang membukanya dan gestur yang membuka menu game lengkap. Dengan \"Hanya aksi cepat\", menu ada di satu tombol pada panel. Tangkapan layar disimpan ke Pictures/EmuCoreX.</string>
+    <string name="game_dock_fast_forward">Turbo</string>
+    <string name="game_dock_controls">Tombol</string>
+    <string name="game_dock_actions_title">Tombol aksi cepat</string>
+    <string name="game_dock_actions_desc">Pilih apa yang ditampilkan panel aksi cepat dan urutannya. \"Tombol\" menyembunyikan atau menampilkan kontrol layar.</string>
+    <string name="game_dock_actions_reset">Atur ulang tombol</string>
+    <string name="game_dock_actions_count">Ditampilkan: %1$d dari %2$d</string>
 </resources>

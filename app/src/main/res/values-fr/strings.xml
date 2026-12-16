@@ -3562,7 +3562,6 @@
     <string name="controls_feel_game_own_toggle">Réglages propres à ce jeu</string>
     <string name="controls_feel_game_own_toggle_desc">Désactivé : le jeu suit Paramètres → Contrôles</string>
     <string name="game_menu_edge_handle">Poignée du menu de jeu</string>
-    <string name="game_menu_edge_handle_open">Ouvrir le menu de jeu</string>
     <string name="game_menu_handle_style">Style de la poignée</string>
     <string name="game_menu_handle_style_pill">Trait</string>
     <string name="game_menu_handle_style_glass">Verre</string>
@@ -3576,6 +3575,23 @@
     <string name="game_menu_handle_opacity">Opacité de la poignée</string>
     <string name="game_menu_handle_move_hint">En jeu, faites glisser la poignée vers le haut ou le bas pour la déplacer. Elle s’estompe avec les commandes à l’écran inutilisées.</string>
     <string name="game_menu_handle_reset_position">Réinitialiser la position</string>
-    <string name="game_menu_edge_handle_desc">Une fine languette au bord de l’écran : tirez-la ou touchez-la pour ouvrir le menu de jeu.</string>
-    <string name="game_menu_edge_handle_help">Affiche une petite languette semi-transparente au bord de l’écran de jeu. Tirez-la vers l’intérieur ou touchez-la pour ouvrir le menu de jeu sans chercher le bouton menu. Faites-la glisser vers le haut ou le bas pour la déplacer ; les gestes sur la languette ne comptent pas comme le geste retour du système. Choisissez ci-dessous son style, son côté, sa taille et son opacité, ou désactivez-la si elle gêne vos commandes à l’écran.</string>
+    <string name="game_menu_edge_handle_open">Poignée du menu de jeu</string>
+    <string name="game_menu_edge_handle_desc">Une fine languette au bord de l’écran : tirez pour le menu de jeu, touchez pour les actions rapides.</string>
+    <string name="game_menu_edge_handle_help">Affiche une petite languette semi-transparente au bord de l’écran de jeu. Tirez-la vers l’intérieur ou touchez-la pour ouvrir sans pause le menu de jeu ou le panneau d’actions rapides ; le rôle de chaque geste se règle ci-dessous. Faites-la glisser vers le haut ou le bas pour la déplacer ; les gestes sur la languette ne comptent pas comme le geste retour du système. Choisissez ci-dessous son style, son côté, sa taille et son opacité, ou désactivez-la si elle gêne vos commandes à l’écran.</string>
+    <string name="game_menu_title_short">Menu</string>
+    <string name="game_screenshot">Capture</string>
+    <string name="game_screenshot_saved">Capture enregistrée dans Pictures/EmuCoreX</string>
+    <string name="game_screenshot_failed">Impossible d’enregistrer la capture</string>
+    <string name="game_menu_handle_gestures">Gestes de la poignée</string>
+    <string name="game_menu_handle_gestures_tap_dock">Toucher : actions rapides · Tirer : menu</string>
+    <string name="game_menu_handle_gestures_pull_dock">Toucher : menu · Tirer : actions rapides</string>
+    <string name="game_menu_handle_gestures_menu_only">Menu uniquement</string>
+    <string name="game_menu_handle_gestures_dock_only">Actions rapides uniquement</string>
+    <string name="game_menu_handle_gestures_help">Les actions rapides sont un petit panneau près de la poignée : sauvegarde rapide, chargement rapide, avance rapide, capture et menu, sans mettre le jeu en pause. Choisissez quel geste l’ouvre et lequel ouvre le menu de jeu complet. Avec « Actions rapides uniquement », le menu est accessible par un bouton du panneau. Les captures vont dans Pictures/EmuCoreX.</string>
+    <string name="game_dock_fast_forward">Turbo</string>
+    <string name="game_dock_controls">Boutons</string>
+    <string name="game_dock_actions_title">Boutons des actions rapides</string>
+    <string name="game_dock_actions_desc">Choisissez ce qu’affiche le panneau d’actions rapides et dans quel ordre. « Boutons » masque ou affiche les commandes à l’écran.</string>
+    <string name="game_dock_actions_reset">Réinitialiser les boutons</string>
+    <string name="game_dock_actions_count">Affichés : %1$d sur %2$d</string>
 </resources>

@@ -1,6 +1,13 @@
 package com.sbro.emucorex.ui.emulation
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
@@ -31,7 +38,9 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
@@ -93,7 +102,10 @@ internal fun GameMenuEdgeHandleHost(
     contentDescription: String,
     onInteraction: () -> Unit,
     onPositionCommit: (Float) -> Unit,
-    onOpen: () -> Unit
+    onOpen: () -> Unit,
+    onTap: () -> Unit = onOpen,
+    dockVisible: Boolean = false,
+    dock: @Composable () -> Unit = {}
 ) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val density = LocalDensity.current
@@ -110,6 +122,7 @@ internal fun GameMenuEdgeHandleHost(
             contentDescription = contentDescription,
             onInteraction = onInteraction,
             onOpen = onOpen,
+            onTap = onTap,
             onMove = { dy ->
                 dragged = gameMenuHandlePositionAfterDrag(fraction, dy, containerPx, touchHeightPx)
             },
@@ -121,14 +134,41 @@ internal fun GameMenuEdgeHandleHost(
                 .align(if (look.left) Alignment.TopStart else Alignment.TopEnd)
                 .offset { IntOffset(0, topPx.roundToInt()) }
         )
+        val handleCentrePx = topPx + touchHeightPx / 2f
+        val gapPx = with(density) { (HandleTouchWidth + 4.dp).roundToPx() }
+        AnimatedVisibility(
+            visible = dockVisible,
+            enter = fadeIn(tween(160)) + scaleIn(tween(200), initialScale = 0.85f, transformOrigin = dockOrigin(look.left)) +
+                slideInHorizontally(tween(220)) { if (look.left) -it / 3 else it / 3 },
+            exit = fadeOut(tween(120)) + scaleOut(tween(140), targetScale = 0.9f, transformOrigin = dockOrigin(look.left)),
+            modifier = Modifier
+                .align(if (look.left) Alignment.TopStart else Alignment.TopEnd)
+                .layout { measurable, constraints ->
+                    // Centre the dock on the handle, kept inside the screen, just inside the handle.
+                    val placeable = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
+                    val margin = QuickDockScreenMargin.toPx()
+                    val y = (handleCentrePx - placeable.height / 2f)
+                        .coerceIn(margin, (containerPx - placeable.height - margin).coerceAtLeast(margin))
+                    layout(placeable.width, placeable.height) {
+                        placeable.place(if (look.left) gapPx else -gapPx, y.roundToInt())
+                    }
+                }
+        ) {
+            dock()
+        }
     }
 }
+
+private fun dockOrigin(left: Boolean) = TransformOrigin(if (left) 0f else 1f, 0.5f)
+
+/** Width of the handle's touch area along the screen edge. */
+internal val HandleTouchWidth = 32.dp
 
 private fun handleTouchHeight(look: GameMenuHandleLook) = (112f * look.scale).coerceAtLeast(88f).dp
 
 /**
- * A slim tab on the screen edge that opens the game menu when pulled inwards or tapped, like the
- * game-assistant handles of phone vendors. Dragging it up or down moves it. Its touch area is excluded
+ * A slim tab on the screen edge that opens the game menu when pulled inwards (a tap runs [onTap],
+ * the quick-actions dock or the menu), like the game-assistant handles of phone vendors. Dragging it up or down moves it. Its touch area is excluded
  * from the system back gesture, so a pull on it reaches the app instead of being taken as "back".
  */
 @Composable
@@ -138,11 +178,13 @@ internal fun GameMenuEdgeHandle(
     contentDescription: String,
     onInteraction: () -> Unit,
     onOpen: () -> Unit,
+    onTap: () -> Unit,
     onMove: (Float) -> Unit,
     onMoveEnd: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val currentOnOpen by rememberUpdatedState(onOpen)
+    val currentOnTap by rememberUpdatedState(onTap)
     val currentOnMove by rememberUpdatedState(onMove)
     val currentOnMoveEnd by rememberUpdatedState(onMoveEnd)
     val currentOnInteraction by rememberUpdatedState(onInteraction)
@@ -160,11 +202,11 @@ internal fun GameMenuEdgeHandle(
     Box(
         modifier = modifier
             .systemGestureExclusion()
-            .size(width = 32.dp, height = handleTouchHeight(look))
+            .size(width = HandleTouchWidth, height = handleTouchHeight(look))
             .pointerInput(Unit) {
                 detectTapGestures(
                     onPress = { currentOnInteraction() },
-                    onTap = { currentOnOpen() }
+                    onTap = { currentOnTap() }
                 )
             }
             .pointerInput(look.left, openDistancePx) {
@@ -203,7 +245,7 @@ internal fun GameMenuEdgeHandle(
             .semantics {
                 role = Role.Button
                 this.contentDescription = contentDescription
-                onClick { currentOnOpen(); true }
+                onClick { currentOnTap(); true }
             },
         contentAlignment = if (look.left) Alignment.CenterStart else Alignment.CenterEnd
     ) {
@@ -331,3 +373,20 @@ private fun DrawScope.drawHandle(style: Int, left: Boolean, alpha: Float, progre
         }
     }
 }
+
+/** What a gesture on the edge handle opens. */
+internal enum class HandleTarget { MENU, DOCK }
+
+/** The target of a tap on the handle for a GAME_MENU_HANDLE_GESTURES_* [mode]. */
+internal fun gameMenuHandleTapTarget(mode: Int): HandleTarget =
+    when (mode) {
+        AppPreferences.GAME_MENU_HANDLE_GESTURES_TAP_DOCK, AppPreferences.GAME_MENU_HANDLE_GESTURES_DOCK_ONLY -> HandleTarget.DOCK
+        else -> HandleTarget.MENU
+    }
+
+/** The target of an inward pull on the handle for a GAME_MENU_HANDLE_GESTURES_* [mode]. */
+internal fun gameMenuHandlePullTarget(mode: Int): HandleTarget =
+    when (mode) {
+        AppPreferences.GAME_MENU_HANDLE_GESTURES_PULL_DOCK, AppPreferences.GAME_MENU_HANDLE_GESTURES_DOCK_ONLY -> HandleTarget.DOCK
+        else -> HandleTarget.MENU
+    }

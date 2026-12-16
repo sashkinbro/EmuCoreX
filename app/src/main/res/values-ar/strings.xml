@@ -3564,7 +3564,6 @@
     <string name="controls_feel_game_own_toggle">إعدادات خاصة بهذه اللعبة</string>
     <string name="controls_feel_game_own_toggle_desc">عند الإيقاف: تتبع اللعبة الإعدادات ← التحكم</string>
     <string name="game_menu_edge_handle">مقبض قائمة اللعبة على الحافة</string>
-    <string name="game_menu_edge_handle_open">فتح قائمة اللعبة</string>
     <string name="game_menu_handle_style">شكل المقبض</string>
     <string name="game_menu_handle_style_pill">خط</string>
     <string name="game_menu_handle_style_glass">زجاج</string>
@@ -3578,6 +3577,23 @@
     <string name="game_menu_handle_opacity">عتامة المقبض</string>
     <string name="game_menu_handle_move_hint">أثناء اللعب، اسحب المقبض لأعلى أو لأسفل لتحريكه. يخفت مع أزرار التحكم على الشاشة عند عدم لمسها.</string>
     <string name="game_menu_handle_reset_position">إعادة تعيين الموضع</string>
-    <string name="game_menu_edge_handle_desc">لسان رفيع على حافة الشاشة: اسحبه أو المسه لفتح قائمة اللعبة.</string>
-    <string name="game_menu_edge_handle_help">يعرض لسانًا صغيرًا شبه شفاف على حافة شاشة اللعبة. اسحبه للداخل أو المسه لفتح قائمة اللعبة دون الوصول إلى زر القائمة. اسحبه لأعلى أو لأسفل لتحريكه؛ ولا يُعتبر السحب عليه إيماءة الرجوع في النظام. اختر شكله وجانبه وحجمه وعتامته أدناه، أو أوقفه إذا كان يعيق أزرار التحكم على الشاشة.</string>
+    <string name="game_menu_edge_handle_open">مقبض قائمة اللعبة</string>
+    <string name="game_menu_edge_handle_desc">لسان رفيع على حافة الشاشة: اسحبه لقائمة اللعبة، والمسه للإجراءات السريعة.</string>
+    <string name="game_menu_edge_handle_help">يعرض لسانًا صغيرًا شبه شفاف على حافة شاشة اللعبة. اسحبه للداخل أو المسه للوصول إلى قائمة اللعبة أو لوحة الإجراءات السريعة دون إيقاف مؤقت؛ وتحدد أدناه وظيفة كل إيماءة. اسحبه لأعلى أو لأسفل لتحريكه؛ ولا تُعتبر الإيماءات عليه إيماءة الرجوع في النظام. اختر شكله وجانبه وحجمه وعتامته أدناه، أو أوقفه إذا كان يعيق أزرار التحكم على الشاشة.</string>
+    <string name="game_menu_title_short">القائمة</string>
+    <string name="game_screenshot">لقطة</string>
+    <string name="game_screenshot_saved">تم حفظ اللقطة في Pictures/EmuCoreX</string>
+    <string name="game_screenshot_failed">تعذّر حفظ اللقطة</string>
+    <string name="game_menu_handle_gestures">إيماءات المقبض</string>
+    <string name="game_menu_handle_gestures_tap_dock">لمس: إجراءات سريعة · سحب: القائمة</string>
+    <string name="game_menu_handle_gestures_pull_dock">لمس: القائمة · سحب: إجراءات سريعة</string>
+    <string name="game_menu_handle_gestures_menu_only">القائمة فقط</string>
+    <string name="game_menu_handle_gestures_dock_only">الإجراءات السريعة فقط</string>
+    <string name="game_menu_handle_gestures_help">الإجراءات السريعة لوحة صغيرة بجانب المقبض: حفظ سريع وتحميل سريع وتسريع ولقطة شاشة والقائمة، دون إيقاف اللعبة. اختر الإيماءة التي تفتحها والإيماءة التي تفتح قائمة اللعبة الكاملة. في وضع \"الإجراءات السريعة فقط\" تُفتح القائمة بزر في اللوحة. تُحفظ اللقطات في Pictures/EmuCoreX.</string>
+    <string name="game_dock_fast_forward">تسريع</string>
+    <string name="game_dock_controls">الأزرار</string>
+    <string name="game_dock_actions_title">أزرار الإجراءات السريعة</string>
+    <string name="game_dock_actions_desc">اختر ما تعرضه لوحة الإجراءات السريعة وبأي ترتيب. يُخفي \"الأزرار\" أزرار التحكم على الشاشة أو يُظهرها.</string>
+    <string name="game_dock_actions_reset">إعادة تعيين الأزرار</string>
+    <string name="game_dock_actions_count">المعروض: %1$d من %2$d</string>
 </resources>

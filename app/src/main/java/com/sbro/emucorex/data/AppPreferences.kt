@@ -518,7 +518,13 @@ class AppPreferences(private val context: Context) {
             "rightStickSensitivity", "invertLeftStick", "invertRightStick",
             "invertLeftStickHorizontal", "invertRightStickHorizontal", "leftStickAsDpad", "stickSurfaceMode",
             "controlLayouts", "customTouchControls", "touchControlVisualStyle",
-            "touchControlPressEffect", "localMultiplayerMode"
+            "touchControlPressEffect", "localMultiplayerMode",
+            // Touch feel, idle dimming, gamepad hotkeys and the game-menu edge handle / quick dock.
+            "touchStickFloatingLeft", "touchStickFloatingRight", "touchStickDeadzone",
+            "touchStickResponse", "touchStickSnap8", "overlayAutoDimSeconds", "overlayDimOpacity",
+            "gamepadHotkeysEnabled", "gamepadHotkeys", "gameMenuEdgeHandle", "gameMenuHandleStyle",
+            "gameMenuHandleSize", "gameMenuHandleOpacity", "gameMenuHandleLeft", "gameMenuHandlePosition",
+            "gameMenuHandleGestures", "quickDockActions"
         )
 
         const val DEV9_DNS_MODE_MANUAL = "Manual"
@@ -657,6 +663,11 @@ class AppPreferences(private val context: Context) {
         const val GAME_MENU_HANDLE_STYLE_TAB = 3
         const val GAME_MENU_HANDLE_STYLE_DOTS = 4
         const val GAME_MENU_HANDLE_STYLE_COUNT = 5
+        /** Which edge-handle gesture opens what: tap → quick actions and pull → menu, swapped, or menu only. */
+        const val GAME_MENU_HANDLE_GESTURES_TAP_DOCK = 0
+        const val GAME_MENU_HANDLE_GESTURES_PULL_DOCK = 1
+        const val GAME_MENU_HANDLE_GESTURES_MENU_ONLY = 2
+        const val GAME_MENU_HANDLE_GESTURES_DOCK_ONLY = 3
         const val DEFAULT_GAME_MENU_HANDLE_SIZE = 100
         const val MIN_GAME_MENU_HANDLE_SIZE = 60
         const val MAX_GAME_MENU_HANDLE_SIZE = 160
@@ -1026,6 +1037,8 @@ class AppPreferences(private val context: Context) {
         private val GAME_MENU_HANDLE_OPACITY = intPreferencesKey("game_menu_handle_opacity")
         private val GAME_MENU_HANDLE_LEFT = booleanPreferencesKey("game_menu_handle_left")
         private val GAME_MENU_HANDLE_POSITION = floatPreferencesKey("game_menu_handle_position")
+        private val GAME_MENU_HANDLE_GESTURES = intPreferencesKey("game_menu_handle_gestures")
+        private val QUICK_DOCK_ACTIONS = stringPreferencesKey("quick_dock_actions")
         private val GAMEPAD_HOTKEYS = stringPreferencesKey("gamepad_hotkeys")
         private val STICK_TOGGLE_TARGET = intPreferencesKey("stick_toggle_target")
         private val TOUCH_HAPTICS_PRESET = intPreferencesKey("touch_haptics_preset")
@@ -2934,6 +2947,10 @@ class AppPreferences(private val context: Context) {
     val gameMenuHandleSize: Flow<Int> = context.dataStore.data.map { (it[GAME_MENU_HANDLE_SIZE] ?: DEFAULT_GAME_MENU_HANDLE_SIZE).coerceIn(MIN_GAME_MENU_HANDLE_SIZE, MAX_GAME_MENU_HANDLE_SIZE) }
     val gameMenuHandleOpacity: Flow<Int> = context.dataStore.data.map { (it[GAME_MENU_HANDLE_OPACITY] ?: DEFAULT_GAME_MENU_HANDLE_OPACITY).coerceIn(MIN_GAME_MENU_HANDLE_OPACITY, MAX_GAME_MENU_HANDLE_OPACITY) }
     val gameMenuHandleLeft: Flow<Boolean> = context.dataStore.data.map { it[GAME_MENU_HANDLE_LEFT] ?: false }
+    val gameMenuHandleGestures: Flow<Int> = context.dataStore.data.map {
+        (it[GAME_MENU_HANDLE_GESTURES] ?: GAME_MENU_HANDLE_GESTURES_TAP_DOCK).coerceIn(GAME_MENU_HANDLE_GESTURES_TAP_DOCK, GAME_MENU_HANDLE_GESTURES_DOCK_ONLY)
+    }
+    val quickDockActions: Flow<List<QuickDockEntry>> = context.dataStore.data.map { QuickDockConfig.parse(it[QUICK_DOCK_ACTIONS]) }
     val gameMenuHandlePosition: Flow<Float> = context.dataStore.data.map { (it[GAME_MENU_HANDLE_POSITION] ?: DEFAULT_GAME_MENU_HANDLE_POSITION).coerceIn(0f, 1f) }
     /** Hotkey action id -> partner pad key pressed together with Select. */
     val gamepadHotkeys: Flow<Map<String, Int>> = context.dataStore.data.map { decodeHotkeys(it[GAMEPAD_HOTKEYS]) }
@@ -2951,6 +2968,8 @@ class AppPreferences(private val context: Context) {
     suspend fun setGameMenuHandleSize(percent: Int) { context.dataStore.edit { it[GAME_MENU_HANDLE_SIZE] = percent.coerceIn(MIN_GAME_MENU_HANDLE_SIZE, MAX_GAME_MENU_HANDLE_SIZE) } }
     suspend fun setGameMenuHandleOpacity(percent: Int) { context.dataStore.edit { it[GAME_MENU_HANDLE_OPACITY] = percent.coerceIn(MIN_GAME_MENU_HANDLE_OPACITY, MAX_GAME_MENU_HANDLE_OPACITY) } }
     suspend fun setGameMenuHandleLeft(left: Boolean) { context.dataStore.edit { it[GAME_MENU_HANDLE_LEFT] = left } }
+    suspend fun setGameMenuHandleGestures(mode: Int) { context.dataStore.edit { it[GAME_MENU_HANDLE_GESTURES] = mode.coerceIn(GAME_MENU_HANDLE_GESTURES_TAP_DOCK, GAME_MENU_HANDLE_GESTURES_DOCK_ONLY) } }
+    suspend fun setQuickDockActions(entries: List<QuickDockEntry>) { context.dataStore.edit { it[QUICK_DOCK_ACTIONS] = QuickDockConfig.serialize(entries) } }
     suspend fun setGameMenuHandlePosition(fraction: Float) { context.dataStore.edit { it[GAME_MENU_HANDLE_POSITION] = fraction.coerceIn(0f, 1f) } }
     suspend fun setGamepadHotkey(actionId: String, padKey: Int?) {
         context.dataStore.edit { prefs ->
@@ -5225,6 +5244,8 @@ class AppPreferences(private val context: Context) {
             put("gameMenuHandleSize", prefs[GAME_MENU_HANDLE_SIZE] ?: DEFAULT_GAME_MENU_HANDLE_SIZE)
             put("gameMenuHandleOpacity", prefs[GAME_MENU_HANDLE_OPACITY] ?: DEFAULT_GAME_MENU_HANDLE_OPACITY)
             put("gameMenuHandleLeft", prefs[GAME_MENU_HANDLE_LEFT] ?: false)
+            put("gameMenuHandleGestures", prefs[GAME_MENU_HANDLE_GESTURES] ?: GAME_MENU_HANDLE_GESTURES_TAP_DOCK)
+            put("quickDockActions", prefs[QUICK_DOCK_ACTIONS] ?: QuickDockConfig.serialize(QuickDockConfig.DEFAULT))
             put("gameMenuHandlePosition", (prefs[GAME_MENU_HANDLE_POSITION] ?: DEFAULT_GAME_MENU_HANDLE_POSITION).toDouble())
             put("gamepadHotkeys", prefs[GAMEPAD_HOTKEYS])
             put("gamePath", prefs[GAME_PATH])
@@ -5700,6 +5721,8 @@ class AppPreferences(private val context: Context) {
             prefs[GAME_MENU_HANDLE_SIZE] = json.optInt("gameMenuHandleSize", DEFAULT_GAME_MENU_HANDLE_SIZE).coerceIn(MIN_GAME_MENU_HANDLE_SIZE, MAX_GAME_MENU_HANDLE_SIZE)
             prefs[GAME_MENU_HANDLE_OPACITY] = json.optInt("gameMenuHandleOpacity", DEFAULT_GAME_MENU_HANDLE_OPACITY).coerceIn(MIN_GAME_MENU_HANDLE_OPACITY, MAX_GAME_MENU_HANDLE_OPACITY)
             prefs[GAME_MENU_HANDLE_LEFT] = json.optBoolean("gameMenuHandleLeft", false)
+            prefs[GAME_MENU_HANDLE_GESTURES] = json.optInt("gameMenuHandleGestures", GAME_MENU_HANDLE_GESTURES_TAP_DOCK).coerceIn(GAME_MENU_HANDLE_GESTURES_TAP_DOCK, GAME_MENU_HANDLE_GESTURES_DOCK_ONLY)
+            prefs[QUICK_DOCK_ACTIONS] = QuickDockConfig.serialize(QuickDockConfig.parse(json.optString("quickDockActions", "")))
             prefs[GAME_MENU_HANDLE_POSITION] = json.optDouble("gameMenuHandlePosition", DEFAULT_GAME_MENU_HANDLE_POSITION.toDouble()).toFloat().let { if (it.isNaN()) DEFAULT_GAME_MENU_HANDLE_POSITION else it.coerceIn(0f, 1f) }
             json.optString("gamepadHotkeys").takeIf { it.isNotBlank() && it != "null" }
                 ?.let { prefs[GAMEPAD_HOTKEYS] = encodeHotkeys(decodeHotkeys(it)) } ?: prefs.remove(GAMEPAD_HOTKEYS)

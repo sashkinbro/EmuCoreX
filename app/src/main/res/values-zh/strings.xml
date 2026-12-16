@@ -3561,7 +3561,6 @@
     <string name="controls_feel_game_own_toggle">此游戏的专属设置</string>
     <string name="controls_feel_game_own_toggle_desc">关闭：游戏沿用 设置 → 控制</string>
     <string name="game_menu_edge_handle">游戏菜单边缘把手</string>
-    <string name="game_menu_edge_handle_open">打开游戏菜单</string>
     <string name="game_menu_handle_style">把手样式</string>
     <string name="game_menu_handle_style_pill">细条</string>
     <string name="game_menu_handle_style_glass">玻璃</string>
@@ -3575,6 +3574,23 @@
     <string name="game_menu_handle_opacity">把手不透明度</string>
     <string name="game_menu_handle_move_hint">游戏中上下拖动把手即可移动它。屏幕按键闲置时，它会和按键一起变淡。</string>
     <string name="game_menu_handle_reset_position">重置位置</string>
-    <string name="game_menu_edge_handle_desc">屏幕边缘的细长把手：拉出或轻点即可打开游戏菜单。</string>
-    <string name="game_menu_edge_handle_help">在游戏画面边缘显示一个半透明的小把手。向内拉出或轻点即可打开游戏菜单，无需去找菜单按钮。上下拖动可移动位置；在把手上的滑动不会被当作系统返回手势。可在下方选择样式、所在边、大小和不透明度；如果它妨碍屏幕按键，也可以关闭。</string>
+    <string name="game_menu_edge_handle_open">游戏菜单把手</string>
+    <string name="game_menu_edge_handle_desc">屏幕边缘的细长把手：拉出打开游戏菜单，轻点打开快捷操作。</string>
+    <string name="game_menu_edge_handle_help">在游戏画面边缘显示一个半透明的小把手。向内拉出或轻点，即可在不暂停的情况下打开游戏菜单或快捷操作面板；每个手势的作用可在下方设置。上下拖动可移动位置；在把手上的手势不会被当作系统返回手势。可在下方选择样式、所在边、大小和不透明度；如果它妨碍屏幕按键，也可以关闭。</string>
+    <string name="game_menu_title_short">菜单</string>
+    <string name="game_screenshot">截图</string>
+    <string name="game_screenshot_saved">截图已保存到 Pictures/EmuCoreX</string>
+    <string name="game_screenshot_failed">无法保存截图</string>
+    <string name="game_menu_handle_gestures">把手手势</string>
+    <string name="game_menu_handle_gestures_tap_dock">轻点：快捷操作 · 拉出：菜单</string>
+    <string name="game_menu_handle_gestures_pull_dock">轻点：菜单 · 拉出：快捷操作</string>
+    <string name="game_menu_handle_gestures_menu_only">仅菜单</string>
+    <string name="game_menu_handle_gestures_dock_only">仅快捷操作</string>
+    <string name="game_menu_handle_gestures_help">快捷操作是把手旁的小面板：快速存档、快速读档、快进、截图和菜单，无需暂停游戏。选择用哪个手势打开它、哪个手势打开完整的游戏菜单。选择“仅快捷操作”时，可通过面板中的按钮打开菜单。截图保存在 Pictures/EmuCoreX。</string>
+    <string name="game_dock_fast_forward">快进</string>
+    <string name="game_dock_controls">按键</string>
+    <string name="game_dock_actions_title">快捷操作按钮</string>
+    <string name="game_dock_actions_desc">选择快捷操作面板显示哪些按钮以及顺序。“按键”用于隐藏或显示屏幕按键。</string>
+    <string name="game_dock_actions_reset">重置按钮</string>
+    <string name="game_dock_actions_count">已显示：%1$d / %2$d</string>
 </resources>

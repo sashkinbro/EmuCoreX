@@ -3571,7 +3571,6 @@
     <string name="controls_feel_game_own_toggle">Власні налаштування для цієї гри</string>
     <string name="controls_feel_game_own_toggle_desc">Вимкнено: гра використовує Налаштування → Керування</string>
     <string name="game_menu_edge_handle">Ручка ігрового меню</string>
-    <string name="game_menu_edge_handle_open">Відкрити ігрове меню</string>
     <string name="game_menu_handle_style">Вигляд ручки</string>
     <string name="game_menu_handle_style_pill">Смужка</string>
     <string name="game_menu_handle_style_glass">Скло</string>
@@ -3585,6 +3584,23 @@
     <string name="game_menu_handle_opacity">Непрозорість ручки</string>
     <string name="game_menu_handle_move_hint">У грі перетягніть ручку вгору чи вниз, щоб змінити її місце. Вона блідне разом з екранними кнопками, коли ви їх не торкаєтесь.</string>
     <string name="game_menu_handle_reset_position">Скинути положення</string>
-    <string name="game_menu_edge_handle_desc">Тонкий хвостик біля краю екрана: потягніть або торкніться, щоб відкрити ігрове меню.</string>
-    <string name="game_menu_edge_handle_help">Показує маленький напівпрозорий хвостик біля краю екрана гри. Потягніть його всередину або торкніться, щоб відкрити ігрове меню без кнопки меню. Перетягніть угору чи вниз, щоб пересунути; свайп по хвостику не сприймається як системний жест «назад». Нижче можна обрати вигляд, бік, розмір і непрозорість, або вимкнути його, якщо він заважає екранним кнопкам.</string>
+    <string name="game_menu_edge_handle_open">Ручка ігрового меню</string>
+    <string name="game_menu_edge_handle_desc">Тонкий хвостик біля краю екрана: потягніть — ігрове меню, торкніться — швидкі дії.</string>
+    <string name="game_menu_edge_handle_help">Показує маленький напівпрозорий хвостик біля краю екрана гри. Потягніть його всередину або торкніться, щоб без паузи відкрити ігрове меню чи панель швидких дій; що робить кожен жест, налаштовується нижче. Перетягніть угору чи вниз, щоб пересунути; жести по хвостику не сприймаються як системний жест «назад». Нижче можна обрати вигляд, бік, розмір і непрозорість, або вимкнути його, якщо він заважає екранним кнопкам.</string>
+    <string name="game_menu_title_short">Меню</string>
+    <string name="game_screenshot">Знімок</string>
+    <string name="game_screenshot_saved">Знімок збережено в Pictures/EmuCoreX</string>
+    <string name="game_screenshot_failed">Не вдалося зберегти знімок</string>
+    <string name="game_menu_handle_gestures">Жести ручки</string>
+    <string name="game_menu_handle_gestures_tap_dock">Дотик: швидкі дії · Потягнути: меню</string>
+    <string name="game_menu_handle_gestures_pull_dock">Дотик: меню · Потягнути: швидкі дії</string>
+    <string name="game_menu_handle_gestures_menu_only">Лише меню</string>
+    <string name="game_menu_handle_gestures_dock_only">Лише швидкі дії</string>
+    <string name="game_menu_handle_gestures_help">Швидкі дії — маленька панель біля ручки: швидке збереження, завантаження, прискорення, знімок екрана і меню, без паузи гри. Оберіть, який жест відкриває її, а який — повне ігрове меню. У режимі «Лише швидкі дії» меню відкривається кнопкою в панелі. Знімки зберігаються в Pictures/EmuCoreX.</string>
+    <string name="game_dock_fast_forward">Турбо</string>
+    <string name="game_dock_controls">Кнопки</string>
+    <string name="game_dock_actions_title">Кнопки швидких дій</string>
+    <string name="game_dock_actions_desc">Оберіть, що показує панель швидких дій і в якому порядку. «Кнопки» ховає або показує екранне керування.</string>
+    <string name="game_dock_actions_reset">Скинути кнопки</string>
+    <string name="game_dock_actions_count">Показано: %1$d з %2$d</string>
 </resources>

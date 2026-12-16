@@ -5037,7 +5037,7 @@ private fun drawerItemLabel(item: DrawerItemId): String = when (item) {
 }
 
 @Composable
-private fun GameMenuEditorRow(
+internal fun GameMenuEditorRow(
     icon: ImageVector,
     title: String,
     visible: Boolean,
@@ -5046,7 +5046,8 @@ private fun GameMenuEditorRow(
     canMoveDown: Boolean,
     onVisibleChange: (Boolean) -> Unit,
     onMoveUp: () -> Unit,
-    onMoveDown: () -> Unit
+    onMoveDown: () -> Unit,
+    switchEnabled: Boolean = true
 ) {
     Surface(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
@@ -5064,7 +5065,7 @@ private fun GameMenuEditorRow(
             if (required) {
                 Icon(Icons.Rounded.Lock, stringResource(R.string.settings_game_menu_required), modifier = Modifier.padding(12.dp).size(20.dp))
             } else {
-                Switch(checked = visible, onCheckedChange = onVisibleChange)
+                Switch(checked = visible, onCheckedChange = onVisibleChange, enabled = switchEnabled)
             }
         }
     }

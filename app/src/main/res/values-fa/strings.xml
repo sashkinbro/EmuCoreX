@@ -3575,7 +3575,6 @@
     <string name="controls_feel_game_own_toggle">تنظیمات جداگانه برای این بازی</string>
     <string name="controls_feel_game_own_toggle_desc">خاموش: بازی از تنظیمات ← کنترل‌ها پیروی می‌کند</string>
     <string name="game_menu_edge_handle">دستگیره منوی بازی در لبه</string>
-    <string name="game_menu_edge_handle_open">باز کردن منوی بازی</string>
     <string name="game_menu_handle_style">ظاهر دستگیره</string>
     <string name="game_menu_handle_style_pill">خط</string>
     <string name="game_menu_handle_style_glass">شیشه</string>
@@ -3589,6 +3588,23 @@
     <string name="game_menu_handle_opacity">میزان پررنگی دستگیره</string>
     <string name="game_menu_handle_move_hint">در بازی، دستگیره را بالا یا پایین بکشید تا جابه‌جا شود. وقتی کنترل‌های صفحه را لمس نکنید، همراه آن‌ها کم‌رنگ می‌شود.</string>
     <string name="game_menu_handle_reset_position">بازنشانی موقعیت</string>
-    <string name="game_menu_edge_handle_desc">زبانه‌ای باریک در لبه صفحه: آن را بکشید یا لمس کنید تا منوی بازی باز شود.</string>
-    <string name="game_menu_edge_handle_help">زبانه‌ای کوچک و نیمه‌شفاف در لبه صفحه بازی نشان می‌دهد. آن را به داخل بکشید یا لمس کنید تا بدون دکمه منو، منوی بازی باز شود. برای جابه‌جایی آن را بالا یا پایین بکشید؛ کشیدن روی زبانه حرکت بازگشت سیستم حساب نمی‌شود. ظاهر، سمت، اندازه و پررنگی آن را در پایین انتخاب کنید، یا اگر مزاحم کنترل‌های صفحه است خاموشش کنید.</string>
+    <string name="game_menu_edge_handle_open">دستگیره منوی بازی</string>
+    <string name="game_menu_edge_handle_desc">زبانه‌ای باریک در لبه صفحه: بکشید برای منوی بازی، لمس کنید برای کارهای سریع.</string>
+    <string name="game_menu_edge_handle_help">زبانه‌ای کوچک و نیمه‌شفاف در لبه صفحه بازی نشان می‌دهد. آن را به داخل بکشید یا لمس کنید تا بدون توقف، منوی بازی یا پنل کارهای سریع باز شود؛ کار هر حرکت را در پایین تعیین کنید. برای جابه‌جایی آن را بالا یا پایین بکشید؛ حرکات روی زبانه حرکت بازگشت سیستم حساب نمی‌شوند. ظاهر، سمت، اندازه و پررنگی آن را در پایین انتخاب کنید، یا اگر مزاحم کنترل‌های صفحه است خاموشش کنید.</string>
+    <string name="game_menu_title_short">منو</string>
+    <string name="game_screenshot">عکس صفحه</string>
+    <string name="game_screenshot_saved">عکس صفحه در Pictures/EmuCoreX ذخیره شد</string>
+    <string name="game_screenshot_failed">ذخیره عکس صفحه ممکن نشد</string>
+    <string name="game_menu_handle_gestures">حرکات دستگیره</string>
+    <string name="game_menu_handle_gestures_tap_dock">لمس: کارهای سریع · کشیدن: منو</string>
+    <string name="game_menu_handle_gestures_pull_dock">لمس: منو · کشیدن: کارهای سریع</string>
+    <string name="game_menu_handle_gestures_menu_only">فقط منو</string>
+    <string name="game_menu_handle_gestures_dock_only">فقط کارهای سریع</string>
+    <string name="game_menu_handle_gestures_help">کارهای سریع یک پنل کوچک کنار دستگیره است: ذخیره سریع، بارگذاری سریع، جلو بردن سریع، عکس صفحه و منو، بدون توقف بازی. انتخاب کنید کدام حرکت آن را باز کند و کدام منوی کامل بازی را. در حالت «فقط کارهای سریع»، منو با یک دکمه در پنل باز می‌شود. عکس‌ها در Pictures/EmuCoreX ذخیره می‌شوند.</string>
+    <string name="game_dock_fast_forward">تسریع</string>
+    <string name="game_dock_controls">دکمه‌ها</string>
+    <string name="game_dock_actions_title">دکمه‌های کارهای سریع</string>
+    <string name="game_dock_actions_desc">انتخاب کنید پنل کارهای سریع چه چیزی و به چه ترتیبی نشان دهد. «دکمه‌ها» کنترل‌های صفحه را پنهان یا نمایان می‌کند.</string>
+    <string name="game_dock_actions_reset">بازنشانی دکمه‌ها</string>
+    <string name="game_dock_actions_count">نمایش: %1$d از %2$d</string>
 </resources>

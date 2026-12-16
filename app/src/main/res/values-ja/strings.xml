@@ -3559,7 +3559,6 @@
     <string name="controls_feel_game_own_toggle">このゲーム専用の設定</string>
     <string name="controls_feel_game_own_toggle_desc">オフ：設定 → 操作 に従います</string>
     <string name="game_menu_edge_handle">ゲームメニューの端タブ</string>
-    <string name="game_menu_edge_handle_open">ゲームメニューを開く</string>
     <string name="game_menu_handle_style">タブのスタイル</string>
     <string name="game_menu_handle_style_pill">ライン</string>
     <string name="game_menu_handle_style_glass">ガラス</string>
@@ -3573,6 +3572,23 @@
     <string name="game_menu_handle_opacity">タブの不透明度</string>
     <string name="game_menu_handle_move_hint">ゲーム中にタブを上下にドラッグすると位置を変えられます。画面上のボタンを使っていないときは一緒に薄くなります。</string>
     <string name="game_menu_handle_reset_position">位置をリセット</string>
-    <string name="game_menu_edge_handle_desc">画面の端にある細いタブ。引き出すかタップするとゲームメニューが開きます。</string>
-    <string name="game_menu_edge_handle_help">ゲーム画面の端に小さな半透明のタブを表示します。内側に引くかタップすると、メニューボタンを探さずにゲームメニューが開きます。上下にドラッグすると位置を移動でき、タブ上のスワイプはシステムの戻るジェスチャーとして扱われません。下でスタイル、位置する側、サイズ、不透明度を選べます。画面上のボタンの邪魔になる場合はオフにしてください。</string>
+    <string name="game_menu_edge_handle_open">ゲームメニューのタブ</string>
+    <string name="game_menu_edge_handle_desc">画面の端にある細いタブ。引くとゲームメニュー、タップするとクイック操作。</string>
+    <string name="game_menu_edge_handle_help">ゲーム画面の端に小さな半透明のタブを表示します。内側に引くかタップすると、ゲームを止めずにゲームメニューかクイック操作パネルが開きます。どの操作で何が開くかは下で設定できます。上下にドラッグすると位置を移動でき、タブ上の操作はシステムの戻るジェスチャーとして扱われません。下でスタイル、位置する側、サイズ、不透明度を選べます。画面上のボタンの邪魔になる場合はオフにしてください。</string>
+    <string name="game_menu_title_short">メニュー</string>
+    <string name="game_screenshot">スクショ</string>
+    <string name="game_screenshot_saved">スクリーンショットを Pictures/EmuCoreX に保存しました</string>
+    <string name="game_screenshot_failed">スクリーンショットを保存できませんでした</string>
+    <string name="game_menu_handle_gestures">タブの操作</string>
+    <string name="game_menu_handle_gestures_tap_dock">タップ: クイック操作 · 引く: メニュー</string>
+    <string name="game_menu_handle_gestures_pull_dock">タップ: メニュー · 引く: クイック操作</string>
+    <string name="game_menu_handle_gestures_menu_only">メニューのみ</string>
+    <string name="game_menu_handle_gestures_dock_only">クイック操作のみ</string>
+    <string name="game_menu_handle_gestures_help">クイック操作はタブの横に出る小さなパネルで、ゲームを止めずにクイックセーブ、クイックロード、早送り、スクリーンショット、メニューを使えます。どの操作でパネルを開き、どの操作でゲームメニュー全体を開くかを選べます。「クイック操作のみ」ではメニューはパネルのボタンから開きます。スクリーンショットは Pictures/EmuCoreX に保存されます。</string>
+    <string name="game_dock_fast_forward">早送り</string>
+    <string name="game_dock_controls">ボタン</string>
+    <string name="game_dock_actions_title">クイック操作のボタン</string>
+    <string name="game_dock_actions_desc">クイック操作パネルに表示するボタンと順番を選びます。「ボタン」は画面上のコントロールの表示・非表示を切り替えます。</string>
+    <string name="game_dock_actions_reset">ボタンをリセット</string>
+    <string name="game_dock_actions_count">表示中: %1$d / %2$d</string>
 </resources>

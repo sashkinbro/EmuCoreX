@@ -35,6 +35,11 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.sbro.emucorex.R
 import com.sbro.emucorex.data.AppPreferences
+import com.sbro.emucorex.data.QuickDockActionId
+import com.sbro.emucorex.data.QuickDockConfig
+import com.sbro.emucorex.data.QuickDockEntry
+import com.sbro.emucorex.ui.emulation.quickDockIcon
+import com.sbro.emucorex.ui.emulation.quickDockLabel
 import com.sbro.emucorex.ui.common.FadingLazyRow
 import com.sbro.emucorex.ui.emulation.GameMenuHandleGlyph
 import com.sbro.emucorex.ui.emulation.GameMenuHandleLook
@@ -63,6 +68,8 @@ internal fun GameMenuEdgeHandleToggle() {
     val size by preferences.gameMenuHandleSize.collectAsState(initial = AppPreferences.DEFAULT_GAME_MENU_HANDLE_SIZE)
     val opacity by preferences.gameMenuHandleOpacity.collectAsState(initial = AppPreferences.DEFAULT_GAME_MENU_HANDLE_OPACITY)
     val left by preferences.gameMenuHandleLeft.collectAsState(initial = false)
+    val gestures by preferences.gameMenuHandleGestures.collectAsState(initial = AppPreferences.GAME_MENU_HANDLE_GESTURES_TAP_DOCK)
+    val dockEntries by preferences.quickDockActions.collectAsState(initial = QuickDockConfig.DEFAULT)
     val position by preferences.gameMenuHandlePosition.collectAsState(initial = AppPreferences.DEFAULT_GAME_MENU_HANDLE_POSITION)
 
     ToggleItem(
@@ -96,6 +103,25 @@ internal fun GameMenuEdgeHandleToggle() {
                 )
             }
         }
+    }
+    ChoiceSection(
+        title = stringResource(R.string.game_menu_handle_gestures),
+        options = listOf(
+            AppPreferences.GAME_MENU_HANDLE_GESTURES_TAP_DOCK to stringResource(R.string.game_menu_handle_gestures_tap_dock),
+            AppPreferences.GAME_MENU_HANDLE_GESTURES_PULL_DOCK to stringResource(R.string.game_menu_handle_gestures_pull_dock),
+            AppPreferences.GAME_MENU_HANDLE_GESTURES_MENU_ONLY to stringResource(R.string.game_menu_handle_gestures_menu_only),
+            AppPreferences.GAME_MENU_HANDLE_GESTURES_DOCK_ONLY to stringResource(R.string.game_menu_handle_gestures_dock_only)
+        ),
+        selectedValue = gestures,
+        onSelect = { scope.launch { preferences.setGameMenuHandleGestures(it) } },
+        helpText = stringResource(R.string.game_menu_handle_gestures_help)
+    )
+    if (gestures != AppPreferences.GAME_MENU_HANDLE_GESTURES_MENU_ONLY) {
+        QuickDockActionsEditor(
+            entries = dockEntries,
+            menuLocked = gestures == AppPreferences.GAME_MENU_HANDLE_GESTURES_DOCK_ONLY,
+            onChange = { scope.launch { preferences.setQuickDockActions(it) } }
+        )
     }
     ChoiceSection(
         title = stringResource(R.string.game_menu_handle_side),
@@ -184,5 +210,59 @@ private fun HandleStylePreview(
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
             textAlign = TextAlign.Center
         )
+    }
+}
+
+/** Which buttons the quick-actions dock shows and in what order. */
+@Composable
+private fun QuickDockActionsEditor(
+    entries: List<QuickDockEntry>,
+    menuLocked: Boolean,
+    onChange: (List<QuickDockEntry>) -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            text = stringResource(R.string.game_dock_actions_title),
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.padding(horizontal = 16.dp)
+        )
+        val enabledCount = entries.count { it.enabled }
+        Text(
+            text = stringResource(R.string.game_dock_actions_desc),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 16.dp)
+        )
+        Text(
+            text = stringResource(R.string.game_dock_actions_count, enabledCount, QuickDockConfig.MAX_VISIBLE),
+            style = MaterialTheme.typography.labelMedium,
+            color = if (enabledCount >= QuickDockConfig.MAX_VISIBLE) MaterialTheme.colorScheme.primary
+            else MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 16.dp)
+        )
+        entries.forEachIndexed { index, entry ->
+            // With "quick actions only" the dock is the handle's only way to the menu, so it stays.
+            val locked = menuLocked && entry.id == QuickDockActionId.MENU
+            GameMenuEditorRow(
+                icon = quickDockIcon(entry.id),
+                title = quickDockLabel(entry.id),
+                visible = entry.enabled || locked,
+                required = locked || (entry.enabled && enabledCount <= 1),
+                canMoveUp = index > 0,
+                canMoveDown = index < entries.lastIndex,
+                onVisibleChange = { onChange(QuickDockConfig.setEnabled(entries, entry.id, it)) },
+                onMoveUp = { onChange(QuickDockConfig.move(entries, index, -1)) },
+                onMoveDown = { onChange(QuickDockConfig.move(entries, index, 1)) },
+                // A sixth button cannot be switched on; turn another one off first.
+                switchEnabled = entry.enabled || enabledCount < QuickDockConfig.MAX_VISIBLE
+            )
+        }
+        if (entries != QuickDockConfig.DEFAULT) {
+            TextButton(
+                onClick = { onChange(QuickDockConfig.DEFAULT) },
+                modifier = Modifier.padding(horizontal = 8.dp)
+            ) { Text(stringResource(R.string.game_dock_actions_reset)) }
+        }
     }
 }

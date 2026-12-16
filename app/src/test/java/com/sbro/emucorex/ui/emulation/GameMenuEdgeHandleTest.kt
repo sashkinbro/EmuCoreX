@@ -1,5 +1,6 @@
 package com.sbro.emucorex.ui.emulation
 
+import com.sbro.emucorex.data.AppPreferences
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -28,5 +29,21 @@ class GameMenuEdgeHandleTest {
     @Test
     fun tinyContainerCentresTheHandle() {
         assertEquals(0.5f, gameMenuHandlePositionAfterDrag(0.1f, 30f, 100f, 200f), 1e-4f)
+    }
+
+    @Test
+    fun everyGestureModeMapsTapAndPull() {
+        fun targets(mode: Int) = gameMenuHandleTapTarget(mode) to gameMenuHandlePullTarget(mode)
+        assertEquals(HandleTarget.DOCK to HandleTarget.MENU, targets(AppPreferences.GAME_MENU_HANDLE_GESTURES_TAP_DOCK))
+        assertEquals(HandleTarget.MENU to HandleTarget.DOCK, targets(AppPreferences.GAME_MENU_HANDLE_GESTURES_PULL_DOCK))
+        assertEquals(HandleTarget.MENU to HandleTarget.MENU, targets(AppPreferences.GAME_MENU_HANDLE_GESTURES_MENU_ONLY))
+        assertEquals(HandleTarget.DOCK to HandleTarget.DOCK, targets(AppPreferences.GAME_MENU_HANDLE_GESTURES_DOCK_ONLY))
+    }
+
+    @Test
+    fun screenshotNamesAreSafeAndDescriptive() {
+        assertEquals("emucorex_shadow_of_the_colossus_42.png", gameScreenshotFileName("Shadow of the Colossus", 42L))
+        assertEquals("emucorex_screenshot_7.png", gameScreenshotFileName("ゲーム", 7L))
+        assertTrue(gameScreenshotFileName("x".repeat(200), 1L).length < 90)
     }
 }

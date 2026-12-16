@@ -3562,7 +3562,6 @@
     <string name="controls_feel_game_own_toggle">Definições próprias deste jogo</string>
     <string name="controls_feel_game_own_toggle_desc">Desligado: o jogo segue Definições → Controles</string>
     <string name="game_menu_edge_handle">Alça do menu do jogo</string>
-    <string name="game_menu_edge_handle_open">Abrir menu do jogo</string>
     <string name="game_menu_handle_style">Estilo da alça</string>
     <string name="game_menu_handle_style_pill">Linha</string>
     <string name="game_menu_handle_style_glass">Vidro</string>
@@ -3576,6 +3575,23 @@
     <string name="game_menu_handle_opacity">Opacidade da alça</string>
     <string name="game_menu_handle_move_hint">No jogo, arraste a alça para cima ou para baixo para movê-la. Ela esmaece junto com os controles na tela quando não são usados.</string>
     <string name="game_menu_handle_reset_position">Redefinir posição</string>
-    <string name="game_menu_edge_handle_desc">Uma aba fina na borda da tela: puxe ou toque para abrir o menu do jogo.</string>
-    <string name="game_menu_edge_handle_help">Mostra uma pequena aba semitransparente na borda da tela do jogo. Puxe-a para dentro ou toque para abrir o menu do jogo sem procurar o botão de menu. Arraste para cima ou para baixo para movê-la; gestos sobre a aba não contam como o gesto de voltar do sistema. Escolha abaixo o estilo, o lado, o tamanho e a opacidade, ou desative se atrapalhar os controles na tela.</string>
+    <string name="game_menu_edge_handle_open">Alça do menu do jogo</string>
+    <string name="game_menu_edge_handle_desc">Uma aba fina na borda da tela: puxe para o menu do jogo, toque para ações rápidas.</string>
+    <string name="game_menu_edge_handle_help">Mostra uma pequena aba semitransparente na borda da tela do jogo. Puxe-a para dentro ou toque para abrir sem pausar o menu do jogo ou o painel de ações rápidas; o que cada gesto faz é definido abaixo. Arraste para cima ou para baixo para movê-la; gestos sobre a aba não contam como o gesto de voltar do sistema. Escolha abaixo o estilo, o lado, o tamanho e a opacidade, ou desative se atrapalhar os controles na tela.</string>
+    <string name="game_menu_title_short">Menu</string>
+    <string name="game_screenshot">Captura</string>
+    <string name="game_screenshot_saved">Captura salva em Pictures/EmuCoreX</string>
+    <string name="game_screenshot_failed">Não foi possível salvar a captura</string>
+    <string name="game_menu_handle_gestures">Gestos da alça</string>
+    <string name="game_menu_handle_gestures_tap_dock">Toque: ações rápidas · Puxar: menu</string>
+    <string name="game_menu_handle_gestures_pull_dock">Toque: menu · Puxar: ações rápidas</string>
+    <string name="game_menu_handle_gestures_menu_only">Só menu</string>
+    <string name="game_menu_handle_gestures_dock_only">Só ações rápidas</string>
+    <string name="game_menu_handle_gestures_help">Ações rápidas é um pequeno painel ao lado da alça: salvamento rápido, carregamento rápido, avanço rápido, captura e menu, sem pausar o jogo. Escolha qual gesto o abre e qual abre o menu completo do jogo. Com \"Só ações rápidas\", o menu fica em um botão do painel. As capturas vão para Pictures/EmuCoreX.</string>
+    <string name="game_dock_fast_forward">Turbo</string>
+    <string name="game_dock_controls">Botões</string>
+    <string name="game_dock_actions_title">Botões de ações rápidas</string>
+    <string name="game_dock_actions_desc">Escolha o que o painel de ações rápidas mostra e em que ordem. \"Botões\" oculta ou mostra os controles na tela.</string>
+    <string name="game_dock_actions_reset">Redefinir botões</string>
+    <string name="game_dock_actions_count">Exibidos: %1$d de %2$d</string>
 </resources>

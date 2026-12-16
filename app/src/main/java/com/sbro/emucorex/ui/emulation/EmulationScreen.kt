@@ -95,6 +95,8 @@ import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Menu
+import androidx.compose.material.icons.rounded.FastForward
+import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Restore
@@ -328,6 +330,9 @@ private object PadKey {
 private const val EMULATION_ORIENTATION_TOKEN = "emulation"
 private const val TRANSPORT_HOLD_DELAY_MS = 360L
 private const val LIGHT_GUN_STICK_AIM_SPEED = 0.95f
+
+/** How long the edge handle's quick-actions dock stays open without being touched. */
+private const val QUICK_DOCK_AUTO_CLOSE_MILLIS = 5_000L
 
 // Hard limit for how long the stale-frame cover may hide the emulator SurfaceView.
 // The cover exists to mask the previous game's final buffer across a fast restart;
@@ -2093,6 +2098,80 @@ fun EmulationScreen(
         val gameMenuHandleOpacity by controlPreferences.gameMenuHandleOpacity.collectAsState(initial = AppPreferences.DEFAULT_GAME_MENU_HANDLE_OPACITY)
         val gameMenuHandleLeft by controlPreferences.gameMenuHandleLeft.collectAsState(initial = false)
         val gameMenuHandlePosition by controlPreferences.gameMenuHandlePosition.collectAsState(initial = AppPreferences.DEFAULT_GAME_MENU_HANDLE_POSITION)
+        val gameMenuHandleGestures by controlPreferences.gameMenuHandleGestures.collectAsState(initial = AppPreferences.GAME_MENU_HANDLE_GESTURES_TAP_DOCK)
+        var quickDockOpen by remember { mutableStateOf(false) }
+        var quickDockTouchNanos by remember { mutableLongStateOf(0L) }
+        // The dock closes by itself a few seconds after the last touch, and whenever the menu opens.
+        // While the game is paused it stays, so the Resume button is right where the player left it.
+        LaunchedEffect(quickDockOpen, quickDockTouchNanos, uiState.isPaused) {
+            if (quickDockOpen && !uiState.isPaused) {
+                kotlinx.coroutines.delay(QUICK_DOCK_AUTO_CLOSE_MILLIS)
+                quickDockOpen = false
+            }
+        }
+        LaunchedEffect(uiState.showMenu, showControlsEditor, gameMenuEdgeHandle) {
+            if (uiState.showMenu || showControlsEditor || !gameMenuEdgeHandle) quickDockOpen = false
+        }
+        val handleOpen: (HandleTarget) -> Unit = { target ->
+            when (target) {
+                HandleTarget.MENU -> {
+                    quickDockOpen = false
+                    toggleMenuClick()
+                }
+                HandleTarget.DOCK -> {
+                    quickDockTouchNanos = System.nanoTime()
+                    quickDockOpen = !quickDockOpen
+                }
+            }
+        }
+        val screenshotSaved = stringResource(R.string.game_screenshot_saved)
+        val screenshotFailed = stringResource(R.string.game_screenshot_failed)
+        val quickDockConfig by controlPreferences.quickDockActions.collectAsState(initial = com.sbro.emucorex.data.QuickDockConfig.DEFAULT)
+        val takeScreenshot: () -> Unit = {
+            val surface = secondDisplaySession.gameplaySurface
+            val title = uiState.currentGameTitle
+            scope.launch {
+                // Let the dock fade first; PixelCopy only reads the game surface, but a short
+                // pause keeps the feedback after the panel is gone.
+                kotlinx.coroutines.delay(160)
+                val saved = surface != null && captureGameScreenshot(context, surface, title)
+                Toast.makeText(context, if (saved) screenshotSaved else screenshotFailed, Toast.LENGTH_SHORT).show()
+            }
+        }
+        val quickDockActions = com.sbro.emucorex.data.QuickDockConfig.visible(
+            quickDockConfig,
+            menuReachableOtherwise = gameMenuHandleGestures != AppPreferences.GAME_MENU_HANDLE_GESTURES_DOCK_ONLY
+        ).map { id ->
+            val paused = uiState.isPaused
+            QuickDockAction(
+                icon = quickDockIcon(id, paused),
+                label = quickDockLabel(id, paused),
+                enabled = when (id) {
+                    com.sbro.emucorex.data.QuickDockActionId.SAVE -> !uiState.isActionInProgress
+                    com.sbro.emucorex.data.QuickDockActionId.LOAD -> !uiState.isActionInProgress && !retroAchievementsState.hardcoreActive
+                    com.sbro.emucorex.data.QuickDockActionId.SCREENSHOT -> uiState.isRunning
+                    else -> true
+                },
+                active = when (id) {
+                    com.sbro.emucorex.data.QuickDockActionId.TURBO -> uiState.transportMode == EmulationTransportMode.FastForward
+                    com.sbro.emucorex.data.QuickDockActionId.PAUSE -> paused
+                    com.sbro.emucorex.data.QuickDockActionId.CONTROLS -> !uiState.controlsVisible
+                    else -> false
+                },
+                onClick = {
+                    when (id) {
+                        com.sbro.emucorex.data.QuickDockActionId.SAVE -> { quickDockOpen = false; requestQuickSaveClick() }
+                        com.sbro.emucorex.data.QuickDockActionId.LOAD -> { quickDockOpen = false; requestQuickLoadClick() }
+                        com.sbro.emucorex.data.QuickDockActionId.TURBO ->
+                            viewModel.setFastForwardHeld(uiState.transportMode != EmulationTransportMode.FastForward)
+                        com.sbro.emucorex.data.QuickDockActionId.SCREENSHOT -> { quickDockOpen = false; takeScreenshot() }
+                        com.sbro.emucorex.data.QuickDockActionId.PAUSE -> togglePauseClick()
+                        com.sbro.emucorex.data.QuickDockActionId.CONTROLS -> toggleControlsClick()
+                        com.sbro.emucorex.data.QuickDockActionId.MENU -> handleOpen(HandleTarget.MENU)
+                    }
+                }
+            )
+        }
         AnimatedVisibility(
             visible = gameMenuEdgeHandle && !uiState.showMenu && !showControlsEditor,
             enter = fadeIn(tween(220)),
@@ -2111,7 +2190,18 @@ fun EmulationScreen(
                 contentDescription = stringResource(R.string.game_menu_edge_handle_open),
                 onInteraction = { lastOverlayTouchNanos = System.nanoTime() },
                 onPositionCommit = { fraction -> scope.launch { controlPreferences.setGameMenuHandlePosition(fraction) } },
-                onOpen = toggleMenuClick
+                onOpen = { handleOpen(gameMenuHandlePullTarget(gameMenuHandleGestures)) },
+                onTap = { handleOpen(gameMenuHandleTapTarget(gameMenuHandleGestures)) },
+                dockVisible = quickDockOpen,
+                dock = {
+                    GameQuickDock(
+                        actions = quickDockActions,
+                        onInteraction = {
+                            quickDockTouchNanos = System.nanoTime()
+                            lastOverlayTouchNanos = System.nanoTime()
+                        }
+                    )
+                }
             )
         }
 

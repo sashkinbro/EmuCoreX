@@ -3562,7 +3562,6 @@
     <string name="controls_feel_game_own_toggle">Ajustes propios para este juego</string>
     <string name="controls_feel_game_own_toggle_desc">Desactivado: el juego usa Ajustes → Controles</string>
     <string name="game_menu_edge_handle">Pestaña del menú de juego</string>
-    <string name="game_menu_edge_handle_open">Abrir menú de juego</string>
     <string name="game_menu_handle_style">Estilo de la pestaña</string>
     <string name="game_menu_handle_style_pill">Línea</string>
     <string name="game_menu_handle_style_glass">Cristal</string>
@@ -3576,6 +3575,23 @@
     <string name="game_menu_handle_opacity">Opacidad de la pestaña</string>
     <string name="game_menu_handle_move_hint">En el juego, arrastra la pestaña arriba o abajo para moverla. Se atenúa junto con los controles en pantalla cuando no los usas.</string>
     <string name="game_menu_handle_reset_position">Restablecer posición</string>
-    <string name="game_menu_edge_handle_desc">Una pestaña fina en el borde de la pantalla: tira de ella o tócala para abrir el menú de juego.</string>
-    <string name="game_menu_edge_handle_help">Muestra una pequeña pestaña semitransparente en el borde de la pantalla del juego. Tira de ella hacia dentro o tócala para abrir el menú de juego sin buscar el botón de menú. Arrástrala arriba o abajo para moverla; los gestos sobre la pestaña no cuentan como gesto de volver del sistema. Elige abajo su aspecto, lado, tamaño y opacidad, o desactívala si estorba a los controles en pantalla.</string>
+    <string name="game_menu_edge_handle_open">Pestaña del menú de juego</string>
+    <string name="game_menu_edge_handle_desc">Una pestaña fina en el borde: tira de ella para el menú de juego o tócala para acciones rápidas.</string>
+    <string name="game_menu_edge_handle_help">Muestra una pequeña pestaña semitransparente en el borde de la pantalla del juego. Tira de ella hacia dentro o tócala para abrir sin pausar el menú de juego o el panel de acciones rápidas; qué hace cada gesto se elige abajo. Arrástrala arriba o abajo para moverla; los gestos sobre la pestaña no cuentan como gesto de volver del sistema. Elige abajo su aspecto, lado, tamaño y opacidad, o desactívala si estorba a los controles en pantalla.</string>
+    <string name="game_menu_title_short">Menú</string>
+    <string name="game_screenshot">Captura</string>
+    <string name="game_screenshot_saved">Captura guardada en Pictures/EmuCoreX</string>
+    <string name="game_screenshot_failed">No se pudo guardar la captura</string>
+    <string name="game_menu_handle_gestures">Gestos de la pestaña</string>
+    <string name="game_menu_handle_gestures_tap_dock">Tocar: acciones rápidas · Tirar: menú</string>
+    <string name="game_menu_handle_gestures_pull_dock">Tocar: menú · Tirar: acciones rápidas</string>
+    <string name="game_menu_handle_gestures_menu_only">Solo menú</string>
+    <string name="game_menu_handle_gestures_dock_only">Solo acciones rápidas</string>
+    <string name="game_menu_handle_gestures_help">Las acciones rápidas son un pequeño panel junto a la pestaña: guardado rápido, carga rápida, avance rápido, captura y menú, sin pausar el juego. Elige qué gesto lo abre y cuál abre el menú de juego completo. Con «Solo acciones rápidas», el menú está en un botón del panel. Las capturas se guardan en Pictures/EmuCoreX.</string>
+    <string name="game_dock_fast_forward">Turbo</string>
+    <string name="game_dock_controls">Botones</string>
+    <string name="game_dock_actions_title">Botones de acciones rápidas</string>
+    <string name="game_dock_actions_desc">Elige qué muestra el panel de acciones rápidas y en qué orden. «Botones» oculta o muestra los controles en pantalla.</string>
+    <string name="game_dock_actions_reset">Restablecer botones</string>
+    <string name="game_dock_actions_count">Mostrados: %1$d de %2$d</string>
 </resources>

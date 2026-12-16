@@ -3580,7 +3580,6 @@
     <string name="controls_feel_game_own_toggle">Vlastní nastavení pro tuto hru</string>
     <string name="controls_feel_game_own_toggle_desc">Vypnuto: hra používá Nastavení → Ovládání</string>
     <string name="game_menu_edge_handle">Úchyt herního menu u okraje</string>
-    <string name="game_menu_edge_handle_open">Otevřít herní menu</string>
     <string name="game_menu_handle_style">Vzhled úchytu</string>
     <string name="game_menu_handle_style_pill">Proužek</string>
     <string name="game_menu_handle_style_glass">Sklo</string>
@@ -3594,6 +3593,23 @@
     <string name="game_menu_handle_opacity">Krytí úchytu</string>
     <string name="game_menu_handle_move_hint">Ve hře přetáhněte úchyt nahoru nebo dolů a přesunete ho. Zeslábne spolu s ovládáním na obrazovce, když se ho nedotýkáte.</string>
     <string name="game_menu_handle_reset_position">Obnovit polohu</string>
-    <string name="game_menu_edge_handle_desc">Tenký jazýček u okraje obrazovky: zatáhněte nebo klepněte a otevře se herní menu.</string>
-    <string name="game_menu_edge_handle_help">Zobrazí malý poloprůhledný jazýček u okraje herní obrazovky. Zatáhněte ho dovnitř nebo klepněte a otevřete herní menu bez tlačítka menu. Tažením nahoru či dolů ho přesunete; tahy po jazýčku se neberou jako systémové gesto zpět. Níže zvolte vzhled, stranu, velikost a krytí, nebo ho vypněte, pokud překáží ovládání na obrazovce.</string>
+    <string name="game_menu_edge_handle_open">Úchyt herního menu</string>
+    <string name="game_menu_edge_handle_desc">Tenký jazýček u okraje obrazovky: tahem herní menu, klepnutím rychlé akce.</string>
+    <string name="game_menu_edge_handle_help">Zobrazí malý poloprůhledný jazýček u okraje herní obrazovky. Tahem dovnitř nebo klepnutím otevřete bez pozastavení herní menu nebo panel rychlých akcí; co které gesto dělá, nastavíte níže. Tažením nahoru či dolů ho přesunete; gesta na jazýčku se neberou jako systémové gesto zpět. Níže zvolte vzhled, stranu, velikost a krytí, nebo ho vypněte, pokud překáží ovládání na obrazovce.</string>
+    <string name="game_menu_title_short">Menu</string>
+    <string name="game_screenshot">Snímek</string>
+    <string name="game_screenshot_saved">Snímek uložen do Pictures/EmuCoreX</string>
+    <string name="game_screenshot_failed">Snímek se nepodařilo uložit</string>
+    <string name="game_menu_handle_gestures">Gesta úchytu</string>
+    <string name="game_menu_handle_gestures_tap_dock">Klepnutí: rychlé akce · Tah: menu</string>
+    <string name="game_menu_handle_gestures_pull_dock">Klepnutí: menu · Tah: rychlé akce</string>
+    <string name="game_menu_handle_gestures_menu_only">Jen menu</string>
+    <string name="game_menu_handle_gestures_dock_only">Jen rychlé akce</string>
+    <string name="game_menu_handle_gestures_help">Rychlé akce jsou malý panel vedle úchytu: rychlé uložení, načtení, zrychlení, snímek obrazovky a menu, bez pozastavení hry. Zvolte, které gesto otevře panel a které celé herní menu. V režimu „Jen rychlé akce“ otevřete menu tlačítkem v panelu. Snímky se ukládají do Pictures/EmuCoreX.</string>
+    <string name="game_dock_fast_forward">Turbo</string>
+    <string name="game_dock_controls">Tlačítka</string>
+    <string name="game_dock_actions_title">Tlačítka rychlých akcí</string>
+    <string name="game_dock_actions_desc">Vyberte, co panel rychlých akcí zobrazí a v jakém pořadí. „Tlačítka“ skryje nebo zobrazí ovládání na obrazovce.</string>
+    <string name="game_dock_actions_reset">Obnovit tlačítka</string>
+    <string name="game_dock_actions_count">Zobrazeno: %1$d z %2$d</string>
 </resources>
