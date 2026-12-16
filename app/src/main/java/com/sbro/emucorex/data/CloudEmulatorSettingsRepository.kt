@@ -62,13 +62,14 @@ class CloudEmulatorSettingsRepository(context: Context) {
             error("A maximum of $MAX_PROFILES cloud profiles is supported")
         }
 
+        // Remapping (and the global core options) ride inside portableSettings as JSON strings: the
+        // Firestore rules only allow the known top-level fields, and per-game keys would otherwise
+        // become field names. importEmulatorCloudJson ignores these keys, so older apps skip them.
         val portable = preferences.exportEmulatorCloudJson()
+            .put(PORTABLE_INPUT_REMAP, inputRemap.exportJson().toString())
         val perGame = sanitizePerGameSettings(perGameSettings.exportJson())
-        // Kept as one JSON string: per-game keys would otherwise become Firestore field names.
-        val remapJson = inputRemap.exportJson().toString()
         val payloadBytes = portable.toString().toByteArray(StandardCharsets.UTF_8).size +
-            perGame.toString().toByteArray(StandardCharsets.UTF_8).size +
-            remapJson.toByteArray(StandardCharsets.UTF_8).size
+            perGame.toString().toByteArray(StandardCharsets.UTF_8).size
         require(payloadBytes <= MAX_PAYLOAD_BYTES) { "The emulator profile is too large to sync" }
 
         val device = ProfileDeviceInfoProvider.current(appContext)
@@ -84,7 +85,6 @@ class CloudEmulatorSettingsRepository(context: Context) {
             "sourceDeviceId" to device.deviceId,
             "portableSettings" to portable.toFirestoreValue(),
             "perGameSettings" to perGame.toFirestoreValue(),
-            FIELD_INPUT_REMAP to remapJson,
             FIELD_UPDATED_AT to FieldValue.serverTimestamp()
         )
         if (!current.exists()) data[FIELD_CREATED_AT] = FieldValue.serverTimestamp()
@@ -112,8 +112,8 @@ class CloudEmulatorSettingsRepository(context: Context) {
 
         preferences.importEmulatorCloudJson(portable)
         perGameSettings.importJson(sanitizePerGameSettings(perGame))
-        // Profiles saved before remapping existed have no such field and leave it unchanged.
-        snapshot.getString(FIELD_INPUT_REMAP)?.let { inputRemap.importJson(JSONObject(it)) }
+        // Profiles saved before these existed have no such key and leave the local data unchanged.
+        portable.optString(PORTABLE_INPUT_REMAP).takeIf { it.isNotBlank() }?.let { inputRemap.importJson(JSONObject(it)) }
     }
 
     suspend fun delete(profileId: String) {
@@ -184,7 +184,7 @@ class CloudEmulatorSettingsRepository(context: Context) {
         const val EMULATOR_PROFILES = "emulatorProfiles"
         const val FIELD_CREATED_AT = "createdAt"
         const val FIELD_UPDATED_AT = "updatedAt"
-        private const val FIELD_INPUT_REMAP = "inputRemapJson"
+        private const val PORTABLE_INPUT_REMAP = "inputRemapJson"
         const val SCHEMA_VERSION = 1
         const val MAX_PROFILES = 5
         const val MAX_NAME_LENGTH = 64
