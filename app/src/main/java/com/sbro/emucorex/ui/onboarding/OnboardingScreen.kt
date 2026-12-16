@@ -631,7 +631,7 @@ fun OnboardingScreen(
                                     Column(
                                         modifier = Modifier
                                             .fillMaxSize()
-                                            .verticalScroll(landscapeSetupScrollState),
+                                            .fadingVerticalScroll(landscapeSetupScrollState),
                                         horizontalAlignment = Alignment.CenterHorizontally,
                                         verticalArrangement = Arrangement.Top
                                     ) {
