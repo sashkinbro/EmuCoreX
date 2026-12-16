@@ -8,7 +8,11 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.ListenerRegistration
+import com.sbro.emucorex.data.CommentRatingSummary
 import com.sbro.emucorex.data.GameComment
+import com.sbro.emucorex.data.PlayerProfileRepository
+import com.sbro.emucorex.R
+import android.app.Activity
 import com.sbro.emucorex.data.GameCommentDeviceInfo
 import com.sbro.emucorex.data.GameCommentsRepository
 import com.sbro.emucorex.data.PlayerAccount
@@ -31,7 +35,11 @@ data class GameDetailUiState(
     val commentsLoadFailed: Boolean = false,
     val account: PlayerAccount? = null,
     val isCommentSubmitting: Boolean = false,
-    val commentSubmitError: String? = null
+    val commentSubmitError: String? = null,
+    val ratingSummary: CommentRatingSummary? = null,
+    val isAuthLoading: Boolean = false,
+    val authMessageRes: Int? = null,
+    val authError: String? = null
 )
 
 class GameDetailViewModel(application: Application) : AndroidViewModel(application) {
@@ -39,6 +47,7 @@ class GameDetailViewModel(application: Application) : AndroidViewModel(applicati
     private val catalogRepository = Ps2CatalogRepository(application)
     private val commentsRepository = GameCommentsRepository()
     private val auth = FirebaseAuth.getInstance()
+    private val profileRepository by lazy { PlayerProfileRepository(application) }
     private val _uiState = MutableStateFlow(GameDetailUiState())
     val uiState: StateFlow<GameDetailUiState> = _uiState.asStateFlow()
     private var lastCatalogGameId: Long? = null
@@ -75,6 +84,7 @@ class GameDetailViewModel(application: Application) : AndroidViewModel(applicati
             account = _uiState.value.account
         )
         observeComments(catalogGameId)
+        loadRatingSummary(catalogGameId)
 
         viewModelScope.launch(Dispatchers.IO) {
             val hasCatalog = catalogRepository.hasCatalog()
@@ -126,6 +136,7 @@ class GameDetailViewModel(application: Application) : AndroidViewModel(applicati
                 )
             }.onSuccess {
                 _uiState.update { it.copy(isCommentSubmitting = false, commentSubmitError = null) }
+                loadRatingSummary(gameId)
             }.onFailure { error ->
                 _uiState.update {
                     it.copy(
@@ -134,6 +145,52 @@ class GameDetailViewModel(application: Application) : AndroidViewModel(applicati
                     )
                 }
             }
+        }
+    }
+
+    private fun loadRatingSummary(catalogGameId: Long) {
+        viewModelScope.launch {
+            val summary = runCatching { commentsRepository.fetchRatingSummary(catalogGameId) }.getOrNull()
+            if (lastCatalogGameId == catalogGameId) {
+                _uiState.update { it.copy(ratingSummary = summary) }
+            }
+        }
+    }
+
+    fun signIn(email: String, password: String) =
+        runAuthAction(R.string.profile_signed_in) { profileRepository.signIn(email, password) }
+
+    fun createAccount(email: String, password: String, displayName: String) =
+        runAuthAction(R.string.profile_account_created) {
+            profileRepository.createAccount(email, password, displayName)
+        }
+
+    fun signInWithGoogle(activity: Activity) =
+        runAuthAction(R.string.profile_signed_in) { profileRepository.signInWithGoogle(activity) }
+
+    fun sendPasswordReset(email: String) =
+        runAuthAction(R.string.profile_password_reset_sent) { profileRepository.sendPasswordReset(email) }
+
+    fun clearAuthMessages() {
+        _uiState.update { it.copy(authMessageRes = null, authError = null) }
+    }
+
+    private fun runAuthAction(successMessage: Int, action: suspend () -> Unit) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isAuthLoading = true, authMessageRes = null, authError = null) }
+            runCatching { action() }
+                .onSuccess {
+                    // A cancelled Google picker returns without an account: no "signed in" toast then.
+                    val shown = successMessage.takeIf {
+                        it == R.string.profile_password_reset_sent || auth.currentUser != null
+                    }
+                    _uiState.update { it.copy(isAuthLoading = false, authMessageRes = shown) }
+                }
+                .onFailure { error ->
+                    _uiState.update {
+                        it.copy(isAuthLoading = false, authError = error.localizedMessage ?: "Something went wrong.")
+                    }
+                }
         }
     }
 

@@ -64,6 +64,15 @@
     <string name="detail_comments">تعليقات المجتمع</string>
     <string name="detail_comments_loading">جاري تحميل التعليقات…</string>
     <string name="detail_comments_empty">لا توجد تعليقات لهذه اللعبة حتى الآن.</string>
+    <string name="detail_comments_players_rating">تقييم اللاعبين</string>
+    <string name="detail_comments_rating_count">التقييمات: %1$d</string>
+    <string name="detail_comments_your_rating">تقييمك</string>
+    <string name="detail_comments_rating_1">سيئ</string>
+    <string name="detail_comments_rating_2">مقبول</string>
+    <string name="detail_comments_rating_3">جيد</string>
+    <string name="detail_comments_rating_4">جيد جدًا</string>
+    <string name="detail_comments_rating_5">ممتاز</string>
+    <string name="detail_comments_sign_in_hint">سجّل الدخول لتقييم اللعبة وترك تعليق.</string>
     <string name="detail_comments_error">التعليقات غير متاحة مؤقتًا.</string>
     <string name="detail_comments_load_more">تحميل 3 إضافية</string>
     <string name="detail_comment_device">الجهاز</string>

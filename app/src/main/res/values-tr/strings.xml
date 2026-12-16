@@ -64,6 +64,15 @@
     <string name="detail_comments">Topluluk yorumları</string>
     <string name="detail_comments_loading">Yorumlar yükleniyor…</string>
     <string name="detail_comments_empty">Bu oyun için henüz yorum yok.</string>
+    <string name="detail_comments_players_rating">Oyuncu puanı</string>
+    <string name="detail_comments_rating_count">Puanlar: %1$d</string>
+    <string name="detail_comments_your_rating">Puanınız</string>
+    <string name="detail_comments_rating_1">Kötü</string>
+    <string name="detail_comments_rating_2">İdare eder</string>
+    <string name="detail_comments_rating_3">İyi</string>
+    <string name="detail_comments_rating_4">Çok iyi</string>
+    <string name="detail_comments_rating_5">Mükemmel</string>
+    <string name="detail_comments_sign_in_hint">Oyunu puanlamak ve yorum bırakmak için giriş yapın.</string>
     <string name="detail_comments_error">Yorumlar geçici olarak kullanılamıyor.</string>
     <string name="detail_comments_load_more">3 tane daha yükle</string>
     <string name="detail_comment_device">Cihaz</string>

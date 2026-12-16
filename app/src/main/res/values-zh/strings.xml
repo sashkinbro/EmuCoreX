@@ -966,6 +966,15 @@
     <string name="detail_comments">社区评论</string>
     <string name="detail_comments_loading">正在加载评论…</string>
     <string name="detail_comments_empty">此游戏暂无评论。</string>
+    <string name="detail_comments_players_rating">玩家评分</string>
+    <string name="detail_comments_rating_count">评分数：%1$d</string>
+    <string name="detail_comments_your_rating">你的评分</string>
+    <string name="detail_comments_rating_1">很差</string>
+    <string name="detail_comments_rating_2">一般</string>
+    <string name="detail_comments_rating_3">不错</string>
+    <string name="detail_comments_rating_4">很好</string>
+    <string name="detail_comments_rating_5">非常棒</string>
+    <string name="detail_comments_sign_in_hint">登录后即可为游戏评分并发表评论。</string>
     <string name="detail_comments_error">评论暂时不可用。</string>
     <string name="detail_comment_device">设备</string>
     <string name="detail_comment_unknown_user">玩家</string>

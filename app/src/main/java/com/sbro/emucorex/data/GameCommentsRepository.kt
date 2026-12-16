@@ -2,6 +2,8 @@ package com.sbro.emucorex.data
 
 import com.google.android.gms.tasks.Task
 import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.firestore.AggregateField
+import com.google.firebase.firestore.AggregateSource
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.ListenerRegistration
@@ -10,6 +12,9 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import java.util.Date
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
+
+/** Average player rating of a game and how many ratings it is based on. */
+data class CommentRatingSummary(val average: Double, val count: Long)
 
 data class GameComment(
     val id: String,
@@ -99,7 +104,10 @@ class GameCommentsRepository(
             "rating" to rating.coerceIn(1, 5),
             "text" to cleanText,
             "uid" to user.uid,
-            "displayName" to (user.displayName ?: user.email ?: "Player").take(120),
+            // Never publish the e-mail address as a name: fall back to its local part.
+            "displayName" to (user.displayName?.takeIf { it.isNotBlank() }
+                ?: user.email?.substringBefore('@')?.takeIf { it.isNotBlank() }
+                ?: "Player").take(120),
             "photoURL" to (user.photoUrl?.toString() ?: "").take(500),
             "phoneBrand" to device.phoneBrand.take(80),
             "phoneId" to device.phoneId.take(80),
@@ -114,6 +122,25 @@ class GameCommentsRepository(
             .collection("comments")
             .add(data)
             .await()
+    }
+
+    /**
+     * Average rating and count through one server aggregation, billed as a single read per
+     * 1000 comments, instead of downloading every comment of the game.
+     */
+    suspend fun fetchRatingSummary(gameId: Long): CommentRatingSummary {
+        val rating = AggregateField.average("rating")
+        val count = AggregateField.count()
+        val snapshot = firestore.collection("games")
+            .document(gameId.toString())
+            .collection("comments")
+            .aggregate(count, rating)
+            .get(AggregateSource.SERVER)
+            .await()
+        return CommentRatingSummary(
+            average = snapshot.getDouble(rating) ?: 0.0,
+            count = snapshot.getLong(count) ?: 0L
+        )
     }
 
     private suspend fun <T> Task<T>.await(): T = suspendCancellableCoroutine { continuation ->

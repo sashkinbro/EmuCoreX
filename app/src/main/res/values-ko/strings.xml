@@ -64,6 +64,15 @@
     <string name="detail_comments">커뮤니티 댓글</string>
     <string name="detail_comments_loading">댓글 불러오는 중…</string>
     <string name="detail_comments_empty">이 게임에 대한 댓글이 아직 없습니다.</string>
+    <string name="detail_comments_players_rating">플레이어 평점</string>
+    <string name="detail_comments_rating_count">평가 수: %1$d</string>
+    <string name="detail_comments_your_rating">내 평점</string>
+    <string name="detail_comments_rating_1">별로예요</string>
+    <string name="detail_comments_rating_2">그저 그래요</string>
+    <string name="detail_comments_rating_3">괜찮아요</string>
+    <string name="detail_comments_rating_4">좋아요</string>
+    <string name="detail_comments_rating_5">최고예요</string>
+    <string name="detail_comments_sign_in_hint">게임을 평가하고 댓글을 남기려면 로그인하세요.</string>
     <string name="detail_comments_error">댓글을 일시적으로 사용할 수 없습니다.</string>
     <string name="detail_comments_load_more">3개 더 보기</string>
     <string name="detail_comment_device">기기</string>

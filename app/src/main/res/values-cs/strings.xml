@@ -67,6 +67,15 @@
     <string name="detail_comments">Komentáře komunity</string>
     <string name="detail_comments_loading">Načítání komentářů…</string>
     <string name="detail_comments_empty">Zatím žádné komentáře k této hře.</string>
+    <string name="detail_comments_players_rating">Hodnocení hráčů</string>
+    <string name="detail_comments_rating_count">Hodnocení: %1$d</string>
+    <string name="detail_comments_your_rating">Vaše hodnocení</string>
+    <string name="detail_comments_rating_1">Špatné</string>
+    <string name="detail_comments_rating_2">Ujde to</string>
+    <string name="detail_comments_rating_3">Dobré</string>
+    <string name="detail_comments_rating_4">Velmi dobré</string>
+    <string name="detail_comments_rating_5">Výborné</string>
+    <string name="detail_comments_sign_in_hint">Přihlaste se, abyste mohli hru ohodnotit a napsat komentář.</string>
     <string name="detail_comments_error">Komentáře jsou dočasně nedostupné.</string>
     <string name="detail_comments_load_more">Načíst další 3</string>
     <string name="detail_comment_device">Zařízení</string>

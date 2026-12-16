@@ -64,6 +64,15 @@
     <string name="detail_comments">कम्युनिटी टिप्पणियाँ</string>
     <string name="detail_comments_loading">टिप्पणियाँ लोड हो रही हैं…</string>
     <string name="detail_comments_empty">इस गेम के लिए अभी तक कोई टिप्पणी नहीं है।</string>
+    <string name="detail_comments_players_rating">खिलाड़ियों की रेटिंग</string>
+    <string name="detail_comments_rating_count">रेटिंग: %1$d</string>
+    <string name="detail_comments_your_rating">आपकी रेटिंग</string>
+    <string name="detail_comments_rating_1">खराब</string>
+    <string name="detail_comments_rating_2">ठीक-ठाक</string>
+    <string name="detail_comments_rating_3">अच्छा</string>
+    <string name="detail_comments_rating_4">बहुत अच्छा</string>
+    <string name="detail_comments_rating_5">शानदार</string>
+    <string name="detail_comments_sign_in_hint">गेम को रेट करने और टिप्पणी छोड़ने के लिए साइन इन करें।</string>
     <string name="detail_comments_error">टिप्पणियाँ अस्थायी रूप से अनुपलब्ध हैं।</string>
     <string name="detail_comments_load_more">3 और लोड करें</string>
     <string name="detail_comment_device">डिवाइस</string>

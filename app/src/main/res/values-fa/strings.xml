@@ -67,6 +67,15 @@
     <string name="detail_comments">نظرات جامعه</string>
     <string name="detail_comments_loading">در حال بارگذاری نظرات…</string>
     <string name="detail_comments_empty">هنوز نظری برای این بازی ثبت نشده است.</string>
+    <string name="detail_comments_players_rating">امتیاز بازیکنان</string>
+    <string name="detail_comments_rating_count">امتیازها: %1$d</string>
+    <string name="detail_comments_your_rating">امتیاز شما</string>
+    <string name="detail_comments_rating_1">ضعیف</string>
+    <string name="detail_comments_rating_2">متوسط رو به پایین</string>
+    <string name="detail_comments_rating_3">خوب</string>
+    <string name="detail_comments_rating_4">خیلی خوب</string>
+    <string name="detail_comments_rating_5">عالی</string>
+    <string name="detail_comments_sign_in_hint">برای امتیاز دادن به بازی و نوشتن نظر وارد شوید.</string>
     <string name="detail_comments_error">نظرات موقتاً در دسترس نیستند.</string>
     <string name="detail_comments_load_more">بارگذاری ۳ مورد دیگر</string>
     <string name="detail_comment_device">دستگاه</string>

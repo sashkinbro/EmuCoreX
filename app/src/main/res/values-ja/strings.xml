@@ -64,6 +64,15 @@
     <string name="detail_comments">コミュニティのコメント</string>
     <string name="detail_comments_loading">コメントを読み込み中…</string>
     <string name="detail_comments_empty">このゲームのコメントはまだありません。</string>
+    <string name="detail_comments_players_rating">プレイヤー評価</string>
+    <string name="detail_comments_rating_count">評価数: %1$d</string>
+    <string name="detail_comments_your_rating">あなたの評価</string>
+    <string name="detail_comments_rating_1">悪い</string>
+    <string name="detail_comments_rating_2">いまいち</string>
+    <string name="detail_comments_rating_3">普通</string>
+    <string name="detail_comments_rating_4">良い</string>
+    <string name="detail_comments_rating_5">最高</string>
+    <string name="detail_comments_sign_in_hint">ゲームを評価してコメントするにはサインインしてください。</string>
     <string name="detail_comments_error">コメントは一時的に利用できません。</string>
     <string name="detail_comments_load_more">さらに3件読み込む</string>
     <string name="detail_comment_device">デバイス</string>

@@ -64,6 +64,15 @@
     <string name="detail_comments">Commenti della community</string>
     <string name="detail_comments_loading">Caricamento commenti…</string>
     <string name="detail_comments_empty">Nessun commento per questo gioco al momento.</string>
+    <string name="detail_comments_players_rating">Valutazione dei giocatori</string>
+    <string name="detail_comments_rating_count">Valutazioni: %1$d</string>
+    <string name="detail_comments_your_rating">La tua valutazione</string>
+    <string name="detail_comments_rating_1">Scarso</string>
+    <string name="detail_comments_rating_2">Discreto</string>
+    <string name="detail_comments_rating_3">Buono</string>
+    <string name="detail_comments_rating_4">Molto buono</string>
+    <string name="detail_comments_rating_5">Eccellente</string>
+    <string name="detail_comments_sign_in_hint">Accedi per valutare il gioco e lasciare un commento.</string>
     <string name="detail_comments_error">I commenti sono temporaneamente non disponibili.</string>
     <string name="detail_comments_load_more">Carica altri 3</string>
     <string name="detail_comment_device">Dispositivo</string>

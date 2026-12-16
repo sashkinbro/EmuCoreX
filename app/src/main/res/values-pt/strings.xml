@@ -966,6 +966,15 @@
     <string name="detail_comments">Comentários da comunidade</string>
     <string name="detail_comments_loading">Carregando comentários…</string>
     <string name="detail_comments_empty">Ainda não há comentários para este jogo.</string>
+    <string name="detail_comments_players_rating">Avaliação dos jogadores</string>
+    <string name="detail_comments_rating_count">Avaliações: %1$d</string>
+    <string name="detail_comments_your_rating">Sua avaliação</string>
+    <string name="detail_comments_rating_1">Ruim</string>
+    <string name="detail_comments_rating_2">Regular</string>
+    <string name="detail_comments_rating_3">Bom</string>
+    <string name="detail_comments_rating_4">Muito bom</string>
+    <string name="detail_comments_rating_5">Excelente</string>
+    <string name="detail_comments_sign_in_hint">Entre para avaliar o jogo e deixar um comentário.</string>
     <string name="detail_comments_error">Os comentários estão temporariamente indisponíveis.</string>
     <string name="detail_comment_device">Dispositivo</string>
     <string name="detail_comment_unknown_user">Jogador</string>

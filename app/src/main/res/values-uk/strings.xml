@@ -1012,6 +1012,15 @@
     <string name="detail_comments">Коментарі спільноти</string>
     <string name="detail_comments_loading">Завантаження коментарів…</string>
     <string name="detail_comments_empty">Для цієї гри поки немає коментарів.</string>
+    <string name="detail_comments_players_rating">Оцінка гравців</string>
+    <string name="detail_comments_rating_count">Оцінок: %1$d</string>
+    <string name="detail_comments_your_rating">Ваша оцінка</string>
+    <string name="detail_comments_rating_1">Погано</string>
+    <string name="detail_comments_rating_2">Так собі</string>
+    <string name="detail_comments_rating_3">Нормально</string>
+    <string name="detail_comments_rating_4">Добре</string>
+    <string name="detail_comments_rating_5">Чудово</string>
+    <string name="detail_comments_sign_in_hint">Увійдіть, щоб оцінити гру й залишити коментар.</string>
     <string name="detail_comments_error">Коментарі тимчасово недоступні.</string>
     <string name="detail_comment_device">Пристрій</string>
     <string name="detail_comment_unknown_user">Гравець</string>
