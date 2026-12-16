@@ -673,7 +673,11 @@ fun Ps2ShellScreen(
         withContext(Dispatchers.IO) {
             runCatching {
                 val path = appPreferences.biosPath.first()
-                val selection = DocumentPathResolver.prepareBiosSelection(context, path) ?: return@runCatching
+                val selection = DocumentPathResolver.prepareBiosSelection(
+                    context,
+                    path,
+                    appPreferences.biosFileName.first()
+                ) ?: return@runCatching
                 val name = selection.fileName ?: return@runCatching
                 val rom = File(selection.directoryPath, name)
                 if (!rom.isFile || rom.length() < 4L * 1024 * 1024 || rom.length() > 8L * 1024 * 1024) {

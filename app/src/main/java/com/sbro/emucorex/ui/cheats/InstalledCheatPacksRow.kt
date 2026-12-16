@@ -1,5 +1,6 @@
 package com.sbro.emucorex.ui.cheats
 
+import com.sbro.emucorex.ui.common.FadingLazyRow
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -12,7 +13,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CloudDownload
@@ -70,7 +70,7 @@ internal fun InstalledCheatPacksRow(
             )
         }
         Spacer(Modifier.height(8.dp))
-        LazyRow(
+        FadingLazyRow(
             modifier = Modifier
                 .fullBleedHorizontal(ScreenHorizontalPadding)
                 .fillMaxWidth(),

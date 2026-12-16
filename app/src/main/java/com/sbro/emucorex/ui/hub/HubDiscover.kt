@@ -1,5 +1,6 @@
 package com.sbro.emucorex.ui.hub
 
+import com.sbro.emucorex.ui.common.FadingLazyRow
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -15,7 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.items
@@ -186,7 +186,7 @@ internal fun LazyGridScope.discoverContent(
             }
         }
         item(key = "shelf-store-row", span = { GridItemSpan(maxLineSpan) }) {
-            LazyRow(
+            FadingLazyRow(
                 modifier = Modifier.animateItem().fillMaxWidth().expandIntoHorizontalPadding(horizontalPadding).enterRise("shelf-store-row", 4),
                 contentPadding = PaddingValues(horizontal = horizontalPadding),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -220,7 +220,7 @@ private fun LazyGridScope.shelf(
         }
     }
     item(key = "shelf-${section.name}-row", span = { GridItemSpan(maxLineSpan) }) {
-        LazyRow(
+        FadingLazyRow(
             modifier = Modifier.animateItem().fillMaxWidth().expandIntoHorizontalPadding(horizontalPadding)
                 .enterRise("shelf-${section.name}-row", section.ordinal),
             contentPadding = PaddingValues(horizontal = horizontalPadding),
@@ -493,8 +493,8 @@ internal fun LazyGridScope.discoverSkeleton(compact: Boolean, horizontalPadding:
     item(key = "discover-skeleton-hero", span = { GridItemSpan(maxLineSpan) }) {
         Box(
             Modifier
-                .fillMaxWidth()
                 .widthIn(max = 720.dp)
+                .fillMaxWidth()
                 .aspectRatio(if (compact) 16f / 10f else 16f / 8f)
                 .clip(neonShape(if (compact) 18.dp else 22.dp))
                 .shimmer()

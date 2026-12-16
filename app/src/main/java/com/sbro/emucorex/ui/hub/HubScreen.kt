@@ -709,8 +709,8 @@ private fun HubCard(item: HubItem, compact: Boolean, onOpen: () -> Unit, onToggl
     val open = rememberDebouncedClick(onClick = onOpen)
     Surface(
         modifier = Modifier
-            .fillMaxWidth()
             .widthIn(max = 560.dp)
+            .fillMaxWidth()
             .pressScale(interactionSource)
             .gamepadFocusableCard(shape = shape, interactionSource = interactionSource, addFocusTarget = false),
         shape = shape,
@@ -922,8 +922,8 @@ internal fun HubEmptyState(
                 textAlign = TextAlign.Center,
                 modifier = Modifier
                     .padding(top = 18.dp)
-                    .fillMaxWidth()
                     .widthIn(max = 560.dp)
+                    .fillMaxWidth()
             )
             Text(
                 text = text,
@@ -932,8 +932,8 @@ internal fun HubEmptyState(
                 textAlign = TextAlign.Center,
                 modifier = Modifier
                     .padding(top = 8.dp)
-                    .fillMaxWidth()
-                    .widthIn(max = 560.dp),
+                    .widthIn(max = 560.dp)
+                    .fillMaxWidth(),
                 maxLines = 3
             )
             when {

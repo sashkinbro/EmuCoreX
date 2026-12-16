@@ -1,5 +1,6 @@
 package com.sbro.emucorex.ui.profile
 
+import com.sbro.emucorex.ui.common.FadingLazyRow
 import android.app.Activity
 import android.Manifest
 import android.content.Context
@@ -633,7 +634,7 @@ private fun ProfileBottomNav(
         tonalElevation = 4.dp,
         border = profileCardBorder()
     ) {
-        LazyRow(
+        FadingLazyRow(
             state = listState,
             modifier = Modifier.fillMaxWidth(),
             contentPadding = PaddingValues(6.dp),
@@ -1871,8 +1872,8 @@ private fun EditProfileNameDialog(
         ) {
             Surface(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .widthIn(max = 560.dp),
+                    .widthIn(max = 560.dp)
+                    .fillMaxWidth(),
                 shape = neonShape(28.dp),
                 color = MaterialTheme.colorScheme.surface,
                 tonalElevation = 6.dp,
@@ -2028,7 +2029,7 @@ private fun FavoriteGamesShowcase(
             color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.padding(contentPadding)
         )
-        LazyRow(
+        FadingLazyRow(
             contentPadding = contentPadding,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
@@ -2724,7 +2725,7 @@ private fun ActivityChart(activity: List<PlayerActivityDay>) {
                 stringResource(R.string.profile_stats_weekly_chart),
                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
             )
-            LazyRow(
+            FadingLazyRow(
                 modifier = Modifier.height(150.dp),
                 horizontalArrangement = Arrangement.spacedBy(9.dp),
                 verticalAlignment = Alignment.Bottom
@@ -3186,7 +3187,7 @@ private fun RecentGamesCard(
                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                 color = MaterialTheme.colorScheme.onSurface
             )
-            LazyRow(
+            FadingLazyRow(
                 contentPadding = PaddingValues(horizontal = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
@@ -3248,7 +3249,7 @@ private fun RecentGamesSkeletonCard() {
                     .height(22.dp)
                     .clip(neonShape(10.dp))
             )
-            LazyRow(
+            FadingLazyRow(
                 contentPadding = PaddingValues(horizontal = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {

@@ -1,5 +1,6 @@
 package com.sbro.emucorex.ui.theme
 
+import com.sbro.emucorex.ui.common.FadingLazyRow
 import android.graphics.Color as AndroidColor
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
@@ -343,7 +344,7 @@ fun ThemeManagerScreen(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                LazyRow(
+                FadingLazyRow(
                     modifier = Modifier.themeSectionHorizontalViewport(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     contentPadding = PaddingValues(horizontal = 18.dp, vertical = 2.dp)
@@ -437,7 +438,7 @@ fun ThemeManagerScreen(
         }
         item {
             ThemeSection(title = stringResource(R.string.theme_manager_presets)) {
-                LazyRow(
+                FadingLazyRow(
                     modifier = Modifier.themeSectionHorizontalViewport(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     contentPadding = PaddingValues(horizontal = 18.dp, vertical = 2.dp)
@@ -493,7 +494,7 @@ fun ThemeManagerScreen(
         }
         item {
             ThemeSection(title = stringResource(R.string.theme_manager_studio)) {
-                LazyRow(
+                FadingLazyRow(
                     modifier = Modifier
                         .themeSectionHorizontalViewport()
                         .testTag("theme_manager_categories"),

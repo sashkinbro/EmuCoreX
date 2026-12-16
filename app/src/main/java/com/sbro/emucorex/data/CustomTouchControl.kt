@@ -149,7 +149,7 @@ data class CustomTouchControl(
             "l1", "l2", "r1", "r2", "l3", "r3",
             "select", "start", "pressure",
             "gun_trigger", "gun_pedal", "gun_reload", "gun_recalibrate",
-            "coin", "service", "fast_forward"
+            "coin", "service", "fast_forward", "walk"
         )
 
         fun defaultLabelFor(actionId: String): String = when (actionId) {
@@ -172,6 +172,7 @@ data class CustomTouchControl(
             "coin" -> "COIN"
             "service" -> "SVC"
             "fast_forward" -> "FF"
+            "walk" -> "WALK"
             else -> "X"
         }
     }

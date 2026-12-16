@@ -115,8 +115,8 @@ fun OurProjectsScreen(onBackClick: () -> Unit) {
                     title = stringResource(R.string.projects_title),
                     onBackClick = onBackClick,
                     modifier = Modifier
-                        .fillMaxWidth()
                         .widthIn(max = 1000.dp)
+                        .fillMaxWidth()
                         .padding(bottom = 2.dp),
                     titleMaxLines = 2
                 )
@@ -124,8 +124,8 @@ fun OurProjectsScreen(onBackClick: () -> Unit) {
             items(rows) { row ->
                 Row(
                     modifier = Modifier
-                        .fillMaxWidth()
                         .widthIn(max = 1000.dp)
+                        .fillMaxWidth()
                         .height(IntrinsicSize.Max),
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
@@ -286,8 +286,8 @@ private fun ProjectCard(
 private fun ProjectsFooter(context: Context, failedMessage: String) {
     Surface(
         modifier = Modifier
-            .fillMaxWidth()
             .widthIn(max = 1000.dp)
+            .fillMaxWidth()
             .padding(top = 4.dp, bottom = 12.dp),
         shape = neonShape(22.dp),
         color = MaterialTheme.colorScheme.surfaceVariant,

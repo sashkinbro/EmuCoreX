@@ -341,7 +341,7 @@ private fun StoreDetails(
     val context = LocalContext.current
     val busy = action != null
     Column(
-        modifier = Modifier.fillMaxWidth().widthIn(max = 720.dp),
+        modifier = Modifier.widthIn(max = 720.dp).fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {

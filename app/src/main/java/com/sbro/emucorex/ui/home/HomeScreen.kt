@@ -1,5 +1,6 @@
 package com.sbro.emucorex.ui.home
 
+import com.sbro.emucorex.ui.common.FadingLazyRow
 import com.sbro.emucorex.ui.theme.style.HeaderSurface
 import com.sbro.emucorex.ui.theme.LocalThemeExtras
 import android.annotation.SuppressLint
@@ -50,7 +51,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -652,7 +652,7 @@ fun HomeScreen(
                                                 HomeSectionDivider(modifier = Modifier.weight(1f))
                                             }
                                             Spacer(modifier = Modifier.height(sectionInnerSpacing))
-                                            LazyRow(
+                                            FadingLazyRow(
                                                 state = recentRowState,
                                                 modifier = Modifier
                                                     .fillMaxWidth()

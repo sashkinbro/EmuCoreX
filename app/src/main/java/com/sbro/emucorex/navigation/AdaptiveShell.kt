@@ -956,29 +956,15 @@ private fun SideNavigation(
         }
 
         if (showResetDialog && onResetAllSettings != null) {
-            AlertDialog(
-                onDismissRequest = { showResetDialog = false },
-                title = {
-                    Text(stringResource(R.string.settings_reset_all_title))
+            com.sbro.emucorex.ui.common.DestructiveConfirmDialog(
+                title = stringResource(R.string.settings_reset_all_title),
+                message = stringResource(R.string.settings_reset_all_confirm),
+                confirmLabel = stringResource(R.string.settings_reset_all_confirm_button),
+                onConfirm = {
+                    showResetDialog = false
+                    onResetAllSettings()
                 },
-                text = {
-                    Text(stringResource(R.string.settings_reset_all_confirm))
-                },
-                confirmButton = {
-                    TextButton(
-                        onClick = {
-                            showResetDialog = false
-                            onResetAllSettings()
-                        }
-                    ) {
-                        Text(stringResource(R.string.settings_reset_all_action))
-                    }
-                },
-                dismissButton = {
-                    TextButton(onClick = { showResetDialog = false }) {
-                        Text(stringResource(R.string.cancel))
-                    }
-                }
+                onDismissRequest = { showResetDialog = false }
             )
         }
     }

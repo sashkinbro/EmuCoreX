@@ -1,5 +1,7 @@
 package com.sbro.emucorex.ui.emulation
 
+import com.sbro.emucorex.ui.common.fadingHorizontalScroll
+import com.sbro.emucorex.ui.common.FadingLazyRow
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Context
@@ -119,6 +121,7 @@ import com.sbro.emucorex.ui.theme.style.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
@@ -319,6 +322,7 @@ private object PadKey {
     const val GUN_RECALIBRATE = 128
     const val COIN = 129
     const val SERVICE = 130
+    const val WALK = com.sbro.emucorex.data.PadKeys.WALK
 }
 
 private const val EMULATION_ORIENTATION_TOKEN = "emulation"
@@ -1401,6 +1405,25 @@ fun EmulationScreen(
         }
     }
 
+    // Stick feel and gamepad hotkeys live in their own preferences (the settings snapshot is full).
+    val controlPreferences = remember(context) { AppPreferences(context) }
+    val floatingLeftStick by controlPreferences.touchStickFloatingLeft.collectAsState(initial = false)
+    val floatingRightStick by controlPreferences.touchStickFloatingRight.collectAsState(initial = false)
+    val touchStickDeadzone by controlPreferences.touchStickDeadzone.collectAsState(initial = AppPreferences.DEFAULT_TOUCH_STICK_DEADZONE)
+    val touchStickResponse by controlPreferences.touchStickResponse.collectAsState(initial = AppPreferences.TOUCH_STICK_RESPONSE_LINEAR)
+    val touchStickSnap8 by controlPreferences.touchStickSnap8.collectAsState(initial = false)
+    // A game's own feel (Game manager → Controls) wins over the app settings.
+    val gameControlFeel by com.sbro.emucorex.data.InputRemapRepository.activeFeel.collectAsState()
+    val touchStickFeel = remember(gameControlFeel, floatingLeftStick, floatingRightStick, touchStickDeadzone, touchStickResponse, touchStickSnap8) {
+        gameControlFeel?.let { TouchStickFeel(it.floatingLeft, it.floatingRight, it.deadzonePercent, it.response, it.snap8) }
+            ?: TouchStickFeel(floatingLeftStick, floatingRightStick, touchStickDeadzone, touchStickResponse, touchStickSnap8)
+    }
+    SideEffect { TouchStickFeel.current = touchStickFeel }
+    val hotkeysEnabled by controlPreferences.gamepadHotkeysEnabled.collectAsState(initial = false)
+    val hotkeys by controlPreferences.gamepadHotkeys.collectAsState(initial = AppPreferences.DEFAULT_HOTKEYS)
+    LaunchedEffect(hotkeysEnabled, hotkeys) { GamepadManager.setHotkeys(hotkeysEnabled, hotkeys) }
+    DisposableEffect(Unit) { onDispose { GamepadManager.setHotkeys(false, emptyMap()) } }
+
     LaunchedEffect(uiState.confirmSaveLoadActions) {
         GamepadManager.gamepadShortcutActions.collect { action ->
             when (action.actionId) {
@@ -2047,20 +2070,50 @@ fun EmulationScreen(
         // On-screen controls
         if (shouldShowOverlay && !uiState.showMenu && !showControlsEditor) {
             val scaleFactor = uiState.overlayScale / 100f
-            val alpha = uiState.overlayOpacity / 100f
+            val globalAutoDimSeconds by controlPreferences.overlayAutoDimSeconds.collectAsState(initial = 0)
+            val globalDimOpacity by controlPreferences.overlayDimOpacity.collectAsState(initial = AppPreferences.DEFAULT_OVERLAY_DIM_OPACITY)
+            val autoDimSeconds = gameControlFeel?.autoDimSeconds ?: globalAutoDimSeconds
+            val dimOpacity = gameControlFeel?.dimOpacity ?: globalDimOpacity
+            var lastOverlayTouchNanos by remember { mutableLongStateOf(0L) }
+            var overlayIdle by remember { mutableStateOf(false) }
+            LaunchedEffect(lastOverlayTouchNanos, autoDimSeconds) {
+                overlayIdle = false
+                if (autoDimSeconds > 0) {
+                    kotlinx.coroutines.delay(autoDimSeconds * 1000L)
+                    overlayIdle = true
+                }
+            }
+            val dimFactor by animateFloatAsState(
+                targetValue = if (overlayIdle) dimOpacity / 100f else 1f,
+                animationSpec = tween(durationMillis = if (overlayIdle) 600 else 120),
+                label = "overlay_auto_dim"
+            )
+            val alpha = uiState.overlayOpacity / 100f * dimFactor
+            // Observes touches on the overlay without consuming them, to wake it from idle dimming.
+            val overlayActivity = Modifier.pointerInput(autoDimSeconds) {
+                if (autoDimSeconds <= 0) return@pointerInput
+                awaitPointerEventScope {
+                    while (true) {
+                        awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                        lastOverlayTouchNanos = System.nanoTime()
+                    }
+                }
+            }
             // A gamepad is a physical control surface, so its layout must not mirror with
             // the app's RTL locale. The touch hit boxes use absolute screen coordinates;
             // keeping the visual overlay LTR guarantees that visible and logical buttons
             // stay aligned in Arabic, Persian, and every other RTL language.
             CompositionLocalProvider(
                 LocalLayoutDirection provides LayoutDirection.Ltr,
-                com.sbro.emucorex.ui.common.LocalControlSkin provides com.sbro.emucorex.ui.common.rememberAppliedControlSkin()
+                com.sbro.emucorex.ui.common.LocalControlSkin provides com.sbro.emucorex.ui.common.rememberAppliedControlSkin(),
+                LocalTouchStickFeel provides touchStickFeel
             ) {
                 if (uiState.localMultiplayerMode == AppPreferences.LOCAL_MULTIPLAYER_OFF) {
                     OnScreenControls(
                     modifier = Modifier
                         .fillMaxSize()
                         .zIndex(20f)
+                        .then(overlayActivity)
                         .graphicsLayer(alpha = alpha),
                     scaleFactor = scaleFactor,
                     stickScaleFactor = uiState.stickScale / 100f,
@@ -2192,7 +2245,8 @@ fun EmulationScreen(
                     onSetControlVisible = viewModel::setTouchControlVisible,
                     onSetStickSurfaceMode = viewModel::setTouchStickSurfaceMode,
                     onResetLayout = viewModel::resetTouchControlsLayout,
-                    onCustomControlsChange = viewModel::setCustomTouchControls
+                    onCustomControlsChange = viewModel::setCustomTouchControls,
+                    onRestoreLayout = viewModel::restoreTouchControlsLayout
                 )
             }
         }
@@ -3125,6 +3179,7 @@ private fun OnScreenControls(
         "coin" -> { pressed -> onPadInput(PadKey.COIN, 0, pressed) }
         "service" -> { pressed -> onPadInput(PadKey.SERVICE, 0, pressed) }
         "fast_forward" -> { pressed -> onFastForwardHoldChange(pressed) }
+        "walk" -> { pressed -> onPadInput(PadKey.WALK, 0, pressed) }
         else -> null
     }
 
@@ -3346,6 +3401,8 @@ private fun OnScreenControls(
         layout.leftStick?.takeIf { it.visible }?.let { stick ->
             val panelWidth = stickPanelWidth(stick)
             VectorAnalogStick(
+                deadZone = LocalTouchStickFeel.current.deadzone,
+                floating = LocalTouchStickFeel.current.floatingLeft,
                 analogSize = stick.size,
                 analogWidth = panelWidth,
                 analogHeight = stick.size,
@@ -3378,6 +3435,8 @@ private fun OnScreenControls(
         layout.rightStick?.takeIf { it.visible }?.let { stick ->
             val panelWidth = stickPanelWidth(stick)
             VectorAnalogStick(
+                deadZone = LocalTouchStickFeel.current.deadzone,
+                floating = LocalTouchStickFeel.current.floatingRight,
                 analogSize = stick.size,
                 analogWidth = panelWidth,
                 analogHeight = stick.size,
@@ -4055,8 +4114,10 @@ private fun updateAnalogStick(
     upKey: Int, rightKey: Int, downKey: Int, leftKey: Int,
     onPadInput: (Int, Int, Boolean) -> Unit
 ) {
-    val scaledX = (x * sensitivity.coerceIn(0.5f, 2f)).coerceIn(-1f, 1f)
-    val scaledY = (y * sensitivity.coerceIn(0.5f, 2f)).coerceIn(-1f, 1f)
+    val feel = TouchStickFeel.current
+    val (shapedX, shapedY) = if (feel.isIdentity) x to y else feel.shape(x, y)
+    val scaledX = (shapedX * sensitivity.coerceIn(0.5f, 2f)).coerceIn(-1f, 1f)
+    val scaledY = (shapedY * sensitivity.coerceIn(0.5f, 2f)).coerceIn(-1f, 1f)
     val right = (scaledX.coerceAtLeast(0f) * 255f).roundToInt()
     val left = ((-scaledX).coerceAtLeast(0f) * 255f).roundToInt()
     val down = (scaledY.coerceAtLeast(0f) * 255f).roundToInt()
@@ -6992,7 +7053,7 @@ private fun GameMenuHorizontalNavigation(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            LazyRow(
+            FadingLazyRow(
                 modifier = Modifier
                     .weight(1f)
                     .tvFocusGroup(),
@@ -7025,7 +7086,7 @@ private fun GameMenuHorizontalNavigation(
         return
     }
 
-    LazyRow(
+    FadingLazyRow(
         modifier = Modifier
             .fillMaxWidth()
             .tvFocusGroup(),
@@ -8613,7 +8674,7 @@ private fun MenuChipStrip(content: @Composable RowScope.() -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .horizontalViewportBleed(18.dp)
-            .horizontalScroll(rememberScrollState())
+            .fadingHorizontalScroll(rememberScrollState())
             .padding(horizontal = 18.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         content = content

@@ -1,5 +1,6 @@
 package com.sbro.emucorex.ui.settings
 
+import com.sbro.emucorex.ui.common.FadingLazyRow
 import com.sbro.emucorex.ui.emulation.SecondaryDisplaySettingsRows
 import com.sbro.emucorex.ui.emulation.rememberSecondaryDisplay
 import androidx.compose.material.icons.rounded.OndemandVideo
@@ -55,7 +56,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -799,29 +799,15 @@ fun SettingsScreen(
     }
 
     if (showResetAllSettingsDialog.value) {
-        AlertDialog(
-            onDismissRequest = { showResetAllSettingsDialog.value = false },
-            title = {
-                Text(stringResource(R.string.settings_reset_all_title))
+        com.sbro.emucorex.ui.common.DestructiveConfirmDialog(
+            title = stringResource(R.string.settings_reset_all_title),
+            message = stringResource(R.string.settings_reset_all_confirm),
+            confirmLabel = stringResource(R.string.settings_reset_all_confirm_button),
+            onConfirm = {
+                showResetAllSettingsDialog.value = false
+                viewModel.resetAllSettings()
             },
-            text = {
-                Text(stringResource(R.string.settings_reset_all_confirm))
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        showResetAllSettingsDialog.value = false
-                        viewModel.resetAllSettings()
-                    }
-                ) {
-                    Text(stringResource(R.string.settings_reset_all_action))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showResetAllSettingsDialog.value = false }) {
-                    Text(stringResource(android.R.string.cancel))
-                }
-            }
+            onDismissRequest = { showResetAllSettingsDialog.value = false }
         )
     }
 
@@ -2208,41 +2194,44 @@ private fun SettingsContent(
                             helpText = stringResource(R.string.settings_help_touch_haptics),
                             onResetToDefault = { viewModel.setTouchHaptics(defaults.touchHaptics) }
                         )
-                        ChoiceSection(
-                            title = stringResource(R.string.settings_touch_haptics_preset),
-                            options = touchHapticsPresetOptions(),
-                            selectedValue = uiState.touchHapticsPreset,
-                            onSelect = viewModel::setTouchHapticsPreset,
-                            helpText = stringResource(R.string.settings_help_touch_haptics_preset),
-                            onResetToDefault = { viewModel.setTouchHapticsPreset(defaults.touchHapticsPreset) }
-                        )
-                        SettingsInlineNote(text = stringResource(R.string.settings_touch_haptics_preset_desc))
-                        SliderItem(
-                            icon = Icons.Rounded.Vibration,
-                            title = stringResource(R.string.settings_touch_haptics_strength),
-                            subtitle = "${uiState.touchHapticsStrength}%",
-                            valueLabel = { "${it.roundToInt()}%" },
-                            value = uiState.touchHapticsStrength.toFloat(),
-                            range = 10f..100f,
-                            steps = 8,
-                            onValueChange = { viewModel.setTouchHapticsStrength(it.roundToInt()) },
-                            helpText = stringResource(R.string.settings_help_touch_haptics_strength),
-                            onResetToDefault = { viewModel.setTouchHapticsStrength(defaults.touchHapticsStrength) }
-                        )
-                        ActionItem(
-                            icon = Icons.Rounded.Vibration,
-                            title = stringResource(R.string.settings_touch_haptics_test),
-                            subtitle = stringResource(R.string.settings_touch_haptics_test_desc),
-                            actionIcon = Icons.Rounded.PlayArrow,
-                            actionLabel = stringResource(R.string.settings_pad_vibration_test_action),
-                            onClick = {
-                                viewModel.testTouchHaptics(
-                                    strengthPercent = uiState.touchHapticsStrength,
-                                    preset = uiState.touchHapticsPreset
-                                )
-                            },
-                            helpText = stringResource(R.string.settings_help_touch_haptics_test)
-                        )
+                        // Preset, strength and test only matter while touch haptics are on, like the gyro options below.
+                        if (uiState.touchHaptics) {
+                            ChoiceSection(
+                                title = stringResource(R.string.settings_touch_haptics_preset),
+                                options = touchHapticsPresetOptions(),
+                                selectedValue = uiState.touchHapticsPreset,
+                                onSelect = viewModel::setTouchHapticsPreset,
+                                helpText = stringResource(R.string.settings_help_touch_haptics_preset),
+                                onResetToDefault = { viewModel.setTouchHapticsPreset(defaults.touchHapticsPreset) }
+                            )
+                            SettingsInlineNote(text = stringResource(R.string.settings_touch_haptics_preset_desc))
+                            SliderItem(
+                                icon = Icons.Rounded.Vibration,
+                                title = stringResource(R.string.settings_touch_haptics_strength),
+                                subtitle = "${uiState.touchHapticsStrength}%",
+                                valueLabel = { "${it.roundToInt()}%" },
+                                value = uiState.touchHapticsStrength.toFloat(),
+                                range = 10f..100f,
+                                steps = 8,
+                                onValueChange = { viewModel.setTouchHapticsStrength(it.roundToInt()) },
+                                helpText = stringResource(R.string.settings_help_touch_haptics_strength),
+                                onResetToDefault = { viewModel.setTouchHapticsStrength(defaults.touchHapticsStrength) }
+                            )
+                            ActionItem(
+                                icon = Icons.Rounded.Vibration,
+                                title = stringResource(R.string.settings_touch_haptics_test),
+                                subtitle = stringResource(R.string.settings_touch_haptics_test_desc),
+                                actionIcon = Icons.Rounded.PlayArrow,
+                                actionLabel = stringResource(R.string.settings_pad_vibration_test_action),
+                                onClick = {
+                                    viewModel.testTouchHaptics(
+                                        strengthPercent = uiState.touchHapticsStrength,
+                                        preset = uiState.touchHapticsPreset
+                                    )
+                                },
+                                helpText = stringResource(R.string.settings_help_touch_haptics_test)
+                            )
+                        }
                         ChoiceSection(
                             title = stringResource(R.string.settings_gyro_mode),
                             options = gyroModeOptions(gyroStickTarget),
@@ -2663,7 +2652,7 @@ private fun SettingsContent(
                     SettingsSection(title = stringResource(R.string.settings_gamepad_mapping_title)) {
                         val selectedBindings = uiState.gamepadBindingsByPad[selectedGamepadPadIndex].orEmpty()
                         val connectedControllerName = GamepadManager.connectedControllerName(selectedGamepadPadIndex)
-                        LazyRow(
+                        FadingLazyRow(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = 16.dp)
@@ -2728,6 +2717,7 @@ private fun SettingsContent(
                             onClick = { viewModel.resetGamepadBindingsForPad(selectedGamepadPadIndex) }
                         )
                     }
+                    ControlsRemapSettingsSection()
                     GlobalKeyboardMouseSettingsSection()
                 }
 
@@ -2782,6 +2772,7 @@ private fun SettingsContent(
                             onClick = launchBiosPicker,
                             helpText = stringResource(R.string.settings_help_bios_path)
                         )
+                        BiosImagePickerItem(biosPath = uiState.biosPath)
                         SettingsItem(
                             icon = Icons.Rounded.FolderOpen,
                             label = stringResource(R.string.settings_game_path),
@@ -4058,7 +4049,7 @@ private fun CustomizationSettingsTab(
             style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
             color = MaterialTheme.colorScheme.onSurface
         )
-        LazyRow(
+        FadingLazyRow(
             modifier = Modifier.fillMaxWidth(),
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -4651,7 +4642,7 @@ private fun GameMenuLayoutStylePicker(
         style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
         color = MaterialTheme.colorScheme.primary
     )
-    LazyRow(
+    FadingLazyRow(
         modifier = Modifier
             .fillMaxWidth()
             .tvFocusGroup(),
@@ -4682,7 +4673,7 @@ private fun DrawerVisualStylePicker(
         style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
         color = MaterialTheme.colorScheme.primary
     )
-    LazyRow(
+    FadingLazyRow(
         modifier = Modifier
             .fillMaxWidth()
             .tvFocusGroup(),
@@ -5657,7 +5648,7 @@ private fun CustomControlsQuickSelector(
             color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.padding(horizontal = 16.dp)
         )
-        LazyRow(
+        FadingLazyRow(
             modifier = Modifier
                 .fillMaxWidth()
                 .tvFocusGroup(),
@@ -6044,6 +6035,14 @@ private fun rememberSettingsSearchEntries(active: Boolean, hasSecondaryDisplay: 
         entry(SettingsTab.Controls, R.string.settings_pad_vibration_strength),
         entry(SettingsTab.Controls, R.string.settings_pad_vibration_test),
         entry(SettingsTab.Controls, R.string.settings_pad_vibration_fallback),
+        entry(SettingsTab.Controls, R.string.controls_remap_title),
+        entry(SettingsTab.Controls, R.string.controls_floating_left_stick),
+        entry(SettingsTab.Controls, R.string.controls_floating_right_stick),
+        entry(SettingsTab.Controls, R.string.controls_touch_stick_deadzone),
+        entry(SettingsTab.Controls, R.string.controls_touch_stick_response),
+        entry(SettingsTab.Controls, R.string.controls_touch_stick_snap8),
+        entry(SettingsTab.Controls, R.string.controls_overlay_auto_dim),
+        entry(SettingsTab.Controls, R.string.controls_hotkeys),
         entry(SettingsTab.Controls, R.string.settings_keyboard_input),
         entry(SettingsTab.Controls, R.string.settings_mouse_input),
         entry(SettingsTab.Controls, R.string.settings_keyboard_mapping_title),
@@ -6052,6 +6051,7 @@ private fun rememberSettingsSearchEntries(active: Boolean, hasSecondaryDisplay: 
         entry(SettingsTab.Controls, R.string.settings_mouse_sensitivity),
         entry(SettingsTab.Controls, R.string.settings_mouse_capture),
         entry(SettingsTab.Library, R.string.settings_bios_path),
+        entry(SettingsTab.Library, R.string.settings_bios_image),
         entry(SettingsTab.Library, R.string.settings_game_path),
         entry(SettingsTab.Library, R.string.emulator_data_location_title),
         entry(SettingsTab.Library, R.string.settings_memory_cards_tab),
@@ -6465,7 +6465,7 @@ private fun ActionItem(
 }
 
 @Composable
-private fun SliderItem(
+internal fun SliderItem(
     icon: ImageVector,
     title: String,
     subtitle: String,
@@ -7240,7 +7240,7 @@ private fun SideArtworkPicker(
             )
             SettingHelpButton(title = title, description = helpText)
         }
-        LazyRow(
+        FadingLazyRow(
             modifier = Modifier
                 .fillMaxWidth()
                 .tvFocusGroup(),
@@ -7360,7 +7360,7 @@ internal fun ChoiceSection(
                 )
             }
         }
-        LazyRow(
+        FadingLazyRow(
             modifier = Modifier
                 .fillMaxWidth()
                 .tvFocusGroup(),
@@ -7444,7 +7444,7 @@ internal fun BitmaskChoiceSection(
                 )
             }
         }
-        LazyRow(
+        FadingLazyRow(
             modifier = Modifier
                 .fillMaxWidth()
                 .tvFocusGroup(),
@@ -7905,7 +7905,7 @@ private fun GamepadAssignmentRow(
                     )
                 }
             }
-            LazyRow(
+            FadingLazyRow(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(top = 10.dp, bottom = 12.dp),

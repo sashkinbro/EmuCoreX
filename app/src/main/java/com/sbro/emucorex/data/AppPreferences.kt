@@ -402,6 +402,63 @@ class AppPreferences(private val context: Context) {
     private val localePrefs = context.getSharedPreferences("ui_locale", Context.MODE_PRIVATE)
 
     companion object {
+        /** Sanitizing decoder for the standard-overlay layout JSON (also the Store `layout.overlay` format). */
+        internal fun decodeControlLayouts(raw: String?): Map<String, OverlayControlLayout> {
+            if (raw.isNullOrBlank()) return emptyMap()
+            return runCatching {
+                val json = JSONObject(raw)
+                buildMap {
+                    val keys = json.keys()
+                    while (keys.hasNext()) {
+                        val id = keys.next()
+                        val item = json.optJSONObject(id) ?: continue
+                        put(
+                            id,
+                            OverlayControlLayout(
+                                offset = (item.optDouble("x", 0.0).toFloat()) to (item.optDouble("y", 0.0).toFloat()),
+                                scale = item.optInt("scale", OVERLAY_CONTROL_SCALE_DEFAULT)
+                                    .coerceIn(OVERLAY_CONTROL_SCALE_MIN, OVERLAY_CONTROL_SCALE_MAX),
+                                widthScale = item.optInt(
+                                    "widthScale",
+                                    if (id.contains("stick")) 160 else 100
+                                ).coerceIn(100, 240),
+                                opacity = item.optInt("opacity", OVERLAY_CONTROL_OPACITY_DEFAULT)
+                                    .coerceIn(OVERLAY_CONTROL_OPACITY_MIN, OVERLAY_CONTROL_OPACITY_MAX),
+                                visible = item.optBoolean("visible", true),
+                                surfaceOnly = item.optBoolean("surfaceOnly", false),
+                                secondaryActionId = item.optString("secondaryActionId")
+                                    .takeIf { it in CustomTouchControl.ALLOWED_ACTION_IDS }
+                            )
+                        )
+                    }
+                }
+            }.getOrDefault(emptyMap())
+        }
+
+        internal fun encodeControlLayouts(layouts: Map<String, OverlayControlLayout>): String? {
+            if (layouts.isEmpty()) return null
+            return JSONObject().apply {
+                layouts.toSortedMap().forEach { (id, layout) ->
+                    put(
+                        id,
+                        JSONObject().apply {
+                            put("x", layout.offset.first.toDouble())
+                            put("y", layout.offset.second.toDouble())
+                            put("scale", layout.scale.coerceIn(OVERLAY_CONTROL_SCALE_MIN, OVERLAY_CONTROL_SCALE_MAX))
+                            put("widthScale", layout.widthScale.coerceIn(100, 240))
+                            put(
+                                "opacity",
+                                layout.opacity.coerceIn(OVERLAY_CONTROL_OPACITY_MIN, OVERLAY_CONTROL_OPACITY_MAX)
+                            )
+                            put("visible", layout.visible)
+                            put("surfaceOnly", layout.surfaceOnly)
+                            layout.secondaryActionId?.let { put("secondaryActionId", it) }
+                        }
+                    )
+                }
+            }.toString()
+        }
+
         /**
          * Portable emulator/core settings that are safe to keep in a Firestore profile.
          *
@@ -586,6 +643,41 @@ class AppPreferences(private val context: Context) {
         const val DEFAULT_PRESSURE_MODIFIER_AMOUNT = 50
         const val DEFAULT_PAD_VIBRATION_STRENGTH = 100
         const val DEFAULT_TOUCH_HAPTICS_STRENGTH = 60
+        const val DEFAULT_TOUCH_STICK_DEADZONE = 12
+        const val MAX_TOUCH_STICK_DEADZONE = 40
+        const val TOUCH_STICK_RESPONSE_LINEAR = 0
+        const val TOUCH_STICK_RESPONSE_PRECISE = 1
+        const val TOUCH_STICK_RESPONSE_FAST = 2
+        const val MAX_OVERLAY_AUTO_DIM_SECONDS = 30
+        const val DEFAULT_OVERLAY_DIM_OPACITY = 30
+        const val MIN_OVERLAY_DIM_OPACITY = 10
+        const val HOTKEY_QUICK_SAVE = "quick_save"
+        const val HOTKEY_QUICK_LOAD = "quick_load"
+        const val HOTKEY_FAST_FORWARD = "fast_forward"
+        const val HOTKEY_OPEN_MENU = "open_menu"
+        const val HOTKEY_PAUSE = "pause"
+        val HOTKEY_ACTIONS = listOf(HOTKEY_QUICK_SAVE, HOTKEY_QUICK_LOAD, HOTKEY_FAST_FORWARD, HOTKEY_PAUSE, HOTKEY_OPEN_MENU)
+        /** Select + partner defaults; partners are pad keys (see PadKeys). */
+        val DEFAULT_HOTKEYS: Map<String, Int> = mapOf(
+            HOTKEY_QUICK_SAVE to PadKeys.R1,
+            HOTKEY_QUICK_LOAD to PadKeys.L1,
+            HOTKEY_FAST_FORWARD to PadKeys.R2,
+            HOTKEY_PAUSE to PadKeys.SQUARE,
+            HOTKEY_OPEN_MENU to PadKeys.START
+        )
+
+        /** "action:key,action:key"; null or unreadable = defaults. Unknown actions/keys are dropped. */
+        internal fun decodeHotkeys(raw: String?): Map<String, Int> {
+            if (raw == null) return DEFAULT_HOTKEYS
+            return raw.split(',').mapNotNull { part ->
+                val action = part.substringBefore(':').trim()
+                val key = part.substringAfter(':', "").trim().toIntOrNull()
+                if (action in HOTKEY_ACTIONS && key != null && key in PadKeys.BUTTONS && key != PadKeys.SELECT) action to key else null
+            }.toMap()
+        }
+
+        internal fun encodeHotkeys(map: Map<String, Int>): String =
+            map.filterKeys { it in HOTKEY_ACTIONS }.entries.joinToString(",") { "${it.key}:${it.value}" }
         const val STICK_TOGGLE_LEFT = 0
         const val STICK_TOGGLE_RIGHT = 1
         const val DEFAULT_STICK_TOGGLE_TARGET = STICK_TOGGLE_LEFT
@@ -735,6 +827,8 @@ class AppPreferences(private val context: Context) {
         private val SHADER_CHAIN_ENABLED = booleanPreferencesKey("shader_chain_enabled")
         private val SHADER_CHAIN_PRESET = stringPreferencesKey("shader_chain_preset")
         private val BIOS_PATH = stringPreferencesKey("bios_path")
+        /** File name of the BIOS image to boot when the BIOS folder holds several; absent = automatic choice. */
+        private val BIOS_FILE_NAME = stringPreferencesKey("bios_file_name")
         private val GAME_PATH = stringPreferencesKey("game_path")
         private val GAME_PATHS = stringPreferencesKey("game_paths")
         private val EMULATOR_DATA_PATH = stringPreferencesKey("emulator_data_path")
@@ -902,6 +996,15 @@ class AppPreferences(private val context: Context) {
         private val EMULATION_ALLOWS_BOTH_ORIENTATIONS =
             booleanPreferencesKey("emulation_allows_both_orientations")
         private val TOUCH_HAPTICS = booleanPreferencesKey("touch_haptics")
+        private val TOUCH_STICK_FLOATING_LEFT = booleanPreferencesKey("touch_stick_floating_left")
+        private val TOUCH_STICK_FLOATING_RIGHT = booleanPreferencesKey("touch_stick_floating_right")
+        private val TOUCH_STICK_DEADZONE = intPreferencesKey("touch_stick_deadzone")
+        private val TOUCH_STICK_RESPONSE = intPreferencesKey("touch_stick_response")
+        private val TOUCH_STICK_SNAP8 = booleanPreferencesKey("touch_stick_snap8")
+        private val OVERLAY_AUTO_DIM_SECONDS = intPreferencesKey("overlay_auto_dim_seconds")
+        private val OVERLAY_DIM_OPACITY = intPreferencesKey("overlay_dim_opacity")
+        private val GAMEPAD_HOTKEYS_ENABLED = booleanPreferencesKey("gamepad_hotkeys_enabled")
+        private val GAMEPAD_HOTKEYS = stringPreferencesKey("gamepad_hotkeys")
         private val STICK_TOGGLE_TARGET = intPreferencesKey("stick_toggle_target")
         private val TOUCH_HAPTICS_PRESET = intPreferencesKey("touch_haptics_preset")
         private val TOUCH_HAPTICS_STRENGTH = intPreferencesKey("touch_haptics_strength")
@@ -2070,7 +2173,21 @@ class AppPreferences(private val context: Context) {
     }
 
     suspend fun setBiosPath(path: String) {
-        context.dataStore.edit { it[BIOS_PATH] = path }
+        context.dataStore.edit { prefs ->
+            // A chosen image belongs to the old folder; a new folder starts on the automatic choice.
+            if (prefs[BIOS_PATH] != path) prefs.remove(BIOS_FILE_NAME)
+            prefs[BIOS_PATH] = path
+        }
+    }
+
+    val biosFileName: Flow<String?> = context.dataStore.data.map { prefs -> prefs[BIOS_FILE_NAME] }
+
+    /** [name] is a file name inside the BIOS folder; null returns to the automatic choice. */
+    suspend fun setBiosFileName(name: String?) {
+        context.dataStore.edit { prefs ->
+            val safe = name?.trim()?.takeIf { it.isNotEmpty() && '/' !in it && '\\' !in it }
+            if (safe == null) prefs.remove(BIOS_FILE_NAME) else prefs[BIOS_FILE_NAME] = safe
+        }
     }
 
     // Game Path
@@ -2778,6 +2895,39 @@ class AppPreferences(private val context: Context) {
 
     val touchHaptics: Flow<Boolean> = context.dataStore.data.map { prefs ->
         prefs[TOUCH_HAPTICS] ?: false
+    }
+
+    // Touch stick feel, overlay idle dimming and gamepad hotkeys. Read where they apply
+    // (overlay / GamepadManager) instead of through the settings snapshot, which is at its size limit.
+    val touchStickFloatingLeft: Flow<Boolean> = context.dataStore.data.map { it[TOUCH_STICK_FLOATING_LEFT] ?: false }
+    val touchStickFloatingRight: Flow<Boolean> = context.dataStore.data.map { it[TOUCH_STICK_FLOATING_RIGHT] ?: false }
+    val touchStickDeadzone: Flow<Int> = context.dataStore.data.map { it[TOUCH_STICK_DEADZONE] ?: DEFAULT_TOUCH_STICK_DEADZONE }
+    val touchStickResponse: Flow<Int> = context.dataStore.data.map { it[TOUCH_STICK_RESPONSE] ?: TOUCH_STICK_RESPONSE_LINEAR }
+    val touchStickSnap8: Flow<Boolean> = context.dataStore.data.map { it[TOUCH_STICK_SNAP8] ?: false }
+    val overlayAutoDimSeconds: Flow<Int> = context.dataStore.data.map { it[OVERLAY_AUTO_DIM_SECONDS] ?: 0 }
+    val overlayDimOpacity: Flow<Int> = context.dataStore.data.map { it[OVERLAY_DIM_OPACITY] ?: DEFAULT_OVERLAY_DIM_OPACITY }
+    val gamepadHotkeysEnabled: Flow<Boolean> = context.dataStore.data.map { it[GAMEPAD_HOTKEYS_ENABLED] ?: false }
+    /** Hotkey action id -> partner pad key pressed together with Select. */
+    val gamepadHotkeys: Flow<Map<String, Int>> = context.dataStore.data.map { decodeHotkeys(it[GAMEPAD_HOTKEYS]) }
+
+    suspend fun setTouchStickFloatingLeft(enabled: Boolean) { context.dataStore.edit { it[TOUCH_STICK_FLOATING_LEFT] = enabled } }
+    suspend fun setTouchStickFloatingRight(enabled: Boolean) { context.dataStore.edit { it[TOUCH_STICK_FLOATING_RIGHT] = enabled } }
+    suspend fun setTouchStickDeadzone(percent: Int) { context.dataStore.edit { it[TOUCH_STICK_DEADZONE] = percent.coerceIn(0, MAX_TOUCH_STICK_DEADZONE) } }
+    suspend fun setTouchStickResponse(mode: Int) { context.dataStore.edit { it[TOUCH_STICK_RESPONSE] = mode.coerceIn(TOUCH_STICK_RESPONSE_LINEAR, TOUCH_STICK_RESPONSE_FAST) } }
+    suspend fun setTouchStickSnap8(enabled: Boolean) { context.dataStore.edit { it[TOUCH_STICK_SNAP8] = enabled } }
+    suspend fun setOverlayAutoDimSeconds(seconds: Int) { context.dataStore.edit { it[OVERLAY_AUTO_DIM_SECONDS] = seconds.coerceIn(0, MAX_OVERLAY_AUTO_DIM_SECONDS) } }
+    suspend fun setOverlayDimOpacity(percent: Int) { context.dataStore.edit { it[OVERLAY_DIM_OPACITY] = percent.coerceIn(MIN_OVERLAY_DIM_OPACITY, 90) } }
+    suspend fun setGamepadHotkeysEnabled(enabled: Boolean) { context.dataStore.edit { it[GAMEPAD_HOTKEYS_ENABLED] = enabled } }
+    suspend fun setGamepadHotkey(actionId: String, padKey: Int?) {
+        context.dataStore.edit { prefs ->
+            val current = decodeHotkeys(prefs[GAMEPAD_HOTKEYS]).toMutableMap()
+            if (padKey == null) current.remove(actionId) else {
+                // One partner drives one action: taking a key from another action unbinds it there.
+                current.entries.removeAll { it.value == padKey }
+                current[actionId] = padKey
+            }
+            prefs[GAMEPAD_HOTKEYS] = encodeHotkeys(current)
+        }
     }
 
     suspend fun setTouchHaptics(enabled: Boolean) {
@@ -4746,62 +4896,6 @@ class AppPreferences(private val context: Context) {
 
     private fun formatOffsetStr(x: Float, y: Float): String = "$x,$y"
 
-    private fun decodeControlLayouts(raw: String?): Map<String, OverlayControlLayout> {
-        if (raw.isNullOrBlank()) return emptyMap()
-        return runCatching {
-            val json = JSONObject(raw)
-            buildMap {
-                val keys = json.keys()
-                while (keys.hasNext()) {
-                    val id = keys.next()
-                    val item = json.optJSONObject(id) ?: continue
-                    put(
-                        id,
-                        OverlayControlLayout(
-                            offset = (item.optDouble("x", 0.0).toFloat()) to (item.optDouble("y", 0.0).toFloat()),
-                            scale = item.optInt("scale", OVERLAY_CONTROL_SCALE_DEFAULT)
-                                .coerceIn(OVERLAY_CONTROL_SCALE_MIN, OVERLAY_CONTROL_SCALE_MAX),
-                            widthScale = item.optInt(
-                                "widthScale",
-                                if (id.contains("stick")) 160 else 100
-                            ).coerceIn(100, 240),
-                            opacity = item.optInt("opacity", OVERLAY_CONTROL_OPACITY_DEFAULT)
-                                .coerceIn(OVERLAY_CONTROL_OPACITY_MIN, OVERLAY_CONTROL_OPACITY_MAX),
-                            visible = item.optBoolean("visible", true),
-                            surfaceOnly = item.optBoolean("surfaceOnly", false),
-                            secondaryActionId = item.optString("secondaryActionId")
-                                .takeIf { it in CustomTouchControl.ALLOWED_ACTION_IDS }
-                        )
-                    )
-                }
-            }
-        }.getOrDefault(emptyMap())
-    }
-
-    private fun encodeControlLayouts(layouts: Map<String, OverlayControlLayout>): String? {
-        if (layouts.isEmpty()) return null
-        return JSONObject().apply {
-            layouts.toSortedMap().forEach { (id, layout) ->
-                put(
-                    id,
-                    JSONObject().apply {
-                        put("x", layout.offset.first.toDouble())
-                        put("y", layout.offset.second.toDouble())
-                        put("scale", layout.scale.coerceIn(OVERLAY_CONTROL_SCALE_MIN, OVERLAY_CONTROL_SCALE_MAX))
-                        put("widthScale", layout.widthScale.coerceIn(100, 240))
-                        put(
-                            "opacity",
-                            layout.opacity.coerceIn(OVERLAY_CONTROL_OPACITY_MIN, OVERLAY_CONTROL_OPACITY_MAX)
-                        )
-                        put("visible", layout.visible)
-                        put("surfaceOnly", layout.surfaceOnly)
-                        layout.secondaryActionId?.let { put("secondaryActionId", it) }
-                    }
-                )
-            }
-        }.toString()
-    }
-
     private fun migrateGlobalStickSurfaceMode(prefs: MutablePreferences) {
         if (prefs[STICK_SURFACE_MODE] == true) {
             val stickScale = (prefs[STICK_SCALE] ?: OVERLAY_CONTROL_SCALE_DEFAULT)
@@ -5083,6 +5177,16 @@ class AppPreferences(private val context: Context) {
             put("shaderChainEnabled", prefs[SHADER_CHAIN_ENABLED] ?: false)
             put("shaderChainPreset", prefs[SHADER_CHAIN_PRESET].orEmpty())
             put("biosPath", prefs[BIOS_PATH])
+            put("biosFileName", prefs[BIOS_FILE_NAME])
+            put("touchStickFloatingLeft", prefs[TOUCH_STICK_FLOATING_LEFT] ?: false)
+            put("touchStickFloatingRight", prefs[TOUCH_STICK_FLOATING_RIGHT] ?: false)
+            put("touchStickDeadzone", prefs[TOUCH_STICK_DEADZONE] ?: DEFAULT_TOUCH_STICK_DEADZONE)
+            put("touchStickResponse", prefs[TOUCH_STICK_RESPONSE] ?: TOUCH_STICK_RESPONSE_LINEAR)
+            put("touchStickSnap8", prefs[TOUCH_STICK_SNAP8] ?: false)
+            put("overlayAutoDimSeconds", prefs[OVERLAY_AUTO_DIM_SECONDS] ?: 0)
+            put("overlayDimOpacity", prefs[OVERLAY_DIM_OPACITY] ?: DEFAULT_OVERLAY_DIM_OPACITY)
+            put("gamepadHotkeysEnabled", prefs[GAMEPAD_HOTKEYS_ENABLED] ?: false)
+            put("gamepadHotkeys", prefs[GAMEPAD_HOTKEYS])
             put("gamePath", prefs[GAME_PATH])
             put("gamePaths", JSONArray(readGamePaths(prefs)))
             put("emulatorDataPath", prefs[EMULATOR_DATA_PATH])
@@ -5541,6 +5645,18 @@ class AppPreferences(private val context: Context) {
                 prefs[SHADER_CHAIN_PRESET] = it
             } ?: prefs.remove(SHADER_CHAIN_PRESET)
             json.optString("biosPath").takeIf { it.isNotBlank() }?.let { prefs[BIOS_PATH] = it } ?: prefs.remove(BIOS_PATH)
+            json.optString("biosFileName").trim().takeIf { it.isNotBlank() && '/' !in it }
+                ?.let { prefs[BIOS_FILE_NAME] = it } ?: prefs.remove(BIOS_FILE_NAME)
+            prefs[TOUCH_STICK_FLOATING_LEFT] = json.optBoolean("touchStickFloatingLeft", false)
+            prefs[TOUCH_STICK_FLOATING_RIGHT] = json.optBoolean("touchStickFloatingRight", false)
+            prefs[TOUCH_STICK_DEADZONE] = json.optInt("touchStickDeadzone", DEFAULT_TOUCH_STICK_DEADZONE).coerceIn(0, MAX_TOUCH_STICK_DEADZONE)
+            prefs[TOUCH_STICK_RESPONSE] = json.optInt("touchStickResponse", TOUCH_STICK_RESPONSE_LINEAR).coerceIn(TOUCH_STICK_RESPONSE_LINEAR, TOUCH_STICK_RESPONSE_FAST)
+            prefs[TOUCH_STICK_SNAP8] = json.optBoolean("touchStickSnap8", false)
+            prefs[OVERLAY_AUTO_DIM_SECONDS] = json.optInt("overlayAutoDimSeconds", 0).coerceIn(0, MAX_OVERLAY_AUTO_DIM_SECONDS)
+            prefs[OVERLAY_DIM_OPACITY] = json.optInt("overlayDimOpacity", DEFAULT_OVERLAY_DIM_OPACITY).coerceIn(MIN_OVERLAY_DIM_OPACITY, 90)
+            prefs[GAMEPAD_HOTKEYS_ENABLED] = json.optBoolean("gamepadHotkeysEnabled", false)
+            json.optString("gamepadHotkeys").takeIf { it.isNotBlank() && it != "null" }
+                ?.let { prefs[GAMEPAD_HOTKEYS] = encodeHotkeys(decodeHotkeys(it)) } ?: prefs.remove(GAMEPAD_HOTKEYS)
             val importedGamePaths = json.optJSONArray("gamePaths")?.let { array ->
                 buildList {
                     for (index in 0 until array.length()) {

@@ -524,7 +524,8 @@ object EmulatorBridge {
         val context = getContext() ?: return@withContext
         NetworkAdapterCollector.collectAdapters(context)
         val resolvedRenderer = normalizeRenderer(renderer)
-        val preparedBios = DocumentPathResolver.prepareBiosSelection(context, biosPath)
+        val preferredBiosName = runCatching { AppPreferences(context).biosFileName.first() }.getOrNull()
+        val preparedBios = DocumentPathResolver.prepareBiosSelection(context, biosPath, preferredBiosName)
         val resolvedBiosPath = preparedBios?.directoryPath
             ?: biosPath?.let(DocumentPathResolver::resolveDirectoryPath)
         val preferredBiosFile = preparedBios?.fileName
@@ -1407,7 +1408,20 @@ object EmulatorBridge {
         )
     }
 
+    init {
+        InputRemapper.sink = InputRemapper.Sink { pad, key, range, pressed, source ->
+            if (source == InputRemapper.SOURCE_DIRECT) sendPadButton(pad, key, range, pressed)
+            else sendPadButtonFromSource(pad, key, range, pressed, source)
+        }
+    }
+
     fun setPadButton(padIndex: Int, index: Int, range: Int, pressed: Boolean) {
+        if (!isNativeLoaded) return
+        if (InputRemapper.process(padIndex, index, range, pressed, InputRemapper.SOURCE_DIRECT)) return
+        sendPadButton(padIndex, index, range, pressed)
+    }
+
+    private fun sendPadButton(padIndex: Int, index: Int, range: Int, pressed: Boolean) {
         if (!isNativeLoaded) return
         try {
             if (RemotePlaySession.forwardGuestButton(index, range, pressed)) return
@@ -1424,6 +1438,12 @@ object EmulatorBridge {
         source: Int
     ) {
         if (!isNativeLoaded) return
+        if (InputRemapper.process(padIndex, index, range, pressed, source)) return
+        sendPadButtonFromSource(padIndex, index, range, pressed, source)
+    }
+
+    private fun sendPadButtonFromSource(padIndex: Int, index: Int, range: Int, pressed: Boolean, source: Int) {
+        if (!isNativeLoaded) return
         try {
             if (RemotePlaySession.forwardGuestButton(index, range, pressed)) return
             val mappedPadIndex = NetPlaySession.mapAndSendLocalButton(padIndex, index, range, pressed)
@@ -1432,6 +1452,7 @@ object EmulatorBridge {
     }
 
     fun resetPadStateFromSource(padIndex: Int, source: Int) {
+        InputRemapper.reset(padIndex, source)
         if (!isNativeLoaded || !isVmActive) return
         // Source state is published atomically, just like ordinary input. Keeping this
         // synchronous prevents a queued disconnect reset from clearing a new assignment.
@@ -1441,6 +1462,7 @@ object EmulatorBridge {
     }
 
     fun resetKeyStatus() {
+        InputRemapper.reset()
         if (!isNativeLoaded || !isVmActive) return
         launchSerial {
             if (!isVmActive || !runCatching { NativeApp.hasValidVm() }.getOrDefault(false)) return@launchSerial
@@ -1451,6 +1473,7 @@ object EmulatorBridge {
     }
 
     fun resetPadState(padIndex: Int) {
+        InputRemapper.reset(padIndex)
         if (!isNativeLoaded || !isVmActive) return
         launchSerial {
             if (!isVmActive || !runCatching { NativeApp.hasValidVm() }.getOrDefault(false)) return@launchSerial

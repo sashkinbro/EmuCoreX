@@ -360,6 +360,7 @@ private const val MAX_PAD_SLOTS = 2
         const val GunRecalibrate = 128
         const val Coin = 129
         const val Service = 130
+        const val Walk = com.sbro.emucorex.data.PadKeys.WALK
     }
 
     private val mappableActions = listOf(
@@ -382,6 +383,7 @@ private const val MAX_PAD_SLOTS = 2
         MappableButtonAction("gun_recalibrate", PadKey.GunRecalibrate, emptyList()),
         MappableButtonAction("coin", PadKey.Coin, emptyList()),
         MappableButtonAction("service", PadKey.Service, emptyList()),
+        MappableButtonAction("walk", PadKey.Walk, emptyList()),
         MappableButtonAction(ACTION_QUICK_SAVE, null, emptyList()),
         MappableButtonAction(ACTION_QUICK_LOAD, null, emptyList()),
         MappableButtonAction(ACTION_FAST_FORWARD, null, emptyList()),
@@ -988,6 +990,8 @@ private const val MAX_PAD_SLOTS = 2
         // Releases are processed before any gating, so a binding change mid-hold cannot strand a button.
         if (event.action == KeyEvent.ACTION_UP) {
             setFastForwardHolder("ff:${physicalKey.first}:${physicalKey.second}", false)
+            // The partner of a fired Select hotkey never reached the game; swallow its release too.
+            if (synchronized(connectionLock) { hotkeyHeldKeys.remove(physicalKey) } != null) return true
         }
         val heldButton = synchronized(connectionLock) { heldButtonsByDeviceAndKey[physicalKey] }
         if (event.action == KeyEvent.ACTION_UP && heldButton != null) {
@@ -1027,6 +1031,7 @@ private const val MAX_PAD_SLOTS = 2
             return true
         }
         val rawPadKey = selectedActionId?.let { actionsById[it]?.padKey } ?: return false
+        if (event.action == KeyEvent.ACTION_DOWN && tryFireHotkey(padIndex, rawPadKey, physicalKey, event)) return true
         if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
             val normalizedPadIndex = normalizePadIndex(padIndex)
             val resolvedActionId = resolveMappedActionIdForKeyCode(
@@ -1064,6 +1069,39 @@ private const val MAX_PAD_SLOTS = 2
             return true
         }
         setGamepadButton(padIndex, padKey, range, pressed)
+        return true
+    }
+
+    @Volatile
+    private var hotkeysEnabled = false
+    @Volatile
+    private var hotkeyActionsByPartner: Map<Int, String> = emptyMap()
+    /** physical key -> hotkey action it fired, until that key is released. */
+    private val hotkeyHeldKeys = mutableMapOf<Pair<Int, Int>, String>()
+
+    /** Select + partner hotkeys; [hotkeys] maps action id -> partner pad key. */
+    fun setHotkeys(enabled: Boolean, hotkeys: Map<String, Int>) {
+        hotkeysEnabled = enabled
+        hotkeyActionsByPartner = hotkeys.entries.associate { it.value to it.key }
+    }
+
+    private fun tryFireHotkey(padIndex: Int, padKey: Int, physicalKey: Pair<Int, Int>, event: KeyEvent): Boolean {
+        if (!hotkeysEnabled || padKey == PadKey.Select) return false
+        val action = hotkeyActionsByPartner[padKey] ?: return false
+        val selectHeld = synchronized(connectionLock) {
+            heldButtonsByDeviceAndKey.values.any { it.padIndex == padIndex && it.padKey == PadKey.Select }
+        }
+        if (!selectHeld) return false
+        if (event.repeatCount > 0) return true
+        // The game saw Select go down; let it go up now so the combo does not also act as Select.
+        setGamepadButton(padIndex, PadKey.Select, 0, false)
+        synchronized(connectionLock) { hotkeyHeldKeys[physicalKey] = action }
+        playGamepadButtonHaptic()
+        if (action == ACTION_FAST_FORWARD) {
+            setFastForwardHolder("ff:${physicalKey.first}:${physicalKey.second}", true)
+        } else {
+            _gamepadShortcutActions.tryEmit(GamepadShortcutAction(padIndex, action))
+        }
         return true
     }
 

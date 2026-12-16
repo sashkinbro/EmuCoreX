@@ -1,5 +1,6 @@
 package com.sbro.emucorex.ui.settings
 
+import com.sbro.emucorex.ui.common.fadingHorizontalScroll
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.pm.ActivityInfo
@@ -30,10 +31,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Redo
+import androidx.compose.material.icons.automirrored.rounded.Undo
+import androidx.compose.material.icons.rounded.Bookmarks
+import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ContentCopy
@@ -51,6 +57,8 @@ import androidx.compose.material3.AlertDialog
 import com.sbro.emucorex.ui.theme.style.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -100,6 +108,7 @@ import com.sbro.emucorex.data.OverlayControlLayout
 import com.sbro.emucorex.data.TouchControlPressEffect
 import com.sbro.emucorex.data.TouchControlVisualStyle
 import com.sbro.emucorex.data.TouchControlsLayoutProfile
+import com.sbro.emucorex.data.TouchLayoutDocument
 import com.sbro.emucorex.ui.common.ActionSelector
 import com.sbro.emucorex.ui.common.CustomControlVisual
 import com.sbro.emucorex.ui.common.actionDrawableRes
@@ -429,6 +438,79 @@ private fun editorControlAppearance(
     )
 }
 
+/** One persisted editor state: what undo/redo and saved layouts swap in and out. */
+internal data class EditorLayoutSnapshot(
+    val controlLayouts: Map<String, OverlayControlLayout>,
+    val customControls: CustomTouchControlLibrary
+)
+
+/**
+ * Undo/redo over the layouts the host has persisted. The host writes every committed edit (drag end,
+ * stepper tap, reset) and hands the new state back; [settle] runs once that state has been quiet for
+ * [SETTLE_MILLIS], so a multi-write edit (a reset touches every field of a control) becomes one step.
+ */
+internal class EditorLayoutHistory(initial: EditorLayoutSnapshot) {
+    private val undoStack = ArrayDeque<EditorLayoutSnapshot>()
+    private val redoStack = ArrayDeque<EditorLayoutSnapshot>()
+    private var stable = initial
+    /** Set while the host applies a snapshot we asked for; its echo must not become a new step. */
+    private var restoring = false
+    var canUndo by mutableStateOf(false)
+        private set
+    var canRedo by mutableStateOf(false)
+        private set
+
+    fun settle(current: EditorLayoutSnapshot) {
+        if (current == stable) {
+            restoring = false
+            return
+        }
+        if (restoring) {
+            restoring = false
+        } else {
+            undoStack.addLast(stable)
+            while (undoStack.size > MAX_STEPS) undoStack.removeFirst()
+            redoStack.clear()
+        }
+        stable = current
+        refresh()
+    }
+
+    fun undo(): EditorLayoutSnapshot? = move(from = undoStack, to = redoStack)
+
+    fun redo(): EditorLayoutSnapshot? = move(from = redoStack, to = undoStack)
+
+    /** Records [target] as the next state (applying a saved layout), keeping the current one undoable. */
+    fun push(target: EditorLayoutSnapshot) {
+        if (target == stable) return
+        undoStack.addLast(stable)
+        while (undoStack.size > MAX_STEPS) undoStack.removeFirst()
+        redoStack.clear()
+        stable = target
+        restoring = true
+        refresh()
+    }
+
+    private fun move(from: ArrayDeque<EditorLayoutSnapshot>, to: ArrayDeque<EditorLayoutSnapshot>): EditorLayoutSnapshot? {
+        val target = from.removeLastOrNull() ?: return null
+        to.addLast(stable)
+        stable = target
+        restoring = true
+        refresh()
+        return target
+    }
+
+    private fun refresh() {
+        canUndo = undoStack.isNotEmpty()
+        canRedo = redoStack.isNotEmpty()
+    }
+
+    companion object {
+        const val SETTLE_MILLIS = 350L
+        const val MAX_STEPS = 60
+    }
+}
+
 @SuppressLint("ConfigurationScreenWidthHeight")
 /**
  * The editor is a dark overlay drawn over gameplay with its own fixed palette, so it gets a fixed dark color scheme:
@@ -454,7 +536,12 @@ fun ControlsEditorScreen(
     onSetControlVisible: (String, Boolean) -> Unit,
     onSetStickSurfaceMode: (String, Boolean) -> Unit,
     onResetLayout: () -> Unit,
-    onCustomControlsChange: (CustomTouchControlLibrary) -> Unit = {}
+    onCustomControlsChange: (CustomTouchControlLibrary) -> Unit = {},
+    /**
+     * Replaces the whole layout (standard overlay + custom buttons) in one step. Enables undo/redo
+     * and saved layouts; hosts that cannot replace a layout atomically leave it null.
+     */
+    onRestoreLayout: ((Map<String, OverlayControlLayout>, CustomTouchControlLibrary) -> Unit)? = null
 ) {
     androidx.compose.material3.MaterialTheme(colorScheme = controlsEditorColorScheme()) {
         ControlsEditorScreenContent(
@@ -475,7 +562,8 @@ fun ControlsEditorScreen(
             onSetControlVisible = onSetControlVisible,
             onSetStickSurfaceMode = onSetStickSurfaceMode,
             onResetLayout = onResetLayout,
-            onCustomControlsChange = onCustomControlsChange
+            onCustomControlsChange = onCustomControlsChange,
+            onRestoreLayout = onRestoreLayout
         )
     }
 }
@@ -525,7 +613,8 @@ private fun ControlsEditorScreenContent(
     onSetControlVisible: (String, Boolean) -> Unit,
     onSetStickSurfaceMode: (String, Boolean) -> Unit,
     onResetLayout: () -> Unit,
-    onCustomControlsChange: (CustomTouchControlLibrary) -> Unit = {}
+    onCustomControlsChange: (CustomTouchControlLibrary) -> Unit = {},
+    onRestoreLayout: ((Map<String, OverlayControlLayout>, CustomTouchControlLibrary) -> Unit)? = null
 ) {
     val context = LocalContext.current
     val resources = LocalResources.current
@@ -543,6 +632,11 @@ private fun ControlsEditorScreenContent(
     var snapToGrid by rememberSaveable { mutableStateOf(false) }
     var groupScalePercent by remember { mutableStateOf(100) }
     val groupScaleAction = remember { mutableStateOf<((Float) -> Unit)?>(null) }
+    val layoutHistory = remember {
+        EditorLayoutHistory(EditorLayoutSnapshot(state.controlLayouts, state.customControls.sanitized()))
+    }
+    var showMoreMenu by remember { mutableStateOf(false) }
+    var showLayoutsDialog by remember { mutableStateOf(false) }
     val resetSelectedToast = stringResource(R.string.settings_reset_to_default_toast)
     val defaultLayouts = remember(state.stickScale) { AppPreferences.defaultOverlayControlLayouts(state.stickScale) }
     val selectedLayout = selectedControlId?.let { id ->
@@ -584,6 +678,11 @@ private fun ControlsEditorScreenContent(
 
     LaunchedEffect(state.customControls) {
         editorCustomControls = state.customControls.sanitized()
+    }
+
+    LaunchedEffect(state.controlLayouts, state.customControls) {
+        kotlinx.coroutines.delay(EditorLayoutHistory.SETTLE_MILLIS)
+        layoutHistory.settle(EditorLayoutSnapshot(state.controlLayouts, state.customControls.sanitized()))
     }
 
     LaunchedEffect(selectedControlId) {
@@ -873,6 +972,27 @@ private fun ControlsEditorScreenContent(
         Toast.makeText(context, resetSelectedToast, Toast.LENGTH_SHORT).show()
     }
 
+    fun restoreSnapshot(snapshot: EditorLayoutSnapshot) {
+        val restore = onRestoreLayout ?: return
+        editorControlLayouts = snapshot.controlLayouts
+        editorCustomControls = snapshot.customControls
+        // A custom button that the restored layout does not have can no longer stay selected.
+        selectedControlId?.toCustomControlIdOrNull()?.let { id ->
+            if (snapshot.customControls.controls.none { it.id == id }) selectedControlId = null
+        }
+        restore(snapshot.controlLayouts, snapshot.customControls)
+    }
+
+    fun undoLayout() { layoutHistory.undo()?.let(::restoreSnapshot) }
+
+    fun redoLayout() { layoutHistory.redo()?.let(::restoreSnapshot) }
+
+    fun applyLayoutDocument(document: TouchLayoutDocument) {
+        val snapshot = EditorLayoutSnapshot(document.controlLayouts, document.customControls.sanitized())
+        layoutHistory.push(snapshot)
+        restoreSnapshot(snapshot)
+    }
+
     BackHandler(onBack = onBackClick)
 
     if (manageActivityOrientation) {
@@ -972,20 +1092,29 @@ private fun ControlsEditorScreenContent(
                 }
             }
 
+            val toolbarScroll = rememberScrollState()
             Row(
-                modifier = Modifier.padding(top = 10.dp),
+                modifier = Modifier
+                    .padding(top = 10.dp)
+                    // Small screens (handhelds, compact phones) cannot fit every tool; scroll instead of clipping.
+                    .fadingHorizontalScroll(toolbarScroll),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                OutlinedButton(
-                    onClick = { onResetLayout() },
-                    shape = neonShape(16.dp),
-                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
-                    colors = ButtonDefaults.outlinedButtonColors(
-                        containerColor = Color.White.copy(alpha = 0.08f),
-                        contentColor = Color.White
+                if (onRestoreLayout != null) {
+                    EditorToolButton(
+                        icon = Icons.AutoMirrored.Rounded.Undo,
+                        contentDescription = stringResource(R.string.controls_editor_undo),
+                        enabled = layoutHistory.canUndo,
+                        onClick = ::undoLayout,
+                        testTag = "controls_editor_undo"
                     )
-                ) {
-                    Icon(Icons.Rounded.Refresh, contentDescription = null)
+                    EditorToolButton(
+                        icon = Icons.AutoMirrored.Rounded.Redo,
+                        contentDescription = stringResource(R.string.controls_editor_redo),
+                        enabled = layoutHistory.canRedo,
+                        onClick = ::redoLayout,
+                        testTag = "controls_editor_redo"
+                    )
                 }
 
                 OutlinedButton(
@@ -1187,6 +1316,39 @@ private fun ControlsEditorScreenContent(
                     )
                 }
 
+                Box {
+                    EditorToolButton(
+                        icon = Icons.Rounded.MoreVert,
+                        contentDescription = stringResource(R.string.controls_editor_more),
+                        active = showMoreMenu,
+                        onClick = { showMoreMenu = true },
+                        testTag = "controls_editor_more"
+                    )
+                    DropdownMenu(
+                        expanded = showMoreMenu,
+                        onDismissRequest = { showMoreMenu = false }
+                    ) {
+                        if (onRestoreLayout != null) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.controls_editor_layouts)) },
+                                leadingIcon = { Icon(Icons.Rounded.Bookmarks, contentDescription = null) },
+                                onClick = {
+                                    showMoreMenu = false
+                                    showLayoutsDialog = true
+                                }
+                            )
+                        }
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.controls_editor_reset_all)) },
+                            leadingIcon = { Icon(Icons.Rounded.Refresh, contentDescription = null) },
+                            onClick = {
+                                showMoreMenu = false
+                                onResetLayout()
+                            }
+                        )
+                    }
+                }
+
                 Button(
                     onClick = onBackClick,
                     shape = neonShape(16.dp),
@@ -1303,7 +1465,7 @@ private fun ControlsEditorScreenContent(
                                 )
                             } else {
                                 AdjustStepper(
-                                    valueText = "$scale%",
+                                    valueText = stringResource(R.string.controls_editor_size_value, scale),
                                     minusEnabled = scale > AppPreferences.OVERLAY_CONTROL_SCALE_MIN,
                                     plusEnabled = scale < AppPreferences.OVERLAY_CONTROL_SCALE_MAX,
                                     onMinus = { setControlScaleLocally(controlId, scale - 10) },
@@ -1313,7 +1475,7 @@ private fun ControlsEditorScreenContent(
                             if (isStickPanel) {
                                 val widthScale = selectedLayout.widthScale
                                 AdjustStepper(
-                                    valueText = "W $widthScale%",
+                                    valueText = stringResource(R.string.controls_editor_width_value, widthScale),
                                     minusEnabled = widthScale > 100,
                                     plusEnabled = widthScale < 240,
                                     onMinus = { setControlWidthScaleLocally(controlId, widthScale - 10) },
@@ -1391,6 +1553,14 @@ private fun ControlsEditorScreenContent(
                 }
             }
         }
+    }
+
+    if (showLayoutsDialog && onRestoreLayout != null) {
+        TouchLayoutsDialog(
+            current = { TouchLayoutDocument(name = "", controlLayouts = editorControlLayouts, customControls = editorCustomControls) },
+            onApply = ::applyLayoutDocument,
+            onDismiss = { showLayoutsDialog = false }
+        )
     }
 
     if (showCreateComboDialog) {
@@ -1474,6 +1644,30 @@ private fun ControlsEditorScreenContent(
                 }
             }
         )
+    }
+}
+
+@Composable
+private fun EditorToolButton(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    contentDescription: String,
+    onClick: () -> Unit,
+    enabled: Boolean = true,
+    active: Boolean = false,
+    testTag: String? = null
+) {
+    OutlinedButton(
+        onClick = onClick,
+        enabled = enabled,
+        shape = neonShape(16.dp),
+        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+        colors = ButtonDefaults.outlinedButtonColors(
+            containerColor = if (active) Color(0xFF3565FF).copy(alpha = 0.78f) else Color.White.copy(alpha = 0.08f),
+            contentColor = Color.White
+        ),
+        modifier = if (testTag != null) Modifier.testTag(testTag) else Modifier
+    ) {
+        Icon(imageVector = icon, contentDescription = contentDescription)
     }
 }
 

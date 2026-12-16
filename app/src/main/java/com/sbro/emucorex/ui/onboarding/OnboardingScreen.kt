@@ -1762,8 +1762,8 @@ private fun OnboardingInfoCard(
 ) {
     Surface(
         modifier = modifier
-            .fillMaxWidth()
-            .widthIn(max = 520.dp),
+            .widthIn(max = 520.dp)
+            .fillMaxWidth(),
         shape = neonShape(24.dp),
         color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
         tonalElevation = 4.dp

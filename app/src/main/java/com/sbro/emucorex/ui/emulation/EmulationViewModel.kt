@@ -46,6 +46,7 @@ import com.sbro.emucorex.core.utils.RetroAchievementsStateManager
 import com.sbro.emucorex.core.normalizeUpscale
 import com.sbro.emucorex.data.ActivePatchNotice
 import com.sbro.emucorex.data.AppPreferences
+import com.sbro.emucorex.data.InputRemapRepository
 import com.sbro.emucorex.data.AppPreferences.Companion.FPS_OVERLAY_MODE_SIMPLE
 import com.sbro.emucorex.data.AppPreferences.Companion.FPS_OVERLAY_MODE_DETAILED
 import com.sbro.emucorex.data.CheatBlock
@@ -2522,6 +2523,11 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
                     )
                     return@withLock
                 }
+                // Button remaps follow the game: its own profile, or the global one.
+                runCatching {
+                    InputRemapRepository(getApplication())
+                        .activateGame(if (bootToBios || autotestMode) null else activePerGameKey())
+                }
                 // Whether a per-game profile exists gates the light-gun context; the effective
                 // gyro mode itself comes from the runtime snapshot applied below.
                 var hasPerGameProfile = false
@@ -3416,6 +3422,15 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
                 }
                 state.copy(controlLayouts = layouts)
             }
+        }
+    }
+
+    /** Replaces the whole layout of the current scope (editor undo/redo and saved layouts). */
+    fun restoreTouchControlsLayout(layouts: Map<String, OverlayControlLayout>, library: CustomTouchControlLibrary) {
+        viewModelScope.launch {
+            persistTouchControlsLayout { state -> state.copy(controlLayouts = layouts) }
+            val sanitized = library.sanitized()
+            if (sanitized != _uiState.value.customTouchControls) setCustomTouchControls(sanitized)
         }
     }
 

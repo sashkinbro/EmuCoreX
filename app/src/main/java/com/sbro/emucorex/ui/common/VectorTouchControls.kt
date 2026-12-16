@@ -890,10 +890,18 @@ fun VectorAnalogStick(
     pressed: Boolean = false,
     onClick: (() -> Unit)? = null,
     onTouchStart: (() -> Unit)? = null,
+    /** Per-axis dead zone as a fraction of full tilt. */
+    deadZone: Float = 0.12f,
+    /** The stick centres itself where the finger lands inside its panel instead of at the panel centre. */
+    floating: Boolean = false,
     onValueChange: ((Float, Float) -> Unit)? = null
 ) {
     var size by remember { mutableStateOf(androidx.compose.ui.geometry.Size.Zero) }
     var thumbOffset by remember { mutableStateOf(Offset.Zero) }
+    /** Floating mode: where the current touch started, or null while idle (stick drawn at its home). */
+    var floatingCenter by remember { mutableStateOf<Offset?>(null) }
+    val currentDeadZone by rememberUpdatedState(deadZone.coerceIn(0f, 0.5f))
+    val currentFloating by rememberUpdatedState(floating)
     var lastSentX by remember { mutableIntStateOf(0) }
     var lastSentY by remember { mutableIntStateOf(0) }
     var activePointerId by remember { mutableStateOf<Long?>(null) }
@@ -915,11 +923,11 @@ fun VectorAnalogStick(
 
     fun updateStickFromPosition(position: Offset) {
         if (size.width == 0f || size.height == 0f) return
-        val center = Offset(size.width / 2f, size.height / 2f)
+        val center = floatingCenter ?: Offset(size.width / 2f, size.height / 2f)
         val maxDistance = minOf(size.width, size.height) * 0.5f
         if (maxDistance <= 0f) return
 
-        val deadZone = 0.12f
+        val deadZone = currentDeadZone
         val raw = position - center
         val distance = raw.getDistance()
         val clamped = if (distance > maxDistance) {
@@ -935,6 +943,7 @@ fun VectorAnalogStick(
 
     fun resetStick() {
         thumbOffset = Offset.Zero
+        floatingCenter = null
         dispatchStickValue(0f, 0f)
     }
 
@@ -958,6 +967,7 @@ fun VectorAnalogStick(
                                 pointerId = down.id.value
                                 activePointerId = pointerId
                                 currentOnTouchStart?.invoke()
+                                if (currentFloating) floatingCenter = down.position
                                 updateStickFromPosition(down.position)
                                 down.consume()
                             }
@@ -1074,7 +1084,19 @@ fun VectorAnalogStick(
                 if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier
             )
             .onSizeChanged { size = androidx.compose.ui.geometry.Size(it.width.toFloat(), it.height.toFloat()) }
-            .then(pointerModifier),
+            .then(pointerModifier)
+            // Floating stick: draw base and thumb where the touch started. The layer comes after the
+            // pointer modifier, so it moves only the drawing, never the touch coordinates.
+            .graphicsLayer {
+                val origin = floatingCenter
+                if (origin != null && !surfaceOnly) {
+                    translationX = origin.x - size.width / 2f
+                    translationY = origin.y - size.height / 2f
+                } else {
+                    translationX = 0f
+                    translationY = 0f
+                }
+            },
         contentAlignment = Alignment.Center
     ) {
         if (surfaceOnly) {

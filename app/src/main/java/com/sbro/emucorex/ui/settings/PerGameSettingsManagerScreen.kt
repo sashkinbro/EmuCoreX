@@ -1,5 +1,6 @@
 package com.sbro.emucorex.ui.settings
 
+import com.sbro.emucorex.ui.common.FadingLazyRow
 import android.graphics.Color
 import android.os.Build
 import android.view.Gravity
@@ -851,7 +852,7 @@ private fun GameSettingsManagerTabRow(
     selectedTab: GameSettingsManagerTab,
     onSelected: (GameSettingsManagerTab) -> Unit
 ) {
-    LazyRow(
+    FadingLazyRow(
         modifier = Modifier
             .fillMaxWidth()
             .tvFocusGroup(),
@@ -1864,6 +1865,8 @@ private fun GameSettingsTabContent(
                         onResetToDefault = { onDraftChange(draft.copy(pressureModifierAmount = defaultProfile.pressureModifierAmount)) }
                     )
                 }
+                PerGameInputRemapItem(gameKey = draft.gameKey)
+                PerGameControlFeelItem(gameKey = draft.gameKey)
                 PerGameGamepadMappingSection(
                     bindingsByPad = draft.gamepadBindingsByPad,
                     onBindingsChange = { bindings ->
@@ -3569,7 +3572,7 @@ private fun SelectionRow(
             }
         }
         if (alwaysScroll || options.size > 2) {
-            LazyRow(
+            FadingLazyRow(
                 modifier = Modifier
                     .fillMaxWidth()
                     .sectionContentFullBleed(GameSettingsSectionContentPadding)
@@ -3659,7 +3662,7 @@ private fun BitmaskChoiceRow(
                 SettingHelpButton(title = title, description = it)
             }
         }
-        LazyRow(
+        FadingLazyRow(
             modifier = Modifier
                 .fillMaxWidth()
                 .sectionContentFullBleed(GameSettingsSectionContentPadding)

@@ -32,7 +32,6 @@ class EmulationSettingsResetTest {
         val state = EmulationUiState(
             isRunning = true,
             isPaused = true,
-            activePlayTimeMs = 1234L,
             showFps = true,
             autoSaveOnExit = true,
             autoLoadOnStart = true,
@@ -60,7 +59,6 @@ class EmulationSettingsResetTest {
         assertEquals(60, state.targetFps)
         assertTrue(state.isRunning)
         assertTrue(state.isPaused)
-        assertEquals(1234L, state.activePlayTimeMs)
         assertFalse(state.controlsVisible)
     }
 

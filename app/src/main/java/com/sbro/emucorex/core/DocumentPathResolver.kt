@@ -106,6 +106,37 @@ object DocumentPathResolver {
         return prepareBiosSelection(context, rawPath)?.directoryPath
     }
 
+    /**
+     * Resolves the BIOS folder and the image to boot. [preferredFileName] is the user's pick among several
+     * images in that folder; it wins when it still names a valid image there, otherwise the automatic
+     * choice of [findPreferredBiosFileName] stands.
+     */
+    fun prepareBiosSelection(context: Context, rawPath: String?, preferredFileName: String?): PreparedBiosSelection? {
+        val selection = prepareBiosSelection(context, rawPath) ?: return null
+        val preferred = preferredFileName?.takeIf { it.isNotBlank() && it != selection.fileName } ?: return selection
+        val file = File(selection.directoryPath, preferred)
+        return if (file.parentFile?.absolutePath == File(selection.directoryPath).absolutePath && isValidPreparedBiosFile(file)) {
+            selection.copy(fileName = preferred)
+        } else {
+            selection
+        }
+    }
+
+    /**
+     * Every bootable BIOS image directly in [directoryPath]. Only top-level files can be picked: the core
+     * loads the chosen name from this folder (imported folders are flattened into it already).
+     */
+    fun listBiosImages(directoryPath: String?): List<File> {
+        if (directoryPath.isNullOrBlank()) return emptyList()
+        val dir = File(directoryPath)
+        if (!dir.isDirectory) return emptyList()
+        return dir.walkTopDown()
+            .maxDepth(1)
+            .filter(::isValidPreparedBiosFile)
+            .sortedBy { it.name.lowercase() }
+            .toList()
+    }
+
     fun prepareBiosSelection(context: Context, rawPath: String?): PreparedBiosSelection? {
         if (rawPath.isNullOrBlank()) return null
         if (!rawPath.startsWith("content://")) {

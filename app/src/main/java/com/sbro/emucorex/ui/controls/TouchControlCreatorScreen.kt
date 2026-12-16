@@ -1,5 +1,6 @@
 package com.sbro.emucorex.ui.controls
 
+import com.sbro.emucorex.ui.common.FadingLazyRow
 import android.graphics.Color as AndroidColor
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -21,7 +22,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -396,7 +396,7 @@ fun TouchControlCreatorScreen(
                         }
                     }
                 } else {
-                    LazyRow(
+                    FadingLazyRow(
                         modifier = Modifier.creatorSectionHorizontalViewport(),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                         contentPadding = PaddingValues(horizontal = 18.dp, vertical = 2.dp)
@@ -452,7 +452,7 @@ fun TouchControlCreatorScreen(
         }
         item {
             CreatorSection(title = stringResource(R.string.touch_control_creator_presets)) {
-                LazyRow(
+                FadingLazyRow(
                     modifier = Modifier.creatorSectionHorizontalViewport(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     contentPadding = PaddingValues(horizontal = 18.dp, vertical = 2.dp)
@@ -471,7 +471,7 @@ fun TouchControlCreatorScreen(
         }
         item {
             CreatorSection(title = stringResource(R.string.touch_control_creator_studio)) {
-                LazyRow(
+                FadingLazyRow(
                     modifier = Modifier
                         .creatorSectionHorizontalViewport()
                         .testTag("touch_control_creator_categories"),

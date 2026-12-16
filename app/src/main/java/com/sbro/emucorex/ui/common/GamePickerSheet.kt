@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
@@ -233,7 +232,7 @@ private fun GamePickerSheetContent(
             // ── Quick Letter Filter Row ──
             if (searchQuery.isBlank() && availableLetters.size > 1 && games.size >= 8) {
                 item(key = "picker-letters") {
-                    LazyRow(
+                    FadingLazyRow(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(top = 2.dp, bottom = 2.dp)

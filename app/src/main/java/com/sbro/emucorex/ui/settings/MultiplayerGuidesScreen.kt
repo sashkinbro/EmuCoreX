@@ -82,12 +82,12 @@ internal fun MultiplayerGuideDetailScreen(
             ScreenTopBar(
                 title = stringResource(multiplayerGuideTitle(guide)),
                 onBackClick = onBackClick,
-                modifier = Modifier.fillMaxWidth().widthIn(max = 920.dp)
+                modifier = Modifier.widthIn(max = 920.dp).fillMaxWidth()
             )
         }
         item(key = "guide-intro") {
             Card(
-                modifier = Modifier.fillMaxWidth().widthIn(max = 820.dp),
+                modifier = Modifier.widthIn(max = 820.dp).fillMaxWidth(),
                 shape = neonShape(26.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.72f))
@@ -138,7 +138,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.guideSection(
 ) {
     item(key = key) {
         Card(
-            modifier = Modifier.fillMaxWidth().widthIn(max = 820.dp),
+            modifier = Modifier.widthIn(max = 820.dp).fillMaxWidth(),
             shape = neonShape(22.dp),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.68f))

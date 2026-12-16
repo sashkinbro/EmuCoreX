@@ -1,5 +1,6 @@
 package com.sbro.emucorex.ui.store
 
+import com.sbro.emucorex.ui.common.FadingLazyRow
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -24,7 +25,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
@@ -46,6 +46,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PageSize
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
@@ -420,7 +421,7 @@ fun LazyGridScope.storeContent(
                     }
                 }
                 item(key = "store-shelf-${tab.key}-${shelf.key}-row", span = { GridItemSpan(maxLineSpan) }) {
-                    LazyRow(
+                    FadingLazyRow(
                         modifier = Modifier.animateItem().fillMaxWidth().expandIntoHorizontalPadding(horizontalPadding)
                             .enterRise("store-shelf-${tab.key}-${shelf.key}-row", shelfIndex + 1),
                         contentPadding = PaddingValues(horizontal = horizontalPadding),
@@ -620,7 +621,7 @@ private fun StoreFeaturedCarousel(
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.onBackground
         )
-        Box(
+        BoxWithConstraints(
             Modifier.pointerInput(Unit) {
                 awaitPointerEventScope {
                     while (true) {
@@ -630,10 +631,15 @@ private fun StoreFeaturedCarousel(
                 }
             }
         ) {
+            // On tablets a full-width 2:1 banner fills the whole screen height; show several
+            // banner-sized pages side by side instead.
+            val wide = maxWidth >= 720.dp
+            val pageWidth = if (wide) minOf(520.dp, (maxWidth - 10.dp) / 2) else maxWidth
             HorizontalPager(
                 state = pagerState,
                 pageSpacing = 10.dp,
-                modifier = Modifier.fillMaxWidth().widthIn(max = 1000.dp)
+                pageSize = if (wide) PageSize.Fixed(pageWidth) else PageSize.Fill,
+                modifier = Modifier.fillMaxWidth()
             ) { page ->
                 val item = items[page]
                 val interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
@@ -693,7 +699,7 @@ private fun StoreFeaturedCarousel(
                     }
                 }
             }
-            if (items.size > 1) {
+            if (items.size > 1 && !wide) {
                 Row(
                     modifier = Modifier
                         .align(Alignment.BottomEnd)

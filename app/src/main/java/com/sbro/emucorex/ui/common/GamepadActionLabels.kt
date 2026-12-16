@@ -27,6 +27,7 @@ fun gamepadActionLabelRes(actionId: String): Int = when (actionId) {
     "gun_recalibrate" -> R.string.settings_gamepad_action_gun_recalibrate
     "coin" -> R.string.settings_gamepad_action_coin
     "service" -> R.string.settings_gamepad_action_service
+    "walk" -> R.string.controls_action_walk
     GamepadManager.ACTION_QUICK_SAVE -> R.string.emulation_quick_save
     GamepadManager.ACTION_QUICK_LOAD -> R.string.emulation_quick_load
     GamepadManager.ACTION_FAST_FORWARD -> R.string.emulation_transport_fast_forward
