@@ -1,6 +1,7 @@
 package com.sbro.emucorex.ui.memorycards
 
 import android.annotation.SuppressLint
+import com.sbro.emucorex.ui.common.dialogCutoutPadding
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -712,6 +713,7 @@ private fun MemoryCardCreateDialog(
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                .dialogCutoutPadding()
                 .padding(
                     start = if (isLandscape) 10.dp else 14.dp,
                     top = if (isLandscape) 10.dp else 14.dp,
@@ -724,7 +726,7 @@ private fun MemoryCardCreateDialog(
                 modifier = Modifier
                     .fillMaxWidth(dialogWidthFraction)
                     .widthIn(max = dialogMaxWidth),
-                shape = neonShape(26.dp),
+                shape = neonShape(28.dp),
                 tonalElevation = 6.dp,
                 shadowElevation = 10.dp,
                 color = MaterialTheme.colorScheme.surface

@@ -350,7 +350,7 @@ private fun HubArticleContent(
                 Surface(
                     modifier = Modifier.widthIn(max = 760.dp).fillMaxWidth().padding(vertical = 4.dp),
                     shape = neonShape(16.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    color = MaterialTheme.colorScheme.surface,
                     onClick = { runCatching { uriHandler.openUri(source.url) } }
                 ) {
                     Row(modifier = Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -425,7 +425,7 @@ private fun HubRelatedMaterialCard(
             .fillMaxWidth()
             .padding(vertical = 5.dp),
         shape = neonShape(18.dp),
-        color = MaterialTheme.colorScheme.surfaceContainer,
+        color = MaterialTheme.colorScheme.surface,
         contentColor = MaterialTheme.colorScheme.onSurface,
         onClick = onClick
     ) {
@@ -598,7 +598,7 @@ private fun HubArticleBlock(
             Surface(
                 modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp),
                 shape = neonShape(20.dp),
-                color = MaterialTheme.colorScheme.surfaceContainer,
+                color = MaterialTheme.colorScheme.surface,
                 onClick = { onOpenVideo(providerId) }
             ) {
                 Row(modifier = Modifier.padding(18.dp), verticalAlignment = Alignment.CenterVertically) {

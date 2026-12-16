@@ -211,7 +211,7 @@ private fun ProjectCard(
     Surface(
         modifier = modifier.gamepadFocusableCard(shape = shape),
         shape = shape,
-        color = MaterialTheme.colorScheme.surfaceVariant,
+        color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
     ) {
         Column(
@@ -290,7 +290,7 @@ private fun ProjectsFooter(context: Context, failedMessage: String) {
             .fillMaxWidth()
             .padding(top = 4.dp, bottom = 12.dp),
         shape = neonShape(22.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant,
+        color = MaterialTheme.colorScheme.surface,
         border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
     ) {
         Column(

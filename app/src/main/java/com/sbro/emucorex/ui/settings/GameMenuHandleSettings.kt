@@ -1,0 +1,188 @@
+package com.sbro.emucorex.ui.settings
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Menu
+import androidx.compose.material.icons.rounded.Opacity
+import androidx.compose.material.icons.rounded.PhotoSizeSelectSmall
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import com.sbro.emucorex.R
+import com.sbro.emucorex.data.AppPreferences
+import com.sbro.emucorex.ui.common.FadingLazyRow
+import com.sbro.emucorex.ui.emulation.GameMenuHandleGlyph
+import com.sbro.emucorex.ui.emulation.GameMenuHandleLook
+import com.sbro.emucorex.ui.theme.neon.neonShape
+import com.sbro.emucorex.ui.theme.style.Surface
+import com.sbro.emucorex.ui.theme.style.TextButton
+import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
+
+private val HandleStyleNames = listOf(
+    AppPreferences.GAME_MENU_HANDLE_STYLE_PILL to R.string.game_menu_handle_style_pill,
+    AppPreferences.GAME_MENU_HANDLE_STYLE_GLASS to R.string.game_menu_handle_style_glass,
+    AppPreferences.GAME_MENU_HANDLE_STYLE_NEON to R.string.game_menu_handle_style_neon,
+    AppPreferences.GAME_MENU_HANDLE_STYLE_TAB to R.string.game_menu_handle_style_tab,
+    AppPreferences.GAME_MENU_HANDLE_STYLE_DOTS to R.string.game_menu_handle_style_dots
+)
+
+/** The game-menu edge handle: on/off, then style (with live previews), side, size, opacity and position. */
+@Composable
+internal fun GameMenuEdgeHandleToggle() {
+    val context = LocalContext.current
+    val preferences = remember(context) { AppPreferences(context) }
+    val scope = rememberCoroutineScope()
+    val enabled by preferences.gameMenuEdgeHandle.collectAsState(initial = true)
+    val style by preferences.gameMenuHandleStyle.collectAsState(initial = AppPreferences.GAME_MENU_HANDLE_STYLE_PILL)
+    val size by preferences.gameMenuHandleSize.collectAsState(initial = AppPreferences.DEFAULT_GAME_MENU_HANDLE_SIZE)
+    val opacity by preferences.gameMenuHandleOpacity.collectAsState(initial = AppPreferences.DEFAULT_GAME_MENU_HANDLE_OPACITY)
+    val left by preferences.gameMenuHandleLeft.collectAsState(initial = false)
+    val position by preferences.gameMenuHandlePosition.collectAsState(initial = AppPreferences.DEFAULT_GAME_MENU_HANDLE_POSITION)
+
+    ToggleItem(
+        icon = Icons.Rounded.Menu,
+        title = stringResource(R.string.game_menu_edge_handle),
+        subtitle = stringResource(R.string.game_menu_edge_handle_desc),
+        checked = enabled,
+        onCheckedChange = { scope.launch { preferences.setGameMenuEdgeHandle(it) } },
+        helpText = stringResource(R.string.game_menu_edge_handle_help)
+    )
+    if (!enabled) return
+
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            text = stringResource(R.string.game_menu_handle_style),
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.padding(horizontal = 16.dp)
+        )
+        FadingLazyRow(
+            modifier = Modifier.fillMaxWidth(),
+            contentPadding = PaddingValues(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            items(HandleStyleNames) { (value, label) ->
+                HandleStylePreview(
+                    look = GameMenuHandleLook(style = value, sizePercent = size, opacityPercent = opacity, left = left),
+                    label = stringResource(label),
+                    selected = value == style,
+                    onClick = { scope.launch { preferences.setGameMenuHandleStyle(value) } }
+                )
+            }
+        }
+    }
+    ChoiceSection(
+        title = stringResource(R.string.game_menu_handle_side),
+        options = listOf(
+            0 to stringResource(R.string.game_menu_handle_side_right),
+            1 to stringResource(R.string.game_menu_handle_side_left)
+        ),
+        selectedValue = if (left) 1 else 0,
+        onSelect = { scope.launch { preferences.setGameMenuHandleLeft(it == 1) } }
+    )
+    SliderItem(
+        icon = Icons.Rounded.PhotoSizeSelectSmall,
+        title = stringResource(R.string.game_menu_handle_size),
+        subtitle = "$size%",
+        value = size.toFloat(),
+        range = AppPreferences.MIN_GAME_MENU_HANDLE_SIZE.toFloat()..AppPreferences.MAX_GAME_MENU_HANDLE_SIZE.toFloat(),
+        steps = (AppPreferences.MAX_GAME_MENU_HANDLE_SIZE - AppPreferences.MIN_GAME_MENU_HANDLE_SIZE) / 10 - 1,
+        onValueChange = { scope.launch { preferences.setGameMenuHandleSize((it / 10f).roundToInt() * 10) } },
+        onResetToDefault = { scope.launch { preferences.setGameMenuHandleSize(AppPreferences.DEFAULT_GAME_MENU_HANDLE_SIZE) } }
+    )
+    SliderItem(
+        icon = Icons.Rounded.Opacity,
+        title = stringResource(R.string.game_menu_handle_opacity),
+        subtitle = "$opacity%",
+        value = opacity.toFloat(),
+        range = AppPreferences.MIN_GAME_MENU_HANDLE_OPACITY.toFloat()..AppPreferences.MAX_GAME_MENU_HANDLE_OPACITY.toFloat(),
+        steps = (AppPreferences.MAX_GAME_MENU_HANDLE_OPACITY - AppPreferences.MIN_GAME_MENU_HANDLE_OPACITY) / 5 - 1,
+        onValueChange = { scope.launch { preferences.setGameMenuHandleOpacity((it / 5f).roundToInt() * 5) } },
+        onResetToDefault = { scope.launch { preferences.setGameMenuHandleOpacity(AppPreferences.DEFAULT_GAME_MENU_HANDLE_OPACITY) } }
+    )
+    Column(modifier = Modifier.padding(horizontal = 16.dp)) {
+        Text(
+            text = stringResource(R.string.game_menu_handle_move_hint),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        if (position != AppPreferences.DEFAULT_GAME_MENU_HANDLE_POSITION) {
+            TextButton(onClick = {
+                scope.launch { preferences.setGameMenuHandlePosition(AppPreferences.DEFAULT_GAME_MENU_HANDLE_POSITION) }
+            }) { Text(stringResource(R.string.game_menu_handle_reset_position)) }
+        }
+    }
+}
+
+/** A tiny "game screen" with the handle drawn on its edge, so each style can be judged before choosing it. */
+@Composable
+private fun HandleStylePreview(
+    look: GameMenuHandleLook,
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    val scheme = MaterialTheme.colorScheme
+    val shape = neonShape(16.dp)
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Surface(
+            modifier = Modifier
+                .size(width = 76.dp, height = 96.dp)
+                .selectable(selected = selected, role = Role.RadioButton, onClick = onClick),
+            shape = shape,
+            color = Color.Transparent,
+            border = BorderStroke(
+                if (selected) 2.dp else 1.dp,
+                if (selected) scheme.primary else scheme.outlineVariant.copy(alpha = 0.6f)
+            )
+        ) {
+            Box(
+                modifier = Modifier
+                    .clip(shape)
+                    .background(
+                        Brush.linearGradient(listOf(Color(0xFF1B2433), Color(0xFF0B0E14), Color(0xFF1E1A2B)))
+                    ),
+                contentAlignment = if (look.left) Alignment.CenterStart else Alignment.CenterEnd
+            ) {
+                // Previews draw at a fixed size so the cards stay comparable; the size slider still shows live.
+                GameMenuHandleGlyph(look = look.copy(sizePercent = look.sizePercent.coerceAtMost(110)), progress = 0f)
+            }
+        }
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            color = if (selected) scheme.primary else scheme.onSurfaceVariant,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+            textAlign = TextAlign.Center
+        )
+    }
+}

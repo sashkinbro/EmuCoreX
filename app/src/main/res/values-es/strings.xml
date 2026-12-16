@@ -3561,4 +3561,21 @@
     <string name="controls_feel_title">Stick en pantalla y atenuación</string>
     <string name="controls_feel_game_own_toggle">Ajustes propios para este juego</string>
     <string name="controls_feel_game_own_toggle_desc">Desactivado: el juego usa Ajustes → Controles</string>
+    <string name="game_menu_edge_handle">Pestaña del menú de juego</string>
+    <string name="game_menu_edge_handle_open">Abrir menú de juego</string>
+    <string name="game_menu_handle_style">Estilo de la pestaña</string>
+    <string name="game_menu_handle_style_pill">Línea</string>
+    <string name="game_menu_handle_style_glass">Cristal</string>
+    <string name="game_menu_handle_style_neon">Neón</string>
+    <string name="game_menu_handle_style_tab">Lengüeta</string>
+    <string name="game_menu_handle_style_dots">Puntos</string>
+    <string name="game_menu_handle_side">Borde de la pantalla</string>
+    <string name="game_menu_handle_side_right">Derecha</string>
+    <string name="game_menu_handle_side_left">Izquierda</string>
+    <string name="game_menu_handle_size">Tamaño de la pestaña</string>
+    <string name="game_menu_handle_opacity">Opacidad de la pestaña</string>
+    <string name="game_menu_handle_move_hint">En el juego, arrastra la pestaña arriba o abajo para moverla. Se atenúa junto con los controles en pantalla cuando no los usas.</string>
+    <string name="game_menu_handle_reset_position">Restablecer posición</string>
+    <string name="game_menu_edge_handle_desc">Una pestaña fina en el borde de la pantalla: tira de ella o tócala para abrir el menú de juego.</string>
+    <string name="game_menu_edge_handle_help">Muestra una pequeña pestaña semitransparente en el borde de la pantalla del juego. Tira de ella hacia dentro o tócala para abrir el menú de juego sin buscar el botón de menú. Arrástrala arriba o abajo para moverla; los gestos sobre la pestaña no cuentan como gesto de volver del sistema. Elige abajo su aspecto, lado, tamaño y opacidad, o desactívala si estorba a los controles en pantalla.</string>
 </resources>

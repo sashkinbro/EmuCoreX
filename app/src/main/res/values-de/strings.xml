@@ -3561,4 +3561,21 @@
     <string name="controls_feel_title">Bildschirm-Stick &amp; Abdunkeln</string>
     <string name="controls_feel_game_own_toggle">Eigene Einstellungen für dieses Spiel</string>
     <string name="controls_feel_game_own_toggle_desc">Aus: Das Spiel folgt Einstellungen → Steuerung</string>
+    <string name="game_menu_edge_handle">Spielmenü-Griff am Rand</string>
+    <string name="game_menu_edge_handle_open">Spielmenü öffnen</string>
+    <string name="game_menu_handle_style">Griff-Stil</string>
+    <string name="game_menu_handle_style_pill">Linie</string>
+    <string name="game_menu_handle_style_glass">Glas</string>
+    <string name="game_menu_handle_style_neon">Neon</string>
+    <string name="game_menu_handle_style_tab">Lasche</string>
+    <string name="game_menu_handle_style_dots">Punkte</string>
+    <string name="game_menu_handle_side">Bildschirmrand</string>
+    <string name="game_menu_handle_side_right">Rechts</string>
+    <string name="game_menu_handle_side_left">Links</string>
+    <string name="game_menu_handle_size">Griffgröße</string>
+    <string name="game_menu_handle_opacity">Griff-Deckkraft</string>
+    <string name="game_menu_handle_move_hint">Im Spiel den Griff nach oben oder unten ziehen, um ihn zu verschieben. Er blendet zusammen mit der ungenutzten Bildschirmsteuerung ab.</string>
+    <string name="game_menu_handle_reset_position">Position zurücksetzen</string>
+    <string name="game_menu_edge_handle_desc">Eine schmale Lasche am Bildschirmrand: ziehen oder tippen, um das Spielmenü zu öffnen.</string>
+    <string name="game_menu_edge_handle_help">Zeigt eine kleine, halbtransparente Lasche am Rand des Spielbildschirms. Nach innen ziehen oder tippen öffnet das Spielmenü, ohne zur Menütaste greifen zu müssen. Nach oben oder unten ziehen verschiebt sie; Wischen auf der Lasche gilt nicht als System-Zurück-Geste. Wähle unten Aussehen, Seite, Größe und Deckkraft oder schalte sie aus, wenn sie die Bildschirmsteuerung stört.</string>
 </resources>

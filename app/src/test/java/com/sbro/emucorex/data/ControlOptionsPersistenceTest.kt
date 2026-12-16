@@ -31,6 +31,12 @@ class ControlOptionsPersistenceTest {
         assertEquals(AppPreferences.HOTKEY_ACTIONS.toSet(), AppPreferences.DEFAULT_HOTKEYS.keys)
     }
 
+    @Test fun overlayAutoDimIsOnByDefault() {
+        assertTrue(AppPreferences.DEFAULT_OVERLAY_AUTO_DIM_SECONDS in 1..AppPreferences.MAX_OVERLAY_AUTO_DIM_SECONDS)
+        assertEquals(AppPreferences.DEFAULT_OVERLAY_AUTO_DIM_SECONDS, ControlFeelOverride().autoDimSeconds)
+        assertEquals("off stays off", 0, ControlFeelOverride(autoDimSeconds = 0).sanitized().autoDimSeconds)
+    }
+
     @Test fun feelOverrideIsSanitized() {
         val f = ControlFeelOverride(deadzonePercent = 500, response = 9, autoDimSeconds = -3, dimOpacity = 1).sanitized()
         assertEquals(AppPreferences.MAX_TOUCH_STICK_DEADZONE, f.deadzonePercent)

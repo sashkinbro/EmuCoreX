@@ -3581,4 +3581,21 @@
     <string name="controls_feel_title">Gałka ekranowa i przyciemnianie</string>
     <string name="controls_feel_game_own_toggle">Własne ustawienia tej gry</string>
     <string name="controls_feel_game_own_toggle_desc">Wyłączone: gra używa Ustawienia → Sterowanie</string>
+    <string name="game_menu_edge_handle">Uchwyt menu gry przy krawędzi</string>
+    <string name="game_menu_edge_handle_open">Otwórz menu gry</string>
+    <string name="game_menu_handle_style">Wygląd uchwytu</string>
+    <string name="game_menu_handle_style_pill">Pasek</string>
+    <string name="game_menu_handle_style_glass">Szkło</string>
+    <string name="game_menu_handle_style_neon">Neon</string>
+    <string name="game_menu_handle_style_tab">Języczek</string>
+    <string name="game_menu_handle_style_dots">Kropki</string>
+    <string name="game_menu_handle_side">Krawędź ekranu</string>
+    <string name="game_menu_handle_side_right">Prawa</string>
+    <string name="game_menu_handle_side_left">Lewa</string>
+    <string name="game_menu_handle_size">Rozmiar uchwytu</string>
+    <string name="game_menu_handle_opacity">Krycie uchwytu</string>
+    <string name="game_menu_handle_move_hint">W grze przeciągnij uchwyt w górę lub w dół, aby go przesunąć. Blednie razem z nieużywanymi przyciskami ekranowymi.</string>
+    <string name="game_menu_handle_reset_position">Resetuj położenie</string>
+    <string name="game_menu_edge_handle_desc">Cienki języczek przy krawędzi ekranu: pociągnij lub dotknij, aby otworzyć menu gry.</string>
+    <string name="game_menu_edge_handle_help">Pokazuje mały, półprzezroczysty języczek przy krawędzi ekranu gry. Pociągnij go do środka lub dotknij, aby otworzyć menu gry bez sięgania po przycisk menu. Przeciągnij w górę lub w dół, aby go przesunąć; przesunięcia po języczku nie są traktowane jak systemowy gest wstecz. Poniżej wybierz wygląd, stronę, rozmiar i krycie albo wyłącz go, jeśli przeszkadza przyciskom ekranowym.</string>
 </resources>

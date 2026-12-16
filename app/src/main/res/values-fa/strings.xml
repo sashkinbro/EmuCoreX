@@ -3574,4 +3574,21 @@
     <string name="controls_feel_title">آنالوگ صفحه و کم‌رنگ شدن</string>
     <string name="controls_feel_game_own_toggle">تنظیمات جداگانه برای این بازی</string>
     <string name="controls_feel_game_own_toggle_desc">خاموش: بازی از تنظیمات ← کنترل‌ها پیروی می‌کند</string>
+    <string name="game_menu_edge_handle">دستگیره منوی بازی در لبه</string>
+    <string name="game_menu_edge_handle_open">باز کردن منوی بازی</string>
+    <string name="game_menu_handle_style">ظاهر دستگیره</string>
+    <string name="game_menu_handle_style_pill">خط</string>
+    <string name="game_menu_handle_style_glass">شیشه</string>
+    <string name="game_menu_handle_style_neon">نئون</string>
+    <string name="game_menu_handle_style_tab">زبانه</string>
+    <string name="game_menu_handle_style_dots">نقطه‌ها</string>
+    <string name="game_menu_handle_side">لبه صفحه</string>
+    <string name="game_menu_handle_side_right">راست</string>
+    <string name="game_menu_handle_side_left">چپ</string>
+    <string name="game_menu_handle_size">اندازه دستگیره</string>
+    <string name="game_menu_handle_opacity">میزان پررنگی دستگیره</string>
+    <string name="game_menu_handle_move_hint">در بازی، دستگیره را بالا یا پایین بکشید تا جابه‌جا شود. وقتی کنترل‌های صفحه را لمس نکنید، همراه آن‌ها کم‌رنگ می‌شود.</string>
+    <string name="game_menu_handle_reset_position">بازنشانی موقعیت</string>
+    <string name="game_menu_edge_handle_desc">زبانه‌ای باریک در لبه صفحه: آن را بکشید یا لمس کنید تا منوی بازی باز شود.</string>
+    <string name="game_menu_edge_handle_help">زبانه‌ای کوچک و نیمه‌شفاف در لبه صفحه بازی نشان می‌دهد. آن را به داخل بکشید یا لمس کنید تا بدون دکمه منو، منوی بازی باز شود. برای جابه‌جایی آن را بالا یا پایین بکشید؛ کشیدن روی زبانه حرکت بازگشت سیستم حساب نمی‌شود. ظاهر، سمت، اندازه و پررنگی آن را در پایین انتخاب کنید، یا اگر مزاحم کنترل‌های صفحه است خاموشش کنید.</string>
 </resources>

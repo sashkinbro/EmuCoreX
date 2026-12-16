@@ -89,7 +89,7 @@ internal fun MultiplayerGuideDetailScreen(
             Card(
                 modifier = Modifier.widthIn(max = 820.dp).fillMaxWidth(),
                 shape = neonShape(26.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.72f))
             ) {
                 Column(
@@ -140,7 +140,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.guideSection(
         Card(
             modifier = Modifier.widthIn(max = 820.dp).fillMaxWidth(),
             shape = neonShape(22.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.68f))
         ) {
             Column(

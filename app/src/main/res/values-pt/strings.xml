@@ -3561,4 +3561,21 @@
     <string name="controls_feel_title">Analógico no ecrã e esbatimento</string>
     <string name="controls_feel_game_own_toggle">Definições próprias deste jogo</string>
     <string name="controls_feel_game_own_toggle_desc">Desligado: o jogo segue Definições → Controles</string>
+    <string name="game_menu_edge_handle">Alça do menu do jogo</string>
+    <string name="game_menu_edge_handle_open">Abrir menu do jogo</string>
+    <string name="game_menu_handle_style">Estilo da alça</string>
+    <string name="game_menu_handle_style_pill">Linha</string>
+    <string name="game_menu_handle_style_glass">Vidro</string>
+    <string name="game_menu_handle_style_neon">Neon</string>
+    <string name="game_menu_handle_style_tab">Aba</string>
+    <string name="game_menu_handle_style_dots">Pontos</string>
+    <string name="game_menu_handle_side">Borda da tela</string>
+    <string name="game_menu_handle_side_right">Direita</string>
+    <string name="game_menu_handle_side_left">Esquerda</string>
+    <string name="game_menu_handle_size">Tamanho da alça</string>
+    <string name="game_menu_handle_opacity">Opacidade da alça</string>
+    <string name="game_menu_handle_move_hint">No jogo, arraste a alça para cima ou para baixo para movê-la. Ela esmaece junto com os controles na tela quando não são usados.</string>
+    <string name="game_menu_handle_reset_position">Redefinir posição</string>
+    <string name="game_menu_edge_handle_desc">Uma aba fina na borda da tela: puxe ou toque para abrir o menu do jogo.</string>
+    <string name="game_menu_edge_handle_help">Mostra uma pequena aba semitransparente na borda da tela do jogo. Puxe-a para dentro ou toque para abrir o menu do jogo sem procurar o botão de menu. Arraste para cima ou para baixo para movê-la; gestos sobre a aba não contam como o gesto de voltar do sistema. Escolha abaixo o estilo, o lado, o tamanho e a opacidade, ou desative se atrapalhar os controles na tela.</string>
 </resources>

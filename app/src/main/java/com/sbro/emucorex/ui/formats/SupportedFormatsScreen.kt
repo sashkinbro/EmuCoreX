@@ -541,7 +541,7 @@ private fun ConverterProgressDialog(
                     .widthIn(max = 560.dp)
                     .fillMaxWidth()
                     .heightIn(max = maxHeight),
-                shape = neonShape(24.dp),
+                shape = neonShape(28.dp),
                 color = MaterialTheme.colorScheme.surface,
                 tonalElevation = 6.dp,
                 shadowElevation = 16.dp,

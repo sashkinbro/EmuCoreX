@@ -2067,27 +2067,57 @@ fun EmulationScreen(
             }
         }
 
+        // Idle dimming is shared by the on-screen controls and the game-menu edge handle, so it is
+        // hoisted out of the overlay block; touching either one wakes both.
+        val globalAutoDimSeconds by controlPreferences.overlayAutoDimSeconds.collectAsState(initial = AppPreferences.DEFAULT_OVERLAY_AUTO_DIM_SECONDS)
+        val globalDimOpacity by controlPreferences.overlayDimOpacity.collectAsState(initial = AppPreferences.DEFAULT_OVERLAY_DIM_OPACITY)
+        val autoDimSeconds = gameControlFeel?.autoDimSeconds ?: globalAutoDimSeconds
+        val dimOpacity = gameControlFeel?.dimOpacity ?: globalDimOpacity
+        var lastOverlayTouchNanos by remember { mutableLongStateOf(0L) }
+        var overlayIdle by remember { mutableStateOf(false) }
+        LaunchedEffect(lastOverlayTouchNanos, autoDimSeconds) {
+            overlayIdle = false
+            if (autoDimSeconds > 0) {
+                kotlinx.coroutines.delay(autoDimSeconds * 1000L)
+                overlayIdle = true
+            }
+        }
+        val dimFactor by animateFloatAsState(
+            targetValue = if (overlayIdle) dimOpacity / 100f else 1f,
+            animationSpec = tween(durationMillis = if (overlayIdle) 600 else 120),
+            label = "overlay_auto_dim"
+        )
+        val gameMenuEdgeHandle by controlPreferences.gameMenuEdgeHandle.collectAsState(initial = true)
+        val gameMenuHandleStyle by controlPreferences.gameMenuHandleStyle.collectAsState(initial = AppPreferences.GAME_MENU_HANDLE_STYLE_PILL)
+        val gameMenuHandleSize by controlPreferences.gameMenuHandleSize.collectAsState(initial = AppPreferences.DEFAULT_GAME_MENU_HANDLE_SIZE)
+        val gameMenuHandleOpacity by controlPreferences.gameMenuHandleOpacity.collectAsState(initial = AppPreferences.DEFAULT_GAME_MENU_HANDLE_OPACITY)
+        val gameMenuHandleLeft by controlPreferences.gameMenuHandleLeft.collectAsState(initial = false)
+        val gameMenuHandlePosition by controlPreferences.gameMenuHandlePosition.collectAsState(initial = AppPreferences.DEFAULT_GAME_MENU_HANDLE_POSITION)
+        AnimatedVisibility(
+            visible = gameMenuEdgeHandle && !uiState.showMenu && !showControlsEditor,
+            enter = fadeIn(tween(220)),
+            exit = fadeOut(tween(140)),
+            modifier = Modifier.fillMaxSize().zIndex(27f)
+        ) {
+            GameMenuEdgeHandleHost(
+                look = GameMenuHandleLook(
+                    style = gameMenuHandleStyle,
+                    sizePercent = gameMenuHandleSize,
+                    opacityPercent = gameMenuHandleOpacity,
+                    left = gameMenuHandleLeft
+                ),
+                position = gameMenuHandlePosition,
+                dimFactor = if (shouldShowOverlay) dimFactor else 1f,
+                contentDescription = stringResource(R.string.game_menu_edge_handle_open),
+                onInteraction = { lastOverlayTouchNanos = System.nanoTime() },
+                onPositionCommit = { fraction -> scope.launch { controlPreferences.setGameMenuHandlePosition(fraction) } },
+                onOpen = toggleMenuClick
+            )
+        }
+
         // On-screen controls
         if (shouldShowOverlay && !uiState.showMenu && !showControlsEditor) {
             val scaleFactor = uiState.overlayScale / 100f
-            val globalAutoDimSeconds by controlPreferences.overlayAutoDimSeconds.collectAsState(initial = 0)
-            val globalDimOpacity by controlPreferences.overlayDimOpacity.collectAsState(initial = AppPreferences.DEFAULT_OVERLAY_DIM_OPACITY)
-            val autoDimSeconds = gameControlFeel?.autoDimSeconds ?: globalAutoDimSeconds
-            val dimOpacity = gameControlFeel?.dimOpacity ?: globalDimOpacity
-            var lastOverlayTouchNanos by remember { mutableLongStateOf(0L) }
-            var overlayIdle by remember { mutableStateOf(false) }
-            LaunchedEffect(lastOverlayTouchNanos, autoDimSeconds) {
-                overlayIdle = false
-                if (autoDimSeconds > 0) {
-                    kotlinx.coroutines.delay(autoDimSeconds * 1000L)
-                    overlayIdle = true
-                }
-            }
-            val dimFactor by animateFloatAsState(
-                targetValue = if (overlayIdle) dimOpacity / 100f else 1f,
-                animationSpec = tween(durationMillis = if (overlayIdle) 600 else 120),
-                label = "overlay_auto_dim"
-            )
             val alpha = uiState.overlayOpacity / 100f * dimFactor
             // Observes touches on the overlay without consuming them, to wake it from idle dimming.
             val overlayActivity = Modifier.pointerInput(autoDimSeconds) {

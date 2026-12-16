@@ -3559,4 +3559,21 @@
     <string name="controls_feel_title">Levetta su schermo e attenuazione</string>
     <string name="controls_feel_game_own_toggle">Impostazioni proprie per questo gioco</string>
     <string name="controls_feel_game_own_toggle_desc">Disattivato: il gioco segue Impostazioni → Controlli</string>
+    <string name="game_menu_edge_handle">Linguetta del menu di gioco</string>
+    <string name="game_menu_edge_handle_open">Apri menu di gioco</string>
+    <string name="game_menu_handle_style">Stile della linguetta</string>
+    <string name="game_menu_handle_style_pill">Linea</string>
+    <string name="game_menu_handle_style_glass">Vetro</string>
+    <string name="game_menu_handle_style_neon">Neon</string>
+    <string name="game_menu_handle_style_tab">Aletta</string>
+    <string name="game_menu_handle_style_dots">Punti</string>
+    <string name="game_menu_handle_side">Bordo dello schermo</string>
+    <string name="game_menu_handle_side_right">Destra</string>
+    <string name="game_menu_handle_side_left">Sinistra</string>
+    <string name="game_menu_handle_size">Dimensione della linguetta</string>
+    <string name="game_menu_handle_opacity">Opacità della linguetta</string>
+    <string name="game_menu_handle_move_hint">In gioco, trascina la linguetta su o giù per spostarla. Si attenua insieme ai controlli a schermo quando non li usi.</string>
+    <string name="game_menu_handle_reset_position">Ripristina posizione</string>
+    <string name="game_menu_edge_handle_desc">Una linguetta sottile sul bordo dello schermo: tirala o toccala per aprire il menu di gioco.</string>
+    <string name="game_menu_edge_handle_help">Mostra una piccola linguetta semitrasparente sul bordo dello schermo di gioco. Tirala verso l’interno o toccala per aprire il menu di gioco senza cercare il pulsante menu. Trascinala su o giù per spostarla; i gesti sulla linguetta non contano come gesto Indietro di sistema. Scegli qui sotto stile, lato, dimensione e opacità, oppure disattivala se intralcia i controlli a schermo.</string>
 </resources>

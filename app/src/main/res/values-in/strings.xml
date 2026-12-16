@@ -3573,4 +3573,21 @@
     <string name="controls_feel_title">Stik layar &amp; peredupan</string>
     <string name="controls_feel_game_own_toggle">Pengaturan khusus game ini</string>
     <string name="controls_feel_game_own_toggle_desc">Mati: game mengikuti Pengaturan → Kontrol</string>
+    <string name="game_menu_edge_handle">Gagang menu game di tepi</string>
+    <string name="game_menu_edge_handle_open">Buka menu game</string>
+    <string name="game_menu_handle_style">Gaya gagang</string>
+    <string name="game_menu_handle_style_pill">Garis</string>
+    <string name="game_menu_handle_style_glass">Kaca</string>
+    <string name="game_menu_handle_style_neon">Neon</string>
+    <string name="game_menu_handle_style_tab">Tab</string>
+    <string name="game_menu_handle_style_dots">Titik</string>
+    <string name="game_menu_handle_side">Tepi layar</string>
+    <string name="game_menu_handle_side_right">Kanan</string>
+    <string name="game_menu_handle_side_left">Kiri</string>
+    <string name="game_menu_handle_size">Ukuran gagang</string>
+    <string name="game_menu_handle_opacity">Opasitas gagang</string>
+    <string name="game_menu_handle_move_hint">Di dalam game, seret gagang ke atas atau ke bawah untuk memindahkannya. Gagang ikut meredup bersama kontrol layar saat tidak dipakai.</string>
+    <string name="game_menu_handle_reset_position">Atur ulang posisi</string>
+    <string name="game_menu_edge_handle_desc">Tab tipis di tepi layar: tarik atau ketuk untuk membuka menu game.</string>
+    <string name="game_menu_edge_handle_help">Menampilkan tab kecil semi-transparan di tepi layar game. Tarik ke dalam atau ketuk untuk membuka menu game tanpa menjangkau tombol menu. Seret ke atas atau ke bawah untuk memindahkannya; tarikan pada tab tidak dianggap gestur kembali sistem. Pilih tampilan, sisi, ukuran, dan opasitasnya di bawah, atau matikan jika mengganggu kontrol layar.</string>
 </resources>

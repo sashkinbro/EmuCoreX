@@ -3560,4 +3560,21 @@
     <string name="controls_feel_title">屏幕摇杆与闲置淡化</string>
     <string name="controls_feel_game_own_toggle">此游戏的专属设置</string>
     <string name="controls_feel_game_own_toggle_desc">关闭：游戏沿用 设置 → 控制</string>
+    <string name="game_menu_edge_handle">游戏菜单边缘把手</string>
+    <string name="game_menu_edge_handle_open">打开游戏菜单</string>
+    <string name="game_menu_handle_style">把手样式</string>
+    <string name="game_menu_handle_style_pill">细条</string>
+    <string name="game_menu_handle_style_glass">玻璃</string>
+    <string name="game_menu_handle_style_neon">霓虹</string>
+    <string name="game_menu_handle_style_tab">侧标签</string>
+    <string name="game_menu_handle_style_dots">圆点</string>
+    <string name="game_menu_handle_side">屏幕边缘</string>
+    <string name="game_menu_handle_side_right">右侧</string>
+    <string name="game_menu_handle_side_left">左侧</string>
+    <string name="game_menu_handle_size">把手大小</string>
+    <string name="game_menu_handle_opacity">把手不透明度</string>
+    <string name="game_menu_handle_move_hint">游戏中上下拖动把手即可移动它。屏幕按键闲置时，它会和按键一起变淡。</string>
+    <string name="game_menu_handle_reset_position">重置位置</string>
+    <string name="game_menu_edge_handle_desc">屏幕边缘的细长把手：拉出或轻点即可打开游戏菜单。</string>
+    <string name="game_menu_edge_handle_help">在游戏画面边缘显示一个半透明的小把手。向内拉出或轻点即可打开游戏菜单，无需去找菜单按钮。上下拖动可移动位置；在把手上的滑动不会被当作系统返回手势。可在下方选择样式、所在边、大小和不透明度；如果它妨碍屏幕按键，也可以关闭。</string>
 </resources>

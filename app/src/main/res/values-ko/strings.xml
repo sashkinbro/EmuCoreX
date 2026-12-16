@@ -3558,4 +3558,21 @@
     <string name="controls_feel_title">화면 스틱 및 자동 흐림</string>
     <string name="controls_feel_game_own_toggle">이 게임 전용 설정</string>
     <string name="controls_feel_game_own_toggle_desc">끔: 게임이 설정 → 컨트롤을 따릅니다</string>
+    <string name="game_menu_edge_handle">게임 메뉴 가장자리 탭</string>
+    <string name="game_menu_edge_handle_open">게임 메뉴 열기</string>
+    <string name="game_menu_handle_style">탭 스타일</string>
+    <string name="game_menu_handle_style_pill">라인</string>
+    <string name="game_menu_handle_style_glass">글래스</string>
+    <string name="game_menu_handle_style_neon">네온</string>
+    <string name="game_menu_handle_style_tab">탭</string>
+    <string name="game_menu_handle_style_dots">점</string>
+    <string name="game_menu_handle_side">화면 가장자리</string>
+    <string name="game_menu_handle_side_right">오른쪽</string>
+    <string name="game_menu_handle_side_left">왼쪽</string>
+    <string name="game_menu_handle_size">탭 크기</string>
+    <string name="game_menu_handle_opacity">탭 불투명도</string>
+    <string name="game_menu_handle_move_hint">게임 중 탭을 위아래로 끌어 위치를 옮길 수 있습니다. 화면 컨트롤을 쓰지 않으면 함께 흐려집니다.</string>
+    <string name="game_menu_handle_reset_position">위치 초기화</string>
+    <string name="game_menu_edge_handle_desc">화면 가장자리의 얇은 탭: 당기거나 탭하면 게임 메뉴가 열립니다.</string>
+    <string name="game_menu_edge_handle_help">게임 화면 가장자리에 작고 반투명한 탭을 표시합니다. 안쪽으로 당기거나 탭하면 메뉴 버튼 없이 게임 메뉴가 열립니다. 위아래로 끌어 위치를 옮길 수 있으며, 탭 위의 스와이프는 시스템 뒤로 가기 제스처로 처리되지 않습니다. 아래에서 모양, 방향, 크기, 불투명도를 고르거나 화면 컨트롤에 방해가 되면 끄세요.</string>
 </resources>

@@ -3563,4 +3563,21 @@
     <string name="controls_feel_title">العصا على الشاشة والتعتيم عند الخمول</string>
     <string name="controls_feel_game_own_toggle">إعدادات خاصة بهذه اللعبة</string>
     <string name="controls_feel_game_own_toggle_desc">عند الإيقاف: تتبع اللعبة الإعدادات ← التحكم</string>
+    <string name="game_menu_edge_handle">مقبض قائمة اللعبة على الحافة</string>
+    <string name="game_menu_edge_handle_open">فتح قائمة اللعبة</string>
+    <string name="game_menu_handle_style">شكل المقبض</string>
+    <string name="game_menu_handle_style_pill">خط</string>
+    <string name="game_menu_handle_style_glass">زجاج</string>
+    <string name="game_menu_handle_style_neon">نيون</string>
+    <string name="game_menu_handle_style_tab">لسان</string>
+    <string name="game_menu_handle_style_dots">نقاط</string>
+    <string name="game_menu_handle_side">حافة الشاشة</string>
+    <string name="game_menu_handle_side_right">يمين</string>
+    <string name="game_menu_handle_side_left">يسار</string>
+    <string name="game_menu_handle_size">حجم المقبض</string>
+    <string name="game_menu_handle_opacity">عتامة المقبض</string>
+    <string name="game_menu_handle_move_hint">أثناء اللعب، اسحب المقبض لأعلى أو لأسفل لتحريكه. يخفت مع أزرار التحكم على الشاشة عند عدم لمسها.</string>
+    <string name="game_menu_handle_reset_position">إعادة تعيين الموضع</string>
+    <string name="game_menu_edge_handle_desc">لسان رفيع على حافة الشاشة: اسحبه أو المسه لفتح قائمة اللعبة.</string>
+    <string name="game_menu_edge_handle_help">يعرض لسانًا صغيرًا شبه شفاف على حافة شاشة اللعبة. اسحبه للداخل أو المسه لفتح قائمة اللعبة دون الوصول إلى زر القائمة. اسحبه لأعلى أو لأسفل لتحريكه؛ ولا يُعتبر السحب عليه إيماءة الرجوع في النظام. اختر شكله وجانبه وحجمه وعتامته أدناه، أو أوقفه إذا كان يعيق أزرار التحكم على الشاشة.</string>
 </resources>

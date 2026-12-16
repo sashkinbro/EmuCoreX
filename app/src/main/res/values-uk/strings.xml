@@ -3570,4 +3570,21 @@
     <string name="controls_feel_title">Екранний стік і приглушення</string>
     <string name="controls_feel_game_own_toggle">Власні налаштування для цієї гри</string>
     <string name="controls_feel_game_own_toggle_desc">Вимкнено: гра використовує Налаштування → Керування</string>
+    <string name="game_menu_edge_handle">Ручка ігрового меню</string>
+    <string name="game_menu_edge_handle_open">Відкрити ігрове меню</string>
+    <string name="game_menu_handle_style">Вигляд ручки</string>
+    <string name="game_menu_handle_style_pill">Смужка</string>
+    <string name="game_menu_handle_style_glass">Скло</string>
+    <string name="game_menu_handle_style_neon">Неон</string>
+    <string name="game_menu_handle_style_tab">Язичок</string>
+    <string name="game_menu_handle_style_dots">Крапки</string>
+    <string name="game_menu_handle_side">Край екрана</string>
+    <string name="game_menu_handle_side_right">Праворуч</string>
+    <string name="game_menu_handle_side_left">Ліворуч</string>
+    <string name="game_menu_handle_size">Розмір ручки</string>
+    <string name="game_menu_handle_opacity">Непрозорість ручки</string>
+    <string name="game_menu_handle_move_hint">У грі перетягніть ручку вгору чи вниз, щоб змінити її місце. Вона блідне разом з екранними кнопками, коли ви їх не торкаєтесь.</string>
+    <string name="game_menu_handle_reset_position">Скинути положення</string>
+    <string name="game_menu_edge_handle_desc">Тонкий хвостик біля краю екрана: потягніть або торкніться, щоб відкрити ігрове меню.</string>
+    <string name="game_menu_edge_handle_help">Показує маленький напівпрозорий хвостик біля краю екрана гри. Потягніть його всередину або торкніться, щоб відкрити ігрове меню без кнопки меню. Перетягніть угору чи вниз, щоб пересунути; свайп по хвостику не сприймається як системний жест «назад». Нижче можна обрати вигляд, бік, розмір і непрозорість, або вимкнути його, якщо він заважає екранним кнопкам.</string>
 </resources>

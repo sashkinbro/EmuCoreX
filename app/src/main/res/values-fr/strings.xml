@@ -3561,4 +3561,21 @@
     <string name="controls_feel_title">Stick à l’écran et estompage</string>
     <string name="controls_feel_game_own_toggle">Réglages propres à ce jeu</string>
     <string name="controls_feel_game_own_toggle_desc">Désactivé : le jeu suit Paramètres → Contrôles</string>
+    <string name="game_menu_edge_handle">Poignée du menu de jeu</string>
+    <string name="game_menu_edge_handle_open">Ouvrir le menu de jeu</string>
+    <string name="game_menu_handle_style">Style de la poignée</string>
+    <string name="game_menu_handle_style_pill">Trait</string>
+    <string name="game_menu_handle_style_glass">Verre</string>
+    <string name="game_menu_handle_style_neon">Néon</string>
+    <string name="game_menu_handle_style_tab">Onglet</string>
+    <string name="game_menu_handle_style_dots">Points</string>
+    <string name="game_menu_handle_side">Bord de l’écran</string>
+    <string name="game_menu_handle_side_right">Droite</string>
+    <string name="game_menu_handle_side_left">Gauche</string>
+    <string name="game_menu_handle_size">Taille de la poignée</string>
+    <string name="game_menu_handle_opacity">Opacité de la poignée</string>
+    <string name="game_menu_handle_move_hint">En jeu, faites glisser la poignée vers le haut ou le bas pour la déplacer. Elle s’estompe avec les commandes à l’écran inutilisées.</string>
+    <string name="game_menu_handle_reset_position">Réinitialiser la position</string>
+    <string name="game_menu_edge_handle_desc">Une fine languette au bord de l’écran : tirez-la ou touchez-la pour ouvrir le menu de jeu.</string>
+    <string name="game_menu_edge_handle_help">Affiche une petite languette semi-transparente au bord de l’écran de jeu. Tirez-la vers l’intérieur ou touchez-la pour ouvrir le menu de jeu sans chercher le bouton menu. Faites-la glisser vers le haut ou le bas pour la déplacer ; les gestes sur la languette ne comptent pas comme le geste retour du système. Choisissez ci-dessous son style, son côté, sa taille et son opacité, ou désactivez-la si elle gêne vos commandes à l’écran.</string>
 </resources>

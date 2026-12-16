@@ -436,10 +436,7 @@ private fun StyledDialogScaffold(
                 .fillMaxSize()
                 // Only the dialog card keeps clear of the camera cutout (in landscape it sits on a side
                 // edge and covered the text field); screens behind stay edge-to-edge.
-                .windowInsetsPadding(
-                    androidx.compose.foundation.layout.WindowInsets.displayCutout
-                        .only(androidx.compose.foundation.layout.WindowInsetsSides.Horizontal)
-                )
+                .dialogCutoutPadding()
                 .padding(
                     start = if (isLandscape) 10.dp else 14.dp,
                     top = if (isLandscape) 10.dp else 14.dp,
@@ -533,3 +530,14 @@ private fun StyledDialogScaffold(
         }
     }
 }
+
+/**
+ * Keeps a dialog card clear of a side camera cutout. Dialog windows drawn edge-to-edge
+ * (decorFitsSystemWindows = false) otherwise let the card slide under the camera in landscape;
+ * screens behind stay edge-to-edge.
+ */
+@Composable
+fun Modifier.dialogCutoutPadding(): Modifier = this.windowInsetsPadding(
+    androidx.compose.foundation.layout.WindowInsets.displayCutout
+        .only(androidx.compose.foundation.layout.WindowInsetsSides.Horizontal)
+)

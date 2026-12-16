@@ -46,6 +46,8 @@ import com.sbro.emucorex.data.PadKeys
 import com.sbro.emucorex.ui.common.AppAlertDialog
 import com.sbro.emucorex.ui.theme.neon.neonShape
 import com.sbro.emucorex.ui.theme.style.FilterChip
+import com.sbro.emucorex.ui.common.premiumFilterChipColors
+import com.sbro.emucorex.ui.theme.neon.neonChipShape
 import com.sbro.emucorex.ui.theme.style.Surface
 import com.sbro.emucorex.ui.theme.style.TextButton
 import kotlinx.coroutines.Dispatchers
@@ -67,7 +69,7 @@ internal fun ControlsRemapSettingsSection() {
     val deadzone by preferences.touchStickDeadzone.collectAsState(initial = AppPreferences.DEFAULT_TOUCH_STICK_DEADZONE)
     val response by preferences.touchStickResponse.collectAsState(initial = AppPreferences.TOUCH_STICK_RESPONSE_LINEAR)
     val snap8 by preferences.touchStickSnap8.collectAsState(initial = false)
-    val autoDim by preferences.overlayAutoDimSeconds.collectAsState(initial = 0)
+    val autoDim by preferences.overlayAutoDimSeconds.collectAsState(initial = AppPreferences.DEFAULT_OVERLAY_AUTO_DIM_SECONDS)
     val dimOpacity by preferences.overlayDimOpacity.collectAsState(initial = AppPreferences.DEFAULT_OVERLAY_DIM_OPACITY)
     val hotkeysEnabled by preferences.gamepadHotkeysEnabled.collectAsState(initial = false)
 
@@ -493,6 +495,8 @@ private fun KeyChips(selected: Set<Int>, onToggle: (Int) -> Unit) {
             FilterChip(
                 selected = key in selected,
                 onClick = { onToggle(key) },
+                shape = neonChipShape(),
+                colors = premiumFilterChipColors(),
                 label = { Text(PadKeys.label(key)) }
             )
         }

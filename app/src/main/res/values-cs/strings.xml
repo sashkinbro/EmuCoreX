@@ -3579,4 +3579,21 @@
     <string name="controls_feel_title">Páčka na obrazovce a ztlumení</string>
     <string name="controls_feel_game_own_toggle">Vlastní nastavení pro tuto hru</string>
     <string name="controls_feel_game_own_toggle_desc">Vypnuto: hra používá Nastavení → Ovládání</string>
+    <string name="game_menu_edge_handle">Úchyt herního menu u okraje</string>
+    <string name="game_menu_edge_handle_open">Otevřít herní menu</string>
+    <string name="game_menu_handle_style">Vzhled úchytu</string>
+    <string name="game_menu_handle_style_pill">Proužek</string>
+    <string name="game_menu_handle_style_glass">Sklo</string>
+    <string name="game_menu_handle_style_neon">Neon</string>
+    <string name="game_menu_handle_style_tab">Jazýček</string>
+    <string name="game_menu_handle_style_dots">Tečky</string>
+    <string name="game_menu_handle_side">Okraj obrazovky</string>
+    <string name="game_menu_handle_side_right">Vpravo</string>
+    <string name="game_menu_handle_side_left">Vlevo</string>
+    <string name="game_menu_handle_size">Velikost úchytu</string>
+    <string name="game_menu_handle_opacity">Krytí úchytu</string>
+    <string name="game_menu_handle_move_hint">Ve hře přetáhněte úchyt nahoru nebo dolů a přesunete ho. Zeslábne spolu s ovládáním na obrazovce, když se ho nedotýkáte.</string>
+    <string name="game_menu_handle_reset_position">Obnovit polohu</string>
+    <string name="game_menu_edge_handle_desc">Tenký jazýček u okraje obrazovky: zatáhněte nebo klepněte a otevře se herní menu.</string>
+    <string name="game_menu_edge_handle_help">Zobrazí malý poloprůhledný jazýček u okraje herní obrazovky. Zatáhněte ho dovnitř nebo klepněte a otevřete herní menu bez tlačítka menu. Tažením nahoru či dolů ho přesunete; tahy po jazýčku se neberou jako systémové gesto zpět. Níže zvolte vzhled, stranu, velikost a krytí, nebo ho vypněte, pokud překáží ovládání na obrazovce.</string>
 </resources>

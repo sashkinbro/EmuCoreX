@@ -261,7 +261,7 @@ private fun TextureDialog(onDismiss: () -> Unit, content: @Composable ColumnScop
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         BoxWithConstraints(Modifier.fillMaxSize().padding(20.dp), contentAlignment = Alignment.Center) {
             Surface(modifier = Modifier.widthIn(max = 620.dp).fillMaxWidth().heightIn(max = maxHeight),
-                shape = neonShape(24.dp), color = MaterialTheme.colorScheme.surface,
+                shape = neonShape(28.dp), color = MaterialTheme.colorScheme.surface,
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
                 Column(content = content)
             }

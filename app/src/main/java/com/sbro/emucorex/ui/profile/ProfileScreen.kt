@@ -1,6 +1,7 @@
 package com.sbro.emucorex.ui.profile
 
 import com.sbro.emucorex.ui.common.FadingLazyRow
+import com.sbro.emucorex.ui.common.dialogCutoutPadding
 import android.app.Activity
 import android.Manifest
 import android.content.Context
@@ -1351,7 +1352,7 @@ private fun ProfileFriendsDialog(
             var showMenu by remember { mutableStateOf(false) }
             var showConfirm by remember { mutableStateOf(false) }
             if (showConfirm) {
-                androidx.compose.material3.AlertDialog(
+                com.sbro.emucorex.ui.common.AppAlertDialog(
                     onDismissRequest = { showConfirm = false },
                     title = { Text(stringResource(R.string.profile_friend_remove_title)) },
                     text = { Text(stringResource(R.string.profile_friend_remove_confirm, profiles[relation.otherUid]?.displayName ?: relation.otherUid.take(8))) },
@@ -2156,6 +2157,7 @@ private fun ProProfileCustomizationDialog(
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                .dialogCutoutPadding()
                 .padding(
                     start = if (isLandscape) 10.dp else 14.dp,
                     top = if (isLandscape) 10.dp else 14.dp,

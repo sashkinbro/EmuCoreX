@@ -1,6 +1,7 @@
 package com.sbro.emucorex.ui.settings
 
 import com.sbro.emucorex.ui.common.FadingLazyRow
+import com.sbro.emucorex.ui.common.dialogCutoutPadding
 import com.sbro.emucorex.ui.emulation.SecondaryDisplaySettingsRows
 import com.sbro.emucorex.ui.emulation.rememberSecondaryDisplay
 import androidx.compose.material.icons.rounded.OndemandVideo
@@ -4577,6 +4578,7 @@ private fun GameMenuSettingsTab(
             visibleTabs = uiState.gameMenuTabOrder.filterNot(uiState.hiddenGameMenuTabs::contains),
             onSelect = viewModel::setGameMenuLayoutStyle
         )
+        GameMenuEdgeHandleToggle()
     }
 
     SettingsSection(title = stringResource(R.string.settings_game_menu_tabs_section)) {
@@ -5951,6 +5953,7 @@ private fun rememberSettingsSearchEntries(active: Boolean, hasSecondaryDisplay: 
         entry(SettingsTab.Customization, R.string.settings_customization_touch_controls_style),
         entry(SettingsTab.Customization, R.string.settings_customization_drawer_style),
         entry(SettingsTab.Customization, R.string.settings_customization_touch_press_effect),
+        entry(SettingsTab.GameMenu, R.string.game_menu_edge_handle),
         entry(SettingsTab.GameMenu, R.string.settings_game_menu_tabs_section),
         entry(SettingsTab.GameMenu, R.string.settings_game_menu_layout_section),
         entry(SettingsTab.GameMenu, R.string.settings_game_menu_session_sections),
@@ -6709,6 +6712,7 @@ internal fun ShaderPresetSelector(
             BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxSize()
+                    .dialogCutoutPadding()
                     .imePadding()
                     .padding(horizontal = 12.dp, vertical = 8.dp),
                 contentAlignment = Alignment.Center

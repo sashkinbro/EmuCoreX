@@ -3569,4 +3569,21 @@
     <string name="controls_feel_title">Экранный стик и приглушение</string>
     <string name="controls_feel_game_own_toggle">Свои настройки для этой игры</string>
     <string name="controls_feel_game_own_toggle_desc">Выключено: игра использует Настройки → Управление</string>
+    <string name="game_menu_edge_handle">Ручка игрового меню</string>
+    <string name="game_menu_edge_handle_open">Открыть игровое меню</string>
+    <string name="game_menu_handle_style">Вид ручки</string>
+    <string name="game_menu_handle_style_pill">Полоска</string>
+    <string name="game_menu_handle_style_glass">Стекло</string>
+    <string name="game_menu_handle_style_neon">Неон</string>
+    <string name="game_menu_handle_style_tab">Язычок</string>
+    <string name="game_menu_handle_style_dots">Точки</string>
+    <string name="game_menu_handle_side">Край экрана</string>
+    <string name="game_menu_handle_side_right">Справа</string>
+    <string name="game_menu_handle_side_left">Слева</string>
+    <string name="game_menu_handle_size">Размер ручки</string>
+    <string name="game_menu_handle_opacity">Непрозрачность ручки</string>
+    <string name="game_menu_handle_move_hint">В игре перетащите ручку вверх или вниз, чтобы сменить её место. Она бледнеет вместе с экранными кнопками, когда вы их не касаетесь.</string>
+    <string name="game_menu_handle_reset_position">Сбросить положение</string>
+    <string name="game_menu_edge_handle_desc">Тонкий язычок у края экрана: потяните или нажмите, чтобы открыть игровое меню.</string>
+    <string name="game_menu_edge_handle_help">Показывает маленький полупрозрачный язычок у края экрана игры. Потяните его внутрь или нажмите, чтобы открыть игровое меню без кнопки меню. Перетащите вверх или вниз, чтобы передвинуть; свайп по язычку не считается системным жестом «назад». Ниже можно выбрать вид, сторону, размер и непрозрачность или отключить его, если он мешает экранным кнопкам.</string>
 </resources>

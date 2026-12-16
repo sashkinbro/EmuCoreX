@@ -3558,4 +3558,21 @@
     <string name="controls_feel_title">画面スティックと自動減光</string>
     <string name="controls_feel_game_own_toggle">このゲーム専用の設定</string>
     <string name="controls_feel_game_own_toggle_desc">オフ：設定 → 操作 に従います</string>
+    <string name="game_menu_edge_handle">ゲームメニューの端タブ</string>
+    <string name="game_menu_edge_handle_open">ゲームメニューを開く</string>
+    <string name="game_menu_handle_style">タブのスタイル</string>
+    <string name="game_menu_handle_style_pill">ライン</string>
+    <string name="game_menu_handle_style_glass">ガラス</string>
+    <string name="game_menu_handle_style_neon">ネオン</string>
+    <string name="game_menu_handle_style_tab">タブ</string>
+    <string name="game_menu_handle_style_dots">ドット</string>
+    <string name="game_menu_handle_side">画面の端</string>
+    <string name="game_menu_handle_side_right">右</string>
+    <string name="game_menu_handle_side_left">左</string>
+    <string name="game_menu_handle_size">タブのサイズ</string>
+    <string name="game_menu_handle_opacity">タブの不透明度</string>
+    <string name="game_menu_handle_move_hint">ゲーム中にタブを上下にドラッグすると位置を変えられます。画面上のボタンを使っていないときは一緒に薄くなります。</string>
+    <string name="game_menu_handle_reset_position">位置をリセット</string>
+    <string name="game_menu_edge_handle_desc">画面の端にある細いタブ。引き出すかタップするとゲームメニューが開きます。</string>
+    <string name="game_menu_edge_handle_help">ゲーム画面の端に小さな半透明のタブを表示します。内側に引くかタップすると、メニューボタンを探さずにゲームメニューが開きます。上下にドラッグすると位置を移動でき、タブ上のスワイプはシステムの戻るジェスチャーとして扱われません。下でスタイル、位置する側、サイズ、不透明度を選べます。画面上のボタンの邪魔になる場合はオフにしてください。</string>
 </resources>
