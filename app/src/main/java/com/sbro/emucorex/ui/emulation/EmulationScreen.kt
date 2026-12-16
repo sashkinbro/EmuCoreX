@@ -2674,7 +2674,7 @@ fun EmulationScreen(
             },
             confirmButton = {
                 TextButton(onClick = confirmQuickLoadClick) {
-                    Text(stringResource(R.string.emulation_quick_load))
+                    Text(stringResource(R.string.save_manager_load_action))
                 }
             },
             dismissButton = {
@@ -2705,7 +2705,7 @@ fun EmulationScreen(
             },
             confirmButton = {
                 TextButton(onClick = confirmAutoSaveLoadClick) {
-                    Text(stringResource(R.string.emulation_quick_load))
+                    Text(stringResource(R.string.save_manager_load_action))
                 }
             },
             dismissButton = {
