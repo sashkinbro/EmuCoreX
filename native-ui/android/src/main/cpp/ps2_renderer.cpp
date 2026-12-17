@@ -1824,7 +1824,10 @@ void Ps2Renderer::DrawBottomBar(float alpha) {
             DrawText(btns[i].glyph, curX + (discD - gw) * 0.5f, discCy - gh * 0.5f, glyphSize,
                      STYLE_BODY_BOLD, btns[i].col);
         } else {
-            DrawText(btns[i].glyph, curX, labelY, labelSize * 0.8f, STYLE_BODY_BOLD, btns[i].col);
+            // The tag is smaller than the labels: centre its line on the bar like the labels', not
+            // top-align it, or it rides above the row.
+            const float tagSize = labelSize * 0.8f;
+            DrawText(btns[i].glyph, curX, discCy - tagSize * 1.25f * 0.5f, tagSize, STYLE_BODY_BOLD, btns[i].col);
         }
         DrawText(btns[i].label, curX + glyphW[i] + 8.0f, labelY, labelSize, STYLE_BODY,
                  {0.70f, 0.70f, 0.70f, alpha});

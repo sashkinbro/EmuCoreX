@@ -111,13 +111,6 @@ open class MainActivity : ComponentActivity() {
         resolveAndApplyOrientation()
     }
 
-    fun clearOrientationOverride(token: String) {
-        pendingOrientationClears.remove(token)?.let { window.decorView.removeCallbacks(it) }
-        if (orientationOverrides.remove(token) != null) {
-            resolveAndApplyOrientation()
-        }
-    }
-
     /**
      * Releases an orientation override a moment later instead of immediately, so a screen that
      * hands over to another landscape screen (e.g. the PS2 shell starting a game) does not flash
