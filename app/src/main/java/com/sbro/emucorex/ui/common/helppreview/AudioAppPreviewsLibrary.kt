@@ -1018,6 +1018,7 @@ private val aaProGames = PreviewDrawer { c, w, h, t, after, _, d ->
 
 internal val audioAppLibraryEntries: List<Pair<Int, CustomPreview>> by lazy {
     val offOn = R.string.help_preview_off to R.string.help_preview_on
+    val coverSource = R.string.settings_cover_download_url_builtin to R.string.settings_cover_download_url_custom
     listOf(
         R.string.settings_help_recent_games to CustomPreview(aaRecentGames, labels = offOn),
         R.string.settings_help_home_search to CustomPreview(aaHomeSearch, labels = offOn),
@@ -1025,26 +1026,34 @@ internal val audioAppLibraryEntries: List<Pair<Int, CustomPreview>> by lazy {
         R.string.settings_help_bios_path to CustomPreview(aaBiosPath),
         R.string.settings_help_game_path to CustomPreview(aaGamePath),
         R.string.settings_help_emulator_data_path to CustomPreview(aaDataPath),
-        R.string.settings_help_cover_art_style to CustomPreview(aaCoverStyle, layout = PreviewLayout.SideBySide),
-        R.string.settings_help_cover_download_url to CustomPreview(aaCoverSourceDrawer(arcade = false)),
-        R.string.settings_help_arcade_cover_download_url to CustomPreview(aaCoverSourceDrawer(arcade = true)),
+        R.string.settings_help_cover_art_style to CustomPreview(
+            aaCoverStyle, layout = PreviewLayout.SideBySide,
+            labels = R.string.settings_cover_art_style_flat to R.string.settings_cover_art_style_3d
+        ),
+        R.string.settings_help_cover_download_url to CustomPreview(aaCoverSourceDrawer(arcade = false), labels = coverSource),
+        R.string.settings_help_arcade_cover_download_url to CustomPreview(aaCoverSourceDrawer(arcade = true), labels = coverSource),
         R.string.settings_help_per_game_memory_cards to CustomPreview(aaPerGameCards),
-        R.string.settings_help_game_serial_editing to CustomPreview(aaSerialEditing),
+        R.string.settings_help_game_serial_editing to CustomPreview(aaSerialEditing, labels = offOn),
         R.string.settings_help_bios_image to CustomPreview(aaBiosImage),
-        R.string.settings_help_tv_interface to CustomPreview(aaTvInterface, layout = PreviewLayout.SideBySide),
+        R.string.settings_help_tv_interface to CustomPreview(
+            aaTvInterface, layout = PreviewLayout.SideBySide,
+            labels = R.string.settings_tv_interface_standard to R.string.settings_tv_interface_tv
+        ),
         R.string.settings_customization_background_help to CustomPreview(aaCustomBackground),
         R.string.settings_live_theme_background_help to CustomPreview(aaLiveThemeBackground, labels = offOn),
         R.string.settings_customization_grid_size_help to CustomPreview(
             aaGridSize, labels = R.string.help_preview_less to R.string.help_preview_more
         ),
-        R.string.settings_customization_font_help to CustomPreview(aaAppFont),
+        R.string.settings_customization_font_help to CustomPreview(
+            aaAppFont, labels = R.string.settings_customization_font_system to R.string.settings_customization_font_rubik
+        ),
         R.string.settings_customization_import_font_help to CustomPreview(aaImportFont),
         R.string.settings_customization_font_size_help to CustomPreview(
             aaFontSize, labels = R.string.help_preview_less to R.string.help_preview_more
         ),
         R.string.settings_customization_music_help to CustomPreview(aaMenuMusic, labels = offOn),
         R.string.settings_customization_click_sound_help to CustomPreview(aaClickSound, labels = offOn),
-        R.string.settings_customization_sound_file_help to CustomPreview(aaSoundFile),
+        R.string.settings_customization_sound_file_help to CustomPreview(aaSoundFile, labels = R.string.ui_sound_preset_default to R.string.ui_sound_preset_custom),
         R.string.network_hub_entry_help to CustomPreview(aaNetworkHub),
         R.string.profile_customize_pro_accent_help to CustomPreview(aaProAccent),
         R.string.profile_customize_pro_games_help to CustomPreview(aaProGames)

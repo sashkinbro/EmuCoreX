@@ -3664,4 +3664,6 @@
     <string name="help_preview_on">روشن</string>
     <string name="help_preview_less">کمتر</string>
     <string name="help_preview_more">بیشتر</string>
+    <string name="help_preview_tap">لمس</string>
+    <string name="help_preview_pull">کشیدن</string>
 </resources>

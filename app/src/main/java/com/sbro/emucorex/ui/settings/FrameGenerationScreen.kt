@@ -283,7 +283,8 @@ private fun FrameGenerationControls(
                 selected = settings.multiplier,
                 enabled = setup.isReady,
                 label = { "×$it" },
-                onSelect = { onChange(settings.copy(multiplier = it)) }
+                onSelect = { onChange(settings.copy(multiplier = it)) },
+                helpText = stringResource(R.string.help_app_frame_gen_multiplier)
             )
             OptionChips(
                 title = stringResource(R.string.frame_generation_flow_scale),
@@ -291,11 +292,18 @@ private fun FrameGenerationControls(
                 selected = settings.flowScalePercent,
                 enabled = setup.isReady,
                 label = { if (it == 100) stringResource(R.string.settings_auto) else "$it%" },
-                onSelect = { onChange(settings.copy(flowScalePercent = it)) }
+                onSelect = { onChange(settings.copy(flowScalePercent = it)) },
+                helpText = stringResource(R.string.frame_generation_flow_hint)
             )
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text(stringResource(R.string.frame_generation_performance), fontWeight = FontWeight.Medium)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(stringResource(R.string.frame_generation_performance), fontWeight = FontWeight.Medium)
+                        com.sbro.emucorex.ui.common.SettingHelpButton(
+                            title = stringResource(R.string.frame_generation_performance),
+                            description = stringResource(R.string.frame_generation_performance_desc)
+                        )
+                    }
                     Text(stringResource(R.string.frame_generation_performance_desc), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Switch(
@@ -310,7 +318,8 @@ private fun FrameGenerationControls(
                 selected = settings.targetRefreshRate,
                 enabled = setup.isReady,
                 label = { if (it == 0) stringResource(R.string.frame_generation_fixed) else "$it Hz" },
-                onSelect = { onChange(settings.copy(targetRefreshRate = it)) }
+                onSelect = { onChange(settings.copy(targetRefreshRate = it)) },
+                helpText = stringResource(R.string.help_app_frame_gen_target_rate)
             )
             Text(
                 stringResource(R.string.frame_generation_flow_hint),
@@ -328,10 +337,14 @@ private fun OptionChips(
     selected: Int,
     enabled: Boolean,
     label: @Composable (Int) -> String,
-    onSelect: (Int) -> Unit
+    onSelect: (Int) -> Unit,
+    helpText: String? = null
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(title, fontWeight = FontWeight.Medium)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(title, fontWeight = FontWeight.Medium)
+            helpText?.let { com.sbro.emucorex.ui.common.SettingHelpButton(title = title, description = it) }
+        }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             values.forEach { value ->
                 FilterChip(

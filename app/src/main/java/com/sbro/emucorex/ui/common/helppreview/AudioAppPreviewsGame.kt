@@ -471,50 +471,6 @@ private val aaSideArtwork = PreviewDrawer { c, w, h, t, after, scene, d ->
     AudioAppKit.endScreen(c, true)
 }
 
-/** Touch control style: the same layout drawn in the classic filled look and in the modern neon look. */
-private val aaTouchControlStyle = PreviewDrawer { c, w, h, t, after, scene, d ->
-    aaLandscapePhone(c, w, h, d)
-    AudioAppKit.beginScreen(c, BLACK)
-    AudioAppKit.game(c, scene, screen, t)
-    val p = frac(t / 0.7f)
-    aaTouchControls(c, screen, if (after) 1 else 0, pressed = (t / 0.7f).toInt() % 4, press = window(p, 0f, 0.1f, 0.5f, 0.7f))
-    AudioAppKit.endScreen(c, true)
-}
-
-/**
- * Press effect: off, a pressed button just changes shade; on, each of the four buttons shows one of
- * the effects in turn: enlarge, compress, spring and glow.
- */
-private val aaPressEffect = PreviewDrawer { c, w, h, t, after, _, d ->
-    AudioAppKit.backdrop(c, w, h, d)
-    val r = h * 0.12f
-    for (k in 0 until 4) {
-        val x = w * (0.2f + 0.2f * k)
-        val y = h * 0.48f
-        val p = frac(t / 3.2f - k * 0.25f)
-        val held = window(p, 0f, 0.04f, 0.16f, 0.22f)
-        var scale = 1f
-        var glowK = 0f
-        if (after) when (k) {
-            0 -> scale = 1f + 0.22f * held
-            1 -> scale = 1f - 0.18f * held
-            2 -> {
-                // A damped spring: squash, overshoot, settle.
-                val s = (p / 0.3f).coerceIn(0f, 1f)
-                scale = 1f + 0.22f * exp(-s * 5f) * sin(s * 18f)
-            }
-            else -> glowK = held
-        }
-        val br = r * scale
-        glow(c, x, y, br * 2.2f, GLYPH_COLORS[k], 0.3f + glowK * 1.6f)
-        dot(c, x, y + h * 0.015f, br, 0x66000000)
-        dot(c, x, y, br, if (!after && held > 0f) mix(0xFF262E3A.toInt(), 0xFF46505F.toInt(), held) else 0xFF262E3A.toInt())
-        ring(c, x, y, br, alpha(GLYPH_COLORS[k], 0.6f + 0.4f * glowK), d * 1.5f)
-        AudioAppKit.faceGlyph(c, k, x, y, br * 1.15f, GLYPH_COLORS[k], d * 2.2f)
-        if (held > 0.05f) AudioAppKit.finger(c, x + br * 0.35f, y + br * 0.45f, r * 0.55f, 0f)
-    }
-}
-
 /** Menu sounds: the in-game menu opens, moves and closes; on, each step makes a small sound. */
 private val aaMenuSound = PreviewDrawer { c, w, h, t, after, scene, d ->
     aaLandscapePhone(c, w, h, d)
@@ -583,16 +539,19 @@ internal val audioAppGameEntries: List<Pair<Int, CustomPreview>> by lazy {
         R.string.settings_help_back_button_exits_game to CustomPreview(aaBackButtonExits, usesScene = true, labels = offOn),
         R.string.settings_help_floating_quick_actions to CustomPreview(aaFloatingQuickActions, usesScene = true, labels = offOn),
         R.string.settings_help_emulation_both_orientations to CustomPreview(aaBothOrientations, usesScene = true, labels = offOn),
-        R.string.settings_help_orientation_lock to CustomPreview(aaOrientationLock),
+        R.string.settings_help_orientation_lock to CustomPreview(
+            aaOrientationLock, labels = R.string.settings_orientation_lock_auto to R.string.settings_orientation_lock_portrait
+        ),
         R.string.settings_help_keep_screen_on to CustomPreview(aaKeepScreenOn, usesScene = true, labels = offOn),
         R.string.settings_help_respect_display_cutout to CustomPreview(aaRespectCutout, usesScene = true, labels = offOn),
         R.string.settings_help_show_patch_messages to CustomPreview(aaPatchMessages, usesScene = true, labels = offOn),
         R.string.settings_help_confirm_save_load_actions to CustomPreview(aaConfirmSaveLoad, usesScene = true, labels = offOn),
         R.string.settings_help_cheats to CustomPreview(aaCheats, usesScene = true, labels = offOn),
-        R.string.emulation_local_multiplayer_help to CustomPreview(aaLocalMultiplayer, usesScene = true, labels = offOn),
+        R.string.emulation_local_multiplayer_help to CustomPreview(
+            aaLocalMultiplayer, usesScene = true,
+            labels = R.string.emulation_local_multiplayer_off to R.string.emulation_local_multiplayer_side_by_side
+        ),
         R.string.settings_customization_side_artwork_help to CustomPreview(aaSideArtwork, usesScene = true, labels = offOn),
-        R.string.settings_customization_touch_controls_help to CustomPreview(aaTouchControlStyle, usesScene = true),
-        R.string.settings_customization_touch_press_effect_help to CustomPreview(aaPressEffect, labels = offOn),
         R.string.settings_customization_menu_sound_help to CustomPreview(aaMenuSound, usesScene = true, labels = offOn)
     )
 }

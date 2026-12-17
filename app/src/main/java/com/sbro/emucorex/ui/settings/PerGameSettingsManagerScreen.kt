@@ -1703,6 +1703,7 @@ private fun GameSettingsTabContent(
                                 ?: defaultProfile.gyroStickTarget
                                 ?: AppPreferences.DEFAULT_GYRO_STICK_TARGET,
                             onSelected = { onDraftChange(draft.copy(gyroStickTarget = it)) },
+                            helpText = stringResource(R.string.help_input_gyro_stick),
                             onResetToDefault = {
                                 onDraftChange(draft.copy(gyroStickTarget = defaultProfile.gyroStickTarget))
                             }
@@ -1715,6 +1716,7 @@ private fun GameSettingsTabContent(
                             ?: defaultProfile.lightGunAim
                             ?: AppPreferences.DEFAULT_LIGHT_GUN_AIM,
                         onSelected = { onDraftChange(draft.copy(lightGunAim = it)) },
+                        helpText = stringResource(R.string.help_input_light_gun_aim),
                         onResetToDefault = {
                             onDraftChange(draft.copy(lightGunAim = defaultProfile.lightGunAim))
                         }
@@ -1737,10 +1739,10 @@ private fun GameSettingsTabContent(
                     if (draft.gyroMode != AppPreferences.GYRO_MODE_OFF) {
                         SliderRow(stringResource(R.string.settings_gyro_sensitivity), draft.gyroSensitivity.toFloat(), "${draft.gyroSensitivity}%", 25f..300f, 10, { onDraftChange(draft.copy(gyroSensitivity = it.roundToInt())) }, helpText = stringResource(R.string.settings_help_gyro_sensitivity), onResetToDefault = { onDraftChange(draft.copy(gyroSensitivity = defaultProfile.gyroSensitivity)) })
                         SliderRow(stringResource(R.string.settings_gyro_smoothing), draft.gyroSmoothing.toFloat(), "${draft.gyroSmoothing}%", 0f..90f, 8, { onDraftChange(draft.copy(gyroSmoothing = it.roundToInt())) }, helpText = stringResource(R.string.settings_help_gyro_smoothing), onResetToDefault = { onDraftChange(draft.copy(gyroSmoothing = defaultProfile.gyroSmoothing)) })
-                        ToggleRow(stringResource(R.string.settings_gyro_invert_x), draft.gyroInvertX, { onDraftChange(draft.copy(gyroInvertX = it)) }, onResetToDefault = { onDraftChange(draft.copy(gyroInvertX = defaultProfile.gyroInvertX)) })
+                        ToggleRow(stringResource(R.string.settings_gyro_invert_x), draft.gyroInvertX, { onDraftChange(draft.copy(gyroInvertX = it)) }, helpText = stringResource(R.string.help_input_gyro_invert_x), onResetToDefault = { onDraftChange(draft.copy(gyroInvertX = defaultProfile.gyroInvertX)) })
                         if (draft.gyroMode == AppPreferences.GYRO_MODE_AIM ||
                             draft.gyroMode == AppPreferences.GYRO_MODE_LIGHT_GUN) {
-                            ToggleRow(stringResource(R.string.settings_gyro_invert_y), draft.gyroInvertY, { onDraftChange(draft.copy(gyroInvertY = it)) }, onResetToDefault = { onDraftChange(draft.copy(gyroInvertY = defaultProfile.gyroInvertY)) })
+                            ToggleRow(stringResource(R.string.settings_gyro_invert_y), draft.gyroInvertY, { onDraftChange(draft.copy(gyroInvertY = it)) }, helpText = stringResource(R.string.help_input_gyro_invert_y), onResetToDefault = { onDraftChange(draft.copy(gyroInvertY = defaultProfile.gyroInvertY)) })
                         }
                     }
                     ToggleRow(
@@ -2542,6 +2544,7 @@ private fun GameSettingsEditorDialog(
                                         ?: defaultProfile.gyroStickTarget
                                         ?: AppPreferences.DEFAULT_GYRO_STICK_TARGET,
                                     onSelected = { draft = draft.copy(gyroStickTarget = it) },
+                                    helpText = stringResource(R.string.help_input_gyro_stick),
                                     onResetToDefault = {
                                         draft = draft.copy(gyroStickTarget = defaultProfile.gyroStickTarget)
                                     }
@@ -2554,6 +2557,7 @@ private fun GameSettingsEditorDialog(
                                     ?: defaultProfile.lightGunAim
                                     ?: AppPreferences.DEFAULT_LIGHT_GUN_AIM,
                                 onSelected = { draft = draft.copy(lightGunAim = it) },
+                                helpText = stringResource(R.string.help_input_light_gun_aim),
                                 onResetToDefault = {
                                     draft = draft.copy(lightGunAim = defaultProfile.lightGunAim)
                                 }
@@ -2576,11 +2580,11 @@ private fun GameSettingsEditorDialog(
                             if (draft.gyroMode != AppPreferences.GYRO_MODE_OFF) {
                                 SliderRow(stringResource(R.string.settings_gyro_sensitivity), draft.gyroSensitivity.toFloat(), "${draft.gyroSensitivity}%", 25f..300f, 10, { draft = draft.copy(gyroSensitivity = it.roundToInt()) }, helpText = stringResource(R.string.settings_help_gyro_sensitivity), onResetToDefault = { draft = draft.copy(gyroSensitivity = defaultProfile.gyroSensitivity) })
                                 SliderRow(stringResource(R.string.settings_gyro_smoothing), draft.gyroSmoothing.toFloat(), "${draft.gyroSmoothing}%", 0f..90f, 8, { draft = draft.copy(gyroSmoothing = it.roundToInt()) }, helpText = stringResource(R.string.settings_help_gyro_smoothing), onResetToDefault = { draft = draft.copy(gyroSmoothing = defaultProfile.gyroSmoothing) })
-                                ToggleRow(stringResource(R.string.settings_gyro_invert_x), draft.gyroInvertX, { draft = draft.copy(gyroInvertX = it) }, onResetToDefault = { draft = draft.copy(gyroInvertX = defaultProfile.gyroInvertX) })
+                                ToggleRow(stringResource(R.string.settings_gyro_invert_x), draft.gyroInvertX, { draft = draft.copy(gyroInvertX = it) }, helpText = stringResource(R.string.help_input_gyro_invert_x), onResetToDefault = { draft = draft.copy(gyroInvertX = defaultProfile.gyroInvertX) })
                                 if (draft.gyroMode == AppPreferences.GYRO_MODE_AIM ||
                                 draft.gyroMode == AppPreferences.GYRO_MODE_LIGHT_GUN
                             ) {
-                                    ToggleRow(stringResource(R.string.settings_gyro_invert_y), draft.gyroInvertY, { draft = draft.copy(gyroInvertY = it) }, onResetToDefault = { draft = draft.copy(gyroInvertY = defaultProfile.gyroInvertY) })
+                                    ToggleRow(stringResource(R.string.settings_gyro_invert_y), draft.gyroInvertY, { draft = draft.copy(gyroInvertY = it) }, helpText = stringResource(R.string.help_input_gyro_invert_y), onResetToDefault = { draft = draft.copy(gyroInvertY = defaultProfile.gyroInvertY) })
                                 }
                             }
                             ToggleRow(
@@ -3476,6 +3480,7 @@ private fun GpuBackendProfileControls(
             options = listOf(2 to "×2", 3 to "×3", 4 to "×4"),
             selectedValue = draft.frameGenerationMultiplier,
             onSelected = { onDraftChange(draft.copy(frameGenerationMultiplier = it)) },
+            helpText = stringResource(R.string.help_app_frame_gen_multiplier),
             onResetToDefault = { onDraftChange(draft.copy(frameGenerationMultiplier = defaultProfile.frameGenerationMultiplier)) }
         )
         SelectionRow(
@@ -3499,6 +3504,7 @@ private fun GpuBackendProfileControls(
             options = listOf(0 to stringResource(R.string.frame_generation_fixed), 60 to "60 Hz", 90 to "90 Hz", 120 to "120 Hz", 144 to "144 Hz"),
             selectedValue = draft.frameGenerationTargetRate,
             onSelected = { onDraftChange(draft.copy(frameGenerationTargetRate = it)) },
+            helpText = stringResource(R.string.help_app_frame_gen_target_rate),
             onResetToDefault = { onDraftChange(draft.copy(frameGenerationTargetRate = defaultProfile.frameGenerationTargetRate)) }
         )
     }
@@ -5337,6 +5343,7 @@ private fun PerGameInterfaceSettingsEditor(
         ToggleRow(
             title = stringResource(R.string.emulation_show_controls), checked = current.overlayShow,
             onCheckedChange = { update(current.copy(overlayShow = it)) },
+            helpText = stringResource(R.string.help_app_show_controls),
             onResetToDefault = { update(current.copy(overlayShow = base.overlayShow)) }
         )
         ToggleRow(
@@ -5391,24 +5398,28 @@ private fun PerGameInterfaceSettingsEditor(
             title = stringResource(R.string.settings_overlay_scale), value = current.overlayScale.toFloat(),
             valueLabel = "${current.overlayScale}%", range = 50f..150f, steps = 99,
             onValueChange = { update(current.copy(overlayScale = it.roundToInt())) },
+            helpText = stringResource(R.string.settings_help_overlay_scale),
             onResetToDefault = { update(current.copy(overlayScale = base.overlayScale)) }
         )
         SliderRow(
             title = stringResource(R.string.settings_overlay_opacity), value = current.overlayOpacity.toFloat(),
             valueLabel = "${current.overlayOpacity}%", range = 0f..100f, steps = 99,
             onValueChange = { update(current.copy(overlayOpacity = it.roundToInt())) },
+            helpText = stringResource(R.string.settings_help_overlay_opacity),
             onResetToDefault = { update(current.copy(overlayOpacity = base.overlayOpacity)) }
         )
         SliderRow(
             title = stringResource(R.string.settings_left_stick_sensitivity), value = current.leftStickSensitivity.toFloat(),
             valueLabel = "${current.leftStickSensitivity}%", range = 50f..200f, steps = 149,
             onValueChange = { update(current.copy(leftStickSensitivity = it.roundToInt())) },
+            helpText = stringResource(R.string.settings_help_left_stick_sensitivity),
             onResetToDefault = { update(current.copy(leftStickSensitivity = base.leftStickSensitivity)) }
         )
         SliderRow(
             title = stringResource(R.string.settings_right_stick_sensitivity), value = current.rightStickSensitivity.toFloat(),
             valueLabel = "${current.rightStickSensitivity}%", range = 50f..200f, steps = 149,
             onValueChange = { update(current.copy(rightStickSensitivity = it.roundToInt())) },
+            helpText = stringResource(R.string.settings_help_right_stick_sensitivity),
             onResetToDefault = { update(current.copy(rightStickSensitivity = base.rightStickSensitivity)) }
         )
     } else {
@@ -5422,6 +5433,7 @@ private fun PerGameInterfaceSettingsEditor(
             ),
             selectedValue = current.fpsOverlayCorner,
             onSelected = { update(current.copy(fpsOverlayCorner = it)) },
+            helpText = stringResource(R.string.settings_help_fps_overlay_position),
             onResetToDefault = { update(current.copy(fpsOverlayCorner = base.fpsOverlayCorner)) }
         )
         SliderRow(
@@ -5441,6 +5453,7 @@ private fun PerGameInterfaceSettingsEditor(
         ToggleRow(
             title = stringResource(R.string.emulation_auto_save_title), checked = current.autoSaveEnabled,
             onCheckedChange = { update(current.copy(autoSaveEnabled = it)) },
+            helpText = stringResource(R.string.help_app_auto_save),
             onResetToDefault = { update(current.copy(autoSaveEnabled = base.autoSaveEnabled)) }
         )
         SliderRow(
@@ -5448,6 +5461,7 @@ private fun PerGameInterfaceSettingsEditor(
             valueLabel = "${current.autoSaveIntervalMinutes} ${stringResource(R.string.emulation_auto_save_interval_suffix)}",
             range = 1f..999f, steps = 997,
             onValueChange = { update(current.copy(autoSaveIntervalMinutes = it.roundToInt())) },
+            helpText = stringResource(R.string.help_app_auto_save_interval),
             onResetToDefault = { update(current.copy(autoSaveIntervalMinutes = base.autoSaveIntervalMinutes)) }
         )
     }

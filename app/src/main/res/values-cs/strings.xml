@@ -3669,4 +3669,6 @@
     <string name="help_preview_on">Zap.</string>
     <string name="help_preview_less">Méně</string>
     <string name="help_preview_more">Více</string>
+    <string name="help_preview_tap">Klepnutí</string>
+    <string name="help_preview_pull">Tah</string>
 </resources>

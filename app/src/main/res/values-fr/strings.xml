@@ -3651,4 +3651,6 @@
     <string name="help_preview_on">Oui</string>
     <string name="help_preview_less">Moins</string>
     <string name="help_preview_more">Plus</string>
+    <string name="help_preview_tap">Toucher</string>
+    <string name="help_preview_pull">Tirer</string>
 </resources>

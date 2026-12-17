@@ -3649,4 +3649,6 @@
     <string name="help_preview_on">Açık</string>
     <string name="help_preview_less">Daha az</string>
     <string name="help_preview_more">Daha çok</string>
+    <string name="help_preview_tap">Dokun</string>
+    <string name="help_preview_pull">Çek</string>
 </resources>

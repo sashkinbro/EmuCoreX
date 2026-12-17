@@ -584,6 +584,7 @@ private fun NetworkSettingsTab(
             subtitle = stringResource(R.string.settings_network_intercept_dhcp_desc),
             checked = uiState.dev9InterceptDhcp,
             onCheckedChange = viewModel::setDev9InterceptDhcp,
+            helpText = stringResource(R.string.help_app_net_intercept_dhcp),
             onResetToDefault = { viewModel.setDev9InterceptDhcp(defaults.dev9InterceptDhcp) }
         )
         ToggleItem(
@@ -592,6 +593,7 @@ private fun NetworkSettingsTab(
             subtitle = stringResource(R.string.settings_network_log_dhcp_desc),
             checked = uiState.dev9LogDhcp,
             onCheckedChange = viewModel::setDev9LogDhcp,
+            helpText = stringResource(R.string.help_app_net_log_dhcp),
             onResetToDefault = { viewModel.setDev9LogDhcp(defaults.dev9LogDhcp) }
         )
         ToggleItem(
@@ -600,6 +602,7 @@ private fun NetworkSettingsTab(
             subtitle = stringResource(R.string.settings_network_log_dns_desc),
             checked = uiState.dev9LogDns,
             onCheckedChange = viewModel::setDev9LogDns,
+            helpText = stringResource(R.string.help_app_net_log_dns),
             onResetToDefault = { viewModel.setDev9LogDns(defaults.dev9LogDns) }
         )
         }

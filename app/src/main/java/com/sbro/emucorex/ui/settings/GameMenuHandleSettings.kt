@@ -151,7 +151,8 @@ internal fun GameMenuEdgeHandleToggle() {
             1 to stringResource(R.string.game_menu_handle_side_left)
         ),
         selectedValue = if (left) 1 else 0,
-        onSelect = { scope.launch { preferences.setGameMenuHandleLeft(it == 1) } }
+        onSelect = { scope.launch { preferences.setGameMenuHandleLeft(it == 1) } },
+        helpText = stringResource(R.string.help_input_handle_side)
     )
     SliderItem(
         icon = Icons.Rounded.PhotoSizeSelectSmall,
@@ -161,6 +162,7 @@ internal fun GameMenuEdgeHandleToggle() {
         range = AppPreferences.MIN_GAME_MENU_HANDLE_SIZE.toFloat()..AppPreferences.MAX_GAME_MENU_HANDLE_SIZE.toFloat(),
         steps = (AppPreferences.MAX_GAME_MENU_HANDLE_SIZE - AppPreferences.MIN_GAME_MENU_HANDLE_SIZE) / 10 - 1,
         onValueChange = { scope.launch { preferences.setGameMenuHandleSize((it / 10f).roundToInt() * 10) } },
+        helpText = stringResource(R.string.help_input_handle_size),
         onResetToDefault = { scope.launch { preferences.setGameMenuHandleSize(AppPreferences.DEFAULT_GAME_MENU_HANDLE_SIZE) } }
     )
     SliderItem(
@@ -171,6 +173,7 @@ internal fun GameMenuEdgeHandleToggle() {
         range = AppPreferences.MIN_GAME_MENU_HANDLE_OPACITY.toFloat()..AppPreferences.MAX_GAME_MENU_HANDLE_OPACITY.toFloat(),
         steps = (AppPreferences.MAX_GAME_MENU_HANDLE_OPACITY - AppPreferences.MIN_GAME_MENU_HANDLE_OPACITY) / 5 - 1,
         onValueChange = { scope.launch { preferences.setGameMenuHandleOpacity((it / 5f).roundToInt() * 5) } },
+        helpText = stringResource(R.string.help_input_handle_opacity),
         onResetToDefault = { scope.launch { preferences.setGameMenuHandleOpacity(AppPreferences.DEFAULT_GAME_MENU_HANDLE_OPACITY) } }
     )
     Column(modifier = Modifier.padding(horizontal = 16.dp)) {

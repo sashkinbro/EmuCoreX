@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="help_input_floating_left_stick">オフ：左スティックは定位置に固定され、中心から離れた場所に触れるとすぐに傾きます。オン：エリア内で親指を置いた位置にスティックが移動してニュートラルから始まるので、指を動かすまでキャラクターは動きません。</string>
+    <string name="help_input_floating_right_stick">オフ：右スティックは定位置に固定され、中心から離れた場所に触れるとすぐにカメラが回ります。オン：エリア内で親指を置いた位置にスティックが移動してニュートラルから始まるので、指を動かすまでカメラは回りません。</string>
+    <string name="help_input_touch_stick_snap8">画面スティックの向きを上・下・左・右・斜めの8方向のうち最も近いものにそろえます。倒し具合はそのまま反映されます。正確な方向入力が必要なメニュー、アクション、格闘ゲームで役立ちます。</string>
+    <string name="help_input_overlay_dim_opacity">待機時間が過ぎて薄くなった画面コントロールがどれだけ見えるかを決めます。低いほどゲーム画面が見やすく、高いほどボタンを見つけやすくなります。触れればすぐ元の表示に戻ります。</string>
+    <string name="help_input_feel_game_own">オン：このゲームは画面スティックと待機時の減光について独自の設定を持ち、設定 → 操作 のコピーから始まります。オフ：ゲームは再び全体の設定に従い、独自のコピーは削除されます。</string>
+    <string name="help_input_remap_game_own">オン：このゲームは全体の割り当てのコピーから始まる独自のボタン割り当てを持ち、ここでの変更はこのゲームだけに反映されます。オフ：ゲームは再び全体の割り当てに従い、独自の割り当ては削除されます。</string>
+    <string name="help_input_swap_confirm">タッチ、ゲームパッド、キーボードのすべての入力で ✕ と ○ を入れ替えます。日本向けタイトルの多くは ○ で決定、✕ でキャンセルです。ほかのゲームと同じ指で決定したいときにオンにします。</string>
+    <string name="help_input_swap_shoulders">L1 と L2、R1 と R2 を入れ替えます。大事な操作がトリガーに割り当てられていて、ショルダーボタンで押したいとき（またはその逆）に便利です。</string>
+    <string name="help_input_swap_sticks">左右のスティックの役割を、L3・R3 のクリックごと入れ替えます。移動は右スティック、カメラは左スティックになります。左利きの方向けです。</string>
+    <string name="help_input_dpad_as_stick">十字キーの入力を、同じ方向へ左スティックを最大まで倒した入力としてゲームに送ります。アナログスティックでしか移動できないゲームを十字キーや矢印キーで遊ぶときに使います。</string>
+    <string name="help_input_stick_as_dpad">左スティックを半分以上倒すと、斜めも含めて十字キーの入力としてゲームに送ります。アナログスティックに反応しないゲームやメニューで使います。</string>
+    <string name="help_input_turbo">押し続けている間、自動で連打されるボタンを選びます。何度も押す必要がなくなります。連射は画面コントロール、ゲームパッド、キーボードのすべての入力で働きます。</string>
+    <string name="help_input_turbo_rate">連射ボタンを押し続けたときに1秒間に何回押されるかを決めます。速すぎる入力を取りこぼすゲームもあるので、連射ボタンが反応しなくなったら速度を下げてください。</string>
+    <string name="help_input_toggle_buttons">押しっぱなしを固定するボタンを選びます。1回押すとボタンが押されたままになり、もう1回押すと離れます。指を置き続けずにアクセル、ダッシュ、ガードができます。</string>
+    <string name="help_input_digital_triggers">オフ：L2 と R2 は押し込んだ量を伝えます。オン：トリガーのデッドゾーンを越えた入力はすべて全押しとして扱われ、トリガーを普通のボタンとして扱うゲームに向いています。</string>
+    <string name="help_input_keyboard_input">接続したキーボードをエミュレートされたコントローラーとして使えるようにします。どのキーでどのボタンを押すかは、下のキーボード割り当てで設定します。</string>
+    <string name="help_input_keyboard_player">キーボードで操作するコントローラーを プレイヤー1 か プレイヤー2 から選びます。ゲームパッドや画面コントロールを使う人と一緒に遊ぶときは プレイヤー2 を選びます。</string>
+    <string name="help_input_mouse_input">接続したマウスでエミュレートされたコントローラーを操作できるようにします。マウスのボタンでコントローラーのボタンを押し、マウスエイムでアナログスティックを動かせます。各ボタンの役割は下のマウス割り当てで設定します。</string>
+    <string name="help_input_mouse_player">マウスで操作するコントローラーを プレイヤー1 か プレイヤー2 から選びます。ボタン、ホイール、エイムはすべてそのプレイヤーに送られます。</string>
+    <string name="help_input_mouse_capture">マウスエイム中はポインターを隠してゲーム内に固定するので、画面の端で止まったりゲームの外をクリックしたりしません。ポインターを見る必要があるときはオフにしてください。</string>
+    <string name="help_input_mouse_left_handed">マウスの左右のボタンを入れ替え、左手でマウスを持っても主な操作が人差し指の下に来るようにします。</string>
+    <string name="help_input_mouse_wheel">ホイールの回転をコントローラーの入力に変えます。上下に1段回すごとに、選んだ組（十字キー、L1/R1、L2/R2）を短く押すか、スティックを倒します。武器の切り替えやズームに便利です。</string>
+    <string name="help_input_mouse_wheel_pulse">ホイール1段ごとにボタンを押し続ける時間です。速いスクロールをゲームが取りこぼすなら長く、素早く連続でスクロールしたいなら短くします。</string>
+    <string name="help_input_mouse_sensitivity">同じマウスの動きでアナログスティックがどれだけ動くかを決めます。上げると速く振り向け、下げると細かく狙えます。</string>
+    <string name="help_input_mouse_vertical_sensitivity">マウスの上下の動きを横の動きとは別に調整します。カメラが上下に動きすぎるなら下げ、見上げる動きが遅く感じるなら上げます。</string>
+    <string name="help_input_mouse_smoothing">マウスの動きを短い時間で平均します。高いほど手ぶれが消えて狙いが安定しますが、反応が少し遅れます。0 では動きをそのまま送ります。</string>
+    <string name="help_input_mouse_deadzone">これより小さいマウスの動きは無視されるので、マウスに軽く触れただけで照準がずれません。マウスにわずかに触れただけでカメラが流れるなら上げてください。</string>
+    <string name="help_input_mouse_invert_x">マウスエイムの左右を反転します。マウスを右に動かすと照準が左に向きます。カメラが逆方向に回るときにオンにします。</string>
+    <string name="help_input_mouse_invert_y">マウスエイムの上下を反転します。飛行機の操縦桿のように、マウスを奥へ動かすと下を向きます。上下反転の視点操作に慣れている場合にオンにします。</string>
+    <string name="help_input_handle_side">メニューのタブを置く画面の端です。クイック操作パネルも同じ側から開きます。画面コントロールと重ならない端か、親指が届きやすい端を選んでください。</string>
+    <string name="help_input_handle_size">メニューのタブを小さく、または大きくします。大きいほどつかみやすく、小さいほど画面を隠しません。</string>
+    <string name="help_input_handle_opacity">メニューのタブの透け具合です。低いとゲームの上でほとんど目立たず、高いと見つけやすくなります。</string>
+    <string name="help_input_gyro_stick">エイムモードで本体の動きがどちらのアナログスティックを動かすかを選びます。通常は右スティックでカメラが回ります。左スティックで狙う・移動するゲームでは左を選びます。</string>
+    <string name="help_input_light_gun_aim">ガンコンのカーソルを動かす方法です。本体の傾き（ジャイロ）か、画面コントロールやゲームパッドの左右どちらかのスティックを選べます。スティックで狙う場合はモーションセンサーは不要です。</string>
+    <string name="help_input_gyro_invert_x">左右の動きを反転します。本体を右に回すと照準やハンドルが左に動きます。ゲームが左右逆に反応するときにオンにします。</string>
+    <string name="help_input_gyro_invert_y">上下の動きを反転します。本体を上に傾けると下を狙います。上下反転の視点操作に慣れている場合にオンにします。</string>
+</resources>

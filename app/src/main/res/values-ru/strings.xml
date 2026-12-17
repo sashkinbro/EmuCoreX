@@ -3659,4 +3659,6 @@
     <string name="help_preview_on">Вкл.</string>
     <string name="help_preview_less">Меньше</string>
     <string name="help_preview_more">Больше</string>
+    <string name="help_preview_tap">Касание</string>
+    <string name="help_preview_pull">Потянуть</string>
 </resources>

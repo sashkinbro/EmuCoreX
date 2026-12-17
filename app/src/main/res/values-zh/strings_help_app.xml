@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="help_app_theme">更改整个应用的配色。“系統”跟随手机的浅色或深色模式，“淺色”和“深色”始终不变，“霓虹”是带有亮黄色和青色点缀的黑色主题，Crimson Pro 则是深红色主题。在主题管理器中创建或从商店下载的主题也会出现在此列表中。</string>
+    <string name="help_app_language">设置 EmuCoreX 界面的语言。“系統預設”在支持时使用手机的语言。游戏本身的语言不会改变。</string>
+    <string name="help_app_background_dim">调暗游戏库后面的自定义背景。如果封面和文字在明亮的图片上难以看清，请调高；想让图片显示得更多，请调低。</string>
+    <string name="help_app_side_artwork_dim">调暗游戏画面周围的侧边图。数值越高，侧边图越低调，不会分散对游戏的注意力；数值越低，则以原始亮度显示。</string>
+    <string name="help_app_ui_sound_volume">设置此声音相对于应用中其他声音的音量。它叠加在设备的媒体音量之上，因此可以让音乐保持轻柔，同时让点击声依然清晰。</string>
+    <string name="help_app_ra_enabled">将支持的游戏连接到 RetroAchievements：游玩时会记录成就、排行榜和丰富状态。请先登录 RetroAchievements 帐户；关闭后将停止所有记录。</string>
+    <string name="help_app_ra_hardcore">按严格规则游玩：读取即时存档、作弊码和减慢游戏速度都会被禁止，作为回报，成就按硬核计算，成绩会提交到排行榜。在游戏运行时开启需要重置游戏。</string>
+    <string name="help_app_ra_achievement_notifications">解锁成就或完美通关游戏时，显示带有徽章和名称的弹窗。关闭后可不受打扰地游玩，成就仍会照常计入。</string>
+    <string name="help_app_ra_leaderboard_notifications">排行榜挑战开始、失败或带着你的成绩提交时，显示一个简短的弹窗。关闭后挑战仍会被记录。</string>
+    <string name="help_app_ra_indicators">在屏幕角落用小徽章显示进行中的挑战，以及可计量成就的进度，例如已收集 7/10 个物品。</string>
+    <string name="help_app_ra_trackers">在排行榜挑战进行时实时显示时间或分数，让你在提交前就能看到自己的成绩。</string>
+    <string name="help_app_ra_sound_effects">成就解锁或发生排行榜事件时播放一段简短的音效。你可以在下面一行选择自己的解锁音效。</string>
+    <string name="help_app_net_intercept_dhcp">由模拟器自己应答 PS2 的 DHCP 请求，并立即分配可用的 IP 地址、网关和 DNS。只有在需要由网络中真实的 DHCP 服务器来配置主机时才关闭；套接字模式始终使用此功能。</string>
+    <string name="help_app_net_log_dhcp">将 PS2 的每个 DHCP 请求和应答写入模拟器日志。游戏无法获取 IP 地址时很有用；其他情况下请保持关闭，因为它会让日志迅速变大。</string>
+    <string name="help_app_net_log_dns">将游戏发出的每个 DNS 查询及其返回的地址写入模拟器日志。可用于查看在线游戏正在尝试连接哪些服务器。</string>
+    <string name="help_app_frame_gen_multiplier">每个真实游戏帧对应显示多少帧：×2 在两个真实帧之间插入 1 个生成帧，×3 插入 2 个，×4 插入 3 个。数值越高画面越流畅，但 GPU 负载更大，也可能出现更多伪影。</string>
+    <string name="help_app_frame_gen_target_rate">“固定”总是添加倍数所设定的全部帧数。选择 60 或 120 Hz 等目标时，只会生成达到目标所需的帧：游戏变慢时生成更多，已经很快时生成更少，从而节省电量。</string>
+    <string name="help_app_show_controls">在游戏画面上显示触控按键。使用手柄游玩时可关闭以获得干净的画面；随时可以从游戏内菜单重新显示。</string>
+    <string name="help_app_auto_save">游玩时定期将此游戏保存到自动存档栏位，即使崩溃或忘记存档也只会损失几分钟。可以在游戏内菜单的“自动保存”面板中恢复。</string>
+    <string name="help_app_auto_save_interval">两次自动保存之间间隔的游戏分钟数。间隔越短，崩溃后损失的进度越少；间隔越长，写入状态时的短暂停顿越少。</string>
+</resources>

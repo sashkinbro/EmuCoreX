@@ -6290,6 +6290,19 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
+    /** Every manual slot with its time and picture, for the second display's save gallery. */
+    internal suspend fun companionSaveSlots(): List<CompanionSaveSlot> = withContext(Dispatchers.IO) {
+        val path = currentGamePath ?: return@withContext emptyList()
+        (1..10).map { slot ->
+            val file = resolveSaveStateFile(path, slot)?.takeIf { it.exists() }
+            CompanionSaveSlot(
+                slot = slot,
+                modified = file?.lastModified() ?: 0L,
+                previewPath = file?.let { runCatching { saveStateRepository.getPreviewImagePath(it) }.getOrNull() }
+            )
+        }
+    }
+
     private fun saveStateLastModified(gamePath: String, slot: Int): Long {
         val file = resolveSaveStateFile(gamePath, slot) ?: return 0L
         return file.takeIf { it.exists() }?.lastModified() ?: 0L

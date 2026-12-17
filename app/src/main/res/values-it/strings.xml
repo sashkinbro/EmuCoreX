@@ -3649,4 +3649,6 @@
     <string name="help_preview_on">Sì</string>
     <string name="help_preview_less">Meno</string>
     <string name="help_preview_more">Più</string>
+    <string name="help_preview_tap">Tocco</string>
+    <string name="help_preview_pull">Tira</string>
 </resources>

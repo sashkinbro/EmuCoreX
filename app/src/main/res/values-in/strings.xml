@@ -3663,4 +3663,6 @@
     <string name="help_preview_on">Aktif</string>
     <string name="help_preview_less">Lebih sedikit</string>
     <string name="help_preview_more">Lebih banyak</string>
+    <string name="help_preview_tap">Ketuk</string>
+    <string name="help_preview_pull">Tarik</string>
 </resources>

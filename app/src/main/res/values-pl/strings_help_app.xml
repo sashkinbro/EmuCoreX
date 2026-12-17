@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="help_app_theme">Zmienia kolory całej aplikacji. „Systemowy” podąża za jasnym lub ciemnym trybem telefonu, „Jasny” i „Ciemny” zawsze pozostają takie same, „Neon” to czerń z jaskrawożółtymi i turkusowymi akcentami, a Crimson Pro to głęboki czerwony motyw. Motywy utworzone w Menedżerze motywów lub pobrane ze Sklepu też pojawiają się na tej liście.</string>
+    <string name="help_app_language">Ustawia język interfejsu EmuCoreX. „Domyślny systemowy” używa języka telefonu, jeśli jest obsługiwany. Nie zmienia języka samych gier.</string>
+    <string name="help_app_background_dim">Przyciemnia własne tło za biblioteką. Zwiększ, jeśli okładki i tekst są słabo czytelne na jasnym obrazie; zmniejsz, aby pokazać więcej obrazu.</string>
+    <string name="help_app_side_artwork_dim">Przyciemnia grafikę boczną wokół obrazu gry. Wyższa wartość wycisza grafikę, żeby nie odciągała wzroku od gry; niższa pokazuje ją w pełnej jasności.</string>
+    <string name="help_app_ui_sound_volume">Ustawia głośność tego dźwięku względem pozostałych dźwięków aplikacji. Działa w ramach głośności multimediów urządzenia, więc muzyka może grać cicho, a kliknięcia pozostaną wyraźne.</string>
+    <string name="help_app_ra_enabled">Łączy obsługiwane gry z RetroAchievements: podczas gry śledzone są osiągnięcia, rankingi i rich presence. Najpierw zaloguj się na konto RetroAchievements; wyłączenie zatrzymuje całe śledzenie.</string>
+    <string name="help_app_ra_hardcore">Gra według ścisłych zasad: wczytywanie stanów gry, kody i spowalnianie gry są zablokowane, a w zamian osiągnięcia liczą się jako hardcore, a wyniki trafiają do rankingów. Włączenie w trakcie gry wymaga jej zresetowania.</string>
+    <string name="help_app_ra_achievement_notifications">Pokazuje okienko z odznaką i nazwą, gdy odblokujesz osiągnięcie lub ukończysz grę w całości. Wyłącz, aby grać bez przerw; osiągnięcia nadal są zaliczane.</string>
+    <string name="help_app_ra_leaderboard_notifications">Pokazuje krótkie okienko, gdy próba w rankingu się zaczyna, kończy porażką lub zostaje wysłana z twoim wynikiem. Po wyłączeniu próby nadal są zapisywane.</string>
+    <string name="help_app_ra_indicators">Pokazuje małe odznaki w rogu ekranu dla aktywnych wyzwań i postępu mierzalnych osiągnięć, np. 7 z 10 zebranych przedmiotów.</string>
+    <string name="help_app_ra_trackers">Pokazuje na żywo czas lub wynik próby w rankingu, dopóki trwa, żebyś widział swój rezultat jeszcze przed wysłaniem.</string>
+    <string name="help_app_ra_sound_effects">Odtwarza krótki dźwięk, gdy odblokujesz osiągnięcie lub nastąpi zdarzenie rankingu. Własny dźwięk odblokowania wybierzesz w wierszu poniżej.</string>
+    <string name="help_app_net_intercept_dhcp">Emulator sam odpowiada na zapytanie DHCP konsoli PS2 i od razu przydziela działający adres IP, bramę i DNS. Wyłącz tylko wtedy, gdy konsolę ma skonfigurować prawdziwy serwer DHCP w twojej sieci; tryb gniazda zawsze z tego korzysta.</string>
+    <string name="help_app_net_log_dhcp">Zapisuje każde zapytanie i odpowiedź DHCP konsoli PS2 w dzienniku emulatora. Przydatne, gdy gra nie może uzyskać adresu IP; w innych przypadkach zostaw wyłączone, bo dziennik szybko rośnie.</string>
+    <string name="help_app_net_log_dns">Zapisuje w dzienniku emulatora każde zapytanie DNS gry i otrzymany w odpowiedzi adres. Przydatne, aby sprawdzić, z jakimi serwerami próbuje się połączyć gra online.</string>
+    <string name="help_app_frame_gen_multiplier">Ile klatek jest wyświetlanych na każdą prawdziwą klatkę gry: ×2 dodaje jedną wygenerowaną klatkę między dwiema prawdziwymi, ×3 dwie, a ×4 trzy. Wyższe wartości wyglądają płynniej, ale bardziej obciążają GPU i mogą dawać więcej artefaktów.</string>
+    <string name="help_app_frame_gen_target_rate">„Stała” zawsze dodaje pełną liczbę klatek ustawioną mnożnikiem. Cel taki jak 60 lub 120 Hz generuje tylko tyle klatek, ile trzeba, by go osiągnąć: więcej, gdy gra zwalnia, mniej, gdy już działa szybko, co oszczędza baterię.</string>
+    <string name="help_app_show_controls">Pokazuje sterowanie dotykowe nad grą. Wyłącz, aby mieć czysty obraz podczas gry na kontrolerze; w każdej chwili przywrócisz je z menu w grze.</string>
+    <string name="help_app_auto_save">Podczas gry regularnie zapisuje tę grę w slocie autozapisu, więc awaria lub zapomniany zapis kosztują tylko kilka minut. Przywrócisz go z panelu Autozapis w menu w grze.</string>
+    <string name="help_app_auto_save_interval">Ile minut gry mija między autozapisami. Krótki odstęp oznacza mniejszą utratę postępu po awarii; dłuższy to rzadsze krótkie przerwy podczas zapisywania stanu.</string>
+</resources>

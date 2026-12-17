@@ -51,8 +51,10 @@ internal fun MiniScene.drawRpg(c: Canvas, w: Float, h: Float, t: Float, o: Scene
     ridge(c, w, h, horizon, o.pan * 0.3f + w * 0.4f, 0.045f, 0.025f, 9.0f, 0xFF5E8452.toInt())
     drawMeadow(c, w, h, horizon, t, o)
     drawMotes(c, w, h, t)
-    drawHero(c, w, h, t)
-    drawRpgHud(c, w, h, t)
+    screenSpace(c) {
+        drawHero(c, w, h, t)
+        drawRpgHud(c, w, h, t)
+    }
 }
 
 private fun MiniScene.drawClouds(c: Canvas, w: Float, h: Float, t: Float) {

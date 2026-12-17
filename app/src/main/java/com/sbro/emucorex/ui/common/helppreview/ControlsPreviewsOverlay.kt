@@ -33,6 +33,8 @@ internal class OverlayLook {
 
     /** 0 = the left stick, 1 = the left stick swapped for a D-pad by the toggle button. */
     var leftDpad = 0f
+    /** The same for the right stick. */
+    var rightDpad = 0f
 
     // Layout, filled in by [layout].
     var u = 0f
@@ -58,7 +60,7 @@ internal class OverlayLook {
         for (i in 0 until 4) { face[i] = 0f; faceRipple[i] = -1f }
         dpadDir = -1; dpadPress = 0f; dpadRipple = -1f
         lx = 0f; ly = 0f; rx = 0f; ry = 0f; lActive = 0f; rActive = 0f
-        l1 = 0f; r1 = 0f; toggle = 0f; leftDpad = 0f
+        l1 = 0f; r1 = 0f; toggle = 0f; leftDpad = 0f; rightDpad = 0f
     }
 
     fun layout(w: Float, h: Float) {
@@ -128,7 +130,14 @@ internal fun drawOverlay(c: Canvas, w: Float, h: Float, o: OverlayLook) {
         Ck.glow(c, o.lsX, o.lsY, o.stickR, Ck.AMBER, morph * 0.6f)
         Ck.dpad(c, o.lsX, o.lsY, o.stickR * (0.7f + 0.3f * morph), a * morph)
     }
-    Ck.stick(c, o.rsX, o.rsY, o.stickR, o.rx, o.ry, a, o.rActive)
+    val rMorph = o.rightDpad
+    if (rMorph < 0.99f) {
+        Ck.stick(c, o.rsX, o.rsY, o.stickR * (1f - 0.3f * rMorph), o.rx, o.ry, a * (1f - rMorph), o.rActive)
+    }
+    if (rMorph > 0.01f) {
+        Ck.glow(c, o.rsX, o.rsY, o.stickR, Ck.AMBER, rMorph * 0.6f)
+        Ck.dpad(c, o.rsX, o.rsY, o.stickR * (0.7f + 0.3f * rMorph), a * rMorph)
+    }
 
     val ss = 0.52f * o.u
     Ck.smallButton(c, w / 2f - 1.05f * o.u, o.selectY, ss, 0, a)
@@ -160,15 +169,22 @@ internal fun idlePlay(o: OverlayLook, t: Float) {
 }
 
 private val sceneOpts = SceneOptions()
+private val camMatrix = android.graphics.Matrix()
 private val look = OverlayLook()
 
 /** Draws the scene with the camera turned by ([dx], [dy]) pixels, zoomed in a little so no edge shows. */
 internal fun sceneCam(c: Canvas, scene: MiniScene, w: Float, h: Float, t: Float, dx: Float, dy: Float = 0f) {
     c.save()
-    c.translate(w / 2f - dx.coerceIn(-w * 0.065f, w * 0.065f), h / 2f - dy.coerceIn(-h * 0.065f, h * 0.065f))
-    c.scale(1.14f, 1.14f)
-    c.translate(-w / 2f, -h / 2f)
+    camMatrix.reset()
+    camMatrix.postTranslate(-w / 2f, -h / 2f)
+    camMatrix.postScale(1.14f, 1.14f)
+    camMatrix.postTranslate(w / 2f - dx.coerceIn(-w * 0.065f, w * 0.065f), h / 2f - dy.coerceIn(-h * 0.065f, h * 0.065f))
+    c.concat(camMatrix)
+    // The car/hero, the weapon and the HUD stay fixed on screen while the world turns.
+    camMatrix.invert(scene.screenFixed)
+    scene.screenFixedActive = true
     scene.draw(c, w, h, t, sceneOpts)
+    scene.screenFixedActive = false
     c.restore()
 }
 
@@ -560,7 +576,10 @@ private fun latchDemo(c: Canvas, w: Float, h: Float, t: Float, after: Boolean, s
     if (held > 0.01f) c.drawRoundRect(Ck.rect, mh * 0.4f, mh * 0.4f, Ck.fill)
 }
 
-/** Stick toggle: tapping the button between Select and Start turns the chosen stick into a D-pad. */
+/**
+ * Stick toggle: tapping the button between Select and Start turns the chosen stick into a D-pad.
+ * The left side shows the Left stick option, the right side the Right stick option.
+ */
 internal val stickToggleDrawer = PreviewDrawer { c, w, h, t, after, scene, density ->
     Ck.begin(c, w, h, density, panel = false)
     scene.draw(c, w, h, t, sceneOpts)
@@ -568,25 +587,28 @@ internal val stickToggleDrawer = PreviewDrawer { c, w, h, t, after, scene, densi
     look.alpha = 0.9f
     val cycle = 4.4f
     val p = Ck.frac(t / cycle) * cycle
+    val tap1 = Ck.window(p, 0.5f, 0.8f, 0.06f)
+    val tap2 = Ck.window(p, 3.5f, 3.8f, 0.06f)
+    look.toggle = maxOf(tap1, tap2, 0.35f)
+    val morph = Ck.ease((p - 0.75f) / 0.4f) * (1f - Ck.ease((p - 3.75f) / 0.4f))
+    // The stick that stays a stick keeps moving under the other thumb.
     if (after) {
-        val tap1 = Ck.window(p, 0.5f, 0.8f, 0.06f)
-        val tap2 = Ck.window(p, 3.5f, 3.8f, 0.06f)
-        look.toggle = maxOf(tap1, tap2, 0.35f)
-        look.leftDpad = Ck.ease((p - 0.75f) / 0.4f) * (1f - Ck.ease((p - 3.75f) / 0.4f))
-        look.layout(w, h)
-        drawOverlay(c, w, h, look)
-        val near = Ck.window(p, 0.2f, 1.2f, 0.2f) + Ck.window(p, 3.2f, 4.2f, 0.2f)
-        if (near > 0f) Ck.finger(c, w / 2f, look.selectY, h * 0.055f, maxOf(tap1, tap2))
-        // The D-pad's directions blink as the thumb uses it.
-        if (look.leftDpad > 0.95f) {
-            val dir = ((p - 1.2f) / 0.5f).toInt().coerceAtLeast(0) % 4
-            Ck.dpad(c, look.lsX, look.lsY, look.stickR, 0.9f, dir, Ck.window(Ck.frac((p - 1.2f) / 0.5f), 0.1f, 0.7f, 0.1f))
-        }
+        look.rightDpad = morph
+        look.lx = 0.6f * sin(t * 1.4f); look.ly = -0.4f * cos(t * 1.1f); look.lActive = 0.6f
     } else {
-        look.lx = 0.6f * sin(t * 1.4f)
-        look.ly = -0.4f * cos(t * 1.1f)
-        look.lActive = 0.6f
-        drawOverlay(c, w, h, look)
+        look.leftDpad = morph
+        look.rx = 0.6f * sin(t * 1.4f); look.ry = -0.4f * cos(t * 1.1f); look.rActive = 0.6f
+    }
+    look.layout(w, h)
+    drawOverlay(c, w, h, look)
+    val near = Ck.window(p, 0.2f, 1.2f, 0.2f) + Ck.window(p, 3.2f, 4.2f, 0.2f)
+    if (near > 0f) Ck.finger(c, w / 2f, look.selectY, h * 0.055f, maxOf(tap1, tap2))
+    // The D-pad's directions blink as the thumb uses it.
+    if (morph > 0.95f) {
+        val dir = ((p - 1.2f) / 0.5f).toInt().coerceAtLeast(0) % 4
+        val x = if (after) look.rsX else look.lsX
+        val y = if (after) look.rsY else look.lsY
+        Ck.dpad(c, x, y, look.stickR, 0.9f, dir, Ck.window(Ck.frac((p - 1.2f) / 0.5f), 0.1f, 0.7f, 0.1f))
     }
 }
 
@@ -671,17 +693,17 @@ internal class GyroDrawer(
         val cyAim = if (jitter) cy + shake(t * 1.3f) * (1f - k) * h * 0.006f else cy
         Ck.reticle(c, cx, cyAim, h * 0.09f, if (gain > 0f) Ck.TEAL else Ck.MUTED, 1f)
 
-        // The phone in the corner, tilting with the hand.
-        val px = w * 0.17f
-        val py = h * 0.8f
+        // The phone in the top corner (clear of the game's HUD at the bottom), tilting with the hand.
+        val px = w * 0.16f
+        val py = h * 0.24f
         val save = Ck.phoneBegin(c, px, py, h * 0.36f, h * 0.19f, angle(t) + shake(t))
         Ck.miniGame(c, Ck.screen, 0.9f)
         c.restoreToCount(save)
         Ck.stroke.color = Ck.alpha(Ck.WHITE, 0.45f)
         Ck.stroke.strokeWidth = 1.6f * Ck.d
         Ck.rect.set(px - h * 0.24f, py - h * 0.24f, px + h * 0.24f, py + h * 0.24f)
-        c.drawArc(Ck.rect, -130f, 80f, false, Ck.stroke)
-        if (gain <= 0f) Ck.ban(c, px + h * 0.2f, py - h * 0.14f, h * 0.04f)
+        c.drawArc(Ck.rect, 50f, 80f, false, Ck.stroke)
+        if (gain <= 0f) Ck.ban(c, px + h * 0.2f, py + h * 0.14f, h * 0.04f)
     }
 }
 

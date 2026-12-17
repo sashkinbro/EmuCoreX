@@ -3671,4 +3671,6 @@
     <string name="help_preview_on">Wł.</string>
     <string name="help_preview_less">Mniej</string>
     <string name="help_preview_more">Więcej</string>
+    <string name="help_preview_tap">Dotyk</string>
+    <string name="help_preview_pull">Pociągnij</string>
 </resources>

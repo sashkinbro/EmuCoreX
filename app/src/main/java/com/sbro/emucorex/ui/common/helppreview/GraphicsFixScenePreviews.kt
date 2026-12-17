@@ -59,19 +59,20 @@ internal val gfxRenderer = PreviewDrawer { c, w, h, t, after, scene, d ->
 }
 
 /**
- * SGSR: the same internal resolution reconstructed to the screen. A loupe over the middle shows the edges
- * soft and smeared before, crisp after.
+ * SGSR: the same internal resolution reconstructed to the screen. A loupe glides across the lower part
+ * of the picture (road edges, the car, the HUD; below the divider's grip) and magnifies exactly what is
+ * under it: soft, smeared edges before, crisp ones after. Crossing the divider, it shows both at once.
  */
 internal val gfxSgsr = PreviewDrawer { c, w, h, t, after, scene, d ->
     val shot = if (after) GfxShots.full else GfxShots.halfA
     if (after) scene.draw(c, w, h, t, PLAIN) else shot.draw(c, scene, w, h, t)
     val b = shot.get(scene, w, h, t)
-    val lx = w * 0.5f
-    val ly = h * 0.54f
-    val lr = h * 0.25f
-    val sx = w * (0.5f + 0.22f * sin(t * 0.33f))
-    val sy = h * (0.58f + 0.1f * sin(t * 0.47f))
-    val zoom = 2.4f
+    val lr = h * 0.16f
+    val lx = w * (0.5f + 0.3f * sin(t * 0.4f))
+    val ly = h * 0.72f
+    val sx = lx
+    val sy = ly
+    val zoom = 2.2f
     c.save()
     GfxKit.path.reset()
     GfxKit.path.addCircle(lx, ly, lr, android.graphics.Path.Direction.CW)
@@ -383,14 +384,19 @@ internal val gfxMipmapping = PreviewDrawer { c, w, h, t, after, scene, d ->
         f.color = if (bright) 0xD0FFF6E0.toInt() else 0xB0000000.toInt()
         c.drawRect(x, y, x + s * (1.5f - depth), y + s * 0.8f, f)
     }
-    // A few thin crawling lines: moiré on the far rows.
+    // A few short crawling dashes: moiré on the far rows of the ground (not full-width lines, which
+    // would read as a rendering bug through trees and buildings).
     val st = GfxKit.stroke
     st.strokeCap = Paint.Cap.BUTT
     st.strokeWidth = max(1f, 0.8f * d)
     for (k in 0 until 6) {
-        val y = horizon + h * (0.012f + 0.016f * k) + (frame % 3) * 0.7f
+        val y = horizon + h * (0.014f + 0.018f * k) + (frame % 3) * 0.7f
         st.color = if ((k + frame) % 2 == 0) 0x55FFFFFF else 0x50000000
-        c.drawLine(0f, y, w, y, st)
+        for (j in 0 until 5) {
+            val x0 = GfxKit.hash(k * 31 + j * 7 + frame * 13) * w
+            val len = w * (0.03f + 0.05f * GfxKit.hash(k * 17 + j * 11 + frame * 5))
+            c.drawLine(x0, y, x0 + len, y, st)
+        }
     }
     st.strokeCap = Paint.Cap.ROUND
 }

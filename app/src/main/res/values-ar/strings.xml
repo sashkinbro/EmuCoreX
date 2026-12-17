@@ -3653,4 +3653,6 @@
     <string name="help_preview_on">تشغيل</string>
     <string name="help_preview_less">أقل</string>
     <string name="help_preview_more">أكثر</string>
+    <string name="help_preview_tap">لمس</string>
+    <string name="help_preview_pull">سحب</string>
 </resources>

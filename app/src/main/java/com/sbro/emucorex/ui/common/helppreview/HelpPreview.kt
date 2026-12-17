@@ -1,5 +1,6 @@
 package com.sbro.emucorex.ui.common.helppreview
 
+import android.content.Context
 import android.graphics.Canvas
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
@@ -85,44 +86,107 @@ internal class CustomPreview(
     val usesScene: Boolean = false,
     val layout: PreviewLayout = PreviewLayout.Split,
     /** Labels for the two sides, as string resources; defaults to "Before" / "After". */
-    val labels: Pair<Int, Int>? = null
-)
+    val labels: Pair<Int, Int>? = null,
+    /** Labels built in code, for option names that are numbers or formatted values ("4x", "3 s"); wins over [labels]. */
+    val labelText: PreviewLabelText? = null
+) {
+    /** The same preview with other side labels. */
+    fun labeled(labels: Pair<Int, Int>? = this.labels, labelText: PreviewLabelText? = this.labelText) =
+        CustomPreview(drawer, usesScene, layout, labels, labelText)
+}
+
+/**
+ * Side labels built in code. Most labels are plain string resources ([CustomPreview.labels]); this is for the
+ * option names that are numbers ("16x", "60%") or need formatting ("3 s").
+ */
+internal fun interface PreviewLabelText {
+    fun resolve(context: Context): Pair<String, String>
+}
+
+/** Fixed side labels that need no translation, such as "4x" or "60%". */
+internal fun previewTexts(before: String, after: String) = PreviewLabelText { before to after }
 
 /** What a help dialog shows under its text: a scene effect or a custom drawing. */
 class HelpPreviewSpec internal constructor(
     internal val kind: HelpPreviewKind?,
-    internal val custom: CustomPreview?
+    internal val custom: CustomPreview?,
+    private val kindLabels: Pair<Int, Int>? = null,
+    private val kindLabelText: PreviewLabelText? = null
 ) {
     internal val layout: PreviewLayout get() = kind?.layout ?: custom!!.layout
     internal val usesScene: Boolean get() = kind != null || custom!!.usesScene
+    internal val labels: Pair<Int, Int>? get() = kindLabels ?: custom?.labels
+    internal val labelText: PreviewLabelText? get() = kindLabelText ?: custom?.labelText
 }
 
+/**
+ * A built-in scene effect for one help text, with the names of the two sides. A setting with several options
+ * names the two options the picture shows; a switch says Off / On; a slider says Less / More.
+ */
+private class KindPreview(
+    val help: Int,
+    val kind: HelpPreviewKind,
+    val labels: Pair<Int, Int>? = null,
+    val labelText: PreviewLabelText? = null
+)
+
+private val OFF_ON = R.string.help_preview_off to R.string.help_preview_on
+private val LESS_MORE = R.string.help_preview_less to R.string.help_preview_more
+
 /** Help texts that have a preview, by their string resource. Shared by Settings and the per-game manager. */
-private val PREVIEW_BY_HELP_TEXT: List<Pair<Int, HelpPreviewKind>> = listOf(
-    R.string.settings_help_upscale to HelpPreviewKind.Upscale,
-    R.string.settings_help_texture_filtering to HelpPreviewKind.TextureFiltering,
-    R.string.settings_help_bilinear_filtering to HelpPreviewKind.TextureFiltering,
-    R.string.settings_help_anisotropic_filtering to HelpPreviewKind.Anisotropic,
-    R.string.settings_help_trilinear_filtering to HelpPreviewKind.Trilinear,
-    R.string.settings_help_fxaa to HelpPreviewKind.Fxaa,
-    R.string.settings_help_cas to HelpPreviewKind.Sharpening,
-    R.string.settings_help_cas_sharpness to HelpPreviewKind.Sharpening,
-    R.string.settings_help_aspect_ratio to HelpPreviewKind.AspectRatio,
-    R.string.settings_help_widescreen_patches to HelpPreviewKind.Widescreen,
-    R.string.settings_help_deinterlacing to HelpPreviewKind.Deinterlacing,
-    R.string.settings_help_dithering to HelpPreviewKind.Dithering,
-    R.string.settings_help_shadeboost_brightness to HelpPreviewKind.Brightness,
-    R.string.settings_help_shadeboost_contrast to HelpPreviewKind.Contrast,
-    R.string.settings_help_shadeboost_gamma to HelpPreviewKind.Gamma,
-    R.string.settings_help_shadeboost_saturation to HelpPreviewKind.Saturation,
-    R.string.settings_help_vsync to HelpPreviewKind.VSync,
-    R.string.settings_help_frame_skip to HelpPreviewKind.FrameSkip,
-    R.string.settings_help_frame_limiter to HelpPreviewKind.FrameLimiter
+private val PREVIEW_BY_HELP_TEXT: List<KindPreview> = listOf(
+    // Native resolution scaled up vs. a 4x internal resolution.
+    KindPreview(R.string.settings_help_upscale, HelpPreviewKind.Upscale, labelText = PreviewLabelText {
+        it.getString(R.string.settings_upscale_native) to "4x"
+    }),
+    KindPreview(
+        R.string.settings_help_texture_filtering, HelpPreviewKind.TextureFiltering,
+        R.string.settings_bilinear_filtering_nearest to R.string.settings_bilinear_filtering_forced
+    ),
+    KindPreview(
+        R.string.settings_help_bilinear_filtering, HelpPreviewKind.TextureFiltering,
+        R.string.settings_bilinear_filtering_nearest to R.string.settings_bilinear_filtering_forced
+    ),
+    KindPreview(R.string.settings_help_anisotropic_filtering, HelpPreviewKind.Anisotropic, labelText = PreviewLabelText {
+        it.getString(R.string.settings_aniso_off) to "16x"
+    }),
+    KindPreview(
+        R.string.settings_help_trilinear_filtering, HelpPreviewKind.Trilinear,
+        R.string.settings_trilinear_filtering_off to R.string.settings_trilinear_filtering_forced
+    ),
+    KindPreview(R.string.settings_help_fxaa, HelpPreviewKind.Fxaa, OFF_ON),
+    KindPreview(
+        R.string.settings_help_cas, HelpPreviewKind.Sharpening,
+        R.string.settings_cas_mode_off to R.string.settings_cas_mode_sharpen_only
+    ),
+    KindPreview(R.string.settings_help_cas_sharpness, HelpPreviewKind.Sharpening, LESS_MORE),
+    KindPreview(
+        R.string.settings_help_aspect_ratio, HelpPreviewKind.AspectRatio,
+        R.string.settings_aspect_ratio_43 to R.string.settings_aspect_ratio_169
+    ),
+    KindPreview(R.string.settings_help_widescreen_patches, HelpPreviewKind.Widescreen, OFF_ON),
+    // The full option names ("No deinterlacing", "Automatic (default)") are too long for the corner chips.
+    KindPreview(R.string.settings_help_deinterlacing, HelpPreviewKind.Deinterlacing, R.string.help_preview_off to R.string.settings_auto),
+    KindPreview(
+        R.string.settings_help_dithering, HelpPreviewKind.Dithering,
+        R.string.settings_dithering_off to R.string.settings_dithering_scaled
+    ),
+    KindPreview(R.string.settings_help_shadeboost_brightness, HelpPreviewKind.Brightness, LESS_MORE),
+    KindPreview(R.string.settings_help_shadeboost_contrast, HelpPreviewKind.Contrast, LESS_MORE),
+    KindPreview(R.string.settings_help_shadeboost_gamma, HelpPreviewKind.Gamma, LESS_MORE),
+    KindPreview(R.string.settings_help_shadeboost_saturation, HelpPreviewKind.Saturation, LESS_MORE),
+    KindPreview(R.string.settings_help_vsync, HelpPreviewKind.VSync, OFF_ON),
+    // The picture updates 12 times a second: four of every five frames skipped.
+    KindPreview(R.string.settings_help_frame_skip, HelpPreviewKind.FrameSkip, labelText = PreviewLabelText {
+        it.getString(R.string.settings_frame_skip_off) to "4"
+    }),
+    KindPreview(R.string.settings_help_frame_limiter, HelpPreviewKind.FrameLimiter, OFF_ON)
 )
 
 /** Every custom preview, family by family. Each family file owns its own list. */
 private val CUSTOM_PREVIEWS: List<Pair<Int, CustomPreview>> by lazy {
-    controlsPreviews + audioAppPreviews + emulationPreviews + graphicsFixPreviews
+    controlsPreviews + audioAppPreviews + emulationPreviews + graphicsFixPreviews +
+        extraInputPreviews + extraAppPreviews + dualScreenPreviews + miscPreviews
 }
 
 /** The preview for a help dialog, found by its (already localized) description text. */
@@ -130,8 +194,8 @@ private val CUSTOM_PREVIEWS: List<Pair<Int, CustomPreview>> by lazy {
 fun rememberHelpPreview(description: String): HelpPreviewSpec? {
     val context = LocalContext.current
     return remember(description) {
-        PREVIEW_BY_HELP_TEXT.firstOrNull { (res, _) -> context.getString(res) == description }
-            ?.let { HelpPreviewSpec(it.second, null) }
+        PREVIEW_BY_HELP_TEXT.firstOrNull { context.getString(it.help) == description }
+            ?.let { HelpPreviewSpec(it.kind, null, it.labels, it.labelText) }
             ?: CUSTOM_PREVIEWS.firstOrNull { (res, _) -> context.getString(res) == description }
                 ?.let { HelpPreviewSpec(null, it.second) }
     }
@@ -156,8 +220,10 @@ fun HelpPreviewPanel(spec: HelpPreviewSpec, modifier: Modifier = Modifier) {
     val scope = rememberCoroutineScope()
     val shape = RoundedCornerShape(16.dp)
     val outline = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)
-    val before = stringResource(spec.custom?.labels?.first ?: R.string.help_preview_before)
-    val after = stringResource(spec.custom?.labels?.second ?: R.string.help_preview_after)
+    val texts = spec.labelText?.resolve(context)
+    val before = texts?.first ?: stringResource(spec.labels?.first ?: R.string.help_preview_before)
+    val after = texts?.second ?: stringResource(spec.labels?.second ?: R.string.help_preview_after)
+    val named = texts != null || spec.labels != null
 
     // Never let the picture take over the dialog: its height stays within a share of the screen height,
     // so in landscape (or on a short window) it shrinks and centres instead of filling the screen.
@@ -212,7 +278,7 @@ fun HelpPreviewPanel(spec: HelpPreviewSpec, modifier: Modifier = Modifier) {
                 )
             }
             PreviewLayout.SideBySide -> {
-                val labels = renderer.sideLabels() ?: (before to after)
+                val labels = if (named) before to after else renderer.sideLabels() ?: (before to after)
                 Row(
                     modifier = Modifier.widthIn(max = maxPictureWidth * 1.4f),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)

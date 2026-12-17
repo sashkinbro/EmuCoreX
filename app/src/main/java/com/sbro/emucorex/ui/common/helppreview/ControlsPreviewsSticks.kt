@@ -357,21 +357,31 @@ private fun trigger(c: Canvas, x: Float, y: Float, s: Float, travel: Float, name
     Ck.stroke.color = Ck.BODY_RIM
     Ck.stroke.strokeWidth = 1.4f * Ck.d
     c.drawRoundRect(Ck.rect, s * 0.14f, s * 0.14f, Ck.stroke)
+    // The name sits upright on the housing; only the blade swings.
+    Ck.label(c, name, x - s * 0.02f, y - s * 0.14f, s * 0.17f, Ck.INK)
     c.save()
-    c.rotate(travel * 24f, x, y)
+    // Pulling swings the blade back (towards the right) around its pivot.
+    c.rotate(-travel * 18f, x, y)
     val p = Ck.path
     p.reset()
-    p.moveTo(x - s * 0.18f, y)
-    p.quadTo(x - s * 0.62f, y + s * 0.45f, x - s * 0.3f, y + s * 1.05f)
-    p.quadTo(x - s * 0.15f, y + s * 1.14f, x + s * 0.02f, y + s * 1.02f)
-    p.quadTo(x - s * 0.2f, y + s * 0.5f, x + s * 0.22f, y)
+    // A trigger blade seen from the side: a broad top under the pivot, a concave finger face on the left
+    // and a rounded tip.
+    p.moveTo(x - s * 0.34f, y + s * 0.02f)
+    p.cubicTo(x - s * 0.28f, y + s * 0.3f, x - s * 0.36f, y + s * 0.6f, x - s * 0.2f, y + s * 0.84f)
+    p.quadTo(x - s * 0.1f, y + s * 0.96f, x + s * 0.02f, y + s * 0.86f)
+    p.cubicTo(x + s * 0.02f, y + s * 0.6f, x + s * 0.12f, y + s * 0.28f, x + s * 0.26f, y + s * 0.02f)
     p.close()
-    Ck.glow(c, x - s * 0.25f, y + s * 0.65f, s * 0.35f, Ck.TEAL, travel)
+    Ck.glow(c, x - s * 0.12f, y + s * 0.5f, s * 0.32f, Ck.TEAL, travel)
     Ck.fill.color = Ck.mixColor(0xFF39414E.toInt(), 0xFF3E7F7A.toInt(), travel)
     c.drawPath(p, Ck.fill)
     Ck.stroke.color = Ck.mixColor(Ck.BODY_RIM, Ck.TEAL, travel)
     c.drawPath(p, Ck.stroke)
-    Ck.label(c, name, x - s * 0.22f, y + s * 0.62f, s * 0.2f, Ck.INK)
+    // Grip ridges on the finger face.
+    Ck.stroke.color = Ck.alpha(Ck.BODY_RIM, 0.7f)
+    for (i in 0 until 3) {
+        val ry = y + s * (0.42f + i * 0.12f)
+        c.drawLine(x - s * 0.26f, ry, x - s * 0.1f, ry + s * 0.03f, Ck.stroke)
+    }
     c.restore()
 }
 
@@ -490,4 +500,81 @@ internal val pressureDrawer = PreviewDrawer { c, w, h, t, after, _, density ->
     Ck.label(c, "100%", gx + h * 0.2f, top + h * 0.02f, h * 0.05f, Ck.MUTED)
     val level = bottom - (bottom - top) * amount
     Ck.tag(c, if (after) "70%" else "30%", gx + h * 0.22f, level, h * 0.06f, Ck.AMBER)
+}
+
+/** Left stick as D-pad: the same circling thumb gives a smooth analog path, or snaps to eight D-pad directions. */
+internal class DpadStickDrawer : PreviewDrawer {
+    override fun draw(c: Canvas, w: Float, h: Float, t: Float, after: Boolean, scene: MiniScene, density: Float) {
+        Ck.begin(c, w, h, density, panel = true)
+        val ang = t * 1.4f
+        val kx = cos(ang) * 0.85f
+        val ky = sin(ang) * 0.85f
+        val sx = w * 0.24f
+        val sy = h * 0.52f
+        val r = h * 0.25f
+        inputStick(c, sx, sy, r, kx, ky, physical = true, name = "L")
+        val fx = w * 0.71f
+        val half = h * 0.37f
+        Ck.arrow(c, sx + r * 1.08f, sy, fx - half - 8f * Ck.d, sy, 0x66FFFFFF, 2f * Ck.d)
+        if (!after) {
+            outputField(c, fx, sy, half)
+            marker(c, fx + kx * half * 0.8f, sy + ky * half * 0.8f, h * 0.075f, aim = false, color = Ck.TEAL)
+            return
+        }
+        // Eight sectors: the nearest of the four arms, plus its neighbour on a diagonal.
+        val deg = ((Math.toDegrees(ang.toDouble()).toFloat() % 360f) + 360f) % 360f
+        val sector = ((deg + 22.5f) / 45f).toInt() % 8
+        val s = half * 0.82f
+        Ck.dpad(c, fx, sy, s, 1f)
+        // Sector 0 is right (arm 1), going clockwise in screen space.
+        val arms = when (sector) {
+            0 -> intArrayOf(1); 1 -> intArrayOf(1, 2); 2 -> intArrayOf(2); 3 -> intArrayOf(2, 3)
+            4 -> intArrayOf(3); 5 -> intArrayOf(3, 0); 6 -> intArrayOf(0); else -> intArrayOf(0, 1)
+        }
+        val arm = s * 0.36f
+        for (k in arms) {
+            val a = k * 90f - 90f
+            val rad = Math.toRadians(a.toDouble()).toFloat()
+            val ax = fx + cos(rad) * s * 0.64f
+            val ay = sy + sin(rad) * s * 0.64f
+            Ck.glow(c, ax, ay, arm * 0.9f, Ck.AMBER, 1f)
+            Ck.arrowHead(c, ax, ay, arm * 0.42f, a, Ck.AMBER)
+        }
+    }
+}
+
+/** Mouse aiming: moving the mouse turns the aim, or does nothing to it. */
+internal class MouseAimDrawer : PreviewDrawer {
+    override fun draw(c: Canvas, w: Float, h: Float, t: Float, after: Boolean, scene: MiniScene, density: Float) {
+        Ck.begin(c, w, h, density, panel = true)
+        val mx = sin(t * 1.1f) * 0.8f
+        val my = sin(t * 1.7f + 0.6f) * 0.5f
+        // A mouse sliding over its pad.
+        val px = w * 0.24f
+        val py = h * 0.52f
+        val pr = h * 0.3f
+        Ck.card(c, px - pr, py - pr, px + pr, py + pr, pr * 0.16f)
+        val bx = px + mx * pr * 0.45f
+        val by = py + my * pr * 0.45f
+        val bw = pr * 0.34f
+        val bh = pr * 0.5f
+        Ck.rect.set(bx - bw, by - bh, bx + bw, by + bh)
+        Ck.fill.color = 0xFF3B4454.toInt()
+        c.drawRoundRect(Ck.rect, bw, bw, Ck.fill)
+        Ck.stroke.color = Ck.alpha(Ck.WHITE, 0.45f)
+        Ck.stroke.strokeWidth = 1.3f * Ck.d
+        c.drawRoundRect(Ck.rect, bw, bw, Ck.stroke)
+        c.drawLine(bx, by - bh, bx, by - bh * 0.15f, Ck.stroke)
+        c.drawLine(bx - bw, by - bh * 0.15f, bx + bw, by - bh * 0.15f, Ck.stroke)
+        val fx = w * 0.71f
+        val half = h * 0.37f
+        Ck.arrow(c, px + pr + 6f * Ck.d, py, fx - half - 8f * Ck.d, py, 0x66FFFFFF, 2f * Ck.d)
+        outputField(c, fx, py, half)
+        if (after) {
+            marker(c, fx + mx * half * 0.8f, py + my * half * 0.8f, h * 0.075f, aim = true, color = Ck.AMBER)
+        } else {
+            marker(c, fx, py, h * 0.075f, aim = true, color = Ck.MUTED)
+            Ck.ban(c, fx + half * 0.62f, py - half * 0.62f, h * 0.06f)
+        }
+    }
 }

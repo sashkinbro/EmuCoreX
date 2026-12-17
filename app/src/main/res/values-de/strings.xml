@@ -3651,4 +3651,6 @@
     <string name="help_preview_on">An</string>
     <string name="help_preview_less">Weniger</string>
     <string name="help_preview_more">Mehr</string>
+    <string name="help_preview_tap">Tippen</string>
+    <string name="help_preview_pull">Ziehen</string>
 </resources>

@@ -52,6 +52,25 @@ internal class MiniScene {
     private var vignetteShader: Shader? = null
     private var shaderKey = 0L
 
+    /**
+     * When a preview moves the camera (a canvas transform around the whole scene), the player's car or
+     * hero, the weapon and the HUD belong to the screen, not the world: they are drawn through this
+     * inverse transform so they stay put and never slide off the edge.
+     */
+    internal val screenFixed = android.graphics.Matrix()
+    internal var screenFixedActive = false
+
+    internal inline fun screenSpace(c: Canvas, block: () -> Unit) {
+        if (screenFixedActive) {
+            c.save()
+            c.concat(screenFixed)
+            block()
+            c.restore()
+        } else {
+            block()
+        }
+    }
+
     fun draw(c: Canvas, w: Float, h: Float, t: Float, o: SceneOptions) {
         fill.isAntiAlias = o.antiAlias
         fill.style = Paint.Style.FILL
@@ -87,8 +106,10 @@ internal class MiniScene {
         drawMountains(c, w, h, horizon, o.pan)
         drawSkyline(c, w, h, horizon, o.pan, t)
         drawFloor(c, w, h, horizon, t, o.floor)
-        drawCar(c, w, h, t, o.carSpeed)
-        drawSpeedometer(c, w, h, t)
+        screenSpace(c) {
+            drawCar(c, w, h, t, o.carSpeed)
+            drawSpeedometer(c, w, h, t)
+        }
     }
 
     internal fun drawStars(c: Canvas, w: Float, h: Float, horizon: Float, t: Float, pan: Float) {

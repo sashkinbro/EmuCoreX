@@ -44,6 +44,7 @@ import com.sbro.emucorex.data.InputRemapProfile
 import com.sbro.emucorex.data.InputRemapRepository
 import com.sbro.emucorex.data.PadKeys
 import com.sbro.emucorex.ui.common.AppAlertDialog
+import com.sbro.emucorex.ui.common.SettingHelpButton
 import com.sbro.emucorex.ui.theme.neon.neonShape
 import com.sbro.emucorex.ui.theme.style.FilterChip
 import com.sbro.emucorex.ui.common.premiumFilterChipColors
@@ -125,14 +126,16 @@ private fun ControlFeelEditor(feel: ControlFeelOverride, onChange: (ControlFeelO
         title = stringResource(R.string.controls_floating_left_stick),
         subtitle = stringResource(R.string.controls_floating_stick_desc),
         checked = feel.floatingLeft,
-        onCheckedChange = { onChange(feel.copy(floatingLeft = it)) }
+        onCheckedChange = { onChange(feel.copy(floatingLeft = it)) },
+        helpText = stringResource(R.string.help_input_floating_left_stick)
     )
     ToggleItem(
         icon = Icons.Rounded.TouchApp,
         title = stringResource(R.string.controls_floating_right_stick),
         subtitle = stringResource(R.string.controls_floating_stick_desc),
         checked = feel.floatingRight,
-        onCheckedChange = { onChange(feel.copy(floatingRight = it)) }
+        onCheckedChange = { onChange(feel.copy(floatingRight = it)) },
+        helpText = stringResource(R.string.help_input_floating_right_stick)
     )
     SliderItem(
         icon = Icons.Rounded.TrackChanges,
@@ -161,7 +164,8 @@ private fun ControlFeelEditor(feel: ControlFeelOverride, onChange: (ControlFeelO
         title = stringResource(R.string.controls_touch_stick_snap8),
         subtitle = stringResource(R.string.controls_touch_stick_snap8_desc),
         checked = feel.snap8,
-        onCheckedChange = { onChange(feel.copy(snap8 = it)) }
+        onCheckedChange = { onChange(feel.copy(snap8 = it)) },
+        helpText = stringResource(R.string.help_input_touch_stick_snap8)
     )
     ChoiceSection(
         title = stringResource(R.string.controls_overlay_auto_dim),
@@ -183,7 +187,8 @@ private fun ControlFeelEditor(feel: ControlFeelOverride, onChange: (ControlFeelO
             value = feel.dimOpacity.toFloat(),
             range = AppPreferences.MIN_OVERLAY_DIM_OPACITY.toFloat()..90f,
             steps = (90 - AppPreferences.MIN_OVERLAY_DIM_OPACITY) / 5 - 1,
-            onValueChange = { onChange(feel.copy(dimOpacity = (it / 5f).roundToInt() * 5)) }
+            onValueChange = { onChange(feel.copy(dimOpacity = (it / 5f).roundToInt() * 5)) },
+            helpText = stringResource(R.string.help_input_overlay_dim_opacity)
         )
     }
 }
@@ -244,7 +249,8 @@ private fun PerGameControlFeelDialog(gameKey: String, repository: InputRemapRepo
                         val next = if (own) globalFeel else null
                         feel = next
                         scope.launch { repository.setGameFeel(gameKey, next) }
-                    }
+                    },
+                    helpText = stringResource(R.string.help_input_feel_game_own)
                 )
                 feel?.let { current ->
                     ControlFeelEditor(feel = current, onChange = { next ->
@@ -332,7 +338,8 @@ internal fun InputRemapDialog(gameKey: String?, onDismiss: () -> Unit) {
                                     profile = repository.read().global
                                 }
                             }
-                        }
+                        },
+                        helpText = stringResource(R.string.help_input_remap_game_own)
                     )
                 }
                 if (useOwn) RemapProfileEditor(profile = profile, onChange = ::save)
@@ -357,38 +364,43 @@ private fun RemapProfileEditor(profile: InputRemapProfile, onChange: (InputRemap
             title = stringResource(R.string.controls_swap_confirm),
             subtitle = stringResource(R.string.controls_swap_confirm_desc),
             checked = profile.swapConfirm,
-            onCheckedChange = { onChange(profile.copy(swapConfirm = it)) }
+            onCheckedChange = { onChange(profile.copy(swapConfirm = it)) },
+            helpText = stringResource(R.string.help_input_swap_confirm)
         )
         ToggleItem(
             icon = Icons.Rounded.SwapVert,
             title = stringResource(R.string.controls_swap_shoulders),
             subtitle = stringResource(R.string.controls_swap_shoulders_desc),
             checked = profile.swapShoulders,
-            onCheckedChange = { onChange(profile.copy(swapShoulders = it)) }
+            onCheckedChange = { onChange(profile.copy(swapShoulders = it)) },
+            helpText = stringResource(R.string.help_input_swap_shoulders)
         )
         ToggleItem(
             icon = Icons.Rounded.SwapHoriz,
             title = stringResource(R.string.controls_swap_sticks),
             subtitle = stringResource(R.string.controls_swap_sticks_desc),
             checked = profile.swapSticks,
-            onCheckedChange = { onChange(profile.copy(swapSticks = it)) }
+            onCheckedChange = { onChange(profile.copy(swapSticks = it)) },
+            helpText = stringResource(R.string.help_input_swap_sticks)
         )
         ToggleItem(
             icon = Icons.Rounded.Gamepad,
             title = stringResource(R.string.controls_dpad_as_stick),
             subtitle = stringResource(R.string.controls_dpad_as_stick_desc),
             checked = profile.dpadAsLeftStick,
-            onCheckedChange = { onChange(profile.copy(dpadAsLeftStick = it)) }
+            onCheckedChange = { onChange(profile.copy(dpadAsLeftStick = it)) },
+            helpText = stringResource(R.string.help_input_dpad_as_stick)
         )
         ToggleItem(
             icon = Icons.Rounded.Gamepad,
             title = stringResource(R.string.controls_stick_as_dpad),
             subtitle = stringResource(R.string.controls_stick_as_dpad_desc),
             checked = profile.leftStickAsDpad,
-            onCheckedChange = { onChange(profile.copy(leftStickAsDpad = it)) }
+            onCheckedChange = { onChange(profile.copy(leftStickAsDpad = it)) },
+            helpText = stringResource(R.string.help_input_stick_as_dpad)
         )
 
-        RemapGroupTitle(stringResource(R.string.controls_remap_buttons))
+        RemapGroupTitle(stringResource(R.string.controls_remap_buttons), helpText = stringResource(R.string.controls_remap_help))
         Text(stringResource(R.string.controls_remap_buttons_desc), style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = ItemInset))
         FlowRow(
@@ -409,7 +421,7 @@ private fun RemapProfileEditor(profile: InputRemapProfile, onChange: (InputRemap
             }
         }
 
-        RemapGroupTitle(stringResource(R.string.controls_turbo))
+        RemapGroupTitle(stringResource(R.string.controls_turbo), helpText = stringResource(R.string.help_input_turbo))
         Text(stringResource(R.string.controls_turbo_desc), style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = ItemInset))
         KeyChips(selected = profile.turboKeys) { key ->
@@ -423,11 +435,12 @@ private fun RemapProfileEditor(profile: InputRemapProfile, onChange: (InputRemap
                 value = profile.turboRateHz.toFloat(),
                 range = InputRemapProfile.MIN_TURBO_RATE_HZ.toFloat()..InputRemapProfile.MAX_TURBO_RATE_HZ.toFloat(),
                 steps = InputRemapProfile.MAX_TURBO_RATE_HZ - InputRemapProfile.MIN_TURBO_RATE_HZ - 1,
-                onValueChange = { onChange(profile.copy(turboRateHz = it.roundToInt())) }
+                onValueChange = { onChange(profile.copy(turboRateHz = it.roundToInt())) },
+                helpText = stringResource(R.string.help_input_turbo_rate)
             )
         }
 
-        RemapGroupTitle(stringResource(R.string.controls_toggle_buttons))
+        RemapGroupTitle(stringResource(R.string.controls_toggle_buttons), helpText = stringResource(R.string.help_input_toggle_buttons))
         Text(stringResource(R.string.controls_toggle_buttons_desc), style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = ItemInset))
         KeyChips(selected = profile.toggleKeys) { key ->
@@ -462,7 +475,8 @@ private fun RemapProfileEditor(profile: InputRemapProfile, onChange: (InputRemap
             title = stringResource(R.string.controls_digital_triggers),
             subtitle = stringResource(R.string.controls_digital_triggers_desc),
             checked = profile.digitalTriggers,
-            onCheckedChange = { onChange(profile.copy(digitalTriggers = it)) }
+            onCheckedChange = { onChange(profile.copy(digitalTriggers = it)) },
+            helpText = stringResource(R.string.help_input_digital_triggers)
         )
     }
 }
@@ -473,14 +487,20 @@ private val ItemInset = 16.dp
 private fun Set<Int>.toggle(key: Int): Set<Int> = if (key in this) this - key else this + key
 
 @Composable
-private fun RemapGroupTitle(text: String) {
-    Text(
-        text,
-        style = MaterialTheme.typography.titleSmall,
-        fontWeight = FontWeight.SemiBold,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(start = ItemInset, end = ItemInset, top = 6.dp)
-    )
+private fun RemapGroupTitle(text: String, helpText: String? = null) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(start = ItemInset, end = if (helpText != null) 4.dp else ItemInset, top = 6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text,
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.weight(1f)
+        )
+        if (helpText != null) SettingHelpButton(title = text, description = helpText)
+    }
 }
 
 @OptIn(ExperimentalLayoutApi::class)

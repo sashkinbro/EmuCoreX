@@ -730,6 +730,7 @@ private fun AchievementToggleCard(retroState: RetroAchievementsUiState) {
                 icon = Icons.Rounded.Star,
                 title = androidx.compose.ui.res.stringResource(R.string.settings_ra_enabled),
                 subtitle = androidx.compose.ui.res.stringResource(R.string.settings_ra_enabled_desc),
+                helpText = androidx.compose.ui.res.stringResource(R.string.help_app_ra_enabled),
                 checked = retroState.enabled,
                 onCheckedChange = RetroAchievementsStateManager::setEnabled
             )
@@ -737,6 +738,7 @@ private fun AchievementToggleCard(retroState: RetroAchievementsUiState) {
                 icon = Icons.Rounded.Speed,
                 title = androidx.compose.ui.res.stringResource(R.string.settings_ra_hardcore),
                 subtitle = androidx.compose.ui.res.stringResource(R.string.settings_ra_hardcore_desc),
+                helpText = androidx.compose.ui.res.stringResource(R.string.help_app_ra_hardcore),
                 checked = retroState.hardcorePreference,
                 onCheckedChange = { enabled ->
                     if (enabled && retroState.game != null && !retroState.hardcoreActive) {
@@ -858,6 +860,7 @@ private fun AchievementDisplaySettingsDialog(
                         icon = Icons.Rounded.Notifications,
                         title = androidx.compose.ui.res.stringResource(R.string.settings_ra_achievement_notifications),
                         subtitle = androidx.compose.ui.res.stringResource(R.string.settings_ra_achievement_notifications_desc),
+                        helpText = androidx.compose.ui.res.stringResource(R.string.help_app_ra_achievement_notifications),
                         checked = retroState.notifications,
                         onCheckedChange = RetroAchievementsStateManager::setNotifications
                     )
@@ -865,6 +868,7 @@ private fun AchievementDisplaySettingsDialog(
                         icon = Icons.Rounded.EmojiEvents,
                         title = androidx.compose.ui.res.stringResource(R.string.settings_ra_leaderboard_notifications),
                         subtitle = androidx.compose.ui.res.stringResource(R.string.settings_ra_leaderboard_notifications_desc),
+                        helpText = androidx.compose.ui.res.stringResource(R.string.help_app_ra_leaderboard_notifications),
                         checked = retroState.leaderboardNotifications,
                         onCheckedChange = RetroAchievementsStateManager::setLeaderboardNotifications
                     )
@@ -872,6 +876,7 @@ private fun AchievementDisplaySettingsDialog(
                         icon = Icons.Rounded.Visibility,
                         title = androidx.compose.ui.res.stringResource(R.string.settings_ra_achievement_indicators),
                         subtitle = androidx.compose.ui.res.stringResource(R.string.settings_ra_achievement_indicators_desc),
+                        helpText = androidx.compose.ui.res.stringResource(R.string.help_app_ra_indicators),
                         checked = retroState.achievementIndicators,
                         onCheckedChange = RetroAchievementsStateManager::setAchievementIndicators
                     )
@@ -879,6 +884,7 @@ private fun AchievementDisplaySettingsDialog(
                         icon = Icons.Rounded.Timer,
                         title = androidx.compose.ui.res.stringResource(R.string.settings_ra_leaderboard_trackers),
                         subtitle = androidx.compose.ui.res.stringResource(R.string.settings_ra_leaderboard_trackers_desc),
+                        helpText = androidx.compose.ui.res.stringResource(R.string.help_app_ra_trackers),
                         checked = retroState.leaderboardTrackers,
                         onCheckedChange = RetroAchievementsStateManager::setLeaderboardTrackers
                     )
@@ -886,6 +892,7 @@ private fun AchievementDisplaySettingsDialog(
                         icon = Icons.AutoMirrored.Rounded.VolumeUp,
                         title = androidx.compose.ui.res.stringResource(R.string.settings_ra_sound_effects),
                         subtitle = androidx.compose.ui.res.stringResource(R.string.settings_ra_sound_effects_desc),
+                        helpText = androidx.compose.ui.res.stringResource(R.string.help_app_ra_sound_effects),
                         checked = retroState.soundEffects,
                         onCheckedChange = RetroAchievementsStateManager::setSoundEffects
                     )
@@ -1564,7 +1571,8 @@ private fun ToggleRow(
     title: String,
     subtitle: String,
     checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit
+    onCheckedChange: (Boolean) -> Unit,
+    helpText: String? = null
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val shape = neonShape(16.dp)
@@ -1598,11 +1606,20 @@ private fun ToggleRow(
                 .weight(1f)
                 .padding(start = 14.dp, end = 10.dp)
         ) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                color = MaterialTheme.colorScheme.onSurface
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.weight(1f, fill = false)
+                )
+                helpText?.let {
+                    com.sbro.emucorex.ui.common.SettingHelpButton(title = title, description = it)
+                }
+            }
             Text(
                 text = subtitle,
                 style = MaterialTheme.typography.bodySmall,

@@ -117,10 +117,12 @@ internal fun MiniScene.drawShooter(c: Canvas, w: Float, h: Float, t: Float, o: S
     val hit = cycle in 0.03f..0.3f
     drawTarget(c, cx, horizon, a, k, t, depth = 6.5f, lane = 2.0f, hit = false)
     drawTarget(c, cx, horizon, a, k, t, depth = 3.0f, lane = -1.9f, hit = hit)
-    drawCrosshair(c, cx, horizon, h, spread = if (firing) 1.8f else 1f)
-    if (hit) drawHitMarker(c, cx, horizon, h, cycle)
-    drawRifle(c, w, h, t, firing)
-    drawShooterHud(c, w, h, t)
+    screenSpace(c) {
+        drawCrosshair(c, cx, horizon, h, spread = if (firing) 1.8f else 1f)
+        if (hit) drawHitMarker(c, cx, horizon, h, cycle)
+        drawRifle(c, w, h, t, firing)
+        drawShooterHud(c, w, h, t)
+    }
 }
 
 private fun MiniScene.wall(

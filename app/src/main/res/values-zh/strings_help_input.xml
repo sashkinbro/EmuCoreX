@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="help_input_floating_left_stick">关闭：左摇杆固定在原位，按在离中心较远的地方会立刻推动它。开启：摇杆会移到拇指在其区域内按下的位置，并从中立开始，所以只有滑动手指时角色才会移动。</string>
+    <string name="help_input_floating_right_stick">关闭：右摇杆固定在原位，按在离中心较远的地方会立刻转动镜头。开启：摇杆会移到拇指在其区域内按下的位置，并从中立开始，所以只有滑动手指时镜头才会转动。</string>
+    <string name="help_input_touch_stick_snap8">把屏幕摇杆的方向对齐到八个方向中最近的一个：上、下、左、右或斜向。推动幅度保持不变。适合需要精准方向的菜单、平台跳跃和格斗游戏。</string>
+    <string name="help_input_overlay_dim_opacity">屏幕按键在闲置一段时间变淡后还保留多少可见度。数值低能看到更多游戏画面，数值高则更容易找到按键。任何触摸都会让它们完全恢复。</string>
+    <string name="help_input_feel_game_own">开启：此游戏使用自己的屏幕摇杆和闲置变暗设置，初始为 设置 → 控制 的副本。关闭：游戏重新沿用全局设置，自己的副本会被删除。</string>
+    <string name="help_input_remap_game_own">开启：此游戏拥有自己的按键映射，初始为全局映射的副本；在这里的修改只影响此游戏。关闭：游戏重新沿用全局映射，自己的映射会被删除。</string>
+    <string name="help_input_swap_confirm">在触屏、手柄和键盘所有输入中互换 ✕ 与 ○。许多日版游戏用 ○ 确认、✕ 取消；开启后确认键会和其他游戏一样在同一个拇指下。</string>
+    <string name="help_input_swap_shoulders">互换 L1 与 L2、R1 与 R2。当游戏把重要操作放在扳机上而你更想用肩键按（或反过来）时很方便。</string>
+    <string name="help_input_swap_sticks">左右摇杆连同 L3、R3 按压一起互换功能：移动改到右摇杆，镜头改到左摇杆。为左手玩家设计。</string>
+    <string name="help_input_dpad_as_stick">方向键的按压会以左摇杆朝同一方向推到底的形式传给游戏。用方向键或箭头键玩只能用模拟摇杆移动的游戏时使用。</string>
+    <string name="help_input_stick_as_dpad">左摇杆推过一半时，会以方向键按压（含斜向）的形式传给游戏。用于不响应模拟摇杆的游戏和菜单。</string>
+    <string name="help_input_turbo">选择按住时会自动连发的按键，不必再反复点按。连发适用于所有输入：屏幕按键、手柄和键盘。</string>
+    <string name="help_input_turbo_rate">按住连发键时每秒触发的次数。有些游戏会漏掉过快的按压；如果连发键不再响应，请降低速度。</string>
+    <string name="help_input_toggle_buttons">选择可锁定的按键：按一下保持按住，再按一下松开。适合加速、冲刺或格挡，无需一直按着。</string>
+    <string name="help_input_digital_triggers">关闭：L2 和 R2 会传递按下的深度。开启：超过扳机死区的任何按压都算全按，适合把扳机当普通按键的游戏。</string>
+    <string name="help_input_keyboard_input">让连接的键盘充当模拟的手柄。哪个键按下哪个按钮，在下方的键盘映射中设置。</string>
+    <string name="help_input_keyboard_player">键盘控制哪个模拟手柄：玩家 1 或玩家 2。想和使用手柄或屏幕按键的人一起玩时，请选择玩家 2。</string>
+    <string name="help_input_mouse_input">让连接的鼠标操作模拟手柄：鼠标按键可按下手柄按键，鼠标瞄准可推动模拟摇杆。每个按键的作用在下方的鼠标映射中设置。</string>
+    <string name="help_input_mouse_player">鼠标控制哪个模拟手柄：玩家 1 或玩家 2。按键、滚轮和瞄准都会发给该玩家。</string>
+    <string name="help_input_mouse_capture">鼠标瞄准时隐藏指针并把它锁在游戏内，这样它不会停在屏幕边缘，也不会点到游戏之外。需要看到指针时请关闭。</string>
+    <string name="help_input_mouse_left_handed">互换鼠标左右键，用左手握鼠标时主要操作仍在食指下。</string>
+    <string name="help_input_mouse_wheel">把滚轮滚动变成手柄按压：每向上或向下滚一格，就短按一次所选的一对按键（方向键、L1/R1 或 L2/R2），或推动摇杆。适合切换武器或缩放。</string>
+    <string name="help_input_mouse_wheel_pulse">滚轮每一格按住按键的时长。如果游戏漏掉快速滚动就调高；想要快速连续滚动就调低。</string>
+    <string name="help_input_mouse_sensitivity">同样的鼠标移动让模拟摇杆推动多远。调高转身更快，调低瞄准更精细。</string>
+    <string name="help_input_mouse_vertical_sensitivity">单独调整鼠标上下移动，与水平方向分开。镜头上下晃动太猛就调低；抬头显得太慢就调高。</string>
+    <string name="help_input_mouse_smoothing">在很短时间内对鼠标移动取平均。数值高能消除抖动、让瞄准更稳，但反应会稍晚；为零时每次移动都原样发送。</string>
+    <string name="help_input_mouse_deadzone">小于此值的鼠标移动会被忽略，轻轻碰到鼠标也不会让准星偏移。如果几乎没碰鼠标镜头却在漂移，请调高。</string>
+    <string name="help_input_mouse_invert_x">反转鼠标水平瞄准：鼠标向右移，准星向左转。镜头转向相反时开启。</string>
+    <string name="help_input_mouse_invert_y">反转鼠标垂直瞄准：把鼠标向前推会向下瞄，就像飞机操纵杆。习惯反转视角操作时开启。</string>
+    <string name="help_input_handle_side">菜单把手位于屏幕哪一侧边缘；快捷操作面板也从同一侧打开。选择屏幕按键没占用的一侧，或拇指更容易够到的一侧。</string>
+    <string name="help_input_handle_size">把菜单把手调小或调大。大的更容易抓住，小的遮挡画面更少。</string>
+    <string name="help_input_handle_opacity">菜单把手的透明程度。数值低时在游戏上几乎看不见，数值高时一眼就能找到。</string>
+    <string name="help_input_gyro_stick">在瞄准模式下，手机的移动驱动哪个模拟摇杆。右摇杆通常转动镜头；如果游戏用左摇杆瞄准或移动，请选左摇杆。</string>
+    <string name="help_input_light_gun_aim">由什么移动光枪光标：倾斜手机（陀螺仪），或屏幕按键、手柄的左摇杆或右摇杆。用摇杆瞄准不需要运动传感器。</string>
+    <string name="help_input_gyro_invert_x">反转水平动作：手机向右转时，准星或方向盘向左移动。游戏左右反应相反时开启。</string>
+    <string name="help_input_gyro_invert_y">反转垂直动作：手机向上倾斜时改为向下瞄准。习惯反转视角操作时开启。</string>
+</resources>

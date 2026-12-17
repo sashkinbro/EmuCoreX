@@ -369,7 +369,7 @@ private val LEGACY_CLAMPING_PREF_KEYS = listOf(
 private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "settings")
 
 internal enum class CompanionDisplayMode(val storageValue: Int) {
-    Dashboard(0), Info(1), Off(2);
+    Dashboard(0), Info(1), Off(2), Gamepad(3), Touchpad(4), Saves(5), Monitor(6), Ambient(7);
 
     companion object {
         fun fromStorage(value: Int?): CompanionDisplayMode =
@@ -379,16 +379,60 @@ internal enum class CompanionDisplayMode(val storageValue: Int) {
 
 internal data class CompanionDisplaySettings(
     val mode: CompanionDisplayMode = CompanionDisplayMode.Dashboard,
-    val showPerformance: Boolean = true
-)
+    val showPerformance: Boolean = true,
+    /** Touchpad drag gain in percent (50..200). */
+    val touchpadSensitivity: Int = 100,
+    /** Seconds without a touch before the second display dims; 0 keeps it lit. */
+    val dimAfterSeconds: Int = 0,
+    /** Move the game to the second display as soon as it starts. */
+    val startOnSecondDisplay: Boolean = false,
+    /** Keep the main screen's touch controls while the second display shows the gamepad. */
+    val keepMainOverlay: Boolean = false
+) {
+    companion object {
+        const val TOUCHPAD_MIN = 50
+        const val TOUCHPAD_MAX = 200
+        val DIM_CHOICES = listOf(0, 15, 30, 60, 120)
+    }
+}
 
 class AppPreferences(private val context: Context) {
 
     private val companionModeKey = intPreferencesKey("dual_screen_companion_display_mode")
     private val companionPerformanceKey = booleanPreferencesKey("dual_screen_companion_show_performance")
+    private val companionTouchpadKey = intPreferencesKey("dual_screen_touchpad_sensitivity")
+    private val companionDimKey = intPreferencesKey("dual_screen_dim_after_seconds")
+    private val companionStartKey = booleanPreferencesKey("dual_screen_start_on_second")
+    private val companionKeepOverlayKey = booleanPreferencesKey("dual_screen_keep_main_overlay")
 
     internal val companionDisplaySettings: Flow<CompanionDisplaySettings> = context.dataStore.data.map { prefs ->
-        CompanionDisplaySettings(CompanionDisplayMode.fromStorage(prefs[companionModeKey]), prefs[companionPerformanceKey] ?: true)
+        CompanionDisplaySettings(
+            mode = CompanionDisplayMode.fromStorage(prefs[companionModeKey]),
+            showPerformance = prefs[companionPerformanceKey] ?: true,
+            touchpadSensitivity = (prefs[companionTouchpadKey] ?: 100)
+                .coerceIn(CompanionDisplaySettings.TOUCHPAD_MIN, CompanionDisplaySettings.TOUCHPAD_MAX),
+            dimAfterSeconds = (prefs[companionDimKey] ?: 0).coerceAtLeast(0),
+            startOnSecondDisplay = prefs[companionStartKey] ?: false,
+            keepMainOverlay = prefs[companionKeepOverlayKey] ?: false
+        )
+    }.distinctUntilChanged()
+
+    internal suspend fun setCompanionTouchpadSensitivity(value: Int) {
+        context.dataStore.edit {
+            it[companionTouchpadKey] = value.coerceIn(CompanionDisplaySettings.TOUCHPAD_MIN, CompanionDisplaySettings.TOUCHPAD_MAX)
+        }
+    }
+
+    internal suspend fun setCompanionDimAfterSeconds(seconds: Int) {
+        context.dataStore.edit { it[companionDimKey] = seconds.coerceAtLeast(0) }
+    }
+
+    internal suspend fun setCompanionStartOnSecondDisplay(enabled: Boolean) {
+        context.dataStore.edit { it[companionStartKey] = enabled }
+    }
+
+    internal suspend fun setCompanionKeepMainOverlay(enabled: Boolean) {
+        context.dataStore.edit { it[companionKeepOverlayKey] = enabled }
     }
 
     internal suspend fun setCompanionDisplayMode(mode: CompanionDisplayMode) {
@@ -5261,6 +5305,14 @@ class AppPreferences(private val context: Context) {
             put("homeBackgroundDim", prefs[HOME_BACKGROUND_DIM] ?: DEFAULT_HOME_BACKGROUND_DIM)
             put("liveThemeBackgrounds", prefs[LIVE_THEME_BACKGROUNDS] ?: true)
             put("helpPreviewScene", prefs[HELP_PREVIEW_SCENE] ?: "race")
+            put("companionDisplay", JSONObject().apply {
+                put("mode", prefs[companionModeKey] ?: CompanionDisplayMode.Dashboard.storageValue)
+                put("showPerformance", prefs[companionPerformanceKey] ?: true)
+                put("touchpadSensitivity", prefs[companionTouchpadKey] ?: 100)
+                put("dimAfterSeconds", prefs[companionDimKey] ?: 0)
+                put("startOnSecondDisplay", prefs[companionStartKey] ?: false)
+                put("keepMainOverlay", prefs[companionKeepOverlayKey] ?: false)
+            })
             put(
                 "emulationSideArtworkDim",
                 prefs[EMULATION_SIDE_ARTWORK_DIM] ?: DEFAULT_EMULATION_SIDE_ARTWORK_DIM
@@ -5709,6 +5761,15 @@ class AppPreferences(private val context: Context) {
                 .coerceIn(0, 85)
             prefs[LIVE_THEME_BACKGROUNDS] = json.optBoolean("liveThemeBackgrounds", true)
             prefs[HELP_PREVIEW_SCENE] = json.optString("helpPreviewScene", "race")
+            json.optJSONObject("companionDisplay")?.let { companion ->
+                prefs[companionModeKey] = CompanionDisplayMode.fromStorage(companion.optInt("mode")).storageValue
+                prefs[companionPerformanceKey] = companion.optBoolean("showPerformance", true)
+                prefs[companionTouchpadKey] = companion.optInt("touchpadSensitivity", 100)
+                    .coerceIn(CompanionDisplaySettings.TOUCHPAD_MIN, CompanionDisplaySettings.TOUCHPAD_MAX)
+                prefs[companionDimKey] = companion.optInt("dimAfterSeconds", 0).coerceAtLeast(0)
+                prefs[companionStartKey] = companion.optBoolean("startOnSecondDisplay", false)
+                prefs[companionKeepOverlayKey] = companion.optBoolean("keepMainOverlay", false)
+            }
             prefs[EMULATION_SIDE_ARTWORK_DIM] = json.optInt(
                 "emulationSideArtworkDim",
                 DEFAULT_EMULATION_SIDE_ARTWORK_DIM

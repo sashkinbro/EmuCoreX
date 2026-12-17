@@ -1365,7 +1365,8 @@ private fun SettingsContent(
                             icon = Icons.Rounded.Language,
                             label = stringResource(R.string.settings_language),
                             value = languageLabel(uiState.languageTag),
-                            onClick = openLanguageSheet
+                            onClick = openLanguageSheet,
+                            helpText = stringResource(R.string.help_app_language)
                         )
                         val systemTelevision = remember(context) {
                             TvUiPolicy.isSystemTelevision(context)
@@ -1716,6 +1717,7 @@ private fun SettingsContent(
                                 steps = DisplayCrop.MAX_PIXELS - DisplayCrop.MIN_PIXELS - 1,
                                 onValueChange = { viewModel.setDisplayCrop(update(it.roundToInt())) },
                                 valueLabel = { "${it.roundToInt()} $pixelsUnit" },
+                                helpText = stringResource(R.string.settings_help_display_crop),
                                 onResetToDefault = { viewModel.setDisplayCrop(update(0)) }
                             )
                         }
@@ -2249,6 +2251,7 @@ private fun SettingsContent(
                                 options = gyroStickOptions(),
                                 selectedValue = gyroStickTarget,
                                 onSelect = viewModel::setGyroStickTarget,
+                                helpText = stringResource(R.string.help_input_gyro_stick),
                                 onResetToDefault = {
                                     viewModel.setGyroStickTarget(defaults.gyroStickTarget)
                                 }
@@ -2261,6 +2264,7 @@ private fun SettingsContent(
                             options = lightGunAimOptions(),
                             selectedValue = lightGunAim,
                             onSelect = viewModel::setLightGunAim,
+                            helpText = stringResource(R.string.help_input_light_gun_aim),
                             onResetToDefault = {
                                 viewModel.setLightGunAim(defaults.lightGunAim)
                             }
@@ -2317,6 +2321,7 @@ private fun SettingsContent(
                                 subtitle = stringResource(R.string.settings_gyro_invert_x_desc),
                                 checked = uiState.gyroInvertX,
                                 onCheckedChange = viewModel::setGyroInvertX,
+                                helpText = stringResource(R.string.help_input_gyro_invert_x),
                                 onResetToDefault = { viewModel.setGyroInvertX(defaults.gyroInvertX) }
                             )
                             if (uiState.gyroMode == AppPreferences.GYRO_MODE_AIM ||
@@ -2328,6 +2333,7 @@ private fun SettingsContent(
                                     subtitle = stringResource(R.string.settings_gyro_invert_y_desc),
                                     checked = uiState.gyroInvertY,
                                     onCheckedChange = viewModel::setGyroInvertY,
+                                    helpText = stringResource(R.string.help_input_gyro_invert_y),
                                     onResetToDefault = { viewModel.setGyroInvertY(defaults.gyroInvertY) }
                                 )
                             }
@@ -4122,6 +4128,7 @@ private fun CustomizationSettingsTab(
                 steps = 16,
                 onValueChange = { viewModel.setHomeBackgroundDim(it.roundToInt()) },
                 valueLabel = { "${it.roundToInt()}%" },
+                helpText = stringResource(R.string.help_app_background_dim),
                 onResetToDefault = {
                     viewModel.setHomeBackgroundDim(AppPreferences.DEFAULT_HOME_BACKGROUND_DIM)
                 }
@@ -4223,6 +4230,7 @@ private fun CustomizationSettingsTab(
                 steps = 16,
                 onValueChange = { viewModel.setEmulationSideArtworkDim(it.roundToInt()) },
                 valueLabel = { "${it.roundToInt()}%" },
+                helpText = stringResource(R.string.help_app_side_artwork_dim),
                 onResetToDefault = {
                     viewModel.setEmulationSideArtworkDim(AppPreferences.DEFAULT_EMULATION_SIDE_ARTWORK_DIM)
                 }
@@ -4563,6 +4571,7 @@ private fun UiSoundSettingsSection(
             onValueChange = { viewModel.setUiSoundVolume(kind, it.roundToInt()) },
             onValueChangeFinished = { UiSoundManager.preview(kind, it.roundToInt()) },
             valueLabel = { "${it.roundToInt()}%" },
+            helpText = stringResource(R.string.help_app_ui_sound_volume),
             onResetToDefault = {
                 viewModel.setUiSoundVolume(kind, UiSoundSettings.DEFAULT_VOLUME)
             }
@@ -5607,6 +5616,7 @@ private fun ThemeSelector(
     ChoiceSection(
         title = stringResource(R.string.settings_theme),
         options = options,
+        helpText = stringResource(R.string.help_app_theme),
         selectedValue = when (selected) {
             ThemeMode.SYSTEM -> 0
             ThemeMode.LIGHT -> 1

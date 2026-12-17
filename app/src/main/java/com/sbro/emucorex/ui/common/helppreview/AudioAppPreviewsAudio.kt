@@ -454,7 +454,9 @@ internal val audioAppAudioEntries: List<Pair<Int, CustomPreview>> by lazy {
         R.string.settings_help_audio_lightweight_spu2 to CustomPreview(
             aaLightweightSpu2, labels = R.string.help_preview_off to R.string.help_preview_on
         ),
-        R.string.settings_help_audio_backend to CustomPreview(aaAudioBackend),
+        R.string.settings_help_audio_backend to CustomPreview(
+            aaAudioBackend, labels = R.string.settings_audio_backend_opensles to R.string.settings_audio_backend_aaudio
+        ),
         R.string.settings_help_audio_volume to CustomPreview(
             aaVolumeDrawer(false), labels = R.string.help_preview_less to R.string.help_preview_more
         ),
@@ -464,9 +466,12 @@ internal val audioAppAudioEntries: List<Pair<Int, CustomPreview>> by lazy {
         R.string.settings_help_audio_mute to CustomPreview(
             aaAudioMute, labels = R.string.help_preview_off to R.string.help_preview_on
         ),
-        R.string.settings_help_audio_interpolation to CustomPreview(aaAudioInterpolation),
+        R.string.settings_help_audio_interpolation to CustomPreview(
+            aaAudioInterpolation,
+            labels = R.string.settings_audio_interpolation_nearest to R.string.settings_audio_interpolation_gaussian
+        ),
         R.string.settings_help_audio_sync_mode to CustomPreview(
-            aaAudioSyncMode, labels = R.string.help_preview_off to R.string.help_preview_on
+            aaAudioSyncMode, labels = R.string.settings_audio_sync_disabled to R.string.settings_audio_sync_time_stretch
         ),
         R.string.settings_help_audio_buffer_size to CustomPreview(
             aaAudioBufferSize, labels = R.string.help_preview_less to R.string.help_preview_more
