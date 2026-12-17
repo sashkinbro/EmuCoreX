@@ -86,6 +86,7 @@ import com.sbro.emucorex.data.GameMenuTabId
 import com.sbro.emucorex.data.GameMenuSectionId
 import com.sbro.emucorex.data.DefaultGameMenuTabOrder
 import com.sbro.emucorex.data.DefaultGameMenuSectionOrder
+import com.sbro.emucorex.data.PlayTimeRepository
 import com.sbro.emucorex.data.PlayTimeSyncCacheRepository
 import com.sbro.emucorex.data.PerformanceOverlayMetrics
 import com.sbro.emucorex.data.PlayerProfileRepository
@@ -685,6 +686,7 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
     private val saveStateRepository = SaveStateRepository(application)
     private val playerProfileRepository = PlayerProfileRepository(application)
     private val playTimeSyncCacheRepository = PlayTimeSyncCacheRepository(application)
+    private val playTimeSessionTracker = PlayTimeSessionTracker(PlayTimeRepository(application))
     private val performanceCpuName = MobileSocNameMapper.currentDeviceName()
     private val androidGamePerformance = AndroidGamePerformance(application)
     private val initialFrameGeneration = frameGenerationManager.snapshot()
@@ -1674,6 +1676,7 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
 
         val nextPlayTimeMs = _activePlayTimeMs.value + 1_000L
         _activePlayTimeMs.value = nextPlayTimeMs
+        playTimeSessionTracker.onActiveTick(nextPlayTimeMs)
         if (shouldTrackCurrentProfilePlayTime) {
             pendingPlayTimeSyncMs += 1_000L
             if (pendingPlayTimeSyncMs >= PLAY_TIME_LOCAL_CACHE_INTERVAL_MS) {
@@ -2335,6 +2338,7 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
                 pendingPlayTimeSyncMs = 0L
                 shouldCountCurrentProfileSession = false
                 shouldTrackCurrentProfilePlayTime = false
+                playTimeSessionTracker.finish(_activePlayTimeMs.value)
                 _activePlayTimeMs.value = 0L
                 _saveSlotMetadata.value = SaveSlotMetadata()
                 _uiState.value = applyInterfaceSettings(
@@ -2595,6 +2599,15 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
                     )
                     shouldTrackCurrentProfilePlayTime = !bootSmokeProbe
                     shouldCountCurrentProfileSession = shouldTrackCurrentProfilePlayTime
+                    val sessionPath = currentGamePath ?: safePath
+                    if (shouldTrackCurrentProfilePlayTime && sessionPath.isNotBlank()) {
+                        playTimeSessionTracker.begin(
+                            gamePath = sessionPath,
+                            serial = currentGameSerial,
+                            title = currentGameTitle,
+                            coverArtPath = currentGameCoverArtPath
+                        )
+                    }
                     currentGameCrc = metadata.serialWithCrc.extractCrc().orEmpty()
                     currentGameSource = when {
                         safePath.startsWith("content://") -> "content_uri"
@@ -6506,6 +6519,8 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
     fun onHostBackgrounded() {
         viewModelScope.launch(Dispatchers.Main.immediate) {
             hostInBackground = true
+            // Process death in the background must not lose the minute since the last heartbeat.
+            playTimeSessionTracker.flush(_activePlayTimeMs.value)
             val state = _uiState.value
             if (!state.isRunning || state.isStarting || isShuttingDown) {
                 return@launch
@@ -6551,6 +6566,7 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
             isShuttingDown = true
             pausedForBackground = false
             fastForwardRequested = false
+            playTimeSessionTracker.finish(analyticsActivePlayTimeMs)
             try {
                 try {
                     EmulatorBridge.setTurboModeEnabled(false)
@@ -6693,6 +6709,7 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
             NativeApp.setPerformanceMetricsEnabled(visible = false, detailed = false, gpuTiming = false)
         }
         fastForwardRequested = false
+        playTimeSessionTracker.finish(_activePlayTimeMs.value)
         // Claim this ViewModel's exit only. Another ViewModel may already have a job in the queue.
         if (!stopDispatched.compareAndSet(false, true)) return
         val needsShutdown = _uiState.value.let { it.isRunning || it.isStarting }

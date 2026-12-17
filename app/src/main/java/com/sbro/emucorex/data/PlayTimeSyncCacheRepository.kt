@@ -74,6 +74,23 @@ class PlayTimeSyncCacheRepository(context: Context) {
         }
     }
 
+    /**
+     * Read-only view of the play time the cloud has not confirmed yet: the in-flight batch plus the
+     * pending entries. Nothing is moved or cleaned up, so the flush state machine is untouched.
+     */
+    suspend fun snapshotUnflushed(): List<PlayerPlayTimeDelta> {
+        return mutex.withLock {
+            withContext(Dispatchers.IO) {
+                val inFlight = if (preferences.getString(KEY_INFLIGHT_ID, null).isNullOrBlank()) {
+                    emptyList()
+                } else {
+                    decodeEntries(preferences.getString(KEY_INFLIGHT_ENTRIES, null).orEmpty()).values.toList()
+                }
+                inFlight + readEntriesLocked().values
+            }
+        }
+    }
+
     suspend fun completeFlush(id: String) {
         mutex.withLock {
             withContext(Dispatchers.IO) {

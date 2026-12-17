@@ -71,6 +71,7 @@ import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material.icons.rounded.Numbers
+import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Restore
@@ -200,6 +201,7 @@ fun HomeScreen(
     onManageGameClick: (GameItem) -> Unit,
     onCreateShortcutClick: (GameItem) -> Unit,
     onOpenGameDbClick: (GameItem) -> Unit,
+    onOpenPlayTimeClick: ((GameItem) -> Unit)? = null,
     onGamePathClick: (String) -> Unit = { path ->
         onGameClick(
             GameItem(
@@ -697,6 +699,7 @@ fun HomeScreen(
                                                         onLongClickManage = { onManageGameClick(game) },
                                                         onLongClickCreateShortcut = { onCreateShortcutClick(game) },
                                                         onLongClickOpenGameDb = { onOpenGameDbClick(game) },
+                                                        onLongClickPlayTime = onOpenPlayTimeClick?.let { action -> { action(game) } },
                                                         onLongClickHide = { viewModel.setGameHidden(game, true) },
                                                         onShowHiddenGames = onShowHiddenGames,
                                                         onLongClickCustomCover = {
@@ -759,6 +762,7 @@ fun HomeScreen(
                                                             onLongClickManage = { onManageGameClick(game) },
                                                             onLongClickCreateShortcut = { onCreateShortcutClick(game) },
                                                             onLongClickOpenGameDb = { onOpenGameDbClick(game) },
+                                                            onLongClickPlayTime = onOpenPlayTimeClick?.let { action -> { action(game) } },
                                                             onLongClickHide = { viewModel.setGameHidden(game, true) },
                                                             onShowHiddenGames = onShowHiddenGames,
                                                             onLongClickCustomCover = {
@@ -781,6 +785,7 @@ fun HomeScreen(
                                                             onLongClickManage = { onManageGameClick(game) },
                                                             onLongClickCreateShortcut = { onCreateShortcutClick(game) },
                                                             onLongClickOpenGameDb = { onOpenGameDbClick(game) },
+                                                            onLongClickPlayTime = onOpenPlayTimeClick?.let { action -> { action(game) } },
                                                             onLongClickHide = { viewModel.setGameHidden(game, true) },
                                                             onShowHiddenGames = onShowHiddenGames,
                                                             onLongClickCustomCover = {
@@ -1661,6 +1666,7 @@ private fun RecentGameCard(
     onLongClickManage: () -> Unit,
     onLongClickCreateShortcut: () -> Unit,
     onLongClickOpenGameDb: () -> Unit,
+    onLongClickPlayTime: (() -> Unit)? = null,
     onLongClickHide: () -> Unit,
     onShowHiddenGames: (() -> Unit)?,
     onLongClickCustomCover: () -> Unit,
@@ -1772,6 +1778,9 @@ private fun RecentGameCard(
                     showMenu = false
                     onLongClickOpenGameDb()
                 },
+                onOpenPlayTime = onLongClickPlayTime?.let { action ->
+                    { showMenu = false; action() }
+                },
                 onHide = {
                     showMenu = false
                     onLongClickHide()
@@ -1808,6 +1817,7 @@ private fun GameCard(
     onLongClickManage: () -> Unit,
     onLongClickCreateShortcut: () -> Unit,
     onLongClickOpenGameDb: () -> Unit,
+    onLongClickPlayTime: (() -> Unit)? = null,
     onLongClickHide: () -> Unit,
     onShowHiddenGames: (() -> Unit)?,
     onLongClickCustomCover: () -> Unit,
@@ -1924,6 +1934,9 @@ private fun GameCard(
                     showMenu = false
                     onLongClickOpenGameDb()
                 },
+                onOpenPlayTime = onLongClickPlayTime?.let { action ->
+                    { showMenu = false; action() }
+                },
                 onHide = {
                     showMenu = false
                     onLongClickHide()
@@ -1960,6 +1973,7 @@ private fun GameListCard(
     onLongClickManage: () -> Unit,
     onLongClickCreateShortcut: () -> Unit,
     onLongClickOpenGameDb: () -> Unit,
+    onLongClickPlayTime: (() -> Unit)? = null,
     onLongClickHide: () -> Unit,
     onShowHiddenGames: (() -> Unit)?,
     onLongClickCustomCover: () -> Unit,
@@ -2087,6 +2101,9 @@ private fun GameListCard(
                 onOpenGameDb = {
                     showMenu = false
                     onLongClickOpenGameDb()
+                },
+                onOpenPlayTime = onLongClickPlayTime?.let { action ->
+                    { showMenu = false; action() }
                 },
                 onHide = {
                     showMenu = false
@@ -2229,7 +2246,8 @@ internal fun GameCardContextMenu(
     onRestoreCover: () -> Unit,
     onHide: () -> Unit,
     onShowHiddenGames: (() -> Unit)?,
-    onChangeSerial: (() -> Unit)?
+    onChangeSerial: (() -> Unit)?,
+    onOpenPlayTime: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
     val customCovers = remember(context) { CustomGameCoverRepository(context) }
@@ -2281,6 +2299,11 @@ internal fun GameCardContextMenu(
             text = stringResource(R.string.home_game_menu_gamedb),
             icon = Icons.Rounded.Search,
             onClick = onOpenGameDb
+        )
+        if (onOpenPlayTime != null) GameContextMenuItem(
+            text = stringResource(R.string.play_time_open_for_game),
+            icon = Icons.Rounded.Timer,
+            onClick = onOpenPlayTime
         )
         if (onChangeSerial != null) GameContextMenuItem(
             text = stringResource(R.string.home_game_menu_change_serial),

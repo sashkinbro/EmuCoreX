@@ -10,6 +10,8 @@ import com.sbro.emucorex.core.EmulatorBridge
 import com.sbro.emucorex.core.VulkanStartupGuard
 import com.sbro.emucorex.core.utils.RetroAchievementsStateManager
 import com.sbro.emucorex.data.AppPreferences
+import com.sbro.emucorex.data.PlayTimeRepository
+import com.sbro.emucorex.data.PlayTimeWrites
 import com.sbro.emucorex.discord.DiscordIntegration
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -29,6 +31,12 @@ class EmuCoreXApp : Application() {
         if (getProcessName().endsWith(":discord")) return
         // CrashLogger must be the very first thing — it catches crashes in all subsequent init steps
         CrashLogger.init(this)
+        // Close play sessions a killed process left open, at their last heartbeat. Queued on the
+        // play-time writer ahead of any new session; sessions of this process are never touched.
+        val processStartedAtMs = System.currentTimeMillis()
+        PlayTimeWrites.scope.launch {
+            runCatching { PlayTimeRepository(this@EmuCoreXApp).recoverOpenSessions(processStartedAtMs) }
+        }
         applicationScope.launch { NativeCrashArchive.collect(this@EmuCoreXApp) }
         // If the previous process died with a native Vulkan crash, arm a one-shot OpenGL
         // launch. The saved renderer setting is not modified.

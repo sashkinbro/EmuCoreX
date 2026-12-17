@@ -95,6 +95,7 @@ import androidx.compose.material.icons.rounded.Newspaper
 import androidx.compose.material.icons.rounded.Numbers
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.RateReview
@@ -4255,7 +4256,8 @@ private fun CustomizationSettingsTab(
                 DrawerItemId.CATALOG_SEARCH,
                 DrawerItemId.HUB,
                 DrawerItemId.ACHIEVEMENTS,
-                DrawerItemId.PROFILE
+                DrawerItemId.PROFILE,
+                DrawerItemId.PLAY_TIME
             ),
             stringResource(R.string.shell_executables_section) to listOf(
                 DrawerItemId.LAUNCH_GAME,
@@ -5003,6 +5005,7 @@ private fun drawerItemIcon(item: DrawerItemId): ImageVector = when (item) {
     DrawerItemId.HUB -> Icons.Rounded.Newspaper
     DrawerItemId.ACHIEVEMENTS -> Icons.Rounded.Star
     DrawerItemId.PROFILE -> Icons.Rounded.Person
+    DrawerItemId.PLAY_TIME -> Icons.Rounded.Timer
     DrawerItemId.LAUNCH_GAME, DrawerItemId.LAUNCH_BIOS -> Icons.Rounded.PlayArrow
     DrawerItemId.GAME_SETTINGS -> Icons.Rounded.Tune
     DrawerItemId.DATA_TRANSFER -> Icons.Rounded.SwapVert
@@ -5023,6 +5026,7 @@ private fun drawerItemLabel(item: DrawerItemId): String = when (item) {
     DrawerItemId.HUB -> stringResource(R.string.hub_title)
     DrawerItemId.ACHIEVEMENTS -> stringResource(R.string.settings_achievements_tab)
     DrawerItemId.PROFILE -> stringResource(R.string.profile_title)
+    DrawerItemId.PLAY_TIME -> stringResource(R.string.nav_play_time)
     DrawerItemId.LAUNCH_GAME -> stringResource(R.string.shell_launch_game)
     DrawerItemId.LAUNCH_BIOS -> stringResource(R.string.shell_launch_bios)
     DrawerItemId.GAME_SETTINGS -> stringResource(R.string.shell_game_settings_manager)

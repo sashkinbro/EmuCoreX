@@ -134,6 +134,7 @@ enum class DrawerItemId(val required: Boolean = false) {
     HUB,
     ACHIEVEMENTS,
     PROFILE,
+    PLAY_TIME,
     LAUNCH_GAME,
     LAUNCH_BIOS,
     GAME_SETTINGS,

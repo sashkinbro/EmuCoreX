@@ -971,14 +971,8 @@ class PlayerProfileRepository(context: Context) {
         return this?.trim()?.takeIf { it.isNotBlank() }?.take(MAX_DISPLAY_NAME_LENGTH) ?: fallback
     }
 
-    private fun buildGameKey(serial: String?, gamePath: String): String {
-        val serialKey = serial
-            ?.trim()
-            ?.uppercase()
-            ?.replace(Regex("[^A-Z0-9_-]"), "_")
-            ?.takeIf { it.isNotBlank() }
-        return serialKey ?: "P_${gamePath.sha256().take(32)}"
-    }
+    private fun buildGameKey(serial: String?, gamePath: String): String =
+        profilePlayTimeGameKey(serial, gamePath)
 
     private fun buildPlayerTag(uid: String): String {
         return PLAYER_TAG_PREFIX + uid.sha256().take(7).uppercase(Locale.ROOT)

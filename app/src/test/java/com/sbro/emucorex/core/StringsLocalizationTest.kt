@@ -98,7 +98,31 @@ class StringsLocalizationTest {
         "emulation_shaders_empty",
         "emulation_shaders_enable",
         "emulation_shaders_help_enable",
-        "settings_game_menu_section_shaders"
+        "settings_game_menu_section_shaders",
+        "nav_play_time",
+        "play_time_title",
+        "play_time_open_for_game",
+        "play_time_duration_hours_minutes",
+        "play_time_duration_minutes_seconds",
+        "play_time_duration_seconds",
+        "play_time_filter_game",
+        "play_time_all_games",
+        "play_time_total_time",
+        "play_time_sessions",
+        "play_time_games_played",
+        "play_time_daily_chart",
+        "play_time_games_chart",
+        "play_time_recent_sessions",
+        "play_time_no_sessions_title",
+        "play_time_no_sessions_body",
+        "play_time_no_game_sessions_body",
+        "play_time_today",
+        "play_time_yesterday",
+        "play_time_source_profile",
+        "play_time_source_device",
+        "play_time_source_fallback",
+        "play_time_device_sessions_note",
+        "play_time_no_device_sessions"
     )
 
     @Test
