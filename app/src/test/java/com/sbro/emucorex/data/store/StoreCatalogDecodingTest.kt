@@ -65,15 +65,33 @@ class StoreCatalogDecodingTest {
         assertEquals("latin", storeScriptForLanguage("de"))
 
         val result = filterStoreItems(
-            catalog.items, StoreKind.FONT, StoreAccessFilter.LANGUAGE, null, "", StoreSort.NAME,
+            catalog.items, setOf(StoreKind.FONT), StoreAccessFilter.LANGUAGE, null, "", StoreSort.NAME,
             emptySet(), "uk", storeScriptForLanguage("uk")
         )
         assertEquals(listOf("cyr-font"), result.map { it.id })
         assertTrue(
             filterStoreItems(
-                catalog.items, StoreKind.FONT, StoreAccessFilter.LANGUAGE, null, "", StoreSort.NAME,
+                catalog.items, setOf(StoreKind.FONT), StoreAccessFilter.LANGUAGE, null, "", StoreSort.NAME,
                 emptySet(), "en", null
             ).isEmpty()
         )
+    }
+
+    @Test
+    fun handleAndMotionItemsDecodeAndShareTheGameMenuTab() {
+        val catalog = json.decodeFromString<StoreCatalog>(
+            """
+            {"formatVersion":1,"releaseId":"r1",
+             "items":[${item("neon-grip", "handle")},${item("pop-in", "motion")},${item("one-theme", "theme")}]}
+            """.trimIndent()
+        )
+        assertEquals(listOf(StoreKind.HANDLE, StoreKind.MOTION, StoreKind.THEME), catalog.items.map { it.kind })
+        val tab = com.sbro.emucorex.ui.store.StoreTab.fromKey("gamemenu")
+        val result = filterStoreItems(
+            catalog.items, tab.kinds, StoreAccessFilter.ALL, null, "", StoreSort.NAME, emptySet(), "en"
+        )
+        assertEquals(setOf("neon-grip", "pop-in"), result.map { it.id }.toSet())
+        assertEquals("ecxhandle", StoreRepository.extensionOf(StoreKind.HANDLE))
+        assertEquals("ecxmotion", StoreRepository.extensionOf(StoreKind.MOTION))
     }
 }

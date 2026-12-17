@@ -43,6 +43,8 @@ import com.sbro.emucorex.ui.emulation.quickDockLabel
 import com.sbro.emucorex.ui.common.FadingLazyRow
 import com.sbro.emucorex.ui.emulation.GameMenuHandleGlyph
 import com.sbro.emucorex.ui.emulation.GameMenuHandleLook
+import com.sbro.emucorex.ui.emulation.rememberGameMenuHandleSkin
+import com.sbro.emucorex.ui.store.StoreEntryButton
 import com.sbro.emucorex.ui.theme.neon.neonShape
 import com.sbro.emucorex.ui.theme.style.Surface
 import com.sbro.emucorex.ui.theme.style.TextButton
@@ -71,6 +73,8 @@ internal fun GameMenuEdgeHandleToggle() {
     val gestures by preferences.gameMenuHandleGestures.collectAsState(initial = AppPreferences.GAME_MENU_HANDLE_GESTURES_TAP_DOCK)
     val dockEntries by preferences.quickDockActions.collectAsState(initial = QuickDockConfig.DEFAULT)
     val position by preferences.gameMenuHandlePosition.collectAsState(initial = AppPreferences.DEFAULT_GAME_MENU_HANDLE_POSITION)
+    val skinId by preferences.gameMenuHandleSkin.collectAsState(initial = null)
+    val storeSkin = rememberGameMenuHandleSkin(skinId)
 
     ToggleItem(
         icon = Icons.Rounded.Menu,
@@ -94,15 +98,32 @@ internal fun GameMenuEdgeHandleToggle() {
             contentPadding = PaddingValues(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
+            // An applied Store skin replaces the built-in styles; picking a style switches back to it.
+            if (storeSkin != null) {
+                item(key = "store") {
+                    HandleStylePreview(
+                        look = GameMenuHandleLook(style = style, sizePercent = size, opacityPercent = opacity, left = left, skin = storeSkin),
+                        label = stringResource(R.string.game_menu_store_item),
+                        selected = true,
+                        onClick = {}
+                    )
+                }
+            }
             items(HandleStyleNames) { (value, label) ->
                 HandleStylePreview(
                     look = GameMenuHandleLook(style = value, sizePercent = size, opacityPercent = opacity, left = left),
                     label = stringResource(label),
-                    selected = value == style,
-                    onClick = { scope.launch { preferences.setGameMenuHandleStyle(value) } }
+                    selected = storeSkin == null && value == style,
+                    onClick = {
+                        scope.launch {
+                            preferences.setGameMenuHandleStyle(value)
+                            preferences.setGameMenuHandleSkin(null)
+                        }
+                    }
                 )
             }
         }
+        StoreEntryButton(tab = "gamemenu")
     }
     ChoiceSection(
         title = stringResource(R.string.game_menu_handle_gestures),

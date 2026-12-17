@@ -238,6 +238,7 @@ import com.sbro.emucorex.data.CustomTouchControlPressMode
 import com.sbro.emucorex.data.GameMenuTabId
 import com.sbro.emucorex.data.GameMenuSectionId
 import com.sbro.emucorex.data.GameMenuLayoutStyle
+import com.sbro.emucorex.data.GameMenuMotionSpec
 import com.sbro.emucorex.data.gameMenuSectionsForTab
 import com.sbro.emucorex.ui.common.CustomControlVisual
 import com.sbro.emucorex.ui.common.actionDrawableRes
@@ -2100,6 +2101,7 @@ fun EmulationScreen(
         val gameMenuHandleLeft by controlPreferences.gameMenuHandleLeft.collectAsState(initial = false)
         val gameMenuHandlePosition by controlPreferences.gameMenuHandlePosition.collectAsState(initial = AppPreferences.DEFAULT_GAME_MENU_HANDLE_POSITION)
         val gameMenuHandleGestures by controlPreferences.gameMenuHandleGestures.collectAsState(initial = AppPreferences.GAME_MENU_HANDLE_GESTURES_TAP_DOCK)
+        val gameMenuHandleSkin = rememberGameMenuHandleSkin(controlPreferences.gameMenuHandleSkin.collectAsState(initial = null).value)
         var quickDockOpen by remember { mutableStateOf(false) }
         SideEffect {
             quickDockTapGuard.open = quickDockOpen
@@ -2189,7 +2191,8 @@ fun EmulationScreen(
                     style = gameMenuHandleStyle,
                     sizePercent = gameMenuHandleSize,
                     opacityPercent = gameMenuHandleOpacity,
-                    left = gameMenuHandleLeft
+                    left = gameMenuHandleLeft,
+                    skin = gameMenuHandleSkin
                 ),
                 position = gameMenuHandlePosition,
                 dimFactor = if (shouldShowOverlay) dimFactor else 1f,
@@ -2400,16 +2403,12 @@ fun EmulationScreen(
         }
 
         // Sidebar Menu
+        // How the menu opens and closes: Settings -> Game menu, or an animation from the Store.
+        val gameMenuMotion by controlPreferences.gameMenuMotion.collectAsState(initial = GameMenuMotionSpec())
         AnimatedVisibility(
             visible = uiState.showMenu && !showControlsEditor,
-            enter = androidx.compose.animation.slideInHorizontally(
-                animationSpec = tween(170, easing = FastOutSlowInEasing),
-                initialOffsetX = { fullWidth -> fullWidth }
-            ) + fadeIn(tween(120)),
-            exit = androidx.compose.animation.slideOutHorizontally(
-                animationSpec = tween(130, easing = FastOutSlowInEasing),
-                targetOffsetX = { fullWidth -> fullWidth }
-            ) + fadeOut(tween(100)),
+            enter = gameMenuMotion.enterTransition(),
+            exit = gameMenuMotion.exitTransition(),
             modifier = Modifier.fillMaxHeight()
         ) {
             gameMenuStateHolder.SaveableStateProvider("emulation_game_menu") {

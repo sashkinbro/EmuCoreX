@@ -524,7 +524,7 @@ class AppPreferences(private val context: Context) {
             "touchStickResponse", "touchStickSnap8", "overlayAutoDimSeconds", "overlayDimOpacity",
             "gamepadHotkeysEnabled", "gamepadHotkeys", "gameMenuEdgeHandle", "gameMenuHandleStyle",
             "gameMenuHandleSize", "gameMenuHandleOpacity", "gameMenuHandleLeft", "gameMenuHandlePosition",
-            "gameMenuHandleGestures", "quickDockActions"
+            "gameMenuHandleGestures", "quickDockActions", "gameMenuMotion", "gameMenuMotionJson", "gameMenuHandleSkin"
         )
 
         const val DEV9_DNS_MODE_MANUAL = "Manual"
@@ -1038,6 +1038,9 @@ class AppPreferences(private val context: Context) {
         private val GAME_MENU_HANDLE_LEFT = booleanPreferencesKey("game_menu_handle_left")
         private val GAME_MENU_HANDLE_POSITION = floatPreferencesKey("game_menu_handle_position")
         private val GAME_MENU_HANDLE_GESTURES = intPreferencesKey("game_menu_handle_gestures")
+        private val GAME_MENU_MOTION = stringPreferencesKey("game_menu_motion")
+        private val GAME_MENU_MOTION_JSON = stringPreferencesKey("game_menu_motion_json")
+        private val GAME_MENU_HANDLE_SKIN = stringPreferencesKey("game_menu_handle_skin")
         private val QUICK_DOCK_ACTIONS = stringPreferencesKey("quick_dock_actions")
         private val GAMEPAD_HOTKEYS = stringPreferencesKey("gamepad_hotkeys")
         private val STICK_TOGGLE_TARGET = intPreferencesKey("stick_toggle_target")
@@ -2952,6 +2955,12 @@ class AppPreferences(private val context: Context) {
     }
     val quickDockActions: Flow<List<QuickDockEntry>> = context.dataStore.data.map { QuickDockConfig.parse(it[QUICK_DOCK_ACTIONS]) }
     val gameMenuHandlePosition: Flow<Float> = context.dataStore.data.map { (it[GAME_MENU_HANDLE_POSITION] ?: DEFAULT_GAME_MENU_HANDLE_POSITION).coerceIn(0f, 1f) }
+    /** Saved game-menu animation choice: a built-in key or `store:<id>` (see [GameMenuMotions]). */
+    val gameMenuMotionChoice: Flow<String> = context.dataStore.data.map { it[GAME_MENU_MOTION] ?: GameMenuMotions.DEFAULT }
+    /** The animation the game menu opens and closes with. A Store animation is read from the copy saved when it was applied. */
+    val gameMenuMotion: Flow<GameMenuMotionSpec> = context.dataStore.data.map { GameMenuMotions.resolve(it[GAME_MENU_MOTION], it[GAME_MENU_MOTION_JSON]) }
+    /** Installed Store handle skin drawn instead of the built-in handle style, or null. */
+    val gameMenuHandleSkin: Flow<String?> = context.dataStore.data.map { it[GAME_MENU_HANDLE_SKIN]?.takeIf(String::isNotBlank) }
     /** Hotkey action id -> partner pad key pressed together with Select. */
     val gamepadHotkeys: Flow<Map<String, Int>> = context.dataStore.data.map { decodeHotkeys(it[GAMEPAD_HOTKEYS]) }
 
@@ -2971,6 +2980,24 @@ class AppPreferences(private val context: Context) {
     suspend fun setGameMenuHandleGestures(mode: Int) { context.dataStore.edit { it[GAME_MENU_HANDLE_GESTURES] = mode.coerceIn(GAME_MENU_HANDLE_GESTURES_TAP_DOCK, GAME_MENU_HANDLE_GESTURES_DOCK_ONLY) } }
     suspend fun setQuickDockActions(entries: List<QuickDockEntry>) { context.dataStore.edit { it[QUICK_DOCK_ACTIONS] = QuickDockConfig.serialize(entries) } }
     suspend fun setGameMenuHandlePosition(fraction: Float) { context.dataStore.edit { it[GAME_MENU_HANDLE_POSITION] = fraction.coerceIn(0f, 1f) } }
+    /** Selects a built-in game-menu animation; unknown keys fall back to the default. */
+    suspend fun setGameMenuMotionBuiltIn(key: String) {
+        context.dataStore.edit { prefs ->
+            prefs[GAME_MENU_MOTION] = key.takeIf(GameMenuMotions::isBuiltIn) ?: GameMenuMotions.DEFAULT
+            prefs.remove(GAME_MENU_MOTION_JSON)
+        }
+    }
+    /** Applies a Store animation; its description is saved too, so it keeps working from a backup. */
+    suspend fun setGameMenuMotionFromStore(id: String, spec: GameMenuMotionSpec) {
+        context.dataStore.edit { prefs ->
+            prefs[GAME_MENU_MOTION] = GameMenuMotions.STORE_PREFIX + id
+            prefs[GAME_MENU_MOTION_JSON] = GameMenuMotions.encode(spec)
+        }
+    }
+    /** Selects a Store handle skin, or null for the built-in style. */
+    suspend fun setGameMenuHandleSkin(id: String?) {
+        context.dataStore.edit { prefs -> if (id.isNullOrBlank()) prefs.remove(GAME_MENU_HANDLE_SKIN) else prefs[GAME_MENU_HANDLE_SKIN] = id }
+    }
     suspend fun setGamepadHotkey(actionId: String, padKey: Int?) {
         context.dataStore.edit { prefs ->
             val current = decodeHotkeys(prefs[GAMEPAD_HOTKEYS]).toMutableMap()
@@ -5247,6 +5274,9 @@ class AppPreferences(private val context: Context) {
             put("gameMenuHandleGestures", prefs[GAME_MENU_HANDLE_GESTURES] ?: GAME_MENU_HANDLE_GESTURES_TAP_DOCK)
             put("quickDockActions", prefs[QUICK_DOCK_ACTIONS] ?: QuickDockConfig.serialize(QuickDockConfig.DEFAULT))
             put("gameMenuHandlePosition", (prefs[GAME_MENU_HANDLE_POSITION] ?: DEFAULT_GAME_MENU_HANDLE_POSITION).toDouble())
+            put("gameMenuMotion", prefs[GAME_MENU_MOTION] ?: GameMenuMotions.DEFAULT)
+            put("gameMenuMotionJson", prefs[GAME_MENU_MOTION_JSON])
+            put("gameMenuHandleSkin", prefs[GAME_MENU_HANDLE_SKIN])
             put("gamepadHotkeys", prefs[GAMEPAD_HOTKEYS])
             put("gamePath", prefs[GAME_PATH])
             put("gamePaths", JSONArray(readGamePaths(prefs)))
@@ -5724,6 +5754,17 @@ class AppPreferences(private val context: Context) {
             prefs[GAME_MENU_HANDLE_GESTURES] = json.optInt("gameMenuHandleGestures", GAME_MENU_HANDLE_GESTURES_TAP_DOCK).coerceIn(GAME_MENU_HANDLE_GESTURES_TAP_DOCK, GAME_MENU_HANDLE_GESTURES_DOCK_ONLY)
             prefs[QUICK_DOCK_ACTIONS] = QuickDockConfig.serialize(QuickDockConfig.parse(json.optString("quickDockActions", "")))
             prefs[GAME_MENU_HANDLE_POSITION] = json.optDouble("gameMenuHandlePosition", DEFAULT_GAME_MENU_HANDLE_POSITION.toDouble()).toFloat().let { if (it.isNaN()) DEFAULT_GAME_MENU_HANDLE_POSITION else it.coerceIn(0f, 1f) }
+            val importedMotion = json.optString("gameMenuMotion", GameMenuMotions.DEFAULT)
+            val importedMotionJson = json.optString("gameMenuMotionJson").takeIf { it.isNotBlank() && it != "null" }
+            if (GameMenuMotions.storeId(importedMotion) != null && GameMenuMotions.parse(importedMotionJson) != null) {
+                prefs[GAME_MENU_MOTION] = importedMotion
+                prefs[GAME_MENU_MOTION_JSON] = importedMotionJson!!
+            } else {
+                prefs[GAME_MENU_MOTION] = importedMotion.takeIf(GameMenuMotions::isBuiltIn) ?: GameMenuMotions.DEFAULT
+                prefs.remove(GAME_MENU_MOTION_JSON)
+            }
+            json.optString("gameMenuHandleSkin").takeIf { it.isNotBlank() && it != "null" && it.length <= 48 }
+                ?.let { prefs[GAME_MENU_HANDLE_SKIN] = it } ?: prefs.remove(GAME_MENU_HANDLE_SKIN)
             json.optString("gamepadHotkeys").takeIf { it.isNotBlank() && it != "null" }
                 ?.let { prefs[GAMEPAD_HOTKEYS] = encodeHotkeys(decodeHotkeys(it)) } ?: prefs.remove(GAMEPAD_HOTKEYS)
             val importedGamePaths = json.optJSONArray("gamePaths")?.let { array ->

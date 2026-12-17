@@ -3603,4 +3603,15 @@
     <string name="game_dock_actions_desc">Elige qué muestra el panel de acciones rápidas y en qué orden. «Botones» oculta o muestra los controles en pantalla.</string>
     <string name="game_dock_actions_reset">Restablecer botones</string>
     <string name="game_dock_actions_count">Mostrados: %1$d de %2$d</string>
+    <string name="store_tab_game_menu">Menú del juego</string>
+    <string name="game_menu_motion">Animación del menú</string>
+    <string name="game_menu_motion_help">Cómo aparece y se oculta el menú del juego. Hay más animaciones en la Tienda, en la pestaña Menú del juego.</string>
+    <string name="game_menu_motion_slide">Deslizar</string>
+    <string name="game_menu_motion_fade">Fundido</string>
+    <string name="game_menu_motion_zoom">Zoom</string>
+    <string name="game_menu_motion_rise">Desde abajo</string>
+    <string name="game_menu_motion_drop">Desde arriba</string>
+    <string name="game_menu_motion_spring">Resorte</string>
+    <string name="game_menu_motion_instant">Instantáneo</string>
+    <string name="game_menu_store_item">De la Tienda</string>
 </resources>

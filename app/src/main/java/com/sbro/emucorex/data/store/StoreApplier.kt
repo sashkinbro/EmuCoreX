@@ -7,6 +7,7 @@ import com.sbro.emucorex.data.AppPreferences
 import com.sbro.emucorex.core.utils.RetroAchievementsStateManager
 import com.sbro.emucorex.data.CustomFontRepository
 import com.sbro.emucorex.data.CustomTouchControlLibrary
+import com.sbro.emucorex.data.GameMenuMotions
 import com.sbro.emucorex.data.HomeBackgroundRepository
 import com.sbro.emucorex.data.HomeBackgroundType
 import com.sbro.emucorex.data.TouchControlPressEffect
@@ -94,6 +95,8 @@ class StoreApplier(context: Context) {
                 StoreKind.SOUNDS -> applySounds(item, installed)
                 StoreKind.CONTROLS -> applyControls(installed)
                 StoreKind.FONT -> applyFont(installed)
+                StoreKind.HANDLE -> applyHandle(installed)
+                StoreKind.MOTION -> applyMotion(installed)
             }
         } catch (cancelled: CancellationException) {
             throw cancelled
@@ -108,6 +111,11 @@ class StoreApplier(context: Context) {
         when (installed.kind) {
             StoreKind.THEME -> preferences.clearThemePackage(id)
             StoreKind.CONTROLS -> if (preferences.touchControlSkinPack.first() == id) preferences.setTouchControlSkinPack(null)
+            StoreKind.HANDLE -> if (preferences.gameMenuHandleSkin.first() == id) preferences.setGameMenuHandleSkin(null)
+            // The applied animation is a saved copy, but removing its package should not leave it silently in use.
+            StoreKind.MOTION -> if (GameMenuMotions.storeId(preferences.gameMenuMotionChoice.first()) == id) {
+                preferences.setGameMenuMotionBuiltIn(GameMenuMotions.DEFAULT)
+            }
             // Sound packs fall back to the default preset by themselves; the wallpaper, an applied font and an
             // applied achievement sound are independent copies.
             StoreKind.SOUNDS, StoreKind.WALLPAPER, StoreKind.FONT -> Unit
@@ -166,6 +174,18 @@ class StoreApplier(context: Context) {
         val result = CustomFontRepository(appContext).installFromFile(font, manifest.family)
         val custom = result.getOrElse { return StoreApplyResult.FAILED }
         preferences.setCustomFontInstalled(custom.displayName, storeFontId = installed.id)
+        return StoreApplyResult.APPLIED
+    }
+
+    private suspend fun applyHandle(installed: InstalledStoreItem): StoreApplyResult {
+        StoreHandleSkins.load(appContext, installed.id) ?: return StoreApplyResult.NOT_INSTALLED
+        preferences.setGameMenuHandleSkin(installed.id)
+        return StoreApplyResult.APPLIED
+    }
+
+    private suspend fun applyMotion(installed: InstalledStoreItem): StoreApplyResult {
+        val spec = StoreMotions.load(appContext, installed.id) ?: return StoreApplyResult.NOT_INSTALLED
+        preferences.setGameMenuMotionFromStore(installed.id, spec)
         return StoreApplyResult.APPLIED
     }
 

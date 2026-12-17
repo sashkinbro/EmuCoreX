@@ -3605,4 +3605,15 @@
     <string name="game_dock_actions_desc">اختر ما تعرضه لوحة الإجراءات السريعة وبأي ترتيب. يُخفي \"الأزرار\" أزرار التحكم على الشاشة أو يُظهرها.</string>
     <string name="game_dock_actions_reset">إعادة تعيين الأزرار</string>
     <string name="game_dock_actions_count">المعروض: %1$d من %2$d</string>
+    <string name="store_tab_game_menu">قائمة اللعبة</string>
+    <string name="game_menu_motion">حركة القائمة</string>
+    <string name="game_menu_motion_help">طريقة ظهور قائمة اللعبة واختفائها. توجد حركات أخرى في المتجر ضمن تبويب قائمة اللعبة.</string>
+    <string name="game_menu_motion_slide">انزلاق</string>
+    <string name="game_menu_motion_fade">تلاشٍ</string>
+    <string name="game_menu_motion_zoom">تكبير</string>
+    <string name="game_menu_motion_rise">صعود</string>
+    <string name="game_menu_motion_drop">هبوط</string>
+    <string name="game_menu_motion_spring">نابض</string>
+    <string name="game_menu_motion_instant">فوري</string>
+    <string name="game_menu_store_item">من المتجر</string>
 </resources>

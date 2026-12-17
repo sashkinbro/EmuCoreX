@@ -3623,4 +3623,15 @@
     <string name="game_dock_actions_desc">Wybierz, co pokazuje panel szybkich akcji i w jakiej kolejności. „Przyciski” ukrywa lub pokazuje sterowanie ekranowe.</string>
     <string name="game_dock_actions_reset">Resetuj przyciski</string>
     <string name="game_dock_actions_count">Widoczne: %1$d z %2$d</string>
+    <string name="store_tab_game_menu">Menu gry</string>
+    <string name="game_menu_motion">Animacja menu</string>
+    <string name="game_menu_motion_help">Jak menu gry pojawia się i znika. Więcej animacji znajdziesz w Sklepie, na karcie Menu gry.</string>
+    <string name="game_menu_motion_slide">Wysuń</string>
+    <string name="game_menu_motion_fade">Przenikanie</string>
+    <string name="game_menu_motion_zoom">Powiększenie</string>
+    <string name="game_menu_motion_rise">Z dołu</string>
+    <string name="game_menu_motion_drop">Z góry</string>
+    <string name="game_menu_motion_spring">Sprężyna</string>
+    <string name="game_menu_motion_instant">Natychmiast</string>
+    <string name="game_menu_store_item">Ze Sklepu</string>
 </resources>

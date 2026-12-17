@@ -3621,4 +3621,15 @@
     <string name="game_dock_actions_desc">Vyberte, co panel rychlých akcí zobrazí a v jakém pořadí. „Tlačítka“ skryje nebo zobrazí ovládání na obrazovce.</string>
     <string name="game_dock_actions_reset">Obnovit tlačítka</string>
     <string name="game_dock_actions_count">Zobrazeno: %1$d z %2$d</string>
+    <string name="store_tab_game_menu">Herní menu</string>
+    <string name="game_menu_motion">Animace menu</string>
+    <string name="game_menu_motion_help">Jak se herní menu objevuje a skrývá. Další animace najdete v Obchodě na kartě Herní menu.</string>
+    <string name="game_menu_motion_slide">Posun</string>
+    <string name="game_menu_motion_fade">Prolnutí</string>
+    <string name="game_menu_motion_zoom">Přiblížení</string>
+    <string name="game_menu_motion_rise">Zdola</string>
+    <string name="game_menu_motion_drop">Shora</string>
+    <string name="game_menu_motion_spring">Pružina</string>
+    <string name="game_menu_motion_instant">Okamžitě</string>
+    <string name="game_menu_store_item">Z Obchodu</string>
 </resources>

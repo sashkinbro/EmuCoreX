@@ -3615,4 +3615,15 @@
     <string name="game_dock_actions_desc">Pilih apa yang ditampilkan panel aksi cepat dan urutannya. \"Tombol\" menyembunyikan atau menampilkan kontrol layar.</string>
     <string name="game_dock_actions_reset">Atur ulang tombol</string>
     <string name="game_dock_actions_count">Ditampilkan: %1$d dari %2$d</string>
+    <string name="store_tab_game_menu">Menu game</string>
+    <string name="game_menu_motion">Animasi menu</string>
+    <string name="game_menu_motion_help">Cara menu game muncul dan tersembunyi. Animasi lain ada di Toko, tab Menu game.</string>
+    <string name="game_menu_motion_slide">Geser</string>
+    <string name="game_menu_motion_fade">Pudar</string>
+    <string name="game_menu_motion_zoom">Zoom</string>
+    <string name="game_menu_motion_rise">Dari bawah</string>
+    <string name="game_menu_motion_drop">Dari atas</string>
+    <string name="game_menu_motion_spring">Pegas</string>
+    <string name="game_menu_motion_instant">Instan</string>
+    <string name="game_menu_store_item">Dari Toko</string>
 </resources>
