@@ -1058,10 +1058,11 @@ private fun ControlsEditorScreenContent(
         Column(
             modifier = Modifier
                 .align(Alignment.TopCenter)
-                .padding(top = 6.dp, start = 16.dp, end = 16.dp),
+                .padding(top = 6.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Surface(
+                modifier = Modifier.padding(horizontal = 16.dp),
                 color = Color(0xFF2B3F93).copy(alpha = 0.88f),
                 shape = neonShape(16.dp)
             ) {
@@ -1094,258 +1095,266 @@ private fun ControlsEditorScreenContent(
 
             val toolbarScroll = rememberScrollState()
             Row(
-                modifier = Modifier
-                    .padding(top = 10.dp)
-                    // Small screens (handhelds, compact phones) cannot fit every tool; scroll instead of clipping.
-                    .fadingHorizontalScroll(toolbarScroll),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                modifier = Modifier.padding(top = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                if (onRestoreLayout != null) {
-                    EditorToolButton(
-                        icon = Icons.AutoMirrored.Rounded.Undo,
-                        contentDescription = stringResource(R.string.controls_editor_undo),
-                        enabled = layoutHistory.canUndo,
-                        onClick = ::undoLayout,
-                        testTag = "controls_editor_undo"
-                    )
-                    EditorToolButton(
-                        icon = Icons.AutoMirrored.Rounded.Redo,
-                        contentDescription = stringResource(R.string.controls_editor_redo),
-                        enabled = layoutHistory.canRedo,
-                        onClick = ::redoLayout,
-                        testTag = "controls_editor_redo"
-                    )
-                }
-
-                OutlinedButton(
-                    onClick = { resetSelectedControl() },
-                    enabled = selectedControlId != null,
-                    shape = neonShape(16.dp),
-                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
-                    colors = ButtonDefaults.outlinedButtonColors(
-                        containerColor = Color.White.copy(alpha = 0.08f),
-                        contentColor = Color.White
-                    ),
-                    modifier = Modifier.testTag("controls_editor_reset_selected")
+                // Small screens cannot fit every tool: the tools scroll right up to the screen edges,
+                // while Done stays pinned so it never scrolls out of reach.
+                Row(
+                    modifier = Modifier
+                        .weight(1f, fill = false)
+                        .fadingHorizontalScroll(toolbarScroll)
+                        .padding(start = 16.dp, end = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.RestartAlt,
-                        contentDescription = stringResource(R.string.controls_editor_reset_selected)
-                    )
-                }
+                    if (onRestoreLayout != null) {
+                        EditorToolButton(
+                            icon = Icons.AutoMirrored.Rounded.Undo,
+                            contentDescription = stringResource(R.string.controls_editor_undo),
+                            enabled = layoutHistory.canUndo,
+                            onClick = ::undoLayout,
+                            testTag = "controls_editor_undo"
+                        )
+                        EditorToolButton(
+                            icon = Icons.AutoMirrored.Rounded.Redo,
+                            contentDescription = stringResource(R.string.controls_editor_redo),
+                            enabled = layoutHistory.canRedo,
+                            onClick = ::redoLayout,
+                            testTag = "controls_editor_redo"
+                        )
+                    }
 
-                OutlinedButton(
-                    onClick = {
-                        val customControl = selectedCustomControl
-                        selectedControlId?.let { controlId ->
-                            when {
-                                customControl != null -> updateCustomControls { library ->
-                                    library.replacing(
-                                        customControl.copy(
-                                            enabled = !customControl.enabled,
-                                            updatedAtMillis = System.currentTimeMillis()
-                                        )
-                                    )
-                                }
-                                controlId !in ControlGroupIds -> {
-                                    val nextVisible = !(selectedLayout?.visible ?: true)
-                                    val toggleStickId = if (
-                                        AppPreferences.normalizeStickToggleTarget(state.stickToggleTarget) ==
-                                        AppPreferences.STICK_TOGGLE_LEFT
-                                    ) {
-                                        "left_stick"
-                                    } else {
-                                        "right_stick"
-                                    }
-                                    // The stick and its toggle D-pad share one slot. Showing
-                                    // either hides the other, but hiding one never forces its
-                                    // counterpart back on, so both can stay hidden.
-                                    val visibility = resolveControlVisibilityToggle(
-                                        controlId = controlId,
-                                        nextVisible = nextVisible,
-                                        toggleStickId = toggleStickId
-                                    )
-                                    setControlVisibleLocally(controlId, visibility.controlVisible)
-                                    visibility.pairedControlId?.let { pairedId ->
-                                        setControlVisibleLocally(pairedId, visibility.pairedControlVisible)
-                                    }
-                                }
-                            }
-                        }
-                    },
-                    enabled = selectedControlId != null && !selectedIsGroup,
-                    shape = neonShape(16.dp),
-                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
-                    colors = ButtonDefaults.outlinedButtonColors(
-                        containerColor = Color.White.copy(alpha = 0.08f),
-                        contentColor = Color.White
-                    )
-                ) {
-                    val isVisible = selectedCustomControl?.enabled ?: (selectedLayout?.visible != false)
-                    Icon(
-                        imageVector = if (isVisible) {
-                            Icons.Rounded.Visibility
-                        } else {
-                            Icons.Rounded.VisibilityOff
-                        },
-                        contentDescription = null
-                    )
-                }
-
-                OutlinedButton(
-                    onClick = { showCreateComboDialog = true },
-                    enabled = editorCustomControls.controls.size < CustomTouchControlLibrary.MAX_CONTROLS,
-                    shape = neonShape(16.dp),
-                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
-                    colors = ButtonDefaults.outlinedButtonColors(
-                        containerColor = Color.White.copy(alpha = 0.08f),
-                        contentColor = Color.White
-                    ),
-                    modifier = Modifier.testTag("controls_editor_add_button")
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Add,
-                        contentDescription = stringResource(R.string.touch_control_creator_create)
-                    )
-                }
-
-                OutlinedButton(
-                    onClick = { duplicateSelectedControl() },
-                    enabled = canDuplicateSelected,
-                    shape = neonShape(16.dp),
-                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
-                    colors = ButtonDefaults.outlinedButtonColors(
-                        containerColor = Color.White.copy(alpha = 0.08f),
-                        contentColor = Color.White
-                    ),
-                    modifier = Modifier.testTag("controls_editor_duplicate")
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.ContentCopy,
-                        contentDescription = stringResource(R.string.touch_control_creator_duplicate)
-                    )
-                }
-
-                OutlinedButton(
-                    onClick = {
-                        showControlAdjustPanel = !showControlAdjustPanel
-                        if (showControlAdjustPanel) comboDialogControlId = null
-                    },
-                    enabled = selectedControlId != null,
-                    shape = neonShape(16.dp),
-                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
-                    colors = ButtonDefaults.outlinedButtonColors(
-                        containerColor = if (showControlAdjustPanel) {
-                            Color(0xFF3565FF).copy(alpha = 0.78f)
-                        } else {
-                            Color.White.copy(alpha = 0.08f)
-                        },
-                        contentColor = Color.White
-                    ),
-                    modifier = Modifier.testTag("controls_editor_adjust")
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Tune,
-                        contentDescription = stringResource(R.string.settings_edit_controls_action)
-                    )
-                }
-
-                if (selectedIsStick) {
                     OutlinedButton(
-                        onClick = {
-                            selectedControlId?.let { controlId ->
-                                setStickSurfaceModeLocally(controlId, !selectedStickSurfaceMode)
-                            }
-                        },
+                        onClick = { resetSelectedControl() },
+                        enabled = selectedControlId != null,
                         shape = neonShape(16.dp),
                         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
                         colors = ButtonDefaults.outlinedButtonColors(
-                            containerColor = if (selectedStickSurfaceMode) {
-                                Color(0xFF3565FF).copy(alpha = 0.78f)
-                            } else {
-                                Color.White.copy(alpha = 0.06f)
-                            },
-                            contentColor = if (selectedStickSurfaceMode) {
-                                Color.White
-                            } else {
-                                Color.White.copy(alpha = 0.58f)
+                            containerColor = Color.White.copy(alpha = 0.08f),
+                            contentColor = Color.White
+                        ),
+                        modifier = Modifier.testTag("controls_editor_reset_selected")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.RestartAlt,
+                            contentDescription = stringResource(R.string.controls_editor_reset_selected)
+                        )
+                    }
+
+                    OutlinedButton(
+                        onClick = {
+                            val customControl = selectedCustomControl
+                            selectedControlId?.let { controlId ->
+                                when {
+                                    customControl != null -> updateCustomControls { library ->
+                                        library.replacing(
+                                            customControl.copy(
+                                                enabled = !customControl.enabled,
+                                                updatedAtMillis = System.currentTimeMillis()
+                                            )
+                                        )
+                                    }
+                                    controlId !in ControlGroupIds -> {
+                                        val nextVisible = !(selectedLayout?.visible ?: true)
+                                        val toggleStickId = if (
+                                            AppPreferences.normalizeStickToggleTarget(state.stickToggleTarget) ==
+                                            AppPreferences.STICK_TOGGLE_LEFT
+                                        ) {
+                                            "left_stick"
+                                        } else {
+                                            "right_stick"
+                                        }
+                                        // The stick and its toggle D-pad share one slot. Showing
+                                        // either hides the other, but hiding one never forces its
+                                        // counterpart back on, so both can stay hidden.
+                                        val visibility = resolveControlVisibilityToggle(
+                                            controlId = controlId,
+                                            nextVisible = nextVisible,
+                                            toggleStickId = toggleStickId
+                                        )
+                                        setControlVisibleLocally(controlId, visibility.controlVisible)
+                                        visibility.pairedControlId?.let { pairedId ->
+                                            setControlVisibleLocally(pairedId, visibility.pairedControlVisible)
+                                        }
+                                    }
+                                }
                             }
+                        },
+                        enabled = selectedControlId != null && !selectedIsGroup,
+                        shape = neonShape(16.dp),
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            containerColor = Color.White.copy(alpha = 0.08f),
+                            contentColor = Color.White
                         )
                     ) {
-                        Icon(Icons.Rounded.TouchApp, contentDescription = null)
+                        val isVisible = selectedCustomControl?.enabled ?: (selectedLayout?.visible != false)
+                        Icon(
+                            imageVector = if (isVisible) {
+                                Icons.Rounded.Visibility
+                            } else {
+                                Icons.Rounded.VisibilityOff
+                            },
+                            contentDescription = null
+                        )
                     }
-                }
 
-                OutlinedButton(
-                    onClick = { showLayoutGrid = !showLayoutGrid },
-                    shape = neonShape(16.dp),
-                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
-                    colors = ButtonDefaults.outlinedButtonColors(
-                        containerColor = if (showLayoutGrid) {
-                            Color(0xFF3565FF).copy(alpha = 0.78f)
-                        } else {
-                            Color.White.copy(alpha = 0.08f)
-                        },
-                        contentColor = Color.White
-                    ),
-                    modifier = Modifier.testTag("controls_editor_grid_toggle")
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.GridOn,
-                        contentDescription = stringResource(R.string.controls_editor_show_grid)
-                    )
-                }
-
-                OutlinedButton(
-                    onClick = { snapToGrid = !snapToGrid },
-                    shape = neonShape(16.dp),
-                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
-                    colors = ButtonDefaults.outlinedButtonColors(
-                        containerColor = if (snapToGrid) {
-                            Color(0xFF3565FF).copy(alpha = 0.78f)
-                        } else {
-                            Color.White.copy(alpha = 0.08f)
-                        },
-                        contentColor = Color.White
-                    ),
-                    modifier = Modifier.testTag("controls_editor_snap_toggle")
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Grid4x4,
-                        contentDescription = stringResource(R.string.controls_editor_snap_grid)
-                    )
-                }
-
-                Box {
-                    EditorToolButton(
-                        icon = Icons.Rounded.MoreVert,
-                        contentDescription = stringResource(R.string.controls_editor_more),
-                        active = showMoreMenu,
-                        onClick = { showMoreMenu = true },
-                        testTag = "controls_editor_more"
-                    )
-                    DropdownMenu(
-                        expanded = showMoreMenu,
-                        onDismissRequest = { showMoreMenu = false }
+                    OutlinedButton(
+                        onClick = { showCreateComboDialog = true },
+                        enabled = editorCustomControls.controls.size < CustomTouchControlLibrary.MAX_CONTROLS,
+                        shape = neonShape(16.dp),
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            containerColor = Color.White.copy(alpha = 0.08f),
+                            contentColor = Color.White
+                        ),
+                        modifier = Modifier.testTag("controls_editor_add_button")
                     ) {
-                        if (onRestoreLayout != null) {
+                        Icon(
+                            imageVector = Icons.Rounded.Add,
+                            contentDescription = stringResource(R.string.touch_control_creator_create)
+                        )
+                    }
+
+                    OutlinedButton(
+                        onClick = { duplicateSelectedControl() },
+                        enabled = canDuplicateSelected,
+                        shape = neonShape(16.dp),
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            containerColor = Color.White.copy(alpha = 0.08f),
+                            contentColor = Color.White
+                        ),
+                        modifier = Modifier.testTag("controls_editor_duplicate")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.ContentCopy,
+                            contentDescription = stringResource(R.string.touch_control_creator_duplicate)
+                        )
+                    }
+
+                    OutlinedButton(
+                        onClick = {
+                            showControlAdjustPanel = !showControlAdjustPanel
+                            if (showControlAdjustPanel) comboDialogControlId = null
+                        },
+                        enabled = selectedControlId != null,
+                        shape = neonShape(16.dp),
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            containerColor = if (showControlAdjustPanel) {
+                                Color(0xFF3565FF).copy(alpha = 0.78f)
+                            } else {
+                                Color.White.copy(alpha = 0.08f)
+                            },
+                            contentColor = Color.White
+                        ),
+                        modifier = Modifier.testTag("controls_editor_adjust")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Tune,
+                            contentDescription = stringResource(R.string.settings_edit_controls_action)
+                        )
+                    }
+
+                    if (selectedIsStick) {
+                        OutlinedButton(
+                            onClick = {
+                                selectedControlId?.let { controlId ->
+                                    setStickSurfaceModeLocally(controlId, !selectedStickSurfaceMode)
+                                }
+                            },
+                            shape = neonShape(16.dp),
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                containerColor = if (selectedStickSurfaceMode) {
+                                    Color(0xFF3565FF).copy(alpha = 0.78f)
+                                } else {
+                                    Color.White.copy(alpha = 0.06f)
+                                },
+                                contentColor = if (selectedStickSurfaceMode) {
+                                    Color.White
+                                } else {
+                                    Color.White.copy(alpha = 0.58f)
+                                }
+                            )
+                        ) {
+                            Icon(Icons.Rounded.TouchApp, contentDescription = null)
+                        }
+                    }
+
+                    OutlinedButton(
+                        onClick = { showLayoutGrid = !showLayoutGrid },
+                        shape = neonShape(16.dp),
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            containerColor = if (showLayoutGrid) {
+                                Color(0xFF3565FF).copy(alpha = 0.78f)
+                            } else {
+                                Color.White.copy(alpha = 0.08f)
+                            },
+                            contentColor = Color.White
+                        ),
+                        modifier = Modifier.testTag("controls_editor_grid_toggle")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.GridOn,
+                            contentDescription = stringResource(R.string.controls_editor_show_grid)
+                        )
+                    }
+
+                    OutlinedButton(
+                        onClick = { snapToGrid = !snapToGrid },
+                        shape = neonShape(16.dp),
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            containerColor = if (snapToGrid) {
+                                Color(0xFF3565FF).copy(alpha = 0.78f)
+                            } else {
+                                Color.White.copy(alpha = 0.08f)
+                            },
+                            contentColor = Color.White
+                        ),
+                        modifier = Modifier.testTag("controls_editor_snap_toggle")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Grid4x4,
+                            contentDescription = stringResource(R.string.controls_editor_snap_grid)
+                        )
+                    }
+
+                    Box {
+                        EditorToolButton(
+                            icon = Icons.Rounded.MoreVert,
+                            contentDescription = stringResource(R.string.controls_editor_more),
+                            active = showMoreMenu,
+                            onClick = { showMoreMenu = true },
+                            testTag = "controls_editor_more"
+                        )
+                        DropdownMenu(
+                            expanded = showMoreMenu,
+                            onDismissRequest = { showMoreMenu = false }
+                        ) {
+                            if (onRestoreLayout != null) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.controls_editor_layouts)) },
+                                    leadingIcon = { Icon(Icons.Rounded.Bookmarks, contentDescription = null) },
+                                    onClick = {
+                                        showMoreMenu = false
+                                        showLayoutsDialog = true
+                                    }
+                                )
+                            }
                             DropdownMenuItem(
-                                text = { Text(stringResource(R.string.controls_editor_layouts)) },
-                                leadingIcon = { Icon(Icons.Rounded.Bookmarks, contentDescription = null) },
+                                text = { Text(stringResource(R.string.controls_editor_reset_all)) },
+                                leadingIcon = { Icon(Icons.Rounded.Refresh, contentDescription = null) },
                                 onClick = {
                                     showMoreMenu = false
-                                    showLayoutsDialog = true
+                                    onResetLayout()
                                 }
                             )
                         }
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.controls_editor_reset_all)) },
-                            leadingIcon = { Icon(Icons.Rounded.Refresh, contentDescription = null) },
-                            onClick = {
-                                showMoreMenu = false
-                                onResetLayout()
-                            }
-                        )
                     }
                 }
 
@@ -1356,9 +1365,10 @@ private fun ControlsEditorScreenContent(
                     colors = ButtonDefaults.buttonColors(
                         containerColor = Color(0xFF3565FF),
                         contentColor = Color.White
-                    )
+                    ),
+                    modifier = Modifier.padding(end = 16.dp)
                 ) {
-                    Text(stringResource(R.string.controls_editor_done))
+                    Text(stringResource(R.string.controls_editor_done), maxLines = 1)
                 }
             }
 
@@ -1373,7 +1383,7 @@ private fun ControlsEditorScreenContent(
                     AdjustPanel(
                         title = controlTitle(controlId),
                         onDismiss = { showControlAdjustPanel = false },
-                        modifier = Modifier.padding(top = 8.dp)
+                        modifier = Modifier.padding(top = 8.dp, start = 16.dp, end = 16.dp)
                     ) {
                         AdjustStepper(
                             valueText = stringResource(
@@ -1427,7 +1437,7 @@ private fun ControlsEditorScreenContent(
                     AdjustPanel(
                         title = customControl?.name ?: controlTitle(controlId),
                         onDismiss = { showControlAdjustPanel = false },
-                        modifier = Modifier.padding(top = 8.dp)
+                        modifier = Modifier.padding(top = 8.dp, start = 16.dp, end = 16.dp)
                     ) {
                         if (customControl != null) {
                             AdjustStepper(
@@ -1497,7 +1507,7 @@ private fun ControlsEditorScreenContent(
 
                 if (!selectedIsGroup && !showControlAdjustPanel && comboActionSupported) {
                 Surface(
-                    modifier = Modifier.padding(top = 8.dp),
+                    modifier = Modifier.padding(top = 8.dp, start = 16.dp, end = 16.dp),
                     color = Color(0xFF111827).copy(alpha = 0.82f),
                     shape = neonShape(16.dp)
                 ) {
