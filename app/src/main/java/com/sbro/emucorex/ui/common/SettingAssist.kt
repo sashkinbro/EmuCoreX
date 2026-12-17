@@ -1,5 +1,7 @@
 package com.sbro.emucorex.ui.common
 
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -433,6 +435,14 @@ private fun StyledDialogScaffold(
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
+                // Tapping the dimmed area around the card closes the dialog, like a platform dialog:
+                // this full-window box would otherwise swallow those taps.
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    enabled = properties.dismissOnClickOutside,
+                    onClick = onDismissRequest
+                )
                 // Only the dialog card keeps clear of the camera cutout (in landscape it sits on a side
                 // edge and covered the text field); screens behind stay edge-to-edge.
                 .dialogCutoutPadding()
@@ -450,7 +460,9 @@ private fun StyledDialogScaffold(
                 // The cap is taken from the space left after the cutout and the margins, not the whole
                 // window: in landscape the cutout inset would otherwise push the card off-centre.
                 modifier = modifier
-                    .width(minOf(maxWidth * dialogWidthFraction, dialogMaxWidth)),
+                    .width(minOf(maxWidth * dialogWidthFraction, dialogMaxWidth))
+                    // Taps on the card itself must not reach the dismiss handler behind it.
+                    .pointerInput(Unit) { detectTapGestures { } },
                 shape = shape,
                 color = containerColor
             ) {

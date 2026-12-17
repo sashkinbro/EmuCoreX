@@ -674,6 +674,13 @@ internal fun CommentSignInDialog(
                 Text(stringResource(R.string.profile_reset_password))
             }
         }
+        OutlinedButton(
+            shape = neonButtonShape(),
+            onClick = onDismiss,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(stringResource(R.string.close))
+        }
     }
 }
 
