@@ -37,7 +37,9 @@ fun HomeBackgroundMedia(
     file: File?,
     preset: HomeBackgroundPreset = HomeBackgroundPreset.OLYMPUS,
     modifier: Modifier = Modifier,
-    revision: Int = 0
+    revision: Int = 0,
+    /** Fill the screen exactly instead of cropping (a theme's `background.fit: stretch`). */
+    stretch: Boolean = false
 ) {
     if (type == HomeBackgroundType.BUILT_IN) {
         BoxWithConstraints(modifier = modifier) {
@@ -55,7 +57,7 @@ fun HomeBackgroundMedia(
     key(type, file.absolutePath, file.lastModified(), file.length(), revision) {
         when (type) {
             HomeBackgroundType.IMAGE,
-            HomeBackgroundType.GIF -> ImageBackground(file = file, modifier = modifier)
+            HomeBackgroundType.GIF -> ImageBackground(file = file, stretch = stretch, modifier = modifier)
             HomeBackgroundType.VIDEO -> VideoBackground(file = file, modifier = modifier)
             HomeBackgroundType.NONE,
             HomeBackgroundType.BUILT_IN -> Unit
@@ -90,7 +92,7 @@ private val HomeBackgroundPreset.portraitFocus: Alignment
     }
 
 @Composable
-private fun ImageBackground(file: File, modifier: Modifier) {
+private fun ImageBackground(file: File, modifier: Modifier, stretch: Boolean = false) {
     val lifecycleOwner = LocalLifecycleOwner.current
     val context = androidx.compose.ui.platform.LocalContext.current
     val powerManager = remember(context) { context.getSystemService(PowerManager::class.java) }
@@ -135,7 +137,7 @@ private fun ImageBackground(file: File, modifier: Modifier) {
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.MATCH_PARENT
                 )
-                scaleType = ImageView.ScaleType.CENTER_CROP
+                scaleType = if (stretch) ImageView.ScaleType.FIT_XY else ImageView.ScaleType.CENTER_CROP
                 setImageDrawable(drawable)
                 if (allowAnimation) (drawable as? AnimatedImageDrawable)?.start()
                 imageView = this

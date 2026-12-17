@@ -510,7 +510,8 @@ fun HomeScreen(
                     file = themeBackground ?: homeBackgroundRepository.existingFile(uiState.homeBackgroundType),
                     preset = uiState.homeBackgroundPreset,
                     revision = uiState.homeBackgroundRevision,
-                    modifier = Modifier.fillMaxSize()
+                    modifier = Modifier.fillMaxSize(),
+                    stretch = themeBackground != null && themeExtras.backgroundStretch
                 )
                 Box(
                     modifier = Modifier
@@ -532,7 +533,31 @@ fun HomeScreen(
             uiState.homeBackgroundType == HomeBackgroundType.NONE && !isShelfView
         }
         val liveBackgroundsOn by remember(context) { com.sbro.emucorex.data.AppPreferences(context).liveThemeBackgrounds }.collectAsState(initial = true)
-        if (liveBackground != null && liveBackgroundsOn) {
+        // A theme's AGSL background (Android 13+) replaces its code-drawn motion; a shader that fails
+        // falls back to the motion. With live backgrounds off it shows a still frame.
+        val liveShader = themeExtras.liveShader?.takeIf {
+            uiState.homeBackgroundType == HomeBackgroundType.NONE && !isShelfView &&
+                com.sbro.emucorex.ui.theme.themeShadersSupported()
+        }
+        var liveShaderFailed by remember(liveShader) { mutableStateOf(false) }
+        if (liveShader != null && !liveShaderFailed &&
+            android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU
+        ) {
+            com.sbro.emucorex.ui.theme.ShaderThemeBackground(
+                shader = liveShader,
+                image = themeBackground,
+                stretchImage = themeExtras.backgroundStretch,
+                primary = MaterialTheme.colorScheme.primary,
+                secondary = MaterialTheme.colorScheme.secondary,
+                tertiary = MaterialTheme.colorScheme.tertiary,
+                ink = MaterialTheme.colorScheme.onBackground,
+                background = MaterialTheme.colorScheme.background,
+                animate = liveBackgroundsOn,
+                onFailure = { liveShaderFailed = true },
+                dim = themeExtras.backgroundDim,
+                modifier = Modifier.fillMaxSize()
+            )
+        } else if (liveBackground != null && liveBackgroundsOn) {
             LiveThemeBackground(
                 background = liveBackground,
                 primary = MaterialTheme.colorScheme.primary,
