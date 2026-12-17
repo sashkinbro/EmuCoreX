@@ -487,6 +487,18 @@ internal fun SecondDisplayHost(
                 if (surface.parent === home) return
                 (surface.parent as? ViewGroup)?.removeView(surface)
                 home.addView(surface, position.coerceIn(0, home.childCount), homeLayout)
+                // Compose does not re-measure the unchanged host, so the view would keep the second
+                // display's size and sit hidden in a corner: lay it out over the host right away.
+                fun fitHome() {
+                    if (surface.parent !== home || home.width == 0 || home.height == 0) return
+                    surface.measure(
+                        android.view.View.MeasureSpec.makeMeasureSpec(home.width, android.view.View.MeasureSpec.EXACTLY),
+                        android.view.View.MeasureSpec.makeMeasureSpec(home.height, android.view.View.MeasureSpec.EXACTLY)
+                    )
+                    surface.layout(0, 0, home.width, home.height)
+                }
+                fitHome()
+                home.post { fitHome() }
                 if (surface.isFocusableInTouchMode) surface.requestFocus()
             }
 
