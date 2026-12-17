@@ -1,5 +1,6 @@
 package com.sbro.emucorex.ui.common.helppreview
 
+import android.graphics.Canvas
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -67,6 +68,35 @@ enum class HelpPreviewKind(internal val layout: PreviewLayout = PreviewLayout.Sp
 
 internal enum class PreviewLayout { Split, SideBySide }
 
+/**
+ * Draws one state of a custom preview. [after] is false for the "before" side and true for the "after"
+ * side of the split (or the left/right picture of a side-by-side preview). [t] is seconds since the
+ * dialog opened. [scene] is the race/shooter/RPG scene the user picked, for drawers that put their effect
+ * on top of the game picture; drawers that don't use it simply ignore it.
+ */
+internal fun interface PreviewDrawer {
+    fun draw(c: Canvas, w: Float, h: Float, t: Float, after: Boolean, scene: MiniScene, density: Float)
+}
+
+/** A preview with its own drawing code, registered for one or more help texts in a family file. */
+internal class CustomPreview(
+    val drawer: PreviewDrawer,
+    /** Whether the drawing shows the game scene, so the race/shooter/RPG switch is offered. */
+    val usesScene: Boolean = false,
+    val layout: PreviewLayout = PreviewLayout.Split,
+    /** Labels for the two sides, as string resources; defaults to "Before" / "After". */
+    val labels: Pair<Int, Int>? = null
+)
+
+/** What a help dialog shows under its text: a scene effect or a custom drawing. */
+class HelpPreviewSpec internal constructor(
+    internal val kind: HelpPreviewKind?,
+    internal val custom: CustomPreview?
+) {
+    internal val layout: PreviewLayout get() = kind?.layout ?: custom!!.layout
+    internal val usesScene: Boolean get() = kind != null || custom!!.usesScene
+}
+
 /** Help texts that have a preview, by their string resource. Shared by Settings and the per-game manager. */
 private val PREVIEW_BY_HELP_TEXT: List<Pair<Int, HelpPreviewKind>> = listOf(
     R.string.settings_help_upscale to HelpPreviewKind.Upscale,
@@ -90,18 +120,27 @@ private val PREVIEW_BY_HELP_TEXT: List<Pair<Int, HelpPreviewKind>> = listOf(
     R.string.settings_help_frame_limiter to HelpPreviewKind.FrameLimiter
 )
 
+/** Every custom preview, family by family. Each family file owns its own list. */
+private val CUSTOM_PREVIEWS: List<Pair<Int, CustomPreview>> by lazy {
+    controlsPreviews + audioAppPreviews + emulationPreviews + graphicsFixPreviews
+}
+
 /** The preview for a help dialog, found by its (already localized) description text. */
 @Composable
-fun rememberHelpPreviewKind(description: String): HelpPreviewKind? {
+fun rememberHelpPreview(description: String): HelpPreviewSpec? {
     val context = LocalContext.current
     return remember(description) {
-        PREVIEW_BY_HELP_TEXT.firstOrNull { (res, _) -> context.getString(res) == description }?.second
+        PREVIEW_BY_HELP_TEXT.firstOrNull { (res, _) -> context.getString(res) == description }
+            ?.let { HelpPreviewSpec(it.second, null) }
+            ?: CUSTOM_PREVIEWS.firstOrNull { (res, _) -> context.getString(res) == description }
+                ?.let { HelpPreviewSpec(null, it.second) }
     }
 }
 
 /** The before/after panel. Split previews can be compared by dragging the divider. */
 @Composable
-fun HelpPreviewPanel(kind: HelpPreviewKind, modifier: Modifier = Modifier) {
+fun HelpPreviewPanel(spec: HelpPreviewSpec, modifier: Modifier = Modifier) {
+    val kind = spec
     var time by remember { mutableFloatStateOf(0f) }
     LaunchedEffect(kind) {
         val start = withFrameNanos { it }
@@ -109,7 +148,7 @@ fun HelpPreviewPanel(kind: HelpPreviewKind, modifier: Modifier = Modifier) {
             withFrameNanos { now -> time = (now - start) / 1_000_000_000f }
         }
     }
-    val renderer = remember(kind) { HelpPreviewRenderer(kind) }
+    val renderer = remember(kind) { HelpPreviewRenderer(spec.kind, spec.custom) }
     val context = LocalContext.current
     val preferences = remember(context) { AppPreferences(context) }
     val sceneKey by preferences.helpPreviewScene.collectAsState(initial = SceneStyle.Race.key)
@@ -117,8 +156,8 @@ fun HelpPreviewPanel(kind: HelpPreviewKind, modifier: Modifier = Modifier) {
     val scope = rememberCoroutineScope()
     val shape = RoundedCornerShape(16.dp)
     val outline = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)
-    val before = stringResource(R.string.help_preview_before)
-    val after = stringResource(R.string.help_preview_after)
+    val before = stringResource(spec.custom?.labels?.first ?: R.string.help_preview_before)
+    val after = stringResource(spec.custom?.labels?.second ?: R.string.help_preview_after)
 
     // Never let the picture take over the dialog: its height stays within a share of the screen height,
     // so in landscape (or on a short window) it shrinks and centres instead of filling the screen.
@@ -131,7 +170,7 @@ fun HelpPreviewPanel(kind: HelpPreviewKind, modifier: Modifier = Modifier) {
         verticalArrangement = Arrangement.spacedBy(6.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        when (kind.layout) {
+        when (spec.layout) {
             PreviewLayout.Split -> {
                 var split by remember(kind) { mutableFloatStateOf(0.5f) }
                 Surface(
@@ -163,7 +202,9 @@ fun HelpPreviewPanel(kind: HelpPreviewKind, modifier: Modifier = Modifier) {
                         PreviewChip(after, Modifier.align(Alignment.TopEnd).padding(8.dp))
                     }
                 }
-                SceneSwitch(style) { picked -> scope.launch { preferences.setHelpPreviewScene(picked.key) } }
+                if (spec.usesScene) {
+                    SceneSwitch(style) { picked -> scope.launch { preferences.setHelpPreviewScene(picked.key) } }
+                }
                 Text(
                     text = stringResource(R.string.help_preview_drag_hint),
                     style = MaterialTheme.typography.bodySmall,
@@ -192,7 +233,7 @@ fun HelpPreviewPanel(kind: HelpPreviewKind, modifier: Modifier = Modifier) {
                                     val t = time
                                     renderer.setStyle(style)
                                     drawIntoCanvas { canvas ->
-                                        renderer.drawSide(canvas.nativeCanvas, size.width, size.height, t, second)
+                                        renderer.drawSide(canvas.nativeCanvas, size.width, size.height, t, second, density)
                                     }
                                 }
                             }
@@ -205,7 +246,9 @@ fun HelpPreviewPanel(kind: HelpPreviewKind, modifier: Modifier = Modifier) {
                         }
                     }
                 }
-                SceneSwitch(style) { picked -> scope.launch { preferences.setHelpPreviewScene(picked.key) } }
+                if (spec.usesScene) {
+                    SceneSwitch(style) { picked -> scope.launch { preferences.setHelpPreviewScene(picked.key) } }
+                }
             }
         }
     }

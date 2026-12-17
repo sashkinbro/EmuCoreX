@@ -17,7 +17,7 @@ import kotlin.math.roundToInt
  * Draws one [HelpPreviewKind] as "before" and "after" on the [MiniScene]. Everything is code-drawn;
  * small offscreen bitmaps stand in for low render resolutions, and are reused between frames.
  */
-internal class HelpPreviewRenderer(private val kind: HelpPreviewKind) {
+internal class HelpPreviewRenderer(private val kind: HelpPreviewKind?, private val custom: CustomPreview?) {
     private val scene = MiniScene()
     private val bitmaps = HashMap<String, Bitmap>()
     private val smooth = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
@@ -32,12 +32,15 @@ internal class HelpPreviewRenderer(private val kind: HelpPreviewKind) {
         scene.style = style
     }
 
+    private var density = 1f
+
     fun sideLabels(): Pair<String, String>? = when (kind) {
         HelpPreviewKind.AspectRatio -> "4:3" to "16:9"
         else -> null
     }
 
     fun drawSplit(c: Canvas, w: Float, h: Float, t: Float, split: Float, density: Float) {
+        this.density = density
         val x = w * split
         c.save()
         c.clipRect(0f, 0f, x, h)
@@ -65,8 +68,13 @@ internal class HelpPreviewRenderer(private val kind: HelpPreviewKind) {
         divider.style = Paint.Style.STROKE
     }
 
-    fun drawSide(c: Canvas, w: Float, h: Float, t: Float, second: Boolean) {
+    fun drawSide(c: Canvas, w: Float, h: Float, t: Float, second: Boolean, density: Float) {
+        this.density = density
         c.drawColor(0xFF000000.toInt())
+        if (custom != null) {
+            custom.drawer.draw(c, w, h, t, second, scene, density)
+            return
+        }
         when (kind) {
             HelpPreviewKind.AspectRatio -> {
                 val bw = h * 4f / 3f
@@ -89,8 +97,12 @@ internal class HelpPreviewRenderer(private val kind: HelpPreviewKind) {
     }
 
     private fun drawVariant(c: Canvas, w: Float, h: Float, t: Float, after: Boolean) {
+        if (custom != null) {
+            custom.drawer.draw(c, w, h, t, after, scene, density)
+            return
+        }
         val o = SceneOptions()
-        when (kind) {
+        when (kind!!) {
             HelpPreviewKind.Upscale ->
                 if (after) scene.draw(c, w, h, t, o) else drawLow(c, "up", w, h, t, 0.25f, smoothScale = true, o)
             HelpPreviewKind.TextureFiltering -> scene.drawTextureCloseup(c, w, h, t, filtered = after)

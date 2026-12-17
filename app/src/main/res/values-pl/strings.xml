@@ -3667,4 +3667,8 @@
     <string name="help_preview_scene_race">Wyścigi</string>
     <string name="help_preview_scene_shooter">Strzelanka</string>
     <string name="help_preview_scene_rpg">RPG</string>
+    <string name="help_preview_off">Wył.</string>
+    <string name="help_preview_on">Wł.</string>
+    <string name="help_preview_less">Mniej</string>
+    <string name="help_preview_more">Więcej</string>
 </resources>

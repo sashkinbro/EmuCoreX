@@ -3672,4 +3672,8 @@
     <string name="help_preview_scene_race">Race</string>
     <string name="help_preview_scene_shooter">Shooter</string>
     <string name="help_preview_scene_rpg">RPG</string>
+    <string name="help_preview_off">Off</string>
+    <string name="help_preview_on">On</string>
+    <string name="help_preview_less">Less</string>
+    <string name="help_preview_more">More</string>
 </resources>

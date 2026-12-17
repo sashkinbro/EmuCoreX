@@ -3649,4 +3649,8 @@
     <string name="help_preview_scene_race">سباق</string>
     <string name="help_preview_scene_shooter">تصويب</string>
     <string name="help_preview_scene_rpg">تقمّص أدوار</string>
+    <string name="help_preview_off">إيقاف</string>
+    <string name="help_preview_on">تشغيل</string>
+    <string name="help_preview_less">أقل</string>
+    <string name="help_preview_more">أكثر</string>
 </resources>

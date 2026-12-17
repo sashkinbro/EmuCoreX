@@ -3645,4 +3645,8 @@
     <string name="help_preview_scene_race">रेसिंग</string>
     <string name="help_preview_scene_shooter">शूटर</string>
     <string name="help_preview_scene_rpg">RPG</string>
+    <string name="help_preview_off">बंद</string>
+    <string name="help_preview_on">चालू</string>
+    <string name="help_preview_less">कम</string>
+    <string name="help_preview_more">अधिक</string>
 </resources>

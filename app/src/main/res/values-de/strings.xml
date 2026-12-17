@@ -3647,4 +3647,8 @@
     <string name="help_preview_scene_race">Rennen</string>
     <string name="help_preview_scene_shooter">Shooter</string>
     <string name="help_preview_scene_rpg">RPG</string>
+    <string name="help_preview_off">Aus</string>
+    <string name="help_preview_on">An</string>
+    <string name="help_preview_less">Weniger</string>
+    <string name="help_preview_more">Mehr</string>
 </resources>

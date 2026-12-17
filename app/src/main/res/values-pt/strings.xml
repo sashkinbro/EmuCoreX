@@ -3647,4 +3647,8 @@
     <string name="help_preview_scene_race">Corrida</string>
     <string name="help_preview_scene_shooter">Tiro</string>
     <string name="help_preview_scene_rpg">RPG</string>
+    <string name="help_preview_off">Não</string>
+    <string name="help_preview_on">Sim</string>
+    <string name="help_preview_less">Menos</string>
+    <string name="help_preview_more">Mais</string>
 </resources>

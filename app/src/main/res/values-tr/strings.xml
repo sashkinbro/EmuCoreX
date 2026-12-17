@@ -3645,4 +3645,8 @@
     <string name="help_preview_scene_race">Yarış</string>
     <string name="help_preview_scene_shooter">Nişancı</string>
     <string name="help_preview_scene_rpg">RYO</string>
+    <string name="help_preview_off">Kapalı</string>
+    <string name="help_preview_on">Açık</string>
+    <string name="help_preview_less">Daha az</string>
+    <string name="help_preview_more">Daha çok</string>
 </resources>

@@ -3644,4 +3644,8 @@
     <string name="help_preview_scene_race">레이싱</string>
     <string name="help_preview_scene_shooter">슈팅</string>
     <string name="help_preview_scene_rpg">RPG</string>
+    <string name="help_preview_off">끔</string>
+    <string name="help_preview_on">켬</string>
+    <string name="help_preview_less">적게</string>
+    <string name="help_preview_more">많이</string>
 </resources>

@@ -121,8 +121,8 @@ fun SettingHelpButton(
             )
 
             // A live before/after comparison of what the option changes, for options that have one.
-            com.sbro.emucorex.ui.common.helppreview.rememberHelpPreviewKind(description)?.let { kind ->
-                com.sbro.emucorex.ui.common.helppreview.HelpPreviewPanel(kind)
+            com.sbro.emucorex.ui.common.helppreview.rememberHelpPreview(description)?.let { spec ->
+                com.sbro.emucorex.ui.common.helppreview.HelpPreviewPanel(spec)
             }
 
             Surface(

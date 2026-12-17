@@ -3646,4 +3646,8 @@
     <string name="help_preview_scene_race">竞速</string>
     <string name="help_preview_scene_shooter">射击</string>
     <string name="help_preview_scene_rpg">角色扮演</string>
+    <string name="help_preview_off">关</string>
+    <string name="help_preview_on">开</string>
+    <string name="help_preview_less">更少</string>
+    <string name="help_preview_more">更多</string>
 </resources>

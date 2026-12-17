@@ -3644,4 +3644,8 @@
     <string name="help_preview_scene_race">レース</string>
     <string name="help_preview_scene_shooter">シューター</string>
     <string name="help_preview_scene_rpg">RPG</string>
+    <string name="help_preview_off">オフ</string>
+    <string name="help_preview_on">オン</string>
+    <string name="help_preview_less">少なく</string>
+    <string name="help_preview_more">多く</string>
 </resources>

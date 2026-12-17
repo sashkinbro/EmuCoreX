@@ -3645,4 +3645,8 @@
     <string name="help_preview_scene_race">Corsa</string>
     <string name="help_preview_scene_shooter">Sparatutto</string>
     <string name="help_preview_scene_rpg">GDR</string>
+    <string name="help_preview_off">No</string>
+    <string name="help_preview_on">Sì</string>
+    <string name="help_preview_less">Meno</string>
+    <string name="help_preview_more">Più</string>
 </resources>

@@ -3660,4 +3660,8 @@
     <string name="help_preview_scene_race">مسابقه</string>
     <string name="help_preview_scene_shooter">تیراندازی</string>
     <string name="help_preview_scene_rpg">نقش‌آفرینی</string>
+    <string name="help_preview_off">خاموش</string>
+    <string name="help_preview_on">روشن</string>
+    <string name="help_preview_less">کمتر</string>
+    <string name="help_preview_more">بیشتر</string>
 </resources>

@@ -3647,4 +3647,8 @@
     <string name="help_preview_scene_race">Carreras</string>
     <string name="help_preview_scene_shooter">Disparos</string>
     <string name="help_preview_scene_rpg">RPG</string>
+    <string name="help_preview_off">No</string>
+    <string name="help_preview_on">Sí</string>
+    <string name="help_preview_less">Menos</string>
+    <string name="help_preview_more">Más</string>
 </resources>

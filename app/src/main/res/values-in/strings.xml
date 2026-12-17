@@ -3659,4 +3659,8 @@
     <string name="help_preview_scene_race">Balap</string>
     <string name="help_preview_scene_shooter">Tembak</string>
     <string name="help_preview_scene_rpg">RPG</string>
+    <string name="help_preview_off">Mati</string>
+    <string name="help_preview_on">Aktif</string>
+    <string name="help_preview_less">Lebih sedikit</string>
+    <string name="help_preview_more">Lebih banyak</string>
 </resources>
