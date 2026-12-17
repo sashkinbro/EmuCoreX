@@ -42,7 +42,6 @@ internal val emulationPreviews: List<Pair<Int, CustomPreview>> = listOf(
     R.string.settings_help_fast_boot to fastBootPreview,
     R.string.settings_help_fast_cdvd to fastCdvdPreview,
     R.string.settings_help_auto_progressive_scan to autoProgressivePreview,
-    R.string.settings_help_cheats to cheatsPreview,
 
     // Speed and frame rate.
     R.string.settings_help_performance_preset to performancePresetPreview,
