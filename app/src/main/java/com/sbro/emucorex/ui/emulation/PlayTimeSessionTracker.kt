@@ -13,7 +13,11 @@ import java.util.UUID
  * it already counts (paused, menu and background time excluded); every write is queued on the
  * ordered [PlayTimeWrites] scope, so nothing here touches the disk on the calling thread.
  */
-internal class PlayTimeSessionTracker(private val repository: PlayTimeRepository) {
+internal class PlayTimeSessionTracker(
+    private val repository: PlayTimeRepository,
+    /** Runs on the write scope after a session is closed, with the session as stored. */
+    private val onFinished: (suspend (PlayTimeSession) -> Unit)? = null
+) {
     private var sessionId: String? = null
     private var lastWrittenActiveMs = 0L
 
@@ -60,7 +64,17 @@ internal class PlayTimeSessionTracker(private val repository: PlayTimeRepository
         sessionId = null
         lastWrittenActiveMs = 0L
         val endedAt = System.currentTimeMillis()
-        write { finishSession(id, activeMs, endedAt) }
+        val callback = onFinished
+        PlayTimeWrites.scope.launch {
+            val finished = runCatching {
+                repository.finishSession(id, activeMs, endedAt)
+                repository.loadSessions().firstOrNull { it.id == id && !it.isOpen }
+            }.onFailure { error -> Log.w(TAG, "Play-time log write failed", error) }.getOrNull()
+            if (finished != null && callback != null) {
+                runCatching { callback(finished) }
+                    .onFailure { error -> Log.w(TAG, "Play-time session sync failed", error) }
+            }
+        }
     }
 
     private fun persistLocked(activeMs: Long) {

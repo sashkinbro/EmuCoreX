@@ -14,6 +14,7 @@ import com.sbro.emucorex.data.PlayTimeSession
 import com.sbro.emucorex.data.PlayTimeCloudData
 import com.sbro.emucorex.data.PlayTimeSource
 import com.sbro.emucorex.data.resolvePlayTime
+import com.sbro.emucorex.data.mergeSessionLogs
 import com.sbro.emucorex.data.PlayTimeSyncCacheRepository
 import com.sbro.emucorex.data.PlayerProfileRepository
 import com.sbro.emucorex.data.profilePlayTimeGameKey
@@ -47,6 +48,8 @@ data class PlayTimeUiState(
     val games: List<PlayTimeGameEntry> = emptyList(),
     val days: List<PlayTimeDayEntry> = emptyList(),
     val sessions: List<PlayTimeSession> = emptyList(),
+    /** True when the log includes sessions kept in the profile, not only this device's. */
+    val hasProfileSessions: Boolean = false,
     val selectedGameKey: String? = null,
     val focusedGameKey: String? = null
 ) {
@@ -106,10 +109,10 @@ class PlayTimeViewModel(application: Application) : AndroidViewModel(application
         loadJob = viewModelScope.launch(Dispatchers.IO) {
             val now = System.currentTimeMillis()
             val dayStarts = PlayTimeDays.lastDays(now, CHART_DAYS)
-            val sessions = runCatching { sessionRepository.loadSessions() }.getOrDefault(emptyList())
-                .sortedByDescending { it.startedAt }
+            val deviceSessions = runCatching { sessionRepository.loadSessions() }.getOrDefault(emptyList())
             val library = loadLibrary()
             val cloud = if (profileRepository.hasSignedInUser()) loadCloud() else null
+            val sessions = mergeSessionLogs(deviceSessions, cloud?.sessions.orEmpty())
 
             val resolved = resolvePlayTime(sessions, cloud, dayStarts)
             val source = resolved.source
@@ -131,6 +134,7 @@ class PlayTimeViewModel(application: Application) : AndroidViewModel(application
                 games = games,
                 days = dayStarts.mapIndexed { index, start -> PlayTimeDayEntry(start, dayTotals.getOrElse(index) { 0L }) },
                 sessions = sessions,
+                hasProfileSessions = cloud?.sessions?.isNotEmpty() == true,
                 selectedGameKey = selected,
                 focusedGameKey = focusKey
             )
@@ -186,11 +190,14 @@ class PlayTimeViewModel(application: Application) : AndroidViewModel(application
      */
     private suspend fun loadCloud(): PlayTimeCloudData {
         val uid = runCatching { profileRepository.observeAuthState().first()?.uid }.getOrNull()
+        var profileSessions = emptyList<PlayTimeSession>()
         val games = uid?.let {
             readOrNull("profile") {
                 // A profile document that does not exist yet simply has no games.
                 withTimeoutOrNull(CLOUD_TIMEOUT_MS) {
-                    profileRepository.observeProfile(it).first()?.games ?: emptyList()
+                    val profile = profileRepository.observeProfile(it).first()
+                    profileSessions = profile?.recentSessions.orEmpty()
+                    profile?.games ?: emptyList()
                 }
             }
         }
@@ -202,7 +209,7 @@ class PlayTimeViewModel(application: Application) : AndroidViewModel(application
             null
         }
         val unflushed = runCatching { syncCacheRepository.snapshotUnflushed() }.getOrDefault(emptyList())
-        return PlayTimeCloudData(games, activity, unflushed)
+        return PlayTimeCloudData(games, activity, unflushed, profileSessions)
     }
 
     private suspend fun <T> readOrNull(what: String, block: suspend () -> T?): T? = try {

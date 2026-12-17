@@ -61,7 +61,9 @@ data class PlayerProfile(
     val isProMember: Boolean = false,
     val publicDevice: PublicPlayerDevice? = null,
     val achievementCount: Int = 0,
-    val achievementPoints: Int = 0
+    val achievementPoints: Int = 0,
+    /** The account's last finished sessions from every device, oldest first; private to the owner. */
+    val recentSessions: List<PlayTimeSession> = emptyList()
 )
 
 data class PlayerGamePlayStat(
@@ -549,6 +551,15 @@ class PlayerProfileRepository(context: Context) {
                 mapOf(FIELD_RECENT_FLUSH_IDS to (previousFlushIds + flushId).takeLast(MAX_RECENT_FLUSH_IDS))
             } else {
                 emptyMap()
+            } + snapshot.recentSessionList().let { sessions ->
+                // recordRecentSession only appends; keep the newest sessions here.
+                if (sessions.size > MAX_RECENT_SESSIONS) {
+                    mapOf(FIELD_RECENT_SESSIONS to sessions
+                        .sortedBy { (it[SESSION_ENDED_AT] as? Number)?.toLong() ?: 0L }
+                        .takeLast(MAX_RECENT_SESSIONS))
+                } else {
+                    emptyMap()
+                }
             }
             val leaderboardData = mapOf(
                 FIELD_PROFILE_SCHEMA_VERSION to PROFILE_SCHEMA_VERSION,
@@ -832,7 +843,55 @@ class PlayerProfileRepository(context: Context) {
             isProMember = getBoolean(FIELD_PRO_MEMBER) == true,
             publicDevice = publicDevice(),
             achievementCount = (getLong(FIELD_ACHIEVEMENT_COUNT) ?: 0L).toInt(),
-            achievementPoints = (getLong(FIELD_ACHIEVEMENT_POINTS) ?: 0L).toInt()
+            achievementPoints = (getLong(FIELD_ACHIEVEMENT_POINTS) ?: 0L).toInt(),
+            recentSessions = recentSessionList().mapNotNull(::recentSessionFromMap)
+        )
+    }
+
+    private fun DocumentSnapshot.recentSessionList(): List<Map<*, *>> =
+        (get(FIELD_RECENT_SESSIONS) as? List<*>).orEmpty().filterIsInstance<Map<*, *>>()
+
+    /**
+     * Keeps a finished session in the owner's profile, so the Play Time log comes back after signing in
+     * again or on another device. arrayUnion is queued offline and de-duplicates a retried write; the
+     * list is trimmed to [MAX_RECENT_SESSIONS] by the next play-time flush.
+     */
+    suspend fun recordRecentSession(session: PlayTimeSession) {
+        val user = auth.currentUser ?: return
+        val endedAt = session.endedAt ?: return
+        if (session.durationMs <= 0L || session.title.equals(BIOS_TITLE, ignoreCase = true)) return
+        val entry = buildMap<String, Any> {
+            put(SESSION_ID, session.id.take(MAX_SESSION_ID_LENGTH))
+            put(SESSION_GAME_KEY, session.gameKey.take(MAX_SESSION_ID_LENGTH))
+            put(SESSION_TITLE, session.title.take(MAX_GAME_TITLE_LENGTH))
+            session.serial?.takeIf { it.isNotBlank() }?.let { put(SESSION_SERIAL, it.take(MAX_SERIAL_LENGTH)) }
+            put(SESSION_STARTED_AT, session.startedAt)
+            put(SESSION_ENDED_AT, endedAt)
+            put(SESSION_DURATION_MS, session.durationMs)
+        }
+        firestore.collection(USERS_COLLECTION).document(user.uid)
+            .set(
+                mapOf(FIELD_UID to user.uid, FIELD_RECENT_SESSIONS to FieldValue.arrayUnion(entry)),
+                SetOptions.merge()
+            )
+            .await()
+    }
+
+    private fun recentSessionFromMap(map: Map<*, *>): PlayTimeSession? {
+        val id = map[SESSION_ID] as? String ?: return null
+        val gameKey = map[SESSION_GAME_KEY] as? String ?: return null
+        val startedAt = (map[SESSION_STARTED_AT] as? Number)?.toLong() ?: return null
+        val endedAt = (map[SESSION_ENDED_AT] as? Number)?.toLong() ?: return null
+        val durationMs = (map[SESSION_DURATION_MS] as? Number)?.toLong()?.takeIf { it > 0L } ?: return null
+        return PlayTimeSession(
+            id = id,
+            gameKey = gameKey,
+            title = (map[SESSION_TITLE] as? String).orEmpty(),
+            serial = map[SESSION_SERIAL] as? String,
+            startedAt = startedAt,
+            endedAt = endedAt,
+            durationMs = durationMs,
+            lastSeenAt = endedAt
         )
     }
 
@@ -1043,6 +1102,16 @@ class PlayerProfileRepository(context: Context) {
         private const val MAX_PHOTO_URL_LENGTH = 500
         private const val MAX_RECENT_FLUSH_IDS = 8
         private const val FIELD_RECENT_FLUSH_IDS = "recentFlushIds"
+        private const val FIELD_RECENT_SESSIONS = "recentSessions"
+        private const val MAX_RECENT_SESSIONS = 50
+        private const val MAX_SESSION_ID_LENGTH = 160
+        private const val SESSION_ID = "id"
+        private const val SESSION_GAME_KEY = "k"
+        private const val SESSION_TITLE = "t"
+        private const val SESSION_SERIAL = "s"
+        private const val SESSION_STARTED_AT = "a"
+        private const val SESSION_ENDED_AT = "e"
+        private const val SESSION_DURATION_MS = "ms"
         // Process-wide: ViewModels are recreated, repositories are not singletons.
         private val ensuredProfileUids: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
         private val proMembershipSynced = java.util.concurrent.ConcurrentHashMap<String, Boolean>()

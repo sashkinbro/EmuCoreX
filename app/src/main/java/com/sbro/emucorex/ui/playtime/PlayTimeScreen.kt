@@ -164,7 +164,8 @@ fun PlayTimeScreen(
             item(key = "sessions_header") {
                 SectionHeader(
                     title = stringResource(R.string.play_time_recent_sessions),
-                    note = if (uiState.source == PlayTimeSource.Profile) {
+                    // Only a device-only log needs the hint; profile sessions cover every device.
+                    note = if (uiState.source == PlayTimeSource.Profile && !uiState.hasProfileSessions) {
                         stringResource(R.string.play_time_device_sessions_note)
                     } else {
                         null

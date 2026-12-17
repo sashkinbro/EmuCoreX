@@ -686,7 +686,9 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
     private val saveStateRepository = SaveStateRepository(application)
     private val playerProfileRepository = PlayerProfileRepository(application)
     private val playTimeSyncCacheRepository = PlayTimeSyncCacheRepository(application)
-    private val playTimeSessionTracker = PlayTimeSessionTracker(PlayTimeRepository(application))
+    private val playTimeSessionTracker = PlayTimeSessionTracker(PlayTimeRepository(application)) { session ->
+        playerProfileRepository.recordRecentSession(session)
+    }
     private val performanceCpuName = MobileSocNameMapper.currentDeviceName()
     private val androidGamePerformance = AndroidGamePerformance(application)
     private val initialFrameGeneration = frameGenerationManager.snapshot()

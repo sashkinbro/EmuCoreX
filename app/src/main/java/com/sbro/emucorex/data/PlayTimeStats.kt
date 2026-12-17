@@ -188,8 +188,16 @@ enum class PlayTimeSource {
 data class PlayTimeCloudData(
     val games: List<PlayerGamePlayStat>?,
     val activity: List<PlayerActivityDay>?,
-    val unflushed: List<PlayerPlayTimeDelta>
+    val unflushed: List<PlayerPlayTimeDelta>,
+    /** Finished sessions kept in the profile, from every device the account played on. */
+    val sessions: List<PlayTimeSession> = emptyList()
 )
+
+/** This device's log plus the profile's sessions, newest first; the same session is listed once. */
+internal fun mergeSessionLogs(device: List<PlayTimeSession>, profile: List<PlayTimeSession>): List<PlayTimeSession> {
+    val known = device.mapTo(HashSet()) { it.id }
+    return (device + profile.filter { it.id !in known }).sortedByDescending { it.startedAt }
+}
 
 data class ResolvedPlayTime(
     val source: PlayTimeSource,
