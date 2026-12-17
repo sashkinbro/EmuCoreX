@@ -3653,4 +3653,10 @@
     <string name="play_time_source_fallback">Profil tidak tersedia, menampilkan data perangkat ini</string>
     <string name="play_time_device_sessions_note">Sesi di perangkat ini</string>
     <string name="play_time_no_device_sessions">Belum ada sesi di perangkat ini. Total di atas berasal dari profil Anda.</string>
+    <string name="help_preview_before">Sebelum</string>
+    <string name="help_preview_after">Sesudah</string>
+    <string name="help_preview_drag_hint">Seret pembatas untuk membandingkan</string>
+    <string name="help_preview_scene_race">Balap</string>
+    <string name="help_preview_scene_shooter">Tembak</string>
+    <string name="help_preview_scene_rpg">RPG</string>
 </resources>

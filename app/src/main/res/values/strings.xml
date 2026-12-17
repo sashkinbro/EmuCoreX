@@ -3666,4 +3666,10 @@
     <string name="play_time_source_fallback">Profile unavailable, showing this device</string>
     <string name="play_time_device_sessions_note">Sessions on this device</string>
     <string name="play_time_no_device_sessions">No sessions on this device yet. The totals above come from your profile.</string>
+    <string name="help_preview_before">Before</string>
+    <string name="help_preview_after">After</string>
+    <string name="help_preview_drag_hint">Drag the divider to compare</string>
+    <string name="help_preview_scene_race">Race</string>
+    <string name="help_preview_scene_shooter">Shooter</string>
+    <string name="help_preview_scene_rpg">RPG</string>
 </resources>

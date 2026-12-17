@@ -3659,4 +3659,10 @@
     <string name="play_time_source_fallback">Profil není dostupný, zobrazují se data tohoto zařízení</string>
     <string name="play_time_device_sessions_note">Relace v tomto zařízení</string>
     <string name="play_time_no_device_sessions">V tomto zařízení zatím nejsou žádné relace. Součty výše pocházejí z vašeho profilu.</string>
+    <string name="help_preview_before">Před</string>
+    <string name="help_preview_after">Po</string>
+    <string name="help_preview_drag_hint">Přetažením předělu porovnáte</string>
+    <string name="help_preview_scene_race">Závody</string>
+    <string name="help_preview_scene_shooter">Střílečka</string>
+    <string name="help_preview_scene_rpg">RPG</string>
 </resources>

@@ -808,6 +808,7 @@ class AppPreferences(private val context: Context) {
         private val HOME_BACKGROUND_REVISION = intPreferencesKey("home_background_revision")
         private val HOME_BACKGROUND_DIM = intPreferencesKey("home_background_dim")
         private val LIVE_THEME_BACKGROUNDS = booleanPreferencesKey("live_theme_backgrounds")
+        private val HELP_PREVIEW_SCENE = stringPreferencesKey("help_preview_scene")
         private val EMULATION_SIDE_ARTWORK = intPreferencesKey("emulation_side_artwork")
         private val EMULATION_SIDE_ARTWORK_REVISION = intPreferencesKey("emulation_side_artwork_revision")
         private val EMULATION_SIDE_ARTWORK_DIM = intPreferencesKey("emulation_side_artwork_dim")
@@ -1299,6 +1300,10 @@ class AppPreferences(private val context: Context) {
     /** Whether themes with an animated background animate it (on by default). */
     val liveThemeBackgrounds: Flow<Boolean> = context.dataStore.data.map { it[LIVE_THEME_BACKGROUNDS] ?: true }
     suspend fun setLiveThemeBackgrounds(enabled: Boolean) { context.dataStore.edit { it[LIVE_THEME_BACKGROUNDS] = enabled } }
+
+    /** The miniature game the setting-help previews are drawn on: race (default), shooter or rpg. */
+    val helpPreviewScene: Flow<String> = context.dataStore.data.map { it[HELP_PREVIEW_SCENE] ?: "race" }.distinctUntilChanged()
+    suspend fun setHelpPreviewScene(scene: String) { context.dataStore.edit { it[HELP_PREVIEW_SCENE] = scene } }
 
     val homeBackgroundDim: Flow<Int> = context.dataStore.data
         .map { prefs -> (prefs[HOME_BACKGROUND_DIM] ?: DEFAULT_HOME_BACKGROUND_DIM).coerceIn(0, 85) }
@@ -5255,6 +5260,7 @@ class AppPreferences(private val context: Context) {
             put("homeGridScale", (prefs[HOME_GRID_SCALE] ?: DEFAULT_HOME_GRID_SCALE).toDouble())
             put("homeBackgroundDim", prefs[HOME_BACKGROUND_DIM] ?: DEFAULT_HOME_BACKGROUND_DIM)
             put("liveThemeBackgrounds", prefs[LIVE_THEME_BACKGROUNDS] ?: true)
+            put("helpPreviewScene", prefs[HELP_PREVIEW_SCENE] ?: "race")
             put(
                 "emulationSideArtworkDim",
                 prefs[EMULATION_SIDE_ARTWORK_DIM] ?: DEFAULT_EMULATION_SIDE_ARTWORK_DIM
@@ -5702,6 +5708,7 @@ class AppPreferences(private val context: Context) {
             prefs[HOME_BACKGROUND_DIM] = json.optInt("homeBackgroundDim", DEFAULT_HOME_BACKGROUND_DIM)
                 .coerceIn(0, 85)
             prefs[LIVE_THEME_BACKGROUNDS] = json.optBoolean("liveThemeBackgrounds", true)
+            prefs[HELP_PREVIEW_SCENE] = json.optString("helpPreviewScene", "race")
             prefs[EMULATION_SIDE_ARTWORK_DIM] = json.optInt(
                 "emulationSideArtworkDim",
                 DEFAULT_EMULATION_SIDE_ARTWORK_DIM

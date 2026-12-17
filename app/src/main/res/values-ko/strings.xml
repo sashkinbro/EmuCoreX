@@ -3638,4 +3638,10 @@
     <string name="play_time_source_fallback">프로필을 불러올 수 없어 이 기기의 데이터를 표시합니다</string>
     <string name="play_time_device_sessions_note">이 기기의 세션</string>
     <string name="play_time_no_device_sessions">이 기기에는 아직 세션이 없습니다. 위의 합계는 프로필 데이터입니다.</string>
+    <string name="help_preview_before">변경 전</string>
+    <string name="help_preview_after">변경 후</string>
+    <string name="help_preview_drag_hint">구분선을 끌어서 비교하세요</string>
+    <string name="help_preview_scene_race">레이싱</string>
+    <string name="help_preview_scene_shooter">슈팅</string>
+    <string name="help_preview_scene_rpg">RPG</string>
 </resources>

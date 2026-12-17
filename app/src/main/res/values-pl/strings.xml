@@ -3661,4 +3661,10 @@
     <string name="play_time_source_fallback">Profil niedostępny, wyświetlane są dane tego urządzenia</string>
     <string name="play_time_device_sessions_note">Sesje na tym urządzeniu</string>
     <string name="play_time_no_device_sessions">Na tym urządzeniu nie ma jeszcze sesji. Sumy powyżej pochodzą z Twojego profilu.</string>
+    <string name="help_preview_before">Przed</string>
+    <string name="help_preview_after">Po</string>
+    <string name="help_preview_drag_hint">Przeciągnij separator, aby porównać</string>
+    <string name="help_preview_scene_race">Wyścigi</string>
+    <string name="help_preview_scene_shooter">Strzelanka</string>
+    <string name="help_preview_scene_rpg">RPG</string>
 </resources>

@@ -2160,7 +2160,7 @@ private fun ProProfileCustomizationDialog(
                 .dialogCutoutPadding()
                 .padding(
                     start = if (isLandscape) 10.dp else 14.dp,
-                    top = if (isLandscape) 10.dp else 14.dp,
+                    top = if (isLandscape) 10.dp else 16.dp,
                     end = if (isLandscape) 10.dp else 14.dp,
                     bottom = if (isLandscape) 4.dp else 8.dp
                 ),

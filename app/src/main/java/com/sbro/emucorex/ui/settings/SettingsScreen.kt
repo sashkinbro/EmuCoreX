@@ -6722,7 +6722,7 @@ internal fun ShaderPresetSelector(
                     .fillMaxSize()
                     .dialogCutoutPadding()
                     .imePadding()
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                    .padding(start = 12.dp, top = 10.dp, end = 12.dp, bottom = 8.dp),
                 contentAlignment = Alignment.Center
             ) {
                 val isLandscape = maxWidth > maxHeight

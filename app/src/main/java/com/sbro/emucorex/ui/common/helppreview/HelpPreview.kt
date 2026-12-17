@@ -1,0 +1,263 @@
+package com.sbro.emucorex.ui.common.helppreview
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.sbro.emucorex.R
+import com.sbro.emucorex.data.AppPreferences
+import kotlinx.coroutines.launch
+
+/**
+ * What a setting's help dialog can show under its text: a live before/after comparison drawn in code
+ * (no image or video files). Each kind renders its own effect on a shared miniature game scene.
+ */
+enum class HelpPreviewKind(internal val layout: PreviewLayout = PreviewLayout.Split) {
+    Upscale,
+    TextureFiltering,
+    Anisotropic,
+    Trilinear,
+    Fxaa,
+    Sharpening,
+    AspectRatio(PreviewLayout.SideBySide),
+    Widescreen(PreviewLayout.SideBySide),
+    Deinterlacing,
+    Dithering,
+    Brightness,
+    Contrast,
+    Gamma,
+    Saturation,
+    VSync,
+    FrameSkip,
+    FrameLimiter
+}
+
+internal enum class PreviewLayout { Split, SideBySide }
+
+/** Help texts that have a preview, by their string resource. Shared by Settings and the per-game manager. */
+private val PREVIEW_BY_HELP_TEXT: List<Pair<Int, HelpPreviewKind>> = listOf(
+    R.string.settings_help_upscale to HelpPreviewKind.Upscale,
+    R.string.settings_help_texture_filtering to HelpPreviewKind.TextureFiltering,
+    R.string.settings_help_bilinear_filtering to HelpPreviewKind.TextureFiltering,
+    R.string.settings_help_anisotropic_filtering to HelpPreviewKind.Anisotropic,
+    R.string.settings_help_trilinear_filtering to HelpPreviewKind.Trilinear,
+    R.string.settings_help_fxaa to HelpPreviewKind.Fxaa,
+    R.string.settings_help_cas to HelpPreviewKind.Sharpening,
+    R.string.settings_help_cas_sharpness to HelpPreviewKind.Sharpening,
+    R.string.settings_help_aspect_ratio to HelpPreviewKind.AspectRatio,
+    R.string.settings_help_widescreen_patches to HelpPreviewKind.Widescreen,
+    R.string.settings_help_deinterlacing to HelpPreviewKind.Deinterlacing,
+    R.string.settings_help_dithering to HelpPreviewKind.Dithering,
+    R.string.settings_help_shadeboost_brightness to HelpPreviewKind.Brightness,
+    R.string.settings_help_shadeboost_contrast to HelpPreviewKind.Contrast,
+    R.string.settings_help_shadeboost_gamma to HelpPreviewKind.Gamma,
+    R.string.settings_help_shadeboost_saturation to HelpPreviewKind.Saturation,
+    R.string.settings_help_vsync to HelpPreviewKind.VSync,
+    R.string.settings_help_frame_skip to HelpPreviewKind.FrameSkip,
+    R.string.settings_help_frame_limiter to HelpPreviewKind.FrameLimiter
+)
+
+/** The preview for a help dialog, found by its (already localized) description text. */
+@Composable
+fun rememberHelpPreviewKind(description: String): HelpPreviewKind? {
+    val context = LocalContext.current
+    return remember(description) {
+        PREVIEW_BY_HELP_TEXT.firstOrNull { (res, _) -> context.getString(res) == description }?.second
+    }
+}
+
+/** The before/after panel. Split previews can be compared by dragging the divider. */
+@Composable
+fun HelpPreviewPanel(kind: HelpPreviewKind, modifier: Modifier = Modifier) {
+    var time by remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(kind) {
+        val start = withFrameNanos { it }
+        while (true) {
+            withFrameNanos { now -> time = (now - start) / 1_000_000_000f }
+        }
+    }
+    val renderer = remember(kind) { HelpPreviewRenderer(kind) }
+    val context = LocalContext.current
+    val preferences = remember(context) { AppPreferences(context) }
+    val sceneKey by preferences.helpPreviewScene.collectAsState(initial = SceneStyle.Race.key)
+    val style = SceneStyle.fromKey(sceneKey)
+    val scope = rememberCoroutineScope()
+    val shape = RoundedCornerShape(16.dp)
+    val outline = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)
+    val before = stringResource(R.string.help_preview_before)
+    val after = stringResource(R.string.help_preview_after)
+
+    // Never let the picture take over the dialog: its height stays within a share of the screen height,
+    // so in landscape (or on a short window) it shrinks and centres instead of filling the screen.
+    val screenHeight = LocalConfiguration.current.screenHeightDp
+    val landscape = LocalConfiguration.current.screenWidthDp > screenHeight
+    val maxPictureWidth = (screenHeight * (if (landscape) 0.66f else 0.3f) * 16f / 9f).dp
+
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        when (kind.layout) {
+            PreviewLayout.Split -> {
+                var split by remember(kind) { mutableFloatStateOf(0.5f) }
+                Surface(
+                    modifier = Modifier.widthIn(max = maxPictureWidth),
+                    shape = shape,
+                    color = Color.Black,
+                    border = BorderStroke(1.dp, outline)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .aspectRatio(16f / 9f)
+                            .clip(shape)
+                            .pointerInput(kind) {
+                                detectHorizontalDragGestures { change, _ ->
+                                    change.consume()
+                                    split = (change.position.x / size.width).coerceIn(0.08f, 0.92f)
+                                }
+                            }
+                    ) {
+                        Canvas(Modifier.fillMaxSize()) {
+                            val t = time
+                            renderer.setStyle(style)
+                            drawIntoCanvas { canvas ->
+                                renderer.drawSplit(canvas.nativeCanvas, size.width, size.height, t, split, density)
+                            }
+                        }
+                        PreviewChip(before, Modifier.align(Alignment.TopStart).padding(8.dp))
+                        PreviewChip(after, Modifier.align(Alignment.TopEnd).padding(8.dp))
+                    }
+                }
+                SceneSwitch(style) { picked -> scope.launch { preferences.setHelpPreviewScene(picked.key) } }
+                Text(
+                    text = stringResource(R.string.help_preview_drag_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            PreviewLayout.SideBySide -> {
+                val labels = renderer.sideLabels() ?: (before to after)
+                Row(
+                    modifier = Modifier.widthIn(max = maxPictureWidth * 1.4f),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    listOf(false, true).forEach { second ->
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Surface(shape = shape, color = Color.Black, border = BorderStroke(1.dp, outline)) {
+                                Canvas(
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .aspectRatio(16f / 9f)
+                                        .clip(shape)
+                                ) {
+                                    val t = time
+                                    renderer.setStyle(style)
+                                    drawIntoCanvas { canvas ->
+                                        renderer.drawSide(canvas.nativeCanvas, size.width, size.height, t, second)
+                                    }
+                                }
+                            }
+                            Text(
+                                text = if (second) labels.second else labels.first,
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                    }
+                }
+                SceneSwitch(style) { picked -> scope.launch { preferences.setHelpPreviewScene(picked.key) } }
+            }
+        }
+    }
+}
+
+/** Race, shooter or RPG: which miniature game every preview is drawn on. Remembered for all of them. */
+@Composable
+private fun SceneSwitch(selected: SceneStyle, onPick: (SceneStyle) -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)
+    ) {
+        SceneStyle.entries.forEach { style ->
+            val on = style == selected
+            val label = stringResource(
+                when (style) {
+                    SceneStyle.Race -> R.string.help_preview_scene_race
+                    SceneStyle.Shooter -> R.string.help_preview_scene_shooter
+                    SceneStyle.Rpg -> R.string.help_preview_scene_rpg
+                }
+            )
+            Surface(
+                onClick = { onPick(style) },
+                shape = RoundedCornerShape(50),
+                color = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+                contentColor = if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                border = if (on) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+            ) {
+                Text(
+                    text = label,
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = if (on) FontWeight.Bold else FontWeight.Medium
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun PreviewChip(text: String, modifier: Modifier) {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(8.dp),
+        color = Color.Black.copy(alpha = 0.55f),
+        contentColor = Color.White
+    ) {
+        Text(
+            text = text,
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.SemiBold
+        )
+    }
+}

@@ -3643,4 +3643,10 @@
     <string name="play_time_source_fallback">الملف الشخصي غير متاح، يتم عرض بيانات هذا الجهاز</string>
     <string name="play_time_device_sessions_note">الجلسات على هذا الجهاز</string>
     <string name="play_time_no_device_sessions">لا توجد جلسات على هذا الجهاز بعد. الإجماليات أعلاه مأخوذة من ملفك الشخصي.</string>
+    <string name="help_preview_before">قبل</string>
+    <string name="help_preview_after">بعد</string>
+    <string name="help_preview_drag_hint">اسحب الفاصل للمقارنة</string>
+    <string name="help_preview_scene_race">سباق</string>
+    <string name="help_preview_scene_shooter">تصويب</string>
+    <string name="help_preview_scene_rpg">تقمّص أدوار</string>
 </resources>

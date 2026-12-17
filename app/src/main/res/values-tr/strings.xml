@@ -3639,4 +3639,10 @@
     <string name="play_time_source_fallback">Profil kullanılamıyor, bu cihazın verileri gösteriliyor</string>
     <string name="play_time_device_sessions_note">Bu cihazdaki oturumlar</string>
     <string name="play_time_no_device_sessions">Bu cihazda henüz oturum yok. Yukarıdaki toplamlar profilinizden alınmıştır.</string>
+    <string name="help_preview_before">Önce</string>
+    <string name="help_preview_after">Sonra</string>
+    <string name="help_preview_drag_hint">Karşılaştırmak için ayırıcıyı sürükleyin</string>
+    <string name="help_preview_scene_race">Yarış</string>
+    <string name="help_preview_scene_shooter">Nişancı</string>
+    <string name="help_preview_scene_rpg">RYO</string>
 </resources>

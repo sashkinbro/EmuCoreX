@@ -3640,4 +3640,10 @@
     <string name="play_time_source_fallback">无法读取个人资料，正在显示此设备的数据</string>
     <string name="play_time_device_sessions_note">此设备上的会话</string>
     <string name="play_time_no_device_sessions">此设备上还没有会话。上方的总计来自你的个人资料。</string>
+    <string name="help_preview_before">之前</string>
+    <string name="help_preview_after">之后</string>
+    <string name="help_preview_drag_hint">拖动分隔线进行比较</string>
+    <string name="help_preview_scene_race">竞速</string>
+    <string name="help_preview_scene_shooter">射击</string>
+    <string name="help_preview_scene_rpg">角色扮演</string>
 </resources>

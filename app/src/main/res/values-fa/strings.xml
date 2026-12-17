@@ -3654,4 +3654,10 @@
     <string name="play_time_source_fallback">پروفایل در دسترس نیست؛ داده‌های این دستگاه نمایش داده می‌شود</string>
     <string name="play_time_device_sessions_note">نشست‌ها در این دستگاه</string>
     <string name="play_time_no_device_sessions">هنوز نشستی در این دستگاه ثبت نشده است. مجموع‌های بالا از پروفایل شما گرفته شده‌اند.</string>
+    <string name="help_preview_before">قبل</string>
+    <string name="help_preview_after">بعد</string>
+    <string name="help_preview_drag_hint">برای مقایسه، جداکننده را بکشید</string>
+    <string name="help_preview_scene_race">مسابقه</string>
+    <string name="help_preview_scene_shooter">تیراندازی</string>
+    <string name="help_preview_scene_rpg">نقش‌آفرینی</string>
 </resources>

@@ -3639,4 +3639,10 @@
     <string name="play_time_source_fallback">प्रोफ़ाइल उपलब्ध नहीं है, इस डिवाइस का डेटा दिखाया जा रहा है</string>
     <string name="play_time_device_sessions_note">इस डिवाइस पर सत्र</string>
     <string name="play_time_no_device_sessions">इस डिवाइस पर अभी कोई सत्र नहीं है। ऊपर दिए गए कुल आँकड़े आपकी प्रोफ़ाइल से हैं।</string>
+    <string name="help_preview_before">पहले</string>
+    <string name="help_preview_after">बाद में</string>
+    <string name="help_preview_drag_hint">तुलना के लिए विभाजक खींचें</string>
+    <string name="help_preview_scene_race">रेसिंग</string>
+    <string name="help_preview_scene_shooter">शूटर</string>
+    <string name="help_preview_scene_rpg">RPG</string>
 </resources>

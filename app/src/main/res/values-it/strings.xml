@@ -3639,4 +3639,10 @@
     <string name="play_time_source_fallback">Profilo non disponibile, vengono mostrati i dati di questo dispositivo</string>
     <string name="play_time_device_sessions_note">Sessioni su questo dispositivo</string>
     <string name="play_time_no_device_sessions">Nessuna sessione su questo dispositivo per ora. I totali qui sopra provengono dal tuo profilo.</string>
+    <string name="help_preview_before">Prima</string>
+    <string name="help_preview_after">Dopo</string>
+    <string name="help_preview_drag_hint">Trascina il divisore per confrontare</string>
+    <string name="help_preview_scene_race">Corsa</string>
+    <string name="help_preview_scene_shooter">Sparatutto</string>
+    <string name="help_preview_scene_rpg">GDR</string>
 </resources>
