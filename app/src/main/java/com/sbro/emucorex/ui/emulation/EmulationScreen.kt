@@ -1528,7 +1528,8 @@ fun EmulationScreen(
         )
     )
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    val quickDockTapGuard = remember { QuickDockTapGuard() }
+    Box(modifier = Modifier.fillMaxSize().closeQuickDockOnOutsideTap(quickDockTapGuard)) {
         // Game surface
         GameplaySurface(
             session = secondDisplaySession,
@@ -2100,6 +2101,10 @@ fun EmulationScreen(
         val gameMenuHandlePosition by controlPreferences.gameMenuHandlePosition.collectAsState(initial = AppPreferences.DEFAULT_GAME_MENU_HANDLE_POSITION)
         val gameMenuHandleGestures by controlPreferences.gameMenuHandleGestures.collectAsState(initial = AppPreferences.GAME_MENU_HANDLE_GESTURES_TAP_DOCK)
         var quickDockOpen by remember { mutableStateOf(false) }
+        SideEffect {
+            quickDockTapGuard.open = quickDockOpen
+            quickDockTapGuard.onClose = { quickDockOpen = false }
+        }
         var quickDockTouchNanos by remember { mutableLongStateOf(0L) }
         // The dock closes by itself a few seconds after the last touch, and whenever the menu opens.
         // While the game is paused it stays, so the Resume button is right where the player left it.
@@ -2176,7 +2181,8 @@ fun EmulationScreen(
             visible = gameMenuEdgeHandle && !uiState.showMenu && !showControlsEditor,
             enter = fadeIn(tween(220)),
             exit = fadeOut(tween(140)),
-            modifier = Modifier.fillMaxSize().zIndex(27f)
+            // Above the performance stats (30), so the quick dock is never drawn under them; below toasts and the menu.
+            modifier = Modifier.fillMaxSize().zIndex(31f)
         ) {
             GameMenuEdgeHandleHost(
                 look = GameMenuHandleLook(
@@ -2193,6 +2199,7 @@ fun EmulationScreen(
                 onOpen = { handleOpen(gameMenuHandlePullTarget(gameMenuHandleGestures)) },
                 onTap = { handleOpen(gameMenuHandleTapTarget(gameMenuHandleGestures)) },
                 dockVisible = quickDockOpen,
+                tapGuard = quickDockTapGuard,
                 dock = {
                     GameQuickDock(
                         actions = quickDockActions,
