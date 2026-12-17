@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -184,4 +186,22 @@ private fun MotionMiniature(spec: GameMenuMotionSpec, open: Boolean, selected: B
                 }
             }
         }
+}
+
+/** Shown only while the applied theme has an animated background: lets the user keep it still. */
+@Composable
+internal fun LiveThemeBackgroundsToggle() {
+    if (com.sbro.emucorex.ui.theme.LocalThemeExtras.current.liveBackground == null) return
+    val context = LocalContext.current
+    val preferences = remember(context) { AppPreferences(context) }
+    val scope = rememberCoroutineScope()
+    val enabled by preferences.liveThemeBackgrounds.collectAsState(initial = true)
+    ToggleItem(
+        icon = Icons.Rounded.AutoAwesome,
+        title = stringResource(R.string.settings_live_theme_background),
+        subtitle = stringResource(R.string.settings_live_theme_background_desc),
+        checked = enabled,
+        onCheckedChange = { scope.launch { preferences.setLiveThemeBackgrounds(it) } },
+        helpText = stringResource(R.string.settings_live_theme_background_help)
+    )
 }

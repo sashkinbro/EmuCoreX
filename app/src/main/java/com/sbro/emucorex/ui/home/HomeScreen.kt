@@ -2,6 +2,7 @@ package com.sbro.emucorex.ui.home
 
 import com.sbro.emucorex.ui.common.FadingLazyRow
 import com.sbro.emucorex.ui.theme.style.HeaderSurface
+import com.sbro.emucorex.ui.theme.LiveThemeBackground
 import com.sbro.emucorex.ui.theme.LocalThemeExtras
 import android.annotation.SuppressLint
 import android.app.Activity
@@ -523,6 +524,21 @@ fun HomeScreen(
                         )
                 )
             }
+        }
+        // A theme's animated background, when the user has not picked a background of their own.
+        val liveBackground = themeExtras.liveBackground?.takeIf {
+            uiState.homeBackgroundType == HomeBackgroundType.NONE && !isShelfView
+        }
+        val liveBackgroundsOn by remember(context) { com.sbro.emucorex.data.AppPreferences(context).liveThemeBackgrounds }.collectAsState(initial = true)
+        if (liveBackground != null && liveBackgroundsOn) {
+            LiveThemeBackground(
+                background = liveBackground,
+                primary = MaterialTheme.colorScheme.primary,
+                secondary = MaterialTheme.colorScheme.secondary,
+                tertiary = MaterialTheme.colorScheme.tertiary,
+                ink = MaterialTheme.colorScheme.onBackground,
+                modifier = Modifier.fillMaxSize()
+            )
         }
         if (uiState.isBootstrapping || uiState.isLoading) {
             LoadingState()

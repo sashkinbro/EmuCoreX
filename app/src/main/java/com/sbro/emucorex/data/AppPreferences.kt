@@ -807,6 +807,7 @@ class AppPreferences(private val context: Context) {
         private val HOME_BACKGROUND_PRESET = intPreferencesKey("home_background_preset")
         private val HOME_BACKGROUND_REVISION = intPreferencesKey("home_background_revision")
         private val HOME_BACKGROUND_DIM = intPreferencesKey("home_background_dim")
+        private val LIVE_THEME_BACKGROUNDS = booleanPreferencesKey("live_theme_backgrounds")
         private val EMULATION_SIDE_ARTWORK = intPreferencesKey("emulation_side_artwork")
         private val EMULATION_SIDE_ARTWORK_REVISION = intPreferencesKey("emulation_side_artwork_revision")
         private val EMULATION_SIDE_ARTWORK_DIM = intPreferencesKey("emulation_side_artwork_dim")
@@ -1279,6 +1280,10 @@ class AppPreferences(private val context: Context) {
     val homeBackgroundRevision: Flow<Int> = context.dataStore.data
         .map { prefs -> (prefs[HOME_BACKGROUND_REVISION] ?: 0).coerceAtLeast(0) }
         .distinctUntilChanged()
+
+    /** Whether themes with an animated background animate it (on by default). */
+    val liveThemeBackgrounds: Flow<Boolean> = context.dataStore.data.map { it[LIVE_THEME_BACKGROUNDS] ?: true }
+    suspend fun setLiveThemeBackgrounds(enabled: Boolean) { context.dataStore.edit { it[LIVE_THEME_BACKGROUNDS] = enabled } }
 
     val homeBackgroundDim: Flow<Int> = context.dataStore.data
         .map { prefs -> (prefs[HOME_BACKGROUND_DIM] ?: DEFAULT_HOME_BACKGROUND_DIM).coerceIn(0, 85) }
@@ -5232,6 +5237,7 @@ class AppPreferences(private val context: Context) {
             put("uiSounds", encodeUiSounds(readUiSoundSettings(prefs)))
             put("homeGridScale", (prefs[HOME_GRID_SCALE] ?: DEFAULT_HOME_GRID_SCALE).toDouble())
             put("homeBackgroundDim", prefs[HOME_BACKGROUND_DIM] ?: DEFAULT_HOME_BACKGROUND_DIM)
+            put("liveThemeBackgrounds", prefs[LIVE_THEME_BACKGROUNDS] ?: true)
             put(
                 "emulationSideArtworkDim",
                 prefs[EMULATION_SIDE_ARTWORK_DIM] ?: DEFAULT_EMULATION_SIDE_ARTWORK_DIM
@@ -5678,6 +5684,7 @@ class AppPreferences(private val context: Context) {
                 .toFloat().coerceIn(MIN_HOME_GRID_SCALE, MAX_HOME_GRID_SCALE)
             prefs[HOME_BACKGROUND_DIM] = json.optInt("homeBackgroundDim", DEFAULT_HOME_BACKGROUND_DIM)
                 .coerceIn(0, 85)
+            prefs[LIVE_THEME_BACKGROUNDS] = json.optBoolean("liveThemeBackgrounds", true)
             prefs[EMULATION_SIDE_ARTWORK_DIM] = json.optInt(
                 "emulationSideArtworkDim",
                 DEFAULT_EMULATION_SIDE_ARTWORK_DIM
