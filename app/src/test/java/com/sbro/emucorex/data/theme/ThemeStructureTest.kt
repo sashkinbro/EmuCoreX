@@ -70,4 +70,20 @@ class ThemeStructureTest {
         assertEquals(BackgroundPattern.NONE, style.pattern)
         assertEquals(IconContainer.DEFAULT, style.iconContainer)
     }
+
+    @Test
+    fun newCardAndButtonVariantsParseByWireName() {
+        val cards = mapOf(
+            "brutal" to CardVariant.BRUTAL, "holo" to CardVariant.HOLO, "ticket" to CardVariant.TICKET,
+            "blueprint" to CardVariant.BLUEPRINT, "neumorph" to CardVariant.NEUMORPH, "gradient" to CardVariant.GRADIENT
+        )
+        val buttons = mapOf("brutal" to ButtonVariant.BRUTAL, "pixel" to ButtonVariant.PIXEL, "glow" to ButtonVariant.GLOW)
+        val base = load("legacy-plain")
+        for ((wire, card) in cards) {
+            val spec = base.copy(components = ThemePackageSpec.ComponentsSpec(card = wire, button = buttons.keys.elementAt(cards.keys.indexOf(wire) % 3)))
+            val style = spec.toStyleSpec()
+            assertEquals(wire, card, style.card)
+            assertEquals(wire, buttons.getValue(spec.components.button), style.button)
+        }
+    }
 }
