@@ -2,6 +2,7 @@ package com.sbro.emucorex.ui.playtime
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -499,10 +500,18 @@ private fun DayChart(days: List<PlayTimeDayEntry>) {
                             )
                     )
                 }
-                // Every other label keeps 14 dates readable on a phone; today always shows.
-                val showLabel = isToday || (days.lastIndex - index) % 2 == 0
+                // Every other label keeps 14 dates readable on a phone; today always shows, and the date
+                // next to it is left out so the wider "today" label never runs into it.
+                val showLabel = isToday || ((days.lastIndex - index) % 2 == 0 && index < days.lastIndex - 2)
                 Text(
                     text = if (showLabel) dayLabel(day.dayStartMs, today) else "",
+                    // The last label (today) is wider than its column: grow it leftwards so it isn't cut
+                    // off at the card's edge.
+                    modifier = if (index == days.lastIndex) {
+                        Modifier.wrapContentWidth(Alignment.End, unbounded = true)
+                    } else {
+                        Modifier
+                    },
                     style = MaterialTheme.typography.labelSmall,
                     color = if (isToday) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
