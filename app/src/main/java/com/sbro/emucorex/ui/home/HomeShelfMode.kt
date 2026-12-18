@@ -86,6 +86,7 @@ import kotlinx.coroutines.launch
 import kotlin.math.absoluteValue
 import com.sbro.emucorex.ui.theme.neon.neonShape
 import com.sbro.emucorex.ui.theme.neon.neonButtonShape
+import com.sbro.emucorex.ui.common.fadingVerticalScroll
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
@@ -113,7 +114,7 @@ internal fun HomeShelfMode(
     onLongClickChangeSerial: ((GameItem) -> Unit)? = null
 ) {
     if (games.isEmpty()) {
-        Column(modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        Column(modifier.fillMaxSize().fadingVerticalScroll(rememberScrollState())) {
             ShelfTopBar(
                 title = androidx.compose.ui.res.stringResource(R.string.shell_library),
                 topInset = topInset, horizontalInset = horizontalInset,

@@ -86,6 +86,7 @@ import com.sbro.emucorex.ui.theme.ScreenHorizontalPadding
 import kotlinx.coroutines.launch
 import java.util.Locale
 import com.sbro.emucorex.ui.theme.neon.neonShape
+import com.sbro.emucorex.ui.common.FadingLazyVerticalGrid
 
 @OptIn(ExperimentalLayoutApi::class)
 @SuppressLint("ConfigurationScreenWidthHeight", "FrequentlyChangingValue")
@@ -162,7 +163,7 @@ fun CatalogSearchScreen(
             }
 
             else -> {
-                LazyVerticalGrid(
+                FadingLazyVerticalGrid(
                     columns = GridCells.Adaptive(minSize = if (isLandscape) 128.dp else 160.dp),
                     state = gridState,
                     modifier = Modifier.fillMaxSize(),

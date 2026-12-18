@@ -289,6 +289,8 @@ import com.sbro.emucorex.ui.theme.neon.neonChipShape
 import com.sbro.emucorex.ui.theme.neon.neonCornerAccent
 import androidx.compose.foundation.border
 import androidx.compose.ui.unit.sp
+import com.sbro.emucorex.ui.common.FadingLazyColumn
+import com.sbro.emucorex.ui.common.fadingVerticalScroll
 
 private enum class SettingsTab {
     General, Graphics, DualScreen, Controls, Emulation, Audio, Fixes, Library, Network, Customization, GameMenu, Updates, Pro, Arcade, About
@@ -563,7 +565,7 @@ fun SettingsScreen(
             .background(MaterialTheme.colorScheme.background)
             .padding(horizontalSystemBarPadding)
     ) {
-        LazyColumn(
+        FadingLazyColumn(
             state = settingsListState,
             modifier = Modifier
                 .fillMaxSize()
@@ -7022,7 +7024,7 @@ private fun ShaderPresetCategoryList(
     listState: LazyListState,
     onOpenCategory: (String) -> Unit
 ) {
-    LazyColumn(
+    FadingLazyColumn(
         state = listState,
         modifier = Modifier
             .fillMaxSize()
@@ -7065,7 +7067,7 @@ private fun ShaderPresetCategoryOptions(
             onClick = onCloseCategory,
             modifier = Modifier.padding(horizontal = 22.dp)
         )
-        LazyColumn(
+        FadingLazyColumn(
             state = listState,
             modifier = Modifier
                 .fillMaxWidth()
@@ -7985,7 +7987,7 @@ fun LanguageSettingsScreen(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
             .padding(horizontalSystemBarPadding)
-            .verticalScroll(rememberScrollState())
+            .fadingVerticalScroll(rememberScrollState())
     ) {
         ScreenTopBar(
             title = stringResource(R.string.settings_language),

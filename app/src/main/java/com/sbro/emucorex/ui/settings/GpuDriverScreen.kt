@@ -97,6 +97,7 @@ import com.sbro.emucorex.ui.theme.ScreenHorizontalPadding
 import com.sbro.emucorex.ui.theme.neon.neonShape
 import com.sbro.emucorex.ui.theme.neon.neonChipShape
 import com.sbro.emucorex.ui.theme.neon.neonButtonShape
+import com.sbro.emucorex.ui.common.FadingLazyColumn
 
 @Composable
 @OptIn(ExperimentalLayoutApi::class)
@@ -201,7 +202,7 @@ fun GpuDriverScreen(
         }
     }
 
-    LazyColumn(
+    FadingLazyColumn(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)

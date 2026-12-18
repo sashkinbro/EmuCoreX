@@ -84,6 +84,7 @@ import java.util.Date
 import java.util.Locale
 import com.sbro.emucorex.ui.theme.neon.neonShape
 import com.sbro.emucorex.ui.theme.neon.neonButtonShape
+import com.sbro.emucorex.ui.common.FadingLazyColumn
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -325,7 +326,7 @@ fun SaveManagerScreen(
             .background(MaterialTheme.colorScheme.background)
             .padding(horizontalSystemBarPadding)
     ) {
-        LazyColumn(
+        FadingLazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(
                 start = ScreenHorizontalPadding,

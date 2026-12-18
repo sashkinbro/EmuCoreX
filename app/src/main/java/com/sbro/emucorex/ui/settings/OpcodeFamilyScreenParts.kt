@@ -55,6 +55,7 @@ import com.sbro.emucorex.ui.theme.ScreenHorizontalPadding
 import com.sbro.emucorex.ui.theme.neon.neonButtonShape
 import com.sbro.emucorex.ui.theme.neon.neonChipShape
 import com.sbro.emucorex.ui.theme.neon.neonShape
+import com.sbro.emucorex.ui.common.FadingLazyColumn
 
 /**
  * Shared building blocks for the four per-core opcode family screens
@@ -77,7 +78,7 @@ fun OpcodeFamilyScreenScaffold(
         modifier = Modifier.fillMaxSize(),
         color = MaterialTheme.colorScheme.background
     ) {
-        LazyColumn(
+        FadingLazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(
                 start = ScreenHorizontalPadding,

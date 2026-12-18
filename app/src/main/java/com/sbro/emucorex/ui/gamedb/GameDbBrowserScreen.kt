@@ -104,6 +104,7 @@ import com.sbro.emucorex.ui.theme.neon.neonShape
 import java.util.Locale
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import com.sbro.emucorex.ui.common.FadingLazyVerticalGrid
 
 private data class GameDbAddFixTarget(
     val serial: String,
@@ -151,7 +152,7 @@ fun GameDbBrowserScreen(
             .collect { visibleGameSerials = it }
     }
 
-    LazyVerticalGrid(
+    FadingLazyVerticalGrid(
         // A lone result must not sit in half of a wide screen, so it takes the full row.
         columns = if (uiState.entries.size == 1) {
             GridCells.Fixed(1)

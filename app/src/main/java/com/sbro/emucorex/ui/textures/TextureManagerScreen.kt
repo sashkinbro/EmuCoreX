@@ -78,6 +78,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.sbro.emucorex.ui.theme.neon.neonShape
 import com.sbro.emucorex.ui.theme.neon.neonButtonShape
+import com.sbro.emucorex.ui.common.FadingLazyColumn
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -150,7 +151,7 @@ fun TextureManagerScreen(
         color = MaterialTheme.colorScheme.background,
         contentColor = MaterialTheme.colorScheme.onBackground
     ) {
-        LazyColumn(
+        FadingLazyColumn(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(horizontalSystemBarPadding),

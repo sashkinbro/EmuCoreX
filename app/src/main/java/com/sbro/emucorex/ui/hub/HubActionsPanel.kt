@@ -162,7 +162,7 @@ internal fun BoxScope.HubActionsPanel(
             Column(
                 modifier = Modifier
                     .heightIn(max = LocalConfiguration.current.screenHeightDp.dp)
-                    .fadingVerticalScroll(rememberScrollState())
+                    .fadingVerticalScroll(rememberScrollState(), edgeAlpha = 0f)
                     .padding(horizontal = 8.dp, vertical = 6.dp),
                 verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {

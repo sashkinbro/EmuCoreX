@@ -166,6 +166,8 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import com.sbro.emucorex.ui.theme.neon.neonChipShape
 import com.sbro.emucorex.ui.theme.neon.neonShape
+import com.sbro.emucorex.ui.common.FadingLazyColumn
+import com.sbro.emucorex.ui.common.fadingVerticalScroll
 
 private enum class GameSettingsManagerTab {
     Graphics,
@@ -374,7 +376,7 @@ fun PerGameSettingsManagerScreen(
     LaunchedEffect(selectedTab) {
         listState.scrollToItem(0)
     }
-    LazyColumn(
+    FadingLazyColumn(
         state = listState,
         modifier = Modifier
             .fillMaxSize()
@@ -2248,7 +2250,7 @@ private fun GameSettingsEditorDialog(
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(max = maxDialogHeight)
-                        .verticalScroll(rememberScrollState())
+                        .fadingVerticalScroll(rememberScrollState())
                         .padding(start = 24.dp, top = 22.dp, end = 24.dp, bottom = 30.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {

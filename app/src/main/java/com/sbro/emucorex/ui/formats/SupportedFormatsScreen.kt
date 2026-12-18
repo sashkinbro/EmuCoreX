@@ -78,6 +78,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.Locale
 import com.sbro.emucorex.ui.theme.neon.neonShape
+import com.sbro.emucorex.ui.common.fadingVerticalScroll
 
 private enum class ConversionDirection {
     ISO_TO_CHD,
@@ -346,7 +347,7 @@ fun SupportedFormatsScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
+                .fadingVerticalScroll(rememberScrollState())
                 .padding(bottom = 24.dp + bottomInset),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
@@ -552,7 +553,7 @@ private fun ConverterProgressDialog(
             ) {
                 Column(
                     modifier = Modifier
-                        .verticalScroll(rememberScrollState())
+                        .fadingVerticalScroll(rememberScrollState())
                         .padding(20.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {

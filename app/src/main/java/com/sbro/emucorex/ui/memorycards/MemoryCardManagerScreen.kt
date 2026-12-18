@@ -95,6 +95,8 @@ import kotlinx.coroutines.withContext
 import com.sbro.emucorex.ui.theme.neon.neonShape
 import com.sbro.emucorex.ui.theme.neon.neonChipShape
 import com.sbro.emucorex.ui.theme.neon.neonButtonShape
+import com.sbro.emucorex.ui.common.FadingLazyColumn
+import com.sbro.emucorex.ui.common.fadingVerticalScroll
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -325,7 +327,7 @@ fun MemoryCardManagerScreen(
             .background(MaterialTheme.colorScheme.background)
             .padding(horizontalSystemBarPadding)
     ) {
-        LazyColumn(
+        FadingLazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(
                 start = ScreenHorizontalPadding,
@@ -735,7 +737,7 @@ private fun MemoryCardCreateDialog(
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(max = maxDialogHeight)
-                        .verticalScroll(scrollState)
+                        .fadingVerticalScroll(scrollState)
                         .padding(22.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {

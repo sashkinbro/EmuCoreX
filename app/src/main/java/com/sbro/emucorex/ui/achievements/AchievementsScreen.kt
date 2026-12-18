@@ -129,6 +129,8 @@ import java.io.File
 import java.io.FileOutputStream
 import kotlin.time.Duration.Companion.milliseconds
 import com.sbro.emucorex.ui.theme.neon.neonShape
+import com.sbro.emucorex.ui.common.FadingLazyColumn
+import com.sbro.emucorex.ui.common.fadingVerticalScroll
 
 private data class HubContentState(
     val isLoading: Boolean = true,
@@ -237,7 +239,7 @@ fun AchievementsHubScreen(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
             .padding(horizontalSystemBarPadding)
-            .verticalScroll(rememberScrollState())
+            .fadingVerticalScroll(rememberScrollState())
             .padding(bottom = 28.dp + bottomInset),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
@@ -406,7 +408,7 @@ fun AccountUnlockedAchievementsScreen(
                 CompactHintRow(text = androidx.compose.ui.res.stringResource(R.string.achievements_unlocked_empty))
             }
             else -> {
-                LazyColumn(
+                FadingLazyColumn(
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(
                         start = ScreenHorizontalPadding,
@@ -507,7 +509,7 @@ fun GameAchievementsScreen(
             .background(MaterialTheme.colorScheme.background)
             .padding(horizontalSystemBarPadding)
     ) {
-        LazyColumn(
+        FadingLazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(bottom = 100.dp + bottomInset),
@@ -813,7 +815,7 @@ private fun AchievementDisplaySettingsDialog(
             ) {
                 Column(
                     modifier = Modifier
-                        .verticalScroll(rememberScrollState())
+                        .fadingVerticalScroll(rememberScrollState())
                         .padding(20.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {

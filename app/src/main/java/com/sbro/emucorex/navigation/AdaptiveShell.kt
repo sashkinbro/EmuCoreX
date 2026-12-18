@@ -113,6 +113,7 @@ import kotlinx.coroutines.launch
 import kotlin.time.Duration.Companion.milliseconds
 import com.sbro.emucorex.ui.theme.neon.neonShape
 import com.sbro.emucorex.ui.theme.neon.neonShapeCorners
+import com.sbro.emucorex.ui.common.fadingVerticalScroll
 
 enum class PrimaryDestination {
     Home, Search, Hub, Formats, Achievements, Profile, PlayTime, Discord, Settings, Projects, Feedback
@@ -713,7 +714,7 @@ private fun SideNavigation(
         Column(
             modifier = Modifier
                 .fillMaxHeight()
-                .verticalScroll(scrollState)
+                .fadingVerticalScroll(scrollState)
                 .padding(
                     start = drawerInset,
                     end = drawerInset,

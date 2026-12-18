@@ -77,6 +77,7 @@ import com.sbro.emucorex.ui.theme.style.FilterChip
 import com.sbro.emucorex.ui.theme.style.Surface
 import java.text.DateFormat
 import java.util.Date
+import com.sbro.emucorex.ui.common.FadingLazyColumn
 
 private val WideContentWidth = 720.dp
 
@@ -97,7 +98,7 @@ fun PlayTimeScreen(
             .padding(navigationBarsHorizontalPaddingValues())
     ) {
         val wide = maxWidth >= WideContentWidth
-        LazyColumn(
+        FadingLazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(bottom = 28.dp + bottomInset),
             verticalArrangement = Arrangement.spacedBy(14.dp)
@@ -112,7 +113,7 @@ fun PlayTimeScreen(
             }
             if (uiState.isLoading) {
                 item(key = "skeleton") { PlayTimeSkeleton(wide = wide) }
-                return@LazyColumn
+                return@FadingLazyColumn
             }
             if (uiState.games.isNotEmpty()) {
                 item(key = "selector") {
@@ -147,7 +148,7 @@ fun PlayTimeScreen(
                         modifier = Modifier.padding(horizontal = ScreenHorizontalPadding)
                     )
                 }
-                return@LazyColumn
+                return@FadingLazyColumn
             }
 
             if (selected == null) {

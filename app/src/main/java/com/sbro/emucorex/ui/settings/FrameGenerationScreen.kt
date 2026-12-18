@@ -59,6 +59,7 @@ import kotlinx.coroutines.launch
 import com.sbro.emucorex.ui.theme.neon.neonShape
 import com.sbro.emucorex.ui.theme.neon.neonChipShape
 import com.sbro.emucorex.ui.theme.neon.neonButtonShape
+import com.sbro.emucorex.ui.common.FadingLazyColumn
 
 @Composable
 @OptIn(ExperimentalLayoutApi::class)
@@ -90,7 +91,7 @@ fun FrameGenerationScreen(onBackClick: () -> Unit) {
         modifier = Modifier.fillMaxSize(),
         color = MaterialTheme.colorScheme.background
     ) {
-        LazyColumn(
+        FadingLazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(
                 start = ScreenHorizontalPadding,

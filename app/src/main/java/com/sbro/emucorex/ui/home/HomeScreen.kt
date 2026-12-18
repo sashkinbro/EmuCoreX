@@ -188,6 +188,9 @@ import androidx.compose.foundation.lazy.itemsIndexed as rowItemsIndexed
 import com.sbro.emucorex.ui.theme.neon.LocalNeonTheme
 import com.sbro.emucorex.ui.theme.neon.neonShape
 import com.sbro.emucorex.ui.theme.neon.neonButtonShape
+import com.sbro.emucorex.ui.common.FadingLazyColumn
+import com.sbro.emucorex.ui.common.FadingLazyVerticalGrid
+import com.sbro.emucorex.ui.common.fadingVerticalScroll
 
 @OptIn(ExperimentalLayoutApi::class)
 @SuppressLint("ConfigurationScreenWidthHeight", "FrequentlyChangingValue")
@@ -607,7 +610,7 @@ fun HomeScreen(
                             .fillMaxSize()
                             .onSizeChanged { libraryAreaSizePx = it }
                     ) {
-                        LazyVerticalGrid(
+                        FadingLazyVerticalGrid(
                             columns = columns,
                             state = gridState,
                             modifier = Modifier.fillMaxSize(),
@@ -1471,7 +1474,7 @@ private fun EmptyState(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .verticalScroll(scrollState)
+            .fadingVerticalScroll(scrollState)
             .padding(
                 top = topInset,
                 start = ScreenHorizontalPadding,
@@ -2210,7 +2213,7 @@ private fun HiddenGamesDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Text(stringResource(R.string.home_hidden_description), style = MaterialTheme.typography.bodyMedium)
-                LazyColumn(
+                FadingLazyColumn(
                     modifier = Modifier.fillMaxWidth().heightIn(max = 340.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {

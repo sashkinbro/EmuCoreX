@@ -100,6 +100,7 @@ import com.sbro.emucorex.ui.theme.style.FilledTonalButton
 import com.sbro.emucorex.ui.theme.style.OutlinedButton
 import com.sbro.emucorex.ui.theme.style.Surface
 import com.sbro.emucorex.ui.theme.style.TextButton
+import com.sbro.emucorex.ui.common.fadingVerticalScroll
 
 @Composable
 fun StoreItemScreen(
@@ -243,13 +244,13 @@ fun StoreItemScreen(
                             modifier = Modifier.padding(top = 12.dp, bottom = 8.dp)
                         )
                         Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-                            Box(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+                            Box(Modifier.weight(1f).fadingVerticalScroll(rememberScrollState())) {
                                 gallery(Modifier.fillMaxWidth())
                             }
                             Column(
                                 Modifier
                                     .weight(1f)
-                                    .verticalScroll(rememberScrollState())
+                                    .fadingVerticalScroll(rememberScrollState())
                                     .padding(bottom = bottom + 24.dp)
                             ) {
                                 details()
@@ -261,7 +262,7 @@ fun StoreItemScreen(
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
-                            .verticalScroll(rememberScrollState())
+                            .fadingVerticalScroll(rememberScrollState())
                             .padding(top = appScreenTopPadding(), start = 12.dp, end = 12.dp, bottom = bottom + 24.dp),
                         verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {

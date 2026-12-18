@@ -39,6 +39,8 @@ import kotlinx.coroutines.withContext
 import java.util.Locale
 import com.sbro.emucorex.ui.theme.neon.neonShape
 import com.sbro.emucorex.ui.theme.neon.neonButtonShape
+import com.sbro.emucorex.ui.common.FadingLazyColumn
+import com.sbro.emucorex.ui.common.fadingVerticalScroll
 
 private val astcBlocks = listOf(4 to 4, 5 to 4, 5 to 5, 6 to 5, 6 to 6, 8 to 5, 8 to 6,
     8 to 8, 10 to 5, 10 to 6, 10 to 8, 10 to 10, 12 to 10, 12 to 12)
@@ -108,7 +110,7 @@ internal fun TextureOptimizationPanel(
         }
     }
     if (qualityRequest != null) TextureDialog(onDismiss = onQualityDismiss) {
-        LazyColumn(Modifier.weight(1f, fill = false)) {
+        FadingLazyColumn(Modifier.weight(1f, fill = false)) {
             item {
                 Text(stringResource(R.string.texture_opt_title), style = MaterialTheme.typography.titleLarge,
                     modifier = Modifier.padding(20.dp))
@@ -166,7 +168,7 @@ internal fun TextureOptimizationPanel(
             TextureOptimizationState(it.key, downloadPhase(it.status), it.optimizedCount, it.optimizationTotal,
                 it.optimizedCount - it.skippedCount, it.skippedCount, it.optimizationElapsedMs)
         } ?: state
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Column(Modifier.fadingVerticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Text(stringResource(R.string.texture_manager_title), style = MaterialTheme.typography.titleLarge)
             Surface(shape = neonShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainerLow,
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {

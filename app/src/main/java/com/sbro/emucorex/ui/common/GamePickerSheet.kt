@@ -162,7 +162,7 @@ private fun GamePickerSheetContent(
         modifier = Modifier.fillMaxSize(),
         color = MaterialTheme.colorScheme.background
     ) {
-        LazyColumn(
+        FadingLazyColumn(
             modifier = Modifier.fillMaxSize(),
             state = listState,
             // Horizontal padding is applied per item (not here) so the letter row and
