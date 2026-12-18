@@ -480,7 +480,7 @@ fun OnboardingScreen(
                                     page = page,
                                     showSubtitle = false,
                                     showTitle = false,
-                                    modifier = Modifier.padding(bottom = 8.dp)
+                                    modifier = Modifier.padding(top = 40.dp)
                                 )
                                 page == 3 -> OnboardingHeroProfile(
                                     showSubtitle = false,
@@ -509,7 +509,7 @@ fun OnboardingScreen(
                                 page == 7 -> OnboardingHeroArcade(
                                     showSubtitle = false,
                                     showTitle = false,
-                                    modifier = Modifier.padding(bottom = 8.dp)
+                                    modifier = Modifier.padding(top = 40.dp)
                                 )
                                 else -> OnboardingHeroSetup(
                                     showSubtitle = false,
