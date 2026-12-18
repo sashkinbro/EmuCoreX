@@ -214,6 +214,12 @@ fun SettingsStyledDialog(
 }
 
 /**
+ * Side inset of setting cards (toggle, slider, action rows). Screens keep 16dp; a dialog already pads its
+ * content, so inside AppAlertDialog the cards use the dialog's own padding and line up with its text.
+ */
+val LocalSettingItemInset = androidx.compose.runtime.staticCompositionLocalOf { 16.dp }
+
+/**
  * Branded replacement for Material 3 [androidx.compose.material3.AlertDialog].
  *
  * Keeping the familiar slot API lets every small in-app confirmation use the same adaptive
@@ -265,7 +271,8 @@ fun AppAlertDialog(
     ) {
         if (text != null) {
             CompositionLocalProvider(
-                androidx.compose.material3.LocalContentColor provides MaterialTheme.colorScheme.onSurfaceVariant
+                androidx.compose.material3.LocalContentColor provides MaterialTheme.colorScheme.onSurfaceVariant,
+                LocalSettingItemInset provides 0.dp
             ) {
                 ProvideTextStyle(MaterialTheme.typography.bodyLarge) {
                     text()

@@ -482,7 +482,9 @@ private fun RemapProfileEditor(profile: InputRemapProfile, onChange: (InputRemap
 }
 
 /** Setting items carry a 16dp inner inset; free text and chip rows line up with them. */
-private val ItemInset = 16.dp
+// Follows the setting cards: 16dp on screens, the dialog's own padding inside a dialog.
+private val ItemInset: androidx.compose.ui.unit.Dp
+    @Composable get() = com.sbro.emucorex.ui.common.LocalSettingItemInset.current
 
 private fun Set<Int>.toggle(key: Int): Set<Int> = if (key in this) this - key else this + key
 
