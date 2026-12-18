@@ -2441,6 +2441,7 @@
     <string name="store_try_on">आज़माएँ</string>
     <string name="store_try_on_stop">आज़माना बंद करें</string>
     <string name="store_try_on_hint">थीम तब तक लगी रहती है जब तक आप देख रहे हैं; यह पेज छोड़ते ही आपकी थीम लौट आती है।</string>
+    <string name="store_update_all">सभी अपडेट करें (%1$d)</string>
     <string name="hub_theme_action_remove">हटाएँ</string>
     <string name="hub_theme_install_failed">थीम इंस्टॉल नहीं हो सकी</string>
     <string name="hub_theme_installed_message">थीम इंस्टॉल हो गई</string>
