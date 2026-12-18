@@ -289,9 +289,11 @@
     <string name="pro_status_active">Pro aktif</string>
     <string name="pro_purchase_busy">Membuka Play Store</string>
     <string name="pro_restore">Pulihkan pembelian</string>
+    <string name="pro_feature_theme">Ganti seluruh aplikasi ke tema Crimson yang lebih gelap.</string>
     <string name="pro_feature_support">Tambahkan ikon peluncur emas dan dukung pengembangan berkelanjutan.</string>
     <string name="pro_feature_future">Bantu teruskan peningkatan di masa mendatang.</string>
     <string name="onboarding_pro_title">Dukung proyek</string>
+    <string name="onboarding_pro_subtitle">Crimson memberikan EmuCoreX tampilan yang lebih gelap, sementara Pro membantu pengembangan terus berjalan.</string>
     <string name="pro_message_already_active">Pro sudah aktif.</string>
     <string name="pro_message_unavailable">Pro sedang tidak tersedia saat ini.</string>
     <string name="pro_message_loading">Pro masih dimuat. Coba lagi sebentar.</string>

@@ -295,9 +295,11 @@
     <string name="pro_status_active">Pro verze je aktivní</string>
     <string name="pro_purchase_busy">Otevírání obchodu Play</string>
     <string name="pro_restore">Obnovit nákup</string>
+    <string name="pro_feature_theme">Přepne celou aplikaci do tmavšího motivu Crimson.</string>
     <string name="pro_feature_support">Přidá zlatou ikonu spouštěče a podpoří další vývoj.</string>
     <string name="pro_feature_future">Pomozte udržet budoucí vylepšení v pohybu.</string>
     <string name="onboarding_pro_title">Podpořte projekt</string>
+    <string name="onboarding_pro_subtitle">Crimson dodá EmuCoreX tmavší vzhled, zatímco verze Pro pomáhá udržet vývoj v chodu.</string>
     <string name="pro_message_already_active">Pro verze je již aktivní.</string>
     <string name="pro_message_unavailable">Pro verze momentálně není k dispozici.</string>
     <string name="pro_message_loading">Pro verze se stále načítá. Zkuste to prosím za chvíli.</string>

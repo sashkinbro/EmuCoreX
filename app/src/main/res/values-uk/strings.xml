@@ -1543,7 +1543,9 @@
     <string name="settings_pro_support_same_features">Усі рівні назавжди відкривають однакові функції Pro. Обирайте вищий рівень лише якщо хочете сильніше підтримати розробку.</string>
     <string name="settings_pro_apply_theme">Використовувати Crimson</string>
     <string name="welcome_body">EmuCoreX - це новий проєкт в активній розробці, і нам потрібна ваша підтримка! Купуючи версію Pro, ви безпосередньо підтримуєте розробників, а як бонус отримуєте тему Crimson та ексклюзивну золоту іконку застосунку.</string>
+    <string name="pro_feature_theme">Перемкніть весь застосунок на більш темну тему Crimson.</string>
     <string name="pro_feature_support">Додайте золоту іконку лаунчера та підтримайте безперервну розробку.</string>
+    <string name="onboarding_pro_subtitle">Crimson надає EmuCoreX темнішого вигляду, а версія Pro допомагає продовжувати розробку.</string>
     <string name="error_otg_read_only">Ця папка доступна лише для читання через обмеження Android. Будь ласка, оберіть папку у внутрішній пам\'яті або на підтримуваній SD-карті.</string>
     <string name="error_storage_permission_not_persisted">Android не надав постійний доступ до цього розташування. Будь ласка, виберіть його ще раз у системному вікні.</string>
     <string name="settings_about_privacy_policy">Політика конфіденційності</string>
