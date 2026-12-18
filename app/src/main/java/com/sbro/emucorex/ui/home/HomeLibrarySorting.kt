@@ -28,8 +28,14 @@ internal fun buildHomeLibrarySections(
     sortOption: HomeSortOption
 ): List<HomeLibrarySection> {
     if (games.isEmpty()) return emptyList()
-    val titleOrder = compareBy<GameItem> { sortToken(it.title) }
-        .thenBy { sortToken(it.fileName) }.thenBy { it.path }
+    // Each title is normalized once up front: a comparator that normalizes on every comparison redid it
+    // n·log n times on each keystroke of a search.
+    val tokens = java.util.IdentityHashMap<GameItem, Array<String>>(games.size)
+    games.forEach { tokens[it] = arrayOf(sortToken(it.title), sortToken(it.fileName)) }
+    fun titleKey(game: GameItem) = tokens.getValue(game)[0]
+    fun fileKey(game: GameItem) = tokens.getValue(game)[1]
+    val titleOrder = compareBy<GameItem> { titleKey(it) }
+        .thenBy { fileKey(it) }.thenBy { it.path }
     if (sortOption == HomeSortOption.PLATFORM) {
         val byPlatform = games.groupBy(LibraryPlatformResolver::resolve)
         return LibraryPlatform.entries.mapNotNull { platform ->
@@ -38,8 +44,8 @@ internal fun buildHomeLibrarySections(
     }
     val comparator = when (sortOption) {
         HomeSortOption.TITLE_ASC -> titleOrder
-        HomeSortOption.TITLE_DESC -> compareByDescending<GameItem> { sortToken(it.title) }
-            .thenByDescending { sortToken(it.fileName) }.thenBy { it.path }
+        HomeSortOption.TITLE_DESC -> compareByDescending<GameItem> { titleKey(it) }
+            .thenByDescending { fileKey(it) }.thenBy { it.path }
         HomeSortOption.RECENT_DESC -> compareByDescending<GameItem> { it.lastModified }.then(titleOrder)
         HomeSortOption.RECENT_ASC -> compareBy<GameItem> { it.lastModified }.then(titleOrder)
         HomeSortOption.SIZE_DESC -> compareByDescending<GameItem> { it.fileSize }.then(titleOrder)
@@ -49,6 +55,8 @@ internal fun buildHomeLibrarySections(
     return listOf(HomeLibrarySection(null, games.sortedWith(comparator)))
 }
 
+private val COMBINING_MARKS = Regex("\\p{InCombiningDiacriticalMarks}+")
+
 private fun sortToken(value: String): String = Normalizer.normalize(value, Normalizer.Form.NFD)
-    .replace(Regex("\\p{InCombiningDiacriticalMarks}+"), "")
+    .replace(COMBINING_MARKS, "")
     .lowercase(Locale.ROOT).trim()
