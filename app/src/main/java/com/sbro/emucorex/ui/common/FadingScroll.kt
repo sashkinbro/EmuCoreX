@@ -131,7 +131,7 @@ fun Modifier.verticalScrollEdgeFade(
     }
 
 /** How much of the content stays visible at the very edge of a screen's soft vertical fade. */
-const val SoftEdgeAlpha = 0.6f
+const val SoftEdgeAlpha = 0.5f
 
 /** Drop-in [LazyColumn] with the same top and bottom edge fade. Same parameters as [LazyColumn]. */
 @Composable
