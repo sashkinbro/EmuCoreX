@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="help_app_theme">更改整个应用的配色。“系統”跟随手机的浅色或深色模式，“淺色”和“深色”始终不变，“霓虹”是带有亮黄色和青色点缀的黑色主题，Crimson Pro 则是深红色主题。在主题管理器中创建或从商店下载的主题也会出现在此列表中。</string>
-    <string name="help_app_language">设置 EmuCoreX 界面的语言。“系統預設”在支持时使用手机的语言。游戏本身的语言不会改变。</string>
+    <string name="help_app_theme">更改整个应用的配色。“系统”跟随手机的浅色或深色模式，“浅色”和“深色”始终不变，“霓虹”是带有亮黄色和青色点缀的黑色主题，Crimson Pro 则是深红色主题。在主题管理器中创建或从商店下载的主题也会出现在此列表中。</string>
+    <string name="help_app_language">设置 EmuCoreX 界面的语言。“系统默认”在支持时使用手机的语言。游戏本身的语言不会改变。</string>
     <string name="help_app_background_dim">调暗游戏库后面的自定义背景。如果封面和文字在明亮的图片上难以看清，请调高；想让图片显示得更多，请调低。</string>
     <string name="help_app_side_artwork_dim">调暗游戏画面周围的侧边图。数值越高，侧边图越低调，不会分散对游戏的注意力；数值越低，则以原始亮度显示。</string>
     <string name="help_app_ui_sound_volume">设置此声音相对于应用中其他声音的音量。它叠加在设备的媒体音量之上，因此可以让音乐保持轻柔，同时让点击声依然清晰。</string>
