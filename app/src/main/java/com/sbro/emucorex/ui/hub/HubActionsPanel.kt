@@ -14,6 +14,7 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -150,28 +151,30 @@ internal fun BoxScope.HubActionsPanel(
             awaitFrame()
             val _ = runCatching { firstRow.requestFocus() }
         }
+        // The Hub's own card colours and outline, so the panel reads as part of the page.
         Surface(
-            modifier = Modifier.widthIn(max = minOf(360.dp, screenWidth - 24.dp)),
-            shape = neonShape(26.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-            shadowElevation = 12.dp
+            modifier = Modifier.widthIn(max = minOf(280.dp, screenWidth - 24.dp)),
+            shape = neonShape(22.dp),
+            color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
+            shadowElevation = 10.dp
         ) {
             Column(
                 modifier = Modifier
                     .heightIn(max = LocalConfiguration.current.screenHeightDp.dp)
                     .fadingVerticalScroll(rememberScrollState())
-                    .padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = stagger(0).padding(start = 6.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = stagger(0).padding(start = 10.dp)) {
                     Text(
                         text = stringResource(R.string.hub_title_short),
-                        style = MaterialTheme.typography.titleMedium,
+                        style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.weight(1f)
                     )
-                    IconButton(onClick = onDismiss) {
-                        Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.hub_close))
+                    IconButton(onClick = onDismiss, modifier = Modifier.size(40.dp)) {
+                        Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.hub_close), modifier = Modifier.size(20.dp))
                     }
                 }
                 PanelRow(
@@ -271,24 +274,24 @@ private fun PanelRow(
             .gamepadFocusableCard(shape = shape, interactionSource = interaction, addFocusTarget = false, showIdleBorder = false)
             .background(if (active) scheme.primary.copy(alpha = 0.12f) else Color.Transparent, shape)
             .clickable(interactionSource = interaction, indication = ripple(), onClick = onClick)
-            .padding(horizontal = 8.dp, vertical = 8.dp)
+            .padding(horizontal = 8.dp, vertical = 6.dp)
     ) {
         Box(
             modifier = Modifier
-                .size(40.dp)
+                .size(34.dp)
                 .background(scheme.primary.copy(alpha = if (active) 0.22f else 0.12f), neonShape(12.dp)),
             contentAlignment = Alignment.Center
         ) {
             if (busy) {
                 CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp, color = scheme.primary)
             } else {
-                Icon(icon, contentDescription = null, tint = scheme.primary, modifier = Modifier.size(22.dp))
+                Icon(icon, contentDescription = null, tint = scheme.primary, modifier = Modifier.size(19.dp))
             }
         }
-        Spacer(Modifier.width(14.dp))
+        Spacer(Modifier.width(12.dp))
         Text(
             text = label,
-            style = MaterialTheme.typography.titleSmall,
+            style = MaterialTheme.typography.bodyLarge,
             fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
             color = if (active) scheme.primary else scheme.onSurface,
             modifier = Modifier.weight(1f)
@@ -296,7 +299,8 @@ private fun PanelRow(
         Icon(
             Icons.AutoMirrored.Rounded.KeyboardArrowRight,
             contentDescription = null,
-            tint = scheme.onSurfaceVariant.copy(alpha = 0.7f)
+            tint = scheme.onSurfaceVariant.copy(alpha = 0.7f),
+            modifier = Modifier.size(20.dp)
         )
     }
 }
