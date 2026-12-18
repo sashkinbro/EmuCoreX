@@ -2460,6 +2460,9 @@
     <string name="hub_theme_action_install_apply">Zainstaluj i zastosuj</string>
     <string name="hub_theme_action_update">Aktualizuj</string>
     <string name="hub_theme_action_apply">Zastosuj</string>
+    <string name="store_try_on">Przymierz</string>
+    <string name="store_try_on_stop">Zakończ przymiarkę</string>
+    <string name="store_try_on_hint">Motyw działa, gdy się rozglądasz; po opuszczeniu tej strony wraca Twój.</string>
     <string name="hub_theme_action_remove">Usuń</string>
     <string name="hub_theme_install_failed">Nie udało się zainstalować motywu</string>
     <string name="hub_theme_installed_message">Motyw zainstalowany</string>

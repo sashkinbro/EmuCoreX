@@ -2458,6 +2458,9 @@
     <string name="hub_theme_action_install_apply">Nainstalovat a použít</string>
     <string name="hub_theme_action_update">Aktualizovat</string>
     <string name="hub_theme_action_apply">Použít</string>
+    <string name="store_try_on">Vyzkoušet</string>
+    <string name="store_try_on_stop">Ukončit zkoušení</string>
+    <string name="store_try_on_hint">Motiv zůstane zapnutý, dokud se rozhlížíte; po opuštění stránky se vrátí váš.</string>
     <string name="hub_theme_action_remove">Odebrat</string>
     <string name="hub_theme_install_failed">Instalace motivu selhala</string>
     <string name="hub_theme_installed_message">Motiv byl nainstalován</string>

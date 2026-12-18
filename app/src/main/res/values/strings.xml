@@ -2540,6 +2540,9 @@
     <string name="hub_theme_action_install_apply">Install and apply</string>
     <string name="hub_theme_action_update">Update</string>
     <string name="hub_theme_action_apply">Apply</string>
+    <string name="store_try_on">Try on</string>
+    <string name="store_try_on_stop">Stop trying on</string>
+    <string name="store_try_on_hint">The theme stays on while you look around; leaving this page brings yours back.</string>
     <string name="hub_theme_action_remove">Remove</string>
     <string name="hub_theme_install_failed">Theme installation failed</string>
     <string name="hub_theme_installed_message">Theme installed</string>

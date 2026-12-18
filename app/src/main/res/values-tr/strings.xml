@@ -2438,6 +2438,9 @@
     <string name="hub_theme_action_install_apply">Yükle ve uygula</string>
     <string name="hub_theme_action_update">Güncelle</string>
     <string name="hub_theme_action_apply">Uygula</string>
+    <string name="store_try_on">Dene</string>
+    <string name="store_try_on_stop">Denemeyi bitir</string>
+    <string name="store_try_on_hint">Siz göz atarken tema açık kalır; bu sayfadan çıkınca sizinki geri gelir.</string>
     <string name="hub_theme_action_remove">Kaldır</string>
     <string name="hub_theme_install_failed">Tema yüklenemedi</string>
     <string name="hub_theme_installed_message">Tema yüklendi</string>

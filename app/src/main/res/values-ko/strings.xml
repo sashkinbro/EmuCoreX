@@ -2437,6 +2437,9 @@
     <string name="hub_theme_action_install_apply">설치 및 적용</string>
     <string name="hub_theme_action_update">업데이트</string>
     <string name="hub_theme_action_apply">적용</string>
+    <string name="store_try_on">체험하기</string>
+    <string name="store_try_on_stop">체험 중지</string>
+    <string name="store_try_on_hint">둘러보는 동안 테마가 유지되며, 이 페이지를 나가면 원래 테마로 돌아갑니다.</string>
     <string name="hub_theme_action_remove">삭제</string>
     <string name="hub_theme_install_failed">테마를 설치하지 못했습니다</string>
     <string name="hub_theme_installed_message">테마를 설치했습니다</string>

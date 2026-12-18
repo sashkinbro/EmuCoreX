@@ -2475,6 +2475,9 @@
     <string name="hub_theme_action_install_apply">Установити й застосувати</string>
     <string name="hub_theme_action_update">Оновити</string>
     <string name="hub_theme_action_apply">Застосувати</string>
+    <string name="store_try_on">Приміряти</string>
+    <string name="store_try_on_stop">Завершити примірку</string>
+    <string name="store_try_on_hint">Тема діє, поки ви роздивляєтесь; коли вийдете з цієї сторінки, повернеться ваша.</string>
     <string name="hub_theme_action_remove">Видалити</string>
     <string name="hub_theme_install_failed">Не вдалося встановити тему</string>
     <string name="hub_theme_installed_message">Тему встановлено</string>

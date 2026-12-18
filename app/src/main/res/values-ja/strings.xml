@@ -2437,6 +2437,9 @@
     <string name="hub_theme_action_install_apply">インストールして適用</string>
     <string name="hub_theme_action_update">アップデート</string>
     <string name="hub_theme_action_apply">適用</string>
+    <string name="store_try_on">試す</string>
+    <string name="store_try_on_stop">試用をやめる</string>
+    <string name="store_try_on_hint">見て回る間はテーマが適用されたままです。このページを離れると元のテーマに戻ります。</string>
     <string name="hub_theme_action_remove">削除</string>
     <string name="hub_theme_install_failed">テーマのインストールに失敗しました</string>
     <string name="hub_theme_installed_message">テーマをインストールしました</string>

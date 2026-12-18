@@ -2438,6 +2438,9 @@
     <string name="hub_theme_action_install_apply">Installa e applica</string>
     <string name="hub_theme_action_update">Aggiorna</string>
     <string name="hub_theme_action_apply">Applica</string>
+    <string name="store_try_on">Prova</string>
+    <string name="store_try_on_stop">Smetti di provare</string>
+    <string name="store_try_on_hint">Il tema resta attivo mentre dai un’occhiata; uscendo da questa pagina torna il tuo.</string>
     <string name="hub_theme_action_remove">Rimuovi</string>
     <string name="hub_theme_install_failed">Installazione del tema non riuscita</string>
     <string name="hub_theme_installed_message">Tema installato</string>

@@ -2443,6 +2443,9 @@
     <string name="hub_theme_action_install_apply">Установить и применить</string>
     <string name="hub_theme_action_update">Обновить</string>
     <string name="hub_theme_action_apply">Применить</string>
+    <string name="store_try_on">Примерить</string>
+    <string name="store_try_on_stop">Закончить примерку</string>
+    <string name="store_try_on_hint">Тема остаётся, пока вы осматриваетесь; при выходе с этой страницы вернётся ваша.</string>
     <string name="hub_theme_action_remove">Удалить</string>
     <string name="hub_theme_install_failed">Не удалось установить тему</string>
     <string name="hub_theme_installed_message">Тема установлена</string>

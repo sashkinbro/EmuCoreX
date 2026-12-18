@@ -2439,6 +2439,9 @@
     <string name="hub_theme_action_install_apply">安装并应用</string>
     <string name="hub_theme_action_update">更新</string>
     <string name="hub_theme_action_apply">应用</string>
+    <string name="store_try_on">试用</string>
+    <string name="store_try_on_stop">停止试用</string>
+    <string name="store_try_on_hint">浏览时主题保持生效；离开此页面后会恢复你的主题。</string>
     <string name="hub_theme_action_remove">移除</string>
     <string name="hub_theme_install_failed">主题安装失败</string>
     <string name="hub_theme_installed_message">主题已安装</string>
