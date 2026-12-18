@@ -83,6 +83,10 @@ import androidx.compose.material.icons.rounded.Gamepad
 import androidx.compose.material.icons.rounded.Gradient
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.FolderZip
+import androidx.compose.material.icons.rounded.Description
+import androidx.compose.material.icons.rounded.DeveloperBoard
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
@@ -5009,21 +5013,24 @@ private fun DrawerItemEditorRow(
 }
 
 private fun drawerItemIcon(item: DrawerItemId): ImageVector = when (item) {
+    // The same icons as the drawer itself, so the list to customise it matches what it shows.
     DrawerItemId.LIBRARY -> Icons.Rounded.Home
     DrawerItemId.CATALOG_SEARCH -> Icons.Rounded.Search
     DrawerItemId.HUB -> Icons.Rounded.Newspaper
     DrawerItemId.ACHIEVEMENTS -> Icons.Rounded.Star
     DrawerItemId.PROFILE -> Icons.Rounded.Person
     DrawerItemId.PLAY_TIME -> Icons.Rounded.Timer
-    DrawerItemId.LAUNCH_GAME, DrawerItemId.LAUNCH_BIOS -> Icons.Rounded.PlayArrow
+    DrawerItemId.LAUNCH_GAME -> Icons.Rounded.PlayArrow
+    DrawerItemId.LAUNCH_BIOS -> Icons.Rounded.DeveloperBoard
     DrawerItemId.GAME_SETTINGS -> Icons.Rounded.Tune
     DrawerItemId.DATA_TRANSFER -> Icons.Rounded.SwapVert
     DrawerItemId.RESET_SETTINGS -> Icons.Rounded.Restore
-    DrawerItemId.MEMORY_CARDS, DrawerItemId.SUPPORTED_FORMATS -> Icons.Rounded.Memory
-    DrawerItemId.TEXTURE_MANAGER -> Icons.Rounded.FolderOpen
+    DrawerItemId.MEMORY_CARDS -> Icons.Rounded.Memory
+    DrawerItemId.SUPPORTED_FORMATS -> Icons.Rounded.Description
+    DrawerItemId.TEXTURE_MANAGER -> Icons.Rounded.FolderZip
     DrawerItemId.CHEAT_MANAGER -> Icons.Rounded.Gamepad
     DrawerItemId.SAVE_STATES -> Icons.Rounded.Save
-    DrawerItemId.APP_SETTINGS -> Icons.Rounded.SettingsSuggest
+    DrawerItemId.APP_SETTINGS -> Icons.Rounded.Settings
     DrawerItemId.FEEDBACK -> Icons.Rounded.RateReview
     DrawerItemId.DISCORD -> Icons.Rounded.Forum
 }

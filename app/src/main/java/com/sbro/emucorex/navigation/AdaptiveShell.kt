@@ -32,6 +32,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Apps
+import androidx.compose.material.icons.rounded.Restore
+import androidx.compose.material.icons.rounded.Description
+import androidx.compose.material.icons.rounded.DeveloperBoard
 import androidx.compose.material.icons.rounded.FolderZip
 import androidx.compose.material.icons.rounded.Forum
 import androidx.compose.material.icons.rounded.Gamepad
@@ -42,7 +45,6 @@ import androidx.compose.material.icons.rounded.Newspaper
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Timer
-import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
@@ -690,10 +692,6 @@ private fun SideNavigation(
     val showExecutables =
         (launchGame != null && DrawerItemId.LAUNCH_GAME !in hiddenDrawerItems) ||
             (launchBios != null && DrawerItemId.LAUNCH_BIOS !in hiddenDrawerItems)
-    val showAppActions =
-        (navigateGameSettingsManager != null && DrawerItemId.GAME_SETTINGS !in hiddenDrawerItems) ||
-            (navigateDataTransfer != null && DrawerItemId.DATA_TRANSFER !in hiddenDrawerItems) ||
-            (resetAllSettings != null && DrawerItemId.RESET_SETTINGS !in hiddenDrawerItems)
     val showTools =
         (navigateMemoryCardManager != null && DrawerItemId.MEMORY_CARDS !in hiddenDrawerItems) ||
             (navigateTextureManager != null && DrawerItemId.TEXTURE_MANAGER !in hiddenDrawerItems) ||
@@ -737,12 +735,7 @@ private fun SideNavigation(
                         .padding(start = 14.dp)
                 )
             }
-            Text(
-                text = stringResource(R.string.shell_quick_actions),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 4.dp)
-            )
+            DrawerSectionTitle(stringResource(R.string.shell_quick_actions))
             ShellItem(
                 icon = Icons.Rounded.Home,
                 label = stringResource(R.string.shell_library),
@@ -825,14 +818,9 @@ private fun SideNavigation(
                 color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
             )
             Column(
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                verticalArrangement = Arrangement.spacedBy(drawerSectionSpacing)
             ) {
-                Text(
-                    text = stringResource(R.string.shell_executables_section),
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.padding(horizontal = 4.dp)
-                )
+                DrawerSectionTitle(stringResource(R.string.shell_executables_section))
                 if (launchGame != null && DrawerItemId.LAUNCH_GAME !in hiddenDrawerItems) {
                     ShellAction(
                         icon = Icons.Rounded.PlayArrow,
@@ -842,46 +830,9 @@ private fun SideNavigation(
                 }
                 if (launchBios != null && DrawerItemId.LAUNCH_BIOS !in hiddenDrawerItems) {
                     ShellAction(
-                        icon = Icons.Rounded.PlayArrow,
+                        icon = Icons.Rounded.DeveloperBoard,
                         label = stringResource(R.string.shell_launch_bios),
                         onClick = launchBios
-                    )
-                }
-            }
-            }
-            if (showAppActions) {
-            HorizontalDivider(
-                thickness = 1.dp,
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
-            )
-            Column(
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Text(
-                    text = stringResource(R.string.shell_app_section),
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.padding(horizontal = 4.dp)
-                )
-                if (navigateGameSettingsManager != null && DrawerItemId.GAME_SETTINGS !in hiddenDrawerItems) {
-                    ShellAction(
-                        icon = Icons.Rounded.Tune,
-                        label = stringResource(R.string.shell_game_settings_manager),
-                        onClick = navigateGameSettingsManager
-                    )
-                }
-                if (navigateDataTransfer != null && DrawerItemId.DATA_TRANSFER !in hiddenDrawerItems) {
-                    ShellAction(
-                        icon = Icons.Rounded.SwapVert,
-                        label = stringResource(R.string.shell_data_transfer),
-                        onClick = navigateDataTransfer
-                    )
-                }
-                if (resetAllSettings != null && DrawerItemId.RESET_SETTINGS !in hiddenDrawerItems) {
-                    ShellAction(
-                        icon = Icons.Rounded.Refresh,
-                        label = stringResource(R.string.settings_reset_all_action),
-                        onClick = resetAllSettings
                     )
                 }
             }
@@ -892,14 +843,9 @@ private fun SideNavigation(
                 color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
             )
             Column(
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                verticalArrangement = Arrangement.spacedBy(drawerSectionSpacing)
             ) {
-                Text(
-                    text = stringResource(R.string.shell_tools_section),
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.padding(horizontal = 4.dp)
-                )
+                DrawerSectionTitle(stringResource(R.string.shell_tools_section))
                 if (navigateMemoryCardManager != null && DrawerItemId.MEMORY_CARDS !in hiddenDrawerItems) {
                     ShellAction(
                         icon = Icons.Rounded.Memory,
@@ -934,47 +880,74 @@ private fun SideNavigation(
                 thickness = 1.dp,
                 color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
             )
-            ShellItem(
-                icon = Icons.Rounded.Settings,
-                label = stringResource(R.string.shell_app_settings),
-                selected = selected == PrimaryDestination.Settings,
-                modifier = if (selected == PrimaryDestination.Settings && selectedItemFocusRequester != null) {
-                    Modifier.focusRequester(selectedItemFocusRequester)
-                } else Modifier,
-                onClick = navigateSettings
-            )
-            if (DrawerItemId.SUPPORTED_FORMATS !in hiddenDrawerItems) {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(drawerSectionSpacing)
+            ) {
+                DrawerSectionTitle(stringResource(R.string.shell_app_section))
                 ShellItem(
-                    icon = Icons.Rounded.Memory,
-                    label = stringResource(R.string.shell_supported_formats),
-                    selected = selected == PrimaryDestination.Formats,
-                    modifier = if (selected == PrimaryDestination.Formats && selectedItemFocusRequester != null) {
+                    icon = Icons.Rounded.Settings,
+                    label = stringResource(R.string.shell_app_settings),
+                    selected = selected == PrimaryDestination.Settings,
+                    modifier = if (selected == PrimaryDestination.Settings && selectedItemFocusRequester != null) {
                         Modifier.focusRequester(selectedItemFocusRequester)
                     } else Modifier,
-                    onClick = navigateFormats
+                    onClick = navigateSettings
                 )
-            }
-            if (navigateProjects != null) {
-                ShellItem(
-                    icon = Icons.Rounded.Apps,
-                    label = stringResource(R.string.projects_title),
-                    selected = selected == PrimaryDestination.Projects,
-                    modifier = if (selected == PrimaryDestination.Projects && selectedItemFocusRequester != null) {
-                        Modifier.focusRequester(selectedItemFocusRequester)
-                    } else Modifier,
-                    onClick = navigateProjects
-                )
-            }
-            if (navigateFeedback != null && DrawerItemId.FEEDBACK !in hiddenDrawerItems) {
-                ShellItem(
-                    icon = Icons.Rounded.RateReview,
-                    label = stringResource(R.string.feedback_title),
-                    selected = selected == PrimaryDestination.Feedback,
-                    modifier = if (selected == PrimaryDestination.Feedback && selectedItemFocusRequester != null) {
-                        Modifier.focusRequester(selectedItemFocusRequester)
-                    } else Modifier,
-                    onClick = navigateFeedback
-                )
+                if (DrawerItemId.SUPPORTED_FORMATS !in hiddenDrawerItems) {
+                    ShellItem(
+                        icon = Icons.Rounded.Description,
+                        label = stringResource(R.string.shell_supported_formats),
+                        selected = selected == PrimaryDestination.Formats,
+                        modifier = if (selected == PrimaryDestination.Formats && selectedItemFocusRequester != null) {
+                            Modifier.focusRequester(selectedItemFocusRequester)
+                        } else Modifier,
+                        onClick = navigateFormats
+                    )
+                }
+                if (navigateGameSettingsManager != null && DrawerItemId.GAME_SETTINGS !in hiddenDrawerItems) {
+                    ShellAction(
+                        icon = Icons.Rounded.Tune,
+                        label = stringResource(R.string.shell_game_settings_manager),
+                        onClick = navigateGameSettingsManager
+                    )
+                }
+                if (navigateDataTransfer != null && DrawerItemId.DATA_TRANSFER !in hiddenDrawerItems) {
+                    ShellAction(
+                        icon = Icons.Rounded.SwapVert,
+                        label = stringResource(R.string.shell_data_transfer),
+                        onClick = navigateDataTransfer
+                    )
+                }
+                if (navigateProjects != null) {
+                    ShellItem(
+                        icon = Icons.Rounded.Apps,
+                        label = stringResource(R.string.projects_title),
+                        selected = selected == PrimaryDestination.Projects,
+                        modifier = if (selected == PrimaryDestination.Projects && selectedItemFocusRequester != null) {
+                            Modifier.focusRequester(selectedItemFocusRequester)
+                        } else Modifier,
+                        onClick = navigateProjects
+                    )
+                }
+                if (navigateFeedback != null && DrawerItemId.FEEDBACK !in hiddenDrawerItems) {
+                    ShellItem(
+                        icon = Icons.Rounded.RateReview,
+                        label = stringResource(R.string.feedback_title),
+                        selected = selected == PrimaryDestination.Feedback,
+                        modifier = if (selected == PrimaryDestination.Feedback && selectedItemFocusRequester != null) {
+                            Modifier.focusRequester(selectedItemFocusRequester)
+                        } else Modifier,
+                        onClick = navigateFeedback
+                    )
+                }
+                if (resetAllSettings != null && DrawerItemId.RESET_SETTINGS !in hiddenDrawerItems) {
+                    ShellAction(
+                        icon = Icons.Rounded.Restore,
+                        label = stringResource(R.string.settings_reset_all_action),
+                        destructive = true,
+                        onClick = resetAllSettings
+                    )
+                }
             }
         }
 
@@ -1017,79 +990,27 @@ private fun SideNavigation(
     }
 }
 
+/** An action row in the drawer: the same row as a destination, so every entry has one look. */
 @Composable
 private fun ShellAction(
     modifier: Modifier = Modifier,
     icon: ImageVector,
     label: String,
+    destructive: Boolean = false,
     onClick: () -> Unit
 ) {
-    val style = LocalDrawerVisualStyle.current
-    val shape = when (style) {
-        DrawerVisualStyle.COMPACT -> neonShape(9.dp)
-        DrawerVisualStyle.GLASS -> neonShape(22.dp)
-        DrawerVisualStyle.CONSOLE -> neonShape(6.dp)
-        DrawerVisualStyle.CLASSIC -> neonShape(18.dp)
-    }
-    val interactionSource = remember { MutableInteractionSource() }
-    val isFocused by interactionSource.collectIsFocusedAsState()
-    val border = if (isFocused) {
-        BorderStroke(2.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.95f))
-    } else {
-        BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f))
-    }
-    Surface(
-        modifier = modifier
-            .fillMaxWidth()
-            .activateDrawerItemOnGamepad(onClick)
-            .clickable(
-                interactionSource = interactionSource,
-                indication = null,
-                onClick = onClick
-            )
-            .focusable(interactionSource = interactionSource),
-        shape = shape,
-        color = when (style) {
-            DrawerVisualStyle.COMPACT -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.08f)
-            DrawerVisualStyle.GLASS -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.28f)
-            DrawerVisualStyle.CONSOLE -> MaterialTheme.colorScheme.surfaceContainerHigh
-            DrawerVisualStyle.CLASSIC -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.18f)
-        },
-        border = border
-    ) {
-        Row(
-            modifier = Modifier.padding(
-                horizontal = if (style == DrawerVisualStyle.COMPACT) 12.dp else 16.dp,
-                vertical = when (style) {
-                    DrawerVisualStyle.COMPACT -> 10.dp
-                    DrawerVisualStyle.CONSOLE -> 16.dp
-                    else -> 14.dp
-                }
-            ),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(if (style == DrawerVisualStyle.COMPACT) 17.dp else 18.dp)
-            )
-            Text(
-                text = label,
-                style = if (style == DrawerVisualStyle.CONSOLE) {
-                    MaterialTheme.typography.titleMedium
-                } else {
-                    MaterialTheme.typography.labelLarge
-                },
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(start = 12.dp)
-            )
-        }
-    }
+    ShellItem(modifier = modifier, icon = icon, label = label, selected = false, destructive = destructive, onClick = onClick)
+}
+
+/** A section heading in the drawer; one style for every section. */
+@Composable
+private fun DrawerSectionTitle(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelLarge,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(horizontal = 4.dp)
+    )
 }
 
 @Composable
@@ -1098,6 +1019,7 @@ private fun ShellItem(
     icon: ImageVector,
     label: String,
     selected: Boolean,
+    destructive: Boolean = false,
     onClick: () -> Unit
 ) {
     val style = LocalDrawerVisualStyle.current
@@ -1143,7 +1065,7 @@ private fun ShellItem(
                     vertical = when (style) {
                         DrawerVisualStyle.COMPACT -> 10.dp
                         DrawerVisualStyle.CONSOLE -> 16.dp
-                        else -> 14.dp
+                        else -> 12.dp
                     }
                 ),
             verticalAlignment = Alignment.CenterVertically
@@ -1151,7 +1073,11 @@ private fun ShellItem(
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                tint = when {
+                    destructive -> MaterialTheme.colorScheme.error
+                    selected -> MaterialTheme.colorScheme.primary
+                    else -> MaterialTheme.colorScheme.onSurfaceVariant
+                },
                 modifier = Modifier.size(if (style == DrawerVisualStyle.CONSOLE) 22.dp else 20.dp)
             )
             Text(
@@ -1159,9 +1085,13 @@ private fun ShellItem(
                 style = when (style) {
                     DrawerVisualStyle.COMPACT -> MaterialTheme.typography.labelLarge
                     DrawerVisualStyle.CONSOLE -> MaterialTheme.typography.titleMedium
-                    else -> MaterialTheme.typography.titleMedium
+                    else -> MaterialTheme.typography.titleSmall
                 },
-                color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                color = when {
+                    destructive -> MaterialTheme.colorScheme.error
+                    selected -> MaterialTheme.colorScheme.primary
+                    else -> MaterialTheme.colorScheme.onSurface
+                },
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier
