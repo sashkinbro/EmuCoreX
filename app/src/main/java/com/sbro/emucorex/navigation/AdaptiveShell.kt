@@ -698,6 +698,7 @@ private fun SideNavigation(
             (launchBios != null && DrawerItemId.LAUNCH_BIOS !in hiddenDrawerItems)
     val showTools =
         (navigateMemoryCardManager != null && DrawerItemId.MEMORY_CARDS !in hiddenDrawerItems) ||
+            (navigateGameSettingsManager != null && DrawerItemId.GAME_SETTINGS !in hiddenDrawerItems) ||
             (navigateTextureManager != null && DrawerItemId.TEXTURE_MANAGER !in hiddenDrawerItems) ||
             (navigateCheatManager != null && DrawerItemId.CHEAT_MANAGER !in hiddenDrawerItems) ||
             (navigateSaveManager != null && DrawerItemId.SAVE_STATES !in hiddenDrawerItems)
@@ -863,6 +864,14 @@ private fun SideNavigation(
                         onClick = navigateMemoryCardManager
                     )
                 }
+                // Per-game settings sit with the other library tools, right under the memory cards.
+                if (navigateGameSettingsManager != null && DrawerItemId.GAME_SETTINGS !in hiddenDrawerItems) {
+                    ShellAction(
+                        icon = Icons.Rounded.Tune,
+                        label = stringResource(R.string.shell_game_settings_manager),
+                        onClick = navigateGameSettingsManager
+                    )
+                }
                 if (navigateTextureManager != null && DrawerItemId.TEXTURE_MANAGER !in hiddenDrawerItems) {
                     ShellAction(
                         icon = Icons.Rounded.FolderZip,
@@ -912,13 +921,6 @@ private fun SideNavigation(
                             Modifier.focusRequester(selectedItemFocusRequester)
                         } else Modifier,
                         onClick = navigateFormats
-                    )
-                }
-                if (navigateGameSettingsManager != null && DrawerItemId.GAME_SETTINGS !in hiddenDrawerItems) {
-                    ShellAction(
-                        icon = Icons.Rounded.Tune,
-                        label = stringResource(R.string.shell_game_settings_manager),
-                        onClick = navigateGameSettingsManager
                     )
                 }
                 if (navigateDataTransfer != null && DrawerItemId.DATA_TRANSFER !in hiddenDrawerItems) {

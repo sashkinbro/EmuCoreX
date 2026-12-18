@@ -4276,12 +4276,12 @@ private fun CustomizationSettingsTab(
                 DrawerItemId.LAUNCH_BIOS
             ),
             stringResource(R.string.shell_app_section) to listOf(
-                DrawerItemId.GAME_SETTINGS,
                 DrawerItemId.DATA_TRANSFER,
                 DrawerItemId.RESET_SETTINGS
             ),
             stringResource(R.string.shell_tools_section) to listOf(
                 DrawerItemId.MEMORY_CARDS,
+                DrawerItemId.GAME_SETTINGS,
                 DrawerItemId.TEXTURE_MANAGER,
                 DrawerItemId.CHEAT_MANAGER,
                 DrawerItemId.SAVE_STATES
