@@ -14,6 +14,7 @@ import androidx.compose.foundation.Canvas as ComposeCanvas
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -53,7 +54,13 @@ internal enum class OnboardingScene { Welcome, Emulation, Library, Cloud, Accoun
  * help previews. [compact] is for pages that have cards under the picture, so it takes less height there.
  */
 @Composable
-internal fun OnboardingSceneCard(scene: OnboardingScene, modifier: Modifier = Modifier, compact: Boolean = false) {
+internal fun OnboardingSceneCard(
+    scene: OnboardingScene,
+    modifier: Modifier = Modifier,
+    compact: Boolean = false,
+    /** A size worked out by the caller (the landscape column); skips the screen-share cap. */
+    exactWidth: Dp? = null
+) {
     var time by remember { mutableFloatStateOf(0f) }
     LaunchedEffect(scene) {
         val start = withFrameNanos { it }
@@ -71,17 +78,17 @@ internal fun OnboardingSceneCard(scene: OnboardingScene, modifier: Modifier = Mo
     // a compact one shares it with the title.
     val landscape = configuration.screenWidthDp > configuration.screenHeightDp
     val share = when {
-        landscape && compact -> 0.34f
+        landscape && compact -> 0.52f
         landscape -> 0.62f
         compact -> 0.2f
         else -> 0.3f
     }
-    val cap = if (compact) 320f else if (landscape) 480f else 380f
+    val cap = if (landscape) 480f else if (compact) 320f else 380f
     val maxWidth: Dp = min(cap, configuration.screenHeightDp * share * aspect).dp
     val shape = RoundedCornerShape(24.dp)
     Surface(
         // The cap goes first: a fillMaxWidth from the caller would otherwise pin the width and the cap would do nothing.
-        modifier = Modifier.widthIn(max = maxWidth).then(modifier),
+        modifier = (if (exactWidth != null) Modifier.width(exactWidth) else Modifier.widthIn(max = maxWidth)).then(modifier),
         shape = shape,
         color = Color.Black,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f))
