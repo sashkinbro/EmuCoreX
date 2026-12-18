@@ -1513,9 +1513,7 @@
     <string name="settings_pro_support_same_features">所有级别都会永久解锁相同的 Pro 功能。仅在希望进一步支持开发时选择更高级别。</string>
     <string name="settings_pro_apply_theme">使用 Crimson</string>
     <string name="welcome_body">EmuCoreX 是一个正在积极开发中的新项目，我们需要您的支持！通过获取 Pro 版本，您直接支持了创作者，作为奖励，您将解锁独家的 Crimson 主题和金色应用图标。</string>
-    <string name="pro_feature_theme">将整个应用切换至更暗的 Crimson 主题。</string>
     <string name="pro_feature_support">添加金色启动器图标并支持持续开发。</string>
-    <string name="onboarding_pro_subtitle">Crimson 为 EmuCoreX 带来更暗的视觉效果，而 Pro 帮助推动开发的持续进行。</string>
     <string name="error_otg_read_only">由于Android的限制，此文件夹是只读的。请在内部存储或支持的SD卡上选择一个文件夹。</string>
     <string name="error_storage_permission_not_persisted">Android 未授予对此位置的永久访问权限。请在系统选择器中重新选择。</string>
     <string name="settings_about_privacy_policy">隐私政策</string>

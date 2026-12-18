@@ -289,11 +289,9 @@
     <string name="pro_status_active">Pro فعال است</string>
     <string name="pro_purchase_busy">باز کردن فروشگاه Play</string>
     <string name="pro_restore">بازیابی خرید</string>
-    <string name="pro_feature_theme">تغییر کل برنامه به تم تاریک‌تر Crimson.</string>
     <string name="pro_feature_support">اضافه کردن آیکون طلایی راه‌انداز و حمایت از توسعه مستمر.</string>
     <string name="pro_feature_future">کمک به پیشبرد بهبودهای آینده.</string>
     <string name="onboarding_pro_title">حمایت از پروژه</string>
-    <string name="onboarding_pro_subtitle">Crimson به EmuCoreX ظاهر تاریک‌تری می‌دهد، در حالی که Pro به پیشبرد توسعه کمک می‌کند.</string>
     <string name="pro_message_already_active">Pro از قبل فعال است.</string>
     <string name="pro_message_unavailable">Pro در حال حاضر در دسترس نیست.</string>
     <string name="pro_message_loading">Pro هنوز در حال بارگذاری است. لحظه‌ای دیگر دوباره امتحان کنید.</string>

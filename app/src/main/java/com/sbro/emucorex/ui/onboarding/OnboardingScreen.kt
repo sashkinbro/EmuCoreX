@@ -721,7 +721,9 @@ fun OnboardingScreen(
                         Column(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .fadingVerticalScroll(rememberScrollState())
+                                // The Pro page does not scroll: its picture gives way instead, so the buy button is
+                                // always on screen. Everyone else scrolls when it is longer than the screen.
+                                .then(if (page == 6) Modifier else Modifier.fadingVerticalScroll(rememberScrollState()))
                                 .statusBarsPadding()
                                 .padding(
                                     start = 24.dp,
@@ -765,8 +767,16 @@ fun OnboardingScreen(
                                     OnboardingAccountContent()
                                 }
                                 6 -> {
-                                    OnboardingHeroPro()
-                                    Spacer(modifier = Modifier.height(32.dp))
+                                    // Not filling: the picture takes only the height it needs, so the whole page stays centred.
+                                    OnboardingProPicture(modifier = Modifier.weight(1f, fill = false))
+                                    Spacer(modifier = Modifier.height(16.dp))
+                                    Text(
+                                        text = stringResource(R.string.onboarding_pro_title),
+                                        style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
+                                        color = MaterialTheme.colorScheme.onBackground,
+                                        textAlign = TextAlign.Center
+                                    )
+                                    Spacer(modifier = Modifier.height(16.dp))
                                     OnboardingProContent(
                                         isProUnlocked = uiState.isProUnlocked,
                                         proPrice = uiState.proPrice,
@@ -1036,32 +1046,19 @@ private fun OnboardingHeroProfile(
     }
 }
 
+/**
+ * The Pro page's picture in portrait: it takes the height the title and the offer leave over, so the buy
+ * button stays on screen on any phone, without scrolling.
+ */
 @Composable
-private fun OnboardingHeroPro(
-    modifier: Modifier = Modifier,
-    showSubtitle: Boolean = true
-) {
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = modifier.widthIn(max = onboardingContentMaxWidth())
+private fun OnboardingProPicture(modifier: Modifier = Modifier) {
+    androidx.compose.foundation.layout.BoxWithConstraints(
+        modifier = modifier.fillMaxWidth(),
+        contentAlignment = Alignment.Center
     ) {
-        OnboardingSceneCard(scene = OnboardingScene.Pro, modifier = Modifier.fillMaxWidth())
-        Spacer(modifier = Modifier.height(28.dp))
-        Text(
-            text = stringResource(R.string.onboarding_pro_title),
-            style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.Bold, letterSpacing = 0.sp),
-            color = MaterialTheme.colorScheme.onBackground,
-            textAlign = TextAlign.Center
-        )
-        if (showSubtitle) {
-            Spacer(modifier = Modifier.height(12.dp))
-            Text(
-                text = stringResource(R.string.onboarding_pro_subtitle),
-                style = MaterialTheme.typography.bodyLarge.copy(lineHeight = 24.sp),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.padding(horizontal = 8.dp)
-            )
+        val width = minOf(maxWidth, maxHeight * 1.6f, onboardingContentMaxWidth())
+        if (width >= 120.dp) {
+            OnboardingSceneCard(scene = OnboardingScene.Pro, exactWidth = width)
         }
     }
 }
@@ -1136,30 +1133,32 @@ private fun OnboardingProContent(
             modifier = Modifier.padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            Text(
-                text = stringResource(R.string.pro_theme_name),
-                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            Text(
-                text = stringResource(R.string.pro_feature_theme),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            // Kept short on purpose: name and price on one line, one line of why, then the button, so the button
+            // fits on screen in every orientation without scrolling.
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = stringResource(R.string.pro_theme_name),
+                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.weight(1f)
+                )
+                Spacer(modifier = Modifier.width(12.dp))
+                Text(
+                    text = when {
+                        isProUnlocked -> stringResource(R.string.pro_status_active)
+                        proPrice != null -> proPrice
+                        isProductLoading -> stringResource(R.string.pro_price_loading)
+                        else -> stringResource(R.string.pro_price_unavailable)
+                    },
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                    color = MaterialTheme.colorScheme.primary,
+                    textAlign = TextAlign.End
+                )
+            }
             Text(
                 text = stringResource(R.string.pro_feature_support),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Text(
-                text = when {
-                    isProUnlocked -> stringResource(R.string.pro_status_active)
-                    proPrice != null -> proPrice
-                    isProductLoading -> stringResource(R.string.pro_price_loading)
-                    else -> stringResource(R.string.pro_price_unavailable)
-                },
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.primary
             )
             if (!isProUnlocked) {
                 Button(

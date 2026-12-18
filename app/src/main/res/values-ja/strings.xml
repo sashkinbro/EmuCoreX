@@ -1511,9 +1511,7 @@
     <string name="settings_pro_support_same_features">すべてのレベルで同じPro機能が永続的に利用できます。開発をさらに支援したい場合のみ上位レベルを選んでください。</string>
     <string name="settings_pro_apply_theme">Crimsonを使用する</string>
     <string name="welcome_body">EmuCoreXは現在アクティブに開発中の新しいプロジェクトであり、皆様のサポートが必要です！Proバージョンを入手することでクリエイターを直接支援し、ボーナスとして限定のCrimsonテーマとゴールドのアプリアイコンをアンロックできます。</string>
-    <string name="pro_feature_theme">アプリ全体を暗めのCrimsonテーマに切り替えます。</string>
     <string name="pro_feature_support">ゴールドのランチャーアイコンを追加し、継続的な開発を支援します。</string>
-    <string name="onboarding_pro_subtitle">CrimsonはEmuCoreXに暗い外観を与え、Proは開発の継続を支援します。</string>
     <string name="error_otg_read_only">Androidの制限により、このフォルダーは読み取り専用です。内部ストレージまたはサポートされているSDカード上のフォルダーを選択してください。</string>
     <string name="error_storage_permission_not_persisted">Androidからこの場所への永続的なアクセスが許可されませんでした。システムの選択画面でもう一度選択してください。</string>
     <string name="settings_about_privacy_policy">プライバシーポリシー</string>

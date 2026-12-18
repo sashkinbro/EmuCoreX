@@ -295,11 +295,9 @@
     <string name="pro_status_active">Pro jest aktywne</string>
     <string name="pro_purchase_busy">Otwieranie Play Store</string>
     <string name="pro_restore">Przywróć zakup</string>
-    <string name="pro_feature_theme">Zmień całą aplikację na ciemniejszy motyw Crimson.</string>
     <string name="pro_feature_support">Dodaj złotą ikonę launchera i wspieraj dalszy rozwój.</string>
     <string name="pro_feature_future">Pomóż w utrzymaniu postępu przyszłych ulepszeń.</string>
     <string name="onboarding_pro_title">Wesprzyj projekt</string>
-    <string name="onboarding_pro_subtitle">Crimson nadaje EmuCoreX ciemniejszy wygląd, podczas gdy Pro pomaga w dalszym rozwoju.</string>
     <string name="pro_message_already_active">Pro jest już aktywne.</string>
     <string name="pro_message_unavailable">Pro nie jest w tej chwili dostępne.</string>
     <string name="pro_message_loading">Pro wciąż się wczytuje. Spróbuj ponownie za chwilę.</string>

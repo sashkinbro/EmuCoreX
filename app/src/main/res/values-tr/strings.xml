@@ -1511,9 +1511,7 @@
     <string name="settings_pro_support_same_features">Tüm düzeyler aynı Pro özelliklerini kalıcı olarak açar. Yalnızca geliştirmeyi daha fazla desteklemek istiyorsanız daha yüksek bir düzey seçin.</string>
     <string name="settings_pro_apply_theme">Crimson Kullan</string>
     <string name="welcome_body">EmuCoreX aktif olarak geliştirilen yeni bir projedir ve desteğinize ihtiyacımız var! Pro sürümünü edinerek doğrudan yaratıcıları desteklersiniz ve bonus olarak özel Crimson temasının ve Altın uygulama simgesinin kilidini açarsınız.</string>
-    <string name="pro_feature_theme">Tüm uygulamayı daha koyu olan Crimson temasına geçirin.</string>
     <string name="pro_feature_support">Altın başlatıcı simgesini ekleyin ve sürekli geliştirmeyi destekleyin.</string>
-    <string name="onboarding_pro_subtitle">Crimson, EmuCoreX\'e daha koyu bir görünüm kazandırırken Pro, geliştirmenin devam etmesine yardımcı olur.</string>
     <string name="error_otg_read_only">Android kısıtlamaları nedeniyle bu klasör salt okunurdur. Lütfen dahili depolamada veya desteklenen bir SD kartta bir klasör seçin.</string>
     <string name="error_storage_permission_not_persisted">Android bu konuma kalıcı erişim izni vermedi. Lütfen sistem seçicisinden konumu yeniden seçin.</string>
     <string name="settings_about_privacy_policy">Gizlilik Politikası</string>
