@@ -298,10 +298,11 @@ private fun FrameGenerationControls(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(stringResource(R.string.frame_generation_performance), fontWeight = FontWeight.Medium)
-                        com.sbro.emucorex.ui.common.SettingHelpButton(
-                            title = stringResource(R.string.frame_generation_performance),
-                            description = stringResource(R.string.frame_generation_performance_desc)
+                        com.sbro.emucorex.ui.common.TitleWithHelp(
+                            text = stringResource(R.string.frame_generation_performance),
+                            helpText = stringResource(R.string.frame_generation_performance_desc),
+                            fontWeight = FontWeight.Medium,
+                            modifier = Modifier.weight(1f)
                         )
                     }
                     Text(stringResource(R.string.frame_generation_performance_desc), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -342,8 +343,7 @@ private fun OptionChips(
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(title, fontWeight = FontWeight.Medium)
-            helpText?.let { com.sbro.emucorex.ui.common.SettingHelpButton(title = title, description = it) }
+            com.sbro.emucorex.ui.common.TitleWithHelp(title, helpText, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             values.forEach { value ->

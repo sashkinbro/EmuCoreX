@@ -44,7 +44,7 @@ import com.sbro.emucorex.data.InputRemapProfile
 import com.sbro.emucorex.data.InputRemapRepository
 import com.sbro.emucorex.data.PadKeys
 import com.sbro.emucorex.ui.common.AppAlertDialog
-import com.sbro.emucorex.ui.common.SettingHelpButton
+import com.sbro.emucorex.ui.common.TitleWithHelp
 import com.sbro.emucorex.ui.theme.neon.neonShape
 import com.sbro.emucorex.ui.theme.style.FilterChip
 import com.sbro.emucorex.ui.common.premiumFilterChipColors
@@ -491,17 +491,17 @@ private fun Set<Int>.toggle(key: Int): Set<Int> = if (key in this) this - key el
 @Composable
 private fun RemapGroupTitle(text: String, helpText: String? = null) {
     Row(
-        modifier = Modifier.fillMaxWidth().padding(start = ItemInset, end = if (helpText != null) 4.dp else ItemInset, top = 6.dp),
+        modifier = Modifier.fillMaxWidth().padding(start = ItemInset, end = ItemInset, top = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(
+        TitleWithHelp(
             text,
+            helpText,
             style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.SemiBold,
             color = MaterialTheme.colorScheme.primary,
             modifier = Modifier.weight(1f)
         )
-        if (helpText != null) SettingHelpButton(title = text, description = helpText)
     }
 }
 

@@ -1610,15 +1610,13 @@ private fun ToggleRow(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text(
+                com.sbro.emucorex.ui.common.TitleWithHelp(
                     text = title,
+                    helpText = helpText,
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                     color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.weight(1f, fill = false)
+                    modifier = Modifier.weight(1f)
                 )
-                helpText?.let {
-                    com.sbro.emucorex.ui.common.SettingHelpButton(title = title, description = it)
-                }
             }
             Text(
                 text = subtitle,

@@ -252,7 +252,7 @@ import com.sbro.emucorex.ui.common.ProvideGamepadMenuAction
 import com.sbro.emucorex.ui.common.ProvideGamepadShoulderActions
 import com.sbro.emucorex.ui.common.ProvideGamepadUiNavigation
 import com.sbro.emucorex.ui.common.skipGamepadTextFieldFocus
-import com.sbro.emucorex.ui.common.SettingHelpButton
+import com.sbro.emucorex.ui.common.TitleWithHelp
 import com.sbro.emucorex.ui.common.SettingsStyledDialog
 import com.sbro.emucorex.ui.common.OverlayDpadDirection
 import com.sbro.emucorex.ui.common.VectorAnalogStick
@@ -4863,14 +4863,11 @@ private fun EmulationSidebarMenu(
                                             verticalAlignment = Alignment.CenterVertically,
                                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                                         ) {
-                                            Text(
+                                            TitleWithHelp(
                                                 text = stringResource(R.string.emulation_auto_save_title),
+                                                helpText = stringResource(R.string.help_app_auto_save),
                                                 style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                                                 color = MaterialTheme.colorScheme.onSurface
-                                            )
-                                            SettingHelpButton(
-                                                title = stringResource(R.string.emulation_auto_save_title),
-                                                description = stringResource(R.string.help_app_auto_save)
                                             )
                                         }
                                         SaveSlotMetadataScope(saveSlotMetadata) { slotMetadata ->
@@ -4900,14 +4897,11 @@ private fun EmulationSidebarMenu(
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                                     ) {
-                                        Text(
+                                        TitleWithHelp(
                                             text = stringResource(R.string.emulation_auto_save_interval_label),
+                                            helpText = stringResource(R.string.help_app_auto_save_interval),
                                             style = MaterialTheme.typography.bodyMedium,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                        SettingHelpButton(
-                                            title = stringResource(R.string.emulation_auto_save_interval_label),
-                                            description = stringResource(R.string.help_app_auto_save_interval)
                                         )
                                         OutlinedTextField(
                                             value = autoSaveIntervalText,
@@ -8308,15 +8302,13 @@ private fun SettingsToggle(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text(
+                TitleWithHelp(
                     text = title,
+                    helpText = helpText,
                     style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
-                    modifier = Modifier.weight(1f, fill = false),
+                    modifier = Modifier.weight(1f),
                     color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                helpText?.let {
-                    SettingHelpButton(title = title, description = it)
-                }
             }
             Switch(
                 checked = checked,
@@ -8340,29 +8332,16 @@ private fun SidebarSectionTitle(
     horizontalInset: Dp,
     helpText: String? = null
 ) {
-    val titleText: @Composable (Modifier) -> Unit = { modifier ->
-        Text(
-            text = text,
-            style = MaterialTheme.typography.labelSmall.copy(
-                fontWeight = FontWeight.ExtraBold,
-                letterSpacing = 1.sp
-            ),
-            color = color,
-            modifier = modifier
-        )
-    }
-    if (helpText == null) {
-        titleText(Modifier.padding(top = topPadding, start = horizontalInset, end = horizontalInset))
-    } else {
-        Row(
-            modifier = Modifier.padding(top = topPadding, start = horizontalInset, end = horizontalInset),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            titleText(Modifier.weight(1f, fill = false))
-            SettingHelpButton(title = text, description = helpText)
-        }
-    }
+    TitleWithHelp(
+        text = text,
+        helpText = helpText,
+        style = MaterialTheme.typography.labelSmall.copy(
+            fontWeight = FontWeight.ExtraBold,
+            letterSpacing = 1.sp
+        ),
+        color = color,
+        modifier = Modifier.padding(top = topPadding, start = horizontalInset, end = horizontalInset)
+    )
 }
 
 @Composable
@@ -8397,15 +8376,13 @@ private fun LiveSelectionRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Text(
+            TitleWithHelp(
                 text = title,
+                helpText = helpText,
                 style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.weight(1f)
             )
-            helpText?.let {
-                SettingHelpButton(title = title, description = it)
-            }
         }
         if (allowWrap) {
             FlowRow(
@@ -8798,15 +8775,13 @@ private fun LiveChipsSelectionRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Text(
+            TitleWithHelp(
                 text = title,
+                helpText = helpText,
                 style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.weight(1f)
             )
-            helpText?.let {
-                SettingHelpButton(title = title, description = it)
-            }
         }
         MenuChipStrip {
             options.forEach { (value, label) ->
@@ -8852,15 +8827,13 @@ private fun LiveBitmaskChoiceRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Text(
+            TitleWithHelp(
                 text = title,
+                helpText = helpText,
                 style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.weight(1f)
             )
-            helpText?.let {
-                SettingHelpButton(title = title, description = it)
-            }
         }
         MenuChipStrip {
             options.forEach { (metric, label) ->
@@ -8971,19 +8944,17 @@ private fun LiveSliderRow(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text(
+                TitleWithHelp(
                     text = title,
+                    helpText = helpText,
                     style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                     color = if (enabled) {
                         MaterialTheme.colorScheme.onSurfaceVariant
                     } else {
                         MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.48f)
                     },
-                    modifier = Modifier.weight(1f, fill = false)
+                    modifier = Modifier.weight(1f)
                 )
-                helpText?.let {
-                    SettingHelpButton(title = title, description = it)
-                }
             }
             Text(
                 text = valueLabelResId?.let { stringResource(it, displayValue) }

@@ -70,7 +70,7 @@ import com.sbro.emucorex.core.GpuDriverVendor
 import com.sbro.emucorex.core.InstalledGpuDriver
 import com.sbro.emucorex.core.RemoteGpuDriver
 import com.sbro.emucorex.data.formatDownloadBytes
-import com.sbro.emucorex.ui.common.SettingHelpButton
+import com.sbro.emucorex.ui.common.TitleWithHelp
 import com.sbro.emucorex.ui.settings.installedDriverName
 import com.sbro.emucorex.ui.theme.neon.neonButtonShape
 import com.sbro.emucorex.ui.theme.neon.neonChipShape
@@ -415,15 +415,13 @@ private fun DriverActiveCard(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Text(
+            TitleWithHelp(
                 text = stringResource(R.string.settings_gpu_driver_active_title),
+                helpText = scopeHelp,
+                helpTitle = stringResource(R.string.settings_gpu_driver_manager_title),
                 modifier = Modifier.weight(1f),
                 style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                 color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            SettingHelpButton(
-                title = stringResource(R.string.settings_gpu_driver_manager_title),
-                description = scopeHelp
             )
         }
         Row(
