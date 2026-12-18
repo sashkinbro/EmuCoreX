@@ -72,11 +72,12 @@ internal fun OnboardingSceneCard(scene: OnboardingScene, modifier: Modifier = Mo
     val landscape = configuration.screenWidthDp > configuration.screenHeightDp
     val share = when {
         landscape && compact -> 0.2f
-        landscape -> 0.52f
+        landscape -> 0.62f
         compact -> 0.2f
         else -> 0.3f
     }
-    val maxWidth: Dp = min(if (compact) 320f else 380f, configuration.screenHeightDp * share * aspect).dp
+    val cap = if (compact) 320f else if (landscape) 440f else 380f
+    val maxWidth: Dp = min(cap, configuration.screenHeightDp * share * aspect).dp
     val shape = RoundedCornerShape(24.dp)
     Surface(
         modifier = modifier.widthIn(max = maxWidth),

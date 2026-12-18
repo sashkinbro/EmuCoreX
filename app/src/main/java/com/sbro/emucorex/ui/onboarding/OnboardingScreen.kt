@@ -468,11 +468,11 @@ fun OnboardingScreen(
                 ) { page ->
                     Row(
                         modifier = Modifier.fillMaxSize(),
-                        horizontalArrangement = Arrangement.spacedBy(32.dp)
+                        horizontalArrangement = Arrangement.spacedBy(24.dp)
                     ) {
                         Box(
                             modifier = Modifier
-                                .weight(1f)
+                                .weight(if (page < 3 || page == 7) 1.25f else 1f)
                                 .fillMaxSize()
                                 .statusBarsPadding()
                                 .displayCutoutPadding()
