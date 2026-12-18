@@ -268,8 +268,6 @@ import com.sbro.emucorex.ui.settings.ControlsEditorScreen
 import com.sbro.emucorex.ui.settings.customGpuDriversSupported
 import com.sbro.emucorex.ui.settings.KeyboardMouseSettingsDialog
 import com.sbro.emucorex.ui.settings.toControlsEditorState
-import com.sbro.emucorex.ui.theme.GradientEnd
-import com.sbro.emucorex.ui.theme.GradientStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
@@ -1840,8 +1838,8 @@ fun EmulationScreen(
                     .background(
                         Brush.horizontalGradient(
                             colors = listOf(
-                                GradientStart.copy(alpha = 0.9f),
-                                GradientEnd.copy(alpha = 0.9f)
+                                MaterialTheme.colorScheme.primary.copy(alpha = 0.92f),
+                                MaterialTheme.colorScheme.primary.copy(alpha = 0.78f)
                             )
                         )
                     )
@@ -1850,7 +1848,7 @@ fun EmulationScreen(
                 Text(
                     text = message,
                     style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-                    color = Color.White
+                    color = MaterialTheme.colorScheme.onPrimary
                 )
             }
         }
@@ -4657,11 +4655,12 @@ private fun EmulationSidebarMenu(
 
     val menuContent: LazyListScope.() -> Unit = {
             item(key = "game-header", contentType = "game-header") {
-                val headerGradientBrush = remember {
+                val headerAccent = MaterialTheme.colorScheme.primary
+                val headerGradientBrush = remember(headerAccent) {
                     Brush.horizontalGradient(
                         listOf(
-                            GradientStart.copy(alpha = 0.14f),
-                            GradientEnd.copy(alpha = 0.08f)
+                            headerAccent.copy(alpha = 0.14f),
+                            headerAccent.copy(alpha = 0.05f)
                         )
                     )
                 }

@@ -177,8 +177,6 @@ import com.sbro.emucorex.ui.common.skipGamepadTextFieldFocus
 import com.sbro.emucorex.ui.common.appScreenTopPadding
 import com.sbro.emucorex.ui.customization.HomeBackgroundMedia
 import com.sbro.emucorex.ui.ps2shell.Ps2ShellScreen
-import com.sbro.emucorex.ui.theme.GradientEnd
-import com.sbro.emucorex.ui.theme.GradientStart
 import com.sbro.emucorex.ui.theme.ScreenHorizontalPadding
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -1491,14 +1489,8 @@ private fun EmptyState(
                 modifier = Modifier
                     .size(100.dp)
                     .clip(neonShape(28.dp))
-                    .background(
-                        Brush.linearGradient(
-                            colors = listOf(
-                                GradientStart.copy(alpha = 0.15f),
-                                GradientEnd.copy(alpha = 0.15f)
-                            )
-                        )
-                    ),
+                    // The theme's own accent, not a fixed blue-to-violet blend.
+                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
@@ -1532,8 +1524,14 @@ private fun EmptyState(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
+                // Tonal buttons follow the theme's main accent; its secondary colour is often unrelated.
+                val setupButtonColors = androidx.compose.material3.ButtonDefaults.filledTonalButtonColors(
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                )
                 FilledTonalButton(
                     shape = neonButtonShape(),
+                    colors = setupButtonColors,
                     onClick = onBiosClick,
                     modifier = Modifier.weight(1f)
                 ) {
@@ -1547,6 +1545,7 @@ private fun EmptyState(
                 }
                 FilledTonalButton(
                     shape = neonButtonShape(),
+                    colors = setupButtonColors,
                     onClick = onFolderClick,
                     modifier = Modifier.weight(1f)
                 ) {
