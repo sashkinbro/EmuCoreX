@@ -20,6 +20,12 @@ class CustomGameCoverRepository(context: Context) {
         File(appContext.filesDir, "library/custom-game-covers").apply { mkdirs() }
     }
 
+    // Only the path, without creating the folder: every library card's menu asks isCustomCoverPath, and that
+    // must not touch the disk on the main thread.
+    private val directoryPath by lazy {
+        File(appContext.filesDir, "library/custom-game-covers").absolutePath
+    }
+
     fun findCustomCoverPath(gamePath: String): String? = synchronized(filesLock) {
         val key = stableKey(gamePath)
         directory
@@ -95,7 +101,7 @@ class CustomGameCoverRepository(context: Context) {
     fun isCustomCoverPath(coverPath: String?): Boolean {
         if (coverPath.isNullOrBlank()) return false
         return runCatching {
-            File(coverPath).absolutePath.startsWith(directory.absolutePath, ignoreCase = true)
+            File(coverPath).absolutePath.startsWith(directoryPath, ignoreCase = true)
         }.getOrDefault(false)
     }
 
