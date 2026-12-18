@@ -39,6 +39,7 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -222,6 +223,10 @@ fun OnboardingScreen(
     var showEmulatorDataLocationDialog by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val bottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    // The landscape column keeps a bottom reserve for the buttons; a picture without a title under it gets the
+    // same space on top, so it sits in the middle of the screen.
+    val landscapeHeroLift = (106.dp + bottomInset - WindowInsets.statusBars.asPaddingValues().calculateTopPadding())
+        .coerceAtLeast(0.dp)
     val horizontalSystemBarPadding = navigationBarsHorizontalPaddingValues()
     val tvSafeHorizontal = if (tvUiEnabled) {
         TvUiMetrics.safeHorizontalDp(configuration.screenWidthDp).dp
@@ -480,7 +485,7 @@ fun OnboardingScreen(
                                     page = page,
                                     showSubtitle = false,
                                     showTitle = false,
-                                    modifier = Modifier.padding(top = 40.dp)
+                                    modifier = Modifier.padding(top = landscapeHeroLift)
                                 )
                                 page == 3 -> OnboardingHeroProfile(
                                     showSubtitle = false,
@@ -509,7 +514,7 @@ fun OnboardingScreen(
                                 page == 7 -> OnboardingHeroArcade(
                                     showSubtitle = false,
                                     showTitle = false,
-                                    modifier = Modifier.padding(top = 40.dp)
+                                    modifier = Modifier.padding(top = landscapeHeroLift)
                                 )
                                 else -> OnboardingHeroSetup(
                                     showSubtitle = false,
