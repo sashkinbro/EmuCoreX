@@ -1250,6 +1250,9 @@
     <string name="onboarding_page_2_subtitle">Rasakan pengalaman game PS2 favorit Anda dengan opsi grafis canggih, kontrol yang dapat disesuaikan, dan pengoptimalan performa.</string>
     <string name="onboarding_page_3_title">Pustaka Game Anda</string>
     <string name="onboarding_page_3_subtitle">Bangun pustaka game pribadi Anda dengan sampul indah, informasi mendetail, dan akses cepat ke game favorit Anda.</string>
+    <string name="onboarding_page_1_short">Perpustakaan dan peluncur PS2 Anda, siap di layar apa pun.</string>
+    <string name="onboarding_page_2_short">Grafis HD tajam, kontrol sendiri, permainan lancar.</string>
+    <string name="onboarding_page_3_short">Sampul, detail, dan favorit, semuanya di satu tempat.</string>
     <string name="onboarding_page_4_title">Siap Bermain</string>
     <string name="onboarding_page_4_subtitle">Tambahkan file BIOS dan pilih folder game Anda untuk memulai.</string>
     <string name="onboarding_profile_title">Pilih profil awal Anda</string>

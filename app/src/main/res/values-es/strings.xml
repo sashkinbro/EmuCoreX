@@ -557,6 +557,9 @@
     <string name="onboarding_page_2_subtitle">Experimenta tus juegos favoritos de PS2 con opciones gráficas avanzadas, controles personalizables y optimizaciones de rendimiento.</string>
     <string name="onboarding_page_3_title">Tu biblioteca de juegos</string>
     <string name="onboarding_page_3_subtitle">Crea tu biblioteca de juegos personal con hermosas portadas, información detallada y acceso rápido a tus favoritos.</string>
+    <string name="onboarding_page_1_short">Tu biblioteca y lanzador de PS2, listos en cualquier pantalla.</string>
+    <string name="onboarding_page_2_short">Gráficos HD nítidos, tus propios controles y juego fluido.</string>
+    <string name="onboarding_page_3_short">Portadas, detalles y favoritos, todo en un solo lugar.</string>
     <string name="onboarding_page_4_title">Listo para jugar</string>
     <string name="onboarding_page_4_subtitle">Añade un archivo BIOS y elige tu carpeta de juegos para empezar.</string>
     <string name="onboarding_title">Prepárate para jugar</string>

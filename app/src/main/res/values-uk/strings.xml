@@ -575,6 +575,9 @@
     <string name="onboarding_page_2_subtitle">Грайте в улюблені ігри PS2 з розширеними графічними опціями, налаштовуваним керуванням та оптимізацією продуктивності.</string>
     <string name="onboarding_page_3_title">Ваша бібліотека ігор</string>
     <string name="onboarding_page_3_subtitle">Створіть особисту бібліотеку ігор з гарними обкладинками, детальною інформацією та швидким доступом до улюблених ігор.</string>
+    <string name="onboarding_page_1_short">Ваша бібліотека та лаунчер PS2 — на будь-якому екрані.</string>
+    <string name="onboarding_page_2_short">Чітка HD-графіка, власне керування, плавна гра.</string>
+    <string name="onboarding_page_3_short">Обкладинки, деталі й улюблене — все в одному місці.</string>
     <string name="onboarding_page_4_title">Готові до гри</string>
     <string name="onboarding_page_4_subtitle">Додайте файл BIOS та виберіть папку з іграми для початку.</string>
     <string name="onboarding_profile_title">Виберіть стартовий профіль</string>

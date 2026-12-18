@@ -798,6 +798,9 @@
     <string name="onboarding_page_2_subtitle">उन्नत ग्राफिक्स विकल्पों, अनुकूलन योग्य कंट्रोल्स और प्रदर्शन अनुकूलन (optimizations) के साथ अपने पसंदीदा PS2 गेम्स का अनुभव करें।</string>
     <string name="onboarding_page_3_title">आपकी गेम्स लाइब्रेरी</string>
     <string name="onboarding_page_3_subtitle">सुंदर कवर, विस्तृत जानकारी और अपने पसंदीदा गेम्स तक त्वरित पहुंच के साथ अपनी व्यक्तिगत गेम लाइब्रेरी बनाएं।</string>
+    <string name="onboarding_page_1_short">आपकी PS2 लाइब्रेरी और लॉन्चर, हर स्क्रीन पर तैयार।</string>
+    <string name="onboarding_page_2_short">साफ़ HD ग्राफ़िक्स, अपने कंट्रोल, स्मूद गेमप्ले।</string>
+    <string name="onboarding_page_3_short">कवर, जानकारी और पसंदीदा, सब एक जगह।</string>
     <string name="onboarding_page_4_title">खेलने के लिए तैयार</string>
     <string name="onboarding_page_4_subtitle">शुरू करने के लिए एक BIOS फ़ाइल जोड़ें और अपना गेम्स फ़ोल्डर चुनें।</string>
     <string name="onboarding_profile_title">अपना स्टार्टअप प्रोफ़ाइल चुनें</string>

@@ -885,6 +885,9 @@
     <string name="onboarding_page_2_subtitle">Gelişmiş grafik seçenekleri, özelleştirilebilir kontroller ve performans optimizasyonlarıyla favori PS2 oyunlarınızı deneyimleyin.</string>
     <string name="onboarding_page_3_title">Oyun Kütüphaneniz</string>
     <string name="onboarding_page_3_subtitle">Güzel kapaklar, detaylı bilgiler ve favorilerinize hızlı erişim ile kişisel oyun kütüphanenizi oluşturun.</string>
+    <string name="onboarding_page_1_short">PS2 kütüphaneniz ve başlatıcınız, her ekranda hazır.</string>
+    <string name="onboarding_page_2_short">Keskin HD grafikler, kendi kontrolleriniz, akıcı oyun.</string>
+    <string name="onboarding_page_3_short">Kapaklar, ayrıntılar ve favoriler, hepsi tek yerde.</string>
     <string name="onboarding_page_4_title">Oynamaya Hazır</string>
     <string name="onboarding_page_4_subtitle">Başlamak için bir BIOS dosyası ekleyin ve oyun klasörünüzü seçin.</string>
     <string name="onboarding_profile_title">Başlangıç profilinizi seçin</string>

@@ -885,6 +885,9 @@
     <string name="onboarding_page_2_subtitle">جرب ألعاب PS2 المفضلة لديك مع خيارات رسومات متقدمة، وعناصر تحكم قابلة للتخصيص، وتحسينات في الأداء.</string>
     <string name="onboarding_page_3_title">مكتبة ألعابك</string>
     <string name="onboarding_page_3_subtitle">قم ببناء مكتبة ألعابك الشخصية مع أغلفة جميلة، ومعلومات مفصلة، ووصول سريع إلى ألعابك المفضلة.</string>
+    <string name="onboarding_page_1_short">مكتبة ومشغّل ألعاب PS2 الخاص بك، جاهزان على أي شاشة.</string>
+    <string name="onboarding_page_2_short">رسومات HD واضحة، وتحكم خاص بك، ولعب سلس.</string>
+    <string name="onboarding_page_3_short">الأغلفة والتفاصيل والمفضلة، كلها في مكان واحد.</string>
     <string name="onboarding_page_4_title">جاهز للعب</string>
     <string name="onboarding_page_4_subtitle">أضف ملف BIOS واختر مجلد الألعاب للبدء.</string>
     <string name="onboarding_profile_title">اختر ملف تعريف بدء التشغيل الخاص بك</string>

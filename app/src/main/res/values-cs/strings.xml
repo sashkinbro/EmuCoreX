@@ -1321,6 +1321,9 @@
     <string name="onboarding_page_2_subtitle">Zažijte své oblíbené hry pro PS2 s pokročilými možnostmi grafiky, přizpůsobitelným ovládáním a optimalizací výkonu.</string>
     <string name="onboarding_page_3_title">Vaše Herní Knihovna</string>
     <string name="onboarding_page_3_subtitle">Sestavte si svou osobní herní knihovnu s krásnými přebaly, podrobnými informacemi a rychlým přístupem k oblíbeným titulům.</string>
+    <string name="onboarding_page_1_short">Vaše knihovna a spouštěč PS2 – připravené na každé obrazovce.</string>
+    <string name="onboarding_page_2_short">Ostrá HD grafika, vlastní ovládání, plynulé hraní.</string>
+    <string name="onboarding_page_3_short">Obaly, podrobnosti a oblíbené – vše na jednom místě.</string>
     <string name="onboarding_page_4_title">Připraveno ke Hraní (Ready to Play)</string>
     <string name="onboarding_page_4_subtitle">Nadefinujte a vložte váš BIOS image soubor k tomu si navolte jednu/několik herních složek pro začátek k odstartování (get started).</string>
     <string name="onboarding_profile_title">Vyberte si startovací profil</string>

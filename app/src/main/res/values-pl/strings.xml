@@ -1319,6 +1319,9 @@
     <string name="onboarding_page_2_subtitle">Spróbuj pograć i włączyć tytuły gier Twojego dzieciństwa wykorzystując olbrzymie zasoby renderowania, modyfikowania rozdzielczości wspieranej wybitną jakością pracy JIT w połączeniu ze wsparciem silnika kontrolera zewnętrznego załączającego grę.</string>
     <string name="onboarding_page_3_title">Buduj okładki i Twoją Bibliotekę Gier (Biblioteka)</string>
     <string name="onboarding_page_3_subtitle">Uporządkuj listę. Stwórz, pobierz i wyświetl listę gier przypisanych w bazie PCSX. Wspierane szybkie ustawienie ze specjalnie dodanym narzędziem w menu z urozmaiconymi okładkami, danymi opisu czy szybkiego dostępu.</string>
+    <string name="onboarding_page_1_short">Twoja biblioteka i launcher PS2 – gotowe na każdym ekranie.</string>
+    <string name="onboarding_page_2_short">Ostra grafika HD, własne sterowanie, płynna gra.</string>
+    <string name="onboarding_page_3_short">Okładki, szczegóły i ulubione – wszystko w jednym miejscu.</string>
     <string name="onboarding_page_4_title">Gotowy?</string>
     <string name="onboarding_page_4_subtitle">Brakujące: wskaż poprawne miejsce rozruchu używając własnego wyciągniętego BIOSu z PS2 oraz wgraj pierwszy lub więcej własnych folderów aby uzyskać listę startową wspieranych obrazów dla konsoli, żeby wypróbować moc dla mobilnej wersji w emulatorze.</string>
     <string name="onboarding_profile_title">Wybierz początkowy profil emulacji wydajności z optymalnym dla układu Android ujęciem na klatki.</string>

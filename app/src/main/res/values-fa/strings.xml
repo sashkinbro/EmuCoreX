@@ -1250,6 +1250,9 @@
     <string name="onboarding_page_2_subtitle">بازی‌های PS2 مورد علاقه خود را با گزینه‌های گرافیکی پیشرفته، کنترل‌های قابل تنظیم و بهینه‌سازی‌های عملکرد تجربه کنید.</string>
     <string name="onboarding_page_3_title">کتابخانه بازی‌های شما</string>
     <string name="onboarding_page_3_subtitle">کتابخانه بازی شخصی خود را با کاورهای زیبا، اطلاعات دقیق و دسترسی سریع به موارد دلخواه خود بسازید.</string>
+    <string name="onboarding_page_1_short">کتابخانه و لانچر PS2 شما، آماده روی هر صفحه‌ای.</string>
+    <string name="onboarding_page_2_short">گرافیک HD واضح، کنترل‌های شخصی، بازی روان.</string>
+    <string name="onboarding_page_3_short">کاورها، جزئیات و علاقه‌مندی‌ها، همه در یک جا.</string>
     <string name="onboarding_page_4_title">آماده بازی</string>
     <string name="onboarding_page_4_subtitle">برای شروع یک فایل BIOS اضافه کرده و پوشه بازی‌های خود را انتخاب کنید.</string>
     <string name="onboarding_profile_title">پروفایل راه‌اندازی خود را انتخاب کنید</string>

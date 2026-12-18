@@ -885,6 +885,9 @@
     <string name="onboarding_page_2_subtitle">고급 그래픽 옵션, 사용자 지정 가능한 컨트롤, 성능 최적화로 좋아하는 PS2 게임을 경험하세요.</string>
     <string name="onboarding_page_3_title">나만의 게임 라이브러리</string>
     <string name="onboarding_page_3_subtitle">아름다운 커버, 상세 정보 및 즐겨찾기 빠른 액세스로 개인 게임 라이브러리를 구축하세요.</string>
+    <string name="onboarding_page_1_short">나만의 PS2 라이브러리와 런처, 어떤 화면에서도.</string>
+    <string name="onboarding_page_2_short">선명한 HD 그래픽, 나만의 조작, 부드러운 플레이.</string>
+    <string name="onboarding_page_3_short">커버, 상세 정보, 즐겨찾기를 한곳에서.</string>
     <string name="onboarding_page_4_title">플레이 준비 완료</string>
     <string name="onboarding_page_4_subtitle">시작하려면 BIOS 파일을 추가하고 게임 폴더를 선택하세요.</string>
     <string name="onboarding_profile_title">시작 프로필 선택</string>

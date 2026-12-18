@@ -885,6 +885,9 @@
     <string name="onboarding_page_2_subtitle">高度なグラフィックスオプション、カスタマイズ可能なコントロール、およびパフォーマンスの最適化により、お気に入りのPS2ゲームを体験してください。</string>
     <string name="onboarding_page_3_title">あなたのゲームライブラリ</string>
     <string name="onboarding_page_3_subtitle">美しいカバー、詳細な情報、お気に入りへの素早いアクセスを備えた個人的なゲームライブラリを構築します。</string>
+    <string name="onboarding_page_1_short">あなたのPS2ライブラリとランチャーを、どの画面でも。</string>
+    <string name="onboarding_page_2_short">くっきりHDグラフィック、自分好みの操作、なめらかなプレイ。</string>
+    <string name="onboarding_page_3_short">カバー、詳細、お気に入りをひとつの場所に。</string>
     <string name="onboarding_page_4_title">プレイの準備</string>
     <string name="onboarding_page_4_subtitle">開始するには、BIOSファイルを追加し、ゲームフォルダを選択してください。</string>
     <string name="onboarding_profile_title">スタートアッププロファイルを選択</string>
