@@ -53,6 +53,16 @@ internal enum class OnboardingScene { Welcome, Emulation, Library, Cloud, Accoun
  * A small looping animation that shows what an onboarding page is about, drawn in code like the setting
  * help previews. [compact] is for pages that have cards under the picture, so it takes less height there.
  */
+/**
+ * How wide an onboarding page's content may grow: a phone column on phones, most of the screen on tablets, so
+ * the picture and texts scale with the screen instead of staying phone-sized in the middle of a tablet.
+ */
+@Composable
+internal fun onboardingContentMaxWidth(): Dp {
+    val width = LocalConfiguration.current.screenWidthDp
+    return if (width >= 600) min(width * 0.8f, 720f).dp else 480.dp
+}
+
 @Composable
 internal fun OnboardingSceneCard(
     scene: OnboardingScene,
@@ -83,7 +93,8 @@ internal fun OnboardingSceneCard(
         compact -> 0.2f
         else -> 0.3f
     }
-    val cap = if (landscape) 480f else if (compact) 320f else 380f
+    // No fixed size: the picture follows the screen, so a tablet gets a big picture, not a phone-sized one.
+    val cap = if (landscape) configuration.screenWidthDp * 0.45f else configuration.screenWidthDp - 48f
     val maxWidth: Dp = min(cap, configuration.screenHeightDp * share * aspect).dp
     val shape = RoundedCornerShape(24.dp)
     Surface(
