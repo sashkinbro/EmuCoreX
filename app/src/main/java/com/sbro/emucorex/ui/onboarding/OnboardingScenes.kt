@@ -71,16 +71,17 @@ internal fun OnboardingSceneCard(scene: OnboardingScene, modifier: Modifier = Mo
     // a compact one shares it with the title.
     val landscape = configuration.screenWidthDp > configuration.screenHeightDp
     val share = when {
-        landscape && compact -> 0.2f
+        landscape && compact -> 0.34f
         landscape -> 0.62f
         compact -> 0.2f
         else -> 0.3f
     }
-    val cap = if (compact) 320f else if (landscape) 440f else 380f
+    val cap = if (compact) 320f else if (landscape) 480f else 380f
     val maxWidth: Dp = min(cap, configuration.screenHeightDp * share * aspect).dp
     val shape = RoundedCornerShape(24.dp)
     Surface(
-        modifier = modifier.widthIn(max = maxWidth),
+        // The cap goes first: a fillMaxWidth from the caller would otherwise pin the width and the cap would do nothing.
+        modifier = Modifier.widthIn(max = maxWidth).then(modifier),
         shape = shape,
         color = Color.Black,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f))

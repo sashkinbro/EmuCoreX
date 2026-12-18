@@ -1023,7 +1023,7 @@ private fun OnboardingHeroPro(
         Spacer(modifier = Modifier.height(28.dp))
         Text(
             text = stringResource(R.string.onboarding_pro_title),
-            style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.Bold, letterSpacing = 0.sp),
+            style = (if (showSubtitle) MaterialTheme.typography.displaySmall else MaterialTheme.typography.headlineMedium).copy(fontWeight = FontWeight.Bold, letterSpacing = 0.sp),
             color = MaterialTheme.colorScheme.onBackground,
             textAlign = TextAlign.Center
         )
@@ -1709,7 +1709,7 @@ private fun OnboardingHeroFeature(
         Spacer(modifier = Modifier.height(28.dp))
         Text(
             text = title,
-            style = MaterialTheme.typography.displaySmall.copy(
+            style = (if (showSubtitle) MaterialTheme.typography.displaySmall else MaterialTheme.typography.headlineMedium).copy(
                 fontWeight = FontWeight.Bold,
                 letterSpacing = (-0.5).sp
             ),
