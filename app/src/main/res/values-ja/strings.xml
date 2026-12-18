@@ -3419,6 +3419,7 @@
     <string name="store_featured">おすすめ</string>
     <string name="store_sort">並べ替え</string>
     <string name="store_similar">似たアイテム</string>
+    <string name="store_shelf_for_games">あなたのゲーム向け</string>
     <string name="store_shelf_new">新着</string>
     <string name="store_shelf_pro_picks">Pro セレクト</string>
     <string name="store_filter">フィルター</string>

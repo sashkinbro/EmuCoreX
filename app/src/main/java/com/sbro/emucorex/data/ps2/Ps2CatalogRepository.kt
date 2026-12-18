@@ -325,6 +325,28 @@ class Ps2CatalogRepository(private val context: Context) {
         return items
     }
 
+    /**
+     * How many of the given games belong to each catalog genre. Games are matched by serial or exact
+     * title only (the fast path), so an unknown game simply counts for nothing.
+     */
+    fun libraryGenreCounts(games: List<com.sbro.emucorex.data.GameItem>): Map<String, Int> {
+        if (games.isEmpty() || !ensureDatabaseReady()) return emptyMap()
+        val ids = games.mapNotNullTo(HashSet()) { findCatalogMatchId(it.serial, it.title) }
+        if (ids.isEmpty()) return emptyMap()
+        val db = getDatabase() ?: return emptyMap()
+        val counts = HashMap<String, Int>()
+        // Ids are numbers from the catalog itself, so they can go into the IN list directly.
+        ids.chunked(400).forEach { chunk ->
+            db.rawQuery(
+                "SELECT genre_name FROM game_genres WHERE igdb_id IN (${chunk.joinToString(",")})",
+                null
+            ).use { cursor ->
+                while (cursor.moveToNext()) counts.merge(cursor.getString(0), 1, Int::plus)
+            }
+        }
+        return counts
+    }
+
     fun getAvailableGenres(limit: Int = 18): List<String> {
         if (!ensureDatabaseReady()) return emptyList()
         val db = getDatabase() ?: return emptyList()

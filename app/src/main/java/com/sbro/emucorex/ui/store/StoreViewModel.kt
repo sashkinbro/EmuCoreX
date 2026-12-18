@@ -38,6 +38,11 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import com.sbro.emucorex.data.GameLibraryCacheRepository
+import com.sbro.emucorex.data.ps2.Ps2CatalogRepository
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -160,6 +165,24 @@ class StoreViewModel(application: Application) : AndroidViewModel(application) {
     val locale: String = HubLocaleResolver.current() // the app language (AppLocaleManager sets the default), not the device one
 
     val catalog: StateFlow<StoreSnapshot?> = repository.catalog
+
+    /**
+     * How many library games belong to each genre, for "For your games". Read from the library cache and the
+     * bundled PS2 catalog on an IO thread; it only changes with the game folders or the title language.
+     */
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    val libraryGenres: StateFlow<Map<String, Int>> = combine(preferences.gamePaths, preferences.preferEnglishGameTitles) { paths, english ->
+        paths to english
+    }.mapLatest { (paths, english) ->
+        if (paths.isEmpty()) return@mapLatest emptyMap()
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val games = GameLibraryCacheRepository(application)
+                    .loadSnapshot(GameLibraryCacheRepository.libraryKey(paths), english).games
+                Ps2CatalogRepository(application).libraryGenreCounts(games)
+            }.getOrDefault(emptyMap())
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
     val installed: StateFlow<Map<String, InstalledStoreItem>> = installs.installed
 
     /** The font script the current app language needs, matched by the Fonts "Supports my language" filter. */
