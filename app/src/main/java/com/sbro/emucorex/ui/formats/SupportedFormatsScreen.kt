@@ -347,15 +347,18 @@ fun SupportedFormatsScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(bottom = 24.dp + bottomInset)
+                .padding(bottom = 24.dp + bottomInset),
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
             FormatsTopBar(topInset = topInset, onBackClick = onBackClick)
 
+            // Capped like the other content screens, so on a tablet the cards sit in the middle.
             Column(
                 modifier = Modifier
+                    .widthIn(max = 760.dp)
                     .fillMaxWidth()
                     .padding(horizontal = ScreenHorizontalPadding),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
+                verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 HeroFormatsCard()
 
@@ -771,67 +774,43 @@ private fun FormatsTopBar(
     topInset: androidx.compose.ui.unit.Dp,
     onBackClick: (() -> Unit)?
 ) {
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(
-                start = ScreenHorizontalPadding,
-                end = ScreenHorizontalPadding,
-                top = topInset,
-                bottom = 14.dp
-            ),
-        shape = neonShape(28.dp),
-        color = MaterialTheme.colorScheme.surface,
-        tonalElevation = 4.dp,
-        shadowElevation = 6.dp
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 10.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            if (onBackClick != null) {
-                ScreenTopBar(
-                    title = stringResource(R.string.formats_title),
-                    onBackClick = onBackClick,
-                    embedded = true
-                )
-            } else {
-                Text(
-                    text = stringResource(R.string.formats_title),
-                    modifier = Modifier.padding(horizontal = 10.dp),
-                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-            }
-        }
+    val modifier = Modifier
+        .widthIn(max = 760.dp)
+        .fillMaxWidth()
+        .padding(start = ScreenHorizontalPadding, end = ScreenHorizontalPadding, top = topInset + 12.dp, bottom = 14.dp)
+    if (onBackClick != null) {
+        ScreenTopBar(
+            title = stringResource(R.string.formats_title),
+            onBackClick = onBackClick,
+            modifier = modifier
+        )
+    } else {
+        Text(
+            text = stringResource(R.string.formats_title),
+            modifier = modifier.padding(horizontal = 10.dp),
+            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+            color = MaterialTheme.colorScheme.onSurface
+        )
     }
 }
 
+/** The page's intro: plain text on the page, not a tinted block of its own. */
 @Composable
 private fun HeroFormatsCard() {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = neonShape(30.dp),
-        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
-        tonalElevation = 2.dp
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        Column(
-            modifier = Modifier.padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Text(
-                text = stringResource(R.string.formats_overview_title),
-                style = MaterialTheme.typography.headlineSmall,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            Text(
-                text = stringResource(R.string.formats_overview_body),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
+        Text(
+            text = stringResource(R.string.formats_overview_title),
+            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+            color = MaterialTheme.colorScheme.onBackground
+        )
+        Text(
+            text = stringResource(R.string.formats_overview_body),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
     }
 }
 
@@ -846,14 +825,15 @@ private fun ConverterActionsCard(
 ) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = neonShape(28.dp),
-        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),
-        tonalElevation = 4.dp,
-        shadowElevation = 8.dp
+        shape = neonShape(20.dp),
+        color = MaterialTheme.colorScheme.surface,
+        tonalElevation = 1.dp,
+        shadowElevation = 3.dp,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f))
     ) {
         Column(
-            modifier = Modifier.padding(horizontal = 18.dp, vertical = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Surface(
@@ -873,7 +853,7 @@ private fun ConverterActionsCard(
                 Column(modifier = Modifier.padding(start = 12.dp)) {
                     Text(
                         text = stringResource(R.string.formats_converter_title),
-                        style = MaterialTheme.typography.titleLarge,
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
@@ -978,14 +958,15 @@ private fun FormatGroupCard(
 ) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = neonShape(28.dp),
-        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),
-        tonalElevation = 4.dp,
-        shadowElevation = 8.dp
+        shape = neonShape(20.dp),
+        color = MaterialTheme.colorScheme.surface,
+        tonalElevation = 1.dp,
+        shadowElevation = 3.dp,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f))
     ) {
         Column(
-            modifier = Modifier.padding(horizontal = 18.dp, vertical = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Surface(
@@ -1005,7 +986,7 @@ private fun FormatGroupCard(
                 Column(modifier = Modifier.padding(start = 12.dp)) {
                     Text(
                         text = title,
-                        style = MaterialTheme.typography.titleLarge,
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
