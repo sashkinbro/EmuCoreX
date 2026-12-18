@@ -3419,6 +3419,7 @@
     <string name="store_search_hint">नाम या टैग</string>
     <string name="store_featured">विशेष</string>
     <string name="store_sort">क्रमबद्ध करें</string>
+    <string name="store_similar">मिलते-जुलते</string>
     <string name="store_shelf_new">नया</string>
     <string name="store_shelf_pro_picks">प्रो चयन</string>
     <string name="store_filter">फ़िल्टर</string>
