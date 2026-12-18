@@ -166,7 +166,7 @@ fun ControlsLayoutEditorHostScreen(
         editorState = updated
         if (normalizedGamePath != null) hasGameOverride = true
         scope.launch {
-            runCatching {
+            val _ = runCatching {
                 saveMutex.withLock { persistState(updated) }
             }
         }

@@ -982,7 +982,7 @@ object EmulatorBridge {
 
     private fun setAutoProgressiveScanButtons(pressed: Boolean) {
         if (!isNativeLoaded) return
-        runCatching {
+        val _ = runCatching {
             NativeApp.setPadButton(
                 AUTO_PROGRESSIVE_SCAN_PAD_INDEX,
                 AUTO_PROGRESSIVE_SCAN_TRIANGLE,
@@ -1256,7 +1256,7 @@ object EmulatorBridge {
                     // Rebind the surface for the restored GS state, but keep the
                     // caller's pause state: loading from the in-game menu must not
                     // silently unpause the game behind the menu.
-                    runCatching { rebindSurface() }
+                    val _ = runCatching { rebindSurface() }
                 }
                 success
             } catch (_: Exception) {

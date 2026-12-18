@@ -57,7 +57,7 @@ internal object GpuRendererQuery {
         } catch (_: Throwable) {
             null
         } finally {
-            runCatching {
+            val _ = runCatching {
                 if (display != EGL14.EGL_NO_DISPLAY) {
                     EGL14.eglMakeCurrent(
                         display,

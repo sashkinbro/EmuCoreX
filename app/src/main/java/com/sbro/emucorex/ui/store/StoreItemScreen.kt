@@ -659,7 +659,8 @@ internal fun StoreProSheet(price: String?, onDismiss: () -> Unit, viewModel: Sto
     val gold = LocalThemeExtras.current.gold
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        // Deprecated factory kept: the replacement is not a verified drop-in for skipPartiallyExpanded = true.
+        sheetState = @Suppress("DEPRECATION") rememberModalBottomSheetState(skipPartiallyExpanded = true),
         shape = neonShape(28.dp)
     ) {
         Column(

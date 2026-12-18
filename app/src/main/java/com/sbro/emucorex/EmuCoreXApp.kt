@@ -35,12 +35,12 @@ class EmuCoreXApp : Application() {
         // play-time writer ahead of any new session; sessions of this process are never touched.
         val processStartedAtMs = System.currentTimeMillis()
         PlayTimeWrites.scope.launch {
-            runCatching { PlayTimeRepository(this@EmuCoreXApp).recoverOpenSessions(processStartedAtMs) }
+            val _ = runCatching { PlayTimeRepository(this@EmuCoreXApp).recoverOpenSessions(processStartedAtMs) }
         }
         applicationScope.launch { NativeCrashArchive.collect(this@EmuCoreXApp) }
         // If the previous process died with a native Vulkan crash, arm a one-shot OpenGL
         // launch. The saved renderer setting is not modified.
-        runCatching { VulkanStartupGuard.consumeStartupCrash(this) }
+        val _ = runCatching { VulkanStartupGuard.consumeStartupCrash(this) }
         if (DriveBackupArchive.hasPendingRecovery(this)) applicationScope.launch {
             try { BackupSessionGate.whileStopped { DriveBackupArchive(this@EmuCoreXApp).recoverPending() } }
             catch (cancelled: CancellationException) { throw cancelled }

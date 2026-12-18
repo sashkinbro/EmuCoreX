@@ -83,8 +83,10 @@ class TextureOptimizationManager(context: Context) {
     private fun enqueue(uri: String, serial: String, quality: Int = block): Boolean = synchronized(lock) {
         if (state().active || state().phase in setOf("paused", "failed")) return false
         if (TextureDownloadManager(context).tasks().any { it.status.isActive || it.status == TextureDownloadStatus.PAUSED }) return false
-        if (uri.isNotEmpty()) runCatching {
-            context.contentResolver.takePersistableUriPermission(Uri.parse(uri), Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        if (uri.isNotEmpty()) {
+            val _ = runCatching {
+                context.contentResolver.takePersistableUriPermission(Uri.parse(uri), Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
         }
         val id = UUID.randomUUID().toString()
         val displayName = if (uri.isNotEmpty()) runCatching {

@@ -91,7 +91,7 @@ class RetroAchievementsHostOverrideReceiver : BroadcastReceiver() {
                 putString(KEY_ACTIVE_HOST, host)
                 remove(KEY_PENDING_CLEAR)
             }
-            runCatching { NativeApp.setAchievementsHostOverride(host) }
+            val _ = runCatching { NativeApp.setAchievementsHostOverride(host) }
         }
 
         private suspend fun applyClear(context: Context) {

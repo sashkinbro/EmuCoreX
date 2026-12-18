@@ -280,7 +280,7 @@ class PerGameSettingsRepository(context: Context) {
             }
         }
         if (hadLegacyClampingKeys) {
-            runCatching { writeAll(items.sortedBy { it.gameTitle.lowercase() }) }
+            val _ = runCatching { writeAll(items.sortedBy { it.gameTitle.lowercase() }) }
         }
         return items
     }

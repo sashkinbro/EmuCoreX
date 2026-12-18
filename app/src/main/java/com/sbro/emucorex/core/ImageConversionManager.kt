@@ -577,7 +577,7 @@ object ImageConversionManager {
 
     fun cleanupTempFile(file: File?) {
         if (file == null) return
-        runCatching {
+        val _ = runCatching {
             if (file.exists() && file.parentFile?.name == CONVERTER_CACHE_DIR_NAME) {
                 file.delete()
             }

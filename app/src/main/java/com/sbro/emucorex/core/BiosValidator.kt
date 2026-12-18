@@ -133,11 +133,11 @@ object BiosValidator {
             NativeApp.isBiosFd(detachedFd) || knownValidShape
         } catch (_: RuntimeException) {
             if (detachedFd >= 0) {
-                runCatching { ParcelFileDescriptor.adoptFd(detachedFd).close() }
+                val _ = runCatching { ParcelFileDescriptor.adoptFd(detachedFd).close() }
             }
             knownValidShape
         } finally {
-            runCatching { descriptor.close() }
+            val _ = runCatching { descriptor.close() }
         }
     }
 

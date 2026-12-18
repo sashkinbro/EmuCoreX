@@ -343,7 +343,7 @@ class MemoryCardRepository(
 
     private fun syncNativeMemoryCardDirectory() {
         val directory = memoryCardsDir().absolutePath
-        runCatching {
+        val _ = runCatching {
             NativeSettingsBatch.run {
                 NativeApp.setSetting("Folders", "MemoryCards", "string", directory)
             }

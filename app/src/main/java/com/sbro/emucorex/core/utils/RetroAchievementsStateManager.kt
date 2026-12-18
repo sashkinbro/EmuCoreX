@@ -279,7 +279,7 @@ object RetroAchievementsStateManager {
                 .onSuccess { error ->
                     if (!error.isNullOrBlank()) {
                         preferences?.setAchievementsEnabled(wasEnabled)
-                        if (!wasEnabled) runCatching { RetroAchievementsBridge.nativeSetEnabled(false) }
+                        if (!wasEnabled) { val _ = runCatching { RetroAchievementsBridge.nativeSetEnabled(false) } }
                         _state.update {
                             it.copy(
                                 isAuthenticating = false,

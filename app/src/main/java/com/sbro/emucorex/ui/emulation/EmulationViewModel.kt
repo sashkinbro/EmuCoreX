@@ -1000,10 +1000,10 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
                 enableCheats = false
             )
         }
-        runCatching { EmulatorBridge.setTurboModeEnabled(false) }
-        runCatching { EmulatorBridge.setFrameLimitEnabled(true) }
-        runCatching { EmulatorBridge.setSetting("EmuCore", "EnableCheats", "bool", "false") }
-        runCatching { EmulatorBridge.reloadPatches() }
+        val _ = runCatching { EmulatorBridge.setTurboModeEnabled(false) }
+        val _ = runCatching { EmulatorBridge.setFrameLimitEnabled(true) }
+        val _ = runCatching { EmulatorBridge.setSetting("EmuCore", "EnableCheats", "bool", "false") }
+        val _ = runCatching { EmulatorBridge.reloadPatches() }
     }
 
     init {
@@ -2149,7 +2149,7 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
         }
         shaderPreparationCancelRequested = true
         viewModelScope.launch(Dispatchers.IO) {
-            runCatching { EmulatorBridge.cancelShaderPreparation(jobId) }
+            val _ = runCatching { EmulatorBridge.cancelShaderPreparation(jobId) }
         }
     }
 
@@ -2318,7 +2318,7 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
                 if (isShuttingDown || cancelPendingStart) return@launch
 
                 if (pendingPlayTimeSyncMs > 0L) {
-                    runCatching {
+                    val _ = runCatching {
                         cachePendingPlayTime()
                     }
                 }
@@ -2530,7 +2530,7 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
                     return@withLock
                 }
                 // Button remaps follow the game: its own profile, or the global one.
-                runCatching {
+                val _ = runCatching {
                     InputRemapRepository(getApplication())
                         .activateGame(if (bootToBios || autotestMode) null else activePerGameKey())
                 }
@@ -2966,7 +2966,7 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
                 return@launch
             }
 
-            runCatching {
+            val _ = runCatching {
                 context.contentResolver.takePersistableUriPermission(
                     uri,
                     Intent.FLAG_GRANT_READ_URI_PERMISSION
@@ -3699,8 +3699,8 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
     fun setCheatEnabled(blockId: String, enabled: Boolean) {
         viewModelScope.launch(Dispatchers.IO) {
             if (enabled && isRetroAchievementsHardcoreRestricted()) {
-                runCatching { EmulatorBridge.setSetting("EmuCore", "EnableCheats", "bool", "false") }
-                runCatching { EmulatorBridge.reloadPatches() }
+                val _ = runCatching { EmulatorBridge.setSetting("EmuCore", "EnableCheats", "bool", "false") }
+                val _ = runCatching { EmulatorBridge.reloadPatches() }
                 showHardcoreBlockedToast()
                 return@launch
             }
@@ -3730,8 +3730,8 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
         if (blockIds.isEmpty()) return
         viewModelScope.launch(Dispatchers.IO) {
             if (enabled && isRetroAchievementsHardcoreRestricted()) {
-                runCatching { EmulatorBridge.setSetting("EmuCore", "EnableCheats", "bool", "false") }
-                runCatching { EmulatorBridge.reloadPatches() }
+                val _ = runCatching { EmulatorBridge.setSetting("EmuCore", "EnableCheats", "bool", "false") }
+                val _ = runCatching { EmulatorBridge.reloadPatches() }
                 showHardcoreBlockedToast()
                 return@launch
             }
@@ -3759,8 +3759,8 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
     fun setAllCheatsEnabled(enabled: Boolean) {
         viewModelScope.launch(Dispatchers.IO) {
             if (enabled && isRetroAchievementsHardcoreRestricted()) {
-                runCatching { EmulatorBridge.setSetting("EmuCore", "EnableCheats", "bool", "false") }
-                runCatching { EmulatorBridge.reloadPatches() }
+                val _ = runCatching { EmulatorBridge.setSetting("EmuCore", "EnableCheats", "bool", "false") }
+                val _ = runCatching { EmulatorBridge.reloadPatches() }
                 showHardcoreBlockedToast()
                 return@launch
             }
@@ -4516,7 +4516,7 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
             fastForwardRequested = false
             _uiState.value = _uiState.value.copy(transportMode = EmulationTransportMode.None)
             viewModelScope.launch(Dispatchers.IO) {
-                runCatching { EmulatorBridge.setTurboModeEnabled(false) }
+                val _ = runCatching { EmulatorBridge.setTurboModeEnabled(false) }
             }
             showHardcoreBlockedToast()
             return
@@ -5618,7 +5618,7 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
                 globalConfig.keepCurrentDriverAndCards(previousProfile)
             )
             refreshShaderBrowserSelection()
-            runCatching { EmulatorBridge.reloadPatches() }
+            val _ = runCatching { EmulatorBridge.reloadPatches() }
         }
     }
 
@@ -6141,7 +6141,7 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
             } else if (previousKey != null) {
                 syncCheatsForCurrentGame(previousKey)
             }
-            runCatching { EmulatorBridge.reloadPatches() }
+            val _ = runCatching { EmulatorBridge.reloadPatches() }
         }
     }
 
@@ -6729,9 +6729,9 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
         if (!stopDispatched.compareAndSet(false, true)) return
         val needsShutdown = _uiState.value.let { it.isRunning || it.isStarting }
         EmulationExitCoordinator.launchTracked {
-            runCatching { cachePendingPlayTime() }
+            val _ = runCatching { cachePendingPlayTime() }
             if (needsShutdown) {
-                runCatching {
+                val _ = runCatching {
                     EmulatorBridge.resetKeyStatus()
                     EmulatorBridge.setTurboModeEnabled(false)
                     EmulatorBridge.shutdown()

@@ -110,7 +110,7 @@ object DeviceGpuInfoProvider {
             DeviceGpuInfoResolver.resolve(renderer = null, socName = null)
         }
         cache.publish(resolved)
-        runCatching { writeStored(context, resolved) }
+        val _ = runCatching { writeStored(context, resolved) }
         resolved
     }
 

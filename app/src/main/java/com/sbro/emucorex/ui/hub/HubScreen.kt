@@ -206,7 +206,7 @@ fun HubScreen(
     LaunchedEffect(uiState.mode, shouldRequestGamepadFocus) {
         if (shouldRequestGamepadFocus) {
             withFrameNanos { }
-            runCatching { selectedTabFocusRequester.requestFocus() }
+            val _ = runCatching { selectedTabFocusRequester.requestFocus() }
         }
     }
     RequestFocusOnResume(

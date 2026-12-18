@@ -49,7 +49,7 @@ private object ImageNetworkRetry {
     fun ensureRegistered(context: Context) {
         if (registered) return
         registered = true
-        runCatching {
+        val _ = runCatching {
             val manager = context.applicationContext.getSystemService(ConnectivityManager::class.java)
             manager?.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
                 override fun onAvailable(network: Network) {

@@ -78,7 +78,7 @@ object AndroidTouchHaptics {
                 HapticFeedbackConstants.CLOCK_TICK
             }
         }
-        runCatching { view.performHapticFeedback(feedback, flags) }
+        val _ = runCatching { view.performHapticFeedback(feedback, flags) }
     }
 
     private fun createButtonEffect(

@@ -171,7 +171,7 @@ fun AdaptiveShell(
     LaunchedEffect(tvUiEnabled, selected) {
         if (tvUiEnabled) {
             withFrameNanos { }
-            runCatching { tvNavigationFocusRequester.requestFocus() }
+            val _ = runCatching { tvNavigationFocusRequester.requestFocus() }
         }
     }
     val navContent: @Composable () -> Unit = {

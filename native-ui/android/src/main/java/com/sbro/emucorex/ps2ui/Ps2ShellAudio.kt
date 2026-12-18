@@ -93,7 +93,7 @@ object Ps2ShellAudio {
             for ((index, gen) in generators) {
                 val wavFile = File(sfxDir, "ps2_sfx_$index.wav")
                 if (!wavFile.isFile || wavFile.length() < 128L) {
-                    runCatching { writeWav(wavFile, gen()) }
+                    val _ = runCatching { writeWav(wavFile, gen()) }
                 }
                 if (wavFile.isFile) {
                     soundIds[index] = sp.load(wavFile.absolutePath, 1)
@@ -140,10 +140,10 @@ object Ps2ShellAudio {
             val steps = 8
             for (step in steps - 1 downTo 0) {
                 val v = 0.6f * step / steps
-                streams.forEach { runCatching { sp.setVolume(it, v, v) } }
-                runCatching { Thread.sleep(25) }
+                streams.forEach { val _ = runCatching { sp.setVolume(it, v, v) } }
+                val _ = runCatching { Thread.sleep(25) }
             }
-            streams.forEach { runCatching { sp.stop(it) } }
+            streams.forEach { val _ = runCatching { sp.stop(it) } }
         }
     }
 
@@ -278,7 +278,7 @@ object Ps2ShellAudio {
             }
         } catch (_: Throwable) {
         } finally {
-            runCatching {
+            val _ = runCatching {
                 // Drop whatever is still buffered so nothing keeps playing after the fade.
                 track.pause()
                 track.flush()

@@ -375,7 +375,7 @@ class SaveStateRepository(private val context: Context) {
 
     fun discardImport(preview: SaveStateImportPreview?) {
         val path = preview?.stagedFilePath ?: return
-        runCatching {
+        val _ = runCatching {
             val file = File(path).canonicalFile
             if (file.parentFile == importCacheDir().canonicalFile) file.delete()
         }

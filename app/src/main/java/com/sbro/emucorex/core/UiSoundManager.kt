@@ -391,7 +391,7 @@ object UiSoundManager {
         if (current != null && playerSignature == signature) {
             applyMusicVolume(current)
             if (UiSoundPolicy.shouldStartPlayer(playerPrepared, current.isPlaying, hasFocus, transientFocusLoss)) {
-                runCatching { current.start() }
+                val _ = runCatching { current.start() }
             }
             return
         }
@@ -456,7 +456,7 @@ object UiSoundManager {
                 if (player !== prepared) return@setOnPreparedListener
                 playerPrepared = true
                 if (savedSignature == signature && savedPositionMs > 0) {
-                    runCatching { prepared.seekTo(savedPositionMs) }
+                    val _ = runCatching { prepared.seekTo(savedPositionMs) }
                 }
                 savedPositionMs = 0
                 savedSignature = null
@@ -464,7 +464,7 @@ object UiSoundManager {
                 if (shouldPlayMusic() &&
                     UiSoundPolicy.shouldStartPlayer(true, prepared.isPlaying, hasFocus, transientFocusLoss)
                 ) {
-                    runCatching { prepared.start() }
+                    val _ = runCatching { prepared.start() }
                 }
             }
             mediaPlayer.setOnErrorListener { failed, what, extra ->
@@ -473,7 +473,7 @@ object UiSoundManager {
                     failedSignature = signature
                     stopMusic()
                 } else {
-                    runCatching { failed.release() }
+                    val _ = runCatching { failed.release() }
                 }
                 true
             }
@@ -485,7 +485,7 @@ object UiSoundManager {
         } catch (error: Exception) {
             Log.w(TAG, "Unable to start background music", error)
             failedSignature = signature
-            runCatching { mediaPlayer.release() }
+            val _ = runCatching { mediaPlayer.release() }
             if (player === mediaPlayer) {
                 player = null
                 playerSignature = null
@@ -496,7 +496,7 @@ object UiSoundManager {
 
     private fun applyMusicVolume(mediaPlayer: MediaPlayer) {
         val volume = (settings.music.volume / 100f) * (if (ducked) DUCK_FACTOR else 1f)
-        runCatching { mediaPlayer.setVolume(volume, volume) }
+        val _ = runCatching { mediaPlayer.setVolume(volume, volume) }
     }
 
     private fun stopMusic() {
@@ -508,8 +508,8 @@ object UiSoundManager {
             }
             current.setOnPreparedListener(null)
             current.setOnErrorListener(null)
-            runCatching { current.stop() }
-            runCatching { current.release() }
+            val _ = runCatching { current.stop() }
+            val _ = runCatching { current.release() }
         }
         player = null
         playerPrepared = false
@@ -530,7 +530,7 @@ object UiSoundManager {
             }
             AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> {
                 transientFocusLoss = true
-                player?.let { runCatching { if (it.isPlaying) it.pause() } }
+                player?.let { val _ = runCatching { if (it.isPlaying) it.pause() } }
             }
             AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> {
                 ducked = true

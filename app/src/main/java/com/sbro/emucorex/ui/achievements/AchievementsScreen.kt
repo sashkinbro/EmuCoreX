@@ -780,7 +780,7 @@ private fun AchievementDisplaySettingsDialog(
             when (val result = withContext(Dispatchers.IO) { importAchievementUnlockSound(context, uri) }) {
                 is AchievementSoundImportResult.Success -> {
                     RetroAchievementsStateManager.setUnlockSound(result.path, result.displayName)
-                    runCatching { RetroAchievementsBridge.nativePreviewSound(result.path) }
+                    val _ = runCatching { RetroAchievementsBridge.nativePreviewSound(result.path) }
                 }
                 is AchievementSoundImportResult.Error -> soundImportError = result.reason
             }
@@ -905,7 +905,7 @@ private fun AchievementDisplaySettingsDialog(
                         },
                         onReset = {
                             soundImportError = null
-                            runCatching { achievementUnlockSoundFile(context).delete() }
+                            val _ = runCatching { achievementUnlockSoundFile(context).delete() }
                             RetroAchievementsStateManager.setUnlockSound(null, null)
                         }
                     )

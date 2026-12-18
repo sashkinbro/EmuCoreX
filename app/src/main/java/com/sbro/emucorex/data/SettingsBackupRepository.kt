@@ -103,7 +103,7 @@ class SettingsBackupRepository(
                     "cheats.json" -> cheatRepository.importJson(JSONObject(zip.readBytes().decodeToString()))
                     INPUT_REMAP_ENTRY -> InputRemapRepository(context).importJson(JSONObject(zip.readBytes().decodeToString()))
                     CustomFontRepository.BACKUP_ENTRY -> {
-                        customFontRepository.restoreFromBackup(zip).getOrThrow()
+                        val _ = customFontRepository.restoreFromBackup(zip).getOrThrow()
                         restoredCustomFont = true
                     }
                     else -> {

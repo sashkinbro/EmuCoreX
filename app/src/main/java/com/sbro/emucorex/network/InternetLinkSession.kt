@@ -261,7 +261,7 @@ object InternetLinkSession {
         peerConnection?.close(); peerConnection = null
         NativeApp.resetInternetLinkTransport()
         if (deleteRoom && wasHost && code.isNotBlank() && token.isNotBlank()) {
-            runCatching { MultiplayerSignalingClient.deleteRoom(code, token) }
+            val _ = runCatching { MultiplayerSignalingClient.deleteRoom(code, token) }
         }
         roomCode = ""; roomToken = ""; lastCandidateId = 0
         remoteDescriptionApplied = false

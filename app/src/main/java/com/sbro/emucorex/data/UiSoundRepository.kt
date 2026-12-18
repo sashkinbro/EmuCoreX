@@ -119,7 +119,7 @@ class UiSoundRepository(context: Context) {
                 requireSoundPoolCanLoad(file)
             }
         } finally {
-            runCatching { retriever.release() }
+            val _ = runCatching { retriever.release() }
         }
     }
 

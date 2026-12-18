@@ -94,7 +94,7 @@ class GameLibraryCacheRepository(context: Context) {
     }
 
     fun save(rootPath: String, games: List<GameItem>, preferEnglishTitles: Boolean = false) {
-        synchronized(lock) {
+        val _ = synchronized(lock) {
             runCatching {
                 cacheFile.parentFile?.mkdirs()
                 val rootObject = if (cacheFile.exists()) {

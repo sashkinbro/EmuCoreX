@@ -8,7 +8,7 @@ internal object AndroidSocInfo {
         buildList {
             // Some ROMs expose the SoC only in these read-only properties. Hidden
             // API restrictions may reject access; sysfs/DT and Build still work.
-            runCatching {
+            val _ = runCatching {
                 val getter = Class.forName("android.os.SystemProperties")
                     .getMethod("get", String::class.java)
                 listOf("ro.soc.model", "ro.vendor.soc.model", "ro.board.platform", "ro.hardware")

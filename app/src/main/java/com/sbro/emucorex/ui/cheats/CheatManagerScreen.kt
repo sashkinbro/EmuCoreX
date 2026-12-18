@@ -524,7 +524,7 @@ fun CheatManagerScreen(onBackClick: () -> Unit) {
                                             compatible = true,
                                             working = workingId == pack.id,
                                             installed = installedPacks.any { it.id == pack.id },
-                                            onSource = { runCatching { uriHandler.openUri(pack.sourceUrl) } },
+                                            onSource = { val _ = runCatching { uriHandler.openUri(pack.sourceUrl) } },
                                             onDownload = {
                                                 if (workingId == null) {
                                                     val capturedIdentity = identity
@@ -588,7 +588,7 @@ fun CheatManagerScreen(onBackClick: () -> Unit) {
                                             pack = pack,
                                             compatible = false,
                                             working = false,
-                                            onSource = { runCatching { uriHandler.openUri(pack.sourceUrl) } },
+                                            onSource = { val _ = runCatching { uriHandler.openUri(pack.sourceUrl) } },
                                             onDownload = {}
                                         )
                                     }

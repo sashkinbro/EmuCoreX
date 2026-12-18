@@ -214,7 +214,7 @@ fun HubImageViewer(
                         .fillMaxWidth()
                         .background(Color.Black.copy(alpha = 0.62f))
                         .clickable(enabled = current.sourceUrl != null) {
-                            current.sourceUrl?.let { runCatching { uriHandler.openUri(it) } }
+                            current.sourceUrl?.let { val _ = runCatching { uriHandler.openUri(it) } }
                         }
                         .windowInsetsPadding(
                             WindowInsets.displayCutout.union(WindowInsets.systemBars)

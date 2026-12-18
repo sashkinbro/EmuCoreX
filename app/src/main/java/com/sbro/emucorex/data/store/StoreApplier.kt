@@ -137,7 +137,7 @@ class StoreApplier(context: Context) {
         )
         val image = StorePackageInstaller.WALLPAPER_IMAGES.map { File(installed.directory, it) }.firstOrNull(File::isFile)
             ?: return StoreApplyResult.NOT_INSTALLED
-        HomeBackgroundRepository(appContext).install(image, HomeBackgroundType.IMAGE).getOrElse { return StoreApplyResult.FAILED }
+        val _ = HomeBackgroundRepository(appContext).install(image, HomeBackgroundType.IMAGE).getOrElse { return StoreApplyResult.FAILED }
         preferences.applyStoreWallpaper((manifest.dim * 100f).roundToInt().coerceIn(0, 85))
         return StoreApplyResult.APPLIED
     }

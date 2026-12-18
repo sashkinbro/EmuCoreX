@@ -88,7 +88,7 @@ class HubRepository private constructor(context: Context) {
             (themeRevision == null || themeRevision == channel.catalogRevision) &&
             (storeCatalogRevision == null || storeCatalogRevision == channel.catalogRevision)
         if (upToDate) {
-            dao.upsertCatalogState(previousState!!.copy(lastCheckedAtMillis = now))
+            dao.upsertCatalogState(previousState.copy(lastCheckedAtMillis = now))
             return@withContext HubSyncResult(changed = false, usedLocale = previousState.locale)
         }
 
@@ -262,7 +262,7 @@ class HubRepository private constructor(context: Context) {
     }.getOrNull()
 
     private fun writeThemeSnapshot(snapshot: HubThemeSnapshot) {
-        runCatching {
+        val _ = runCatching {
             val temporary = File(themeCatalogFile.parentFile, "${themeCatalogFile.name}.tmp")
             temporary.writeText(
                 json.encodeToString(

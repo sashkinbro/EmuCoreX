@@ -302,13 +302,13 @@ object RemotePlaySession {
         signalingPoll?.cancel(); signalingPoll = null
         controlChannel?.unregisterObserver(); controlChannel?.close(); controlChannel = null
         peer?.close(); peer = null
-        runCatching { capturer?.stopCapture() }
+        val _ = runCatching { capturer?.stopCapture() }
         capturer?.dispose(); capturer = null
         textureHelper?.dispose(); textureHelper = null
         remoteTrack = null
         _remoteVideoTrack.value = null
         if (deleteRoom && wasHost && code.isNotBlank() && token.isNotBlank()) {
-            runCatching { MultiplayerSignalingClient.deleteRoom(code, token) }
+            val _ = runCatching { MultiplayerSignalingClient.deleteRoom(code, token) }
         }
         if (wasHost) applicationContext?.let(RemotePlayCaptureService::stop)
         roomCode = ""; roomToken = ""; lastCandidateId = 0

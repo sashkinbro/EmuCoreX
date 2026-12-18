@@ -200,7 +200,7 @@ class EmuAchievementRepository(context: Context) {
                 // (denied as update) must not fail the unlock sync.
                 candidates.forEach { definition ->
                     val eventId = "achievement_${definition.id}"
-                    runCatching {
+                    val _ = runCatching {
                         firestore.collection(PUBLIC_PROFILES).document(uid).collection(FEED).document(eventId)
                             .set(mapOf(
                                 "uid" to uid,

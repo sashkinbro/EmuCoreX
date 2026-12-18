@@ -671,7 +671,7 @@ fun Ps2ShellScreen(
     LaunchedEffect(Unit) {
         if (Ps2ShellSessionCache.biosAssetsLoaded) return@LaunchedEffect
         withContext(Dispatchers.IO) {
-            runCatching {
+            val _ = runCatching {
                 val path = appPreferences.biosPath.first()
                 val selection = DocumentPathResolver.prepareBiosSelection(
                     context,
@@ -777,7 +777,7 @@ fun Ps2ShellScreen(
     val orientationToken = remember { "ps2shell_${System.identityHashCode(Any())}" }
 
     remember(context) {
-        runCatching {
+        val _ = runCatching {
             // Rubik: soft rounded sans, the closest bundled match to the PS2 OSD font (Cyrillic-safe).
             val base = ResourcesCompat.getFont(context, R.font.rubik_variable)
             if (base != null) {
@@ -847,7 +847,7 @@ fun Ps2ShellScreen(
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 holder.addCallback(object : SurfaceHolder.Callback {
                     override fun surfaceCreated(holder: SurfaceHolder) {
-                        runCatching {
+                        val _ = runCatching {
                             holder.surface.setFrameRate(60f, Surface.FRAME_RATE_COMPATIBILITY_DEFAULT)
                         }
                     }
@@ -973,7 +973,7 @@ fun Ps2ShellScreen(
             addAction(ConnectivityManager.CONNECTIVITY_ACTION)
             addAction("android.media.VOLUME_CHANGED_ACTION")
         }
-        runCatching { context.registerReceiver(statusReceiver, filter) }
+        val _ = runCatching { context.registerReceiver(statusReceiver, filter) }
 
         Ps2ShellHost.setGameLaunchListener { gamePath ->
             if (gamePath.isNotBlank()) {
@@ -1180,7 +1180,7 @@ fun Ps2ShellScreen(
             Ps2ShellAudio.pauseAudio()
             UiSoundManager.setNativeShellActive(false)
             (context as? Activity)?.window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-            runCatching { context.unregisterReceiver(statusReceiver) }
+            val _ = runCatching { context.unregisterReceiver(statusReceiver) }
             lifecycleOwner.lifecycle.removeObserver(observer)
             Ps2ShellHost.setGameLaunchListener(null)
             Ps2ShellHost.setSaveLaunchListener(null)

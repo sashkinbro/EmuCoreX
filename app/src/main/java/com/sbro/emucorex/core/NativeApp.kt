@@ -489,7 +489,7 @@ object NativeApp {
             copyAssetTree(appContext, RESOURCE_ROOT, resourceDir)
             verifyBundledPatchArchive(patchesFile)
             if (assetsStamp != null) {
-                runCatching { stampFile.writeText(assetsStamp) }
+                val _ = runCatching { stampFile.writeText(assetsStamp) }
             }
         }
         renderGameDbUserOverrides(appContext, dataRootDir)
@@ -624,7 +624,7 @@ object NativeApp {
 
     private fun releaseSoundPlayer(player: MediaPlayer) {
         activeSoundPlayers.remove(player)
-        runCatching { player.release() }
+        val _ = runCatching { player.release() }
     }
 
     @JvmStatic

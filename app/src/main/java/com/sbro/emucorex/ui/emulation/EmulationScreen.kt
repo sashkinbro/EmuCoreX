@@ -497,7 +497,7 @@ private class EmulationSurfaceView(context: Context) : SurfaceView(context) {
         if (lastReportedDisplayRefreshRate.isNaN() ||
             kotlin.math.abs(lastReportedDisplayRefreshRate - actualDisplayRate) >= 0.1f
         ) {
-            runCatching { NativeApp.setDisplayRefreshRate(actualDisplayRate) }
+            val _ = runCatching { NativeApp.setDisplayRefreshRate(actualDisplayRate) }
             lastReportedDisplayRefreshRate = actualDisplayRate
         }
         val normalized = resolveRequestedRate()
@@ -541,7 +541,7 @@ private class EmulationSurfaceView(context: Context) : SurfaceView(context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
             holder.surface.isValid && (changed || forceSurfaceUpdate)
         ) {
-            runCatching {
+            val _ = runCatching {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                     holder.surface.setFrameRate(
                         normalized,

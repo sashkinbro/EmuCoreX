@@ -496,7 +496,7 @@ private fun NetworkSettingsTab(
                 label = stringResource(R.string.settings_network_open_wifi_settings),
                 value = stringResource(R.string.settings_network_open_wifi_settings_desc),
                 onClick = {
-                    runCatching { context.startActivity(Intent(AndroidSettings.ACTION_WIRELESS_SETTINGS)) }
+                    val _ = runCatching { context.startActivity(Intent(AndroidSettings.ACTION_WIRELESS_SETTINGS)) }
                 }
             )
             if (uiState.dev9LocalLinkMode == AppPreferences.DEV9_LOCAL_LINK_HOST) {

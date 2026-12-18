@@ -147,7 +147,7 @@ object RetroAchievementsLiveStateManager {
         seedFromPreferences(EmulatorBridge.getContext())
 
         scope.launch(Dispatchers.IO) {
-            runCatching { RetroAchievementsBridge.nativeRequestState() }
+            val _ = runCatching { RetroAchievementsBridge.nativeRequestState() }
         }
     }
 

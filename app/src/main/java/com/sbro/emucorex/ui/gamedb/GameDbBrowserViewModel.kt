@@ -203,7 +203,7 @@ class GameDbBrowserViewModel(application: Application) : AndroidViewModel(applic
         renderJob = renderScope.launch {
             delay(RENDER_DEBOUNCE_MS)
             val context = getApplication<Application>()
-            runCatching {
+            val _ = runCatching {
                 GameDbOverrideRenderer.render(context, NativeApp.dataRoot(context), force = true)
             }
         }

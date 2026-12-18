@@ -364,7 +364,7 @@ private fun getOrCreateRemoteImageCacheFile(context: android.content.Context, ur
         tempFile.delete()
     }
     if (receivedNotFound) {
-        runCatching { missFile.writeText(System.currentTimeMillis().toString()) }
+        val _ = runCatching { missFile.writeText(System.currentTimeMillis().toString()) }
     }
     return null
 }

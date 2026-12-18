@@ -227,7 +227,7 @@ class FrameGenerationManager(context: Context) {
 
     fun applySettingsToNative(settings: FrameGenerationSettings, setup: FrameGenerationSetup = snapshot()) {
         val enabled = settings.enabled && setup.isReady
-        runCatching {
+        val _ = runCatching {
             NativeSettingsBatch.run {
                 NativeApp.setSetting(SECTION, "LsfgDllPath", "string", setup.dllPath.orEmpty())
                 NativeApp.setSetting(SECTION, "LsfgMultiplier", "int", settings.multiplier.coerceIn(2, 4).toString())
