@@ -29,6 +29,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
+import androidx.compose.foundation.gestures.BringIntoViewSpec
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Apps
@@ -698,7 +702,13 @@ private fun SideNavigation(
             (navigateCheatManager != null && DrawerItemId.CHEAT_MANAGER !in hiddenDrawerItems) ||
             (navigateSaveManager != null && DrawerItemId.SAVE_STATES !in hiddenDrawerItems)
 
+    // With a remote or a gamepad, focus scrolls the drawer only until the focused row touches the edge, so the
+    // last row sat flush against the bottom with its padding out of view. Rows come into view with a margin
+    // instead, which also reveals the padding at either end.
+    val focusMargin = with(LocalDensity.current) { (drawerInset + drawerBottomInset + 16.dp).toPx() }
+    val drawerBringIntoView = remember(focusMargin) { MarginBringIntoViewSpec(focusMargin) }
     val content: @Composable () -> Unit = {
+        CompositionLocalProvider(LocalBringIntoViewSpec provides drawerBringIntoView) {
         Column(
             modifier = Modifier
                 .fillMaxHeight()
@@ -950,6 +960,7 @@ private fun SideNavigation(
                 }
             }
         }
+        }
 
         if (showResetDialog && onResetAllSettings != null) {
             com.sbro.emucorex.ui.common.DestructiveConfirmDialog(
@@ -1118,6 +1129,22 @@ private fun Modifier.activateDrawerItemOnGamepad(onClick: () -> Unit): Modifier 
                 true
             }
             else -> false
+        }
+    }
+}
+
+/** Brings a focused row into view [margin] px clear of the edge, instead of flush against it. */
+@OptIn(ExperimentalFoundationApi::class)
+private class MarginBringIntoViewSpec(private val margin: Float) : BringIntoViewSpec {
+    override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float {
+        val start = offset - margin
+        val end = offset + size + margin
+        return when {
+            start >= 0f && end <= containerSize -> 0f
+            // Taller than the window with its margins: line up its top.
+            end - start > containerSize -> start
+            start < 0f -> start
+            else -> end - containerSize
         }
     }
 }
