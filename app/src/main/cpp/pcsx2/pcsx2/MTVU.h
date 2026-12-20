@@ -51,7 +51,9 @@ public:
 		InterruptFlagVUTBit = 1 << 4,
 	};
 
-	std::atomic<u32> mtvuInterrupts; // Used for GS Signal, Finish etc, plus VU End/T-Bit
+	alignas(__cachelinesize) std::atomic<u64> m_ato_ends{0}; // Monotonic VU1 E-bit counter (written by VU1 thread)
+	alignas(__cachelinesize) u64 m_ends_seen{0};            // Consumed E-bit counter (EE thread only)
+	std::atomic<u32> mtvuInterrupts; // Used for GS Signal, Finish etc, plus VU T-Bit (and legacy freeze E-Bit)
 	std::atomic<u64> gsLabel; // Used for GS Label command
 	std::atomic<u64> gsSignal; // Used for GS Signal command
 
@@ -87,11 +89,33 @@ public:
 	// Waits till MTVU is done processing
 	void WaitVU(SYNCPROF_CALLER_PARAM);
 
+	__fi void NoteVUEnd()
+	{
+		m_ato_ends.store(m_ato_ends.load(std::memory_order_relaxed) + 1, std::memory_order_release);
+	}
+
+	__fi bool HasPendingVUEnd() const
+	{
+		return m_ato_ends.load(std::memory_order_acquire) != m_ends_seen;
+	}
+
+	__fi bool ConsumeVUEnds()
+	{
+		const u64 ends = m_ato_ends.load(std::memory_order_acquire);
+		if (ends == m_ends_seen)
+			return false;
+		m_ends_seen = ends;
+		return true;
+	}
+
 	// Most EE/GS polling points have no new VU-thread messages. Avoid an acquire
 	// barrier on the common empty read; Apply_MTVUChanges runs acquire/acq_rel
 	// barriers when any interrupt bit is actually set.
+	// Process monotonic E-bit completions before mtvuInterrupts so E-bit always precedes T-bit.
 	__fi void Get_MTVUChanges()
 	{
+		if (ConsumeVUEnds() && INSTANT_VU1)
+			VU0.VI[REG_VPU_STAT].UL &= ~0xFF00;
 		const u32 interrupts = mtvuInterrupts.load(std::memory_order_relaxed);
 		if (interrupts)
 			Apply_MTVUChanges(interrupts);

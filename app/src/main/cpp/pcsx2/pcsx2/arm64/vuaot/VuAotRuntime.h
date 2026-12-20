@@ -31,6 +31,7 @@ namespace mvu_aot
 	void FinishBaselineCompile(microVU& mvu);
 	void RememberHydratedBlock(microVU& mvu, microProgram* owner, microBlock* block, u32 pc, const void* state);
 	// Owner-only framed body hook; never publishes into an active compiler.
+	bool HasPublishedJobs(microVU& mvu);
 	bool CompileBody(microVU& mvu, const vuaot::MvuBlockTrace& trace);
 	void* Dispatch(microVU& mvu, u32 pc, void* baselineEntry);
 	void* AfterJump(microVU& mvu, u32 pc, const void* state, void* baselineEntry);
@@ -45,9 +46,9 @@ namespace mvu_aot
 		u64 savedRecords = 0, savedPlanJobs = 0;
 		u64 singleDeclines = 0, timingDeclines = 0, unsupportedDeclines = 0, publishRejects = 0;
 		u64 readyDeferred = 0, readyPublished = 0, readyStale = 0, readyEvicted = 0, readyDuplicates = 0;
+		u64 dispatchSlowKeys = 0, dispatchFastEntries = 0;
 #if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
 		u64 automaticJobs = 0;
-		u64 dispatchSlowKeys = 0, dispatchFastEntries = 0;
 		u64 quietSaveAttempts = 0, quietSaveQueues = 0;
 #endif
 	};

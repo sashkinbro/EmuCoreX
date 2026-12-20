@@ -69,6 +69,8 @@ bool SaveStateBase::mtvuFreeze()
 	}
 
 	u32 gsInterrupts = vu1Thread.mtvuInterrupts.load();
+	if (IsSaving() && vu1Thread.HasPendingVUEnd())
+		gsInterrupts |= VU_Thread::InterruptFlagVUEBit;
 	Freeze(gsInterrupts);
 	vu1Thread.mtvuInterrupts.store(gsInterrupts);
 	u64 gsSignal = vu1Thread.gsSignal.load();
@@ -146,6 +148,8 @@ void VU_Thread::Reset()
 	std::memset(&vifRegs, 0, sizeof(vifRegs));
 	for (size_t i = 0; i < 4; ++i)
 		vu1Thread.vuCycles[i] = 0;
+	vu1Thread.m_ato_ends.store(0, std::memory_order_relaxed);
+	vu1Thread.m_ends_seen = 0;
 	vu1Thread.mtvuInterrupts = 0;
 }
 

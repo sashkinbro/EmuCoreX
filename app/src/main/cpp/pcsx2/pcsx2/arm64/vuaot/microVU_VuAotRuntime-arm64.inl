@@ -1194,6 +1194,55 @@ namespace mvu_aot
 		runtime.lastPublishedBytesForTest = 0;
 		runtime.lastPublishedCodeBytesForTest = 0;
 		#endif
+		if (runtime.stats.dispatches > 0 || runtime.stats.dispatchFastEntries > 0 || runtime.stats.dispatchSlowKeys > 0)
+		{
+			u64 bails = 0;
+			for (const auto& [program, state] : runtime.programs)
+				for (const auto& job : state.jobs)
+					bails += job->counters.bail[0] + job->counters.bail[1];
+			const Stats st = runtime.stats;
+			const u64 total_disp = st.dispatchFastEntries + st.dispatchSlowKeys;
+			const double fast_pct = total_disp ? (100.0 * static_cast<double>(st.dispatchFastEntries) / static_cast<double>(total_disp)) : 0.0;
+#if defined(__ANDROID__)
+			__android_log_print(ANDROID_LOG_INFO, "EmuCoreX",
+				"VU1_AOT_SUMMARY gen=%llu programs=%zu regions=%llu dispatches=%llu fast=%llu slow=%llu fast_pct=%.1f bodies=%llu retiers=%llu saved=%llu plans=%llu declines=%llu/%llu/%llu/%llu bails=%llu",
+				static_cast<unsigned long long>(runtime.generation),
+				runtime.programs.size(),
+				static_cast<unsigned long long>(regionCount.load(std::memory_order_relaxed)),
+				static_cast<unsigned long long>(st.dispatches),
+				static_cast<unsigned long long>(st.dispatchFastEntries),
+				static_cast<unsigned long long>(st.dispatchSlowKeys),
+				fast_pct,
+				static_cast<unsigned long long>(st.bodyBlocks),
+				static_cast<unsigned long long>(st.retiers),
+				static_cast<unsigned long long>(st.savedRecords),
+				static_cast<unsigned long long>(st.savedPlanJobs),
+				static_cast<unsigned long long>(st.singleDeclines),
+				static_cast<unsigned long long>(st.timingDeclines),
+				static_cast<unsigned long long>(st.unsupportedDeclines),
+				static_cast<unsigned long long>(st.publishRejects),
+				static_cast<unsigned long long>(bails));
+#else
+			Console.WriteLn(
+				"VU1_AOT_SUMMARY gen=%llu programs=%zu regions=%llu dispatches=%llu fast=%llu slow=%llu fast_pct=%.1f bodies=%llu retiers=%llu saved=%llu plans=%llu declines=%llu/%llu/%llu/%llu bails=%llu",
+				static_cast<unsigned long long>(runtime.generation),
+				runtime.programs.size(),
+				static_cast<unsigned long long>(regionCount.load(std::memory_order_relaxed)),
+				static_cast<unsigned long long>(st.dispatches),
+				static_cast<unsigned long long>(st.dispatchFastEntries),
+				static_cast<unsigned long long>(st.dispatchSlowKeys),
+				fast_pct,
+				static_cast<unsigned long long>(st.bodyBlocks),
+				static_cast<unsigned long long>(st.retiers),
+				static_cast<unsigned long long>(st.savedRecords),
+				static_cast<unsigned long long>(st.savedPlanJobs),
+				static_cast<unsigned long long>(st.singleDeclines),
+				static_cast<unsigned long long>(st.timingDeclines),
+				static_cast<unsigned long long>(st.unsupportedDeclines),
+				static_cast<unsigned long long>(st.publishRejects),
+				static_cast<unsigned long long>(bails));
+#endif
+		}
 		++runtime.generation;
 		runtime.programs.clear();
 #if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
@@ -1386,6 +1435,13 @@ namespace mvu_aot
 			else NoteDecline(*job);
 		}
 		return changed;
+	}
+	bool HasPublishedJobs(microVU& mvu)
+	{
+		if (mvu.index != 1 || !Enabled() || !oakHasBlock() || vuaot::g_vuAotShadowCompile)
+			return false;
+		const auto owner = runtime.programs.find(mvu.prog.cur);
+		return owner != runtime.programs.end() && !owner->second.jobs.empty();
 	}
 	bool CompileBody(microVU& mvu, const vuaot::MvuBlockTrace& trace)
 	{
@@ -1670,16 +1726,12 @@ namespace mvu_aot
 		if (CanDispatchWarm(mvu, baselineEntry))
 		{
 			CountDispatch(*runtime.cursorProgram, viaJump);
-#if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
 			++runtime.stats.dispatchFastEntries;
-#endif
 			return baselineEntry;
 		}
 		// Baseline resolution during publication can compile another node and
 		// overwrite lpState. Selection must use this dispatch's original key.
-#if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
 		++runtime.stats.dispatchSlowKeys;
-#endif
 		microRegInfo entryKey;
 		std::memcpy(&entryKey, state, sizeof(entryKey));
         // Match the baseline entry lookup, including hydrated programs whose

@@ -41,6 +41,7 @@ struct Out
     u32 mac = 0, status = 0, clip = 0, q = 0, p = 0, i = 0, r = 0;
     std::vector<u8> mem;
     u32 interrupts = 0;
+    bool pendingEnd = false;
     u32 packets = 0;
     bool crashed = false;
 };
@@ -188,6 +189,8 @@ static Out RunOn(const Case& c, bool concurrent, bool resetPath = true, bool kee
     if (resetPath)
         path.Reset();
     vu1Thread.mtvuInterrupts.store(0);
+    vu1Thread.m_ato_ends.store(0, std::memory_order_relaxed);
+    vu1Thread.m_ends_seen = 0;
     vu1Thread.gsSignal.store(0);
     vu1Thread.gsLabel.store(0);
     std::memset(&vu1Thread.vifRegs, 0, sizeof(vu1Thread.vifRegs));
@@ -261,6 +264,7 @@ static Out RunOn(const Case& c, bool concurrent, bool resetPath = true, bool kee
     if (!ok.load())
         o.crashed = true;
     o.interrupts = vu1Thread.mtvuInterrupts.load();
+    o.pendingEnd = vu1Thread.HasPendingVUEnd();
     for (u32 i = 0; i < 128; ++i) o.vf[i] = vu.VF[i >> 2].UL[i & 3];
     for (u32 i = 0; i < 16; ++i) o.vi[i] = vu.VI[i].UL & 0xffff;
     std::memcpy(o.acc, &vu.ACC, 16);
@@ -273,6 +277,8 @@ static Out RunOn(const Case& c, bool concurrent, bool resetPath = true, bool kee
     o.r = vu.VI[REG_R].UL;
     o.mem.assign(mem, mem + 0x4000);
     vu1Thread.mtvuInterrupts.store(0);
+    vu1Thread.m_ato_ends.store(0, std::memory_order_relaxed);
+    vu1Thread.m_ends_seen = 0;
     if (!keepPath)
     {
         path.Reset();
@@ -392,11 +398,11 @@ static void Run()
             groups.Record("MTVU on vs off [" + Family(d) + "]" + std::string(xg ? " XgKickHack" : "") + (conc ? " concurrent" : ""), c.prog.w.size(), d + " " + tag);
             bad = true;
         }
-        if (on.interrupts != VU_Thread::InterruptFlagVUEBit)
+        if (!on.pendingEnd || on.interrupts != 0)
         {
             char ex[200];
-            std::snprintf(ex, sizeof(ex), "interrupts=%x expected=%x %s", on.interrupts, static_cast<u32>(VU_Thread::InterruptFlagVUEBit), tag.c_str());
-            groups.Record("MTVU interrupt flags after E-bit", c.prog.w.size(), ex);
+            std::snprintf(ex, sizeof(ex), "pendingEnd=%d interrupts=%x expected pendingEnd=1 interrupts=0 %s", on.pendingEnd ? 1 : 0, on.interrupts, tag.c_str());
+            groups.Record("MTVU E-bit counter after E-bit", c.prog.w.size(), ex);
             bad = true;
         }
         if (on.packets != 1)

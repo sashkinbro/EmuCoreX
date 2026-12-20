@@ -1055,3 +1055,62 @@ void VU1_JitGetBlockProfiles(std::vector<JitBlockProfile>& outBlocks)
 {
 	VU_JitGetBlockProfiles(1, outBlocks);
 }
+
+#if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS) && !defined(NDEBUG)
+extern "C" void EmuCoreXOracleTestLazyJumpCache(void (*check)(bool, const char*))
+{
+	bool ok = (sizeof(microJumpCache) == 16u && kMicroJumpCacheEntries * sizeof(microJumpCache) == 32768u);
+	microJumpCache* jc = mVUAllocJumpCache();
+	ok &= (jc != nullptr);
+	if (jc)
+	{
+		for (size_t i = 0; i < kMicroJumpCacheEntries; ++i)
+			if (jc[i].prog != nullptr || jc[i].x86ptrStart != nullptr) { ok = false; break; }
+
+		const size_t probes[] = {0u, 511u, 1024u, 2047u};
+		for (size_t p : probes)
+		{
+			jc[p].prog = reinterpret_cast<microProgram*>(0x1000u + p);
+			jc[p].x86ptrStart = reinterpret_cast<void*>(0x2000u + p);
+		}
+		for (size_t p : probes)
+		{
+			if (jc[p].prog != reinterpret_cast<microProgram*>(0x1000u + p) ||
+				jc[p].x86ptrStart != reinterpret_cast<void*>(0x2000u + p))
+				ok = false;
+			if (p > 0 && (jc[p - 1].prog != nullptr || jc[p - 1].x86ptrStart != nullptr))
+				ok = false;
+			if (p + 1 < kMicroJumpCacheEntries && (jc[p + 1].prog != nullptr || jc[p + 1].x86ptrStart != nullptr))
+				ok = false;
+		}
+		mVUFreeJumpCache(jc);
+		ok &= (jc == nullptr);
+	}
+	mVUFreeJumpCache(jc);
+	check(ok, "vu-wave2b-opt VU-5 lazy microJumpCache zero-init and sparse isolation");
+
+	bool stress_ok = true;
+	for (u32 iter = 0; iter < 128; ++iter)
+	{
+		microJumpCache* tmp = mVUAllocJumpCache();
+		if (!tmp) { stress_ok = false; break; }
+		const size_t idx = (iter * 19u) & (kMicroJumpCacheEntries - 1u);
+		tmp[idx].x86ptrStart = reinterpret_cast<void*>(static_cast<uintptr_t>(0x3000u + iter));
+		if (tmp[idx].x86ptrStart != reinterpret_cast<void*>(static_cast<uintptr_t>(0x3000u + iter)))
+			stress_ok = false;
+		mVUFreeJumpCache(tmp);
+		if (tmp != nullptr) { stress_ok = false; break; }
+	}
+	check(stress_ok, "vu-wave2b-opt VU-5 128 alloc/touch/free cycles");
+}
+
+extern "C" bool EmuCoreXOracleVuAotHasPublishedJobs1()
+{
+	return mvu_aot::HasPublishedJobs(microVU1);
+}
+
+extern "C" void EmuCoreXOracleVuAotReset1()
+{
+	mvu_aot::Reset(microVU1);
+}
+#endif

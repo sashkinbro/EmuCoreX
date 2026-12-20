@@ -977,7 +977,7 @@ void* mVUcompile(microVU& mVU, u32 startPC, uptr pState)
 	u32 x = 0;
 	u32 profiler_last_pc = mVUstartPC;
 	bool nativeBody = false;
-	if (isVU1 && mvu_aot::Enabled())
+	if (isVU1 && mvu_aot::HasPublishedJobs(mVU))
 	{
 		vuaot::MvuBlockTrace trace;
 		mVUbuildBlockTrace(mVU, startPC, trace);
