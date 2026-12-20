@@ -209,6 +209,8 @@ void MTGS::ThreadEntryPoint()
 	}
 }
 
+static MTGS::ReadSpinLearner s_read_spin_learner;
+
 void MTGS::ResetGS(bool hardware_reset)
 {
 	// MTGS Reset process:
@@ -221,6 +223,7 @@ void MTGS::ResetGS(bool hardware_reset)
 		s_ReadPos = s_WritePos.load();
 		s_QueuedFrameCount = 0;
 		s_VsyncSignalListener = 0;
+		s_read_spin_learner.Reset();
 	}
 
 	SendSimplePacket(Command::Reset, static_cast<int>(hardware_reset), 0, 0);
@@ -321,7 +324,7 @@ void MTGS::InitAndReadFIFO(u8* mem, u32 qwc)
 	}
 
 	SendPointerPacket(Command::InitAndReadFIFO, qwc, mem);
-	WaitGS(false, false, false);
+	WaitGS(false, false, false, true);
 }
 
 union PacketTagType
@@ -721,7 +724,7 @@ void MTGS::MainLoop()
 // If syncRegs, then writes pcsx2's gs regs to MTGS's internal copy
 // If weakWait, then this function is allowed to exit after MTGS finished a path1 packet
 // If isMTVU, then this implies this function is being called from the MTVU thread...
-void MTGS::WaitGS(bool syncRegs, bool weakWait, bool isMTVU)
+void MTGS::WaitGS(bool syncRegs, bool weakWait, bool isMTVU, bool allowSpin)
 {
 	pxAssertMsg(IsOpen(), "MTGS Warning!  WaitGS issued on a closed thread.");
 	if (!IsOpen()) [[unlikely]]
@@ -765,12 +768,26 @@ void MTGS::WaitGS(bool syncRegs, bool weakWait, bool isMTVU)
 	}
 	else
 	{
+		const bool need_wait = s_ReadPos.load(std::memory_order_relaxed) != s_WritePos.load(std::memory_order_relaxed);
 #ifdef EMUCOREX_SYNC_PROF
-		SyncProf::BlockTimer prof_strong(SyncProf::SiteMtgsWaitGsStrong,
-			s_ReadPos.load(std::memory_order_relaxed) != s_WritePos.load(std::memory_order_relaxed));
+		SyncProf::BlockTimer prof_strong(SyncProf::SiteMtgsWaitGsStrong, need_wait);
 #endif
-		if (!s_sem_event.WaitForEmpty())
+		if (allowSpin && need_wait && s_read_spin_learner.ShouldSpin())
+		{
+			const u64 freq = GetTickFrequency();
+			const u64 t0 = GetCPUTicks();
+			if (!s_sem_event.WaitForEmptyWithSpin())
+				pxFailRel("MTGS Thread Died");
+			if (freq > 0)
+			{
+				const u64 elapsed_ns = ((GetCPUTicks() - t0) * 1'000'000'000ULL) / freq;
+				s_read_spin_learner.RecordResult(elapsed_ns <= SPIN_TIME_NS);
+			}
+		}
+		else if (!s_sem_event.WaitForEmpty())
+		{
 			pxFailRel("MTGS Thread Died");
+		}
 	}
 
 	pxAssert(!(weakWait && syncRegs) && "No synchronization for this!");

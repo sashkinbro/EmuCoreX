@@ -18,10 +18,6 @@
 #include "MTVU.h"
 #include "VMManager.h"
 
-#if defined(__ANDROID__)
-#include "emucorex/android_adpf.h"
-#endif
-
 // A half-second window keeps the overlay responsive after a hitch without becoming noisy.
 static const float UPDATE_INTERVAL = 0.5f;
 
@@ -237,21 +233,6 @@ void PerformanceMetrics::Update(bool gs_register_write, bool fb_blit, bool is_sk
 			s_frame_time_history_active = false;
 		s_unskipped_frames_since_last_update++;
 	}
-
-#if defined(__ANDROID__)
-	if (!is_skipping_present)
-	{
-		static Common::Timer::Value s_adpf_last_frame_ticks = 0;
-		const Common::Timer::Value adpf_now = Common::Timer::GetCurrentValue();
-		if (s_adpf_last_frame_ticks != 0)
-		{
-			const double elapsed_sec = Common::Timer::ConvertValueToSeconds(adpf_now - s_adpf_last_frame_ticks);
-			if (elapsed_sec > 0.0)
-				AndroidAdpf::ReportActualDuration(static_cast<int64_t>(elapsed_sec * 1'000'000'000.0));
-		}
-		s_adpf_last_frame_ticks = adpf_now;
-	}
-#endif
 
 	s_frames_since_last_update++;
 	s_gs_privileged_register_writes_since_last_update += static_cast<u32>(gs_register_write);

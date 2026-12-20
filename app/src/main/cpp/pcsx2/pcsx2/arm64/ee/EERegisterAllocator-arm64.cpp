@@ -31,50 +31,67 @@ void _initX86regs()
 	g_x86checknext = 0;
 }
 
-int _getFreeX86reg(int mode)
+int _getFreeX86reg(int mode, int type)
 {
     int i, tempi = -1;
     u32 bestcount = 0x10000;
+    const bool require_callee_saved = (mode & MODE_CALLEESAVED) != 0;
+    // Allow callee-saved X20-X23 for guest EE GPRs only; keep IOP (X86TYPE_PSX),
+    // VIREG, FPRC, and non-MODE_CALLEESAVED TEMP strictly caller-saved.
+    const bool allow_callee_saved = require_callee_saved || (type == X86TYPE_GPR);
 
-    for (i = 0; i < iREGCNT_GPR; ++i)
+    // 1. Prefer free caller-saved registers first (preserves X20-X23 for MODE_CALLEESAVED bursts).
+    if (!require_callee_saved)
     {
-        const int reg = (g_x86checknext + i) % iREGCNT_GPR;
-        if (x86regs[reg].inuse || !_isAllocatableX86reg(reg))
-            continue;
-
-        if (mode & MODE_CALLEESAVED) {
-            if(!oakIsCalleeSavedRegister(reg)) {
-                continue;
-            }
-        } else {
-            if(!oakIsCallerSaved(reg)) {
-                continue;
-            }
-        }
-
-        if ((mode & MODE_COP2) && mVUIsReservedCOP2(reg))
-            continue;
-
-        if (x86regs[reg].inuse == 0)
+        for (i = 0; i < iREGCNT_GPR; ++i)
         {
+            const int reg = (g_x86checknext + i) % iREGCNT_GPR;
+            if (x86regs[reg].inuse || !_isAllocatableX86reg(reg) || !oakIsCallerSaved(reg))
+                continue;
+
+            if ((mode & MODE_COP2) && mVUIsReservedCOP2(reg))
+                continue;
+
             g_x86checknext = (reg + 1) % iREGCNT_GPR;
             return reg;
         }
     }
 
+    // 2. Then use free callee-saved registers when permitted.
+    if (allow_callee_saved)
+    {
+        for (i = 0; i < iREGCNT_GPR; ++i)
+        {
+            if (x86regs[i].inuse || !_isAllocatableX86reg(i) || !oakIsCalleeSavedRegister(i))
+                continue;
+
+            if ((mode & MODE_COP2) && mVUIsReservedCOP2(i))
+                continue;
+
+            return i;
+        }
+    }
+
+    // 3. Otherwise evict the least-recently-used non-needed eligible register.
     for (i = 0; i < iREGCNT_GPR; ++i)
     {
         if (!_isAllocatableX86reg(i))
             continue;
 
-        if (mode & MODE_CALLEESAVED) {
-            if(!oakIsCalleeSavedRegister(i)) {
+        if (require_callee_saved)
+        {
+            if (!oakIsCalleeSavedRegister(i))
                 continue;
-            }
-        } else {
-            if(!oakIsCallerSaved(i)) {
+        }
+        else if (allow_callee_saved)
+        {
+            if (!oakIsCallerSaved(i) && !oakIsCalleeSavedRegister(i))
                 continue;
-            }
+        }
+        else
+        {
+            if (!oakIsCallerSaved(i))
+                continue;
         }
 
         if ((mode & MODE_COP2) && mVUIsReservedCOP2(i))
@@ -398,7 +415,7 @@ int _allocX86reg(int type, int reg, int mode)
 		}
 	}
 
-	const int regnum = _getFreeX86reg(mode);
+	const int regnum = _getFreeX86reg(mode, type);
 	x86regs[regnum].type = type;
 	x86regs[regnum].reg = reg;
 	x86regs[regnum].mode = mode & ~MODE_CALLEESAVED;

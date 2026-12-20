@@ -3,6 +3,7 @@
 
 #include "Common.h"
 #include "Gif_Unit.h"
+#include "MTGS.h"
 #include "MTVU.h"
 #include "VMManager.h"
 #include "Vif_Dynarec.h"
@@ -126,6 +127,8 @@ void VU_Thread::Close()
 	m_thread.Join();
 }
 
+static MTGS::ReadSpinLearner s_vu_wait_spin_learner;
+
 void VU_Thread::Reset()
 {
 	vuCycleIdx = 0;
@@ -138,6 +141,7 @@ void VU_Thread::Reset()
 	m_cached_read_sequence = 0;
 	m_committed_write_pos = 0;
 	m_batch_depth = 0;
+	s_vu_wait_spin_learner.Reset();
 	std::memset(&vif, 0, sizeof(vif));
 	std::memset(&vifRegs, 0, sizeof(vifRegs));
 	for (size_t i = 0; i < 4; ++i)
@@ -544,10 +548,25 @@ void VU_Thread::WaitVU(SYNCPROF_CALLER_DEF)
 {
 	MTVU_LOG("MTVU - WaitVU!");
 	FlushPendingWrites();
+	const bool need_wait = !IsDone();
 #ifdef EMUCOREX_SYNC_PROF
-	SyncProf::BlockTimer prof(SyncProf::SiteWaitVUFirst + static_cast<uint32_t>(sp_caller), !IsDone());
+	SyncProf::BlockTimer prof(SyncProf::SiteWaitVUFirst + static_cast<uint32_t>(sp_caller), need_wait);
 #endif
-	semaEvent.WaitForEmpty();
+	if (need_wait && s_vu_wait_spin_learner.ShouldSpin())
+	{
+		const u64 freq = GetTickFrequency();
+		const u64 t0 = GetCPUTicks();
+		semaEvent.WaitForEmptyWithSpin();
+		if (freq > 0)
+		{
+			const u64 elapsed_ns = ((GetCPUTicks() - t0) * 1'000'000'000ULL) / freq;
+			s_vu_wait_spin_learner.RecordResult(elapsed_ns <= SPIN_TIME_NS);
+		}
+	}
+	else
+	{
+		semaEvent.WaitForEmpty();
+	}
 }
 
 void VU_Thread::ExecuteVU(u32 vu_addr, u32 vif_top, u32 vif_itop, u32 fbrst)

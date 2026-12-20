@@ -55,8 +55,55 @@ namespace MTGS
 	/// the current frame with the correct proportions. Should only be called from the CPU thread.
 	void PresentCurrentFrame();
 
+	struct ReadSpinLearner
+	{
+		static constexpr u32 kSlowThreshold = 4;
+		static constexpr u32 kProbeInterval = 32;
+
+		bool spinning = true;
+		u32 consecutive_slow = 0;
+		u32 sleep_count = 0;
+
+		bool ShouldSpin()
+		{
+			if (spinning)
+				return true;
+			++sleep_count;
+			return (sleep_count % kProbeInterval) == 0;
+		}
+
+		void RecordResult(bool stayed_within_spin)
+		{
+			if (stayed_within_spin)
+			{
+				spinning = true;
+				consecutive_slow = 0;
+				sleep_count = 0;
+			}
+			else if (spinning)
+			{
+				if (++consecutive_slow >= kSlowThreshold)
+				{
+					spinning = false;
+					sleep_count = 0;
+				}
+			}
+			else
+			{
+				spinning = false;
+			}
+		}
+
+		void Reset()
+		{
+			spinning = true;
+			consecutive_slow = 0;
+			sleep_count = 0;
+		}
+	};
+
 	/// Waits for the GS to empty out the entire ring buffer contents.
-	void WaitGS(bool syncRegs = true, bool weakWait = false, bool isMTVU = false);
+	void WaitGS(bool syncRegs = true, bool weakWait = false, bool isMTVU = false, bool allowSpin = false);
 	void ResetGS(bool hardware_reset);
 
 	bool WaitForOpen();

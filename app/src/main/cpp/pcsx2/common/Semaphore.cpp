@@ -94,7 +94,13 @@ void Threading::WorkSema::WaitForWorkWithSpin()
 			m_sema.Wait();
 			break;
 		}
-		waited += ShortSpin();
+		const u32 step = ShortSpinOn(m_state, value);
+		waited += step;
+		// Linux ARM64 WFE event streams fire every ~79-107 us. After one real
+		// event-stream wake (>= 10 us), recheck the atomic once and then sleep
+		// on futex instead of entering a second full WFE period.
+		if (step >= 10'000u)
+			waited = SPIN_TIME_NS + 1;
 		value = m_state.load(std::memory_order_relaxed);
 	}
 	// Clear back to STATE_RUNNING_0 (but preserve waiting empty flag)
@@ -134,7 +140,10 @@ bool Threading::WorkSema::WaitForEmptyWithSpin()
 			return !IsDead(value); // STATE_SLEEPING or STATE_SPINNING, queue is empty!
 		if (waited > SPIN_TIME_NS && m_state.compare_exchange_weak(value, value | STATE_FLAG_WAITING_EMPTY, std::memory_order_acquire))
 			break;
-		waited += ShortSpin();
+		const u32 step = ShortSpinOn(m_state, value);
+		waited += step;
+		if (step >= 10'000u)
+			waited = SPIN_TIME_NS + 1;
 		value = m_state.load(std::memory_order_acquire);
 	}
 	pxAssertMsg(!(value & STATE_FLAG_WAITING_EMPTY), "Multiple threads attempted to wait for empty (not currently supported)");
@@ -160,12 +169,21 @@ void Threading::WorkSema::Reset()
 void Threading::UserspaceSemaphore::WaitWithSpin()
 {
 	u32 waited = 0;
-	do
+	while (true)
 	{
 		if (TryWait())
 			return;
-		waited += ShortSpin();
-	} while (waited <= SPIN_TIME_NS);
+		if (waited > SPIN_TIME_NS)
+			break;
+		const s32 cur = m_counter.load(std::memory_order_relaxed);
+		if (cur <= 0)
+		{
+			const u32 step = ShortSpinOn(m_counter, cur);
+			waited += step;
+			if (step >= 10'000u)
+				waited = SPIN_TIME_NS + 1;
+		}
+	}
 
 	Wait();
 }

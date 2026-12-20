@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0+
 
 #include "HostSys.h"
+#include <algorithm>
 #include "Console.h"
 #include "VectorIntrin.h"
 
@@ -98,6 +99,36 @@ u32 ShortSpin()
 		MultiPause();
 
 	return time;
+}
+
+u32 ShortSpinOn(const std::atomic<s32>& atom, s32 expected)
+{
+#if defined(ARCH_ARM64) && !defined(_MSC_VER)
+	static_assert(sizeof(std::atomic<s32>) == sizeof(s32) && alignof(std::atomic<s32>) == alignof(s32));
+	const u64 freq = GetTickFrequency();
+	const u64 start = GetCPUTicks();
+	const s32* ptr = reinterpret_cast<const s32*>(&atom);
+	s32 loaded = expected;
+	__asm__ __volatile__(
+		"sevl\n\t"
+		"wfe\n\t"
+		"ldaxr %w[val], [%[ptr]]\n\t"
+		"cmp %w[val], %w[exp]\n\t"
+		"b.ne 1f\n\t"
+		"wfe\n\t"
+		"1:\n\t"
+		"clrex\n\t"
+		: [val] "=&r"(loaded)
+		: [ptr] "r"(ptr), [exp] "r"(expected)
+		: "cc", "memory");
+	const u64 elapsed_ticks = GetCPUTicks() - start;
+	const u64 ns = freq ? ((elapsed_ticks * 1'000'000'000ULL) / freq) : 500ULL;
+	return static_cast<u32>(std::clamp<u64>(ns, 50ULL, 100'000'000ULL));
+#else
+	(void)atom;
+	(void)expected;
+	return ShortSpin();
+#endif
 }
 
 static u32 GetSpinTime()

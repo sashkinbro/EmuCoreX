@@ -70,8 +70,11 @@ extern "C" void EmuCoreXOracleHWSoftwareCopies(void (*check)(bool, const char*),
 #include "GameDatabase.h"
 #include <GS/Renderers/Common/GSPassScheduler.h>
 #include "common/FileSystem.h"
+#include "common/HostSys.h"
 #include "common/ScopedGuard.h"
 #include "common/Threading.h"
+#include "MTGS.h"
+#include "emucorex/android_adpf.h"
 
 #include <array>
 #include <algorithm>
@@ -12691,6 +12694,8 @@ extern "C" __attribute__((visibility("default"))) int EmuCoreXReplayVU1Fallback(
 #include "jit_oracle_wave1_regressions.inl"
 #include "jit_oracle_ee_wave1_opt.inl"
 #include "jit_oracle_vu_mtvu_opt.inl"
+#include "jit_oracle_ee_wave2_regalloc.inl"
+#include "jit_oracle_sys_wave2_opt.inl"
 extern "C" void EmuCoreXOracleGSClutAlpha(void (*check)(bool, const char*));
 
 extern "C" __attribute__((visibility("default"))) int EmuCoreXRunJitOracle(const char* suite)
@@ -13069,6 +13074,10 @@ extern "C" __attribute__((visibility("default"))) int EmuCoreXRunJitOracle(const
         EeWave1OptTests();
     else if (std::strcmp(suite, "vu-mtvu-fpcr") == 0)
         VuMtvuOptTests();
+    else if (std::strcmp(suite, "ee-wave2-regalloc") == 0)
+        EeWave2RegallocTests();
+    else if (std::strcmp(suite, "sys-wave2-opt") == 0)
+        SysWave2OptTests();
     else if (std::strcmp(suite, "gs-init-failure") == 0)
 #if defined(EMUCOREX_ENABLE_TFX_PREPARATION)
         GSInitializationFailureTests();

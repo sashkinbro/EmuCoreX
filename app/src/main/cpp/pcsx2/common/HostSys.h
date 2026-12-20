@@ -177,6 +177,9 @@ extern u64 GetAvailablePhysicalMemory();
 /// Spin for a short period of time (call while spinning waiting for a lock)
 /// Returns the approximate number of ns that passed
 extern u32 ShortSpin();
+/// ARM64 monitored WFE wait on an atomic word (falls back to ShortSpin on other arches).
+/// Returns the approximate number of ns that passed (floored at 50ns).
+extern u32 ShortSpinOn(const std::atomic<s32>& atom, s32 expected);
 /// Number of ns to spin for before sleeping a thread
 extern const u32 SPIN_TIME_NS;
 /// Like C abort() but adds the given message to the crashlog

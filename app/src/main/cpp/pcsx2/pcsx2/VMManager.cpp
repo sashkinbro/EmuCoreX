@@ -255,6 +255,10 @@ static void ResetArcadeState()
 static LimiterModeType s_limiter_mode = LimiterModeType::Nominal;
 static s64 s_limiter_ticks_per_frame = 0;
 static u64 s_limiter_frame_start = 0;
+#if defined(__ANDROID__)
+static u64 s_adpf_work_start_ticks = 0;
+static void SyncAndroidAdpfState(bool mtvu);
+#endif
 static float s_target_speed = 0.0f;
 static bool s_target_speed_can_sync_to_host = false;
 static bool s_target_speed_synced_to_host = false;
@@ -2854,28 +2858,7 @@ void VMManager::UpdateTargetSpeed()
 		ResetFrameLimiter();
 	}
 #if defined(__ANDROID__)
-	if (GetState() == VMState::Shutdown || s_limiter_mode != LimiterModeType::Nominal ||
-		s_target_speed <= 0.0f || s_target_speed > 1.05f)
-	{
-		AndroidAdpf::Shutdown();
-	}
-	else
-	{
-		const float clamped_fps = (frame_rate > 1.0f) ? std::clamp(frame_rate * s_target_speed, 25.0f, 120.0f) : 60.0f;
-		const int64_t target_ns = static_cast<int64_t>(1'000'000'000.0 / static_cast<double>(clamped_fps));
-		std::array<int32_t, 3> adpf_tids{};
-		size_t adpf_count = 0;
-		if (const u32 tid = s_vm_thread_handle.GetNativeId(); tid != 0)
-			adpf_tids[adpf_count++] = static_cast<int32_t>(tid);
-		if (const u32 tid = MTGS::GetThreadHandle().GetNativeId(); tid != 0)
-			adpf_tids[adpf_count++] = static_cast<int32_t>(tid);
-		if (EmuConfig.Speedhacks.vuThread)
-		{
-			if (const u32 tid = vu1Thread.GetThreadHandle().GetNativeId(); tid != 0)
-				adpf_tids[adpf_count++] = static_cast<int32_t>(tid);
-		}
-		AndroidAdpf::UpdateSessionThreads(adpf_tids.data(), adpf_count, target_ns);
-	}
+	SyncAndroidAdpfState(EmuConfig.Speedhacks.vuThread);
 #endif
 }
 
@@ -2892,12 +2875,20 @@ float VMManager::GetFrameRate()
 void VMManager::ResetFrameLimiter()
 {
 	s_limiter_frame_start = GetCPUTicks();
+#if defined(__ANDROID__)
+	s_adpf_work_start_ticks = 0;
+#endif
 }
 
 void VMManager::Internal::Throttle()
 {
 	if (s_target_speed == 0.0f || s_use_vsync_for_timing)
+	{
+#if defined(__ANDROID__)
+		s_adpf_work_start_ticks = 0;
+#endif
 		return;
+	}
 
 	const u64 uExpectedEnd =
 		s_limiter_frame_start +
@@ -2905,11 +2896,29 @@ void VMManager::Internal::Throttle()
 	const u64 iEnd = GetCPUTicks(); // The current tick we actually stopped on.
 	const s64 sDeltaTime = iEnd - uExpectedEnd; // The diff between when we stopped and when we expected to.
 
+#if defined(__ANDROID__)
+	if (s_adpf_work_start_ticks != 0 && iEnd > s_adpf_work_start_ticks &&
+		s_limiter_mode == LimiterModeType::Nominal && s_target_speed > 0.0f && s_target_speed <= 1.05f)
+	{
+		const u64 freq = GetTickFrequency();
+		if (freq > 0)
+		{
+			const int64_t busy_ns = static_cast<int64_t>((iEnd - s_adpf_work_start_ticks) * 1'000'000'000ULL / freq);
+			const int64_t frame_period_ns = static_cast<int64_t>(s_limiter_ticks_per_frame * 1'000'000'000ULL / freq);
+			if (AndroidAdpf::ShouldReportBusyDurationNs(busy_ns, frame_period_ns))
+				AndroidAdpf::ReportActualDuration(busy_ns);
+		}
+	}
+#endif
+
 	// If frame ran too long...
 	if (sDeltaTime >= s_limiter_ticks_per_frame)
 	{
 		// ... Fudge the next frame start over a bit. Prevents fast forward zoomies.
 		s_limiter_frame_start += (sDeltaTime / s_limiter_ticks_per_frame) * s_limiter_ticks_per_frame;
+#if defined(__ANDROID__)
+		s_adpf_work_start_ticks = GetCPUTicks();
+#endif
 		return;
 	}
 
@@ -2955,6 +2964,9 @@ void VMManager::Internal::Throttle()
 
 	// Finally, set our next frame start to when this one ends
 	s_limiter_frame_start = uExpectedEnd;
+#if defined(__ANDROID__)
+	s_adpf_work_start_ticks = GetCPUTicks();
+#endif
 }
 
 void VMManager::Internal::FrameRateChanged()
@@ -4407,10 +4419,18 @@ static void SetGSBackThreadAffinityLocked(u64 mask)
 }
 u64 VMManager::Internal::RegisterGSBackThread(const Threading::ThreadHandle* handle)
 {
-	std::lock_guard lock(s_gs_back_thread_mutex);
-	s_gs_back_thread_handle=handle?*handle:Threading::ThreadHandle();
-	if(s_gs_back_thread_handle)s_gs_back_thread_handle.SetAffinity(s_gs_back_thread_affinity);
-	return s_gs_back_thread_affinity;
+	u64 affinity = 0;
+	{
+		std::lock_guard lock(s_gs_back_thread_mutex);
+		s_gs_back_thread_handle = handle ? *handle : Threading::ThreadHandle();
+		if (s_gs_back_thread_handle)
+			s_gs_back_thread_handle.SetAffinity(s_gs_back_thread_affinity);
+		affinity = s_gs_back_thread_affinity;
+	}
+#if defined(__ANDROID__)
+	SyncAndroidAdpfState(EmuConfig.Speedhacks.vuThread);
+#endif
+	return affinity;
 }
 static u64 ChooseGSBackThreadAffinity(u64 gs_mask,u64 occupied)
 {
@@ -4447,7 +4467,7 @@ static void SyncAndroidAdpfState(bool mtvu)
 		return;
 	}
 
-	std::array<int32_t, 3> adpf_tids{};
+	std::array<int32_t, 5> adpf_tids{};
 	size_t adpf_count = 0;
 	if (const u32 tid = s_vm_thread_handle.GetNativeId(); tid != 0)
 		adpf_tids[adpf_count++] = static_cast<int32_t>(tid);
@@ -4458,10 +4478,21 @@ static void SyncAndroidAdpfState(bool mtvu)
 		if (const u32 tid = vu1Thread.GetThreadHandle().GetNativeId(); tid != 0)
 			adpf_tids[adpf_count++] = static_cast<int32_t>(tid);
 	}
-	const float fps = VMManager::GetFrameRate();
-	const float clamped_fps = (fps > 1.0f) ? std::clamp(fps * s_target_speed, 25.0f, 120.0f) : 60.0f;
+	if (IopThread::g_thread.IsRunning())
+	{
+		if (const u32 tid = IopThread::g_thread.GetThreadHandle().GetNativeId(); tid != 0)
+			adpf_tids[adpf_count++] = static_cast<int32_t>(tid);
+	}
+	u32 gs_back_tid = 0;
+	{
+		std::lock_guard lock(s_gs_back_thread_mutex);
+		gs_back_tid = s_gs_back_thread_handle.GetNativeId();
+	}
+	if (gs_back_tid != 0)
+		adpf_tids[adpf_count++] = static_cast<int32_t>(gs_back_tid);
+
 	AndroidAdpf::UpdateSessionThreads(adpf_tids.data(), adpf_count,
-		static_cast<int64_t>(1'000'000'000.0 / static_cast<double>(clamped_fps)));
+		AndroidAdpf::ComputeTargetDurationNs(VMManager::GetFrameRate(), s_target_speed));
 }
 
 static u64 ResolveAndroidIopAffinityOverride(u64 default_mask)

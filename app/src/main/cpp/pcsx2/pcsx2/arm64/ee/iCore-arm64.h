@@ -17,29 +17,31 @@
 #define MODE_CALLEESAVED  0x20 // can't flush reg to mem
 #define MODE_COP2 0x40 // don't allow using reserved VU registers
 
-#define PROCESS_EE_XMM 0x02
+#define PROCESS_EE_XMM 0x01
 
-#define PROCESS_EE_S 0x04 // S is valid, otherwise take from mem
-#define PROCESS_EE_T 0x08 // T is valid, otherwise take from mem
-#define PROCESS_EE_D 0x10 // D is valid, otherwise take from mem
+#define PROCESS_EE_S   0x02 // S is valid, otherwise take from mem
+#define PROCESS_EE_T   0x04 // T is valid, otherwise take from mem
+#define PROCESS_EE_D   0x08 // D is valid, otherwise take from mem
 
-#define PROCESS_EE_LO         0x40 // lo reg is valid
-#define PROCESS_EE_HI         0x80 // hi reg is valid
-#define PROCESS_EE_ACC        0x40 // acc reg is valid
+#define PROCESS_EE_LO  0x10 // lo reg is valid
+#define PROCESS_EE_HI  0x20 // hi reg is valid
+#define PROCESS_EE_ACC 0x10 // acc reg is valid
 
-#define EEREC_S    (((info) >>  8) & 0xf)
-#define EEREC_T    (((info) >> 12) & 0xf)
-#define EEREC_D    (((info) >> 16) & 0xf)
-#define EEREC_LO   (((info) >> 20) & 0xf)
-#define EEREC_HI   (((info) >> 24) & 0xf)
-#define EEREC_ACC  (((info) >> 20) & 0xf)
+// 5 bits per host register field (supports ARM64 X0-X31 / V0-V31, including callee-saved X20-X23).
+// Bit 31 remains unused so signed `int info` stays non-negative.
+#define EEREC_S    (((info) >>  6) & 0x1f)
+#define EEREC_T    (((info) >> 11) & 0x1f)
+#define EEREC_D    (((info) >> 16) & 0x1f)
+#define EEREC_LO   (((info) >> 21) & 0x1f)
+#define EEREC_HI   (((info) >> 26) & 0x1f)
+#define EEREC_ACC  (((info) >> 21) & 0x1f)
 
-#define PROCESS_EE_SET_S(reg)   (((reg) <<  8) | PROCESS_EE_S)
-#define PROCESS_EE_SET_T(reg)   (((reg) << 12) | PROCESS_EE_T)
-#define PROCESS_EE_SET_D(reg)   (((reg) << 16) | PROCESS_EE_D)
-#define PROCESS_EE_SET_LO(reg)  (((reg) << 20) | PROCESS_EE_LO)
-#define PROCESS_EE_SET_HI(reg)  (((reg) << 24) | PROCESS_EE_HI)
-#define PROCESS_EE_SET_ACC(reg) (((reg) << 20) | PROCESS_EE_ACC)
+#define PROCESS_EE_SET_S(reg)   ((((reg) & 0x1f) <<  6) | PROCESS_EE_S)
+#define PROCESS_EE_SET_T(reg)   ((((reg) & 0x1f) << 11) | PROCESS_EE_T)
+#define PROCESS_EE_SET_D(reg)   ((((reg) & 0x1f) << 16) | PROCESS_EE_D)
+#define PROCESS_EE_SET_LO(reg)  ((((reg) & 0x1f) << 21) | PROCESS_EE_LO)
+#define PROCESS_EE_SET_HI(reg)  ((((reg) & 0x1f) << 26) | PROCESS_EE_HI)
+#define PROCESS_EE_SET_ACC(reg) ((((reg) & 0x1f) << 21) | PROCESS_EE_ACC)
 
 // special info not related to above flags
 #define PROCESS_CONSTS 1
@@ -95,7 +97,7 @@ extern thread_local _x86regs x86regs[iREGCNT_GPR], s_saveX86regs[iREGCNT_GPR];
 
 bool _isAllocatableX86reg(int x86reg);
 void _initX86regs();
-int _getFreeX86reg(int mode);
+int _getFreeX86reg(int mode, int type = X86TYPE_TEMP);
 int _allocX86reg(int type, int reg, int mode);
 int _checkX86reg(int type, int reg, int mode);
 bool _hasX86reg(int type, int reg, int required_mode = 0);
