@@ -517,6 +517,7 @@ set(pcsx2GSSources
 	GS/GSPerfMon.cpp
 	GS/GSPng.cpp
 	GS/GSRingHeap.cpp
+	GS/GSBlockHash.cpp
 	GS/GSCompileQueue.cpp
 	GS/GSState.cpp
 	GS/GSTables.cpp
@@ -562,6 +563,7 @@ set(pcsx2GSHeaders
 	GS/GSPerfMon.h
 	GS/GSPng.h
 	GS/GSRingHeap.h
+	GS/GSBlockHash.h
 	GS/GSCompileQueue.h
 	GS/GSState.h
 	GS/GSTables.h

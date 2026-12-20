@@ -9,6 +9,7 @@
 #include "GS/GSGL.h"
 #include "GS/GSPerfMon.h"
 #include "GS/GSUtil.h"
+#include "GS/GSBlockHash.h"
 #include "GS/GSXXH.h"
 
 #include "common/Console.h"
@@ -188,7 +189,7 @@ GSTextureCache::BlockHashStats GSTextureCache::GetBlockHashStats()
 
 __fi static u64 HashOneBlock(const u8* block)
 {
-	return GSXXH3_64bits(block, GS_BLOCK_SIZE);
+	return GSBlockHash256(block);
 }
 
 /// The cache, bound to `mem`: made at first use, with every hash invalidated if it described another memory.
@@ -10714,15 +10715,11 @@ static u32 HashTextureLevel(const GIFRegTEX0& TEX0, const GIFRegTEXA& TEXA, GSTe
 			// The H formats share their words with other data, which changes without the format's own bits
 			// changing, so a block hash would be dirtied by writes that are not the format's. Hash only the
 			// format's bits, afresh each time: these formats are rare, and nothing is gained by caching.
-			alignas(16) u32 masked[GS_BLOCK_SIZE / sizeof(u32)];
 			for (; bn.blkY() < bottom; bn.nextBlockY())
 			{
 				for (; bn.blkX() < right; bn.nextBlockX())
 				{
-					const u32* block = reinterpret_cast<const u32*>(mem.BlockPtr(bn.value()));
-					for (u32 i = 0; i < GS_BLOCK_SIZE / sizeof(u32); i++)
-						masked[i] = block[i] & fmsk;
-					*out++ = HashOneBlock(reinterpret_cast<const u8*>(masked));
+					*out++ = GSBlockHash256Masked(mem.BlockPtr(bn.value()), fmsk);
 					rehashed++;
 				}
 			}
