@@ -2451,6 +2451,7 @@ void VUSharedTransferBenchmarks()
 #include "jit_oracle_vuaot_compile_roots.inl"
 #include "jit_oracle_vuaot_compile_branch.inl"
 #include "jit_oracle_vuaot_fast_dispatch.inl"
+#include "jit_oracle_vu_wave2c_dispatch.inl"
 #include "jit_oracle_vuaot_compile_observe.inl"
 #include "jit_oracle_vuaot_spandump.inl"
 #include "jit_oracle_vuaot_static_link_safety.inl"
@@ -12793,6 +12794,8 @@ extern "C" __attribute__((visibility("default"))) int EmuCoreXRunJitOracle(const
         RunVuAotCompileBranchBoundaryTests(mvu_aot::InlineBodyEntryCount);
     else if (std::strcmp(suite, "vu-aot-fast-dispatch") == 0)
         RunVuAotFastDispatchTests();
+    else if (std::strcmp(suite, "vu-wave2c-dispatch") == 0)
+        RunVuWave2cDispatchTests();
     else if (std::strcmp(suite, "vu-aot-compile-observe") == 0)
         RunVuAotCompileObservationTests();
     else if (std::strcmp(suite, "vu-aot-span-dump") == 0)

@@ -112,10 +112,26 @@ namespace mvu_aot
 			std::unordered_set<microBlock*> queuedRoots, coveredRoots;
 			std::set<RootIdentity> queuedRootKeys, coveredRootKeys;
 			bool rootsSeeded = false;
-			u64 rootEpoch = 0, nativeRootEpoch = 0;
-			u32 nativePlanEpoch = 0, nativeCodegenModes = 0;
-			void* lastNativeEntry = nullptr;
-			BuildJob* lastNativeJob = nullptr; // retained by jobs until Reset
+			u64 rootEpoch = 0;
+			enum class FastEntryKind : u8 { None = 0, Native = 1, QuietCold = 2, QuietDeclined = 3 };
+			struct FastEntry
+			{
+				void* entry = nullptr;
+				BuildJob* job = nullptr; // retained by Program.jobs until Reset (Native only)
+				u64 generation = 0;
+				u64 fastEpoch = 0;
+				u64 rootEpoch = 0;
+				u32 planEpoch = 0;
+				u32 codegenModes = 0;
+				FastEntryKind kind = FastEntryKind::None;
+				bool viaJump = false;
+			};
+			static constexpr size_t kFastEntrySlots = 4;
+			std::array<FastEntry, kFastEntrySlots> fastEntries{};
+			u32 fastEntryNext = 0;
+			Pcsx2Config::CpuOptions quietCpu{};
+			Pcsx2Config::GamefixOptions quietFixes{};
+			Pcsx2Config::SpeedhackOptions quietSpeed{};
 			bool saveDirty = false;
 			u32 publishRuns = 0, saveAttemptRuns = 0, planEpoch = 0;
 			std::vector<std::shared_ptr<BuildJob>> jobs;
@@ -171,9 +187,17 @@ namespace mvu_aot
 			std::unordered_map<const void*, NativeBinding> privateForNative;
 			std::unordered_map<void*, NativeBinding> nativeForPrivate;
 			u64 generation = 1;
-			microProgram* cursorOwner = nullptr;
-			Program* cursorProgram = nullptr; // map values survive rehash, cleared before owner free
-			u64 cursorGeneration = 0;
+			static constexpr size_t kProgramCacheSlots = 8;
+			struct ProgramCacheSlot
+			{
+				microProgram* owner = nullptr;
+				Program* program = nullptr; // map values survive rehash; cleared before Reset frees
+				u64 generation = 0;
+			};
+			std::array<ProgramCacheSlot, kProgramCacheSlots> programCache{};
+			u32 programCacheNext = 0;
+			u64 fastDispatchEpoch = 1;
+			u64 lastSummaryDispatch = 0;
 			u64 jumpMisses = 0;
 			u64 readyBytes = 0, readySerial = 0;
 			u32 readyJobs = 0;
@@ -264,8 +288,104 @@ namespace mvu_aot
 				QueueAutomaticRoot(program, remembered.block, remembered.trace.startPC, remembered.trace.entryState);
 			}
 		}
+        static void InvalidateFastDispatch()
+        {
+            for (auto& slot : runtime.programCache)
+                slot = {};
+            runtime.programCacheNext = 0;
+            ++runtime.fastDispatchEpoch;
+        }
+        static Program* LookupCachedProgram(microProgram* owner)
+        {
+            for (const auto& slot : runtime.programCache)
+                if (slot.owner == owner && slot.generation == runtime.generation)
+                    return slot.program;
+            return nullptr;
+        }
+        static void RecordCachedProgram(microProgram* owner, Program* program)
+        {
+            for (auto& slot : runtime.programCache)
+            {
+                if (slot.owner == owner)
+                {
+                    slot.program = program;
+                    slot.generation = runtime.generation;
+                    return;
+                }
+            }
+            runtime.programCache[runtime.programCacheNext++ & (Runtime::kProgramCacheSlots - 1)] = {
+                owner, program, runtime.generation};
+        }
+        static void RecordFastEntry(Program& program, const Program::FastEntry& fe)
+        {
+            for (auto& slot : program.fastEntries)
+            {
+                if (slot.entry == fe.entry)
+                {
+                    slot = fe;
+                    return;
+                }
+            }
+            program.fastEntries[program.fastEntryNext++ & (Program::kFastEntrySlots - 1)] = fe;
+        }
+        static void LogReleaseSummary(const char* reason)
+        {
+            u64 bails = 0;
+            for (const auto& [program, state] : runtime.programs)
+                for (const auto& job : state.jobs)
+                    bails += job->counters.bail[0] + job->counters.bail[1];
+            const Stats st = runtime.stats;
+            const u64 total_disp = st.dispatchFastEntries + st.dispatchSlowKeys;
+            const double fast_pct = total_disp ? (100.0 * static_cast<double>(st.dispatchFastEntries) / static_cast<double>(total_disp)) : 0.0;
+#if defined(__ANDROID__)
+            __android_log_print(ANDROID_LOG_INFO, "EmuCoreX",
+                "VU1_AOT_SUMMARY reason=%s gen=%llu programs=%zu regions=%llu dispatches=%llu fast=%llu slow=%llu fast_pct=%.1f bodies=%llu retiers=%llu saved=%llu plans=%llu declines=%llu/%llu/%llu/%llu bails=%llu",
+                reason,
+                static_cast<unsigned long long>(runtime.generation),
+                runtime.programs.size(),
+                static_cast<unsigned long long>(regionCount.load(std::memory_order_relaxed)),
+                static_cast<unsigned long long>(st.dispatches),
+                static_cast<unsigned long long>(st.dispatchFastEntries),
+                static_cast<unsigned long long>(st.dispatchSlowKeys),
+                fast_pct,
+                static_cast<unsigned long long>(st.bodyBlocks),
+                static_cast<unsigned long long>(st.retiers),
+                static_cast<unsigned long long>(st.savedRecords),
+                static_cast<unsigned long long>(st.savedPlanJobs),
+                static_cast<unsigned long long>(st.singleDeclines),
+                static_cast<unsigned long long>(st.timingDeclines),
+                static_cast<unsigned long long>(st.unsupportedDeclines),
+                static_cast<unsigned long long>(st.publishRejects),
+                static_cast<unsigned long long>(bails));
+#else
+            Console.WriteLn(
+                "VU1_AOT_SUMMARY reason=%s gen=%llu programs=%zu regions=%llu dispatches=%llu fast=%llu slow=%llu fast_pct=%.1f bodies=%llu retiers=%llu saved=%llu plans=%llu declines=%llu/%llu/%llu/%llu bails=%llu",
+                reason,
+                static_cast<unsigned long long>(runtime.generation),
+                runtime.programs.size(),
+                static_cast<unsigned long long>(regionCount.load(std::memory_order_relaxed)),
+                static_cast<unsigned long long>(st.dispatches),
+                static_cast<unsigned long long>(st.dispatchFastEntries),
+                static_cast<unsigned long long>(st.dispatchSlowKeys),
+                fast_pct,
+                static_cast<unsigned long long>(st.bodyBlocks),
+                static_cast<unsigned long long>(st.retiers),
+                static_cast<unsigned long long>(st.savedRecords),
+                static_cast<unsigned long long>(st.savedPlanJobs),
+                static_cast<unsigned long long>(st.singleDeclines),
+                static_cast<unsigned long long>(st.timingDeclines),
+                static_cast<unsigned long long>(st.unsupportedDeclines),
+                static_cast<unsigned long long>(st.publishRejects),
+                static_cast<unsigned long long>(bails));
+#endif
+        }
         void LogStats()
         {
+            if (const u64 d = runtime.stats.dispatches; d > 0 && (d & 0xFFFFu) == 0 && d != runtime.lastSummaryDispatch)
+            {
+                runtime.lastSummaryDispatch = d;
+                LogReleaseSummary("periodic");
+            }
 #if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS) && defined(__ANDROID__) && !defined(NDEBUG)
             if (!logStats || (++statsPoll & 255)) return;
             const auto now=std::chrono::steady_clock::now();
@@ -1036,6 +1156,7 @@ namespace mvu_aot
                     }
                 RelinkCachedEntries(mvu, job->program, replacements, std::move(replacedSlots));
 				auto& program = runtime.programs[job->program];
+				++program.planEpoch;
 				if (program.jobs.empty() || job->retier)
 				{
 					++program.tiers;
@@ -1153,9 +1274,8 @@ namespace mvu_aot
 	{
 		if (mvu.index != 1)
 			return;
-		runtime.cursorOwner = nullptr;
-		runtime.cursorProgram = nullptr;
-		runtime.cursorGeneration = 0;
+		InvalidateFastDispatch();
+		runtime.lastSummaryDispatch = 0;
 		runtime.worker.Stop();
 #if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
         for(auto& [owner,program]:runtime.programs)
@@ -1195,54 +1315,7 @@ namespace mvu_aot
 		runtime.lastPublishedCodeBytesForTest = 0;
 		#endif
 		if (runtime.stats.dispatches > 0 || runtime.stats.dispatchFastEntries > 0 || runtime.stats.dispatchSlowKeys > 0)
-		{
-			u64 bails = 0;
-			for (const auto& [program, state] : runtime.programs)
-				for (const auto& job : state.jobs)
-					bails += job->counters.bail[0] + job->counters.bail[1];
-			const Stats st = runtime.stats;
-			const u64 total_disp = st.dispatchFastEntries + st.dispatchSlowKeys;
-			const double fast_pct = total_disp ? (100.0 * static_cast<double>(st.dispatchFastEntries) / static_cast<double>(total_disp)) : 0.0;
-#if defined(__ANDROID__)
-			__android_log_print(ANDROID_LOG_INFO, "EmuCoreX",
-				"VU1_AOT_SUMMARY gen=%llu programs=%zu regions=%llu dispatches=%llu fast=%llu slow=%llu fast_pct=%.1f bodies=%llu retiers=%llu saved=%llu plans=%llu declines=%llu/%llu/%llu/%llu bails=%llu",
-				static_cast<unsigned long long>(runtime.generation),
-				runtime.programs.size(),
-				static_cast<unsigned long long>(regionCount.load(std::memory_order_relaxed)),
-				static_cast<unsigned long long>(st.dispatches),
-				static_cast<unsigned long long>(st.dispatchFastEntries),
-				static_cast<unsigned long long>(st.dispatchSlowKeys),
-				fast_pct,
-				static_cast<unsigned long long>(st.bodyBlocks),
-				static_cast<unsigned long long>(st.retiers),
-				static_cast<unsigned long long>(st.savedRecords),
-				static_cast<unsigned long long>(st.savedPlanJobs),
-				static_cast<unsigned long long>(st.singleDeclines),
-				static_cast<unsigned long long>(st.timingDeclines),
-				static_cast<unsigned long long>(st.unsupportedDeclines),
-				static_cast<unsigned long long>(st.publishRejects),
-				static_cast<unsigned long long>(bails));
-#else
-			Console.WriteLn(
-				"VU1_AOT_SUMMARY gen=%llu programs=%zu regions=%llu dispatches=%llu fast=%llu slow=%llu fast_pct=%.1f bodies=%llu retiers=%llu saved=%llu plans=%llu declines=%llu/%llu/%llu/%llu bails=%llu",
-				static_cast<unsigned long long>(runtime.generation),
-				runtime.programs.size(),
-				static_cast<unsigned long long>(regionCount.load(std::memory_order_relaxed)),
-				static_cast<unsigned long long>(st.dispatches),
-				static_cast<unsigned long long>(st.dispatchFastEntries),
-				static_cast<unsigned long long>(st.dispatchSlowKeys),
-				fast_pct,
-				static_cast<unsigned long long>(st.bodyBlocks),
-				static_cast<unsigned long long>(st.retiers),
-				static_cast<unsigned long long>(st.savedRecords),
-				static_cast<unsigned long long>(st.savedPlanJobs),
-				static_cast<unsigned long long>(st.singleDeclines),
-				static_cast<unsigned long long>(st.timingDeclines),
-				static_cast<unsigned long long>(st.unsupportedDeclines),
-				static_cast<unsigned long long>(st.publishRejects),
-				static_cast<unsigned long long>(bails));
-#endif
-		}
+			LogReleaseSummary("reset");
 		++runtime.generation;
 		runtime.programs.clear();
 #if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
@@ -1673,59 +1746,141 @@ namespace mvu_aot
 	}
 	static void ClassifyNativeEntry(Program& program, void* entry)
 	{
-		if (program.lastNativeEntry != entry || !program.lastNativeJob)
+		BuildJob* foundJob = nullptr;
+		for (const auto& slot : program.fastEntries)
 		{
-			program.lastNativeEntry = nullptr;
-			program.lastNativeJob = nullptr;
+			if (slot.entry == entry && slot.kind == Program::FastEntryKind::Native && slot.job)
+			{
+				foundJob = slot.job;
+				break;
+			}
+		}
+		if (!foundJob)
+		{
 			for (auto job = program.jobs.rbegin(); job != program.jobs.rend(); ++job)
 				for (const auto& node : (*job)->nodes)
 					if (node->entry == entry)
 					{
-						program.lastNativeEntry = entry;
-						program.lastNativeJob = job->get();
+						foundJob = job->get();
 						goto classified;
 					}
 		}
 	classified:
-		program.nativeRootEpoch = program.rootEpoch;
-		program.nativePlanEpoch = program.planEpoch;
+		if (!foundJob)
+			return;
+		Program::FastEntry fe{};
+		fe.entry = entry;
+		fe.job = foundJob;
+		fe.generation = runtime.generation;
+		fe.fastEpoch = runtime.fastDispatchEpoch;
+		fe.rootEpoch = program.rootEpoch;
+		fe.planEpoch = program.planEpoch;
+		fe.kind = Program::FastEntryKind::Native;
 #if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
-		program.nativeCodegenModes = program.lastNativeJob ? program.lastNativeJob->publishedCodegenModes : CodegenModes();
+		fe.codegenModes = foundJob->publishedCodegenModes;
 #else
-		program.nativeCodegenModes = 0;
+		fe.codegenModes = 0;
 #endif
+		RecordFastEntry(program, fe);
 	}
-	static bool CanDispatchWarm(microVU& mvu, void* entry)
+	static void ClassifyQuietEntry(Program& program, void* entry, Program::FastEntryKind kind, bool viaJump)
+	{
+		if (forceSync || !program.sidecarTried || program.pending || !program.ready.empty() ||
+			!program.savedPlans.empty() || !program.automaticRoots.empty())
+			return;
+		program.quietCpu = EmuConfig.Cpu;
+		program.quietFixes = EmuConfig.Gamefixes;
+		program.quietSpeed = EmuConfig.Speedhacks;
+		Program::FastEntry fe{};
+		fe.entry = entry;
+		fe.job = nullptr;
+		fe.generation = runtime.generation;
+		fe.fastEpoch = runtime.fastDispatchEpoch;
+		fe.rootEpoch = program.rootEpoch;
+		fe.planEpoch = program.planEpoch;
+		fe.codegenModes = CodegenModes();
+		fe.kind = kind;
+		fe.viaJump = viaJump;
+		RecordFastEntry(program, fe);
+	}
+	static Program* TryFastDispatch(microVU& mvu, void* entry, bool viaJump)
 	{
 		// Resolve the owner before dereferencing a cached map value. Only Reset
-		// frees Programs/jobs, and it clears this cursor before stopping/freeing.
-		if (forceSync || oakHasBlock() || runtime.cursorOwner != mvu.prog.cur ||
-			runtime.cursorGeneration != runtime.generation || !runtime.cursorProgram)
-			return false;
-		const Program& program = *runtime.cursorProgram;
-		const BuildJob* const job = program.lastNativeJob;
-		if (program.lastNativeEntry != entry || !job || job->dropped ||
-			!program.sidecarTried || program.pending || !program.ready.empty() ||
-			!program.savedPlans.empty() || !program.rootsSeeded || !program.automaticRoots.empty() ||
-			program.nativeRootEpoch != program.rootEpoch || program.nativePlanEpoch != program.planEpoch ||
-			program.nativeCodegenModes != CodegenModes() || runtime.worker.CompletedCount())
-			return false;
-		if (job->generation != runtime.generation || !(job->cpu == EmuConfig.Cpu) ||
-			!(job->fixes == EmuConfig.Gamefixes) || !(job->speed == EmuConfig.Speedhacks))
-			return false;
-		const u32 total = program.runs + program.jumpRuns + 1;
-		if (!program.settled && (total >> 10) != program.checkBucket)
-			return false;
+		// frees Programs/jobs, and it invalidates programCache before stopping/freeing.
+		if (forceSync || oakHasBlock() || runtime.worker.CompletedCount())
+			return nullptr;
+		Program* program = LookupCachedProgram(mvu.prog.cur);
+		if (!program)
+			return nullptr;
+		if (!program->sidecarTried || program->pending || !program->ready.empty() ||
+			!program->savedPlans.empty() || !program->automaticRoots.empty())
+			return nullptr;
 		constexpr u32 quiet = live::kRetierCheckMask + 1;
-		if (program.saveDirty && total - program.publishRuns >= quiet && total - program.saveAttemptRuns >= quiet)
-			return false;
-		return true;
+		for (const auto& fe : program->fastEntries)
+		{
+			if (fe.entry != entry || fe.kind == Program::FastEntryKind::None ||
+				fe.generation != runtime.generation || fe.fastEpoch != runtime.fastDispatchEpoch)
+				continue;
+			if (fe.kind == Program::FastEntryKind::Native)
+			{
+				const BuildJob* const job = fe.job;
+				if (!program->rootsSeeded || !job || job->dropped || job->generation != runtime.generation ||
+					fe.rootEpoch != program->rootEpoch || fe.planEpoch != program->planEpoch ||
+					fe.codegenModes != CodegenModes() || !(job->cpu == EmuConfig.Cpu) ||
+					!(job->fixes == EmuConfig.Gamefixes) || !(job->speed == EmuConfig.Speedhacks))
+					return nullptr;
+				const u32 total = program->runs + program->jumpRuns + 1;
+				if (!program->settled && (total >> 10) != program->checkBucket)
+					return nullptr;
+				if (program->saveDirty && total - program->publishRuns >= quiet && total - program->saveAttemptRuns >= quiet)
+					return nullptr;
+			}
+			else if (fe.kind == Program::FastEntryKind::QuietCold)
+			{
+				if (!program->jobs.empty() || fe.viaJump != viaJump ||
+					fe.rootEpoch != program->rootEpoch || fe.planEpoch != program->planEpoch ||
+					fe.codegenModes != CodegenModes() || !(program->quietCpu == EmuConfig.Cpu) ||
+					!(program->quietFixes == EmuConfig.Gamefixes) || !(program->quietSpeed == EmuConfig.Speedhacks))
+					return nullptr;
+				if (!viaJump)
+				{
+					if (program->runs + 1 >= tierUpRuns)
+						return nullptr;
+				}
+				else
+				{
+					const u32 nj = program->jumpRuns + 1;
+					if (nj >= jumpTierUpRuns && static_cast<u64>(program->runs) * 16 <= nj)
+						return nullptr;
+				}
+				const u32 total = program->runs + program->jumpRuns + 1;
+				if (program->saveDirty && total - program->publishRuns >= quiet && total - program->saveAttemptRuns >= quiet)
+					return nullptr;
+			}
+			else // QuietDeclined
+			{
+				if (fe.rootEpoch != program->rootEpoch || fe.planEpoch != program->planEpoch ||
+					fe.codegenModes != CodegenModes() || !(program->quietCpu == EmuConfig.Cpu) ||
+					!(program->quietFixes == EmuConfig.Gamefixes) || !(program->quietSpeed == EmuConfig.Speedhacks))
+					return nullptr;
+				const u32 total = program->runs + program->jumpRuns + 1;
+				if (!program->jobs.empty() && !program->settled && (total >> 10) != program->checkBucket)
+					return nullptr;
+				if (program->saveDirty && total - program->publishRuns >= quiet && total - program->saveAttemptRuns >= quiet)
+					return nullptr;
+			}
+#if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
+			pxAssert(!program->pending && program->ready.empty() && program->savedPlans.empty() && program->automaticRoots.empty());
+#endif
+			return program;
+		}
+		return nullptr;
 	}
 	static void* DispatchState(microVU& mvu, u32 pc, const void* state, void* baselineEntry, bool viaJump)
 	{
-		if (CanDispatchWarm(mvu, baselineEntry))
+		if (Program* fastProgram = TryFastDispatch(mvu, baselineEntry, viaJump))
 		{
-			CountDispatch(*runtime.cursorProgram, viaJump);
+			CountDispatch(*fastProgram, viaJump);
 			++runtime.stats.dispatchFastEntries;
 			return baselineEntry;
 		}
@@ -1739,9 +1894,7 @@ namespace mvu_aot
         entryKey.viBackUp = mVUcanonicalViBackup(entryKey);
         entryKey.flagInfo = mVUcanonicalFlagInfo(entryKey);
 		auto& program = runtime.programs[mvu.prog.cur];
-		runtime.cursorOwner = mvu.prog.cur;
-		runtime.cursorProgram = &program;
-		runtime.cursorGeneration = runtime.generation;
+		RecordCachedProgram(mvu.prog.cur, &program);
 		bool changed = saved::Load(mvu, program);
 		std::vector<std::shared_ptr<bg::Job>> completed;
 		std::vector<microProgram*> touched;
@@ -1842,9 +1995,17 @@ namespace mvu_aot
 			}
 			const bool hot = viaJump ? (program.jumpRuns >= jumpTierUpRuns &&
 				static_cast<u64>(program.runs) * 16 <= program.jumpRuns) : program.runs >= tierUpRuns;
-			if ((!forceSync && program.jobs.empty() && !hot) ||
-				program.IsDeclined(pc, &entryKey))
+			if (!forceSync && program.jobs.empty() && !hot)
+			{
+				ClassifyQuietEntry(program, baselineEntry, Program::FastEntryKind::QuietCold, viaJump);
 				return baselineEntry;
+			}
+			if (program.IsDeclined(pc, &entryKey))
+			{
+				if (!forceSync)
+					ClassifyQuietEntry(program, baselineEntry, Program::FastEntryKind::QuietDeclined, viaJump);
+				return baselineEntry;
+			}
 		}
 		const Remembered* root = nullptr;
 		for (auto& r : program.traces)
@@ -2024,9 +2185,7 @@ namespace mvu_aot
     }
 	static void InvalidateWarmCursorForTest()
 	{
-		runtime.cursorOwner = nullptr;
-		runtime.cursorProgram = nullptr;
-		runtime.cursorGeneration = 0;
+		InvalidateFastDispatch();
 	}
 	void ForceSynchronous(bool enabled)
 	{
