@@ -3361,6 +3361,16 @@ private fun SettingsContent(
                         )
                         ToggleItem(
                             icon = Icons.Rounded.Speed,
+                            title = stringResource(R.string.settings_gs_back_thread),
+                            subtitle = stringResource(R.string.settings_gs_back_thread_desc),
+                            checked = uiState.enableGsBackThread,
+                            onCheckedChange = viewModel::setEnableGsBackThread,
+                            helpText = stringResource(R.string.settings_help_gs_back_thread),
+                            onResetToDefault = { viewModel.setEnableGsBackThread(defaults.enableGsBackThread) },
+                            enabled = uiState.renderer != 12 && (uiState.renderer == 13 || uiState.hwDownloadMode != 3)
+                        )
+                        ToggleItem(
+                            icon = Icons.Rounded.Speed,
                             title = stringResource(R.string.settings_thread_pinning),
                             subtitle = stringResource(R.string.settings_thread_pinning_desc),
                             checked = uiState.enableThreadPinning,
@@ -6121,6 +6131,7 @@ private fun rememberSettingsSearchEntries(active: Boolean, hasSecondaryDisplay: 
         entry(SettingsTab.Emulation, R.string.settings_mtvu),
         entry(SettingsTab.Emulation, R.string.settings_iop_thread),
         entry(SettingsTab.Emulation, R.string.settings_vu_aot),
+        entry(SettingsTab.Emulation, R.string.settings_gs_back_thread),
         entry(SettingsTab.Emulation, R.string.settings_fast_cdvd),
         entry(SettingsTab.Emulation, R.string.settings_frame_skip),
         entry(SettingsTab.Fixes, R.string.settings_cpu_sprite_render_size),

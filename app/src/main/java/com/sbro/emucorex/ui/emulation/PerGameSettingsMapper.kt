@@ -140,6 +140,7 @@ import kotlin.time.Duration.Companion.milliseconds
             mtvu = pick("enableMtvu", mtvu) { enableMtvu },
             enableIopThread = pick("enableIopThread", enableIopThread) { enableIopThread },
             enableVUAot = pick("enableVUAot", enableVUAot) { enableVUAot },
+            enableGsBackThread = pick("enableGsBackThread", enableGsBackThread) { enableGsBackThread },
             enableThreadPinning = pick("enableThreadPinning", enableThreadPinning) { enableThreadPinning },
             fastCdvd = pick("enableFastCdvd", fastCdvd) { enableFastCdvd },
             enableFastBoot = pick("enableFastBoot", enableFastBoot) { enableFastBoot },
@@ -324,6 +325,7 @@ import kotlin.time.Duration.Companion.milliseconds
             enableMtvu = pick("enableMtvu", enableMtvu) { enableMtvu },
             enableIopThread = pick("enableIopThread", enableIopThread) { enableIopThread },
             enableVUAot = pick("enableVUAot", enableVUAot) { enableVUAot },
+            enableGsBackThread = pick("enableGsBackThread", enableGsBackThread) { enableGsBackThread },
             enableThreadPinning = pick("enableThreadPinning", enableThreadPinning) { enableThreadPinning },
             enableFastCdvd = pick("enableFastCdvd", enableFastCdvd) { enableFastCdvd },
             enableFastBoot = pick("enableFastBoot", enableFastBoot) { enableFastBoot },
@@ -410,6 +412,7 @@ import kotlin.time.Duration.Companion.milliseconds
         enableMtvu = snapshot.enableMtvu,
         enableIopThread = snapshot.enableIopThread,
         enableVUAot = snapshot.enableVUAot,
+        enableGsBackThread = snapshot.enableGsBackThread,
         enableThreadPinning = snapshot.enableThreadPinning,
         enableFastCdvd = snapshot.enableFastCdvd,
         enableFastBoot = snapshot.enableFastBoot,
@@ -540,6 +543,7 @@ import kotlin.time.Duration.Companion.milliseconds
             enableMtvu = enableMtvu,
             enableIopThread = enableIopThread,
             enableVUAot = enableVUAot,
+            enableGsBackThread = enableGsBackThread,
             enableThreadPinning = enableThreadPinning,
             enableFastCdvd = enableFastCdvd,
             enableFastBoot = enableFastBoot,
@@ -670,6 +674,7 @@ import kotlin.time.Duration.Companion.milliseconds
             if (enableMtvu != settings.enableMtvu) add("enableMtvu")
             if (enableIopThread != settings.enableIopThread) add("enableIopThread")
             if (enableVUAot != settings.enableVUAot) add("enableVUAot")
+            if (enableGsBackThread != settings.enableGsBackThread) add("enableGsBackThread")
             if (enableThreadPinning != settings.enableThreadPinning) add("enableThreadPinning")
             if (enableFastCdvd != settings.enableFastCdvd) add("enableFastCdvd")
             if (enableFastBoot != settings.enableFastBoot) add("enableFastBoot")

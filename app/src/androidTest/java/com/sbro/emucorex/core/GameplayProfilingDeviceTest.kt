@@ -99,6 +99,10 @@ class GameplayProfilingDeviceTest {
                 args.getString("iopThread")?.toBooleanStrict()?.let {
                     putExtra("${context.packageName}.extra.ENABLE_IOP_THREAD", it)
                 }
+                // Optional A/B knob: enable/disable GS back thread (GSBackThreadMode=1/0).
+                args.getString("gsBackThread")?.toBooleanStrict()?.let {
+                    putExtra("${context.packageName}.extra.ENABLE_GS_BACK_THREAD", it)
+                }
             }
             status("starting")
             activity = instrumentation.startActivitySync(intent)

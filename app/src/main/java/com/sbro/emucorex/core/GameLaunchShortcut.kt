@@ -26,6 +26,7 @@ object GameLaunchShortcut {
     const val EXTRA_ENABLE_MTVU = "com.sbro.emucorex.extra.ENABLE_MTVU"
     const val EXTRA_ENABLE_VU_AOT = "com.sbro.emucorex.extra.ENABLE_VU_AOT"
     const val EXTRA_ENABLE_IOP_THREAD = "com.sbro.emucorex.extra.ENABLE_IOP_THREAD"
+    const val EXTRA_ENABLE_GS_BACK_THREAD = "com.sbro.emucorex.extra.ENABLE_GS_BACK_THREAD"
     const val EXTRA_RENDERER = "com.sbro.emucorex.extra.RENDERER"
     const val EXTRA_GS_DUMP_FRAMES = "com.sbro.emucorex.extra.GS_DUMP_FRAMES"
     const val EXTRA_GS_DUMP_DELAY_MS = "com.sbro.emucorex.extra.GS_DUMP_DELAY_MS"
@@ -49,6 +50,7 @@ object GameLaunchShortcut {
         val enableMtvu: Boolean? = null,
         val enableIopThread: Boolean? = null,
         val enableVUAot: Boolean? = null,
+        val enableGsBackThread: Boolean? = null,
         val renderer: Int? = null,
         val gsDumpFrames: Int? = null,
         val gsDumpDelayMs: Int? = null,
@@ -129,6 +131,8 @@ object GameLaunchShortcut {
                 ?: optionalBooleanQuery(data, "enableIopThread") else null,
             enableVUAot = if (BuildConfig.DEBUG) optionalBooleanExtra(intent, EXTRA_ENABLE_VU_AOT)
                 ?: optionalBooleanQuery(data, "enableVUAot") else null,
+            enableGsBackThread = if (BuildConfig.DEBUG) optionalBooleanExtra(intent, EXTRA_ENABLE_GS_BACK_THREAD)
+                ?: optionalBooleanQuery(data, "enableGsBackThread") else null,
             renderer = if (BuildConfig.DEBUG) optionalIntExtra(intent, EXTRA_RENDERER)
                 ?: optionalIntQuery(data, "renderer") else null,
             gsDumpFrames = if (BuildConfig.DEBUG) (optionalIntExtra(intent, EXTRA_GS_DUMP_FRAMES)
@@ -157,6 +161,7 @@ object GameLaunchShortcut {
         intent.removeExtra(EXTRA_ENABLE_MTVU)
         intent.removeExtra(EXTRA_ENABLE_VU_AOT)
         intent.removeExtra(EXTRA_ENABLE_IOP_THREAD)
+        intent.removeExtra(EXTRA_ENABLE_GS_BACK_THREAD)
         intent.removeExtra(EXTRA_RENDERER)
         intent.removeExtra(EXTRA_GS_DUMP_FRAMES)
         intent.removeExtra(EXTRA_GS_DUMP_DELAY_MS)

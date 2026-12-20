@@ -751,6 +751,7 @@ fun EmulationScreen(
     enableMtvuOverride: Boolean? = null,
     enableIopThreadOverride: Boolean? = null,
     enableVUAotOverride: Boolean? = null,
+    enableGsBackThreadOverride: Boolean? = null,
     rendererOverride: Int? = null,
     gsDumpFrames: Int? = null,
     gsDumpDelayMs: Int? = null,
@@ -1295,6 +1296,7 @@ fun EmulationScreen(
         enableMtvuOverride,
         enableIopThreadOverride,
         enableVUAotOverride,
+        enableGsBackThreadOverride,
         rendererOverride,
         gsDumpFrames,
         gsDumpDelayMs,
@@ -1317,6 +1319,7 @@ fun EmulationScreen(
             enableMtvuOverride = enableMtvuOverride,
             enableIopThreadOverride = enableIopThreadOverride,
             enableVUAotOverride = enableVUAotOverride,
+            enableGsBackThreadOverride = enableGsBackThreadOverride,
             rendererOverride = rendererOverride,
             gsDumpFrames = gsDumpFrames,
             gsDumpDelayMs = gsDumpDelayMs,
@@ -2564,6 +2567,7 @@ fun EmulationScreen(
                     onSetMtvu = { viewModel.setMtvu(it) },
                     onSetIopThread = { viewModel.setIopThread(it) },
                     onSetVUAot = { viewModel.setVUAot(it) },
+                    onSetGsBackThread = { viewModel.setGsBackThread(it) },
                     onSetThreadPinning = { viewModel.setThreadPinning(it) },
                     onSetFastCdvd = { viewModel.setFastCdvd(it) },
                     onSetEnableCheats = { viewModel.setEnableCheats(it) },
@@ -4465,6 +4469,7 @@ private fun EmulationSidebarMenu(
     onSetMtvu: (Boolean) -> Unit,
     onSetIopThread: (Boolean) -> Unit,
     onSetVUAot: (Boolean) -> Unit,
+    onSetGsBackThread: (Boolean) -> Unit,
     onSetThreadPinning: (Boolean) -> Unit,
     onSetFastCdvd: (Boolean) -> Unit,
     onSetEnableCheats: (Boolean) -> Unit,
@@ -5762,6 +5767,17 @@ private fun EmulationSidebarMenu(
                                                 onCheckedChange = onSetVUAot,
                                                 helpText = stringResource(R.string.settings_help_vu_aot),
                                                 onResetToDefault = { onSetVUAot(globalDefaults.enableVUAot) }
+                                            )
+                                        }
+
+                                        row("settings_gs_back_thread", "SettingsToggle") {
+                                            SettingsToggle(
+                                                title = stringResource(R.string.settings_gs_back_thread),
+                                                checked = uiState.enableGsBackThread,
+                                                enabled = uiState.renderer != 12 && (uiState.renderer == 13 || uiState.hwDownloadMode != 3),
+                                                onCheckedChange = onSetGsBackThread,
+                                                helpText = stringResource(R.string.settings_help_gs_back_thread),
+                                                onResetToDefault = { onSetGsBackThread(globalDefaults.enableGsBackThread) }
                                             )
                                         }
 

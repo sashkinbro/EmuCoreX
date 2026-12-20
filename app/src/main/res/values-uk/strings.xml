@@ -3157,6 +3157,9 @@
     <string name="settings_vu_aot">AOT-компілятор VU1</string>
     <string name="settings_vu_aot_desc">Оптимізувати код VU1, який часто використовується</string>
     <string name="settings_help_vu_aot">Може підвищити швидкість, якщо рекомпілятор VU1 увімкнено. Непідтримуваний код автоматично використовує звичайний компілятор.</string>
+    <string name="settings_gs_back_thread">Потік рендеру GS</string>
+    <string name="settings_gs_back_thread_desc">Виконувати Vulkan-рендеринг GS в окремому графічному потоці</string>
+    <string name="settings_help_gs_back_thread">Розділяє розбір команд GS і Vulkan-рендеринг на два потоки. Потрібен Vulkan (або програмний рендер) і несумісний із несинхронізованим читанням з GPU. Може прискорити ігри на пристроях із 5+ продуктивними ядрами або сповільнити на 4-ядерних SoC.</string>
     <string name="bios_formats_label">Формати: %1$s</string>
     <string name="bios_archives_label">Архіви (розпаковуються автоматично): %1$s</string>
     <string name="onboarding_drive_title">Резервні копії в Google Drive</string>

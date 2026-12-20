@@ -98,7 +98,8 @@ internal fun settingsGsOverrideFlags(hwDownloadMode: Boolean, blendingAccuracy: 
 data class WorkerOptimizationUiState(
     val enableMtvu: Boolean = true,
     val enableIopThread: Boolean = true,
-    val enableVUAot: Boolean = true
+    val enableVUAot: Boolean = true,
+    val enableGsBackThread: Boolean = false
 )
 
 @Immutable
@@ -337,6 +338,7 @@ data class SettingsUiState(
     val enableMtvu: Boolean get() = workerOptimizations.enableMtvu
     val enableIopThread: Boolean get() = workerOptimizations.enableIopThread
     val enableVUAot: Boolean get() = workerOptimizations.enableVUAot
+    val enableGsBackThread: Boolean get() = workerOptimizations.enableGsBackThread
 
     val hwDownloadModeUserOverride: Boolean
         get() = (gsSettingOverrideFlags and GS_SETTING_OVERRIDE_HW_DOWNLOAD_MODE) != 0
@@ -562,7 +564,8 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
             workerOptimizations = WorkerOptimizationUiState(
                 enableMtvu = snapshot.enableMtvu,
                 enableIopThread = snapshot.enableIopThread,
-                enableVUAot = snapshot.enableVUAot
+                enableVUAot = snapshot.enableVUAot,
+                enableGsBackThread = snapshot.enableGsBackThread
             ),
             enableThreadPinning = snapshot.enableThreadPinning,
             enableFastBoot = snapshot.enableFastBoot,
@@ -1808,6 +1811,14 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    fun setEnableGsBackThread(enabled: Boolean) {
+        viewModelScope.launch {
+            markPerformancePresetCustom()
+            preferences.setEnableGsBackThread(enabled)
+            EmulatorBridge.setSetting("EmuCore/GS", "GSBackThreadMode", "int", if (enabled) "1" else "0")
+        }
+    }
+
     fun setEnableThreadPinning(enabled: Boolean) {
         viewModelScope.launch {
             markPerformancePresetCustom()
@@ -2532,6 +2543,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                 mtvu = _uiState.value.enableMtvu,
                 enableIopThread = _uiState.value.enableIopThread,
                 enableVUAot = _uiState.value.enableVUAot,
+                enableGsBackThread = _uiState.value.enableGsBackThread,
                 enableThreadPinning = _uiState.value.enableThreadPinning,
                 enableFastBoot = _uiState.value.enableFastBoot,
                 hwDownloadMode = _uiState.value.hwDownloadMode,

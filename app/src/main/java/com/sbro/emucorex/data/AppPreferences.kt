@@ -179,6 +179,7 @@ data class SettingsSnapshot(
     val enableMtvu: Boolean = true,
     val enableIopThread: Boolean = true,
     val enableVUAot: Boolean = true,
+    val enableGsBackThread: Boolean = false,
     val enableThreadPinning: Boolean = AppPreferences.DEFAULT_THREAD_PINNING,
     val enableFastCdvd: Boolean = false,
     val enableCheats: Boolean = false,
@@ -537,7 +538,7 @@ class AppPreferences(private val context: Context) {
             "eeFpuRoundMode", "vu0RoundMode", "vu1RoundMode", "eeFpuClampingMode",
             "vu0ClampingMode", "vu1ClampingMode", "enableGameFixes", "autoGsHardwareFixes", "enableEeTimingHack",
             "enableWaitLoopSpeedhack", "enableIntcStatSpeedhack", "enableVuFlagHack",
-            "enableInstantVu1", "enableMtvu", "enableIopThread", "enableVUAot", "enableThreadPinning", "enableFastCdvd",
+            "enableInstantVu1", "enableMtvu", "enableIopThread", "enableVUAot", "enableGsBackThread", "enableThreadPinning", "enableFastCdvd",
             "hwDownloadMode", "frameSkip", "skipDuplicateFrames", "lowLatencyMode", "textureFiltering",
             "trilinearFiltering", "blendingAccuracy", "texturePreloading",
             "textureReplacementsEnabled", "textureReplacementsAsync", "textureReplacementsPrecache", "textureUpscaleMode",
@@ -1010,6 +1011,7 @@ class AppPreferences(private val context: Context) {
         private val ENABLE_MTVU = booleanPreferencesKey("enable_mtvu")
         private val ENABLE_IOP_THREAD = booleanPreferencesKey("enable_iop_thread")
         private val ENABLE_VU_AOT = booleanPreferencesKey("enable_vu_aot")
+        private val ENABLE_GS_BACK_THREAD = booleanPreferencesKey("enable_gs_back_thread")
         private val ENABLE_THREAD_PINNING = booleanPreferencesKey("enable_thread_pinning")
         private val ENABLE_FAST_CDVD = booleanPreferencesKey("enable_fast_cdvd")
         private val ENABLE_CHEATS = booleanPreferencesKey("enable_cheats")
@@ -2626,6 +2628,7 @@ class AppPreferences(private val context: Context) {
                 enableMtvu = prefs[ENABLE_MTVU] ?: true,
                 enableIopThread = prefs[ENABLE_IOP_THREAD] ?: true,
                 enableVUAot = prefs[ENABLE_VU_AOT] ?: true,
+                enableGsBackThread = prefs[ENABLE_GS_BACK_THREAD] ?: false,
                 enableThreadPinning = prefs[ENABLE_THREAD_PINNING] ?: DEFAULT_THREAD_PINNING,
                 enableFastCdvd = prefs[ENABLE_FAST_CDVD] ?: false,
                 enableCheats = prefs[ENABLE_CHEATS] ?: false,
@@ -4008,6 +4011,14 @@ class AppPreferences(private val context: Context) {
 
     suspend fun setEnableVUAot(enabled: Boolean) {
         context.dataStore.edit { it[ENABLE_VU_AOT] = enabled }
+    }
+
+    val enableGsBackThread: Flow<Boolean> = context.dataStore.data.map { prefs ->
+        prefs[ENABLE_GS_BACK_THREAD] ?: false
+    }
+
+    suspend fun setEnableGsBackThread(enabled: Boolean) {
+        context.dataStore.edit { it[ENABLE_GS_BACK_THREAD] = enabled }
     }
 
     // Fast CDVD
@@ -5524,6 +5535,7 @@ class AppPreferences(private val context: Context) {
             put("enableMtvu", prefs[ENABLE_MTVU] ?: true)
             put("enableIopThread", prefs[ENABLE_IOP_THREAD] ?: true)
             put("enableVUAot", prefs[ENABLE_VU_AOT] ?: true)
+            put("enableGsBackThread", prefs[ENABLE_GS_BACK_THREAD] ?: false)
             put("enableThreadPinning", prefs[ENABLE_THREAD_PINNING] ?: DEFAULT_THREAD_PINNING)
             put("enableFastCdvd", prefs[ENABLE_FAST_CDVD] ?: false)
             put("hwDownloadMode", GsHackDefaults.coerceHardwareDownloadMode(
@@ -6097,6 +6109,7 @@ class AppPreferences(private val context: Context) {
             prefs[ENABLE_MTVU] = json.optBoolean("enableMtvu", true)
             prefs[ENABLE_IOP_THREAD] = json.optBoolean("enableIopThread", true)
             prefs[ENABLE_VU_AOT] = json.optBoolean("enableVUAot", true)
+            prefs[ENABLE_GS_BACK_THREAD] = json.optBoolean("enableGsBackThread", false)
             prefs[ENABLE_THREAD_PINNING] = json.optBoolean("enableThreadPinning", DEFAULT_THREAD_PINNING)
             prefs[ENABLE_FAST_CDVD] = json.optBoolean("enableFastCdvd", false)
             prefs[HW_DOWNLOAD_MODE] = GsHackDefaults.coerceHardwareDownloadMode(

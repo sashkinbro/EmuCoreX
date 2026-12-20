@@ -270,6 +270,7 @@ data class EmulationUiState(
     val enableMtvu: Boolean = true,
     val enableIopThread: Boolean = true,
     val enableVUAot: Boolean = true,
+    val enableGsBackThread: Boolean = false,
     val enableThreadPinning: Boolean = AppPreferences.DEFAULT_THREAD_PINNING,
     val enableFastCdvd: Boolean = false,
     val enableFastBoot: Boolean = true,
@@ -394,6 +395,7 @@ internal data class EmulationLaunchConfig(
     val mtvu: Boolean,
     val enableIopThread: Boolean = true,
     val enableVUAot: Boolean = true,
+    val enableGsBackThread: Boolean = false,
     val enableThreadPinning: Boolean,
     val fastCdvd: Boolean,
     val enableFastBoot: Boolean,
@@ -502,6 +504,7 @@ internal data class LiveRuntimeSnapshot(
     val enableMtvu: Boolean,
     val enableIopThread: Boolean = true,
     val enableVUAot: Boolean = true,
+    val enableGsBackThread: Boolean = false,
     val enableThreadPinning: Boolean,
     val enableFastCdvd: Boolean,
     val enableFastBoot: Boolean,
@@ -1279,6 +1282,11 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
         viewModelScope.launch {
             preferences.enableVUAot.collect { value ->
                 applyGlobalRuntimePreferenceUpdate { it.copy(enableVUAot = value) }
+            }
+        }
+        viewModelScope.launch {
+            preferences.enableGsBackThread.collect { value ->
+                applyGlobalRuntimePreferenceUpdate { it.copy(enableGsBackThread = value) }
             }
         }
         viewModelScope.launch {
@@ -2214,6 +2222,7 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
         enableMtvuOverride: Boolean? = null,
         enableIopThreadOverride: Boolean? = null,
         enableVUAotOverride: Boolean? = null,
+        enableGsBackThreadOverride: Boolean? = null,
         rendererOverride: Int? = null,
         gsDumpFrames: Int? = null,
         gsDumpDelayMs: Int? = null,
@@ -2261,6 +2270,7 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
             enableMtvuOverride = enableMtvuOverride,
             enableIopThreadOverride = enableIopThreadOverride,
             enableVUAotOverride = enableVUAotOverride,
+            enableGsBackThreadOverride = enableGsBackThreadOverride,
             rendererOverride = rendererOverride,
             gsDumpFrames = gsDumpFrames,
             gsDumpDelayMs = gsDumpDelayMs,
@@ -2431,6 +2441,7 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
                 val enableMtvu = enableMtvuOverride ?: config.mtvu
                 val enableIopThread = enableIopThreadOverride ?: config.enableIopThread
                 val enableVUAot = enableVUAotOverride ?: config.enableVUAot
+                val enableGsBackThread = enableGsBackThreadOverride ?: config.enableGsBackThread
 
                 if (!autotestMode) {
                     val resolvedBiosPath = DocumentPathResolver.prepareBiosDirectory(getApplication(), config.biosPath)
@@ -2466,6 +2477,7 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
                     enableMtvu = enableMtvu,
                     enableIopThread = enableIopThread,
                     enableVUAot = enableVUAot,
+                    enableGsBackThread = enableGsBackThread,
                     autotestMode = autotestMode || bootSmokeProbe,
                     vu0FamilyMaskOverride = vu0FamilyMaskOverride,
                     vu1FamilyMaskOverride = vu1FamilyMaskOverride
@@ -3604,6 +3616,18 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
                 preferences.setEnableVUAot(enabled)
             }
             EmulatorBridge.setSetting("EmuCore/CPU/Recompiler", "EnableVUAot", "bool", enabled.toString())
+            updateCrashContext()
+        }
+    }
+
+    fun setGsBackThread(enabled: Boolean) {
+        viewModelScope.launch {
+            val newState = markPerformancePresetCustom(_uiState.value).copy(enableGsBackThread = enabled)
+            persistRuntimeState(newState) {
+                preferences.setPerformancePreset(PerformancePresets.CUSTOM)
+                preferences.setEnableGsBackThread(enabled)
+            }
+            EmulatorBridge.setSetting("EmuCore/GS", "GSBackThreadMode", "int", if (enabled) "1" else "0")
             updateCrashContext()
         }
     }
@@ -5651,6 +5675,7 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
         enableMtvu: Boolean = config.mtvu,
         enableIopThread: Boolean = config.enableIopThread,
         enableVUAot: Boolean = config.enableVUAot,
+        enableGsBackThread: Boolean = config.enableGsBackThread,
         autotestMode: Boolean = false,
         vu0FamilyMaskOverride: Int? = null,
         vu1FamilyMaskOverride: Int? = null
@@ -5700,6 +5725,7 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
             mtvu = enableMtvu,
             enableIopThread = enableIopThread,
             enableVUAot = enableVUAot,
+            enableGsBackThread = enableGsBackThread,
             enableThreadPinning = config.enableThreadPinning,
             enableFastBoot = config.enableFastBoot,
             fastCdvd = config.fastCdvd,
@@ -5868,6 +5894,7 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
             mtvu = settings.enableMtvu,
             enableIopThread = settings.enableIopThread,
             enableVUAot = settings.enableVUAot,
+            enableGsBackThread = settings.enableGsBackThread,
             enableThreadPinning = settings.enableThreadPinning,
             fastCdvd = settings.enableFastCdvd,
             enableFastBoot = settings.enableFastBoot,
@@ -6007,6 +6034,7 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
             enableMtvu = settings.enableMtvu,
             enableIopThread = settings.enableIopThread,
             enableVUAot = settings.enableVUAot,
+            enableGsBackThread = settings.enableGsBackThread,
             enableThreadPinning = settings.enableThreadPinning,
             enableFastCdvd = settings.enableFastCdvd,
             enableFastBoot = settings.enableFastBoot,
@@ -6664,6 +6692,7 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
         NativeApp.setCrashContextBool("emu_mtvu", state.enableMtvu)
         NativeApp.setCrashContextBool("emu_enableIopThread", state.enableIopThread)
         NativeApp.setCrashContextBool("emu_enableVUAot", state.enableVUAot)
+        NativeApp.setCrashContextBool("emu_enableGsBackThread", state.enableGsBackThread)
         NativeApp.setCrashContextBool("emu_thread_pinning", state.enableThreadPinning)
         NativeApp.setCrashContextBool("emu_fast_cdvd", state.enableFastCdvd)
         NativeApp.setCrashContextBool("emu_enable_cheats", state.enableCheats)

@@ -92,6 +92,7 @@ internal data class ShaderPreparationLaunchRequest(
     val enableMtvuOverride: Boolean?,
     val enableIopThreadOverride: Boolean? = null,
     val enableVUAotOverride: Boolean? = null,
+    val enableGsBackThreadOverride: Boolean? = null,
     val rendererOverride: Int?,
     val gsDumpFrames: Int?,
     val gsDumpDelayMs: Int?,

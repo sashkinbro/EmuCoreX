@@ -428,6 +428,7 @@ object EmulatorBridge {
         mtvu: Boolean = true,
         enableIopThread: Boolean = true,
         enableVUAot: Boolean = true,
+        enableGsBackThread: Boolean = false,
         enableThreadPinning: Boolean = AppPreferences.DEFAULT_THREAD_PINNING,
         enableFastBoot: Boolean = true,
         fastCdvd: Boolean = false,
@@ -723,6 +724,7 @@ object EmulatorBridge {
                 add(settingOp("EmuCore", "EnableCheats", "bool", effectiveEnableCheats.toString()))
                 add(settingOp("EmuCore/GS", "HWDownloadMode", "int", hwDownloadMode.toString()))
                 add(settingOp("EmuCore/GS", "HWDownloadModeUserOverride", "bool", hwDownloadModeUserOverride.toString()))
+                add(settingOp("EmuCore/GS", "GSBackThreadMode", "int", if (enableGsBackThread) "1" else "0"))
                 add(settingOp("EmuCore/GS", "deinterlace_mode", "int", GsHackDefaults.coerceDeinterlaceMode(deinterlaceMode).toString()))
                 add(settingOp("EmuCore/GS", "dithering_ps2", "int", GsHackDefaults.coerceDithering(dithering).toString()))
                 add(settingOp("EmuCore/GS", "AndroidUseAngleOpenGL", "bool", effectiveMediatekAngleOpenGl.toString()))

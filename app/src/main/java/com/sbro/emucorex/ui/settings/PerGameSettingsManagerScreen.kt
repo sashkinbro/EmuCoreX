@@ -62,6 +62,7 @@ import com.sbro.emucorex.ui.common.AppAlertDialog as AlertDialog
 import com.sbro.emucorex.ui.theme.style.Button
 import androidx.compose.material3.ButtonDefaults
 import com.sbro.emucorex.ui.theme.style.DropdownMenu
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.material3.DropdownMenuItem
 import com.sbro.emucorex.ui.theme.style.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -1500,6 +1501,14 @@ private fun GameSettingsTabContent(
                         onResetToDefault = { onDraftChange(draft.copy(enableVUAot = defaultProfile.enableVUAot)) }
                     )
                     ToggleRow(
+                        title = stringResource(R.string.settings_gs_back_thread),
+                        checked = draft.enableGsBackThread,
+                        onCheckedChange = { onDraftChange(draft.copy(enableGsBackThread = it)) },
+                        helpText = stringResource(R.string.settings_help_gs_back_thread),
+                        onResetToDefault = { onDraftChange(draft.copy(enableGsBackThread = defaultProfile.enableGsBackThread)) },
+                        enabled = draft.renderer != 12 && (draft.renderer == 13 || draft.hwDownloadMode != 3)
+                    )
+                    ToggleRow(
                         title = stringResource(R.string.settings_fast_cdvd),
                         checked = draft.enableFastCdvd,
                         onCheckedChange = { onDraftChange(draft.copy(enableFastCdvd = it)) },
@@ -2735,6 +2744,14 @@ private fun GameSettingsEditorDialog(
                                 onResetToDefault = { draft = draft.copy(enableVUAot = defaultProfile.enableVUAot) }
                             )
                             ToggleRow(
+                                title = stringResource(R.string.settings_gs_back_thread),
+                                checked = draft.enableGsBackThread,
+                                onCheckedChange = { draft = draft.copy(enableGsBackThread = it) },
+                                helpText = stringResource(R.string.settings_help_gs_back_thread),
+                                onResetToDefault = { draft = draft.copy(enableGsBackThread = defaultProfile.enableGsBackThread) },
+                                enabled = draft.renderer != 12 && (draft.renderer == 13 || draft.hwDownloadMode != 3)
+                            )
+                            ToggleRow(
                                 title = stringResource(R.string.settings_fast_cdvd),
                                 checked = draft.enableFastCdvd,
                                 onCheckedChange = { draft = draft.copy(enableFastCdvd = it) },
@@ -3702,7 +3719,8 @@ private fun ToggleRow(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
     helpText: String? = null,
-    onResetToDefault: (() -> Unit)? = null
+    onResetToDefault: (() -> Unit)? = null,
+    enabled: Boolean = true
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val context = LocalContext.current
@@ -3711,7 +3729,9 @@ private fun ToggleRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .graphicsLayer { alpha = if (enabled) 1f else 0.45f }
             .combinedClickable(
+                enabled = enabled,
                 interactionSource = interactionSource,
                 indication = null,
                 onClick = { onCheckedChange(!checked) },
@@ -3745,6 +3765,7 @@ private fun ToggleRow(
         }
         Switch(
             checked = checked,
+            enabled = enabled,
             onCheckedChange = null
         )
     }
@@ -3760,7 +3781,8 @@ private fun SliderRow(
     onValueChange: (Float) -> Unit,
     valueLabelForValue: ((Float) -> String)? = null,
     helpText: String? = null,
-    onResetToDefault: (() -> Unit)? = null
+    onResetToDefault: (() -> Unit)? = null,
+    enabled: Boolean = true
 ) {
     var sliderValue by remember { mutableFloatStateOf(value) }
     val interactionSource = remember { MutableInteractionSource() }
@@ -5011,6 +5033,7 @@ private fun SettingsSnapshot.toPerGameSettings(game: GameItem): PerGameSettings 
         enableMtvu = enableMtvu,
         enableIopThread = enableIopThread,
         enableVUAot = enableVUAot,
+        enableGsBackThread = enableGsBackThread,
         enableFastCdvd = enableFastCdvd,
         enableCheats = enableCheats,
         enableGameFixes = enableGameFixes,
@@ -5247,6 +5270,7 @@ private fun PerGameSettings.resolveAgainst(defaultProfile: PerGameSettings): Per
         enableMtvu = pick("enableMtvu", enableMtvu, defaultProfile.enableMtvu),
         enableIopThread = pick("enableIopThread", enableIopThread, defaultProfile.enableIopThread),
         enableVUAot = pick("enableVUAot", enableVUAot, defaultProfile.enableVUAot),
+        enableGsBackThread = pick("enableGsBackThread", enableGsBackThread, defaultProfile.enableGsBackThread),
         enableFastCdvd = pick("enableFastCdvd", enableFastCdvd, defaultProfile.enableFastCdvd),
         enableCheats = pick("enableCheats", enableCheats, defaultProfile.enableCheats),
         enableGameFixes = pick("enableGameFixes", enableGameFixes, defaultProfile.enableGameFixes),

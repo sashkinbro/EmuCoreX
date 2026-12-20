@@ -78,6 +78,7 @@ data class PerGameSettings(
     val enableMtvu: Boolean = true,
     val enableIopThread: Boolean = true,
     val enableVUAot: Boolean = true,
+    val enableGsBackThread: Boolean = false,
     val enableThreadPinning: Boolean = AppPreferences.DEFAULT_THREAD_PINNING,
     val enableFastCdvd: Boolean = false,
     val enableCheats: Boolean = false,
@@ -464,6 +465,7 @@ private fun JSONObject.toPerGameSettings(): PerGameSettings {
         enableMtvu = optBoolean("enableMtvu", true),
         enableIopThread = optBoolean("enableIopThread", true),
         enableVUAot = optBoolean("enableVUAot", true),
+        enableGsBackThread = optBoolean("enableGsBackThread", false),
         enableThreadPinning = optBoolean("enableThreadPinning", AppPreferences.DEFAULT_THREAD_PINNING),
         enableFastCdvd = optBoolean("enableFastCdvd", false),
         enableCheats = optBoolean("enableCheats", false),
@@ -697,6 +699,7 @@ private fun PerGameSettings.toJson(): JSONObject {
         if (shouldWrite("enableMtvu")) put("enableMtvu", enableMtvu)
         if (shouldWrite("enableIopThread")) put("enableIopThread", enableIopThread)
         if (shouldWrite("enableVUAot")) put("enableVUAot", enableVUAot)
+        if (shouldWrite("enableGsBackThread")) put("enableGsBackThread", enableGsBackThread)
         if (shouldWrite("enableThreadPinning")) put("enableThreadPinning", enableThreadPinning)
         if (shouldWrite("enableFastCdvd")) put("enableFastCdvd", enableFastCdvd)
         if (shouldWrite("enableCheats")) put("enableCheats", enableCheats)

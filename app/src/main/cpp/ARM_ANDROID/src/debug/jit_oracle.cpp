@@ -60,6 +60,9 @@ extern "C" void EmuCoreXOracleVKSurfaceRotation(void(*check)(bool,const char*));
 #include <GS/GSState.h>
 #include <GS/GS.h>
 #include <GS/GSBlockHash.h>
+#include <GS/Renderers/Common/GSBackThreadPolicy.h>
+#include "common/MemorySettingsInterface.h"
+#include "common/SettingsWrapper.h"
 #include <GS/Renderers/Vulkan/GSDeviceVK.h>
 #include <GS/Renderers/OpenGL/GSDeviceOGL.h>
 extern "C" void EmuCoreXOracleBlendCarry(void (*check)(bool, const char*));
@@ -288,6 +291,7 @@ void CheckBits(bool pass, u32 actual, u32 expected, const char* name)
 #include "jit_oracle_gs_uploads.inl"
 #include "jit_oracle_gs_compile_queue.inl"
 #include "jit_oracle_gs_block_hash.inl"
+#include "jit_oracle_gs_back_thread.inl"
 #if defined(EMUCOREX_ENABLE_TFX_PREPARATION)
 #include "jit_oracle_gs_restarts.inl"
 #endif
@@ -12973,6 +12977,8 @@ extern "C" __attribute__((visibility("default"))) int EmuCoreXRunJitOracle(const
         RunGsCompileQueueTests();
     else if (std::strcmp(suite, "gs-block-hash") == 0)
         RunGsBlockHashTests();
+    else if (std::strcmp(suite, "gs-back-thread") == 0)
+        RunGsBackThreadTests();
     else if (std::strcmp(suite, "gs-stencil-counter") == 0)
         GSRendererHW::TestStencilCounter(Check);
     else if (std::strcmp(suite, "gs-depth-floor") == 0)

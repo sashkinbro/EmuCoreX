@@ -66,6 +66,7 @@ internal fun PerGameSettings.withOnlyOverridesComparedWith(
         if (enableMtvu != defaults.enableMtvu) add("enableMtvu")
         if (enableIopThread != defaults.enableIopThread) add("enableIopThread")
         if (enableVUAot != defaults.enableVUAot) add("enableVUAot")
+        if (enableGsBackThread != defaults.enableGsBackThread) add("enableGsBackThread")
         if (enableThreadPinning != defaults.enableThreadPinning) add("enableThreadPinning")
         if (enableFastCdvd != defaults.enableFastCdvd) add("enableFastCdvd")
         if (enableCheats != defaults.enableCheats) add("enableCheats")
