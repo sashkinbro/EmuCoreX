@@ -381,7 +381,7 @@ namespace mvu_aot
         }
         void LogStats()
         {
-            if (const u64 d = runtime.stats.dispatches; d > 0 && (d & 0xFFFFu) == 0 && d != runtime.lastSummaryDispatch)
+            if (const u64 d = runtime.stats.dispatches; d > 0 && (d & 0x3FFFFu) == 0 && d != runtime.lastSummaryDispatch)
             {
                 runtime.lastSummaryDispatch = d;
                 LogReleaseSummary("periodic");

@@ -1214,7 +1214,6 @@ bool VKShaderCache::TestTFXPreparationReceipt(const char* test_filename)
 #endif
 
 
-#if defined(EMUCOREX_ENABLE_TFX_PREPARATION)
 VkPipelineCache VKShaderCache::CreateTransientPipelineCache()
 {
 	VkDevice device = m_device;
@@ -1238,9 +1237,7 @@ VkPipelineCache VKShaderCache::CreateTransientPipelineCache()
 
 	return cache;
 }
-#endif
 
-#if defined(EMUCOREX_ENABLE_TFX_PREPARATION)
 bool VKShaderCache::MergeTransientPipelineCache(VkPipelineCache cache)
 {
 	if (cache == VK_NULL_HANDLE)
@@ -1264,7 +1261,6 @@ bool VKShaderCache::MergeTransientPipelineCache(VkPipelineCache cache)
 	vkDestroyPipelineCache(device, cache, nullptr);
 	return merged;
 }
-#endif
 
 std::shared_mutex& VKShaderCache::GetPipelineCacheMutex()
 {

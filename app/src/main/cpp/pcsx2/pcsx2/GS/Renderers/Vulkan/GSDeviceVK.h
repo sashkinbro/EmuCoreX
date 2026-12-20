@@ -3,6 +3,7 @@
 
 #pragma once
 #include "GS/GSCacheFile.h"
+#include "GS/GSCompileQueue.h"
 #include "GS/Renderers/Common/GSVulkanDevicePolicy.h"
 
 #include "GS/Renderers/Common/GSDevice.h"
@@ -626,6 +627,7 @@ public:
 		__fi bool IsTestingAndSamplingDepth() const { return ((feedback_loop_flags & (FeedbackLoopFlag_ReadDepth | FeedbackLoopFlag_ReadAndWriteDepth)) != 0); }
 	};
 	static_assert(sizeof(PipelineSelector) == 32, "Pipeline selector is 32 bytes");
+	static bool ValidateLoadableTFXKey(const PipelineSelector& p);
 
 	struct PipelineSelectorHash
 	{
@@ -775,6 +777,24 @@ private:
 	std::mutex m_tfx_shaders_mutex;
 	std::mutex m_tfx_pipelines_mutex;
 
+	/// Warmup is skipped on blocklisted GPUs (PowerVR) and on a GPU/driver identity whose previous
+	/// warmup died mid-run (crash-loop guard); the identity is keyed on GPU/driver properties.
+	bool IsWarmupBlocklisted() const;
+	/// 1 worker on Mali/Immortalis, Tensor and unknown vendors, 2 on Adreno.
+	u32 WarmupWorkerLimit() const;
+	std::string GetWarmupIdentity() const;
+
+	// Release background TFX pipeline precompilation (GS-4).
+	void StartPipelinePrecompile(std::vector<PipelineSelector> selectors);
+	void StopPipelinePrecompile(bool wait = true);
+	void RecordTFXPipelineKey(const PipelineSelector& p);
+	void LoadTFXPipelineKeys(std::vector<PipelineSelector>& out, size_t max_jobs);
+	VkPipeline TakePrecompiledTFXPipeline(const PipelineSelector& p);
+	GSCompileQueue m_pipeline_compile_queue;
+	std::shared_ptr<GSCacheFile::Pack> m_tfx_key_pack;
+	u32 m_tfx_key_session = 0;
+	std::unordered_set<PipelineSelector, PipelineSelectorHash> m_tfx_session_seen;
+
 #if defined(EMUCOREX_ENABLE_TFX_PREPARATION)
 	// Background TFX pipeline compilation. Workers drain a fixed list of selectors
 	// (the Android warmup set plus everything learned from previous sessions) so the
@@ -787,12 +807,6 @@ private:
 	void StartAsyncTFXCompilation();
 	void StartAsyncTFXCompilation(std::vector<PipelineSelector> selectors, size_t learned_count);
 	void StopAsyncTFXCompilation(bool wait = true);
-	/// Warmup is skipped on blocklisted GPUs (PowerVR) and on a GPU/driver identity whose previous
-	/// warmup died mid-run (crash-loop guard); the identity is keyed like the pipeline cache stamp.
-	bool IsWarmupBlocklisted() const;
-	/// 1 worker on Mali/Immortalis, Tensor and unknown vendors, 2 on Adreno.
-	u32 WarmupWorkerLimit() const;
-	std::string GetWarmupIdentity() const;
 	void TFXCompileThreadEntryPoint(u32 generation, s64 deadline_ns);
 	static void BuildWarmupTFXSelectors(std::vector<PipelineSelector>& out);
 	static void BuildTFXPreparationSelectors(std::vector<PipelineSelector>& out, bool vs_expand_available);
@@ -859,12 +873,7 @@ private:
 	GSHWDrawConfig::PSConstantBuffer m_ps_cb_cache;
 
 	std::string m_tfx_source;
-#if defined(EMUCOREX_ENABLE_TFX_PREPARATION)
-    std::shared_ptr<GSCacheFile::Pack> m_tfx_key_pack;
-    u32 m_tfx_key_session=0;
-    std::unordered_set<PipelineSelector, PipelineSelectorHash> m_tfx_session_seen;
-#endif
-    std::string GetTFXPipelineKeyFingerprint() const;
+	std::string GetTFXPipelineKeyFingerprint() const;
 
 	GSTexture* CreateSurface(GSTexture::Usage usage, int width, int height, int levels, GSTexture::Format format) override;
 

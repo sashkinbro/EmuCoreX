@@ -285,6 +285,7 @@ void CheckBits(bool pass, u32 actual, u32 expected, const char* name)
 #include "jit_oracle_gs_sprite_kernel.inl"
 #include "jit_oracle_gs_sprite_pair_quad.inl"
 #include "jit_oracle_gs_uploads.inl"
+#include "jit_oracle_gs_compile_queue.inl"
 #if defined(EMUCOREX_ENABLE_TFX_PREPARATION)
 #include "jit_oracle_gs_restarts.inl"
 #endif
@@ -12964,6 +12965,8 @@ extern "C" __attribute__((visibility("default"))) int EmuCoreXRunJitOracle(const
         EmuCoreXOracleHWSoftwareCopies(Check, true);
     else if (std::strcmp(suite, "gs-sw-paletted-block") == 0)
         EmuCoreXOracleSWPalettedBlockRead(Check);
+    else if (std::strcmp(suite, "gs-compile-queue") == 0)
+        RunGsCompileQueueTests();
     else if (std::strcmp(suite, "gs-stencil-counter") == 0)
         GSRendererHW::TestStencilCounter(Check);
     else if (std::strcmp(suite, "gs-depth-floor") == 0)

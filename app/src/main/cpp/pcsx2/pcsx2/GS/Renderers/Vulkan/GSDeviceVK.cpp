@@ -69,6 +69,7 @@
 #include "common/AndroidLogging.h"
 #include <sys/resource.h>
 #include <sys/system_properties.h>
+#include <unistd.h>
 
 // Implemented by android_crash_diagnostics.cpp. Weak so other platforms and the
 // standalone native tools do not need to link the Android runtime.
@@ -3212,13 +3213,14 @@ void GSDeviceVK::Destroy()
 		PassTimingDump();
 #endif
 
+	// Release GS-4 background precompile workers must be stopped before device/cache teardown.
+	StopPipelinePrecompile(true);
 #if defined(EMUCOREX_ENABLE_TFX_PREPARATION)
 	// Workers touch m_device and the shader cache, so they must be gone before teardown.
 	StopAsyncTFXCompilation();
+#endif
 	if (g_vulkan_shader_cache && m_tfx_key_pack)
 		g_vulkan_shader_cache->ReleasePack(std::exchange(m_tfx_key_pack, {}));
-
-#endif
 	GSDevice::Destroy();
 
 	// Free the filter chain before the device goes away — it owns Vulkan objects created
@@ -7643,19 +7645,26 @@ VkPipeline GSDeviceVK::GetTFXPipeline(const PipelineSelector& p)
 		const auto it = m_tfx_pipelines.find(p);
 		if (it != m_tfx_pipelines.end() && it->second != VK_NULL_HANDLE)
 		{
-#if defined(EMUCOREX_ENABLE_TFX_PREPARATION)
-			RecordLearnedTFXSelector(p);
-#endif
+			RecordTFXPipelineKey(p);
 			m_hot_tfx_pipelines.Insert(p, it->second);
 			return it->second;
 		}
 	}
 
-	const VkPipeline pipeline =
+	VkPipeline pipeline = TakePrecompiledTFXPipeline(p);
+	if (pipeline != VK_NULL_HANDLE)
+	{
+		pipeline = PublishTFXPipeline(p, pipeline);
+		if (pipeline != VK_NULL_HANDLE)
+			RecordTFXPipelineKey(p);
+		m_hot_tfx_pipelines.Insert(p, pipeline);
+		return pipeline;
+	}
+
+	pipeline =
 		PublishTFXPipeline(p, CreateTFXPipelineWithCache(p, g_vulkan_shader_cache->GetPipelineCache(true), true));
-#if defined(EMUCOREX_ENABLE_TFX_PREPARATION)
-	if (pipeline != VK_NULL_HANDLE) RecordLearnedTFXSelector(p);
-#endif
+	if (pipeline != VK_NULL_HANDLE)
+		RecordTFXPipelineKey(p);
 	m_hot_tfx_pipelines.Insert(p, pipeline);
 
 	// Persist the pipeline cache every N new compiles so an OOM-kill or crash mid-session does
@@ -9325,9 +9334,11 @@ bool GSDeviceVK::TestTFXPreparationResources() const
 }
 #endif
 
-// Crash-loop guard for the background warmup and "Prepare shaders". A marker file is written before the
+#endif
+
+// Crash-loop guard for the background warmup and release GS-4 precompilation. A marker file is written before the
 // first worker can enter the driver and removed when the last one is gone. A marker found at the next
-// start means the process died inside the warmup: that GPU/driver/build identity then has the warmup
+// start means the process died inside the warmup: that GPU/driver identity then has the warmup
 // switched off for good (a flag file, cleared with the shader cache) and pipelines compile on demand.
 namespace
 {
@@ -9402,10 +9413,10 @@ bool WarmupDisabledByHistory(const std::string& identity)
 
 std::string GSDeviceVK::GetWarmupIdentity() const
 {
-	// Same ingredients as the pipeline cache stamp.
+	// Keyed on GPU and driver identity so driver updates re-enable precompilation without tying it to every GS edit.
 	const VkPhysicalDeviceProperties& p = m_device_properties;
 	const VkPhysicalDeviceDriverPropertiesKHR& d = m_device_driver_properties;
-	const std::string text = fmt::format("{}|{}|{}|{}|{}|{}|{}|{}", GSCacheFile::GetBuildId(), p.vendorID,
+	const std::string text = fmt::format("{}|{}|{}|{}|{}|{}|{}|{}", "vk_precompile_v1", p.vendorID,
 		p.deviceID, p.driverVersion, p.apiVersion, static_cast<u32>(d.driverID), d.driverName, d.driverInfo);
 	return GSCacheFile::ShortName(GSCacheFile::Hash128(text.data(), text.size()));
 }
@@ -9430,6 +9441,7 @@ u32 GSDeviceVK::WarmupWorkerLimit() const
 	return (m_device_properties.vendorID == 0x5143) ? 2u : 1u;
 }
 
+#if defined(EMUCOREX_ENABLE_TFX_PREPARATION)
 void GSDeviceVK::StartAsyncTFXCompilation()
 {
 	StopAsyncTFXCompilation(false);
@@ -12382,27 +12394,35 @@ void GSDeviceVK::SendHWDraw(const GSHWDrawConfig& config, GSTextureVK* draw_rt, 
 #include "VKDateStencilPixelTests.inl"
 #endif
 
+bool GSDeviceVK::ValidateLoadableTFXKey(const PipelineSelector& p)
+{
+	// The bytes after the last member are padding, zero in every selector a draw builds.
+	static constexpr size_t USED_BYTES = sizeof(GSHWDrawConfig::PSSelector) + sizeof(u32) +
+										 sizeof(GSHWDrawConfig::BlendState) + 4 * sizeof(u8);
+	static_assert(USED_BYTES <= sizeof(PipelineSelector));
+	u8 tail[sizeof(PipelineSelector) - USED_BYTES];
+	std::memcpy(tail, reinterpret_cast<const u8*>(&p) + USED_BYTES, sizeof(tail));
+	if (std::any_of(std::begin(tail), std::end(tail), [](u8 b) { return b != 0; }))
+		return false;
+
+	// key packs 11 bits: topology:2, rt:1, ds:1, line_width:1, feedback_loop_flags:3, raster_order:1, stencil_counter:2.
+	return p.topology <= static_cast<u32>(GSHWDrawConfig::Topology::Triangle) && (p.key >> 11) == 0 &&
+		   p.pad == 0 && p.bs.op <= GSDevice::OP_REV_SUBTRACT &&
+		   p.vs.expand <= GSHWDrawConfig::VSExpand::TriangleAA1 && p.dss._free == 0 &&
+		   p.cms._free == 0 && p.ps.atst <= GSShader::PS_ATST::NOTEQUAL && p.ps.afail <= GSShader::PS_AFAIL::RGB_ONLY_SW_Z &&
+		   p.ps.rov_depth <= GSShader::PS_ROV_DEPTH::READ_ONLY &&
+		   p.ps.blend_hw <= static_cast<u32>(HWBlendType::INV_SRC_DST_BLEND_HALF);
+}
+
 #if defined(EMUCOREX_ENABLE_TFX_PREPARATION)
 namespace {
 	static bool IsLoadableTFXKey(const GSDeviceVK::PipelineSelector& p)
 	{
-		// The bytes after the last member are padding, zero in every selector a draw builds.
-		static constexpr size_t USED_BYTES = sizeof(GSHWDrawConfig::PSSelector) + sizeof(u32) +
-											 sizeof(GSHWDrawConfig::BlendState) + 4 * sizeof(u8);
-		static_assert(USED_BYTES <= sizeof(GSDeviceVK::PipelineSelector));
-		u8 tail[sizeof(GSDeviceVK::PipelineSelector) - USED_BYTES];
-		std::memcpy(tail, reinterpret_cast<const u8*>(&p) + USED_BYTES, sizeof(tail));
-		if (std::any_of(std::begin(tail), std::end(tail), [](u8 b) { return b != 0; }))
-			return false;
-
-		return p.topology <= static_cast<u32>(GSHWDrawConfig::Topology::Triangle) && (p.key >> 9) == 0 &&
-			   p.pad == 0 && p.bs.op <= GSDevice::OP_REV_SUBTRACT &&
-			   p.vs.expand <= GSHWDrawConfig::VSExpand::TriangleAA1 && p.dss._free == 0 &&
-			   p.cms._free == 0 && p.ps.atst <= GSShader::PS_ATST::NOTEQUAL && p.ps.afail <= GSShader::PS_AFAIL::RGB_ONLY_SW_Z &&
-			   p.ps.rov_depth <= GSShader::PS_ROV_DEPTH::READ_ONLY &&
-			   p.ps.blend_hw <= static_cast<u32>(HWBlendType::INV_SRC_DST_BLEND_HALF);
+		return GSDeviceVK::ValidateLoadableTFXKey(p);
 	}
 }
+#endif
+
 std::string GSDeviceVK::GetTFXPipelineKeyFingerprint() const
 {
 	// The driver version is left out on purpose: an update keeps the key list. Anything that
@@ -12428,59 +12448,243 @@ std::string GSDeviceVK::GetTFXPipelineKeyFingerprint() const
 	return ss.str();
 }
 
-#endif
-
+void GSDeviceVK::RecordTFXPipelineKey(const PipelineSelector& p)
+{
 #if defined(EMUCOREX_ENABLE_TFX_PREPARATION)
-void GSDeviceVK::SetGameIdentity(const std::string& serial,u32 crc)
-{
-    StopAsyncTFXCompilation(false);
-    m_tfx_session_seen.clear();m_hot_tfx_pipelines.Clear();
-    if (!g_vulkan_shader_cache || m_tfx_preparation_device) return;
-    if (m_tfx_key_pack) g_vulkan_shader_cache->ReleasePack(std::exchange(m_tfx_key_pack,{}));
-    g_vulkan_shader_cache->SetGame(serial,crc);
-#ifdef __ANDROID__
-    // Disc changes and game identification must not restart the startup warmup.
-    // The explicit headless preparation API remains separate from gameplay.
-    return;
+	if (m_tfx_preparation_device)
+		return;
 #endif
-    if (GSConfig.DisableShaderCache || !GSConfig.PrecompilePipelines || serial.empty()) return;
-    const std::string fingerprint=GetTFXPipelineKeyFingerprint();
-    const std::string& build=GSCacheFile::GetBuildId();
-    GSCacheFile::Stamp stamp;stamp.Add("build",build).Add("device",fingerprint);
-    const std::string stem=fmt::format("vk_keys_{}_{}",GSCacheFile::ShortName(GSCacheFile::Hash128(fingerprint.data(),fingerprint.size())),GSCacheFile::ShortName(GSCacheFile::Hash128(build.data(),build.size())));
-    m_tfx_key_pack=g_vulkan_shader_cache->OpenGamePack(serial,crc,"vk_keys",stem,GSCacheFile::KIND_VK_PIPELINE_KEYS,stamp);
-    if (!m_tfx_key_pack) return;
-    m_tfx_key_session=1;
-    std::vector<u8> value;
-    if(m_tfx_key_pack->Get(2,nullptr,0,&value)&&value.size()==sizeof(u32)) {std::memcpy(&m_tfx_key_session,value.data(),sizeof(u32));++m_tfx_key_session;}
-    m_tfx_key_pack->Put(2,nullptr,0,&m_tfx_key_session,sizeof(m_tfx_key_session));
-    if (GSConfig.PrecompilePipelines && !GSConfig.DisableAsyncTFXCompile && !IsWarmupBlocklisted()) StartAsyncTFXCompilation();
+	if (!m_tfx_session_seen.insert(p).second)
+		return;
+	if (m_tfx_key_pack)
+		m_tfx_key_pack->Put(1, &p, sizeof(p), &m_tfx_key_session, sizeof(m_tfx_key_session));
+#if defined(EMUCOREX_ENABLE_TFX_PREPARATION)
+	if (m_tfx_learned_set.insert(p).second)
+	{
+		m_tfx_learned_order.push_back(p);
+		m_tfx_learned_dirty = true;
+		while (m_tfx_learned_order.size() > MAX_LEARNED_TFX_SELECTORS)
+		{
+			m_tfx_learned_set.erase(m_tfx_learned_order.front());
+			m_tfx_learned_order.pop_front();
+		}
+	}
+#endif
 }
-void GSDeviceVK::PrepareShaderCacheClear()
+
+void GSDeviceVK::LoadTFXPipelineKeys(std::vector<PipelineSelector>& out, size_t max_jobs)
 {
-    StopAsyncTFXCompilation();
-    // Clearing the cache is the user's way back from a crash-loop disable.
-    WarmupClearDisabled(GetWarmupIdentity());
-    if(g_vulkan_shader_cache) {
-        g_vulkan_shader_cache->ReleasePack(std::exchange(m_tfx_key_pack,{}));
-        g_vulkan_shader_cache->ResetPipelineCache();
-    }
-    m_tfx_learned_set.clear();m_tfx_learned_order.clear();m_tfx_learned_dirty=false;m_tfx_session_seen.clear();
+	out.clear();
+	if (!m_tfx_key_pack || max_jobs == 0)
+		return;
+	std::vector<PipelineSelector> stale;
+	std::unordered_set<PipelineSelector, PipelineSelectorHash> seen;
+	seen.reserve(std::min<size_t>(max_jobs, 256));
+	m_tfx_key_pack->ForEach(1, [&](const u8* key, u32 size, const std::vector<u8>& value, u32) {
+		if (size != sizeof(PipelineSelector) || value.size() != sizeof(u32))
+			return;
+		PipelineSelector p;
+		u32 session = 0;
+		std::memcpy(&p, key, sizeof(p));
+		std::memcpy(&session, value.data(), sizeof(session));
+		if (session >= m_tfx_key_session || m_tfx_key_session - session > 32 || !ValidateLoadableTFXKey(p))
+			stale.push_back(p);
+		else if (m_tfx_key_session - session <= 4 && out.size() < max_jobs && seen.insert(p).second)
+			out.push_back(p);
+	});
+	for (const auto& p : stale)
+		m_tfx_key_pack->Erase(1, &p, sizeof(p));
 }
+
+VkPipeline GSDeviceVK::TakePrecompiledTFXPipeline(const PipelineSelector& p)
+{
+	GSCompileQueue::Key key{};
+	static_assert(sizeof(PipelineSelector) == sizeof(key.bytes));
+	std::memcpy(key.bytes.data(), &p, sizeof(p));
+	const u64 h = m_pipeline_compile_queue.Take(key);
+	if (h == 0)
+		return VK_NULL_HANDLE;
+#if VK_USE_64_BIT_PTR_DEFINES == 1
+	return reinterpret_cast<VkPipeline>(static_cast<uintptr_t>(h));
 #else
+	return static_cast<VkPipeline>(h);
+#endif
+}
+
+void GSDeviceVK::StartPipelinePrecompile(std::vector<PipelineSelector> selectors)
+{
+	if (selectors.empty() || !g_vulkan_shader_cache)
+		return;
+	const u32 hw_threads = std::max(1u, std::thread::hardware_concurrency());
+	const u32 worker_count = std::min({2u, WarmupWorkerLimit(), std::max(1u, hw_threads / 2)});
+	const s64 deadline_ns = std::chrono::duration_cast<std::chrono::nanoseconds>(
+		(std::chrono::steady_clock::now() + std::chrono::seconds(60)).time_since_epoch())
+		.count();
+	std::vector<GSCompileQueue::Key> keys;
+	keys.reserve(selectors.size());
+	for (const PipelineSelector& p : selectors)
+	{
+		GSCompileQueue::Key k{};
+		std::memcpy(k.bytes.data(), &p, sizeof(p));
+		keys.push_back(k);
+	}
+	const std::string warmup_id = GetWarmupIdentity();
+	const auto destroy_fn = [this](u64 h) {
+		if (h == 0 || m_device == VK_NULL_HANDLE)
+			return;
+#if VK_USE_64_BIT_PTR_DEFINES == 1
+		vkDestroyPipeline(m_device, reinterpret_cast<VkPipeline>(static_cast<uintptr_t>(h)), nullptr);
+#else
+		vkDestroyPipeline(m_device, static_cast<VkPipeline>(h), nullptr);
+#endif
+	};
+	const auto on_start = [warmup_id]() -> void* {
+		WarmupMarkerAcquire(warmup_id);
+#if defined(__ANDROID__)
+		setpriority(PRIO_PROCESS, 0, 19);
+#endif
+		VkPipelineCache transient = g_vulkan_shader_cache ? g_vulkan_shader_cache->CreateTransientPipelineCache() : VK_NULL_HANDLE;
+#if VK_USE_64_BIT_PTR_DEFINES == 1
+		return reinterpret_cast<void*>(transient);
+#else
+		return reinterpret_cast<void*>(static_cast<uintptr_t>(transient));
+#endif
+	};
+	const auto compile_fn = [this](const GSCompileQueue::Key& k, void* thread_ctx) -> u64 {
+		PipelineSelector p;
+		std::memcpy(&p, k.bytes.data(), sizeof(p));
+		{
+			std::lock_guard lock(m_tfx_pipelines_mutex);
+			const auto it = m_tfx_pipelines.find(p);
+			if (it != m_tfx_pipelines.end() && it->second != VK_NULL_HANDLE)
+				return 0;
+		}
+#if VK_USE_64_BIT_PTR_DEFINES == 1
+		const VkPipelineCache cache = reinterpret_cast<VkPipelineCache>(thread_ctx);
+#else
+		const VkPipelineCache cache = static_cast<VkPipelineCache>(reinterpret_cast<uintptr_t>(thread_ctx));
+#endif
+		const VkPipeline pipe = CreateTFXPipelineWithCache(p, cache, false);
+#if VK_USE_64_BIT_PTR_DEFINES == 1
+		return static_cast<u64>(reinterpret_cast<uintptr_t>(pipe));
+#else
+		return static_cast<u64>(pipe);
+#endif
+	};
+	const auto on_exit = [warmup_id](void* thread_ctx, bool is_last_worker) {
+#if VK_USE_64_BIT_PTR_DEFINES == 1
+		const VkPipelineCache cache = reinterpret_cast<VkPipelineCache>(thread_ctx);
+#else
+		const VkPipelineCache cache = static_cast<VkPipelineCache>(reinterpret_cast<uintptr_t>(thread_ctx));
+#endif
+		if (g_vulkan_shader_cache)
+		{
+			if (cache != VK_NULL_HANDLE)
+				g_vulkan_shader_cache->MergeTransientPipelineCache(cache);
+			if (is_last_worker)
+				g_vulkan_shader_cache->FlushPipelineCache(false);
+		}
+		WarmupMarkerRelease(warmup_id);
+	};
+	if (m_pipeline_compile_queue.StartBatch(worker_count, std::move(keys), compile_fn, destroy_fn, on_start, on_exit, deadline_ns))
+	{
+#if defined(__ANDROID__)
+		__android_log_print(ANDROID_LOG_INFO, "EmuCoreX", "VK_PRECOMPILE start keys=%zu workers=%u", selectors.size(), worker_count);
+#endif
+		Console.WriteLn("VK_PRECOMPILE start keys=%zu workers=%u", selectors.size(), worker_count);
+	}
+}
+
+void GSDeviceVK::StopPipelinePrecompile(bool wait)
+{
+	const auto destroy_fn = [this](u64 h) {
+		if (h == 0 || m_device == VK_NULL_HANDLE)
+			return;
+#if VK_USE_64_BIT_PTR_DEFINES == 1
+		vkDestroyPipeline(m_device, reinterpret_cast<VkPipeline>(static_cast<uintptr_t>(h)), nullptr);
+#else
+		vkDestroyPipeline(m_device, static_cast<VkPipeline>(h), nullptr);
+#endif
+	};
+	if (wait)
+		m_pipeline_compile_queue.Stop(destroy_fn);
+	else
+		m_pipeline_compile_queue.CancelBatch(destroy_fn);
+}
+
 void GSDeviceVK::SetGameIdentity(const std::string& serial, u32 crc)
 {
-    m_hot_tfx_pipelines.Clear();
-    if (g_vulkan_shader_cache)
-        g_vulkan_shader_cache->SetGame(serial, crc);
+	StopPipelinePrecompile(false);
+#if defined(EMUCOREX_ENABLE_TFX_PREPARATION)
+	StopAsyncTFXCompilation(false);
+#endif
+	m_tfx_session_seen.clear();
+	m_hot_tfx_pipelines.Clear();
+	if (!g_vulkan_shader_cache)
+		return;
+#if defined(EMUCOREX_ENABLE_TFX_PREPARATION)
+	if (m_tfx_preparation_device)
+		return;
+#endif
+	if (m_tfx_key_pack)
+		g_vulkan_shader_cache->ReleasePack(std::exchange(m_tfx_key_pack, {}));
+	g_vulkan_shader_cache->SetGame(serial, crc);
+	if (GSConfig.DisableShaderCache || !GSConfig.PrecompilePipelines || serial.empty())
+		return;
+	static constexpr const char* kTFXKeyLayoutVersion = "vk_key_layout_v1_sz32_bits11";
+	const std::string fingerprint = GetTFXPipelineKeyFingerprint();
+	GSCacheFile::Stamp stamp;
+	stamp.Add("layout", kTFXKeyLayoutVersion).Add("device", fingerprint);
+	const std::string stem = fmt::format("vk_keys_{}",
+		GSCacheFile::ShortName(GSCacheFile::Hash128(fingerprint.data(), fingerprint.size())));
+	m_tfx_key_pack = g_vulkan_shader_cache->OpenGamePack(serial, crc, "vk_keys", stem, GSCacheFile::KIND_VK_PIPELINE_KEYS, stamp);
+	if (!m_tfx_key_pack)
+		return;
+	m_tfx_key_session = 1;
+	std::vector<u8> value;
+	if (m_tfx_key_pack->Get(2, nullptr, 0, &value) && value.size() == sizeof(u32))
+	{
+		std::memcpy(&m_tfx_key_session, value.data(), sizeof(u32));
+		++m_tfx_key_session;
+	}
+	m_tfx_key_pack->Put(2, nullptr, 0, &m_tfx_key_session, sizeof(m_tfx_key_session));
+	if (!GSConfig.DisableAsyncTFXCompile && !IsWarmupBlocklisted())
+	{
+		size_t max_jobs = 512;
+#if defined(__ANDROID__) || defined(__unix__)
+		const long pages = sysconf(_SC_PHYS_PAGES);
+		const long page_size = sysconf(_SC_PAGESIZE);
+		if (pages > 0 && page_size > 0 &&
+			static_cast<u64>(pages) * static_cast<u64>(page_size) >= (6ull << 30))
+		{
+			max_jobs = 1024;
+		}
+#endif
+		std::vector<PipelineSelector> selectors;
+		LoadTFXPipelineKeys(selectors, max_jobs);
+		if (!selectors.empty())
+			StartPipelinePrecompile(std::move(selectors));
+	}
 }
 
 void GSDeviceVK::PrepareShaderCacheClear()
 {
-    if (g_vulkan_shader_cache)
-        g_vulkan_shader_cache->ResetPipelineCache();
-}
+	StopPipelinePrecompile(true);
+#if defined(EMUCOREX_ENABLE_TFX_PREPARATION)
+	StopAsyncTFXCompilation();
+	m_tfx_learned_set.clear();
+	m_tfx_learned_order.clear();
+	m_tfx_learned_dirty = false;
 #endif
+	// Clearing the cache is the user's way back from a crash-loop disable.
+	WarmupClearDisabled(GetWarmupIdentity());
+	if (g_vulkan_shader_cache)
+	{
+		g_vulkan_shader_cache->ReleasePack(std::exchange(m_tfx_key_pack, {}));
+		g_vulkan_shader_cache->ResetPipelineCache();
+	}
+	m_tfx_session_seen.clear();
+}
 
 void GSDeviceVK::RequestShaderCacheFlush()
 {
