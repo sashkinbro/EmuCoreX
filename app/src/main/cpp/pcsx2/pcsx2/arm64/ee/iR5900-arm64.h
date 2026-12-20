@@ -199,3 +199,19 @@ void eeRecompileCodeRC2(R5900FNPTR constcode, R5900FNPTR_INFO noconstcode, int x
 // rd = rs op rt (all regs need to be in xmm)
 int eeRecompileCodeXMM(int xmminfo);
 void eeFPURecompileCode(R5900FNPTR_INFO xmmcode, R5900FNPTR fpucode, int xmminfo);
+
+#if defined(ARCH_ARM64) && defined(__ANDROID__)
+struct FusedUnalignedPairInfo
+{
+	u8 rs;
+	u8 rt;
+	u8 bits; // 32 or 64
+	s32 lo_imm;
+	u32 const_addr;
+	bool is_const_addr;
+	bool is_load;
+	bool hi_first;
+};
+bool recCanFuseUnalignedPair(u32 first_code, u32 second_code, FusedUnalignedPairInfo& out);
+void recEmitFusedUnalignedPair(u32 first_pc, const FusedUnalignedPairInfo& info);
+#endif

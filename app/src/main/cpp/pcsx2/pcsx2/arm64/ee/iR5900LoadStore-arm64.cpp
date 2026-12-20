@@ -1471,3 +1471,130 @@ void recSWC1()
 #endif
 
 } // namespace R5900::Dynarec::OpcodeImpl
+
+#if defined(ARCH_ARM64) && defined(__ANDROID__)
+bool recCanFuseUnalignedPair(u32 first_code, u32 second_code, FusedUnalignedPairInfo& out)
+{
+	const u32 op1 = (first_code >> 26) & 0x3fu;
+	const u32 op2 = (second_code >> 26) & 0x3fu;
+
+	u8 bits = 0;
+	bool is_load = false;
+	bool hi_first = false;
+
+	if (op1 == 0x22u && op2 == 0x26u)      { bits = 32; is_load = true;  hi_first = true;  } // LWL + LWR
+	else if (op1 == 0x26u && op2 == 0x22u) { bits = 32; is_load = true;  hi_first = false; } // LWR + LWL
+	else if (op1 == 0x1Au && op2 == 0x1Bu) { bits = 64; is_load = true;  hi_first = true;  } // LDL + LDR
+	else if (op1 == 0x1Bu && op2 == 0x1Au) { bits = 64; is_load = true;  hi_first = false; } // LDR + LDL
+	else if (op1 == 0x2Au && op2 == 0x2Eu) { bits = 32; is_load = false; hi_first = true;  } // SWL + SWR
+	else if (op1 == 0x2Eu && op2 == 0x2Au) { bits = 32; is_load = false; hi_first = false; } // SWR + SWL
+	else if (op1 == 0x2Cu && op2 == 0x2Du) { bits = 64; is_load = false; hi_first = true;  } // SDL + SDR
+	else if (op1 == 0x2Du && op2 == 0x2Cu) { bits = 64; is_load = false; hi_first = false; } // SDR + SDL
+	else
+		return false;
+
+#ifndef REC_LOADS
+	if (is_load)
+		return false;
+#endif
+#ifndef REC_STORES
+	if (!is_load)
+		return false;
+#endif
+
+	const u32 rs1 = (first_code >> 21) & 0x1fu;
+	const u32 rs2 = (second_code >> 21) & 0x1fu;
+	const u32 rt1 = (first_code >> 16) & 0x1fu;
+	const u32 rt2 = (second_code >> 16) & 0x1fu;
+	if (rs1 != rs2 || rt1 != rt2)
+		return false;
+
+	if (is_load && (rt1 == 0u || rt1 == rs1))
+		return false;
+
+	const s32 imm1 = static_cast<s16>(first_code & 0xffffu);
+	const s32 imm2 = static_cast<s16>(second_code & 0xffffu);
+	const s32 width_minus_1 = (bits == 64) ? 7 : 3;
+	const s32 diff = hi_first ? (imm1 - imm2) : (imm2 - imm1);
+	if (diff != width_minus_1)
+		return false;
+
+	const s32 lo_imm = hi_first ? imm2 : imm1;
+	const bool is_const_addr = (rs1 == 0u) || GPR_IS_CONST1(rs1);
+	u32 const_addr = 0;
+	if (is_const_addr)
+	{
+		const_addr = (rs1 == 0u ? 0u : g_cpuConstRegs[rs1].UL[0]) + static_cast<u32>(lo_imm);
+		const u32 hi_addr = const_addr + static_cast<u32>(width_minus_1);
+		if (vtlb_private::vtlbdata.vmap[const_addr >> vtlb_private::VTLB_PAGE_BITS].isHandler(const_addr) ||
+			vtlb_private::vtlbdata.vmap[hi_addr >> vtlb_private::VTLB_PAGE_BITS].isHandler(hi_addr))
+			return false;
+	}
+
+	out.rs = static_cast<u8>(rs1);
+	out.rt = static_cast<u8>(rt1);
+	out.bits = bits;
+	out.lo_imm = lo_imm;
+	out.const_addr = const_addr;
+	out.is_const_addr = is_const_addr;
+	out.is_load = is_load;
+	out.hi_first = hi_first;
+	return true;
+}
+
+void recEmitFusedUnalignedPair(u32 first_pc, const FusedUnalignedPairInfo& info)
+{
+	if (info.is_load)
+	{
+		if (info.rs)
+			_addNeededX86reg(X86TYPE_GPR, info.rs);
+		_freeX86reg(EE_HOST_RCX);
+		const int dst = _allocX86reg(X86TYPE_GPR, info.rt, MODE_WRITE);
+
+		recBeginOaknutEmit();
+		if (info.is_const_addr)
+		{
+			oakAsm->MOV(oak::util::W1, info.const_addr);
+		}
+		else
+		{
+			R5900::Dynarec::OpcodeImpl::recMoveGPRtoOakW(oak::util::W1, info.rs);
+			if (info.lo_imm != 0)
+				oakAddSignedImm(oak::util::W1, oak::util::W1, info.lo_imm, oak::util::W4);
+		}
+		recEndOaknutEmit();
+
+		vtlb_DynGenUnalignedPairRead(info.bits, first_pc, dst, info.hi_first);
+		EE::Profiler.EmitMem();
+	}
+	else
+	{
+		if (info.rs)
+			_addNeededX86reg(X86TYPE_GPR, info.rs);
+		if (info.rt)
+			_addNeededX86reg(X86TYPE_GPR, info.rt);
+		_freeX86reg(EE_HOST_RCX);
+		_freeX86reg(EE_HOST_RDX);
+
+		recBeginOaknutEmit();
+		if (info.is_const_addr)
+		{
+			oakAsm->MOV(oak::util::W1, info.const_addr);
+		}
+		else
+		{
+			R5900::Dynarec::OpcodeImpl::recMoveGPRtoOakW(oak::util::W1, info.rs);
+			if (info.lo_imm != 0)
+				oakAddSignedImm(oak::util::W1, oak::util::W1, info.lo_imm, oak::util::W4);
+		}
+		if (info.bits == 32)
+			R5900::Dynarec::OpcodeImpl::recMoveGPRtoOakW(oak::util::W2, info.rt);
+		else
+			R5900::Dynarec::OpcodeImpl::recMoveGPRtoOakX(oak::util::X2, info.rt);
+		recEndOaknutEmit();
+
+		vtlb_DynGenUnalignedPairWrite(info.bits, first_pc, info.hi_first);
+		EE::Profiler.EmitMem();
+	}
+}
+#endif

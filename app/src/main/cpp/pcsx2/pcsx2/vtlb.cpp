@@ -61,6 +61,7 @@ enum class LoadstoreBackpatchOrigin : u8
 	Legacy,
 	EeIrLoad32,
 	EeUnalignedStoreMerge64,
+	EeUnalignedPair,
 };
 
 struct LoadstoreBackpatchInfo
@@ -78,6 +79,7 @@ struct LoadstoreBackpatchInfo
 	LoadstoreBackpatchOrigin origin = LoadstoreBackpatchOrigin::Legacy;
 	bool ir_delay_slot = false;
 	u8 merge_shift_register = 0xff;
+	bool pair_hi_first = false;
 };
 
 static constexpr size_t FASTMEM_AREA_SIZE = 0x100000000ULL;
@@ -1224,7 +1226,7 @@ void vtlb_ClearLoadStoreInfo()
 static void vtlb_AddLoadStoreInfoImpl(uptr code_address, u32 code_size, u32 guest_pc,
 	u32 gpr_bitmask, u32 fpr_bitmask, u8 address_register, u8 data_register,
 	u8 size_in_bits, bool is_signed, bool is_load, bool is_fpr, LoadstoreBackpatchOrigin origin,
-	bool ir_delay_slot = false, u8 merge_shift_register = 0xff)
+	bool ir_delay_slot = false, u8 merge_shift_register = 0xff, bool pair_hi_first = false)
 {
 	pxAssert(code_size < std::numeric_limits<u8>::max());
 
@@ -1234,7 +1236,7 @@ static void vtlb_AddLoadStoreInfoImpl(uptr code_address, u32 code_size, u32 gues
 
 	LoadstoreBackpatchInfo info{guest_pc, gpr_bitmask, fpr_bitmask, static_cast<u8>(code_size),
 		address_register, data_register, size_in_bits, is_signed, is_load, is_fpr, origin, ir_delay_slot,
-		merge_shift_register};
+		merge_shift_register, pair_hi_first};
 	s_fastmem_backpatch_info.emplace(code_address, info);
 }
 
@@ -1270,6 +1272,16 @@ void vtlb_AddLoadStoreInfoIr32(uptr code_address, u32 guest_pc, bool delay_slot)
 		IR_ADDRESS_REGISTER, IR_RESULT_REGISTER, IR_LOAD_BITS, false, true, false,
 		LoadstoreBackpatchOrigin::EeIrLoad32, delay_slot);
 }
+
+void vtlb_AddLoadStoreInfoUnalignedPair(uptr code_address, u32 guest_pc,
+	u32 gpr_bitmask, u32 fpr_bitmask, u8 address_register, u8 data_register,
+	u8 size_in_bits, bool is_load, bool hi_first)
+{
+	pxAssert((code_address & 3) == 0 && (size_in_bits == 32 || size_in_bits == 64));
+	vtlb_AddLoadStoreInfoImpl(code_address, 4, guest_pc, gpr_bitmask, fpr_bitmask,
+		address_register, data_register, size_in_bits, is_load && size_in_bits == 32, is_load, false,
+		LoadstoreBackpatchOrigin::EeUnalignedPair, false, 0xff, hi_first);
+}
 #endif
 
 bool vtlb_BackpatchLoadStore(uptr code_address, uptr fault_address)
@@ -1296,6 +1308,16 @@ bool vtlb_BackpatchLoadStore(uptr code_address, uptr fault_address)
 			info.gpr_bitmask, info.fpr_bitmask, info.address_register, info.merge_shift_register);
 #else
 		pxFail("EE unaligned merge backpatch metadata on unsupported platform");
+#endif
+	}
+	else if (info.origin == LoadstoreBackpatchOrigin::EeUnalignedPair)
+	{
+#if defined(ARCH_ARM64) && defined(__ANDROID__)
+		vtlb_DynBackpatchUnalignedPair(code_address, info.guest_pc,
+			info.gpr_bitmask, info.fpr_bitmask, info.address_register, info.data_register,
+			info.size_in_bits, info.is_load, info.pair_hi_first);
+#else
+		pxFail("EE unaligned pair backpatch metadata on unsupported platform");
 #endif
 	}
 	else if (info.origin == LoadstoreBackpatchOrigin::EeIrLoad32)

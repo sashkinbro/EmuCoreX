@@ -2030,6 +2030,33 @@ void recompileNextInstruction(bool delayslot, bool swapped_delay_slot)
 		}
 		else
 		{
+#if defined(ARCH_ARM64) && defined(__ANDROID__)
+			bool fused_pair = false;
+			const u32 op1 = static_cast<u32>(cpuRegs.code) >> 26;
+			if (!delayslot && !swapped_delay_slot && CHECK_FASTMEM && pc < s_nEndBlock &&
+				(op1 == 0x22u || op1 == 0x26u || op1 == 0x1Au || op1 == 0x1Bu ||
+				 op1 == 0x2Au || op1 == 0x2Eu || op1 == 0x2Cu || op1 == 0x2Du) &&
+				!vtlb_IsFaultingPC(profiler_pc) && !vtlb_IsFaultingPC(pc) &&
+				isBreakpointNeeded(profiler_pc) == 0 && isBreakpointNeeded(pc) == 0 &&
+				isMemcheckNeeded(profiler_pc) == 0 && isMemcheckNeeded(pc) == 0 &&
+				!(g_pCurInstInfo[1].info & EEINST_COP2_FLUSH_VU0_REGISTERS))
+			{
+				if (EmuConfig.EnablePatches)
+					Patch::ApplyDynamicPatches(pc);
+				const u32 second_code = *reinterpret_cast<const u32*>(PSM(pc));
+				FusedUnalignedPairInfo pair{};
+				if (!OpcodeFamilies::EEShouldInterpret(second_code) &&
+					recCanFuseUnalignedPair(static_cast<u32>(cpuRegs.code), second_code, pair))
+				{
+					g_pCurInstInfo++;
+					pc += 4;
+					s_nBlockCycles += GetInstruction(second_code).cycles * (2 - ((cpuRegs.CP0.n.Config >> 18) & 0x1));
+					recEmitFusedUnalignedPair(profiler_pc, pair);
+					fused_pair = true;
+				}
+			}
+			if (!fused_pair)
+#endif
 			opcode.recompile();
 		}
 	}

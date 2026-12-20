@@ -59,6 +59,15 @@ extern void vtlb_AddLoadStoreInfoUnaligned64(uptr code_address, u32 guest_pc, u3
 extern void vtlb_DynBackpatchUnaligned64(uptr code_address, u32 guest_pc, u32 guest_addr,
 	u32 gpr_bitmask, u32 fpr_bitmask, u8 address_register, u8 shift_register);
 extern int vtlb_DynGenRead64ForUnalignedStore(int address_register, int shift_register);
+// Fused LWL/LWR, LDL/LDR, SWL/SWR, SDL/SDR fastmem pair contract.
+extern void vtlb_AddLoadStoreInfoUnalignedPair(uptr code_address, u32 guest_pc,
+	u32 gpr_bitmask, u32 fpr_bitmask, u8 address_register, u8 data_register,
+	u8 size_in_bits, bool is_load, bool hi_first);
+extern void vtlb_DynBackpatchUnalignedPair(uptr code_address, u32 guest_pc,
+	u32 gpr_bitmask, u32 fpr_bitmask, u8 address_register, u8 data_register,
+	u8 size_in_bits, bool is_load, bool hi_first);
+extern void vtlb_DynGenUnalignedPairRead(u32 bits, u32 first_pc, int dst_reg, bool hi_first);
+extern void vtlb_DynGenUnalignedPairWrite(u32 bits, u32 first_pc, bool hi_first);
 #endif
 extern bool vtlb_IsFaultingPC(u32 guest_pc);
 

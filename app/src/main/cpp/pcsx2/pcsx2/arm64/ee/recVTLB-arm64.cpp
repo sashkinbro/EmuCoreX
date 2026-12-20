@@ -1606,5 +1606,298 @@ void vtlb_DynBackpatchLoad32Ir(uptr code_address, u32 guest_pc, u32 guest_addr, 
 		IR_LIVE_Q2_Q7, IR_REGISTER_W0, IR_REGISTER_W0, IR_LOAD_BITS,
 		false, true, false, true, delay_slot);
 }
+
+static s64 vtlb_UnalignedPairRead32(u32 addr, u32 guest_pc, u32 hi_first)
+{
+	static constexpr u32 kLwlMask[4] = {0x00ffffffu, 0x0000ffffu, 0x000000ffu, 0x00000000u};
+	static constexpr u32 kLwrMask[4] = {0x00000000u, 0xff000000u, 0xffff0000u, 0xffffff00u};
+	static constexpr u8 kLwlShift[4] = {24, 16, 8, 0};
+	static constexpr u8 kLwrShift[4] = {0, 8, 16, 24};
+	u32 rt = 0;
+	auto do_hi = [&](u32 pc_val) {
+		cpuRegs.pc = pc_val;
+		const u32 a = addr + 3u;
+		const u32 s = a & 3u;
+		const u32 mem = memRead32(a & ~3u);
+		rt = (rt & kLwlMask[s]) | (mem << kLwlShift[s]);
+	};
+	auto do_lo = [&](u32 pc_val) {
+		cpuRegs.pc = pc_val;
+		const u32 s = addr & 3u;
+		const u32 mem = memRead32(addr & ~3u);
+		rt = (rt & kLwrMask[s]) | (mem >> kLwrShift[s]);
+	};
+	if (hi_first)
+	{
+		do_hi(guest_pc);
+		do_lo(guest_pc + 4u);
+	}
+	else
+	{
+		do_lo(guest_pc);
+		do_hi(guest_pc + 4u);
+	}
+	return static_cast<s64>(static_cast<s32>(rt));
+}
+
+static u64 vtlb_UnalignedPairRead64(u32 addr, u32 guest_pc, u32 hi_first)
+{
+	static constexpr u64 kLdlMask[8] = {
+		0x00ffffffffffffffULL, 0x0000ffffffffffffULL, 0x000000ffffffffffULL, 0x00000000ffffffffULL,
+		0x0000000000ffffffULL, 0x000000000000ffffULL, 0x00000000000000ffULL, 0x0000000000000000ULL};
+	static constexpr u64 kLdrMask[8] = {
+		0x0000000000000000ULL, 0xff00000000000000ULL, 0xffff000000000000ULL, 0xffffff0000000000ULL,
+		0xffffffff00000000ULL, 0xffffffffff000000ULL, 0xffffffffffff0000ULL, 0xffffffffffffff00ULL};
+	static constexpr u8 kLdlShift[8] = {56, 48, 40, 32, 24, 16, 8, 0};
+	static constexpr u8 kLdrShift[8] = {0, 8, 16, 24, 32, 40, 48, 56};
+	u64 rt = 0;
+	auto do_hi = [&](u32 pc_val) {
+		cpuRegs.pc = pc_val;
+		const u32 a = addr + 7u;
+		const u32 s = a & 7u;
+		const u64 mem = memRead64(a & ~7u);
+		rt = (rt & kLdlMask[s]) | (mem << kLdlShift[s]);
+	};
+	auto do_lo = [&](u32 pc_val) {
+		cpuRegs.pc = pc_val;
+		const u32 s = addr & 7u;
+		const u64 mem = memRead64(addr & ~7u);
+		rt = (rt & kLdrMask[s]) | (mem >> kLdrShift[s]);
+	};
+	if (hi_first)
+	{
+		do_hi(guest_pc);
+		do_lo(guest_pc + 4u);
+	}
+	else
+	{
+		do_lo(guest_pc);
+		do_hi(guest_pc + 4u);
+	}
+	return rt;
+}
+
+static void vtlb_UnalignedPairWrite32(u32 addr, u32 value, u32 guest_pc, u32 hi_first)
+{
+	static constexpr u32 kSwlMask[4] = {0xffffff00u, 0xffff0000u, 0xff000000u, 0x00000000u};
+	static constexpr u32 kSwrMask[4] = {0x00000000u, 0x000000ffu, 0x0000ffffu, 0x00ffffffu};
+	static constexpr u8 kSwlShift[4] = {24, 16, 8, 0};
+	static constexpr u8 kSwrShift[4] = {0, 8, 16, 24};
+	auto do_hi = [&](u32 pc_val) {
+		cpuRegs.pc = pc_val;
+		const u32 a = addr + 3u;
+		const u32 s = a & 3u;
+		const u32 aligned = a & ~3u;
+		const u32 out = (s == 3u) ? value : ((memRead32(aligned) & kSwlMask[s]) | (value >> kSwlShift[s]));
+		memWrite32(aligned, out);
+	};
+	auto do_lo = [&](u32 pc_val) {
+		cpuRegs.pc = pc_val;
+		const u32 s = addr & 3u;
+		const u32 aligned = addr & ~3u;
+		const u32 out = (s == 0u) ? value : ((memRead32(aligned) & kSwrMask[s]) | (value << kSwrShift[s]));
+		memWrite32(aligned, out);
+	};
+	if (hi_first)
+	{
+		do_hi(guest_pc);
+		do_lo(guest_pc + 4u);
+	}
+	else
+	{
+		do_lo(guest_pc);
+		do_hi(guest_pc + 4u);
+	}
+}
+
+static void vtlb_UnalignedPairWrite64(u32 addr, u64 value, u32 guest_pc, u32 hi_first)
+{
+	static constexpr u64 kSdlMask[8] = {
+		0xffffffffffffff00ULL, 0xffffffffffff0000ULL, 0xffffffffff000000ULL, 0xffffffff00000000ULL,
+		0xffffff0000000000ULL, 0xffff000000000000ULL, 0xff00000000000000ULL, 0x0000000000000000ULL};
+	static constexpr u64 kSdrMask[8] = {
+		0x0000000000000000ULL, 0x00000000000000ffULL, 0x000000000000ffffULL, 0x0000000000ffffffULL,
+		0x00000000ffffffffULL, 0x000000ffffffffffULL, 0x0000ffffffffffffULL, 0x00ffffffffffffffULL};
+	static constexpr u8 kSdlShift[8] = {56, 48, 40, 32, 24, 16, 8, 0};
+	static constexpr u8 kSdrShift[8] = {0, 8, 16, 24, 32, 40, 48, 56};
+	auto do_hi = [&](u32 pc_val) {
+		cpuRegs.pc = pc_val;
+		const u32 a = addr + 7u;
+		const u32 s = a & 7u;
+		const u32 aligned = a & ~7u;
+		const u64 out = (s == 7u) ? value : ((memRead64(aligned) & kSdlMask[s]) | (value >> kSdlShift[s]));
+		memWrite64(aligned, out);
+	};
+	auto do_lo = [&](u32 pc_val) {
+		cpuRegs.pc = pc_val;
+		const u32 s = addr & 7u;
+		const u32 aligned = addr & ~7u;
+		const u64 out = (s == 0u) ? value : ((memRead64(aligned) & kSdrMask[s]) | (value << kSdrShift[s]));
+		memWrite64(aligned, out);
+	};
+	if (hi_first)
+	{
+		do_hi(guest_pc);
+		do_lo(guest_pc + 4u);
+	}
+	else
+	{
+		do_lo(guest_pc);
+		do_hi(guest_pc + 4u);
+	}
+}
+
+void vtlb_DynBackpatchUnalignedPair(uptr code_address, u32 guest_pc,
+	u32 gpr_bitmask, u32 fpr_bitmask, u8 address_register, u8 data_register,
+	u8 size_in_bits, bool is_load, bool hi_first)
+{
+	pxAssert(address_register == EE_HOST_RCX);
+	pxAssert(is_load || data_register == EE_HOST_RDX);
+	pxAssert(size_in_bits == 32 || size_in_bits == 64);
+
+	static constexpr u32 GPR_SIZE = 8;
+	static constexpr u32 XMM_SIZE = 16;
+
+	std::bitset<iREGCNT_GPR> stack_gpr;
+	std::bitset<EE_XMM_COUNT> stack_xmm;
+	u32 num_gprs = 0, num_fprs = 0;
+
+	for (u32 i = 0; i < iREGCNT_GPR; ++i)
+	{
+		if ((gpr_bitmask & (1u << i)) && oakIsCallerSaved(i) && (!is_load || data_register != i))
+		{
+			num_gprs++;
+			stack_gpr.set(i);
+		}
+	}
+	for (u32 i = 0; i < EE_XMM_COUNT; ++i)
+	{
+		if ((fpr_bitmask & (1u << i)) && oakIsCallerSavedXmm(i))
+		{
+			num_fprs++;
+			stack_xmm.set(i);
+		}
+	}
+
+	u8* thunk = recBeginThunk();
+	const u32 stack_size = (((num_gprs + 1) & ~1u) * GPR_SIZE) + (num_fprs * XMM_SIZE);
+	if (stack_size > 0)
+	{
+		recBeginOaknutEmit();
+		vtlbBackpatchSubSp_emit_oaknut(stack_size);
+		u32 stack_offset = 0;
+		for (u32 i = 0; i < EE_XMM_COUNT; ++i)
+		{
+			if (stack_xmm[i])
+			{
+				vtlbBackpatchSaveQ_emit_oaknut(oakQRegister(i), stack_offset);
+				stack_offset += XMM_SIZE;
+			}
+		}
+		for (u32 i = 0; i < iREGCNT_GPR; ++i)
+		{
+			if (stack_gpr[i])
+			{
+				vtlbBackpatchSaveX_emit_oaknut(oakXRegister(i), stack_offset);
+				stack_offset += GPR_SIZE;
+			}
+		}
+		recEndOaknutEmit();
+	}
+
+	recBeginOaknutEmit();
+	if (is_load)
+	{
+		oakAsm->MOV(oak::util::W0, oak::util::W1);
+		oakAsm->MOV(oak::util::W1, guest_pc);
+		oakAsm->MOV(oak::util::W2, hi_first ? 1u : 0u);
+		recFlushReccycle();
+		oakEmitCall(size_in_bits == 64
+			? reinterpret_cast<const void*>(vtlb_UnalignedPairRead64)
+			: reinterpret_cast<const void*>(vtlb_UnalignedPairRead32));
+		recReloadReccycle();
+		if (data_register != EE_HOST_RAX)
+			oakAsm->MOV(oakXRegister(data_register), oak::util::X0);
+	}
+	else
+	{
+		oakAsm->MOV(oak::util::W0, oak::util::W1);
+		if (size_in_bits == 64)
+			oakAsm->MOV(oak::util::X1, oak::util::X2);
+		else
+			oakAsm->MOV(oak::util::W1, oak::util::W2);
+		oakAsm->MOV(oak::util::W2, guest_pc);
+		oakAsm->MOV(oak::util::W3, hi_first ? 1u : 0u);
+		recFlushReccycle();
+		oakEmitCall(size_in_bits == 64
+			? reinterpret_cast<const void*>(vtlb_UnalignedPairWrite64)
+			: reinterpret_cast<const void*>(vtlb_UnalignedPairWrite32));
+		recReloadReccycle();
+	}
+	recEndOaknutEmit();
+
+	if (stack_size > 0)
+	{
+		recBeginOaknutEmit();
+		u32 stack_offset = 0;
+		for (u32 i = 0; i < EE_XMM_COUNT; ++i)
+		{
+			if (stack_xmm[i])
+			{
+				vtlbBackpatchRestoreQ_emit_oaknut(oakQRegister(i), stack_offset);
+				stack_offset += XMM_SIZE;
+			}
+		}
+		for (u32 i = 0; i < iREGCNT_GPR; ++i)
+		{
+			if (stack_gpr[i])
+			{
+				vtlbBackpatchRestoreX_emit_oaknut(oakXRegister(i), stack_offset);
+				stack_offset += GPR_SIZE;
+			}
+		}
+		vtlbBackpatchAddSp_emit_oaknut(stack_size);
+		recEndOaknutEmit();
+	}
+
+	recBeginOaknutEmit();
+	oakEmitJmp(reinterpret_cast<const void*>(code_address + 4));
+	recEndOaknutEmit();
+	recEndThunk();
+
+	oakEmitJmpPtr(reinterpret_cast<void*>(code_address), thunk, true);
+}
+
+void vtlb_DynGenUnalignedPairRead(u32 bits, u32 first_pc, int dst_reg, bool hi_first)
+{
+	pxAssert(bits == 32 || bits == 64);
+	recBeginOaknutEmit();
+	const u8* codeStart = oakGetCurrentCodePointer();
+	if (bits == 32)
+		oakAsm->LDRSW(oakXRegister(dst_reg), oak::util::X19, oak::util::W1, oak::IndexExt::UXTW);
+	else
+		oakAsm->LDR(oakXRegister(dst_reg), oak::util::X19, oak::util::W1, oak::IndexExt::UXTW);
+	recEndOaknutEmit();
+
+	vtlb_AddLoadStoreInfoUnalignedPair(reinterpret_cast<uptr>(codeStart), first_pc,
+		GetAllocatedGPRBitmask(), GetAllocatedXMMBitmask(), EE_HOST_RCX,
+		static_cast<u8>(dst_reg), static_cast<u8>(bits), true, hi_first);
+}
+
+void vtlb_DynGenUnalignedPairWrite(u32 bits, u32 first_pc, bool hi_first)
+{
+	pxAssert(bits == 32 || bits == 64);
+	recBeginOaknutEmit();
+	const u8* codeStart = oakGetCurrentCodePointer();
+	if (bits == 32)
+		oakAsm->STR(oak::util::W2, oak::util::X19, oak::util::W1, oak::IndexExt::UXTW);
+	else
+		oakAsm->STR(oak::util::X2, oak::util::X19, oak::util::W1, oak::IndexExt::UXTW);
+	recEndOaknutEmit();
+
+	vtlb_AddLoadStoreInfoUnalignedPair(reinterpret_cast<uptr>(codeStart), first_pc,
+		GetAllocatedGPRBitmask(), GetAllocatedXMMBitmask(), EE_HOST_RCX,
+		EE_HOST_RDX, static_cast<u8>(bits), false, hi_first);
+}
 #endif
 

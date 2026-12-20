@@ -12698,6 +12698,7 @@ extern "C" __attribute__((visibility("default"))) int EmuCoreXReplayVU1Fallback(
 #include "jit_oracle_vu_mtvu_opt.inl"
 #include "jit_oracle_ee_wave2_regalloc.inl"
 #include "jit_oracle_ee_wave3_vecpool.inl"
+#include "jit_oracle_ee_wave3_unaligned_pair.inl"
 #include "jit_oracle_sys_wave2_opt.inl"
 #include "jit_oracle_vu_wave2b_opt.inl"
 extern "C" void EmuCoreXOracleGSClutAlpha(void (*check)(bool, const char*));
@@ -13086,6 +13087,8 @@ extern "C" __attribute__((visibility("default"))) int EmuCoreXRunJitOracle(const
         EeWave2RegallocTests();
     else if (std::strcmp(suite, "ee-wave3-vecpool") == 0)
         EeWave3VecpoolTests();
+    else if (std::strcmp(suite, "ee-wave3-unaligned-pair") == 0)
+        EeWave3UnalignedPairTests();
     else if (std::strcmp(suite, "sys-wave2-opt") == 0)
         SysWave2OptTests();
     else if (std::strcmp(suite, "vu-wave2b-opt") == 0)
