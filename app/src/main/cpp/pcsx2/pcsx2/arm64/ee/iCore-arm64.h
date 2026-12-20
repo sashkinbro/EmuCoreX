@@ -157,7 +157,7 @@ struct _xmmregs
 };
 
 void _initXMMregs();
-int _getFreeXMMreg(u32 maxreg = iREGCNT_XMM);
+int _getFreeXMMreg(u32 maxreg = EE_XMM_COUNT);
 int _allocTempXMMreg(XMMSSEType type);
 int _allocFPtoXMMreg(int fpreg, int mode);
 int _allocGPRtoXMMreg(int gprreg, int mode);
@@ -298,7 +298,7 @@ static __fi bool FPUINST_RENAMETEST(u32 reg)
 	return (!FPUINST_USEDTEST(reg) || !FPUINST_LIVETEST(reg));
 }
 
-extern _xmmregs xmmregs[iREGCNT_XMM], s_saveXMMregs[iREGCNT_XMM];
+extern _xmmregs xmmregs[EE_XMM_COUNT], s_saveXMMregs[EE_XMM_COUNT];
 
 extern thread_local u8* j8Ptr[32];   // depreciated item.  use local u8* vars instead.
 extern thread_local u32* j32Ptr[32]; // depreciated item.  use local u32* vars instead.

@@ -1178,7 +1178,7 @@ void iFlushCall(int flushtype)
 		}
 	}
 
-	for (u32 i = 0; i < iREGCNT_XMM; i++)
+	for (u32 i = 0; i < EE_XMM_COUNT; i++)
 	{
 		if (!xmmregs[i].inuse)
 			continue;
@@ -1910,7 +1910,7 @@ void recompileNextInstruction(bool delayslot, bool swapped_delay_slot)
             }
         }
 
-        for (i = 0; i < iREGCNT_XMM; ++i)
+        for (i = 0; i < EE_XMM_COUNT; ++i)
         {
             if (xmmregs[i].inuse)
             {

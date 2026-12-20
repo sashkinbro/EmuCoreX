@@ -30,8 +30,9 @@ static u32 GetAllocatedGPRBitmask()
 
 static u32 GetAllocatedXMMBitmask()
 {
+	static_assert(EE_XMM_COUNT <= 32, "EE_XMM_COUNT must fit in u32 fpr_bitmask");
 	u32 i, mask = 0;
-	for (i = 0; i < iREGCNT_XMM; ++i)
+	for (i = 0; i < EE_XMM_COUNT; ++i)
 	{
 		if (xmmregs[i].inuse)
 			mask |= (1u << i);
@@ -1432,7 +1433,7 @@ static void DynBackpatchLoadStoreImpl(uptr code_address, u32 code_size, u32 gues
 #endif
 
     std::bitset<iREGCNT_GPR> stack_gpr;
-    std::bitset<iREGCNT_XMM> stack_xmm;
+    std::bitset<EE_XMM_COUNT> stack_xmm;
 
 	u8* thunk = recBeginThunk();
 
@@ -1447,7 +1448,7 @@ static void DynBackpatchLoadStoreImpl(uptr code_address, u32 code_size, u32 gues
             stack_gpr.set(i);
         }
 	}
-	for (i = 0; i < iREGCNT_XMM; ++i)
+	for (i = 0; i < EE_XMM_COUNT; ++i)
 	{
 		if (fpr_bitmask & (1u << i) && oakIsCallerSavedXmm(i) && (!is_load || !is_xmm || data_register != i)) {
             num_fprs++;
@@ -1462,7 +1463,7 @@ static void DynBackpatchLoadStoreImpl(uptr code_address, u32 code_size, u32 gues
         vtlbBackpatchSubSp_emit_oaknut(stack_size);
 
 		stack_offset = SHADOW_SIZE;
-        for (i = 0; i < iREGCNT_XMM; ++i)
+        for (i = 0; i < EE_XMM_COUNT; ++i)
         {
             if(stack_xmm[i])
 			{
@@ -1545,7 +1546,7 @@ static void DynBackpatchLoadStoreImpl(uptr code_address, u32 code_size, u32 gues
 	{
 		stack_offset = SHADOW_SIZE;
         recBeginOaknutEmit();
-		for (i = 0; i < iREGCNT_XMM; ++i)
+		for (i = 0; i < EE_XMM_COUNT; ++i)
 		{
             if(stack_xmm[i])
 			{

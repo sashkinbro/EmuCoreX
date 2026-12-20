@@ -14,6 +14,11 @@ namespace oak = oaknut;
 
 static const uint iREGCNT_XMM = 16;
 #if defined(__ANDROID__)
+static constexpr uint EE_XMM_COUNT = 29; // Q0-Q28 (Q29-Q31 are Oaknut scratch; Q8-Q9 pinned +-FLT_MAX)
+#else
+static constexpr uint EE_XMM_COUNT = iREGCNT_XMM;
+#endif
+#if defined(__ANDROID__)
 static const uint iREGCNT_GPR = 25;
 #elif defined(__aarch64__) || defined(_M_ARM64)
 static const uint iREGCNT_GPR = 32;
@@ -28,7 +33,7 @@ enum XMMSSEType
 	//XMMT_FPD = 3, // double
 };
 
-extern thread_local XMMSSEType g_xmmtypes[iREGCNT_XMM];
+extern thread_local XMMSSEType g_xmmtypes[EE_XMM_COUNT];
 
 #if defined(__ANDROID__)
 

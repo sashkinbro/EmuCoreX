@@ -888,7 +888,7 @@ public:
 			microMapXMM& clear = xmmMap[i];
 
 			// toss away anything which is not a full cached register
-			if (pxmmregs[i].inuse && pxmmregs[i].type == XMMTYPE_VFREG)
+			if (i < static_cast<int>(iREGCNT_XMM) && pxmmregs[i].inuse && pxmmregs[i].type == XMMTYPE_VFREG)
 			{
 				// Should've been done in clearNeeded()
 				if (clear.xyzw != 0 && clear.xyzw != 0xf)

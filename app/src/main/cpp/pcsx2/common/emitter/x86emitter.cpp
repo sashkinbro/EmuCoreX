@@ -53,7 +53,7 @@
 //
 
 
-thread_local XMMSSEType g_xmmtypes[iREGCNT_XMM] = {XMMT_INT};
+thread_local XMMSSEType g_xmmtypes[EE_XMM_COUNT] = {XMMT_INT};
 
 #if defined(__ANDROID__)
 

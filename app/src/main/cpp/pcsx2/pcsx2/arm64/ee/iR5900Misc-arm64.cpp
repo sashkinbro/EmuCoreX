@@ -136,7 +136,7 @@ static void recTrapException_emit_oaknut()
 static void recTrapTakenPath_emit_oaknut(oak::Label& no_trap)
 {
 	_x86regs saved_x86regs[iREGCNT_GPR];
-	_xmmregs saved_xmmregs[iREGCNT_XMM];
+	_xmmregs saved_xmmregs[EE_XMM_COUNT];
 	memcpy(saved_x86regs, x86regs, sizeof(saved_x86regs));
 	memcpy(saved_xmmregs, xmmregs, sizeof(saved_xmmregs));
 	const u32 saved_has_const = g_cpuHasConstReg;

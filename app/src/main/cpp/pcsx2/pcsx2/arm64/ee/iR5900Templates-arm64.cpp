@@ -486,7 +486,7 @@ void eeFPURecompileCode(R5900FNPTR_INFO xmmcode, R5900FNPTR fpucode, int xmminfo
 
 		if (d_aliases_source)
 		{
-			for (u32 i = 0; i < iREGCNT_XMM; i++)
+			for (u32 i = 0; i < EE_XMM_COUNT; i++)
 			{
 				if (i != static_cast<u32>(mmregd) && xmmregs[i].inuse && xmmregs[i].type == XMMTYPE_FPREG && xmmregs[i].reg == _Fd_)
 					xmmregs[i].inuse = 0;

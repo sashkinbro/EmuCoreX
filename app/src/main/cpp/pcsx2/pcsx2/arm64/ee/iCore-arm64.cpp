@@ -18,7 +18,7 @@ u16 g_xmmAllocCounter = 0;
 
 thread_local EEINST* g_pCurInstInfo = NULL;
 
-_xmmregs xmmregs[iREGCNT_XMM], s_saveXMMregs[iREGCNT_XMM];
+_xmmregs xmmregs[EE_XMM_COUNT], s_saveXMMregs[EE_XMM_COUNT];
 
 // ARM64 host GPR caching
 thread_local _x86regs x86regs[iREGCNT_GPR], s_saveX86regs[iREGCNT_GPR];
@@ -219,24 +219,49 @@ int _getFreeXMMreg(u32 maxreg)
 {
     int i, tempi;
 	u32 bestcount = 0x10000, e = maxreg;
+	pxAssert(maxreg <= EE_XMM_COUNT);
 
 	// check for free registers
-	for (i = 0; i < e; ++i)
-	{
 #if defined(__ANDROID__)
-		// xmm8/xmm9 (s8/s9) are reserved as pinned FPU clamp constants
-		// (+FLT_MAX / -FLT_MAX) loaded once at JIT entry. Skip them to
-		// prevent the allocator from clobbering the pinned values.
-		if (i == 8 || i == 9)
-			continue;
+	if (e > iREGCNT_XMM)
+	{
+		// Prefer Q16..Q28 (disjoint from COP2's < iREGCNT_XMM window) first,
+		// then Q0..Q7 / Q10..Q14, and Q15 (VU_HOST_XMMPQ) last.
+		for (i = static_cast<int>(iREGCNT_XMM); i < static_cast<int>(e); ++i)
+		{
+			if (!xmmregs[i].inuse)
+				return i;
+		}
+		for (i = 0; i < static_cast<int>(iREGCNT_XMM) - 1; ++i)
+		{
+			if (i == 8 || i == 9)
+				continue;
+			if (!xmmregs[i].inuse)
+				return i;
+		}
+		if (!xmmregs[iREGCNT_XMM - 1].inuse)
+			return static_cast<int>(iREGCNT_XMM) - 1;
+	}
+	else
 #endif
-		if (!xmmregs[i].inuse)
-			return i;
+	{
+		for (i = 0; i < e; ++i)
+		{
+#if defined(__ANDROID__)
+			// xmm8/xmm9 (s8/s9) are reserved as pinned FPU clamp constants
+			// (+FLT_MAX / -FLT_MAX) loaded once at JIT entry. Skip them to
+			// prevent the allocator from clobbering the pinned values.
+			if (i == 8 || i == 9)
+				continue;
+#endif
+			if (!xmmregs[i].inuse)
+				return i;
+		}
 	}
 
 	// check for dead regs
 	tempi = -1;
-	bestcount = 0xffff;
+	bestcount = 0x10000;
     for (i = 0; i < e; ++i)
 	{
 #if defined(__ANDROID__)
@@ -287,7 +312,7 @@ int _getFreeXMMreg(u32 maxreg)
 	}
 
 	// lastly, try without the used check
-	bestcount = 0xffff;
+	bestcount = 0x10000;
     for (i = 0; i < e; ++i)
 	{
 #if defined(__ANDROID__)
@@ -336,7 +361,7 @@ int _allocTempXMMreg(XMMSSEType type)
 int _checkXMMreg(int type, int reg, int mode)
 {
     u32 i;
-	for (i = 0; i < iREGCNT_XMM; ++i)
+	for (i = 0; i < EE_XMM_COUNT; ++i)
 	{
 		if (xmmregs[i].inuse && (xmmregs[i].type == (type & 0xff)) && (xmmregs[i].reg == reg))
 		{
@@ -385,7 +410,7 @@ bool _hasXMMreg(int type, int reg, int required_mode /*= 0*/)
 int _allocFPtoXMMreg(int fpreg, int mode)
 {
     u32 i;
-	for (i = 0; i < iREGCNT_XMM; ++i)
+	for (i = 0; i < EE_XMM_COUNT; ++i)
 	{
 		if (xmmregs[i].inuse == 0)
 			continue;
@@ -432,7 +457,7 @@ int _allocGPRtoXMMreg(int gprreg, int mode)
 	const int hostx86reg = _checkX86reg(X86TYPE_GPR, gprreg, MODE_READ);
 
     u32 i;
-	for (i = 0; i < iREGCNT_XMM; ++i)
+	for (i = 0; i < EE_XMM_COUNT; ++i)
 	{
 		if (!xmmregs[i].inuse || xmmregs[i].type != XMMTYPE_GPRREG || xmmregs[i].reg != gprreg)
 			continue;
@@ -539,7 +564,7 @@ int _allocGPRtoXMMreg(int gprreg, int mode)
 int _allocFPACCtoXMMreg(int mode)
 {
     u32 i;
-	for (i = 0; i < iREGCNT_XMM; ++i)
+	for (i = 0; i < EE_XMM_COUNT; ++i)
 	{
 		if (xmmregs[i].inuse == 0)
 			continue;
@@ -579,7 +604,7 @@ int _allocFPACCtoXMMreg(int mode)
 
 void _reallocateXMMreg(int xmmreg, int newtype, int newreg, int newmode, bool writeback /*= true*/)
 {
-	pxAssert(xmmreg >= 0 && xmmreg <= static_cast<int>(iREGCNT_XMM));
+	pxAssert(xmmreg >= 0 && xmmreg < static_cast<int>(EE_XMM_COUNT));
 	_xmmregs& xr = xmmregs[xmmreg];
 	if (writeback)
 		_freeXMMreg(xmmreg);
@@ -685,7 +710,7 @@ void _addNeededFPACCtoXMMreg()
 void _clearNeededXMMregs()
 {
     u32 i;
-    for (i = 0; i < iREGCNT_XMM; ++i)
+    for (i = 0; i < EE_XMM_COUNT; ++i)
     {
         if (xmmregs[i].needed)
         {
@@ -786,7 +811,7 @@ void _deletePSXtoX86reg(int reg, int flush)
 void _deleteGPRtoXMMreg(int reg, int flush)
 {
     u32 i;
-	for (i = 0; i < iREGCNT_XMM; ++i)
+	for (i = 0; i < EE_XMM_COUNT; ++i)
 	{
 		if (xmmregs[i].inuse && xmmregs[i].type == XMMTYPE_GPRREG && xmmregs[i].reg == reg)
 		{
@@ -829,7 +854,7 @@ void _deleteGPRtoXMMreg(int reg, int flush)
 void _deleteFPtoXMMreg(int reg, int flush)
 {
     u32 i;
-	for (i = 0; i < iREGCNT_XMM; ++i)
+	for (i = 0; i < EE_XMM_COUNT; ++i)
 	{
 		if (xmmregs[i].inuse && xmmregs[i].type == XMMTYPE_FPREG && xmmregs[i].reg == reg)
 		{
@@ -899,7 +924,7 @@ void _writebackXMMreg(int xmmreg)
 // Step 2: clear 'inuse' field
 void _freeXMMreg(int xmmreg)
 {
-	pxAssert(static_cast<uint>(xmmreg) < iREGCNT_XMM);
+	pxAssert(static_cast<uint>(xmmreg) < EE_XMM_COUNT);
 	if (!xmmregs[xmmreg].inuse)
 		return;
 
@@ -915,7 +940,7 @@ void _freeXMMreg(int xmmreg)
 
 void _freeXMMregWithoutWriteback(int xmmreg)
 {
-	pxAssert(static_cast<uint>(xmmreg) < iREGCNT_XMM);
+	pxAssert(static_cast<uint>(xmmreg) < EE_XMM_COUNT);
 	if (!xmmregs[xmmreg].inuse)
 		return;
 
@@ -946,6 +971,7 @@ int _allocVFtoXMMreg(int vfreg, int mode)
 
 	// -1 here because we don't want to allocate PQ.
 	const int xmmreg = _getFreeXMMreg(iREGCNT_XMM - 1);
+	pxAssert(xmmreg >= 0 && xmmreg < static_cast<int>(iREGCNT_XMM) - 1);
 	xmmregs[xmmreg].inuse = true;
 	xmmregs[xmmreg].type = XMMTYPE_VFREG;
 	xmmregs[xmmreg].counter = g_xmmAllocCounter++;
@@ -972,7 +998,7 @@ int _allocVFtoXMMreg(int vfreg, int mode)
 void _flushCOP2regs()
 {
     u32 i;
-	for (i = 0; i < iREGCNT_XMM; ++i)
+	for (i = 0; i < EE_XMM_COUNT; ++i)
 	{
 		if (xmmregs[i].inuse && xmmregs[i].type == XMMTYPE_VFREG)
 		{
@@ -994,7 +1020,7 @@ void _flushXMMreg(int xmmreg)
 void _flushXMMregs()
 {
     u32 i;
-	for (i = 0; i < iREGCNT_XMM; ++i)
+	for (i = 0; i < EE_XMM_COUNT; ++i)
     {
         _flushXMMreg(i);
     }
