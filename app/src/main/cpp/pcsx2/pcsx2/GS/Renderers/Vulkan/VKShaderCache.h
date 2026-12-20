@@ -11,6 +11,7 @@
 #include <cstdio>
 #include <memory>
 #include <mutex>
+#include <shared_mutex>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -42,11 +43,12 @@ public:
     static u32 GetTFXPreparationCacheVersion();
     VkPipelineCache CreateTransientPipelineCache();
     bool MergeTransientPipelineCache(VkPipelineCache cache);
-    std::mutex& GetPipelineCacheMutex();
+    std::shared_mutex& GetPipelineCacheMutex();
 #if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
     static bool TestPipelineCachePersistence(const char* test_filename);
     static bool TestTFXPreparationReceipt(const char* test_filename);
     static void TestGamePackStorage(void(*check)(bool,const char*),const char* directory);
+    static void TestWave1CachePolicies(void(*check)(bool,const char*));
 #endif
 
 
@@ -115,8 +117,9 @@ private:
 	VkDevice m_device = VK_NULL_HANDLE;
 	bool m_pipeline_cache_loaded_from_disk = false;
 	std::unique_ptr<class VKBakedShaderPack> m_baked_pack;
-	/// Held by the writer while it serialises the cache, and by whatever replaces or destroys it.
-	std::mutex m_pipeline_cache_mutex;
+	/// Held shared while creating/serialising pipelines, exclusive while replacing/merging/destroying it.
+	std::shared_mutex m_pipeline_cache_mutex;
+	std::atomic<u64> m_pipeline_cache_generation{0};
 	VkPipelineCache m_pipeline_cache = VK_NULL_HANDLE;
 	std::atomic<bool> m_pipeline_cache_dirty{false};
 	/// When the cache was last serialised. Writer thread.

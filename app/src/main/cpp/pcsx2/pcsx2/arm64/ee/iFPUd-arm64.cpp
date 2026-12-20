@@ -137,14 +137,12 @@ static void fpuDoubleLoadFpcr_emit_oaknut(OakMemOperand mem)
 {
 	oakLoad64(OAK_XSCRATCH, mem);
 	oakAsm->MSR(oak::SystemReg::FPCR, OAK_XSCRATCH);
-	oakAsm->ISB();
 }
 
 static void fpuDoubleSetFpcr_emit_oaknut(u64 fpcr)
 {
 	oakAsm->MOV(OAK_XSCRATCH, fpcr);
 	oakAsm->MSR(oak::SystemReg::FPCR, OAK_XSCRATCH);
-	oakAsm->ISB();
 }
 
 static void fpuDoubleLoadScalarFromFpr_emit_oaknut(int hostreg, int fpureg)

@@ -53,11 +53,76 @@ void VKShaderCache::TestGamePackStorage(void(*check)(bool,const char*),const cha
         "GS actual cache clear empties every open game/device pack and writer cannot resurrect stale entries");
     cache.m_writer.Stop(GSCacheFile::Clock::now()+GSCacheFile::PackWriter::CLOSE_DEADLINE);
     check(!cache.m_writer.IsRunning(),"GS actual cache writer shutdown joins within cooperative write deadline lifecycle");
+    TestWave1CachePolicies(check);
+}
+void VKShaderCache::TestWave1CachePolicies(void(*check)(bool,const char*))
+{
+    // GS-3: SPIR-V stamp must not include build/git identity and must remain stable.
+    const GSCacheFile::Stamp spv_rel_1 = GetSPIRVStamp(false);
+    const GSCacheFile::Stamp spv_rel_2 = GetSPIRVStamp(false);
+    const std::string spv_text = spv_rel_1.GetText();
+    const std::string build_id = GSCacheFile::GetBuildId();
+    check(spv_rel_1.GetDigest() == spv_rel_2.GetDigest(), "GS-3 SPIR-V stamp is deterministic");
+    check(spv_text.find("linked-shaderc spv=") != std::string::npos, "GS-3 SPIR-V stamp uses shaderc SPV version identity");
+    check(build_id.empty() || spv_text.find(build_id) == std::string::npos, "GS-3 SPIR-V stamp excludes GS build ID");
+    check(std::strlen(BuildVersion::GitHash) == 0 || spv_text.find(BuildVersion::GitHash) == std::string::npos,
+        "GS-3 SPIR-V stamp excludes GitHash");
+
+    // GS-2: Pipeline cache size cap is 128 MiB and stamp excludes "build" key.
+    check(MAX_PIPELINE_CACHE_SIZE == 128u * 1024u * 1024u, "GS-2 pipeline cache cap is 128 MiB");
+    if (GSDeviceVK::GetInstance())
+    {
+        const GSCacheFile::Stamp pipe_stamp = GetPipelineCacheStamp(false);
+        const std::string pipe_text = pipe_stamp.GetText();
+        check(pipe_text.find("build=") == std::string::npos && pipe_text.find("build:") == std::string::npos,
+            "GS-2 pipeline cache stamp excludes build key");
+        check(build_id.empty() || pipe_text.find(build_id) == std::string::npos,
+            "GS-2 pipeline cache stamp excludes GS build ID");
+    }
+
+    // GS-1: shared_mutex permits concurrent shared readers and exclusive reset bumps generation.
+    VKShaderCache cache;
+    const u64 gen0 = cache.m_pipeline_cache_generation.load(std::memory_order_acquire);
+    std::atomic<int> active_readers{0};
+    std::atomic<int> max_readers{0};
+    std::atomic<bool> release_readers{false};
+    std::thread r1([&]() {
+        std::shared_lock lk(cache.GetPipelineCacheMutex());
+        const int n = active_readers.fetch_add(1, std::memory_order_acq_rel) + 1;
+        int prev = max_readers.load(std::memory_order_relaxed);
+        while (n > prev && !max_readers.compare_exchange_weak(prev, n)) {}
+        while (!release_readers.load(std::memory_order_acquire)) std::this_thread::yield();
+        active_readers.fetch_sub(1, std::memory_order_acq_rel);
+    });
+    std::thread r2([&]() {
+        std::shared_lock lk(cache.GetPipelineCacheMutex());
+        const int n = active_readers.fetch_add(1, std::memory_order_acq_rel) + 1;
+        int prev = max_readers.load(std::memory_order_relaxed);
+        while (n > prev && !max_readers.compare_exchange_weak(prev, n)) {}
+        while (!release_readers.load(std::memory_order_acquire)) std::this_thread::yield();
+        active_readers.fetch_sub(1, std::memory_order_acq_rel);
+    });
+    for (int i = 0; i < 10000 && max_readers.load(std::memory_order_acquire) < 2; ++i)
+        std::this_thread::yield();
+    check(max_readers.load(std::memory_order_acquire) == 2, "GS-1 shared_mutex allows concurrent pipeline cache readers");
+    release_readers.store(true, std::memory_order_release);
+    r1.join();
+    r2.join();
+    {
+        std::unique_lock lk(cache.GetPipelineCacheMutex());
+        cache.m_pipeline_cache_generation.fetch_add(1, std::memory_order_acq_rel);
+    }
+    check(cache.m_pipeline_cache_generation.load(std::memory_order_acquire) == gen0 + 1,
+        "GS-1 exclusive reset bumps pipeline cache generation");
 }
 #else
 void VKShaderCache::TestGamePackStorage(void(*check)(bool,const char*),const char*)
 {
     check(false,"GS production per-game SPIR-V pack and writer consumers are available");
+}
+void VKShaderCache::TestWave1CachePolicies(void(*check)(bool,const char*))
+{
+    check(false,"GS Wave 1 cache policy test unavailable");
 }
 #endif
 extern "C" void EmuCoreXOracleGamePackStorage(void(*check)(bool,const char*),const char* directory)

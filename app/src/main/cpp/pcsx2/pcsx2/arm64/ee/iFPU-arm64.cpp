@@ -863,14 +863,12 @@ static void recFpuSetFpcr_emit_oaknut(u64 fpcr)
 {
 	oakAsm->MOV(OAK_XSCRATCH, fpcr);
 	oakAsm->MSR(oak::SystemReg::FPCR, OAK_XSCRATCH);
-	oakAsm->ISB();
 }
 
 static void recFpuLoadConfiguredFpcr_emit_oaknut(s64 offset)
 {
 	oakLoad64(OAK_XSCRATCH, {oak::util::X27, offset});
 	oakAsm->MSR(oak::SystemReg::FPCR, OAK_XSCRATCH);
-	oakAsm->ISB();
 }
 
 static void recDIV_S_emit_oaknut(int info)

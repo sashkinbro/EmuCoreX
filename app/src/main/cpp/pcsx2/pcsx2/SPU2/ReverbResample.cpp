@@ -4,7 +4,7 @@
 #include "GS/GSVector.h"
 #include "SPU2/defs.h"
 
-#if defined(_M_ARM64)
+#if defined(ARCH_ARM64)
 #include <arm_neon.h>
 #endif
 
@@ -141,7 +141,7 @@ s32 __forceinline ReverbDownsample_sse(V_Core& core, bool right)
 	return acc.I16[0];
 }
 
-#if defined(_M_ARM64)
+#if defined(ARCH_ARM64)
 static constexpr std::array<s16, 20> filter_even_coefs alignas(16) = {
 	-1, 2, -10, 35, -103, 266, -616, 1332, -2960, 10246,
 	10246, -2960, 1332, -616, 266, -103, 35, -10, 2, -1,
@@ -175,7 +175,7 @@ s32 ReverbDownsample(V_Core& core, bool right)
 {
 #if _M_SSE >= 0x501
 	return ReverbDownsample_avx(core, right);
-#elif defined(_M_ARM64)
+#elif defined(ARCH_ARM64)
 	return ReverbDownsample_neon(core, right);
 #else
 	return ReverbDownsample_sse(core, right);
@@ -284,7 +284,7 @@ StereoOut32 __forceinline ReverbUpsample_sse(V_Core& core)
 	return {lacc.I16[0], racc.I16[0]};
 }
 
-#if defined(_M_ARM64)
+#if defined(ARCH_ARM64)
 StereoOut32 __forceinline ReverbUpsample_neon(V_Core& core)
 {
 	const int index = (core.RevbSampleBufPos - NUM_TAPS) & 63;
@@ -324,7 +324,7 @@ StereoOut32 ReverbUpsample(V_Core& core)
 {
 #if _M_SSE >= 0x501
 	return ReverbUpsample_avx(core);
-#elif defined(_M_ARM64)
+#elif defined(ARCH_ARM64)
 	return ReverbUpsample_neon(core);
 #else
 	return ReverbUpsample_sse(core);

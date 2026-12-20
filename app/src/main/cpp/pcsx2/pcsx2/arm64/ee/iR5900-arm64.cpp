@@ -115,7 +115,7 @@ static EEINST* s_psaveInstInfo = nullptr;
 
 static u32 s_savenBlockCycles = 0;
 
-static void iBranchTest(u32 newpc = 0xffffffff);
+static void iBranchTest(u32 newpc = 0xffffffff, bool pc_in_w0 = false);
 static void ClearRecLUT(BASEBLOCK* base, int count);
 static u32 scaleblockcycles();
 void recExitExecutionImmediate();
@@ -344,16 +344,21 @@ static void oakLoadCurrentPc()
 	oakLoad32(oak::util::W0, {oak::util::X27, offsetof(cpuRegistersPack, cpuRegs.pc)});
 }
 
-static void oakEmitDispatcherRegBody()
+static void oakEmitDispatcherRegBodyFromW0()
 {
 	using namespace oak::util;
 
-	oakLoadCurrentPc();
 	oakAsm->LSR(W1, W0, 16);
 	oakAsm->LDR(X1, X29, X1, oak::IndexExt::LSL, 3);
 	oakAsm->LSR(W0, W0, 2);
 	oakAsm->LDR(X0, X1, X0, oak::IndexExt::LSL, 3);
 	oakAsm->BR(X0);
+}
+
+static void oakEmitDispatcherRegBody()
+{
+	oakLoadCurrentPc();
+	oakEmitDispatcherRegBodyFromW0();
 }
 
 static const void* _DynGen_JITCompileOaknut()
@@ -813,13 +818,14 @@ static int* s_pCode;
 void SetBranchReg()
 {
 	g_branch = 1;
+	pxAssert(!x86regs[EE_HOST_RAX].inuse);
 	recBeginOaknutEmit();
 	oakStore32(oakWRegister(EE_HOST_RAX), {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, cpuRegs.pc))});
 	recEndOaknutEmit();
 
 	iFlushCall(FLUSH_EVERYTHING);
 
-	iBranchTest();
+	iBranchTest(0xffffffff, true);
 }
 
 void SetBranchImm(u32 imm)
@@ -1344,7 +1350,7 @@ static void iBranchTestUpdateCycleAndCompareEvent_emit_oaknut(u32 scaled_cycles)
 	recEndOaknutEmit();
 }
 
-static void iBranchTest(u32 newpc)
+static void iBranchTest(u32 newpc, bool pc_in_w0)
 {
 	// Check the Event scheduler if our "cycle target" has been reached.
 	// Equiv code to:
@@ -1370,7 +1376,10 @@ static void iBranchTest(u32 newpc)
 			// first; the PL path goes to DispatcherEvent, which falls through
 			// into DispatcherReg exactly as before.
 			recBeginOaknutEmit();
-			oakEmitDispatcherRegBody();
+			if (pc_in_w0)
+				oakEmitDispatcherRegBodyFromW0();
+			else
+				oakEmitDispatcherRegBody();
 			recEndOaknutEmit();
         }
 		else {

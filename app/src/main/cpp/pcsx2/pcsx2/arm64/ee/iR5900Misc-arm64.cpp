@@ -334,6 +334,8 @@ static void recCACHE_emit_oaknut()
 
 void recCACHE()
 {
+	if (!CHECK_CACHE)
+		return;
 	recCACHE_emit_oaknut();
 }
 

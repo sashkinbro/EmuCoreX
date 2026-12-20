@@ -165,7 +165,6 @@ void VU_Thread::ExecuteRingBuffer()
 		if (m_shutdown_flag.load(std::memory_order_acquire))
 			break;
 
-		int pending_xgkick_posts = 0;
 		constexpr s32 READ_POS_PUBLISH_BATCH_WORDS = _16kb / sizeof(u32);
 		u64 published_read_sequence = m_ato_read_sequence.load(std::memory_order_relaxed);
 		s32 committed_write_pos = GetWritePos();
@@ -182,12 +181,6 @@ void VU_Thread::ExecuteRingBuffer()
 				{
 				case MTVU_VU_EXECUTE:
 				{
-					// Post prior packets before entering Execute so XGKICK can be drained.
-					if (pending_xgkick_posts)
-					{
-						semaXGkick.Post(pending_xgkick_posts);
-						pending_xgkick_posts = 0;
-					}
 					VU1.cycle = 0;
 					s32 addr = Read();
 					vifRegs.top = Read();
@@ -197,10 +190,18 @@ void VU_Thread::ExecuteRingBuffer()
 						VU1.VI[REG_TPC].UL = addr & 0x7FF;
 					CpuVU1->SetStartPC(VU1.VI[REG_TPC].UL << 3);
 
+					// Publish consumed ring words before a potentially long VU1 program so EE
+					// does not stall waiting on up to 16 KiB of already-read space.
+					if (published_read_sequence != m_read_sequence)
+					{
+						CommitReadPos();
+						published_read_sequence = m_read_sequence;
+					}
+
 					CpuVU1->Execute(vu1RunCycles);
 
 					gifUnit.gifPath[GIF_PATH_1].FinishGSPacketMTVU();
-					pending_xgkick_posts++;
+					semaXGkick.Post();
 					vuCycles[vuCycleIdx].store(VU1.cycle, std::memory_order_relaxed);
 					vuCycleIdx = (vuCycleIdx + 1) & 3;
 					break;
@@ -272,9 +273,6 @@ void VU_Thread::ExecuteRingBuffer()
 		// Make IsDone()/WaitVU and the producer observe the exact final position.
 		if (published_read_sequence != m_read_sequence)
 			CommitReadPos();
-
-		if (pending_xgkick_posts)
-			semaXGkick.Post(pending_xgkick_posts);
 	}
 
 	semaEvent.Kill();

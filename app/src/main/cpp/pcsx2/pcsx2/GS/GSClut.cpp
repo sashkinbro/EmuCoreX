@@ -11,7 +11,7 @@
 #include "common/AlignedMalloc.h"
 #include "common/Console.h"
 
-#if defined(_M_ARM64)
+#if defined(ARCH_ARM64)
 #include <arm_neon.h>
 #endif
 
@@ -501,7 +501,7 @@ void GSClut::GetAlphaMinMax32(int& amin_out, int& amax_out)
 		}
 		else
 		{
-#if defined(_M_ARM64)
+#if defined(ARCH_ARM64)
 			const u8* src = reinterpret_cast<const u8*>(m_buff32);
 
 			if (GSLocalMemory::m_psm[m_read.TEX0.PSM].pal == 256)
@@ -1021,3 +1021,109 @@ bool GSClut::ReadState::IsDirty(const GIFRegTEX0& TEX0, const GIFRegTEXA& TEXA)
 
 	return is_dirty;
 }
+
+#if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
+void GSClut::TestAlphaMinMax32(void (*check)(bool, const char*))
+{
+	auto mem = std::make_unique<GSLocalMemory>();
+	GSClut clut(mem.get());
+	const auto run_case = [&](u32 psm, u32 cpsm, u8 aem, u8 ta0, const u32* palette, u32 count, const char* label) {
+		clut.m_read = {};
+		clut.m_read.TEX0.PSM = psm;
+		clut.m_read.TEX0.CPSM = cpsm;
+		clut.m_read.TEXA.AEM = aem;
+		clut.m_read.TEXA.TA0 = ta0;
+		clut.m_read.dirty = false;
+		clut.m_read.adirty = true;
+		std::memcpy(clut.m_buff32, palette, count * sizeof(u32));
+
+		int got_min = -1, got_max = -1;
+		clut.GetAlphaMinMax32(got_min, got_max);
+
+		int exp_min = 255, exp_max = 0;
+		if (cpsm == PSMCT24 && aem == 0)
+		{
+			exp_min = exp_max = ta0;
+		}
+		else
+		{
+			for (u32 i = 0; i < count; ++i)
+			{
+				const int a = static_cast<int>((palette[i] >> 24) & 0xffu);
+				exp_min = std::min(exp_min, a);
+				exp_max = std::max(exp_max, a);
+			}
+		}
+
+		check(got_min == exp_min && got_max == exp_max, label);
+	};
+
+	u32 pal[256]{};
+	for (u32 count : {16u, 256u})
+	{
+		const u32 psm = (count == 256u) ? PSMT8 : PSMT4;
+		// All zero / all 0xFF
+		std::fill(pal, pal + count, 0x00112233u);
+		run_case(psm, PSMCT32, 0, 0x55, pal, count, count == 256u ? "gs-clut-alpha 256 all-zero" : "gs-clut-alpha 16 all-zero");
+		std::fill(pal, pal + count, 0xFF445566u);
+		run_case(psm, PSMCT32, 0, 0x55, pal, count, count == 256u ? "gs-clut-alpha 256 all-ff" : "gs-clut-alpha 16 all-ff");
+
+		// Single-entry min/max sweep across every index
+		bool sweep_ok = true;
+		for (u32 idx = 0; idx < count; ++idx)
+		{
+			std::fill(pal, pal + count, 0x80000000u | (idx << 8));
+			pal[idx] = 0x03000000u;
+			clut.m_read = {};
+			clut.m_read.TEX0.PSM = psm;
+			clut.m_read.TEX0.CPSM = PSMCT32;
+			clut.m_read.adirty = true;
+			std::memcpy(clut.m_buff32, pal, count * sizeof(u32));
+			int gmin = -1, gmax = -1;
+			clut.GetAlphaMinMax32(gmin, gmax);
+			if (gmin != 0x03 || gmax != 0x80) sweep_ok = false;
+
+			pal[idx] = 0xFD000000u;
+			clut.m_read.adirty = true;
+			std::memcpy(clut.m_buff32, pal, count * sizeof(u32));
+			clut.GetAlphaMinMax32(gmin, gmax);
+			if (gmin != 0x80 || gmax != 0xFD) sweep_ok = false;
+		}
+		check(sweep_ok, count == 256u ? "gs-clut-alpha 256 single-entry sweep" : "gs-clut-alpha 16 single-entry sweep");
+
+		// 24-bit AEM=0 overrides to TA0
+		std::fill(pal, pal + count, 0x12345678u);
+		run_case(psm, PSMCT24, 0, 0x7A, pal, count, count == 256u ? "gs-clut-alpha 256 PSMCT24 AEM=0" : "gs-clut-alpha 16 PSMCT24 AEM=0");
+
+		// 256 randomized RGBA palettes
+		u32 rng = 0xC0DEC0DEu ^ count;
+		bool rand_ok = true;
+		for (int iter = 0; iter < 256; ++iter)
+		{
+			int emin = 255, emax = 0;
+			for (u32 i = 0; i < count; ++i)
+			{
+				rng = rng * 1664525u + 1013904223u;
+				pal[i] = rng;
+				const int a = static_cast<int>((rng >> 24) & 0xffu);
+				emin = std::min(emin, a);
+				emax = std::max(emax, a);
+			}
+			clut.m_read = {};
+			clut.m_read.TEX0.PSM = psm;
+			clut.m_read.TEX0.CPSM = PSMCT32;
+			clut.m_read.adirty = true;
+			std::memcpy(clut.m_buff32, pal, count * sizeof(u32));
+			int gmin = -1, gmax = -1;
+			clut.GetAlphaMinMax32(gmin, gmax);
+			if (gmin != emin || gmax != emax) rand_ok = false;
+		}
+		check(rand_ok, count == 256u ? "gs-clut-alpha 256 randomized palettes" : "gs-clut-alpha 16 randomized palettes");
+	}
+}
+
+extern "C" void EmuCoreXOracleGSClutAlpha(void (*check)(bool, const char*))
+{
+	GSClut::TestAlphaMinMax32(check);
+}
+#endif

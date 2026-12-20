@@ -45,6 +45,8 @@ val discordSdkDirectory = (
     }
 val emucorexCmakeVersion = "3.22.1"
 val emucorexNdkVersion = "29.0.14206865"
+val nativeTuneEnabled = providers.gradleProperty("emucorex.nativeTune").orNull != "false"
+val releaseNativeEnabled = providers.gradleProperty("emucorex.releaseNative").orNull == "true"
 
 val releaseStoreFilePath = localProperty("emucorex.release.storeFile")
 val releaseStorePassword = localProperty("emucorex.release.storePassword")
@@ -127,7 +129,7 @@ android {
                     if (providers.gradleProperty("emucorex.releaseNative").orNull == "true") {
                         // Debug-signed/debuggable APK with a release-identical native core
                         // (-Pemucorex.releaseNative=true); -g1 only adds symbols for simpleperf.
-                        if (providers.gradleProperty("emucorex.nativeTune").orNull == "true") {
+                        if (nativeTuneEnabled) {
                             arguments("-DEMUCOREX_NATIVE_TUNE=ON")
                         }
                         arguments(
@@ -156,7 +158,7 @@ android {
             externalNativeBuild {
                 cmake {
                     arguments("-DEMUCOREX_ENABLE_TFX_PREPARATION=OFF")
-                    if (providers.gradleProperty("emucorex.nativeTune").orNull == "true") {
+                    if (nativeTuneEnabled) {
                         arguments("-DEMUCOREX_NATIVE_TUNE=ON")
                     }
                     arguments("-DCMAKE_BUILD_TYPE=Release", "-DEMUCOREX_ENABLE_NATIVE_SELF_TESTS=OFF",
@@ -275,9 +277,6 @@ val secondary16kBuildDirectory = layout.buildDirectory.dir("native-secondary/16k
 val secondary16kObjectDirectory = layout.buildDirectory.dir("native-secondary/16k/obj/arm64-v8a")
 val secondary16kCore = secondary16kObjectDirectory.map { it.file("libemucore_16k.so") }
 val generated16kJniDirectory = layout.buildDirectory.dir("generated/page-size-jni-libs/arm64-v8a")
-
-val releaseNativeEnabled = providers.gradleProperty("emucorex.releaseNative").orNull == "true"
-val nativeTuneEnabled = providers.gradleProperty("emucorex.nativeTune").orNull == "true"
 
 val configureEmucore16k by tasks.registering(Exec::class) {
     group = "build"

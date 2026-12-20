@@ -22,6 +22,9 @@ static bool mvuNeedsFPCRUpdate(mV)
 
 static bool mvuNeedsFPCRRestore(mV)
 {
+	if (isVU1 && THREAD_VU1)
+		return false;
+
 	return mvuNeedsFPCRUpdate(mVU);
 }
 
@@ -52,6 +55,17 @@ static __fi void mVUExecuteOakLoadFpcr(OakMemOperand mem)
 {
 	oakLoad64(OAK_XSCRATCH, mem);
 	oakAsm->MSR(oak::SystemReg::FPCR, OAK_XSCRATCH);
+}
+
+static __fi void mVUExecuteOakLoadFpcrIfChanged(OakMemOperand mem)
+{
+	oakLoad64(OAK_XSCRATCH, mem);
+	oakAsm->MRS(OAK_XSCRATCH2, oak::SystemReg::FPCR);
+	oakAsm->CMP(OAK_XSCRATCH, OAK_XSCRATCH2);
+	oak::Label skip;
+	oakAsm->B(oak::Cond::EQ, skip);
+	oakAsm->MSR(oak::SystemReg::FPCR, OAK_XSCRATCH);
+	oakAsm->l(skip);
 }
 
 static void mVUExecuteOakLoadPQ(mV)
@@ -171,7 +185,10 @@ void mVUdispatcherAB(mV)
 		// Load VU's MXCSR state
 		if (mvuNeedsFPCRUpdate(mVU)) {
             const s64 vu_fpcr_offset = static_cast<s64>(isVU0 ? offsetof(cpuRegistersPack, Cpu.VU0FPCR.bitmask) : offsetof(cpuRegistersPack, Cpu.VU1FPCR.bitmask));
-            mVUExecuteOakLoadFpcr(mVUExecuteOakCpuMem(vu_fpcr_offset));
+            if (isVU1 && THREAD_VU1)
+                mVUExecuteOakLoadFpcrIfChanged(mVUExecuteOakCpuMem(vu_fpcr_offset));
+            else
+                mVUExecuteOakLoadFpcr(mVUExecuteOakCpuMem(vu_fpcr_offset));
         }
 
         // Load Regs
@@ -231,7 +248,10 @@ void mVUdispatcherCD(mV)
         // Load VU's MXCSR state
         if (mvuNeedsFPCRUpdate(mVU)) {
             const s64 vu_fpcr_offset = static_cast<s64>(isVU0 ? offsetof(cpuRegistersPack, Cpu.VU0FPCR.bitmask) : offsetof(cpuRegistersPack, Cpu.VU1FPCR.bitmask));
-            mVUExecuteOakLoadFpcr(mVUExecuteOakCpuMem(vu_fpcr_offset));
+            if (isVU1 && THREAD_VU1)
+                mVUExecuteOakLoadFpcrIfChanged(mVUExecuteOakCpuMem(vu_fpcr_offset));
+            else
+                mVUExecuteOakLoadFpcr(mVUExecuteOakCpuMem(vu_fpcr_offset));
         }
 
         mVUrestoreRegs(mVU);

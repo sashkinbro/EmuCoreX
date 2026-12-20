@@ -12689,6 +12689,9 @@ extern "C" __attribute__((visibility("default"))) int EmuCoreXReplayVU1Fallback(
 }
 
 #include "jit_oracle_wave1_regressions.inl"
+#include "jit_oracle_ee_wave1_opt.inl"
+#include "jit_oracle_vu_mtvu_opt.inl"
+extern "C" void EmuCoreXOracleGSClutAlpha(void (*check)(bool, const char*));
 
 extern "C" __attribute__((visibility("default"))) int EmuCoreXRunJitOracle(const char* suite)
 {
@@ -13060,6 +13063,12 @@ extern "C" __attribute__((visibility("default"))) int EmuCoreXRunJitOracle(const
         wave1_oracle::GSVectorArm64Tests();
     else if (std::strcmp(suite, "spu2-reverb") == 0)
         wave1_oracle::Spu2ReverbResampleTests();
+    else if (std::strcmp(suite, "gs-clut-alpha") == 0)
+        EmuCoreXOracleGSClutAlpha(Check);
+    else if (std::strcmp(suite, "ee-wave1-opt") == 0)
+        EeWave1OptTests();
+    else if (std::strcmp(suite, "vu-mtvu-fpcr") == 0)
+        VuMtvuOptTests();
     else if (std::strcmp(suite, "gs-init-failure") == 0)
 #if defined(EMUCOREX_ENABLE_TFX_PREPARATION)
         GSInitializationFailureTests();

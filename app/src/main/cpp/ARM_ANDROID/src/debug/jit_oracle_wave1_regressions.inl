@@ -296,6 +296,67 @@ static void Spu2ReverbResampleTests()
     const StereoOut32 satUp = upsample(core);
     Check(satDown > 30000 && satDown <= 32767 && satUp.Left > 30000 && satUp.Left <= 32767,
         "spu2-reverb max positive saturation safety");
+
+    // SYS-4: Bit-for-bit check against exact scalar reference across 2,048 randomized waveforms
+    // and extreme boundary cases across all 64 ring buffer positions.
+    static constexpr s16 kDownCoefs[39] = {
+        -1, 0, 2, 0, -10, 0, 35, 0, -103, 0, 266, 0, -616, 0, 1332, 0, -2960, 0, 10246,
+        16384,
+        10246, 0, -2960, 0, 1332, 0, -616, 0, 266, 0, -103, 0, 35, 0, -10, 0, 2, 0, -1
+    };
+    const auto scalar_clamp = [](s32 v) -> s32 { return std::clamp(v, -32768, 32767); };
+    const auto scalar_down = [&](const V_Core& c, bool right) -> s32 {
+        const int idx = (c.RevbSampleBufPos - 39) & 63;
+        s64 sum = 0;
+        for (int i = 0; i < 39; ++i)
+            sum += static_cast<s64>(c.RevbDownBuf[right][idx + i]) * kDownCoefs[i];
+        return scalar_clamp(static_cast<s32>(sum >> 15));
+    };
+    const auto scalar_up = [&](const V_Core& c) -> StereoOut32 {
+        const int idx = (c.RevbSampleBufPos - 39) & 63;
+        s64 l = 0, r = 0;
+        for (int i = 0; i < 39; ++i)
+        {
+            const s16 up_c = static_cast<s16>(std::clamp<s32>(kDownCoefs[i] * 2, -32768, 32767));
+            l += static_cast<s64>(c.RevbUpBuf[0][idx + i]) * up_c;
+            r += static_cast<s64>(c.RevbUpBuf[1][idx + i]) * up_c;
+        }
+        return {scalar_clamp(static_cast<s32>(l >> 15)), scalar_clamp(static_cast<s32>(r >> 15))};
+    };
+
+    u32 rng = 0x517cc1b7u;
+    int mismatches = 0;
+    for (int iter = 0; iter < 2048; ++iter)
+    {
+        for (int ch = 0; ch < 2; ++ch)
+        {
+            for (int i = 0; i < 64; ++i)
+            {
+                s16 sample;
+                if (iter == 0) sample = -32768;
+                else if (iter == 1) sample = (i & 1) ? 32767 : -32768;
+                else if (iter < 41) sample = (i == (iter - 2)) ? 32767 : 0;
+                else
+                {
+                    rng = rng * 1664525u + 1013904223u;
+                    sample = static_cast<s16>(rng >> 16);
+                }
+                core.RevbDownBuf[ch][i] = core.RevbDownBuf[ch][i + 64] = sample;
+                core.RevbUpBuf[ch][i] = core.RevbUpBuf[ch][i + 64] = sample;
+            }
+        }
+        core.RevbSampleBufPos = static_cast<u32>(iter & 63);
+        if (downsample(core, false) != scalar_down(core, false) ||
+            downsample(core, true) != scalar_down(core, true))
+        {
+            ++mismatches;
+        }
+        const StereoOut32 got_up = upsample(core);
+        const StereoOut32 exp_up = scalar_up(core);
+        if (got_up.Left != exp_up.Left || got_up.Right != exp_up.Right)
+            ++mismatches;
+    }
+    Check(mismatches == 0, "spu2-reverb NEON exact bit-for-bit match vs scalar reference (2048 cases)");
 }
 
 } // namespace wave1_oracle

@@ -589,7 +589,8 @@ void recBackpropBSC(u32 code, EEINST* prev, EEINST* pinst)
 			break;
 
 		case 47: // cache
-			recBackpropSetGPRRead(rs);
+			if (CHECK_CACHE)
+				recBackpropSetGPRRead(rs);
 			break;
 
 		case 51: // pref

@@ -137,6 +137,9 @@ public:
 	/// the pin can drive it without a device -- see GSClut.cpp for what the two rules are.
 	static bool GPUPaletteRoadIsExact(u32 PSM, u32 CPSM, u32 CSA, u32 CSM);
 	void GetAlphaMinMax32(int& amin, int& amax);
+#if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
+	static void TestAlphaMinMax32(void (*check)(bool, const char*));
+#endif
 
 	u32 operator[](size_t i) const { return m_buff32[i]; }
 

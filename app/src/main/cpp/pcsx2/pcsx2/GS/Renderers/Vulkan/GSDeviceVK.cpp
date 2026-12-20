@@ -234,7 +234,7 @@ static std::mutex s_instance_mutex;
 template <typename Builder>
 static VkPipeline CreateWithLiveCache(Builder& builder, VkDevice device)
 {
-	std::lock_guard cache_lock(g_vulkan_shader_cache->GetPipelineCacheMutex());
+	std::shared_lock cache_lock(g_vulkan_shader_cache->GetPipelineCacheMutex());
 	return builder.Create(device, g_vulkan_shader_cache->GetPipelineCache(true), false);
 }
 
@@ -7479,7 +7479,7 @@ VkPipeline GSDeviceVK::CreateTFXPipelineWithCache(
 	VkPipeline pipeline;
 	if (lock_pipeline_cache)
 	{
-		std::lock_guard cache_lock(g_vulkan_shader_cache->GetPipelineCacheMutex());
+		std::shared_lock cache_lock(g_vulkan_shader_cache->GetPipelineCacheMutex());
 #if defined(__ANDROID__) && defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
 		const auto driver_start = trace_compile ? CompileClock::now() : CompileClock::time_point{};
 #endif

@@ -82,9 +82,9 @@ namespace
 	};
 #pragma pack(pop)
 
-	// Real pipeline caches are kilobytes to low megabytes. Anything beyond this
-	// cannot be a valid blob, so reject it before the driver touches it.
-	static constexpr size_t MAX_PIPELINE_CACHE_SIZE = 256 * 1024 * 1024;
+	// Real pipeline caches are kilobytes to tens of megabytes. Cap at 128 MiB so
+	// runaway or corrupt blobs cannot stall startup or exhaust device storage.
+	static constexpr size_t MAX_PIPELINE_CACHE_SIZE = 128 * 1024 * 1024;
 #if defined(EMUCOREX_ENABLE_TFX_PREPARATION)
 	static constexpr std::string_view TFX_PREPARATION_RECEIPT_HEADER = "EMUCOREX-TFX-PREP/1\n";
 	static constexpr size_t TFX_PREPARATION_IDENTITY_LENGTH = 64;
@@ -424,8 +424,11 @@ static bool OpenShaderCompiler()
 static std::string GetShaderCompilerIdentity()
 {
 #if defined(__ANDROID__) || defined(ARMSX2_LINK_SHADERC)
-	// The compiler is linked into this binary, so the binary stands for it.
-	return fmt::format("linked {} {}", BuildVersion::GitHash, GSCacheFile::GetBuildId());
+	// The compiler is linked into this binary; identify it by SPIR-V version/revision
+	// so unmodified shaders stay cached across app and GS updates (GLSL text is the entry key).
+	unsigned int spv_version = 0, spv_revision = 0;
+	::shaderc_get_spv_version(&spv_version, &spv_revision);
+	return fmt::format("linked-shaderc spv={}.{}", spv_version, spv_revision);
 #else
 	if (!OpenShaderCompiler())
 		return fmt::format("linked glslang {} {}", BuildVersion::GitHash, GSCacheFile::GetBuildId());
@@ -571,13 +574,12 @@ GSCacheFile::Stamp VKShaderCache::GetPipelineCacheStamp(bool debug)
 {
 	// Driver binaries: only valid for the driver that made them. pipelineCacheUUID alone is not
 	// trusted, since drivers have shipped updates without changing it; the version and the driver's
-	// own name and build string are in too. The build identity is in because what the blob holds
-	// depends on this build's pipelines, and a new build starting from an empty blob is what stops
-	// pipelines no build uses any more from piling up in it.
+	// own name and build string are in too. No build identity is included: the driver keys entries
+	// by SPIR-V and pipeline state, so cached pipelines survive app/GS updates (bounded by
+	// MAX_PIPELINE_CACHE_SIZE).
 	const VkPhysicalDeviceProperties& props = GSDeviceVK::GetInstance()->GetDeviceProperties();
 	const VkPhysicalDeviceDriverPropertiesKHR& drv = GSDeviceVK::GetInstance()->GetDeviceDriverProperties();
 	GSCacheFile::Stamp stamp;
-	stamp.Add("build", GSCacheFile::GetBuildId());
 	stamp.Add("shader_cache_version", SHADER_CACHE_VERSION);
 	stamp.Add("vendor", props.vendorID);
 	stamp.Add("device", props.deviceID);
@@ -684,6 +686,7 @@ void VKShaderCache::ResetPipelineCache()
 	// stopped the precompile workers and runs on the GS thread. Pipelines already built do not refer
 	// to it.
 	std::unique_lock lock(m_pipeline_cache_mutex);
+	m_pipeline_cache_generation.fetch_add(1, std::memory_order_acq_rel);
 	ClosePipelineCache();
 	CreateNewPipelineCache();
 }
@@ -770,12 +773,14 @@ void VKShaderCache::WritePipelineCache(GSCacheFile::Clock::time_point deadline, 
 		return;
 	}
 
-	// vkGetPipelineCacheData puts no external-synchronisation requirement on the cache, so this runs
-	// while the GS thread and the precompile workers go on creating pipelines with it. The lock keeps
-	// out only ResetPipelineCache and the destructor.
-	std::unique_lock lock(m_pipeline_cache_mutex);
+	// vkGetPipelineCacheData puts no external-synchronisation requirement on the cache, so hold only
+	// a shared lock while reading the driver blob, allowing pipeline creation to proceed concurrently.
+	// Hashing and disk I/O run after releasing the lock; a generation check prevents a stale flush
+	// from resurrecting a cache cleared by ResetPipelineCache().
+	std::shared_lock lock(m_pipeline_cache_mutex);
 	if (m_pipeline_cache == VK_NULL_HANDLE)
 		return;
+	const u64 generation = m_pipeline_cache_generation.load(std::memory_order_acquire);
 	m_last_pipeline_cache_flush = now;
 
 	const GSCompileStats::ScopedTimer stats_timer(GSCompileStats::CacheFlushNs);
@@ -784,12 +789,17 @@ void VKShaderCache::WritePipelineCache(GSCacheFile::Clock::time_point deadline, 
 	// instead of being lost.
 	m_pipeline_cache_dirty.store(false, std::memory_order_relaxed);
 
-	size_t data_size;
+	size_t data_size = 0;
 	VkResult res = vkGetPipelineCacheData(m_device, m_pipeline_cache, &data_size, nullptr);
 	if (res != VK_SUCCESS)
 	{
 		LOG_VULKAN_ERROR(res, "vkGetPipelineCacheData() failed: ");
 		m_pipeline_cache_dirty.store(true, std::memory_order_relaxed);
+		return;
+	}
+	if (data_size > MAX_PIPELINE_CACHE_SIZE)
+	{
+		WARNING_LOG("Vulkan: pipeline cache size {} exceeds cap {}; skipping write", data_size, MAX_PIPELINE_CACHE_SIZE);
 		return;
 	}
 
@@ -802,11 +812,20 @@ void VKShaderCache::WritePipelineCache(GSCacheFile::Clock::time_point deadline, 
 		return;
 	}
 
+	lock.unlock();
 	data.resize(data_size);
+	if (data.size() > MAX_PIPELINE_CACHE_SIZE)
+	{
+		WARNING_LOG("Vulkan: pipeline cache size {} exceeds cap {}; skipping write", data.size(), MAX_PIPELINE_CACHE_SIZE);
+		return;
+	}
 
 	// Compared by content: a blob can change without changing size.
 	const u64 hash = GSCacheFile::Hash64(data.data(), data.size());
 	if (hash == m_pipeline_cache_file_hash)
+		return;
+
+	if (m_pipeline_cache_generation.load(std::memory_order_acquire) != generation)
 		return;
 
 	// Framed with a checksum and written to a temporary file that is renamed over the old one: a
@@ -817,6 +836,11 @@ void VKShaderCache::WritePipelineCache(GSCacheFile::Clock::time_point deadline, 
 		Console.Warning("Vulkan: pipeline cache not written to '%s'%s", m_pipeline_cache_filename.c_str(),
 			(GSCacheFile::Clock::now() >= deadline) ? " before the close deadline" : "");
 		m_pipeline_cache_dirty.store(true, std::memory_order_relaxed);
+		return;
+	}
+	if (m_pipeline_cache_generation.load(std::memory_order_acquire) != generation)
+	{
+		FileSystem::DeleteFilePath(m_pipeline_cache_filename.c_str());
 		return;
 	}
 #if !defined(EMUCOREX_DISABLE_GS_DIAGNOSTICS) && !defined(NDEBUG)
@@ -1206,7 +1230,7 @@ VkPipelineCache VKShaderCache::CreateTransientPipelineCache()
 
 	if (m_pipeline_cache != VK_NULL_HANDLE)
 	{
-		std::lock_guard lock(m_pipeline_cache_mutex);
+		std::shared_lock lock(m_pipeline_cache_mutex);
 		res = vkMergePipelineCaches(device, cache, 1, &m_pipeline_cache);
 		if (res != VK_SUCCESS)
 			LOG_VULKAN_ERROR(res, "vkMergePipelineCaches() (seed) failed: ");
@@ -1226,7 +1250,7 @@ bool VKShaderCache::MergeTransientPipelineCache(VkPipelineCache cache)
 	bool merged = false;
 	if (m_pipeline_cache != VK_NULL_HANDLE)
 	{
-		std::lock_guard lock(m_pipeline_cache_mutex);
+		std::unique_lock lock(m_pipeline_cache_mutex);
 		const VkResult res = vkMergePipelineCaches(device, m_pipeline_cache, 1, &cache);
 		if (res == VK_SUCCESS)
 		{
@@ -1242,7 +1266,7 @@ bool VKShaderCache::MergeTransientPipelineCache(VkPipelineCache cache)
 }
 #endif
 
-std::mutex& VKShaderCache::GetPipelineCacheMutex()
+std::shared_mutex& VKShaderCache::GetPipelineCacheMutex()
 {
 	return m_pipeline_cache_mutex;
 }
