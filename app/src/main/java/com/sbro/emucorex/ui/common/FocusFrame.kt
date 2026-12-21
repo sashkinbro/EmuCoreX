@@ -126,7 +126,7 @@ internal fun contrastRatio(a: Color, b: Color): Float {
 /**
  * The focus frame for a control that has no border of its own to light up. [shape] is the
  * control's shape; [visibleSize] is its size where that is less than its touch area. [outlined] is
- * for a control that has an accent outline already, as a selected card does.
+ * for a control that has the accent color already, as the outline of a selected card or as its fill.
  */
 @Composable
 fun Modifier.focusFrame(shape: Shape, visibleSize: DpSize = DpSize.Unspecified, outlined: Boolean = false): Modifier = then(

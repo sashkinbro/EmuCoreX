@@ -185,7 +185,7 @@ internal fun SegmentedSwitch(
                             .width(segmentWidth)
                             .height(segmentHeight)
                             .then(if (selected && selectedFocusRequester != null) Modifier.focusRequester(selectedFocusRequester) else Modifier)
-                            .focusFrame(shape)
+                            .focusFrame(shape, outlined = selected)
                             .clip(shape)
                             .clickable(interactionSource = interactionSource, indication = androidx.compose.material3.ripple(), role = androidx.compose.ui.semantics.Role.Tab, onClick = { onSelected(index) }),
                         contentAlignment = Alignment.Center

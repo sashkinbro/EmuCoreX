@@ -140,6 +140,28 @@ class SettingsSearchTest {
     }
 
     @Test
+    fun eachWayToFindAnEntryWorksByItself() {
+        fun entry(title: String, english: String = title, words: List<String> = emptyList()) =
+            SettingsSearchEntry(1, SettingsTab.entries.first(), "key", title, "Path", english, words)
+        fun SettingsSearchEntry.finds(text: String) = match(SettingsSearchQuery(text))
+
+        val byEnglish = entry("Широкий екран", "Widescreen").finds("widescreen")
+        assertEquals("Widescreen", byEnglish?.snippet)
+        assertEquals(emptyList<IntRange>(), byEnglish?.marks)
+
+        for (query in listOf("fast mem", "v sync", "vsync", "widescreen")) {
+            assertTrue(query, listOf("Fastmem", "V-Sync", "Wide-Screen").any { entry(it).finds(query) != null })
+        }
+        assertEquals("two letters are not enough to join", null, entry("V-Sync").finds("vs"))
+
+        // One letter wrong, missing, too many, or two that changed places; not two mistakes.
+        for (query in listOf("widwscreen", "widscreen", "widdescreen", "wiedscreen")) {
+            assertTrue(query, entry("Widescreen").matchLoosely(SettingsSearchQuery(query)) != null)
+        }
+        assertEquals(null, entry("Widescreen").matchLoosely(SettingsSearchQuery("wwdwscreen")))
+    }
+
+    @Test
     fun ukrainianSearchTakesUkrainianAndEnglish() {
         RuntimeEnvironment.setQualifiers("uk")
         val index = index()
