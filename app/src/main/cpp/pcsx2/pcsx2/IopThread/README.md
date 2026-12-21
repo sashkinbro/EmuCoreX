@@ -11,8 +11,8 @@ sets/restores FPCR, and services IOP-to-EE work during EE waits. Shared compiler
 allocator/instruction state is thread-local; shared SBUS and input words use
 atomic accesses without changing storage layout.
 
-Native settings: EmuCore/Speedhacks iopThread (default false),
-iopThreadLockstep (development reference, false), iopThreadLag (24576 EE cycles,
+Native settings: EmuCore/Speedhacks iopThread (default true, also in the app;
+hosts with too few performance cores still run Off), iopThreadLockstep (development reference, false), iopThreadLag (24576 EE cycles,
 clamped to 5120..196608 (the local event interval is 4096)). Eligibility reports requested/effective modes and
 fallback conditions in the log. Debug native-test builds additionally accept
 Android property debug.emucorex.iop_mode=off|lockstep|threaded; clear the property

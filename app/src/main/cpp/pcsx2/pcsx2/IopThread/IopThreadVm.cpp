@@ -51,6 +51,12 @@ namespace IopThread
 
 	u64 PerformanceCoreMask()
 	{
+		// The topology is fixed, and reading it takes two sysfs files per core. An incomplete reading
+		// is not kept, so a core whose files are missing now is looked at again next time.
+		static std::atomic<u64> s_known_mask{0};
+		if (const u64 known = s_known_mask.load(std::memory_order_relaxed); known != 0)
+			return known;
+
 		std::vector<CpuCapacity> capacities;
 		const bool have_cpuinfo = cpuinfo_initialize();
 		const u32 count = have_cpuinfo ? cpuinfo_get_processors_count() : std::thread::hardware_concurrency();
@@ -82,7 +88,13 @@ namespace IopThread
 				reading.frequency_hz = frequency_khz * 1000;
 			capacities.push_back(reading);
 		}
-		return PerformanceMask(capacities);
+		const u64 mask = PerformanceMask(capacities);
+		if (std::ranges::all_of(capacities, [](const CpuCapacity& cpu) { return cpu.capacity != 0; }) ||
+			std::ranges::all_of(capacities, [](const CpuCapacity& cpu) { return cpu.frequency_hz != 0; }))
+		{
+			s_known_mask.store(mask, std::memory_order_relaxed);
+		}
+		return mask;
 	}
 
 	Thread g_thread;

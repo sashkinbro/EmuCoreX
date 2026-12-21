@@ -211,6 +211,11 @@ namespace IopThread
 	{
 		// Per-thread setup, as in MTVU.cpp and MTGS.cpp.
 		Threading::SetNameOfCurrentThread(m_params.name);
+#if defined(__ANDROID__)
+		// The same as the EE, GS and VU threads. It is started before VMManager sets the EE thread's
+		// nice value, so it would otherwise keep whatever that thread had been started with.
+		Threading::ThreadHandle::GetForCallingThread().SetNicePriority(-4);
+#endif
 		PageFaultHandler::InstallSecondaryThread();
 		const FPControlRegister previous_fpcr = FPControlRegister::GetCurrent();
 		FPControlRegister::SetCurrent(m_params.fpcr);

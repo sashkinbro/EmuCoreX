@@ -24,6 +24,9 @@ void IopThreadNativeTests()
     const bool can_check_iop_metric_lifecycle =
         !PerformanceMetrics::GetIOPThreadMetrics(existing_iop_usage, existing_iop_time);
     bool checked_iop_metric_lifecycle = false;
+    bool checked_nice = false;
+    rlimit nice_limit{};
+    getrlimit(RLIMIT_NICE, &nice_limit);
     for (const auto mode : {IopThreadMode::Lockstep, IopThreadMode::Threaded})
     {
         for (const bool jit : {false, true})
@@ -51,6 +54,14 @@ void IopThreadNativeTests()
                 const bool started = worker.Start(std::move(params));
                 Check(started, "IOP reference starts a real worker");
                 if (!started) continue;
+                // RLIMIT_NICE 24 is what allows nice -4. The oracle's own thread runs at 0 or above.
+                if (!checked_nice && (nice_limit.rlim_cur >= 24 || geteuid() == 0))
+                {
+                    Check(getpriority(PRIO_PROCESS, 0) != -4 &&
+                            getpriority(PRIO_PROCESS, worker.GetThreadHandle().GetNativeId()) == -4,
+                        "IOP worker sets its own nice value instead of inheriting its creator's");
+                    checked_nice = true;
+                }
                 if (mode == IopThreadMode::Lockstep)
                     worker.LockstepRunSlice(budget);
                 else

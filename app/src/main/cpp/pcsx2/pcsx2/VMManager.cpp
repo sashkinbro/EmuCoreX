@@ -61,7 +61,6 @@
 #include "emucorex/android_adpf.h"
 #include <array>
 #include <bit>
-#include <sys/resource.h>
 #endif
 #if defined(__ANDROID__) && defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS) && !defined(NDEBUG)
 #include <sys/system_properties.h>
@@ -485,9 +484,6 @@ const std::string& VMManager::GetCurrentELF()
 bool VMManager::Internal::CPUThreadInitialize()
 {
 	Threading::SetNameOfCurrentThread("CPU Thread");
-#if defined(__ANDROID__)
-	setpriority(PRIO_PROCESS, 0, -10);
-#endif
 	PerformanceMetrics::SetCPUThread(Threading::ThreadHandle::GetForCallingThread());
 
 	// On Win32, we have a bunch of things which use COM (e.g. SDL, XAudio2, etc).
