@@ -2,17 +2,13 @@
     <string name="app_name">EmuCoreX</string>
 
     <!-- Navigation -->
-    <string name="nav_home">Home</string>
-    <string name="nav_settings">Settings</string>
     <string name="shell_library">Library</string>
     <string name="shell_catalog_search">PS2 Search</string>
     <string name="shell_supported_formats">Supported Formats</string>
 
     <!-- Home Screen -->
-    <string name="home_title">Library</string>
     <string name="home_empty_title">No games found</string>
     <string name="home_empty_subtitle">Add game folders to build your library.</string>
-    <string name="home_add_folder">Choose Games Folder</string>
     <string name="home_refresh">Refresh</string>
     <string name="home_library_options">Library options</string>
     <string name="home_sort_platform">By platform</string>
@@ -21,20 +17,9 @@
     <string name="home_view_list">Show as list</string>
     <string name="home_view_grid">Show as grid</string>
     <string name="home_view_shelf">Show cover shelf</string>
-    <string name="home_exit_shelf">Exit cover shelf</string>
     <string name="home_search">Search games</string>
     <string name="home_game_count">Total games: %d</string>
-    <string name="home_library_desc">Your library, setup, and quick actions in one place.</string>
     <string name="home_recent_title">Recently opened</string>
-    <string name="home_recent_label">Continue</string>
-    <string name="home_shelf_hint">Swipe to browse. Tap the centered game to launch. Long press for more actions.</string>
-    <string name="home_shelf_games_counter">%1$d of %2$d</string>
-    <string name="home_shelf_enable_3d_title">Use 3D covers in carousel</string>
-    <string name="home_shelf_enable_3d_desc">3D covers replace blank shelf cards.</string>
-    <string name="home_shelf_enable_3d_action">Enable</string>
-    <string name="home_setup_title">Finish setup</string>
-    <string name="home_setup_subtitle">Choose a BIOS file and add your game folders to get started.</string>
-    <string name="home_finish_setup">Open Setup</string>
     <string name="home_choose_bios">Choose BIOS</string>
     <string name="home_sort_title_asc">Title A-Z</string>
     <string name="home_sort_title_desc">Title Z-A</string>
@@ -44,28 +29,17 @@
     <string name="home_sort_size_asc">Smallest</string>
     <string name="home_empty_search_title">No results</string>
     <string name="home_empty_search_subtitle">Try a different name or change the sorting.</string>
-    <string name="home_stat_games">Games</string>
-    <string name="home_stat_games_desc">Games currently shown in the library.</string>
-    <string name="home_stat_bios">BIOS File</string>
-    <string name="home_stat_bios_desc">Shows whether the BIOS file is ready.</string>
-    <string name="home_stat_library">Games Folder</string>
-    <string name="home_stat_library_desc">Shows whether at least one game folder is selected.</string>
     <string name="home_status_ready">Ready</string>
     <string name="home_status_missing">Missing</string>
 
     <!-- Game Detail Screen -->
-    <string name="detail_play">Play</string>
     <string name="detail_resume">Resume</string>
-    <string name="detail_serial">Serial</string>
-    <string name="detail_file_path">File</string>
-    <string name="detail_file_size">File Size</string>
     <string name="detail_save_states">Saves</string>
     <string name="detail_overview">Overview</string>
     <string name="detail_igdb_source_note">Game description and metadata on this screen are provided via the IGDB API.</string>
     <string name="detail_screenshots">Screenshots</string>
     <string name="detail_videos">Videos</string>
     <string name="detail_comments">Community comments</string>
-    <string name="detail_comments_loading">Loading comments…</string>
     <string name="detail_comments_empty">No comments for this game yet.</string>
     <string name="detail_comments_players_rating">Player rating</string>
     <string name="detail_comments_rating_count">Ratings: %1$d</string>
@@ -84,16 +58,10 @@
     <string name="detail_comment_post">Post comment</string>
     <string name="detail_show_more">Show more</string>
     <string name="detail_show_less">Show less</string>
-    <string name="detail_previous">Previous</string>
-    <string name="detail_next">Next</string>
-    <string name="detail_catalog_preview_only">This entry is shown from the local PS2 database. Add the game file to your library if you want to launch it.</string>
     <string name="detail_no_data_title">No details available</string>
     <string name="detail_no_data_body">We could not match this game to the local PS2 catalog yet.</string>
     <string name="detail_catalog_missing_body">PS2 catalog details are temporarily unavailable.</string>
     <string name="detail_slot">Slot %d</string>
-    <string name="detail_slot_empty">Empty</string>
-    <string name="detail_delete">Delete</string>
-    <string name="detail_load">Load</string>
     <string name="detail_save_screenshot">Save screenshot</string>
     <string name="detail_screenshot_saved">Screenshot saved</string>
     <string name="detail_screenshot_save_failed">Unable to save screenshot</string>
@@ -113,7 +81,6 @@
     <string name="emulation_save_slot_empty">This slot is empty.</string>
     <string name="emulation_auto_save_title">Auto Save</string>
     <string name="emulation_auto_save_empty">No auto save yet.</string>
-    <string name="emulation_auto_save_last_saved">Last auto save: %1$s</string>
     <string name="emulation_auto_save_restore_title">Restore auto save</string>
     <string name="emulation_auto_save_interval_label">Every</string>
     <string name="emulation_auto_save_interval_suffix">min</string>
@@ -132,7 +99,6 @@
     <string name="emulation_loaded">Loaded</string>
     <string name="emulation_load_failed">Failed to load save state.</string>
     <string name="emulation_hardcore_action_blocked">This action is disabled while RetroAchievements Hardcore Mode is active.</string>
-    <string name="emulation_fps">FPS: %s</string>
     <string name="emulation_bios_missing">Add a BIOS file first.</string>
     <string name="emulation_patches_title">Patches active</string>
     <string name="emulation_patches_widescreen">Widescreen patches</string>
@@ -145,7 +111,6 @@
     <string name="emulation_session_restored_unavailable">The previous emulation session was closed in the background. Launch the game again from your library.</string>
     <string name="emulation_show_controls">Show controls</string>
     <string name="emulation_hide_controls">Hide controls</string>
-    <string name="emulation_show_quick_actions">Show actions</string>
     <string name="emulation_status_preparing">Preparing…</string>
     <string name="emulation_status_checking_bios">Checking BIOS file…</string>
     <string name="emulation_status_loading_game">Loading game…</string>
@@ -155,7 +120,6 @@
     <string name="emulation_status_applying_config">Applying settings…</string>
     <string name="emulation_status_saving">Saving quick state…</string>
     <string name="emulation_status_loading_state">Loading quick state…</string>
-    <string name="emulation_controls_toggle_desc">Toggle the on-screen controls overlay.</string>
     <string name="emulation_control_l1">L1</string>
     <string name="emulation_control_l2">L2</string>
     <string name="emulation_control_r1">R1</string>
@@ -164,13 +128,8 @@
     <string name="emulation_control_r3">R3</string>
     <string name="emulation_control_select">Select</string>
     <string name="emulation_control_start">Start</string>
-    <string name="emulation_control_left_stick">L</string>
-    <string name="emulation_control_right_stick">R</string>
     <string name="emulation_sidebar_title">Game Menu</string>
     <string name="emulation_performance_stats">Status Overlay</string>
-    <string name="emulation_live_settings">Live Settings</string>
-    <string name="emulation_basic_settings">Basic</string>
-    <string name="emulation_advanced_settings">Advanced</string>
     <string name="emulation_achievements_tab">Achievements</string>
     <string name="achievements_empty_login_title">Sign in to RetroAchievements</string>
     <string name="achievements_empty_login_desc">Sign in to track and earn achievements in this game.</string>
@@ -179,7 +138,6 @@
     <string name="achievements_empty_disabled_button">Enable RetroAchievements</string>
     <string name="achievements_empty_none_title">No achievements for this game</string>
     <string name="emulation_session_tab">Session</string>
-    <string name="emulation_overlay_tab">Overlay</string>
     <string name="emulation_screen_tab">Screen</string>
     <string name="emulation_stick_scale">Stick scale</string>
     <string name="emulation_close_menu">Close menu</string>
@@ -189,13 +147,8 @@
     <string name="emulation_achievements_more">%1$d more achievements in the full game list.</string>
     <string name="emulation_achievements_show_all">Show all</string>
     <string name="emulation_achievements_show_less">Show less</string>
-    <string name="emulation_section_performance">Performance Hacks</string>
-    <string name="emulation_section_video">Advanced Video</string>
     <string name="emulation_aspect_auto">Auto</string>
     <string name="emulation_aspect_stretch">Fill</string>
-    <string name="emulation_filter_near">Near</string>
-    <string name="emulation_filter_bil">Bil</string>
-    <string name="emulation_filter_tri">Tri</string>
 
     <!-- Settings Screen -->
     <string name="settings_title">Settings</string>
@@ -205,19 +158,13 @@
     <string name="settings_fixes_tab">Fixes</string>
     <string name="settings_library_tab">Library</string>
     <string name="settings_patches_section">Patches</string>
-    <string name="settings_paths_tab">Files</string>
     <string name="settings_covers_tab">Covers</string>
-    <string name="settings_data_transfer_tab">Transfer</string>
-    <string name="settings_jit_tab">Jit</string>
-    <string name="settings_speedhacks_tab">Speedhacks</string>
-    <string name="settings_advanced_tab">More</string>
     <string name="settings_achievements_tab">Achievements</string>
     <string name="settings_search">Search settings</string>
     <string name="settings_search_placeholder">Search settings</string>
     <string name="settings_search_results_title">Search Results</string>
     <string name="settings_search_no_results">No matching settings found.</string>
     <string name="settings_search_no_results_hint">Try a shorter word or another name for the option.</string>
-    <string name="settings_appearance">Appearance</string>
     <string name="settings_theme">Theme</string>
     <string name="settings_theme_system">System</string>
     <string name="settings_theme_light">Light</string>
@@ -227,7 +174,6 @@
     <string name="settings_theme_pro_locked">Unlock with Pro</string>
     <string name="settings_pro_tab">Pro</string>
     <string name="settings_pro_title">EmuCoreX Pro</string>
-    <string name="settings_pro_desc">Unlock custom themes, Crimson, the gold app icon, Pro profiles, advanced stats, and Player Cards.</string>
     <string name="settings_pro_active">Active</string>
     <string name="settings_pro_buy">Get Pro</string>
     <string name="settings_pro_restore">Restore purchase</string>
@@ -273,7 +219,6 @@
     <string name="pro_promo_controls_body">Buttons with your own actions, shapes and colors.</string>
     <string name="pro_promo_profile_title">Advanced stats and Player Card</string>
     <string name="pro_promo_profile_body">Weekly and monthly stats, streaks, rank and a shareable Player Card.</string>
-    <string name="pro_promo_learn_more">Learn more</string>
     <string name="pro_promo_hide">Hide for now</string>
     <string name="pro_reminder_title">Unlock EmuCoreX Pro</string>
     <string name="pro_reminder_later">Later</string>
@@ -288,21 +233,17 @@
     <string name="hardware_warning_gpu">GPU: %1$s</string>
     <string name="hardware_warning_recommended">Before leaving a low rating or a negative review, check EmuCoreX on another device with at least a Snapdragon 855, Dimensity 1000, Exynos 2200 or Tensor G2.</string>
     <string name="hardware_warning_continue">Got it</string>
-    <string name="pro_title">EmuCoreX Pro</string>
     <string name="pro_theme_name">Crimson theme</string>
     <string name="pro_price_loading">Loading price</string>
     <string name="pro_price_unavailable">Pro is not available yet</string>
     <string name="pro_status_active">Pro is active</string>
     <string name="pro_purchase_busy">Opening Play Store</string>
-    <string name="pro_restore">Restore purchase</string>
     <string name="pro_feature_theme">Switch the whole app to the darker Crimson theme.</string>
     <string name="pro_feature_support">Add the gold launcher icon and support continued development.</string>
-    <string name="pro_feature_future">Help keep future improvements moving.</string>
     <string name="onboarding_pro_title">Support the project</string>
     <string name="onboarding_pro_subtitle">Crimson gives EmuCoreX a darker look, while Pro helps keep development moving.</string>
     <string name="pro_message_already_active">Pro is already active.</string>
     <string name="pro_message_unavailable">Pro is not available right now.</string>
-    <string name="pro_message_loading">Pro is still loading. Try again in a moment.</string>
     <string name="pro_message_purchase_open_failed">Unable to open Pro purchase.</string>
     <string name="pro_message_active">Pro is active.</string>
     <string name="pro_message_restore_missing">No active Pro purchase was found.</string>
@@ -327,7 +268,6 @@
     <string name="tv_storage_picker_install_retry">Try again</string>
     <string name="tv_storage_picker_store_unavailable">Could not open the app store. Install a file manager manually, then try again.</string>
     <string name="settings_language_system">System default</string>
-    <string name="settings_language_sheet_subtitle">Choose the app language.</string>
     <string name="settings_language_screen_subtitle">Choose the interface language for EmuCoreX.</string>
     <string name="settings_language_system_subtitle">Follow your device language.</string>
     <string name="settings_language_english">English</string>
@@ -470,8 +410,6 @@
     <string name="gamedb_browser_category_speedhack">Speed hack overrides</string>
     <string name="gamedb_browser_category_graphics">Graphics compatibility fixes</string>
     <string name="gamedb_browser_enabled">Enabled</string>
-    <string name="gamedb_browser_controlled_by_toggle">Controlled by the GameDB Fixes switch</string>
-    <string name="gamedb_browser_graphics_always_applied">GameDB graphics rule. The GameDB Fixes switch controls core fixes only.</string>
     <string name="gamedb_browser_fix_off">Off</string>
     <string name="gamedb_browser_fix_added">Added</string>
     <string name="gamedb_browser_fix_count">%1$d of %2$d on</string>
@@ -549,18 +487,12 @@
     <string name="settings_help_vu0_clamping">Controls overflow clamping for Vector Unit 0. None disables VU0 overflow clamping, Normal enables the standard clamp and matches the current VU0 default, Extra adds stricter overflow handling, and Extra+Sign also clamps sign-related overflow behavior. Raise this only for games that specifically need stricter VU0 math; lowering it is mainly useful for testing compatibility or performance regressions. Restart the game to apply.</string>
     <string name="settings_help_vu1_clamping">Controls overflow clamping for Vector Unit 1. Normal is the Android default in this core, None disables VU1 overflow clamping, Extra adds stricter overflow handling, and Extra+Sign also clamps sign-related overflow behavior. Higher modes can help games with broken geometry, effects, or VU1 vector math, but may reduce speed or affect compatibility in games that do not need them. Restart the game to apply.</string>
     <string name="settings_renderer">Graphics Mode</string>
-    <string name="settings_renderer_auto">Auto</string>
     <string name="settings_renderer_vulkan">Vulkan</string>
     <string name="settings_renderer_opengl">OpenGL</string>
     <string name="settings_renderer_software">Software</string>
-    <string name="settings_renderer_d3d11">Direct3D 11</string>
-    <string name="settings_renderer_d3d12">Direct3D 12</string>
     <string name="settings_gpu_driver">GPU Driver</string>
     <string name="settings_gpu_driver_system">System</string>
     <string name="settings_gpu_driver_custom">Custom</string>
-    <string name="settings_gpu_driver_path">Driver Path</string>
-    <string name="settings_gpu_driver_choose">Install Driver</string>
-    <string name="settings_gpu_driver_path_note">Selecting a driver file here will switch the GPU driver to Custom automatically.</string>
     <string name="settings_gpu_driver_manager_title">GPU Drivers</string>
     <string name="settings_gpu_driver_manage">Manage GPU drivers</string>
     <string name="settings_gpu_driver_active_title">Active driver</string>
@@ -613,7 +545,6 @@
     <string name="settings_updates_parallel_unavailable">Separate APK is not available for this release.</string>
     <string name="common_close">Close</string>
     <string name="settings_ra_overview">RetroAchievements</string>
-    <string name="settings_ra_overview_desc">Sign in to track achievements, hardcore mode, and rich presence while you play supported games.</string>
     <string name="settings_ra_enabled">Enable RetroAchievements</string>
     <string name="settings_ra_enabled_desc">Turn on RetroAchievements integration for supported games.</string>
     <string name="settings_ra_hardcore">Hardcore Mode</string>
@@ -639,30 +570,21 @@
     <string name="settings_ra_unlock_sound_too_large">The selected WAV file is larger than 16 MB.</string>
     <string name="settings_ra_unlock_sound_failed">The selected sound could not be imported.</string>
     <string name="settings_ra_profile">Account</string>
-    <string name="settings_ra_current_game">Current Game</string>
     <string name="settings_ra_username">Username</string>
     <string name="settings_ra_password">Password</string>
     <string name="settings_ra_remember_password">Remember password</string>
     <string name="settings_ra_login">Sign In</string>
     <string name="settings_ra_logout">Sign Out</string>
     <string name="settings_ra_refresh">Refresh</string>
-    <string name="settings_ra_not_logged_in">You are not signed in to RetroAchievements yet.</string>
-    <string name="settings_ra_launch_to_sync">Launch a supported game to load achievements and rich presence.</string>
     <string name="settings_ra_empty_disabled">Enable RetroAchievements to start tracking supported games.</string>
     <string name="settings_ra_login_reason_user">RetroAchievements requested a sign-in.</string>
     <string name="settings_ra_login_reason_token">Your saved RetroAchievements session expired. Please sign in again.</string>
     <string name="settings_ra_points_label">Points</string>
     <string name="settings_ra_softcore_points_label">Softcore</string>
-    <string name="settings_ra_unread_label">Unread</string>
     <string name="settings_ra_achievements_label">Achievements</string>
-    <string name="settings_ra_rich_presence_label">Rich Presence</string>
-    <string name="settings_ra_hardcore_badge">HC</string>
-    <string name="settings_ra_leaderboards_badge">LB</string>
-    <string name="settings_ra_loading">Loading RetroAchievements data…</string>
     <string name="achievements_title">Achievements</string>
     <string name="achievements_earned_total">Unlocked</string>
     <string name="achievements_games_with_unlocks">Games</string>
-    <string name="achievements_unlocked_section">Unlocked in your library</string>
     <string name="achievements_library_games_section">Games with achievements</string>
     <string name="achievements_library_games_empty">No achievement-supported games are available in the scanned library yet.</string>
     <string name="achievements_login_to_sync">Sign in to RetroAchievements to load your unlocked achievements across the library.</string>
@@ -686,11 +608,6 @@
     <string name="achievements_status_locked">Locked</string>
     <string name="settings_upscale">Image Quality</string>
     <string name="settings_upscale_native">Native</string>
-    <string name="settings_upscale_2x">2x</string>
-    <string name="settings_upscale_3x">3x</string>
-    <string name="settings_upscale_4x">4x</string>
-    <string name="settings_upscale_5x">5x</string>
-    <string name="settings_upscale_6x">6x</string>
     <string name="settings_aspect_ratio">Aspect Ratio</string>
     <string name="settings_aspect_ratio_auto">Auto</string>
     <string name="settings_aspect_ratio_43">4:3</string>
@@ -701,20 +618,14 @@
     <string name="settings_aspect_ratio_1959">19.5:9</string>
     <string name="settings_paths">Files</string>
     <string name="settings_bios_path">BIOS File</string>
-    <string name="settings_bios_path_desc">Select the PS2 BIOS image file needed to start games.</string>
     <string name="settings_bios_picker_title">Choose BIOS Folder</string>
     <string name="settings_bios_picker_desc">Choose the BIOS folder. EmuCoreX will select a regular PS2 BIOS for console games and r27v1602f.7d/.8g for Namco System 246/256 games.</string>
     <string name="settings_bios_picker_current">Current BIOS file</string>
     <string name="settings_bios_picker_action">Select Folder</string>
     <string name="settings_game_path">Game folders</string>
-    <string name="settings_game_path_desc">Add one or more folders that contain your games.</string>
     <string name="settings_game_folders_count">%1$d folders selected</string>
     <string name="game_folders_remove">Remove folder</string>
     <string name="settings_emulator_data_path">Emulator Folder</string>
-    <string name="settings_emulator_data_path_desc">Select where emulator files are stored.</string>
-    <string name="settings_emulator_data_path_default">Default folder</string>
-    <string name="settings_emulator_data_path_use_default">Use default emulator folder</string>
-    <string name="settings_emulator_data_path_use_default_desc">Return memory cards, save states, cheats, patches, and logs to the app default folder.</string>
     <string name="settings_cover_download_url">Cover Download URL</string>
     <string name="settings_cover_art_style">Cover Style</string>
     <string name="settings_cover_art_style_off">Off</string>
@@ -765,10 +676,6 @@
     <string name="settings_about_more_apps_desc">Open the author page on Google Play to see other apps from Sashkin Apps.</string>
     <string name="settings_about_more_apps_link">Open Developer Page</string>
     <string name="settings_about_more_apps_url">https://play.google.com/store/apps/dev?id=7136622298887775989</string>
-    <string name="settings_setup_ready">Setup complete</string>
-    <string name="settings_setup_incomplete">Setup required</string>
-    <string name="settings_setup_summary">BIOS file: %1$d/1 • Games folder: %2$d/1</string>
-    <string name="settings_open_setup">Open Setup</string>
     <string name="settings_pad_vibration">Pad vibration</string>
     <string name="settings_pad_vibration_desc">Enable vibration in supported games and on supported devices.</string>
     <string name="settings_pad_vibration_strength">Vibration strength</string>
@@ -928,7 +835,6 @@
     <string name="settings_help_force_even_sprite_position">Snaps sprite positions to even coordinates to reduce tiny gaps or shimmering between pixels at higher resolutions. Helpful for 2D-heavy games, but it can slightly shift some elements.</string>
     <string name="settings_help_native_palette_draw">Draws palette-based effects closer to native precision. This can repair color-indexed effects, palette shadows, or other CLUT-heavy tricks that break when upscaled, but it may also make high-resolution output look less clean.</string>
     <string name="settings_compact_controls">Compact touch controls</string>
-    <string name="settings_compact_controls_desc">Use a tighter layout for on-screen controls.</string>
     <string name="settings_keep_screen_on">Keep screen awake</string>
     <string name="settings_keep_screen_on_desc">Prevent the screen from dimming while playing.</string>
     <string name="settings_fps_overlay_position">Stats position</string>
@@ -960,19 +866,14 @@
     <string name="settings_fps_metric_vu">VU</string>
     <string name="settings_fps_metric_iop">IOP</string>
     <string name="settings_fps_metric_software_threads">Software threads</string>
-    <string name="emulation_show_fps">Show FPS</string>
-    <string name="emulation_hide_fps">Hide FPS</string>
-    <string name="shell_setup">Setup</string>
     <string name="shell_quick_actions">Quick actions</string>
     <string name="shell_executables_section">Executable Files</string>
     <string name="shell_launch_game">Launch Game</string>
     <string name="shell_app_section">Application</string>
     <string name="shell_tools_section">Library Tools</string>
-    <string name="shell_discord_server">Discord Server</string>
     <string name="shell_app_settings">App Settings</string>
     <string name="shell_data_transfer">Data Transfer</string>
     <string name="shell_launch_game_unsupported">Unsupported game image format.</string>
-    <string name="shell_manage_folders">Manage Folders</string>
     <string name="shell_save_states">Save Manager</string>
     <string name="shell_memory_cards">Memory Cards</string>
     <string name="shell_texture_manager">Texture Manager</string>
@@ -982,8 +883,6 @@
     <!-- Texture Manager -->
     <string name="texture_manager_title">Texture Manager</string>
     <string name="texture_manager_import_zip">Import ZIP</string>
-    <string name="texture_manager_import_success">Imported %d texture files.</string>
-    <string name="texture_manager_import_failed">Texture pack import failed.</string>
     <string name="texture_manager_delete_success">Texture pack deleted.</string>
     <string name="texture_manager_delete_failed">Could not delete texture pack.</string>
     <string name="texture_manager_clear_dumps_success">Texture dumps cleared.</string>
@@ -1068,11 +967,9 @@
     <string name="settings_gamepad_assignment_note">Tip: some handhelds expose the built-in controls as several controller inputs. If a game does not respond to Player 1, assign the controller that actually sends input to Player 1 here.</string>
     <string name="settings_gamepad_assignment_reset">Reset to Automatic</string>
     <string name="settings_help_gamepad_external_player_one">Keep this enabled when connecting a handheld to a TV: an external Bluetooth or USB controller becomes Player 1 automatically, while the built-in controls move to Player 2. Disable it when you want the handheld controls to remain Player 1 for local multiplayer.</string>
-    <string name="settings_gamepad_auto">Auto-detect Gamepad</string>
     <string name="settings_gamepad_hide_overlay">Hide Overlay on Gamepad</string>
 
     <!-- Performance Settings -->
-    <string name="settings_performance_tab">Performance</string>
     <string name="settings_ee_cycle_rate">EE Cycle Rate</string>
     <string name="settings_ee_cycle_skip">EE Cycle Skip</string>
     <string name="settings_mtvu">MTVU (Multi-Threaded VU1)</string>
@@ -1085,62 +982,19 @@
     <string name="settings_instant_vu1">Instant VU1</string>
     <string name="settings_hw_download_mode">Hardware Download Mode</string>
     <string name="settings_frame_skip">Frame Skip</string>
-    <string name="settings_texture_filtering">Texture Filtering</string>
     <string name="settings_anisotropic_filtering">Anisotropic Filtering</string>
     <string name="settings_widescreen_patches">Widescreen Patches</string>
-    <string name="settings_skip_draw">Skip Draw</string>
     <string name="settings_half_pixel_offset">Half-Pixel Offset</string>
     <string name="settings_performance_preset">Performance Preset</string>
     <string name="settings_performance_preset_custom">Custom</string>
-    <string name="settings_performance_preset_battery">Battery</string>
-    <string name="settings_performance_preset_balanced">Balanced</string>
-    <string name="settings_performance_preset_performance">Performance</string>
-    <string name="settings_performance_preset_aggressive">Aggressive</string>
-    <string name="settings_performance_preset_custom_desc">Keeps your manual tuning. The preset switches back to Custom when you change a tuned option.</string>
-    <string name="settings_performance_preset_battery_desc">Lower heat and power draw. Best for long sessions on weaker MediaTek devices.</string>
-    <string name="settings_performance_preset_balanced_desc">Recommended starting point for most MediaTek devices. Good image quality without heavy speed hacks.</string>
-    <string name="settings_performance_preset_performance_desc">Adds moderate speed hacks and keeps image quality solid. Good when Balanced is close but not stable enough.</string>
-    <string name="settings_performance_preset_aggressive_desc">Pushes speed hacks harder for difficult games. Faster, but more likely to cause glitches or unstable timing.</string>
 
     <!-- Settings - additional localized labels -->
-    <string name="settings_texture_filtering_nearest">Nearest</string>
-    <string name="settings_texture_filtering_bilinear">Bilinear</string>
-    <string name="settings_texture_filtering_trilinear">Trilinear</string>
     <string name="settings_aniso_off">Off</string>
     <string name="settings_touch_controls">Touch Controls</string>
     <string name="settings_gamepad_section">Gamepad</string>
     <string name="settings_speed_hacks">Speed Hacks</string>
     <string name="settings_rendering_section">Rendering</string>
-    <string name="settings_cheats_tab">Cheats</string>
     <string name="settings_enable_cheats">Enable Cheats</string>
-    <string name="settings_enable_cheats_desc">Allows the core to load active cheats from pnach files.</string>
-    <string name="settings_cheats_import_title">Import cheat file</string>
-    <string name="settings_cheats_import_desc">Add a .pnach file and manage it directly in the app.</string>
-    <string name="settings_cheats_note">Tip: use .pnach files named by CRC, serial + CRC, serial, or game title. Imported cheats are enabled automatically and can be toggled in the in-game menu.</string>
-    <string name="settings_cheats_files_title">Imported Cheat Files</string>
-    <string name="settings_cheats_empty_title">No cheat files yet</string>
-    <string name="settings_cheats_empty">No cheat files imported yet.</string>
-    <string name="settings_cheats_file_summary">%1$s • %2$d cheats</string>
-    <string name="settings_cheats_editor_title">Cheat File Editor</string>
-    <string name="settings_cheats_editor_field">PNACH contents</string>
-    <string name="settings_cheats_save">Save</string>
-    <string name="settings_cheats_delete">Delete</string>
-    <string name="settings_cheats_saved">Cheat file saved.</string>
-    <string name="settings_cheats_deleted">Cheat file deleted.</string>
-    <string name="settings_cheats_import_success">Cheat file imported.</string>
-    <string name="settings_cheats_import_failed">Failed to import cheat file.</string>
-    <string name="settings_device_profile_title">Device Compatibility</string>
-    <string name="settings_device_profile_chipset">Detected chipset</string>
-    <string name="settings_device_profile_apply">Apply recommended profile</string>
-    <string name="settings_device_profile_note">This adjusts renderer and safe speedhacks for the current device family without hardcoding per-game hacks.</string>
-    <string name="settings_device_profile_family_mediatek">MediaTek</string>
-    <string name="settings_device_profile_family_snapdragon">Snapdragon</string>
-    <string name="settings_device_profile_family_exynos">Exynos</string>
-    <string name="settings_device_profile_family_tensor">Tensor</string>
-    <string name="settings_device_profile_family_generic">Generic Android</string>
-    <string name="settings_device_profile_desc_mediatek">Recommended for MediaTek: switches to OpenGL, keeps native resolution, lowers filtering load, and uses safer speedhacks to reduce crashes and improve frame pacing.</string>
-    <string name="settings_device_profile_desc_snapdragon">Recommended for Snapdragon: keeps the fast default path and reapplies the balanced preset for stable performance.</string>
-    <string name="settings_device_profile_desc_generic">Applies a balanced compatibility preset for devices that do not have a chipset-specific profile yet.</string>
     <string name="settings_ee_cycle_disabled">Disabled</string>
     <string name="settings_ee_cycle_mild">Mild</string>
     <string name="settings_ee_cycle_moderate">Moderate</string>
@@ -1160,7 +1014,6 @@
     <string name="settings_hw_download_mode_unsynchronized">Unsynchronized</string>
     <string name="settings_hw_download_mode_disabled">Disabled</string>
     <string name="settings_hw_download_mode_asynchronous">Asynchronous (Experimental)</string>
-    <string name="settings_frame_control">Frame Control</string>
     <string name="settings_frame_skip_off">Off</string>
     <string name="settings_frame_limiter">Frame limiter</string>
     <string name="settings_frame_limiter_desc">Keeps the game closer to the selected target speed instead of running fully uncapped.</string>
@@ -1240,9 +1093,7 @@
     <string name="settings_force_even_sprite_position_desc">Lowers precision to avoid gaps between pixels on upscaled output.</string>
     <string name="settings_native_palette_draw">Unscaled Palette Texture Draws</string>
     <string name="settings_native_palette_draw_desc">Can fix effects that depend on pixel-perfect palette precision.</string>
-    <string name="settings_skip_draw_off">Off</string>
     <string name="emulation_cheats_title">Cheats</string>
-    <string name="emulation_cheats_open_button">Cheats</string>
     <string name="emulation_cheats_empty">No cheats are installed for this game yet.</string>
     <string name="emulation_cheats_group_enable">Enable all in group</string>
     <string name="emulation_cheats_enable_all">Enable All</string>
@@ -1252,7 +1103,6 @@
     <string name="emulation_cheat_packs_hint">Install a pack for this game, then enable the cheats you want below.</string>
     <string name="emulation_cheat_packs_import">Import PNACH file</string>
     <string name="emulation_cheat_packs_installing">Installing…</string>
-    <string name="emulation_cheat_packs_installed">Installed</string>
     <string name="emulation_cheat_packs_show">Show cheat packs</string>
     <string name="emulation_cheat_packs_hide">Hide cheat packs</string>
     <string name="settings_bilinear_filtering_nearest">Nearest</string>
@@ -1295,11 +1145,8 @@
     <string name="settings_reset_all_title">Reset all settings</string>
     <string name="settings_reset_all_action">Reset all settings</string>
     <string name="settings_reset_all_confirm">Are you sure you want to reset all settings? This will restore the default app configuration.</string>
-    <string name="settings_gamepad_auto_desc">Automatically map buttons when a gamepad is connected</string>
     <string name="settings_gamepad_hide_overlay_desc">Hide touch controls when a physical gamepad is connected</string>
     <string name="settings_gamepad_mapping_title">Gamepad Button Mapping</string>
-    <string name="settings_gamepad_mapping_connected">Connected controller: %1$s</string>
-    <string name="settings_gamepad_mapping_disconnected">Connect a physical gamepad to test and remap buttons.</string>
     <string name="settings_gamepad_player_1">Player 1</string>
     <string name="settings_gamepad_player_2">Player 2</string>
     <string name="settings_gamepad_mapping_player_connected">%1$s controller: %2$s</string>
@@ -1326,7 +1173,6 @@
     <string name="settings_gamepad_action_r3">R3</string>
     <string name="settings_gamepad_action_select">Select</string>
     <string name="settings_gamepad_action_start">Start</string>
-    <string name="settings_gamepad_action_left_input_toggle">Left Input Toggle</string>
     <string name="settings_gamepad_action_pressure">Pressure Modifier</string>
     <string name="settings_gamepad_action_turbo_format">Turbo %1$s</string>
     <string name="settings_gamepad_action_gun_trigger">Light Gun Trigger</string>
@@ -1352,29 +1198,18 @@
 
     <!-- Gamepad -->
     <string name="gamepad_connected">Controller connected</string>
-    <string name="emulation_target_fps_badge">CAP %1$d</string>
     <string name="emulation_hud_fps_label">FPS</string>
-    <string name="emulation_hud_speed_label">SPD</string>
-    <string name="emulation_hud_cpu_label">CPU</string>
-    <string name="emulation_hud_gpu_label">GPU</string>
-    <string name="emulation_hud_frame_time_label">FT</string>
     <string name="settings_fps_overlay_mode">FPS Overlay Mode</string>
     <string name="settings_fps_overlay_mode_simple">Simple FPS</string>
     <string name="settings_fps_overlay_mode_detailed">Statistics</string>
 
     <!-- Onboarding -->
-    <string name="onboarding_badge">Quick setup</string>
     <string name="onboarding_page_1_title">Welcome to EmuCoreX</string>
-    <string name="onboarding_page_1_subtitle">Your PlayStation 2 library and launcher, designed for quick setup, clear navigation, and a streamlined experience on any screen.</string>
     <string name="onboarding_page_2_title">Powerful Emulation</string>
-    <string name="onboarding_page_2_subtitle">Experience your favorite PS2 games with advanced graphics options, customizable controls, and performance optimizations.</string>
     <string name="onboarding_page_3_title">Your Games Library</string>
-    <string name="onboarding_page_3_subtitle">Build your personal game library with beautiful covers, detailed information, and quick access to your favorites.</string>
     <string name="onboarding_page_1_short">Your PS2 library and launcher, ready on any screen.</string>
     <string name="onboarding_page_2_short">Sharp HD graphics, your own controls, smooth play.</string>
     <string name="onboarding_page_3_short">Covers, details and favourites, all in one place.</string>
-    <string name="onboarding_page_4_title">Ready to Play</string>
-    <string name="onboarding_page_4_subtitle">Add a BIOS file and choose one or more game folders to get started.</string>
     <string name="onboarding_profile_title">Choose your startup profile</string>
     <string name="onboarding_profile_subtitle">Optimal is recommended for most devices and games. Fast and Ultra trade compatibility and stability for speed on weaker phones. You can change this later in Settings.</string>
     <string name="onboarding_profile_safe_title">Optimal / Stable</string>
@@ -1383,28 +1218,6 @@
     <string name="onboarding_profile_fast_desc">For weaker devices that need extra speed. Some games may show more glitches or become less stable.</string>
     <string name="onboarding_profile_ultra_title">Ultra — very weak devices</string>
     <string name="onboarding_profile_ultra_desc">Maximum speed for very weak devices. Forces native 1x resolution and the strongest speed hacks. Expect glitches and instability in many games.</string>
-    <string name="onboarding_gpu_profile_title">Choose your GPU profile</string>
-    <string name="onboarding_gpu_profile_subtitle">Pick the chipset family first, then the video accelerator branch used by the renderer.</string>
-    <string name="onboarding_detect_chipset_button">Show detected processor</string>
-    <string name="onboarding_chipset_dialog_title">Detected processor</string>
-    <string name="onboarding_chipset_dialog_family">Family</string>
-    <string name="onboarding_chipset_dialog_recommended">Recommended choice</string>
-    <string name="onboarding_chipset_dialog_soc">SoC</string>
-    <string name="onboarding_chipset_dialog_hardware">Hardware</string>
-    <string name="onboarding_chipset_dialog_device">Device</string>
-    <string name="onboarding_chipset_dialog_recommend_mediatek">%1$s / %2$s or %3$s</string>
-    <string name="onboarding_chipset_dialog_recommend_manual">Choose the closest option manually</string>
-    <string name="onboarding_chipset_dialog_ok">OK</string>
-    <string name="gpu_chipset_snapdragon_title">Snapdragon</string>
-    <string name="gpu_chipset_snapdragon_desc">Uses the current stable Adreno path.</string>
-    <string name="gpu_chipset_mediatek_title">MediaTek</string>
-    <string name="gpu_chipset_mediatek_desc">Enables Mali and PowerVR renderer branches for MediaTek devices.</string>
-    <string name="gpu_adreno_title">Adreno</string>
-    <string name="gpu_adreno_desc">Default Snapdragon GPU path. Recommended for Qualcomm devices.</string>
-    <string name="gpu_mali_title">Mali</string>
-    <string name="gpu_mali_desc">Uses the Mali branch with ARM framebuffer-fetch handling.</string>
-    <string name="gpu_powervr_title">PowerVR</string>
-    <string name="gpu_powervr_desc">Uses the PowerVR branch for Imagination GPU devices.</string>
     <string name="settings_mediatek_angle_opengl">ANGLE for OpenGL</string>
     <string name="settings_mediatek_angle_opengl_desc">Use bundled ANGLE libraries for the OpenGL renderer (available on Mali and PowerVR).</string>
     <string name="settings_mediatek_notice_title">MediaTek compatibility</string>
@@ -1416,17 +1229,13 @@
     <string name="onboarding_games_title">Add game folders</string>
     <string name="onboarding_games_desc">Add one or more folders that contain your games.</string>
     <string name="onboarding_games_selected_count">%1$d folders selected. Tap to add another.</string>
-    <string name="onboarding_emulator_folder_title">Choose emulator folder</string>
-    <string name="onboarding_emulator_folder_desc">Select where memory cards, save states, cheats, patches, and logs are stored.</string>
     <string name="onboarding_status_required">Required</string>
     <string name="onboarding_status_ready">Ready</string>
-    <string name="onboarding_status_default_folder">Default folder selected</string>
     <string name="onboarding_status_custom_folder">Custom folder selected</string>
     <string name="onboarding_status_invalid_bios">Files not found</string>
     <string name="onboarding_status_invalid_folder">Folder not found</string>
     <string name="onboarding_hint_title">Next step</string>
     <string name="onboarding_hint_body">%1$d of %2$d setup steps are complete. Once setup is finished, your games will appear in the library.</string>
-    <string name="onboarding_continue">Open Library</string>
     <string name="onboarding_finishing">Preparing your library</string>
     <string name="onboarding_next">Next</string>
     <string name="onboarding_back">Back</string>
@@ -1439,19 +1248,11 @@
     <string name="close">Close</string>
     <string name="yes">Yes</string>
     <string name="no">No</string>
-    <string name="error">Error</string>
     <string name="loading">Loading…</string>
-    <string name="loading_cover">Loading cover…</string>
     <string name="back">Back</string>
-    <string name="select_folder">Select Folder</string>
-    <string name="permission_storage_title">Storage access required</string>
-    <string name="permission_storage_desc">Grant storage access so EmuCoreX can correctly read game serials, match GitHub covers, and launch games from raw library folders without permission errors.</string>
-    <string name="grant_permission">Grant Access</string>
 
     <!-- Catalog Search -->
     <string name="catalog_search_title">PS2 Catalog</string>
-    <string name="catalog_search_subtitle">%d results ready for quick browsing.</string>
-    <string name="catalog_search_hint">Search the local PS2 database</string>
     <string name="catalog_filters_title">Filters</string>
     <string name="catalog_filter_genre">Genre</string>
     <string name="catalog_filter_year">Year</string>
@@ -1465,7 +1266,6 @@
     <string name="catalog_empty_title">No matches found</string>
     <string name="catalog_empty_body">Try a different game name or a shorter search phrase.</string>
     <string name="formats_title">Supported Formats</string>
-    <string name="formats_subtitle">Supported game image formats.</string>
     <string name="formats_overview_title">Game Formats</string>
     <string name="formats_overview_body">EmuCoreX supports the main image formats used for PlayStation 2 games.</string>
     <string name="formats_detected_title">Library Formats</string>
@@ -1474,7 +1274,6 @@
     <string name="formats_recommended_body">For the best experience, use ISO or CHD. BIN also works for some disc dumps.</string>
     <string name="formats_converter_title">ISO · CHD · BIN</string>
     <string name="formats_converter_body">Convert disc images between ISO, CHD and BIN. Converting to CHD is lossless and easy to undo.</string>
-    <string name="formats_converter_action">Convert ISO to CHD</string>
     <string name="formats_converter_action_iso_to_chd">ISO → CHD</string>
     <string name="formats_converter_action_chd_to_iso">CHD → ISO</string>
     <string name="formats_converter_action_bin_to_iso">BIN → ISO</string>
@@ -1492,21 +1291,17 @@
     <string name="formats_converter_status_saving">Saving the converted image:</string>
     <string name="formats_converter_status_done">The converted image was saved successfully.</string>
     <string name="formats_converter_status_failed">Conversion did not finish.</string>
-    <string name="formats_converter_success_title">Conversion complete</string>
-    <string name="formats_converter_failed_title">Conversion failed</string>
     <string name="formats_converter_invalid_iso_body">Please choose an `.iso` file for conversion.</string>
     <string name="formats_converter_invalid_chd_body">Please choose a `.chd` file for conversion.</string>
     <string name="formats_converter_invalid_bin_body">Please choose a `.bin` file with CD sector data for conversion.</string>
     <string name="formats_converter_bin_audio_skipped">CD audio tracks were skipped; only the data track was converted to ISO.</string>
     <string name="formats_converter_failed_body">We could not convert this image right now. Try another file or try again in a moment.</string>
     <string name="formats_converter_failed_chd_body">This CHD could not be read. It may need a parent file or use an unsupported variant.</string>
-    <string name="formats_converter_save_success">The file was saved successfully.</string>
     <string name="formats_converter_save_failed">The converted file could not be saved to the selected location.</string>
 
     <!-- Controls Layout Editor -->
     <string name="settings_edit_controls">Edit Touch Layout</string>
     <string name="settings_edit_controls_action">Edit</string>
-    <string name="settings_edit_controls_desc">Move buttons and change analog stick size.</string>
     <string name="settings_edit_global_controls">Default Touch Layout</string>
     <string name="settings_edit_global_controls_desc">Set the touch controls used by every game that does not have its own layout.</string>
     <string name="game_settings_edit_controls">Edit This Game\'s Touch Layout</string>
@@ -1517,15 +1312,12 @@
     <string name="controls_editor_game_inherited">%1$s is using the global layout</string>
     <string name="controls_editor_save_failed">The touch layout could not be saved. Please try again.</string>
     <string name="controls_editor_done">Done</string>
-    <string name="controls_editor_save">Save</string>
     <string name="controls_editor_reset">Reset</string>
-    <string name="controls_editor_stick_size">Stick Size</string>
     <string name="controls_editor_opacity_value">Opacity %1$d%%</string>
     <string name="controls_editor_reset_selected">Reset selected element</string>
     <string name="controls_editor_show_grid">Show grid</string>
     <string name="controls_editor_snap_grid">Snap to grid</string>
     <string name="controls_editor_group_scale_value">Group scale %1$d%%</string>
-    <string name="controls_editor_drag_hint">Drag buttons to move • Slider to resize sticks</string>
     <string name="pcsx2_compatibility_title">PCSX2 Compatibility</string>
     <string name="pcsx2_compatibility_status">Status</string>
     <string name="pcsx2_compatibility_region">Region</string>
@@ -1545,12 +1337,6 @@
     <string name="settings_backup_export_failed">Failed to export settings backup.</string>
     <string name="settings_backup_restore_success">Settings backup restored successfully.</string>
     <string name="settings_backup_restore_failed">Failed to restore settings backup.</string>
-    <string name="save_manager_open">Open save manager</string>
-    <string name="detail_achievements_open">Achievements</string>
-    <string name="detail_achievements_hint">Open the full list of achievements for this game.</string>
-    <string name="detail_achievements_hint_disabled">Open the full list of achievements for this game. Sign in later if you want earned marks to sync.</string>
-    <string name="detail_achievements_available">Achievements available for this game</string>
-    <string name="detail_achievements_account_synced">Account unlocks synced for this game</string>
     <string name="save_manager_title">Save Manager</string>
     <string name="save_manager_backup_action">Backup</string>
     <string name="save_manager_restore_action">Restore</string>
@@ -1581,7 +1367,6 @@
     <string name="save_manager_import_partial">Imported: %1$d. Failed: %2$d.</string>
     <string name="save_manager_backup_success">Saves backed up successfully.</string>
     <string name="save_manager_backup_failed">Failed to back up saves.</string>
-    <string name="save_manager_restore_success">Saves restored successfully.</string>
     <string name="save_manager_restore_failed">Failed to restore saves.</string>
     <string name="save_manager_empty_title">No saves yet</string>
     <string name="save_manager_empty_body_all">Create a save in-game first, then it will appear here.</string>
@@ -1590,7 +1375,6 @@
     <string name="save_manager_entry_meta">%1$s • Slot %2$d</string>
     <string name="save_manager_entry_meta_auto">%1$s • %2$s</string>
     <string name="save_manager_auto_save_label">Auto Save</string>
-    <string name="save_manager_entry_date">Updated: %1$s</string>
     <string name="save_manager_entry_size">Size: %1$s</string>
     <string name="save_manager_load_action">Load</string>
     <string name="save_manager_delete_action">Delete</string>
@@ -1601,10 +1385,6 @@
     <string name="save_manager_delete_confirm_body_named">%1$s, %2$s will be deleted permanently.</string>
     <string name="save_manager_load_unavailable">Game file not found in the library</string>
     <string name="memory_card_manager_title">Memory Card Manager</string>
-    <string name="memory_card_manager_subtitle">Manage PS2 memory cards, slots, backup, restore, and storage.</string>
-    <string name="memory_card_entries_count">%1$d memory cards found</string>
-    <string name="memory_card_entries_hint">Assign cards to the standard two slots and manage backups from one place.</string>
-    <string name="memory_card_slot_summary">Slot 1: %1$s\nSlot 2: %2$s</string>
     <string name="memory_card_slot_empty">Not assigned</string>
     <string name="memory_card_slot_1">Slot 1</string>
     <string name="memory_card_slot_2">Slot 2</string>
@@ -1678,7 +1458,6 @@
     <string name="settings_tv_shader_lottes_crt">Lottes CRT</string>
     <string name="settings_tv_shader_4x_rgss">4xRGSS</string>
     <string name="settings_tv_shader_nx_agss">NxAGSS</string>
-    <string name="settings_shadeboost_desc">Adjust the final image colors after rendering.</string>
     <string name="settings_shadeboost_brightness">Brightness</string>
     <string name="settings_shadeboost_contrast">Contrast</string>
     <string name="settings_shadeboost_saturation">Saturation</string>
@@ -1689,10 +1468,7 @@
     <string name="settings_help_shadeboost_saturation">Adjusts how intense the colors look. Increase it if a game appears dull, or lower it if the output becomes too vivid or noisy.</string>
     <string name="settings_help_shadeboost_gamma">Shifts mid-tones without pushing the whole image as hard as brightness. It is useful when menus or gameplay look slightly grey or slightly crushed.</string>
     <string name="screen_settings_menu_desc">Tune the final image without changing the core renderer path. These controls are great for fixing dull, harsh, or overly dark output on a per-game basis.</string>
-    <string name="screen_settings_reset_hint_title">Settings tip</string>
-    <string name="screen_settings_reset_hint_body">Long-press the label of any setting to restore its default value. This works in Settings, in the Game Manager, and in the in-game menu, so you can quickly undo changes while testing.</string>
     <string name="settings_reset_to_default_toast">Restored default value.</string>
-    <string name="got_it">Got it</string>
     <string name="shell_game_settings_manager">Game Manager</string>
     <string name="profile_title">Profile</string>
     <string name="profile_auth_title">Your EmuCoreX account</string>
@@ -1710,7 +1486,6 @@
     <string name="profile_sign_out">Sign out</string>
     <string name="profile_player">Player</string>
     <string name="profile_player_not_found">Player not found</string>
-    <string name="profile_loading">Loading profile…</string>
     <string name="profile_tab_overview">Overview</string>
     <string name="profile_tab_games">Games</string>
     <string name="profile_tab_leaderboard">Top 1000</string>
@@ -1749,18 +1524,14 @@
     <string name="profile_top_games_sort_recent">Recent</string>
     <string name="profile_total_time">Total time</string>
     <string name="profile_games_played">Games played</string>
-    <string name="profile_last_played_format">Last played: %1$s</string>
     <string name="profile_recently_played">Recently played</string>
     <string name="profile_games_empty">No games yet</string>
     <string name="profile_game_sessions_format">%1$d sessions</string>
     <string name="profile_game_last_played_format">Last played %1$s</string>
-    <string name="profile_leaderboard_loading">Loading leaderboard…</string>
     <string name="profile_leaderboard_search_hint">Name or ID</string>
     <string name="profile_leaderboard_search_help">Enter at least 2 characters, or a full ID such as EX-A7K4P2.</string>
     <string name="profile_leaderboard_no_results">No matching players found.</string>
-    <string name="profile_leaderboard_loading_more">Loading more players…</string>
     <string name="profile_leaderboard_refresh">Refresh ranking</string>
-    <string name="profile_player_id">Player ID</string>
     <string name="profile_player_id_format">Player ID: %1$s</string>
     <string name="profile_rank">Rank</string>
     <string name="profile_total_players">Players ranked</string>
@@ -1785,7 +1556,6 @@
     <string name="profile_player_card_footer">PlayStation 2 memories, tracked by EmuCoreX</string>
     <string name="profile_stats_locked_title">Advanced Stats are included with Pro</string>
     <string name="profile_stats_locked_body">Unlock activity history, streaks, weekly and monthly charts, percentile insights, and Player Cards in Settings &gt; Pro.</string>
-    <string name="profile_stats_loading">Loading activity…</string>
     <string name="profile_stats_empty">Activity history starts with play sessions recorded by this version.</string>
     <string name="profile_stats_lifetime_title">Lifetime overview</string>
     <string name="profile_stats_lifetime_body">Your all-time totals, sessions, and global position are always available here.</string>
@@ -1800,7 +1570,6 @@
     <string name="profile_stats_days_format">%1$d days</string>
     <string name="profile_stats_activity">Activity</string>
     <string name="profile_stats_weekly_chart">Recent play time</string>
-    <string name="profile_stats_sessions_format">%1$d sessions</string>
     <string name="profile_pro_updated">Pro profile updated.</string>
     <string name="profile_leaderboard_empty">No players yet</string>
     <string name="profile_leaderboard_games_format">%1$d games</string>
@@ -1833,9 +1602,6 @@
     <string name="game_settings_manager_delete_title">Delete game profile?</string>
     <string name="game_settings_manager_delete_desc">%1$s will go back to your global defaults.</string>
     <string name="game_settings_manager_reset_game_title">Reset to global</string>
-    <string name="game_settings_manager_upscale_badge">%1$dx upscale</string>
-    <string name="game_settings_manager_fps_badge">%1$d FPS</string>
-    <string name="game_settings_manager_editor_eyebrow">Game settings</string>
     <string name="game_settings_manager_editor_desc">These values override your global defaults for this game only.</string>
     <string name="game_settings_manager_section_profile">Profile</string>
     <string name="game_settings_manager_section_runtime">Runtime</string>
@@ -1845,7 +1611,6 @@
     <string name="game_settings_overlay_profile_active">This game uses its own saved settings profile.</string>
     <string name="game_settings_overlay_profile_inactive">This game is currently using your global default settings.</string>
     <string name="game_settings_overlay_profile_note">Changes made in the in-game menu are stored for this game instead of changing every title.</string>
-    <string name="game_settings_overlay_save">Save profile</string>
     <string name="game_settings_overlay_reset">Reset to global</string>
     <string name="home_game_menu_start">Start game</string>
     <string name="home_game_menu_continue">Continue game</string>
@@ -1858,10 +1623,7 @@
     <string name="home_game_menu_custom_cover_applied">Custom cover applied.</string>
     <string name="home_game_menu_custom_cover_failed">Failed to apply custom cover.</string>
     <string name="save">Save</string>
-    <string name="edit">Edit</string>
     <string name="delete">Delete</string>
-    <string name="error_otg_read_only">This folder is read-only due to Android restrictions. Please select a folder on internal storage or a supported SD card.</string>
-    <string name="error_storage_permission_not_persisted">Android did not grant permanent access to this location. Please choose it again in the system picker.</string>
     <string name="settings_touch_haptics_strength">Touch haptic strength</string>
     <string name="settings_touch_haptics_test">Test touch haptics</string>
     <string name="settings_touch_haptics_test_desc">Previews the selected press-and-release feel at the current strength.</string>
@@ -1936,7 +1698,6 @@
     <string name="settings_touch_haptics_preset_desc">Soft is gentle, Balanced is the natural default, Crisp is short and precise, and Strong is deeper for weaker vibration motors.</string>
     <string name="settings_help_touch_haptics_preset">Soft uses a gentle press and a very light release. Balanced gives a clear press with a lighter release and is the default. Crisp uses the shortest, sharpest pair for precise taps. Strong uses deeper, longer pulses for phones with weaker vibration motors. The strength slider scales the selected feel.</string>
     <string name="settings_network_tab">Network</string>
-    <string name="settings_network_summary">Play supported PS2 games online through DEV9 Ethernet. Configure a network profile inside the game or PS2 BIOS and use a DNAS bypass patch when a private server requires one.</string>
     <string name="settings_network_enable">Enable DEV9 Ethernet</string>
     <string name="settings_network_enable_desc">Connect the emulated PS2 network adapter to the internet.</string>
     <string name="settings_network_enable_help">Uses PCSX2 socket networking, which works on stock Android without root or raw packet capture. Restart the game after changing the adapter.</string>
@@ -2019,14 +1780,10 @@
     <string name="settings_customization_menu_sound_desc">Play sounds in the in-game menu</string>
     <string name="settings_customization_menu_sound_help">Plays sounds when you open, close and use the menu shown over a running game.</string>
     <string name="settings_customization_sound_file">Sound file</string>
-    <string name="settings_customization_sound_default">Built-in default sound</string>
     <string name="settings_customization_sound_file_help">Choose your own audio file. A copy is stored privately inside the app, so it keeps working after a restart even if the original is moved or deleted. Short effects should be under 5 seconds and 2 MB.</string>
-    <string name="settings_customization_sound_use_default">Use default sound</string>
-    <string name="settings_customization_sound_use_default_desc">Remove the custom audio file</string>
     <string name="settings_customization_sound_volume">Volume</string>
     <string name="settings_customization_sound_applied">Custom sound applied</string>
     <string name="settings_customization_sound_failed">This audio file could not be used</string>
-    <string name="settings_customization_sound_removed">Default sound restored</string>
     <string name="settings_customization_sound_custom_unnamed">Custom sound</string>
     <string name="ui_sound_preset_default">Default</string>
     <string name="ui_sound_preset_classic">Classic</string>
@@ -2068,7 +1825,6 @@
     <string name="settings_game_menu_layout_dashboard">Dashboard</string>
     <string name="settings_game_menu_layout_command_center">Command center</string>
     <string name="settings_game_menu_layout_compact">Compact</string>
-    <string name="settings_game_menu_summary">Choose which tabs and Session sections appear while playing. The close action and Session safety controls always remain available.</string>
     <string name="settings_game_menu_content_summary">Choose the tabs, content blocks, and order shown in the in-game menu. New blocks added by future updates are included automatically.</string>
     <string name="settings_game_menu_tabs_section">Tabs and order</string>
     <string name="settings_game_menu_tab_content_format">%1$s content</string>
@@ -2084,7 +1840,6 @@
     <string name="settings_game_menu_section_shaders">Shader library</string>
     <string name="settings_game_menu_reset_section">Restore layout</string>
     <string name="settings_game_menu_reset">Reset game menu</string>
-    <string name="settings_game_menu_reset_desc">Show every tab and Session section in the original order</string>
     <string name="settings_game_menu_full_reset_desc">Show every tab and content block in the original order</string>
     <string name="settings_customization_drawer_style">Drawer appearance</string>
     <string name="settings_drawer_style_classic">Classic</string>
@@ -2103,7 +1858,6 @@
     <string name="feedback_category_feature">Feature request</string>
     <string name="feedback_category_ui">Interface or usability</string>
     <string name="feedback_category_other">Other</string>
-    <string name="feedback_details_title">Details</string>
     <string name="feedback_game_label">Game from your library (optional)</string>
     <string name="feedback_game_placeholder">Search by title or serial, or type a game manually</string>
     <string name="feedback_game_loading">Loading your game library…</string>
@@ -2113,9 +1867,6 @@
     <string name="feedback_message_label">Your feedback</string>
     <string name="feedback_message_placeholder">Tell us what happened, what you expected, and how we can reproduce it.</string>
     <string name="feedback_character_counter">%1$d / %2$d</string>
-    <string name="feedback_attachments_title">Attachments</string>
-    <string name="feedback_attachments_help">Add up to %1$d photos, videos, logs, save files, or other files. Maximum %2$d MB per file and %3$d MB total.</string>
-    <string name="feedback_attachments_compact_help">Up to %1$d files · %2$d MB each · %3$d MB total</string>
     <string name="feedback_add_attachment">Add attachment</string>
     <string name="feedback_attachment_source_title">Choose attachment type</string>
     <string name="feedback_add_media">Photo or video</string>
@@ -2192,7 +1943,6 @@
     <string name="settings_touchscreen_left_stick_sensitivity">Touchscreen left-stick sensitivity</string>
     <string name="settings_help_touchscreen_left_stick_sensitivity">Adjusts how strongly drag distance on the screen drives the virtual left stick. This does not change the sensitivity of the visible left stick.</string>
     <string name="shell_cheat_manager">Cheat manager</string>
-    <string name="content_select_game">Select a game from your library</string>
     <string name="content_library_empty">No compatible games were found in the library.</string>
     <string name="content_serial_unknown">Serial unknown</string>
     <string name="content_catalog_loading">Loading online catalog…</string>
@@ -2209,8 +1959,6 @@
     <string name="texture_catalog_title">Texture packs for your games</string>
     <string name="texture_catalog_description">Choose a library game to see compatible community texture packs.</string>
     <string name="texture_catalog_no_packs">No verified texture packs are available for this game yet.</string>
-    <string name="texture_catalog_install_success">Texture pack installed. Texture replacements were enabled.</string>
-    <string name="texture_catalog_install_failed">The texture pack could not be downloaded or installed safely.</string>
     <string name="texture_catalog_pack_meta">Version %1$s • %2$s • %3$d files</string>
     <string name="texture_download_channel_name">Texture downloads</string>
     <string name="texture_download_channel_description">Background texture-pack downloads and installation</string>
@@ -2268,7 +2016,6 @@
     <string name="cheat_manager_category_stats">Stats &amp; records</string>
     <string name="cheat_manager_category_hotkeys">Button combinations</string>
     <string name="cheat_manager_category_other">Other</string>
-    <string name="content_select_game_named">Selected game: %1$s</string>
     <string name="game_picker_search_hint">Search games…</string>
     <string name="game_picker_no_results">No games match your search</string>
     <string name="game_picker_tap_to_select">Tap to select a game</string>
@@ -2297,7 +2044,6 @@
     <string name="settings_enable_fastmem_desc">Uses direct virtual memory for EE JIT access. Disable only to diagnose crashes or recompiler issues.</string>
     <string name="settings_help_enable_fastmem">Maps PS2 addresses into a reserved host range so recompiled memory operations avoid slower handlers. Keep it enabled for normal play. Disabling it greatly reduces performance, but can help isolate Fastmem faults or device-specific memory-mapping problems. Restart the game to apply.</string>
     <string name="settings_theme_custom">Custom</string>
-    <string name="settings_theme_custom_locked">Custom (PRO)</string>
     <string name="settings_theme_manager">Theme Manager</string>
     <string name="settings_theme_manager_desc">Build and preview a complete custom interface theme</string>
     <string name="settings_theme_manager_locked">Available with PRO</string>
@@ -2327,16 +2073,12 @@
     <string name="theme_manager_preset_sunset">Sunset</string>
     <string name="theme_manager_preset_monochrome">Monochrome</string>
     <string name="theme_manager_live_preview">Live interface preview</string>
-    <string name="theme_manager_preview_title">Your games</string>
-    <string name="theme_manager_preview_body">Surfaces, text, accents, and shapes update instantly.</string>
     <string name="theme_manager_preview_library">Game library</string>
     <string name="theme_manager_preview_continue">Continue playing</string>
     <string name="theme_manager_preview_game_one">Recent game</string>
     <string name="theme_manager_preview_game_two">Game collection</string>
     <string name="theme_manager_preview_appearance">Appearance</string>
     <string name="theme_manager_preview_appearance_desc">Theme and interface preferences</string>
-    <string name="theme_manager_preview_toggle">Interface option</string>
-    <string name="theme_manager_preview_toggle_desc">Controls keep the selected theme styling.</string>
     <string name="theme_manager_preview_button">Primary action</string>
     <string name="theme_manager_preview_secondary_button">Secondary</string>
     <string name="theme_manager_preview_selected">Selected</string>
@@ -2350,7 +2092,6 @@
     <string name="theme_manager_preview_caption">Secondary description and supporting text</string>
     <string name="theme_manager_preview_outlined_card">Outlined card</string>
     <string name="theme_manager_preview_divider">Subtle divider between settings</string>
-    <string name="theme_manager_colors">Color palette</string>
     <string name="theme_manager_studio">Theme studio</string>
     <string name="theme_manager_category_actions">Actions</string>
     <string name="theme_manager_category_accents">Accents</string>
@@ -2365,8 +2106,6 @@
     <string name="theme_manager_group_text">Titles, body text, and captions</string>
     <string name="theme_manager_group_outlines">Borders and dividers</string>
     <string name="theme_manager_group_errors">Errors and warnings</string>
-    <string name="theme_manager_expand_group">Show detailed controls</string>
-    <string name="theme_manager_collapse_group">Hide detailed controls</string>
     <string name="theme_manager_hex_color">Hex color</string>
     <string name="theme_manager_hex_hint">Use #RRGGBB</string>
     <string name="theme_manager_color_primary">Primary accent</string>
@@ -2417,7 +2156,6 @@
     <string name="theme_manager_usage_on_error">Content placed directly on the error color</string>
     <string name="theme_manager_usage_error_container">Background for warning and error messages</string>
     <string name="theme_manager_usage_on_error_container">Text inside warning and error messages</string>
-    <string name="theme_manager_rounding">Component rounding</string>
     <string name="theme_manager_rounding_small">Small</string>
     <string name="theme_manager_rounding_medium">Medium</string>
     <string name="theme_manager_rounding_large">Large</string>
@@ -2439,8 +2177,6 @@
     <string name="touch_control_creator_delete">Delete</string>
     <string name="touch_control_creator_empty">No custom controls yet</string>
     <string name="touch_control_creator_empty_desc">Create extra buttons here. The free standard controls and their existing layout editor stay unchanged.</string>
-    <string name="touch_control_creator_live_canvas">Live game canvas</string>
-    <string name="touch_control_creator_drag_hint">Drag the selected control or use the precise position sliders.</string>
     <string name="touch_control_creator_identity">Identity and action</string>
     <string name="touch_control_creator_name">Control name</string>
     <string name="touch_control_creator_action">Controller action</string>
@@ -2457,8 +2193,6 @@
     <string name="touch_control_creator_width">Width</string>
     <string name="touch_control_creator_height">Height</string>
     <string name="touch_control_creator_corner">Corner radius</string>
-    <string name="touch_control_creator_position_x">Horizontal position</string>
-    <string name="touch_control_creator_position_y">Vertical position</string>
     <string name="touch_control_creator_appearance">Colors and border</string>
     <string name="touch_control_creator_fill">Button fill</string>
     <string name="touch_control_creator_foreground">Symbol or text</string>
@@ -2501,7 +2235,6 @@
     <string name="touch_control_creator_local_preview">Live button preview</string>
     <string name="touch_control_creator_normal_state">Normal</string>
     <string name="touch_control_creator_pressed_state">Pressed</string>
-    <string name="touch_control_creator_canvas_label">Gameplay overlay</string>
     <string name="touch_control_creator_presets">Starting styles</string>
     <string name="touch_control_creator_preset_classic">Classic</string>
     <string name="touch_control_creator_preset_glass">Glass</string>
@@ -2522,19 +2255,14 @@
     <string name="hub_tab_videos">Videos</string>
     <string name="hub_tab_history">PS2 History</string>
     <string name="hub_tab_manuals">Manuals</string>
-    <string name="hub_tab_themes">Themes</string>
-    <string name="hub_empty_themes">No downloadable themes are available yet.</string>
     <string name="hub_theme_filter_all">All</string>
     <string name="hub_theme_filter_free">Free</string>
     <string name="hub_theme_filter_pro">Pro</string>
-    <string name="hub_theme_filter_dark">Dark</string>
-    <string name="hub_theme_filter_light">Light</string>
     <string name="hub_theme_installed">Installed</string>
     <string name="hub_theme_applied">Applied</string>
     <string name="hub_theme_update_available">Update available</string>
     <string name="hub_theme_requires_newer_app">Requires a newer app version</string>
     <string name="hub_theme_action_install">Install</string>
-    <string name="hub_theme_action_install_apply">Install and apply</string>
     <string name="hub_theme_action_update">Update</string>
     <string name="hub_theme_action_apply">Apply</string>
     <string name="store_try_on">Try on</string>
@@ -2542,9 +2270,6 @@
     <string name="store_try_on_hint">The theme stays on while you look around; leaving this page brings yours back.</string>
     <string name="store_update_all">Update all (%1$d)</string>
     <string name="hub_theme_action_remove">Remove</string>
-    <string name="hub_theme_install_failed">Theme installation failed</string>
-    <string name="hub_theme_installed_message">Theme installed</string>
-    <string name="hub_theme_requires_pro">This theme requires Pro</string>
     <string name="hub_related_materials">Related materials</string>
     <string name="hub_tab_favorites">Saved</string>
     <string name="hub_mode_discover">Discover</string>
@@ -2557,7 +2282,6 @@
     <string name="hub_close">Close</string>
     <string name="hub_save">Save</string>
     <string name="hub_remove_saved">Remove from saved</string>
-    <string name="hub_share">Share</string>
     <string name="hub_open_source">Open source</string>
     <string name="hub_sources">Sources</string>
     <string name="hub_watch_video">Watch video</string>
@@ -2571,26 +2295,12 @@
     <string name="hub_article_load_failed">This article could not be loaded.</string>
     <string name="hub_offline_cached">Offline mode · showing saved content</string>
     <string name="hub_language_fallback">This content is shown in English.</string>
-    <string name="hub_updated">Hub content is up to date.</string>
-    <string name="hub_read_article">Read article</string>
     <string name="hub_featured">Featured</string>
-    <string name="hub_image">Article image</string>
-    <string name="hub_open_image">Open image</string>
     <string name="hub_save_image">Save image</string>
     <string name="hub_image_saved">Image saved to Pictures/EmuCore.</string>
     <string name="hub_image_save_failed">The image could not be saved.</string>
-    <string name="hub_image_rights_restricted">Saving is unavailable for this image.</string>
-    <string name="hub_content_unavailable">This content is no longer available.</string>
-    <string name="hub_video_unavailable">This video is unavailable.</string>
-    <string name="hub_date_updated">Updated %1$s</string>
-    <string name="hub_history_year">Year %1$d</string>
     <string name="hub_source_count">%1$d sources</string>
-    <string name="hub_item_saved">Saved</string>
-    <string name="hub_item_removed">Removed from saved</string>
     <string name="hub_image_counter">%1$d of %2$d</string>
-    <string name="hub_callout_info">Information</string>
-    <string name="hub_callout_warning">Important</string>
-    <string name="hub_sort_and_filter">Sort &amp; filter</string>
     <string name="hub_sort_by">Sort by</string>
     <string name="hub_filter_by">Filter by</string>
     <string name="hub_featured_only">Featured only</string>
@@ -2684,7 +2394,6 @@
     <string name="settings_display_crop_pixels_unit">px</string>
     <string name="settings_help_display_crop">Removes unstable overscan or garbage pixels from each side at the renderer source. Keep all sides at 0 unless a game needs it; cropping is applied before aspect-ratio scaling.</string>
     <string name="discord_title">Discord</string>
-    <string name="discord_subtitle">Account and game activity</string>
     <string name="discord_rich_presence_title">Discord Rich Presence</string>
     <string name="discord_intro">Connect Discord to show that you are playing on EmuCoreX. You control exactly which game details are shared.</string>
     <string name="discord_connected_account">Connected account</string>
@@ -2737,7 +2446,6 @@
     <string name="network_local_link_desc">Connect two devices on the same Wi-Fi or phone hotspot.</string>
     <string name="network_internet_link_title">Internet Link</string>
     <string name="network_internet_link_desc">Play a PS2 LAN game with another device over the internet using a room code.</string>
-    <string name="network_internet_link_preparing">Secure room transport is being initialized. Room creation and joining will appear here.</string>
     <string name="network_remote_play_title">Remote Play</string>
     <string name="network_remote_play_notification">Your game screen is being shared</string>
     <string name="network_advanced_desc">These DEV9 and DNS options are shared by PS2 networking. Change them only when a server guide or troubleshooting step asks you to.</string>
@@ -2860,7 +2568,6 @@
     <string name="achievement_points_format">%1$d pts</string>
     <string name="achievement_progress_format">%1$d / %2$d</string>
     <string name="achievement_summary_format">%1$d of %2$d unlocked · %3$d pts</string>
-    <string name="achievement_empty">Your achievements will appear here after you start playing.</string>
     <string name="achievement_first_game_title">First launch</string>
     <string name="achievement_first_game_description">Play your first game.</string>
     <string name="achievement_five_games_title">Explorer</string>
@@ -2889,7 +2596,6 @@
     <string name="profile_features_title">Profile features</string>
     <string name="profile_devices_count">Devices · %1$d</string>
     <string name="profile_cloud_count">Cloud · %1$d</string>
-    <string name="profile_friends_count">Friends: %1$d</string>
     <string name="profile_devices_title">Your devices</string>
     <string name="profile_devices_description">Device details use a random app identifier, never a hardware ID. You choose whether one device is visible in your public profile.</string>
     <string name="profile_devices_empty">No registered devices yet.</string>
@@ -2926,7 +2632,6 @@
     <string name="profile_friend_removed">Friendship removed.</string>
     <string name="profile_player_blocked">Player blocked.</string>
     <string name="profile_player_unblocked">Player unblocked.</string>
-    <string name="profile_social_center_summary">Requests %1$d · blocked %2$d</string>
     <string name="profile_social_center_title">Friends and notifications</string>
     <string name="profile_friend_requests">Friend requests</string>
     <string name="profile_friend_requests_empty">No incoming requests.</string>
@@ -2942,7 +2647,6 @@
     <string name="profile_device_deleted">Device removed</string>
     <string name="profile_friend_remove_title">Remove friend?</string>
     <string name="profile_friend_remove_confirm">Remove %1$s from friends?</string>
-    <string name="profile_achievements_empty">No achievements unlocked yet</string>
     <string name="drive_title">Google Drive</string>
     <string name="drive_settings_tab">Settings</string>
     <string name="drive_description">Back up settings, memory cards, save states, cheats and appearance to your own Drive. Games, BIOS, caches and sign-in data are excluded.</string>
@@ -3007,7 +2711,6 @@
     <string name="home_hidden_show_all">Show all</string>
     <string name="home_hidden_update_failed">Could not update item visibility. Please try again.</string>
     <string name="texture_opt_title">Texture compression</string>
-    <string name="texture_opt_description">Choose how newly imported and downloaded packs are stored. Existing packs are unchanged.</string>
     <string name="texture_opt_none">No conversion</string>
     <string name="texture_opt_quality_help">Larger ASTC blocks use less GPU memory but can lose fine detail. 4×4 favors quality; 6×6 balances size and detail; 8×8 and larger are more aggressive. Encoding takes time and uses battery. To change an optimized pack\'s quality, import its original again.</string>
     <string name="texture_opt_original_quality">Keep the original PNG/DDS files without additional quality loss.</string>
@@ -3023,7 +2726,6 @@
     <string name="texture_opt_running">Optimizing textures</string>
     <string name="texture_opt_waiting">Waiting for the game to close</string>
     <string name="texture_opt_optimize">Optimize pack</string>
-    <string name="texture_opt_choose_quality">Choose an ASTC quality in the compression settings first.</string>
     <string name="texture_opt_busy">Another texture operation is already running or paused.</string>
     <string name="texture_opt_unsupported">This device does not support ASTC. Choose no conversion.</string>
     <string name="texture_opt_paused_hint">Progress is saved. Resume when you are ready.</string>
@@ -3054,40 +2756,6 @@
     <string name="game_serial_dialog_cancel">Cancel</string>
     <string name="game_serial_dialog_saved">Game serial updated</string>
 
-    <string name="shader_prep_offer_title">Prepare common Vulkan shaders?</string>
-    <string name="shader_prep_offer_body">Prepare common Vulkan shaders on the current graphics device before starting. Games may need additional shader variants. This may take a while.</string>
-    <string name="shader_prep_prepare">Prepare</string>
-    <string name="shader_prep_skip">Skip</string>
-    <string name="shader_prep_progress">%1$d of %2$d common shaders ready</string>
-    <string name="shader_prep_cached">Already available: %1$d</string>
-    <string name="shader_prep_in_flight">Compiling: %1$d</string>
-    <string name="shader_prep_failures">Failed: %1$d</string>
-    <string name="shader_prep_cancelled">Cancelled: %1$d</string>
-    <string name="shader_prep_adapter">Graphics device: %1$s</string>
-    <string name="shader_prep_cancel">Cancel preparation</string>
-    <string name="shader_prep_resume">Resume preparation</string>
-    <string name="shader_prep_continue_game">Continue to game</string>
-    <string name="shader_prep_complete">Common shader preparation complete</string>
-    <string name="shader_prep_checkpoint_saved">Shader cache saved</string>
-    <string name="shader_prep_error_unsupported">Shader preparation is unavailable for this configuration.</string>
-    <string name="shader_prep_error_generic">Shader preparation could not be completed.</string>
-    <string name="shader_prep_state_idle">Ready to prepare</string>
-    <string name="shader_prep_state_waiting_for_lifecycle">Waiting for the emulator</string>
-    <string name="shader_prep_state_starting">Starting preparation</string>
-    <string name="shader_prep_state_running">Preparing shaders</string>
-    <string name="shader_prep_state_cancelling">Cancelling preparation</string>
-    <string name="shader_prep_state_completed">Preparation complete</string>
-    <string name="shader_prep_state_cancelled">Preparation cancelled</string>
-    <string name="shader_prep_state_failed">Preparation failed</string>
-    <string name="shader_prep_state_unsupported">Preparation unavailable</string>
-    <string name="shader_prep_error_lifecycle_busy">The emulator is busy. Try again after the game closes.</string>
-    <string name="shader_prep_error_unsupported_renderer">Shader preparation requires Vulkan.</string>
-    <string name="shader_prep_error_cache_disabled">Enable the shader cache to prepare shaders.</string>
-    <string name="shader_prep_error_missing_source">Shader source is unavailable.</string>
-    <string name="shader_prep_error_device_creation_failed">Could not initialize the graphics device.</string>
-    <string name="shader_prep_error_pipeline_failures">Some shaders could not be prepared.</string>
-    <string name="shader_prep_error_checkpoint_failed">Could not save the shader cache.</string>
-    <string name="shader_prep_error_internal_error">An error occurred during shader preparation.</string>
     <string name="gamedb_setting_coalesce_render_passes">Coalesce render passes</string>
     <string name="gamedb_setting_copy_road_maximum_blending">Maximum blending level when copying the render target</string>
 
@@ -3125,7 +2793,6 @@
     <string name="settings_mouse_aim_left_stick">Left stick</string>
     <string name="settings_mouse_aim_mode_desc">Move an analog stick with the mouse.</string>
     <string name="settings_mouse_sensitivity">Mouse sensitivity</string>
-    <string name="settings_mouse_sensitivity_desc">Adjust how far the mouse moves the emulated stick.</string>
     <string name="settings_mouse_invert_y">Invert mouse Y</string>
     <string name="settings_mouse_invert_y_desc">Reverse vertical mouse aiming.</string>
     <string name="settings_mouse_capture">Capture mouse cursor</string>
@@ -3140,7 +2807,6 @@
     <string name="settings_keyboard_mouse_use_global">Use global keyboard/mouse settings</string>
     <string name="settings_keyboard_mouse_use_global_desc">Remove the game-specific keyboard and mouse override.</string>
     <string name="settings_mouse_smoothing">Mouse smoothing</string>
-    <string name="settings_mouse_smoothing_desc">Smooth out small mouse movements for steadier aiming.</string>
     <string name="settings_mouse_invert_x">Invert mouse X</string>
     <string name="settings_mouse_invert_x_desc">Reverse horizontal mouse aiming.</string>
     <string name="settings_mouse_left_handed">Left-handed mouse</string>
@@ -3395,7 +3061,6 @@
     <string name="ps2ui_mc_no_data">There is no data.</string>
     <string name="ps2ui_games_tab_recent">Recent</string>
     <string name="projects_title">Our other projects</string>
-    <string name="projects_subtitle">More emulators and apps from the EmuCore family.</string>
     <string name="projects_badge_on_play">On Google Play</string>
     <string name="projects_badge_coming_to_play">Coming to Google Play</string>
     <string name="projects_badge_open_source">Open source</string>
@@ -3414,7 +3079,6 @@
     <string name="projects_desc_r">PlayStation 1 emulator and library with the ECR core, an ARM64 JIT and a native BIOS shell.</string>
     <string name="projects_desc_v">PlayStation Vita emulator powered by the ECV core, with a library, catalog and VPK/PKG install flows.</string>
     <string name="store_title">Store</string>
-    <string name="store_subtitle">Themes, wallpapers, sounds and controls</string>
     <string name="store_tab_themes">Themes</string>
     <string name="store_tab_wallpapers">Wallpapers</string>
     <string name="store_tab_sounds">Sounds</string>
@@ -3439,8 +3103,6 @@
     <string name="store_preview_stop">Stop</string>
     <string name="store_msg_preview_failed">Preview failed. Check your connection.</string>
     <string name="store_font_sample">The quick brown fox jumps over the lazy dog. 0123456789</string>
-    <string name="store_search">Search the Store</string>
-    <string name="store_search_hint">Name or tag</string>
     <string name="store_featured">Featured</string>
     <string name="store_sort">Sort</string>
     <string name="store_similar">Similar</string>
@@ -3666,7 +3328,6 @@
     <string name="play_time_no_sessions_body">Launch a game and your play sessions will appear here.</string>
     <string name="play_time_no_game_sessions_body">This game has not been played yet. Launch it and its play sessions will appear here.</string>
     <string name="play_time_today">Today</string>
-    <string name="play_time_yesterday">Yesterday</string>
     <string name="play_time_source_profile">Synced with your profile</string>
     <string name="play_time_source_device">Saved on this device</string>
     <string name="play_time_source_fallback">Profile unavailable, showing this device</string>

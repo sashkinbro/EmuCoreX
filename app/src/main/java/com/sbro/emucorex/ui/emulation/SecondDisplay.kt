@@ -327,6 +327,7 @@ private fun DisplayToggle(title: String, help: String?, checked: Boolean, enable
     Row(
         Modifier.fillMaxWidth()
             .settingsJumpAnchor(title)
+            .focusFrame(neonShape(12.dp))
             .toggleable(checked, enabled = enabled, role = Role.Switch, onValueChange = onChange)
             .padding(vertical = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),

@@ -59,6 +59,7 @@ import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import com.sbro.emucorex.ui.common.focusText
 import com.sbro.emucorex.ui.theme.style.IconButton
 import com.sbro.emucorex.ui.theme.style.Surface
 import androidx.compose.material3.Text
@@ -252,6 +253,7 @@ fun HubImageViewer(
                         .align(Alignment.BottomCenter)
                         .fillMaxWidth()
                         .background(Color.Black.copy(alpha = 0.62f))
+                        .focusText()
                         .clickable(enabled = current.sourceUrl != null) {
                             current.sourceUrl?.let { val _ = runCatching { uriHandler.openUri(it) } }
                         }

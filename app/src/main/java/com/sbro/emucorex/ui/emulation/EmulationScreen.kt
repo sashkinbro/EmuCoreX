@@ -4,6 +4,7 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.platform.LocalInputModeManager
 import com.sbro.emucorex.ui.common.ProvideGamepadFirstFocus
+import com.sbro.emucorex.ui.common.clickableBackdrop
 import com.sbro.emucorex.ui.common.fadingHorizontalScroll
 import com.sbro.emucorex.ui.common.FadingLazyRow
 import com.sbro.emucorex.ui.common.fadingVerticalScroll
@@ -59,7 +60,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -78,7 +78,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ExitToApp
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
@@ -117,6 +116,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import com.sbro.emucorex.ui.common.SyncedSlider
 import androidx.compose.material3.SliderDefaults
+import com.sbro.emucorex.ui.theme.style.IconButton
 import com.sbro.emucorex.ui.theme.style.Surface
 import com.sbro.emucorex.ui.theme.style.themePattern
 import com.sbro.emucorex.ui.theme.style.Switch
@@ -633,111 +633,6 @@ private fun resolveManualTargetFps(currentTargetFps: Int, defaultTargetFps: Int)
     }
 }
 
-@Composable
-@OptIn(ExperimentalLayoutApi::class)
-private fun ShaderPreparationDialog(
-    state: ShaderPreparationUiSnapshot,
-    onPrepare: () -> Unit,
-    onSkip: () -> Unit,
-    onCancel: () -> Unit,
-    onResume: () -> Unit,
-    onContinue: () -> Unit
-) {
-    val actions = ShaderPreparationUiPolicy.actions(state)
-    val progress = ShaderPreparationUiPolicy.progress(state)
-    val title = when (state.phase) {
-        ShaderPreparationUiPhase.Offer -> stringResource(R.string.shader_prep_offer_title)
-        ShaderPreparationUiPhase.Completed -> stringResource(R.string.shader_prep_complete)
-        else -> shaderPreparationPhaseLabel(state.phase)
-    }
-
-    AlertDialog(
-        onDismissRequest = {
-            if (state.phase == ShaderPreparationUiPhase.Offer) onSkip()
-        },
-        title = { Text(title, style = MaterialTheme.typography.titleLarge) },
-        text = {
-            Column(
-                modifier = Modifier
-                    .heightIn(max = (LocalConfiguration.current.screenHeightDp * 0.40f).dp)
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                if (state.phase == ShaderPreparationUiPhase.Offer) {
-                    Text(stringResource(R.string.shader_prep_offer_body))
-                } else {
-                    if (progress.total > 0) {
-                        Text(stringResource(R.string.shader_prep_progress, progress.ready, progress.total))
-                    }
-                    Text(stringResource(R.string.shader_prep_cached, state.alreadyAvailable))
-                    Text(stringResource(R.string.shader_prep_in_flight, state.inFlight))
-                    Text(stringResource(R.string.shader_prep_failures, state.failed))
-                    Text(stringResource(R.string.shader_prep_cancelled, state.cancelled))
-                    state.adapterName?.takeIf(String::isNotBlank)?.let { adapter ->
-                        Text(stringResource(R.string.shader_prep_adapter, adapter))
-                    }
-                    state.error?.let { error ->
-                        Text(shaderPreparationErrorMessage(error), color = MaterialTheme.colorScheme.error)
-                    }
-                    if (ShaderPreparationUiPolicy.isDurablyReady(state)) {
-                        Text(stringResource(R.string.shader_prep_checkpoint_saved))
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                verticalArrangement = Arrangement.spacedBy(0.dp)
-            ) {
-                if (ShaderPreparationUiAction.Prepare in actions) {
-                    TextButton(onClick = onPrepare) { Text(stringResource(R.string.shader_prep_prepare)) }
-                }
-                if (ShaderPreparationUiAction.Skip in actions) {
-                    TextButton(onClick = onSkip) { Text(stringResource(R.string.shader_prep_skip)) }
-                }
-                if (ShaderPreparationUiAction.Cancel in actions) {
-                    TextButton(onClick = onCancel) { Text(stringResource(R.string.shader_prep_cancel)) }
-                }
-                if (ShaderPreparationUiAction.Resume in actions) {
-                    TextButton(onClick = onResume) { Text(stringResource(R.string.shader_prep_resume)) }
-                }
-                if (ShaderPreparationUiAction.ContinueToGame in actions) {
-                    TextButton(onClick = onContinue) {
-                        Text(stringResource(R.string.shader_prep_continue_game))
-                    }
-                }
-            }
-        }
-    )
-}
-
-@Composable
-private fun shaderPreparationPhaseLabel(phase: ShaderPreparationUiPhase): String = when (phase) {
-    ShaderPreparationUiPhase.Hidden,
-    ShaderPreparationUiPhase.Offer -> stringResource(R.string.shader_prep_state_idle)
-    ShaderPreparationUiPhase.WaitingForLifecycle -> stringResource(R.string.shader_prep_state_waiting_for_lifecycle)
-    ShaderPreparationUiPhase.Starting -> stringResource(R.string.shader_prep_state_starting)
-    ShaderPreparationUiPhase.Running -> stringResource(R.string.shader_prep_state_running)
-    ShaderPreparationUiPhase.Cancelling -> stringResource(R.string.shader_prep_state_cancelling)
-    ShaderPreparationUiPhase.Completed -> stringResource(R.string.shader_prep_state_completed)
-    ShaderPreparationUiPhase.Cancelled -> stringResource(R.string.shader_prep_state_cancelled)
-    ShaderPreparationUiPhase.Failed -> stringResource(R.string.shader_prep_state_failed)
-    ShaderPreparationUiPhase.Unsupported -> stringResource(R.string.shader_prep_state_unsupported)
-}
-
-@Composable
-private fun shaderPreparationErrorMessage(error: ShaderPreparationUiError): String = when (error) {
-    ShaderPreparationUiError.LifecycleBusy -> stringResource(R.string.shader_prep_error_lifecycle_busy)
-    ShaderPreparationUiError.UnsupportedRenderer -> stringResource(R.string.shader_prep_error_unsupported_renderer)
-    ShaderPreparationUiError.CacheDisabled -> stringResource(R.string.shader_prep_error_cache_disabled)
-    ShaderPreparationUiError.MissingSource -> stringResource(R.string.shader_prep_error_missing_source)
-    ShaderPreparationUiError.DeviceCreationFailed -> stringResource(R.string.shader_prep_error_device_creation_failed)
-    ShaderPreparationUiError.PipelineFailures -> stringResource(R.string.shader_prep_error_pipeline_failures)
-    ShaderPreparationUiError.CheckpointFailed -> stringResource(R.string.shader_prep_error_checkpoint_failed)
-    ShaderPreparationUiError.InternalError -> stringResource(R.string.shader_prep_error_internal_error)
-}
-
 @SuppressLint("ConfigurationScreenWidthHeight")
 @Composable
 fun EmulationScreen(
@@ -783,7 +678,6 @@ fun EmulationScreen(
     val driverBrowser = viewModel.gpuDriverBrowser.collectAsState()
     val maxUpscaleMultiplier = viewModel.maxUpscaleMultiplier.collectAsState()
     val saveSlotMetadataState = viewModel.saveSlotMetadata.collectAsState()
-    val shaderPreparationState by viewModel.shaderPreparationUiState.collectAsState()
     val activePatchNotice by viewModel.activePatchNotice.collectAsState()
     val retroAchievementsState by RetroAchievementsLiveStateManager.state.collectAsState()
     val retroAchievementsNotification = retroAchievementsState.notification
@@ -1337,25 +1231,6 @@ fun EmulationScreen(
         RetroAchievementsLiveStateManager.refreshFromNative()
     }
 
-    DisposableEffect(viewModel, activity, restoredAfterProcessDeath) {
-        onDispose {
-            if (!restoredAfterProcessDeath && activity?.isChangingConfigurations != true) {
-                viewModel.abortPendingShaderPreparation()
-            }
-        }
-    }
-
-    if (shaderPreparationState.phase != ShaderPreparationUiPhase.Hidden) {
-        ShaderPreparationDialog(
-            state = shaderPreparationState,
-            onPrepare = viewModel::prepareShaders,
-            onSkip = viewModel::skipShaderPreparation,
-            onCancel = viewModel::cancelShaderPreparation,
-            onResume = viewModel::resumeShaderPreparation,
-            onContinue = viewModel::continueLaunchWithoutShaderPreparation
-        )
-    }
-
     LaunchedEffect(
         uiState.isRunning,
         gamePath,
@@ -1511,7 +1386,7 @@ fun EmulationScreen(
     DisposableEffect(Unit) {
         onDispose {
             GamepadManager.setEmulationInputEnabled(false)
-            if (ShaderPreparationRouteExitPolicy.shouldStopEmulation(activity?.isChangingConfigurations == true)) {
+            if (EmulationRouteExitPolicy.shouldStopEmulation(activity?.isChangingConfigurations == true)) {
                 viewModel.stopEmulation()
             }
         }
@@ -2016,11 +1891,7 @@ fun EmulationScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(Color.Black.copy(alpha = 0.85f))
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClick = {} 
-                    ),
+                    .clickableBackdrop {},
                 contentAlignment = Alignment.Center
             ) {
                 Column(
@@ -2521,11 +2392,7 @@ fun EmulationScreen(
                 Box(
                     modifier = Modifier
                         .matchParentSize()
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            onClick = toggleMenuClick
-                        )
+                        .clickableBackdrop(toggleMenuClick)
                 )
 
                 EmulationSidebarMenu(
@@ -4662,7 +4529,7 @@ internal fun EmulationSidebarMenu(
                                         color = MaterialTheme.colorScheme.onSurface,
                                         modifier = Modifier.weight(1f)
                                     )
-                                    androidx.compose.material3.IconButton(
+                                    IconButton(
                                         onClick = actions::prevSlot,
                                         enabled = uiState.currentSlot > 1,
                                         colors = androidx.compose.material3.IconButtonDefaults.iconButtonColors(
@@ -4677,7 +4544,7 @@ internal fun EmulationSidebarMenu(
                                         color = MaterialTheme.colorScheme.primary,
                                         modifier = Modifier.padding(horizontal = 4.dp)
                                     )
-                                    androidx.compose.material3.IconButton(
+                                    IconButton(
                                         onClick = actions::nextSlot,
                                         enabled = uiState.currentSlot < 10,
                                         colors = androidx.compose.material3.IconButtonDefaults.iconButtonColors(

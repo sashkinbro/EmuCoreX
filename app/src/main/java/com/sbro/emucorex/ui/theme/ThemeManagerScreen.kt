@@ -450,7 +450,7 @@ fun ThemeManagerScreen(
                                     expandedRole = null
                             },
                             enabled = isProUnlocked,
-                            modifier = Modifier.width(154.dp),
+                            modifier = Modifier.width(154.dp).focusFrame(managerControlShape()),
                             shape = managerControlShape(),
                             color = config.toColorScheme().surface,
                             contentColor = config.toColorScheme().onSurface,
@@ -694,7 +694,7 @@ private fun SavedThemeCard(
 ) {
     Surface(
         onClick = onClick,
-        modifier = Modifier.width(186.dp),
+        modifier = Modifier.width(186.dp).focusFrame(managerControlShape()),
         shape = managerControlShape(),
         color = if (selected) {
             MaterialTheme.colorScheme.primaryContainer

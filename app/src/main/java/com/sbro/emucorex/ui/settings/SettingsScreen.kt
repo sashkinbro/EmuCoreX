@@ -3034,7 +3034,7 @@ internal fun AboutNote(
                     style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
                     color = MaterialTheme.colorScheme.primary,
                     textDecoration = TextDecoration.Underline,
-                    modifier = Modifier.clickable { openUriInChrome(context, linkUrl) }
+                    modifier = Modifier.focusText().clickable { openUriInChrome(context, linkUrl) }
                 )
             }
         }

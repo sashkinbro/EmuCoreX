@@ -51,6 +51,7 @@ import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material.icons.rounded.Refresh
+import com.sbro.emucorex.ui.common.focusSilhouette
 import com.sbro.emucorex.ui.theme.style.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ColorScheme
@@ -2770,6 +2771,7 @@ private fun DraggableControl(
     Box(
         modifier = modifier
             .zIndex(baseZIndex + if (selected) selectedZBoost else 0f)
+            .focusSilhouette()
             .clickable(
                 interactionSource = interactionSource,
                 indication = null

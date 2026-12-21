@@ -733,20 +733,6 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
     val performanceState: StateFlow<EmulationPerformanceState> = _performanceState.asStateFlow()
     private val _activePlayTimeMs = MutableStateFlow(0L)
     val activePlayTimeMs: StateFlow<Long> = _activePlayTimeMs.asStateFlow()
-    private val _shaderPreparationUiState = MutableStateFlow(
-        ShaderPreparationUiSnapshot(
-            phase = ShaderPreparationUiPhase.Hidden,
-            total = 0,
-            completed = 0,
-            alreadyAvailable = 0,
-            failed = 0,
-            cancelled = 0,
-            inFlight = 0,
-            finished = false,
-            checkpointSaved = false
-        )
-    )
-    val shaderPreparationUiState: StateFlow<ShaderPreparationUiSnapshot> = _shaderPreparationUiState.asStateFlow()
     // Kept outside EmulationUiState: that data class is near the JVM 255-argument limit.
     private val _activePatchNotice = MutableStateFlow<ActivePatchNotice?>(null)
     val activePatchNotice: StateFlow<ActivePatchNotice?> = _activePatchNotice.asStateFlow()
@@ -798,11 +784,6 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
     private var pendingGlobalSettingWrites = 0
     private val touchControlsLayoutEdits = TouchControlsLayoutEditCoordinator()
     private val transportMutex = Mutex()
-    private val shaderPreparationLifecycleGate = ShaderPreparationLifecycleGate()
-    private var shaderPreparationMayBeActive: Boolean
-        get() = shaderPreparationLifecycleGate.mayBeActive
-        set(value) = shaderPreparationLifecycleGate.setMayBeActive(value)
-    private val shaderPreparationChoiceGate = ShaderPreparationChoiceGate()
     @Volatile
     private var pausedForBackground = false
     private var hostInBackground = false
@@ -820,7 +801,7 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
     private var currentGamePath: String? = null
     /** Canonical per-game profile key; differs from [currentGamePath] when an external launcher used another URI form. */
     private var currentPerGameKey: String? = null
-    private var currentLaunchRequest: ShaderPreparationLaunchRequest? = null
+    private var currentLaunchRequest: EmulationLaunchRequest? = null
     private var currentAnalyticsAudioBackend: Int = AudioDefaults.BACKEND_DEFAULT
     @Volatile
     private var currentGameSerial: String = ""
@@ -1896,113 +1877,6 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
         _performanceState.value = parseEmulationPerformanceSnapshot(raw, state.fpsOverlayMode, performanceCpuName) ?: return
     }
 
-    private fun publishShaderPreparationStatus(status: com.sbro.emucorex.core.ShaderPreparationStatus) {
-        val phase = when (status.state) {
-            com.sbro.emucorex.core.ShaderPreparationStatus.State.IDLE -> ShaderPreparationUiPhase.Hidden
-            com.sbro.emucorex.core.ShaderPreparationStatus.State.WAITING_FOR_LIFECYCLE ->
-                ShaderPreparationUiPhase.WaitingForLifecycle
-            com.sbro.emucorex.core.ShaderPreparationStatus.State.STARTING -> ShaderPreparationUiPhase.Starting
-            com.sbro.emucorex.core.ShaderPreparationStatus.State.RUNNING -> ShaderPreparationUiPhase.Running
-            com.sbro.emucorex.core.ShaderPreparationStatus.State.CANCELLING -> ShaderPreparationUiPhase.Cancelling
-            com.sbro.emucorex.core.ShaderPreparationStatus.State.COMPLETED -> ShaderPreparationUiPhase.Completed
-            com.sbro.emucorex.core.ShaderPreparationStatus.State.CANCELLED -> ShaderPreparationUiPhase.Cancelled
-            com.sbro.emucorex.core.ShaderPreparationStatus.State.FAILED -> ShaderPreparationUiPhase.Failed
-            com.sbro.emucorex.core.ShaderPreparationStatus.State.UNSUPPORTED -> ShaderPreparationUiPhase.Unsupported
-        }
-        val error = when (status.error) {
-            com.sbro.emucorex.core.ShaderPreparationStatus.Error.NONE -> null
-            com.sbro.emucorex.core.ShaderPreparationStatus.Error.LIFECYCLE_BUSY -> ShaderPreparationUiError.LifecycleBusy
-            com.sbro.emucorex.core.ShaderPreparationStatus.Error.UNSUPPORTED_RENDERER -> ShaderPreparationUiError.UnsupportedRenderer
-            com.sbro.emucorex.core.ShaderPreparationStatus.Error.CACHE_DISABLED -> ShaderPreparationUiError.CacheDisabled
-            com.sbro.emucorex.core.ShaderPreparationStatus.Error.MISSING_SOURCE -> ShaderPreparationUiError.MissingSource
-            com.sbro.emucorex.core.ShaderPreparationStatus.Error.DEVICE_CREATION_FAILED -> ShaderPreparationUiError.DeviceCreationFailed
-            com.sbro.emucorex.core.ShaderPreparationStatus.Error.PIPELINE_FAILURES -> ShaderPreparationUiError.PipelineFailures
-            com.sbro.emucorex.core.ShaderPreparationStatus.Error.CHECKPOINT_FAILED -> ShaderPreparationUiError.CheckpointFailed
-            com.sbro.emucorex.core.ShaderPreparationStatus.Error.INTERNAL_ERROR -> ShaderPreparationUiError.InternalError
-        }
-        _shaderPreparationUiState.value = ShaderPreparationUiSnapshot(
-            phase = phase,
-            total = status.total,
-            completed = status.completed,
-            alreadyAvailable = status.alreadyAvailable,
-            failed = status.failed,
-            cancelled = status.cancelled,
-            inFlight = status.inFlight,
-            finished = status.finished,
-            checkpointSaved = status.checkpointSaved,
-            jobId = status.jobId,
-            attempt = status.attempt,
-            error = error,
-            adapterName = status.adapterName,
-            cancelRequested = status.cancelRequested
-        )
-    }
-
-    fun prepareShaders() {
-        shaderPreparationChoiceGate.choose(LaunchPreparationChoice.Prepare)
-    }
-
-    fun skipShaderPreparation() {
-        shaderPreparationChoiceGate.choose(LaunchPreparationChoice.Skip)
-    }
-
-    fun cancelShaderPreparation() {
-        val jobId = _shaderPreparationUiState.value.jobId
-        if (!_shaderPreparationUiState.value.ownerKnown || jobId <= 0L) {
-            abortPendingShaderPreparation()
-            return
-        }
-        viewModelScope.launch(Dispatchers.IO) {
-            val _ = runCatching { EmulatorBridge.cancelShaderPreparation(jobId) }
-        }
-    }
-
-    fun resumeShaderPreparation() {
-        shaderPreparationChoiceGate.choose(LaunchPreparationChoice.Resume)
-    }
-
-    fun continueLaunchWithoutShaderPreparation() {
-        shaderPreparationChoiceGate.choose(LaunchPreparationChoice.ContinueToGame)
-    }
-
-    fun abortPendingShaderPreparation() {
-        shaderPreparationChoiceGate.abort()
-        val state = _shaderPreparationUiState.value
-        val required = ShaderPreparationExitCleanup.isRequired(
-            hasActiveWorker = shaderPreparationMayBeActive || shaderPreparationLifecycleGate.mayBeActive,
-            phase = state.phase
-        )
-        ShaderPreparationExitCleanup.scheduleIfRequired(required, viewModelScope) {
-            cleanupPendingShaderPreparation()
-        }
-    }
-
-    private suspend fun cleanupPendingShaderPreparation() {
-        shaderPreparationLifecycleGate.withCleanup { mayBeActive ->
-            if (!mayBeActive) return@withCleanup
-            val result = ShaderPreparationRunCoordinator.awaitKnownTerminal(
-                startAccepted = true,
-                readStatus = { EmulatorBridge.getShaderPreparationStatusSnapshot() },
-                cancellationRequested = { true },
-                cancel = { activeJobId -> EmulatorBridge.cancelShaderPreparation(activeJobId) },
-                waitBetweenPolls = { delay(250L) },
-                onStatus = { status -> publishShaderPreparationStatus(status) },
-                shutdownIfStatusRemainsUnknown = { EmulatorBridge.shutdownShaderPreparationRuntime() }
-            )
-            if (result is ShaderPreparationWaitResult.Terminal ||
-                result == ShaderPreparationWaitResult.NoWorker ||
-                result == ShaderPreparationWaitResult.RuntimeShutdown) {
-                shaderPreparationMayBeActive = false
-            }
-        }
-        if (!shaderPreparationMayBeActive) {
-            _shaderPreparationUiState.value = _shaderPreparationUiState.value.copy(
-                phase = ShaderPreparationUiPhase.Hidden,
-                ownerKnown = true
-            )
-        }
-    }
-
     fun startEmulation(
         path: String?,
         slotToLoad: Int? = null,
@@ -2051,7 +1925,7 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
             }
             return
         }
-        val launchRequest = ShaderPreparationLaunchRequest(
+        val launchRequest = EmulationLaunchRequest(
             path = if (bootToBios) null else path?.takeIf { it.isNotBlank() },
             slotToLoad = slotToLoad?.let { normalizeSaveSlot(it) },
             bootToBios = bootToBios,
@@ -2073,12 +1947,11 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
             vu1FamilyMaskOverride = vu1FamilyMaskOverride,
             restoredAfterProcessDeath = restoredAfterProcessDeath
         )
-        if (ShaderPreparationLaunchRetention.shouldIgnoreRecreatedLaunch(
+        if (EmulationLaunchRetention.shouldIgnoreRecreatedLaunch(
                 current = currentLaunchRequest,
                 requested = launchRequest,
                 isStarting = _uiState.value.isStarting,
-                isRunning = _uiState.value.isRunning || EmulatorBridge.hasValidVm(),
-                preparationVisible = _shaderPreparationUiState.value.phase != ShaderPreparationUiPhase.Hidden
+                isRunning = _uiState.value.isRunning || EmulatorBridge.hasValidVm()
             )) {
             Log.i(TAG, "Ignoring duplicate launch request retained across route recreation")
             return
@@ -6431,12 +6304,10 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
     fun stopEmulation(onExit: (() -> Unit)? = null) {
         if (!stopDispatched.compareAndSet(false, true)) return
         cancelPendingStart = true
-        abortPendingShaderPreparation()
         pausedForBackground = false
         // Process scope: clearing the ViewModel must not cancel the exit autosave/shutdown.
         EmulationExitCoordinator.launchTracked {
             drainSettingsWork()
-            cleanupPendingShaderPreparation()
             if (_uiState.value.autoSaveOnExit && currentGamePath != null) {
                 saveAutoSaveSlot(
                     allowWhileMenu = true,
@@ -6663,7 +6534,6 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
         viewModelCleared = true
         minimumPress.flush()
         cancelPendingStart = true
-        abortPendingShaderPreparation()
         DiscordIntegration.clearGame()
         androidGamePerformance.update(AndroidGamePhase.Idle)
         if (NativeApp.hasNativeCore) {

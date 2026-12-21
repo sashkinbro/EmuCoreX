@@ -67,6 +67,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.sbro.emucorex.R
+import com.sbro.emucorex.ui.common.clickableBackdrop
 import com.sbro.emucorex.ui.common.fadingVerticalScroll
 import com.sbro.emucorex.ui.common.focusFrame
 import com.sbro.emucorex.ui.theme.neon.neonShape
@@ -118,7 +119,7 @@ internal fun BoxScope.HubActionsPanel(
             Modifier
                 .fillMaxSize()
                 .background(Color.Black.copy(alpha = 0.32f))
-                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onDismiss)
+                .clickableBackdrop(onDismiss)
         )
     }
     val screenWidth = LocalConfiguration.current.screenWidthDp.dp

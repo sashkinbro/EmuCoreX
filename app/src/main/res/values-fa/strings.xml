@@ -2,17 +2,13 @@
     <string name="app_name">EmuCoreX</string>
 
     <!-- Navigation -->
-    <string name="nav_home">خانه</string>
-    <string name="nav_settings">تنظیمات</string>
     <string name="shell_library">کتابخانه</string>
     <string name="shell_catalog_search">جستجوی PS2</string>
     <string name="shell_supported_formats">فرمت‌های پشتیبانی شده</string>
 
     <!-- Home Screen -->
-    <string name="home_title">کتابخانه</string>
     <string name="home_empty_title">هیچ بازی پیدا نشد</string>
     <string name="home_empty_subtitle">پوشه بازی‌های خود را برای ساخت کتابخانه انتخاب کنید.</string>
-    <string name="home_add_folder">انتخاب پوشه بازی‌ها</string>
     <string name="home_refresh">تازه‌سازی</string>
     <string name="home_library_options">گزینه‌های کتابخانه</string>
     <string name="home_sort_platform">بر اساس پلتفرم</string>
@@ -21,20 +17,9 @@
     <string name="home_view_list">نمایش به صورت لیست</string>
     <string name="home_view_grid">نمایش به صورت شبکه</string>
     <string name="home_view_shelf">نمایش قفسه کاورها</string>
-    <string name="home_exit_shelf">خروج از قفسه کاورها</string>
     <string name="home_search">جستجوی بازی‌ها</string>
     <string name="home_game_count">کل بازی‌ها: %d</string>
-    <string name="home_library_desc">کتابخانه، راه‌اندازی و اقدامات سریع شما در یک مکان.</string>
     <string name="home_recent_title">اخیراً باز شده</string>
-    <string name="home_recent_label">ادامه</string>
-    <string name="home_shelf_hint">برای مرور بکشید. برای اجرا روی بازی وسط ضربه بزنید. برای اقدامات بیشتر نگه دارید.</string>
-    <string name="home_shelf_games_counter">%1$d از %2$d</string>
-    <string name="home_shelf_enable_3d_title">استفاده از کاورهای سه‌بعدی در چرخ‌وفلک</string>
-    <string name="home_shelf_enable_3d_desc">کاورهای سه‌بعدی جایگزین کارت‌های خالی قفسه می‌شوند.</string>
-    <string name="home_shelf_enable_3d_action">فعال کردن</string>
-    <string name="home_setup_title">پایان راه‌اندازی</string>
-    <string name="home_setup_subtitle">یک فایل BIOS و پوشه بازی‌های خود را برای شروع انتخاب کنید.</string>
-    <string name="home_finish_setup">باز کردن راه‌اندازی</string>
     <string name="home_choose_bios">انتخاب BIOS</string>
     <string name="home_sort_title_asc">عنوان الف-ی</string>
     <string name="home_sort_title_desc">عنوان ی-الف</string>
@@ -44,28 +29,17 @@
     <string name="home_sort_size_asc">کوچکترین</string>
     <string name="home_empty_search_title">بدون نتیجه</string>
     <string name="home_empty_search_subtitle">نام دیگری را امتحان کنید یا مرتب‌سازی را تغییر دهید.</string>
-    <string name="home_stat_games">بازی‌ها</string>
-    <string name="home_stat_games_desc">بازی‌هایی که در حال حاضر در کتابخانه نشان داده می‌شوند.</string>
-    <string name="home_stat_bios">فایل BIOS</string>
-    <string name="home_stat_bios_desc">نشان می‌دهد که آیا فایل BIOS آماده است یا خیر.</string>
-    <string name="home_stat_library">پوشه بازی‌ها</string>
-    <string name="home_stat_library_desc">نشان می‌دهد که آیا پوشه بازی‌ها انتخاب شده است یا خیر.</string>
     <string name="home_status_ready">آماده</string>
     <string name="home_status_missing">חסر</string>
 
     <!-- Game Detail Screen -->
-    <string name="detail_play">بازی کردن</string>
     <string name="detail_resume">ادامه</string>
-    <string name="detail_serial">سریال</string>
-    <string name="detail_file_path">فایل</string>
-    <string name="detail_file_size">حجم فایل</string>
     <string name="detail_save_states">ذخیره‌ها</string>
     <string name="detail_overview">بررسی اجمالی</string>
     <string name="detail_igdb_source_note">توضیحات بازی و متادیتا در این صفحه از طریق IGDB API ارائه می‌شوند.</string>
     <string name="detail_screenshots">اسکرین‌شات‌ها</string>
     <string name="detail_videos">ویدیوها</string>
     <string name="detail_comments">نظرات جامعه</string>
-    <string name="detail_comments_loading">در حال بارگذاری نظرات…</string>
     <string name="detail_comments_empty">هنوز نظری برای این بازی ثبت نشده است.</string>
     <string name="detail_comments_players_rating">امتیاز بازیکنان</string>
     <string name="detail_comments_rating_count">امتیازها: %1$d</string>
@@ -84,16 +58,10 @@
     <string name="detail_comment_post">ارسال نظر</string>
     <string name="detail_show_more">نمایش بیشتر</string>
     <string name="detail_show_less">نمایش کمتر</string>
-    <string name="detail_previous">قبلی</string>
-    <string name="detail_next">بعدی</string>
-    <string name="detail_catalog_preview_only">این ورودی از پایگاه داده محلی PS2 نشان داده شده است. اگر می‌خواهید آن را اجرا کنید، فایل بازی را به کتابخانه خود اضافه کنید.</string>
     <string name="detail_no_data_title">جزئیاتی در دسترس نیست</string>
     <string name="detail_no_data_body">ما هنوز نتوانسته‌ایم این بازی را با کاتالوگ محلی PS2 مطابقت دهیم.</string>
     <string name="detail_catalog_missing_body">جزئیات کاتالوگ PS2 موقتاً در دسترس نیستند.</string>
     <string name="detail_slot">شکاف %d</string>
-    <string name="detail_slot_empty">خالی</string>
-    <string name="detail_delete">حذف</string>
-    <string name="detail_load">بارگذاری</string>
     <string name="detail_save_screenshot">ذخیره اسکرین‌شات</string>
     <string name="detail_screenshot_saved">اسکرین‌شات ذخیره شد</string>
     <string name="detail_screenshot_save_failed">ذخیره اسکرین‌شات انجام نشد</string>
@@ -113,7 +81,6 @@
     <string name="emulation_save_slot_empty">این شکاف خالی است.</string>
     <string name="emulation_auto_save_title">ذخیره خودکار</string>
     <string name="emulation_auto_save_empty">هنوز ذخیره خودکاری وجود ندارد.</string>
-    <string name="emulation_auto_save_last_saved">آخرین ذخیره خودکار: %1$s</string>
     <string name="emulation_auto_save_restore_title">بازیابی ذخیره خودکار</string>
     <string name="emulation_auto_save_interval_label">هر</string>
     <string name="emulation_auto_save_interval_suffix">دقیقه</string>
@@ -132,7 +99,6 @@
     <string name="emulation_loaded">بارگذاری شد</string>
     <string name="emulation_load_failed">بارگذاری وضعیت ذخیره شده با شکست مواجه شد.</string>
     <string name="emulation_hardcore_action_blocked">این اقدام در حالی که حالت Hardcore RetroAchievements فعال است، غیرفعال می‌باشد.</string>
-    <string name="emulation_fps">FPS: %s</string>
     <string name="emulation_bios_missing">ابتدا یک فایل BIOS اضافه کنید.</string>
     <string name="emulation_patches_title">وصله‌های فعال</string>
     <string name="emulation_patches_widescreen">وصله‌های صفحه‌عریض</string>
@@ -144,7 +110,6 @@
     <string name="emulation_session_restored_unavailable">جلسه قبلی شبیه‌سازی در پس‌زمینه بسته شد. بازی را دوباره از کتابخانه خود اجرا کنید.</string>
     <string name="emulation_show_controls">نمایش کنترل‌ها</string>
     <string name="emulation_hide_controls">مخفی کردن کنترل‌ها</string>
-    <string name="emulation_show_quick_actions">نمایش اقدامات</string>
     <string name="emulation_status_preparing">در حال آماده‌سازی…</string>
     <string name="emulation_status_checking_bios">در حال بررسی فایل BIOS…</string>
     <string name="emulation_status_loading_game">در حال بارگذاری بازی…</string>
@@ -154,7 +119,6 @@
     <string name="emulation_status_applying_config">در حال اعمال تنظیمات…</string>
     <string name="emulation_status_saving">در حال ذخیره وضعیت سریع…</string>
     <string name="emulation_status_loading_state">در حال بارگذاری وضعیت سریع…</string>
-    <string name="emulation_controls_toggle_desc">تغییر وضعیت روکش کنترل‌های روی صفحه.</string>
     <string name="emulation_control_l1">L1</string>
     <string name="emulation_control_l2">L2</string>
     <string name="emulation_control_r1">R1</string>
@@ -163,13 +127,8 @@
     <string name="emulation_control_r3">R3</string>
     <string name="emulation_control_select">Select</string>
     <string name="emulation_control_start">Start</string>
-    <string name="emulation_control_left_stick">L</string>
-    <string name="emulation_control_right_stick">R</string>
     <string name="emulation_sidebar_title">منوی بازی</string>
     <string name="emulation_performance_stats">روکش وضعیت</string>
-    <string name="emulation_live_settings">تنظیمات زنده</string>
-    <string name="emulation_basic_settings">پایه</string>
-    <string name="emulation_advanced_settings">پیشرفته</string>
     <string name="emulation_achievements_tab">دست‌آوردها</string>
     <string name="achievements_empty_login_title">وارد RetroAchievements شوید</string>
     <string name="achievements_empty_login_desc">برای پیگیری و کسب دست‌آوردها در این بازی وارد شوید.</string>
@@ -178,7 +137,6 @@
     <string name="achievements_empty_disabled_button">روشن کردن RetroAchievements</string>
     <string name="achievements_empty_none_title">این بازی دست‌آوردی ندارد</string>
     <string name="emulation_session_tab">جلسه</string>
-    <string name="emulation_overlay_tab">روکش</string>
     <string name="emulation_screen_tab">صفحه نمایش</string>
     <string name="emulation_stick_scale">اندازه استیک</string>
     <string name="emulation_close_menu">بستن منو</string>
@@ -188,13 +146,8 @@
     <string name="emulation_achievements_more">%1$d دست‌آورد دیگر در لیست کامل بازی.</string>
     <string name="emulation_achievements_show_all">نمایش همه</string>
     <string name="emulation_achievements_show_less">نمایش کمتر</string>
-    <string name="emulation_section_performance">هک‌های عملکرد</string>
-    <string name="emulation_section_video">ویدیوی پیشرفته</string>
     <string name="emulation_aspect_auto">خودکار</string>
     <string name="emulation_aspect_stretch">پر کردن</string>
-    <string name="emulation_filter_near">نزدیک</string>
-    <string name="emulation_filter_bil">دوخطی</string>
-    <string name="emulation_filter_tri">سه خطی</string>
 
     <!-- Settings Screen -->
     <string name="settings_title">تنظیمات</string>
@@ -204,19 +157,13 @@
     <string name="settings_fixes_tab">اصلاحات</string>
     <string name="settings_library_tab">کتابخانه</string>
     <string name="settings_patches_section">پچ‌ها</string>
-    <string name="settings_paths_tab">فایل‌ها</string>
     <string name="settings_covers_tab">کاورها</string>
-    <string name="settings_data_transfer_tab">انتقال</string>
-    <string name="settings_jit_tab">Jit</string>
-    <string name="settings_speedhacks_tab">هک‌های سرعت</string>
-    <string name="settings_advanced_tab">بیشتر</string>
     <string name="settings_achievements_tab">دست‌آوردها</string>
     <string name="settings_search">جستجوی تنظیمات</string>
     <string name="settings_search_placeholder">جستجوی تنظیمات</string>
     <string name="settings_search_results_title">نتایج جستجو</string>
     <string name="settings_search_no_results">تنظیمات مطابق یافت نشد.</string>
     <string name="settings_search_no_results_hint">یک واژهٔ کوتاه‌تر یا نام دیگری برای گزینه امتحان کنید.</string>
-    <string name="settings_appearance">ظاهر</string>
     <string name="settings_theme">تم</string>
     <string name="settings_theme_system">سیستم</string>
     <string name="settings_theme_light">روشن</string>
@@ -226,7 +173,6 @@
     <string name="settings_theme_pro_locked">باز کردن با Pro</string>
     <string name="settings_pro_tab">Pro</string>
     <string name="settings_pro_title">EmuCoreX Pro</string>
-    <string name="settings_pro_desc">تم‌های سفارشی، تم Crimson، آیکون طلایی برنامه، پروفایل‌های Pro، آمار پیشرفته و کارت‌های بازیکن را باز کنید.</string>
     <string name="settings_pro_active">فعال</string>
     <string name="settings_pro_buy">دریافت Pro</string>
     <string name="settings_pro_restore">بازیابی خرید</string>
@@ -266,7 +212,6 @@
     <string name="pro_promo_controls_body">دکمه‌هایی با عملکرد، شکل و رنگ دلخواه.</string>
     <string name="pro_promo_profile_title">آمار پیشرفته و کارت بازیکن</string>
     <string name="pro_promo_profile_body">آمار هفتگی و ماهانه، رکوردهای پیاپی، رتبه و کارت بازیکن.</string>
-    <string name="pro_promo_learn_more">بیشتر</string>
     <string name="pro_promo_hide">فعلاً پنهان کن</string>
     <string name="pro_reminder_title">EmuCoreX Pro را باز کنید</string>
     <string name="pro_reminder_later">بعداً</string>
@@ -281,21 +226,17 @@
     <string name="hardware_warning_gpu">GPU: %1$s</string>
     <string name="hardware_warning_recommended">پیش از ثبت امتیاز پایین یا نظر منفی، EmuCoreX را روی دستگاه دیگری با حداقل Snapdragon 855، Dimensity 1000، Exynos 2200 یا Tensor G2 امتحان کنید.</string>
     <string name="hardware_warning_continue">متوجه شدم</string>
-    <string name="pro_title">EmuCoreX Pro</string>
     <string name="pro_theme_name">تم Crimson</string>
     <string name="pro_price_loading">در حال بارگذاری قیمت</string>
     <string name="pro_price_unavailable">Pro هنوز در دسترس نیست</string>
     <string name="pro_status_active">Pro فعال است</string>
     <string name="pro_purchase_busy">باز کردن فروشگاه Play</string>
-    <string name="pro_restore">بازیابی خرید</string>
     <string name="pro_feature_theme">تغییر کل برنامه به تم تاریک‌تر Crimson.</string>
     <string name="pro_feature_support">اضافه کردن آیکون طلایی راه‌انداز و حمایت از توسعه مستمر.</string>
-    <string name="pro_feature_future">کمک به پیشبرد بهبودهای آینده.</string>
     <string name="onboarding_pro_title">حمایت از پروژه</string>
     <string name="onboarding_pro_subtitle">Crimson به EmuCoreX ظاهر تاریک‌تری می‌دهد، در حالی که Pro به پیشبرد توسعه کمک می‌کند.</string>
     <string name="pro_message_already_active">Pro از قبل فعال است.</string>
     <string name="pro_message_unavailable">Pro در حال حاضر در دسترس نیست.</string>
-    <string name="pro_message_loading">Pro هنوز در حال بارگذاری است. لحظه‌ای دیگر دوباره امتحان کنید.</string>
     <string name="pro_message_purchase_open_failed">امکان باز کردن خرید Pro وجود ندارد.</string>
     <string name="pro_message_active">Pro فعال است.</string>
     <string name="pro_message_restore_missing">هیچ خرید Pro فعالی یافت نشد.</string>
@@ -320,7 +261,6 @@
     <string name="tv_storage_picker_install_retry">تلاش دوباره</string>
     <string name="tv_storage_picker_store_unavailable">فروشگاه برنامه‌ها باز نشد. مدیر فایل را دستی نصب کنید و دوباره تلاش کنید.</string>
     <string name="settings_language_system">پیش‌فرض سیستم</string>
-    <string name="settings_language_sheet_subtitle">زبان برنامه را انتخاب کنید.</string>
     <string name="settings_language_screen_subtitle">زبان رابط کاربری EmuCoreX را انتخاب کنید.</string>
     <string name="settings_language_system_subtitle">پیروی از زبان دستگاه شما.</string>
     <string name="settings_language_english">انگلیسی</string>
@@ -403,8 +343,6 @@
     <string name="gamedb_browser_category_speedhack">نادیده گرفتن هک‌های سرعت</string>
     <string name="gamedb_browser_category_graphics">اصلاحات سازگاری گرافیک</string>
     <string name="gamedb_browser_enabled">فعال</string>
-    <string name="gamedb_browser_controlled_by_toggle">تحت کنترل سوئیچ اصلاحات GameDB</string>
-    <string name="gamedb_browser_graphics_always_applied">قانون گرافیک GameDB. سوئیچ اصلاحات GameDB فقط اصلاحات هسته را کنترل می‌کند.</string>
     <string name="gamedb_browser_fix_off">خاموش</string>
     <string name="gamedb_browser_fix_added">افزوده‌شده</string>
     <string name="gamedb_browser_fix_count">%1$d از %2$d روشن</string>
@@ -482,18 +420,12 @@
     <string name="settings_help_vu0_clamping">محدودسازی سرریز را برای Vector Unit 0 کنترل می‌کند. این مقدار را فقط برای بازی‌هایی افزایش دهید که به طور خاص به ریاضیات سخت‌تر VU0 نیاز دارند. برای اعمال، بازی را ری‌استارت کنید.</string>
     <string name="settings_help_vu1_clamping">محدودسازی سرریز را برای Vector Unit 1 کنترل می‌کند. "عادی" پیش‌فرض Android در این هسته است، "هیچ‌کدام" محدودسازی را غیرفعال می‌کند. برای اعمال، بازی را ری‌استارت کنید.</string>
     <string name="settings_renderer">حالت گرافیک</string>
-    <string name="settings_renderer_auto">خودکار</string>
     <string name="settings_renderer_vulkan">Vulkan</string>
     <string name="settings_renderer_opengl">OpenGL</string>
     <string name="settings_renderer_software">نرم‌افزاری</string>
-    <string name="settings_renderer_d3d11">Direct3D 11</string>
-    <string name="settings_renderer_d3d12">Direct3D 12</string>
     <string name="settings_gpu_driver">درایور GPU</string>
     <string name="settings_gpu_driver_system">سیستم</string>
     <string name="settings_gpu_driver_custom">سفارشی</string>
-    <string name="settings_gpu_driver_path">مسیر درایور</string>
-    <string name="settings_gpu_driver_choose">نصب درایور</string>
-    <string name="settings_gpu_driver_path_note">انتخاب یک فایل درایور در اینجا به طور خودکار درایور GPU را به حالت سفارشی تغییر می‌دهد.</string>
     <string name="settings_gpu_driver_manager_title">درایورهای GPU</string>
     <string name="settings_gpu_driver_manage">مدیریت درایورهای GPU</string>
     <string name="settings_gpu_driver_active_title">درایور فعال</string>
@@ -546,7 +478,6 @@
     <string name="settings_updates_parallel_unavailable">APK مجزا برای این نسخه در دسترس نیست.</string>
     <string name="common_close">بستن</string>
     <string name="settings_ra_overview">RetroAchievements</string>
-    <string name="settings_ra_overview_desc">برای ردیابی دست‌آوردها، حالت hardcore، و rich presence در حین بازی کردن عناوین پشتیبانی‌شده وارد شوید.</string>
     <string name="settings_ra_enabled">فعال‌سازی RetroAchievements</string>
     <string name="settings_ra_enabled_desc">ادغام RetroAchievements را برای بازی‌های پشتیبانی‌شده روشن کنید.</string>
     <string name="settings_ra_hardcore">حالت Hardcore</string>
@@ -556,30 +487,21 @@
     <string name="settings_ra_softcore_active">SOFTCORE</string>
     <string name="settings_ra_hardcore_pending_desc">Hardcore در تنظیمات فعال است، اما پس از بازنشانی یا شروع مجدد بازی فعال خواهد شد.</string>
     <string name="settings_ra_profile">حساب کاربری</string>
-    <string name="settings_ra_current_game">بازی فعلی</string>
     <string name="settings_ra_username">نام کاربری</string>
     <string name="settings_ra_password">رمز عبور</string>
     <string name="settings_ra_remember_password">به خاطر سپردن رمز عبور</string>
     <string name="settings_ra_login">ورود</string>
     <string name="settings_ra_logout">خروج</string>
     <string name="settings_ra_refresh">تازه‌سازی</string>
-    <string name="settings_ra_not_logged_in">شما هنوز وارد RetroAchievements نشده‌اید.</string>
-    <string name="settings_ra_launch_to_sync">یک بازی پشتیبانی‌شده را برای بارگذاری دست‌آوردها و حضور (rich presence) اجرا کنید.</string>
     <string name="settings_ra_empty_disabled">RetroAchievements را فعال کنید تا ردیابی بازی‌های پشتیبانی‌شده آغاز شود.</string>
     <string name="settings_ra_login_reason_user">RetroAchievements درخواست ورود کرده است.</string>
     <string name="settings_ra_login_reason_token">جلسه ذخیره شده RetroAchievements شما منقضی شده است. لطفاً دوباره وارد شوید.</string>
     <string name="settings_ra_points_label">امتیازات</string>
     <string name="settings_ra_softcore_points_label">Softcore</string>
-    <string name="settings_ra_unread_label">خوانده نشده</string>
     <string name="settings_ra_achievements_label">دست‌آوردها</string>
-    <string name="settings_ra_rich_presence_label">Rich Presence</string>
-    <string name="settings_ra_hardcore_badge">HC</string>
-    <string name="settings_ra_leaderboards_badge">LB</string>
-    <string name="settings_ra_loading">در حال بارگذاری داده‌های RetroAchievements…</string>
     <string name="achievements_title">دست‌آوردها</string>
     <string name="achievements_earned_total">باز شده</string>
     <string name="achievements_games_with_unlocks">بازی‌ها</string>
-    <string name="achievements_unlocked_section">باز شده در کتابخانه شما</string>
     <string name="achievements_library_games_section">بازی‌های دارای دست‌آورد</string>
     <string name="achievements_library_games_empty">هنوز هیچ بازی با پشتیبانی از دست‌آورد در کتابخانه اسکن شده موجود نیست.</string>
     <string name="achievements_login_to_sync">وارد RetroAchievements شوید تا دست‌آوردهای باز شده شما در سراسر کتابخانه بارگذاری شود.</string>
@@ -601,11 +523,6 @@
     <string name="achievements_status_locked">قفل شده</string>
     <string name="settings_upscale">کیفیت تصویر</string>
     <string name="settings_upscale_native">بومی (Native)</string>
-    <string name="settings_upscale_2x">2x</string>
-    <string name="settings_upscale_3x">3x</string>
-    <string name="settings_upscale_4x">4x</string>
-    <string name="settings_upscale_5x">5x</string>
-    <string name="settings_upscale_6x">6x</string>
     <string name="settings_aspect_ratio">نسبت تصویر</string>
     <string name="settings_aspect_ratio_auto">خودکار</string>
     <string name="settings_aspect_ratio_43">4:3</string>
@@ -613,18 +530,12 @@
     <string name="settings_aspect_ratio_107">10:7</string>
     <string name="settings_paths">فایل‌ها</string>
     <string name="settings_bios_path">فایل BIOS</string>
-    <string name="settings_bios_path_desc">فایل تصویر BIOS پلی‌استیشن 2 مورد نیاز برای شروع بازی‌ها را انتخاب کنید.</string>
     <string name="settings_bios_picker_title">انتخاب پوشه BIOS</string>
     <string name="settings_bios_picker_desc">پوشه BIOS را انتخاب کنید. EmuCoreX برای بازی‌های کنسولی BIOS عادی PS2 و برای Namco System 246/256 فایل r27v1602f.7d/.8g را انتخاب می‌کند.</string>
     <string name="settings_bios_picker_current">فایل BIOS فعلی</string>
     <string name="settings_bios_picker_action">انتخاب پوشه</string>
     <string name="settings_game_path">پوشه بازی‌ها</string>
-    <string name="settings_game_path_desc">پوشه‌ای را که حاوی بازی‌های شماست انتخاب کنید.</string>
     <string name="settings_emulator_data_path">پوشه شبیه‌ساز</string>
-    <string name="settings_emulator_data_path_desc">انتخاب کنید که فایل‌های شبیه‌ساز در کجا ذخیره شوند.</string>
-    <string name="settings_emulator_data_path_default">پوشه پیش‌فرض</string>
-    <string name="settings_emulator_data_path_use_default">استفاده از پوشه پیش‌فرض شبیه‌ساز</string>
-    <string name="settings_emulator_data_path_use_default_desc">کارت‌های حافظه، وضعیت‌های ذخیره‌شده، کد تقلب‌ها، پچ‌ها و گزارش‌ها را به پوشه پیش‌فرض برنامه بازگردانید.</string>
     <string name="settings_cover_download_url">آدرس دانلود کاور</string>
     <string name="settings_cover_art_style">سبک کاور</string>
     <string name="settings_cover_art_style_off">خاموش</string>
@@ -675,10 +586,6 @@
     <string name="settings_about_more_apps_desc">صفحه نویسنده را در Google Play باز کنید تا سایر برنامه‌های Sashkin Apps را ببینید.</string>
     <string name="settings_about_more_apps_link">باز کردن صفحه توسعه‌دهنده</string>
     <string name="settings_about_more_apps_url">https://play.google.com/store/apps/dev?id=7136622298887775989</string>
-    <string name="settings_setup_ready">راه‌اندازی کامل شد</string>
-    <string name="settings_setup_incomplete">نیاز به راه‌اندازی</string>
-    <string name="settings_setup_summary">فایل BIOS: %1$d/1 • پوشه بازی‌ها: %2$d/1</string>
-    <string name="settings_open_setup">باز کردن راه‌اندازی</string>
     <string name="settings_pad_vibration">لرزش دسته بازی</string>
     <string name="settings_pad_vibration_desc">لرزش را در بازی‌های پشتیبانی شده و در دستگاه‌های پشتیبانی شده فعال کنید.</string>
     <string name="settings_pad_vibration_strength">قدرت لرزش</string>
@@ -842,7 +749,6 @@
     <string name="settings_help_force_even_sprite_position">موقعیت‌های اسپریت را به مختصات زوج می‌بندد.</string>
     <string name="settings_help_native_palette_draw">افکت‌های مبتنی بر پالت را نزدیک به دقت بومی ترسیم می‌کند.</string>
     <string name="settings_compact_controls">کنترل‌های لمسی فشرده</string>
-    <string name="settings_compact_controls_desc">استفاده از یک چیدمان فشرده‌تر برای کنترل‌های روی صفحه.</string>
     <string name="settings_keep_screen_on">روشن نگه داشتن صفحه نمایش</string>
     <string name="settings_keep_screen_on_desc">جلوگیری از کم نور شدن صفحه نمایش در حین بازی.</string>
     <string name="settings_fps_overlay_position">موقعیت آمار</string>
@@ -850,9 +756,6 @@
     <string name="settings_fps_overlay_corner_top_right">بالا سمت راست</string>
     <string name="settings_fps_overlay_corner_bottom_left">پایین سمت چپ</string>
     <string name="settings_fps_overlay_corner_bottom_right">پایین سمت راست</string>
-    <string name="emulation_show_fps">نمایش FPS</string>
-    <string name="emulation_hide_fps">مخفی کردن FPS</string>
-    <string name="shell_setup">راه‌اندازی</string>
     <string name="shell_quick_actions">اقدامات سریع</string>
     <string name="shell_executables_section">فایل‌های اجرایی</string>
     <string name="shell_launch_game">اجرای بازی</string>
@@ -861,7 +764,6 @@
     <string name="shell_app_settings">تنظیمات برنامه</string>
     <string name="shell_data_transfer">انتقال داده</string>
     <string name="shell_launch_game_unsupported">فرمت تصویر بازی پشتیبانی نمی‌شود.</string>
-    <string name="shell_manage_folders">مدیریت پوشه‌ها</string>
     <string name="shell_save_states">مدیریت وضعیت‌های ذخیره</string>
     <string name="shell_memory_cards">کارت‌های حافظه</string>
     <string name="shell_texture_manager">مدیریت بافت‌ها</string>
@@ -871,8 +773,6 @@
     <!-- Texture Manager -->
     <string name="texture_manager_title">مدیریت بافت‌ها</string>
     <string name="texture_manager_import_zip">وارد کردن ZIP</string>
-    <string name="texture_manager_import_success">وارد کردن %d فایل بافت موفقیت‌آمیز بود.</string>
-    <string name="texture_manager_import_failed">وارد کردن بسته بافت ناموفق بود.</string>
     <string name="texture_manager_delete_success">بسته بافت حذف شد.</string>
     <string name="texture_manager_delete_failed">امکان حذف بسته بافت وجود نداشت.</string>
     <string name="texture_manager_clear_dumps_success">دامپ‌های بافت پاک شدند.</string>
@@ -957,11 +857,9 @@
     <string name="settings_gamepad_assignment_note">نکته: برخی کنسول‌های دستی کنترل‌های داخلی را به‌صورت چند دستگاه ورودی ارائه می‌دهند. اگر بازی به بازیکن ۱ پاسخ نمی‌دهد، در اینجا دسته‌ای که واقعاً ورودی می‌فرستد را به بازیکن ۱ اختصاص دهید.</string>
     <string name="settings_gamepad_assignment_reset">بازنشانی به خودکار</string>
     <string name="settings_help_gamepad_external_player_one">هنگام اتصال دستگاه دستی به تلویزیون این گزینه را روشن نگه دارید: کنترلر خارجی Bluetooth یا USB به‌طور خودکار بازیکن ۱ می‌شود و کنترل‌های داخلی به بازیکن ۲ منتقل می‌شوند. اگر می‌خواهید در بازی چندنفره محلی کنترل‌های داخلی بازیکن ۱ باقی بمانند، آن را خاموش کنید.</string>
-    <string name="settings_gamepad_auto">تشخیص خودکار گیم‌پد</string>
     <string name="settings_gamepad_hide_overlay">مخفی کردن روکش در هنگام استفاده از گیم‌پد</string>
 
     <!-- Performance Settings -->
-    <string name="settings_performance_tab">عملکرد</string>
     <string name="settings_ee_cycle_rate">نرخ چرخه EE</string>
     <string name="settings_ee_cycle_skip">پرش چرخه EE</string>
     <string name="settings_mtvu">MTVU (VU1 چندرشته‌ای)</string>
@@ -974,62 +872,19 @@
     <string name="settings_instant_vu1">VU1 فوری</string>
     <string name="settings_hw_download_mode">حالت دانلود سخت‌افزار</string>
     <string name="settings_frame_skip">پرش فریم</string>
-    <string name="settings_texture_filtering">فیلتر بافت</string>
     <string name="settings_anisotropic_filtering">فیلتر ناهمسانگرد (Anisotropic)</string>
     <string name="settings_widescreen_patches">پچ‌های صفحه عریض</string>
-    <string name="settings_skip_draw">پرش ترسیم</string>
     <string name="settings_half_pixel_offset">آفست نیم-پیکسل</string>
     <string name="settings_performance_preset">پیش‌تنظیم عملکرد</string>
     <string name="settings_performance_preset_custom">سفارشی</string>
-    <string name="settings_performance_preset_battery">باتری</string>
-    <string name="settings_performance_preset_balanced">متعادل</string>
-    <string name="settings_performance_preset_performance">عملکرد</string>
-    <string name="settings_performance_preset_aggressive">تهاجمی</string>
-    <string name="settings_performance_preset_custom_desc">تنظیمات دستی شما را حفظ می‌کند. با تغییر هر گزینه‌ای، به حالت سفارشی بازمی‌گردد.</string>
-    <string name="settings_performance_preset_battery_desc">گرما و مصرف انرژی کمتر. مناسب برای جلسات طولانی در دستگاه‌های ضعیف‌تر مدیاتک.</string>
-    <string name="settings_performance_preset_balanced_desc">نقطه شروع توصیه‌شده برای اکثر دستگاه‌های مدیاتک. کیفیت تصویر خوب بدون هک‌های سرعت سنگین.</string>
-    <string name="settings_performance_preset_performance_desc">هک‌های سرعت متوسطی اضافه کرده و کیفیت تصویر را حفظ می‌کند.</string>
-    <string name="settings_performance_preset_aggressive_desc">هک‌های سرعت را برای بازی‌های دشوارتر، بیشتر تحت فشار می‌گذارد.</string>
 
     <!-- Settings - additional localized labels -->
-    <string name="settings_texture_filtering_nearest">نزدیک‌ترین (Nearest)</string>
-    <string name="settings_texture_filtering_bilinear">دوخطی (Bilinear)</string>
-    <string name="settings_texture_filtering_trilinear">سه خطی (Trilinear)</string>
     <string name="settings_aniso_off">خاموش</string>
     <string name="settings_touch_controls">کنترل‌های لمسی</string>
     <string name="settings_gamepad_section">گیم‌پد</string>
     <string name="settings_speed_hacks">هک‌های سرعت</string>
     <string name="settings_rendering_section">رندرینگ</string>
-    <string name="settings_cheats_tab">کد تقلب</string>
     <string name="settings_enable_cheats">فعال کردن تقلب‌ها</string>
-    <string name="settings_enable_cheats_desc">به هسته اجازه می‌دهد تا کدهای تقلب فعال را از فایل‌های pnach بارگذاری کند.</string>
-    <string name="settings_cheats_import_title">وارد کردن فایل تقلب</string>
-    <string name="settings_cheats_import_desc">یک فایل .pnach اضافه کرده و مستقیماً در برنامه مدیریت کنید.</string>
-    <string name="settings_cheats_note">نکته: از فایل‌های .pnach نامگذاری شده بر اساس CRC، سریال + CRC، سریال یا عنوان بازی استفاده کنید. کدهای تقلب وارد شده به طور خودکار فعال می‌شوند.</string>
-    <string name="settings_cheats_files_title">فایل‌های تقلب وارد شده</string>
-    <string name="settings_cheats_empty_title">هنوز فایل تقلبی وجود ندارد</string>
-    <string name="settings_cheats_empty">هنوز فایل تقلبی وارد نشده است.</string>
-    <string name="settings_cheats_file_summary">%1$s • %2$d کد تقلب</string>
-    <string name="settings_cheats_editor_title">ویرایشگر فایل تقلب</string>
-    <string name="settings_cheats_editor_field">محتویات PNACH</string>
-    <string name="settings_cheats_save">ذخیره</string>
-    <string name="settings_cheats_delete">حذف</string>
-    <string name="settings_cheats_saved">فایل تقلب ذخیره شد.</string>
-    <string name="settings_cheats_deleted">فایل تقلب حذف شد.</string>
-    <string name="settings_cheats_import_success">فایل تقلب وارد شد.</string>
-    <string name="settings_cheats_import_failed">امکان وارد کردن فایل تقلب وجود نداشت.</string>
-    <string name="settings_device_profile_title">سازگاری دستگاه</string>
-    <string name="settings_device_profile_chipset">چیپست شناسایی شده</string>
-    <string name="settings_device_profile_apply">اعمال پروفایل پیشنهادی</string>
-    <string name="settings_device_profile_note">این رندرکننده و هک‌های سرعت امن را برای خانواده دستگاه فعلی تنظیم می‌کند.</string>
-    <string name="settings_device_profile_family_mediatek">مدیاتک</string>
-    <string name="settings_device_profile_family_snapdragon">اسنپ‌دراگون</string>
-    <string name="settings_device_profile_family_exynos">اگزینوس</string>
-    <string name="settings_device_profile_family_tensor">تنسور</string>
-    <string name="settings_device_profile_family_generic">اندروید عمومی</string>
-    <string name="settings_device_profile_desc_mediatek">توصیه شده برای مدیاتک: سوئیچ به OpenGL، حفظ وضوح بومی و کاهش بار فیلتر.</string>
-    <string name="settings_device_profile_desc_snapdragon">توصیه شده برای اسنپ‌دراگون: حفظ مسیر پیش‌فرض سریع و اعمال پیش‌تنظیم متعادل.</string>
-    <string name="settings_device_profile_desc_generic">یک پیش‌تنظیم سازگاری متعادل برای دستگاه‌هایی که هنوز پروفایل چیپست خاصی ندارند اعمال می‌کند.</string>
     <string name="settings_ee_cycle_disabled">غیرفعال</string>
     <string name="settings_ee_cycle_mild">ملایم</string>
     <string name="settings_ee_cycle_moderate">متوسط</string>
@@ -1049,7 +904,6 @@
     <string name="settings_hw_download_mode_unsynchronized">هماهنگ نشده</string>
     <string name="settings_hw_download_mode_disabled">غیرفعال</string>
     <string name="settings_hw_download_mode_asynchronous">ناهمگام (آزمایشی)</string>
-    <string name="settings_frame_control">کنترل فریم</string>
     <string name="settings_frame_skip_off">خاموش</string>
     <string name="settings_frame_limiter">محدودکننده فریم</string>
     <string name="settings_frame_limiter_desc">بازی را نزدیک‌تر به سرعت هدف انتخابی نگه می‌دارد.</string>
@@ -1129,9 +983,7 @@
     <string name="settings_force_even_sprite_position_desc">دقت را کاهش می‌دهد تا از ایجاد شکاف بین پیکسل‌ها در خروجی ارتقاءیافته جلوگیری کند.</string>
     <string name="settings_native_palette_draw">ترسیم‌های بافت پالت بدون مقیاس</string>
     <string name="settings_native_palette_draw_desc">می‌تواند افکت‌هایی را که به دقت پالت در حد پیکسل متکی هستند، اصلاح کند.</string>
-    <string name="settings_skip_draw_off">خاموش</string>
     <string name="emulation_cheats_title">کدهای تقلب</string>
-    <string name="emulation_cheats_open_button">کدهای تقلب</string>
     <string name="emulation_cheats_empty">هنوز هیچ کد تقلبی برای این بازی نصب نشده است.</string>
     <string name="emulation_cheats_group_enable">فعال‌کردن همه در گروه</string>
     <string name="emulation_cheats_enable_all">فعال‌سازی همه</string>
@@ -1141,7 +993,6 @@
     <string name="emulation_cheat_packs_hint">برای این بازی یک بسته نصب کنید و سپس کدهای تقلب دلخواه را در پایین فعال کنید.</string>
     <string name="emulation_cheat_packs_import">ورود فایل PNACH</string>
     <string name="emulation_cheat_packs_installing">در حال نصب…</string>
-    <string name="emulation_cheat_packs_installed">نصب شد</string>
     <string name="emulation_cheat_packs_show">نمایش بسته‌های کد تقلب</string>
     <string name="emulation_cheat_packs_hide">پنهان کردن بسته‌های کد تقلب</string>
     <string name="settings_bilinear_filtering_nearest">نزدیک‌ترین</string>
@@ -1184,11 +1035,8 @@
     <string name="settings_reset_all_title">بازنشانی همه تنظیمات</string>
     <string name="settings_reset_all_action">بازنشانی همه تنظیمات</string>
     <string name="settings_reset_all_confirm">آیا مطمئن هستید که می‌خواهید همه تنظیمات را بازنشانی کنید؟ این کار پیکربندی پیش‌فرض برنامه را بازیابی می‌کند.</string>
-    <string name="settings_gamepad_auto_desc">نگاشت خودکار دکمه‌ها هنگام اتصال یک گیم‌پد</string>
     <string name="settings_gamepad_hide_overlay_desc">هنگام اتصال یک گیم‌پد فیزیکی، کنترل‌های لمسی را مخفی کنید</string>
     <string name="settings_gamepad_mapping_title">نگاشت دکمه‌های گیم‌پد</string>
-    <string name="settings_gamepad_mapping_connected">کنترلر متصل: %1$s</string>
-    <string name="settings_gamepad_mapping_disconnected">برای آزمایش و نگاشت مجدد دکمه‌ها، یک گیم‌پد فیزیکی را متصل کنید.</string>
     <string name="settings_gamepad_player_1">بازیکن 1</string>
     <string name="settings_gamepad_player_2">بازیکن 2</string>
     <string name="settings_gamepad_mapping_player_connected">کنترلر %1$s: %2$s</string>
@@ -1215,7 +1063,6 @@
     <string name="settings_gamepad_action_r3">R3</string>
     <string name="settings_gamepad_action_select">Select</string>
     <string name="settings_gamepad_action_start">Start</string>
-    <string name="settings_gamepad_action_left_input_toggle">تغییر ورودی چپ</string>
     <string name="settings_gamepad_action_dpad_up">D-Pad بالا</string>
     <string name="settings_gamepad_action_dpad_down">D-Pad پایین</string>
     <string name="settings_gamepad_action_dpad_left">D-Pad چپ</string>
@@ -1231,29 +1078,18 @@
 
     <!-- Gamepad -->
     <string name="gamepad_connected">کنترلر متصل شد</string>
-    <string name="emulation_target_fps_badge">CAP %1$d</string>
     <string name="emulation_hud_fps_label">FPS</string>
-    <string name="emulation_hud_speed_label">SPD</string>
-    <string name="emulation_hud_cpu_label">CPU</string>
-    <string name="emulation_hud_gpu_label">GPU</string>
-    <string name="emulation_hud_frame_time_label">FT</string>
     <string name="settings_fps_overlay_mode">حالت روکش FPS</string>
     <string name="settings_fps_overlay_mode_simple">FPS ساده</string>
     <string name="settings_fps_overlay_mode_detailed">آمار</string>
 
     <!-- Onboarding -->
-    <string name="onboarding_badge">راه‌اندازی سریع</string>
     <string name="onboarding_page_1_title">به EmuCoreX خوش آمدید</string>
-    <string name="onboarding_page_1_subtitle">کتابخانه و راه‌انداز PlayStation 2 شما، برای راه‌اندازی سریع، پیمایش روشن و تجربه‌ای روان روی هر صفحه‌نمایش طراحی شده است.</string>
     <string name="onboarding_page_2_title">شبیه‌سازی قدرتمند</string>
-    <string name="onboarding_page_2_subtitle">بازی‌های PS2 مورد علاقه خود را با گزینه‌های گرافیکی پیشرفته، کنترل‌های قابل تنظیم و بهینه‌سازی‌های عملکرد تجربه کنید.</string>
     <string name="onboarding_page_3_title">کتابخانه بازی‌های شما</string>
-    <string name="onboarding_page_3_subtitle">کتابخانه بازی شخصی خود را با کاورهای زیبا، اطلاعات دقیق و دسترسی سریع به موارد دلخواه خود بسازید.</string>
     <string name="onboarding_page_1_short">کتابخانه و لانچر PS2 شما، آماده روی هر صفحه‌ای.</string>
     <string name="onboarding_page_2_short">گرافیک HD واضح، کنترل‌های شخصی، بازی روان.</string>
     <string name="onboarding_page_3_short">کاورها، جزئیات و علاقه‌مندی‌ها، همه در یک جا.</string>
-    <string name="onboarding_page_4_title">آماده بازی</string>
-    <string name="onboarding_page_4_subtitle">برای شروع یک فایل BIOS اضافه کرده و پوشه بازی‌های خود را انتخاب کنید.</string>
     <string name="onboarding_profile_title">پروفایل راه‌اندازی خود را انتخاب کنید</string>
     <string name="onboarding_profile_subtitle">پروفایل بهینه برای بیشتر دستگاه‌ها و بازی‌ها توصیه می‌شود. پروفایل‌های سریع و اولترا برای افزایش سرعت روی گوشی‌های ضعیف‌تر، از سازگاری و پایداری می‌کاهند. بعداً می‌توانید آن را در تنظیمات تغییر دهید.</string>
     <string name="onboarding_profile_safe_title">بهینه / پایدار</string>
@@ -1262,28 +1098,6 @@
     <string name="onboarding_profile_fast_desc">برای دستگاه‌های ضعیف‌تر که به سرعت بیشتری نیاز دارند. ممکن است در برخی بازی‌ها خطاهای گرافیکی بیشتر دیده شود یا پایداری کمتر شود.</string>
     <string name="onboarding_profile_ultra_title">اولترا — دستگاه‌های بسیار ضعیف</string>
     <string name="onboarding_profile_ultra_desc">حداکثر سرعت برای دستگاه‌های بسیار ضعیف. وضوح اصلی 1x و قوی‌ترین ترفندهای سرعت را اجباری می‌کند. در بسیاری از بازی‌ها منتظر خطا و ناپایداری باشید.</string>
-    <string name="onboarding_gpu_profile_title">پروفایل GPU خود را انتخاب کنید</string>
-    <string name="onboarding_gpu_profile_subtitle">ابتدا خانواده چیپست، و سپس شاخه شتاب‌دهنده ویدیو مورد استفاده توسط رندرکننده را انتخاب کنید.</string>
-    <string name="onboarding_detect_chipset_button">نمایش پردازنده شناسایی شده</string>
-    <string name="onboarding_chipset_dialog_title">پردازنده شناسایی شده</string>
-    <string name="onboarding_chipset_dialog_family">خانواده</string>
-    <string name="onboarding_chipset_dialog_recommended">انتخاب پیشنهادی</string>
-    <string name="onboarding_chipset_dialog_soc">SoC</string>
-    <string name="onboarding_chipset_dialog_hardware">سخت‌افزار</string>
-    <string name="onboarding_chipset_dialog_device">دستگاه</string>
-    <string name="onboarding_chipset_dialog_recommend_mediatek">%1$s / %2$s یا %3$s</string>
-    <string name="onboarding_chipset_dialog_recommend_manual">نزدیک‌ترین گزینه را به صورت دستی انتخاب کنید</string>
-    <string name="onboarding_chipset_dialog_ok">تأیید</string>
-    <string name="gpu_chipset_snapdragon_title">اسنپ‌دراگون</string>
-    <string name="gpu_chipset_snapdragon_desc">از مسیر Adreno پایدار فعلی استفاده می‌کند.</string>
-    <string name="gpu_chipset_mediatek_title">مدیاتک</string>
-    <string name="gpu_chipset_mediatek_desc">شاخه‌های رندرکننده Mali و PowerVR را برای دستگاه‌های مدیاتک فعال می‌کند.</string>
-    <string name="gpu_adreno_title">Adreno</string>
-    <string name="gpu_adreno_desc">مسیر GPU پیش‌فرض اسنپ‌دراگون. برای دستگاه‌های کوالکام توصیه می‌شود.</string>
-    <string name="gpu_mali_title">Mali</string>
-    <string name="gpu_mali_desc">استفاده از شاخه Mali با کنترل واکشی فریم‌بافر ARM.</string>
-    <string name="gpu_powervr_title">PowerVR</string>
-    <string name="gpu_powervr_desc">استفاده از شاخه PowerVR برای دستگاه‌های دارای GPUی Imagination.</string>
     <string name="settings_mediatek_angle_opengl">ANGLE برای OpenGL</string>
     <string name="settings_mediatek_angle_opengl_desc">از کتابخانه‌های ANGLE همراه برای رندرگر OpenGL استفاده کنید (در دسترس روی Mali و PowerVR).</string>
     <string name="settings_mediatek_notice_title">سازگاری MediaTek</string>
@@ -1294,17 +1108,13 @@
     <string name="onboarding_bios_desc">یک پوشه BIOS شامل BIOS عادی PS2 و ROMهای Namco System 246/256 انتخاب کنید.</string>
     <string name="onboarding_games_title">انتخاب پوشه بازی‌ها</string>
     <string name="onboarding_games_desc">پوشه‌ای را که حاوی بازی‌های شماست انتخاب کنید.</string>
-    <string name="onboarding_emulator_folder_title">انتخاب پوشه شبیه‌ساز</string>
-    <string name="onboarding_emulator_folder_desc">محل ذخیره‌سازی کارت‌های حافظه، وضعیت‌های ذخیره‌شده، کد تقلب‌ها، پچ‌ها و گزارش‌ها را انتخاب کنید.</string>
     <string name="onboarding_status_required">الزامی است</string>
     <string name="onboarding_status_ready">آماده</string>
-    <string name="onboarding_status_default_folder">پوشه پیش‌فرض انتخاب شد</string>
     <string name="onboarding_status_custom_folder">پوشه سفارشی انتخاب شد</string>
     <string name="onboarding_status_invalid_bios">فایل‌ها یافت نشدند</string>
     <string name="onboarding_status_invalid_folder">پوشه یافت نشد</string>
     <string name="onboarding_hint_title">مرحله بعدی</string>
     <string name="onboarding_hint_body">%1$d از %2$d مرحله راه‌اندازی کامل شده است. پس از پایان راه‌اندازی، بازی‌های شما در کتابخانه ظاهر می‌شوند.</string>
-    <string name="onboarding_continue">باز کردن کتابخانه</string>
     <string name="onboarding_finishing">در حال آماده‌سازی کتابخانه شما</string>
     <string name="onboarding_next">بعدی</string>
     <string name="onboarding_back">بازگشت</string>
@@ -1317,19 +1127,11 @@
     <string name="close">بستن</string>
     <string name="yes">بله</string>
     <string name="no">خیر</string>
-    <string name="error">خطا</string>
     <string name="loading">در حال بارگذاری…</string>
-    <string name="loading_cover">در حال بارگذاری کاور…</string>
     <string name="back">بازگشت</string>
-    <string name="select_folder">انتخاب پوشه</string>
-    <string name="permission_storage_title">نیاز به دسترسی حافظه</string>
-    <string name="permission_storage_desc">برای اینکه EmuCoreX بتواند سریال‌های بازی را به درستی بخواند، کاورهای GitHub را مطابقت دهد و بازی‌ها را از پوشه‌های کتابخانه خام بدون خطای مجوز اجرا کند، دسترسی به حافظه را بدهید.</string>
-    <string name="grant_permission">اعطای دسترسی</string>
 
     <!-- Catalog Search -->
     <string name="catalog_search_title">کاتالوگ PS2</string>
-    <string name="catalog_search_subtitle">%d نتیجه آماده برای مرور سریع.</string>
-    <string name="catalog_search_hint">جستجو در پایگاه داده محلی PS2</string>
     <string name="catalog_filters_title">فیلترها</string>
     <string name="catalog_filter_genre">ژانر</string>
     <string name="catalog_filter_year">سال</string>
@@ -1343,7 +1145,6 @@
     <string name="catalog_empty_title">هیچ مطابقتی یافت نشد</string>
     <string name="catalog_empty_body">یک نام بازی متفاوت یا یک عبارت جستجوی کوتاه‌تر را امتحان کنید.</string>
     <string name="formats_title">فرمت‌های پشتیبانی شده</string>
-    <string name="formats_subtitle">فرمت‌های تصویر بازی پشتیبانی شده.</string>
     <string name="formats_overview_title">فرمت‌های بازی</string>
     <string name="formats_overview_body">EmuCoreX از فرمت‌های اصلی تصویر مورد استفاده برای بازی‌های PlayStation 2 پشتیبانی می‌کند.</string>
     <string name="formats_detected_title">فرمت‌های کتابخانه</string>
@@ -1352,7 +1153,6 @@
     <string name="formats_recommended_body">برای بهترین تجربه، از ISO یا CHD استفاده کنید. BIN نیز برای برخی دامپ‌های دیسک کار می‌کند.</string>
     <string name="formats_converter_title">ISO · CHD · BIN</string>
     <string name="formats_converter_body">تصاویر دیسک را بین ISO، CHD و BIN تبدیل کنید. تبدیل به CHD بدون اتلاف است و بازگردانی آن آسان است.</string>
-    <string name="formats_converter_action">تبدیل ISO به CHD</string>
     <string name="formats_converter_action_iso_to_chd">ISO → CHD</string>
     <string name="formats_converter_action_chd_to_iso">CHD → ISO</string>
     <string name="formats_converter_action_bin_to_iso">BIN → ISO</string>
@@ -1374,24 +1174,17 @@
     <string name="formats_converter_status_saving">در حال ذخیره تصویر تبدیل‌شده:</string>
     <string name="formats_converter_status_done">تصویر تبدیل‌شده با موفقیت ذخیره شد.</string>
     <string name="formats_converter_status_failed">تبدیل به پایان نرسید.</string>
-    <string name="formats_converter_success_title">تبدیل کامل شد</string>
-    <string name="formats_converter_failed_title">تبدیل ناموفق بود</string>
     <string name="formats_converter_invalid_iso_body">لطفاً یک فایل `.iso` برای تبدیل انتخاب کنید.</string>
     <string name="formats_converter_failed_body">تبدیل این تصویر اکنون ممکن نشد. فایل دیگری را امتحان کنید یا بعداً دوباره تلاش کنید.</string>
-    <string name="formats_converter_save_success">فایل CHD با موفقیت ذخیره شد.</string>
     <string name="formats_converter_save_failed">فایل تبدیل‌شده در محل انتخابی ذخیره نشد.</string>
 
     <!-- Controls Layout Editor -->
     <string name="settings_edit_controls">ویرایش طرح‌بندی لمسی</string>
     <string name="settings_edit_controls_action">ویرایش</string>
-    <string name="settings_edit_controls_desc">دکمه‌ها را جابجا کنید و اندازه استیک آنالوگ را تغییر دهید.</string>
     <string name="controls_editor_title">ویرایش چیدمان</string>
     <string name="controls_editor_done">انجام شد</string>
-    <string name="controls_editor_save">ذخیره</string>
     <string name="controls_editor_reset">بازنشانی</string>
-    <string name="controls_editor_stick_size">اندازه استیک</string>
     <string name="controls_editor_opacity_value">شفافیت %1$d%%</string>
-    <string name="controls_editor_drag_hint">برای حرکت دکمه‌ها را بکشید • اسلایدر برای تغییر اندازه استیک‌ها</string>
     <string name="pcsx2_compatibility_title">سازگاری PCSX2</string>
     <string name="pcsx2_compatibility_status">وضعیت</string>
     <string name="pcsx2_compatibility_region">منطقه</string>
@@ -1411,18 +1204,11 @@
     <string name="settings_backup_export_failed">صادرات نسخه پشتیبان تنظیمات انجام نشد.</string>
     <string name="settings_backup_restore_success">نسخه پشتیبان تنظیمات با موفقیت بازیابی شد.</string>
     <string name="settings_backup_restore_failed">بازیابی نسخه پشتیبان تنظیمات انجام نشد.</string>
-    <string name="save_manager_open">باز کردن مدیر ذخیره</string>
-    <string name="detail_achievements_open">دست‌آوردها</string>
-    <string name="detail_achievements_hint">باز کردن لیست کامل دست‌آوردها برای این بازی.</string>
-    <string name="detail_achievements_hint_disabled">لیست کامل دست‌آوردها را باز کنید. اگر می‌خواهید نشان‌های کسب شده همگام‌سازی شوند، بعداً وارد شوید.</string>
-    <string name="detail_achievements_available">دست‌آوردهای موجود برای این بازی</string>
-    <string name="detail_achievements_account_synced">موارد باز شده حساب برای این بازی همگام‌سازی شد</string>
     <string name="save_manager_title">مدیریت ذخیره‌ها</string>
     <string name="save_manager_backup_action">پشتیبان‌گیری</string>
     <string name="save_manager_restore_action">بازیابی</string>
     <string name="save_manager_backup_success">ذخیره‌ها با موفقیت پشتیبان‌گیری شدند.</string>
     <string name="save_manager_backup_failed">پشتیبان‌گیری از ذخیره‌ها ناموفق بود.</string>
-    <string name="save_manager_restore_success">ذخیره‌ها با موفقیت بازیابی شدند.</string>
     <string name="save_manager_restore_failed">بازیابی ذخیره‌ها ناموفق بود.</string>
     <string name="save_manager_empty_title">هنوز ذخیره‌ای وجود ندارد</string>
     <string name="save_manager_empty_body_all">ابتدا یک ذخیره درون بازی ایجاد کنید، سپس در اینجا ظاهر می‌شود.</string>
@@ -1431,7 +1217,6 @@
     <string name="save_manager_entry_meta">%1$s • شکاف %2$d</string>
     <string name="save_manager_entry_meta_auto">%1$s • %2$s</string>
     <string name="save_manager_auto_save_label">ذخیره خودکار</string>
-    <string name="save_manager_entry_date">به‌روز شده: %1$s</string>
     <string name="save_manager_entry_size">حجم: %1$s</string>
     <string name="save_manager_load_action">بارگذاری</string>
     <string name="save_manager_delete_action">حذف</string>
@@ -1442,10 +1227,6 @@
     <string name="save_manager_delete_confirm_body_named">%1$s، %2$s برای همیشه حذف خواهد شد.</string>
     <string name="save_manager_load_unavailable">فایل بازی در کتابخانه یافت نشد</string>
     <string name="memory_card_manager_title">مدیریت کارت حافظه</string>
-    <string name="memory_card_manager_subtitle">مدیریت کارت‌های حافظه PS2، شکاف‌ها، پشتیبان‌گیری، بازیابی و ذخیره‌سازی.</string>
-    <string name="memory_card_entries_count">%1$d کارت حافظه یافت شد</string>
-    <string name="memory_card_entries_hint">کارت‌ها را به دو شکاف استاندارد اختصاص دهید و از یک مکان از پشتیبان‌ها مراقبت کنید.</string>
-    <string name="memory_card_slot_summary">شکاف 1: %1$s\nشکاف 2: %2$s</string>
     <string name="memory_card_slot_empty">اختصاص داده نشده است</string>
     <string name="memory_card_slot_1">شکاف 1</string>
     <string name="memory_card_slot_2">شکاف 2</string>
@@ -1519,7 +1300,6 @@
     <string name="settings_tv_shader_lottes_crt">Lottes CRT</string>
     <string name="settings_tv_shader_4x_rgss">4xRGSS</string>
     <string name="settings_tv_shader_nx_agss">NxAGSS</string>
-    <string name="settings_shadeboost_desc">تنظیم رنگ‌های تصویر نهایی پس از رندر.</string>
     <string name="settings_shadeboost_brightness">روشنایی</string>
     <string name="settings_shadeboost_contrast">کنتراست</string>
     <string name="settings_shadeboost_saturation">اشباع رنگ (Saturation)</string>
@@ -1530,10 +1310,7 @@
     <string name="settings_help_shadeboost_saturation">تنظیم میزان شدت رنگ‌ها.</string>
     <string name="settings_help_shadeboost_gamma">بدون تأثیر شدید به اندازه روشنایی، طیف میانی را جابجا می‌کند.</string>
     <string name="screen_settings_menu_desc">تصویر نهایی را بدون تغییر مسیر رندر اصلی تنظیم کنید.</string>
-    <string name="screen_settings_reset_hint_title">نکته تنظیمات</string>
-    <string name="screen_settings_reset_hint_body">برای بازگرداندن هر تنظیم به مقدار پیش‌فرض، برچسب آن را نگه دارید. این هم در تنظیمات و هم در منوی داخل بازی کار می‌کند.</string>
     <string name="settings_reset_to_default_toast">مقدار پیش‌فرض بازیابی شد.</string>
-    <string name="got_it">متوجه شدم</string>
     <string name="shell_game_settings_manager">مدیر بازی</string>
     <string name="profile_title">پروفایل</string>
     <string name="profile_auth_title">حساب EmuCoreX شما</string>
@@ -1551,7 +1328,6 @@
     <string name="profile_sign_out">خروج</string>
     <string name="profile_player">بازیکن</string>
     <string name="profile_player_not_found">بازیکن یافت نشد</string>
-    <string name="profile_loading">در حال بارگذاری پروفایل…</string>
     <string name="profile_tab_overview">بررسی اجمالی</string>
     <string name="profile_tab_games">بازی‌ها</string>
     <string name="profile_tab_leaderboard">1000 نفر برتر</string>
@@ -1590,12 +1366,10 @@
     <string name="profile_top_games_sort_recent">اخیر</string>
     <string name="profile_total_time">کل زمان</string>
     <string name="profile_games_played">بازی‌های انجام شده</string>
-    <string name="profile_last_played_format">آخرین بازی: %1$s</string>
     <string name="profile_recently_played">اخیراً بازی شده</string>
     <string name="profile_games_empty">هنوز هیچ بازی انجام نشده</string>
     <string name="profile_game_sessions_format">%1$d جلسه</string>
     <string name="profile_game_last_played_format">آخرین بازی در %1$s</string>
-    <string name="profile_leaderboard_loading">در حال بارگذاری جدول امتیازات…</string>
     <string name="profile_leaderboard_empty">هنوز هیچ بازیکنی نیست</string>
     <string name="profile_leaderboard_games_format">%1$d بازی</string>
     <string name="profile_signed_in">وارد شده.</string>
@@ -1623,9 +1397,6 @@
     <string name="game_settings_manager_delete_title">حذف پروفایل بازی؟</string>
     <string name="game_settings_manager_delete_desc">%1$s به مقادیر پیش‌فرض جهانی بازمی‌گردد.</string>
     <string name="game_settings_manager_reset_game_title">بازنشانی به جهانی</string>
-    <string name="game_settings_manager_upscale_badge">ارتقاء %1$dx</string>
-    <string name="game_settings_manager_fps_badge">%1$d FPS</string>
-    <string name="game_settings_manager_editor_eyebrow">تنظیمات بازی</string>
     <string name="game_settings_manager_editor_desc">این مقادیر فقط برای این بازی، پیش‌فرض‌های جهانی شما را لغو می‌کنند.</string>
     <string name="game_settings_manager_section_profile">پروفایل</string>
     <string name="game_settings_manager_section_runtime">زمان اجرا</string>
@@ -1635,7 +1406,6 @@
     <string name="game_settings_overlay_profile_active">این بازی از پروفایل تنظیمات ذخیره شده خود استفاده می‌کند.</string>
     <string name="game_settings_overlay_profile_inactive">این بازی در حال حاضر از تنظیمات پیش‌فرض جهانی شما استفاده می‌کند.</string>
     <string name="game_settings_overlay_profile_note">تغییرات انجام شده در منوی داخل بازی فقط برای این بازی ذخیره می‌شود.</string>
-    <string name="game_settings_overlay_save">ذخیره پروفایل</string>
     <string name="game_settings_overlay_reset">بازنشانی به جهانی</string>
     <string name="home_game_menu_start">شروع بازی</string>
     <string name="home_game_menu_continue">ادامه بازی</string>
@@ -1648,10 +1418,7 @@
     <string name="home_game_menu_custom_cover_applied">کاور سفارشی اعمال شد.</string>
     <string name="home_game_menu_custom_cover_failed">اعمال کاور سفارشی ناموفق بود.</string>
     <string name="save">ذخیره</string>
-    <string name="edit">ویرایش</string>
     <string name="delete">حذف</string>
-    <string name="error_otg_read_only">به دلیل محدودیت‌های اندروید، این پوشه فقط خواندنی (Read-Only) است. لطفاً یک پوشه در حافظه داخلی یا یک کارت SD پشتیبانی شده انتخاب کنید.</string>
-    <string name="error_storage_permission_not_persisted">اندروید دسترسی دائمی به این مکان را نداد. لطفاً آن را دوباره در انتخاب‌گر سیستم انتخاب کنید.</string>
     <string name="settings_touch_haptics_strength">قدرت بازخورد لمسی</string>
     <string name="settings_touch_haptics_test">آزمایش بازخورد لمسی</string>
     <string name="settings_touch_haptics_test_desc">یک تیک کوتاه را با قدرت لمسی فعلی اجرا می‌کند.</string>
@@ -1739,7 +1506,6 @@
     <string name="settings_pressure_modifier_amount">مقدار تنظیم‌کننده فشار</string>
     <string name="settings_help_pressure_modifier_amount">میزان فشاری را که توسط دکمه‌های حساس به فشار DualShock 2 هنگام نگه‌داشتن تنظیم‌کننده فشار ارسال می‌شود، تعیین می‌کند. فشردن دکمه‌های معمولی همچنان از 100٪ استفاده می‌کند.</string>
     <string name="settings_network_tab">شبکه</string>
-    <string name="settings_network_summary">بازی‌های پشتیبانی شده PS2 را به صورت آنلاین از طریق اترنت DEV9 بازی کنید. یک پروفایل شبکه در داخل بازی یا بایوس PS2 پیکربندی کنید و در صورتی که یک سرور خصوصی به آن نیاز دارد، از پچ دور زدن DNAS استفاده کنید.</string>
     <string name="settings_network_enable">فعال‌سازی اترنت DEV9</string>
     <string name="settings_network_enable_desc">آداپتور شبکه شبیه‌سازی شده PS2 را به اینترنت متصل می‌کند.</string>
     <string name="settings_network_enable_help">از شبکه سوکت‌های PCSX2 استفاده می‌کند که در اندروید استاندارد بدون روت یا دریافت بسته‌های خام کار می‌کند. پس از تغییر آداپتور، بازی را ریستارت کنید.</string>
@@ -1779,13 +1545,10 @@
     <string name="settings_pro_feature_card_desc">یک کارت نمایه جذاب EmuCoreX با شناسه بازیکن، زمان بازی، بازی‌ها و رتبه خود ایجاد کنید.</string>
     <string name="achievements_measured_progress">پیشرفت: %1$s</string>
     <string name="achievements_status_primed">آماده</string>
-    <string name="shell_discord_server">سرور دیسکورد</string>
     <string name="profile_leaderboard_search_hint">نام یا شناسه</string>
     <string name="profile_leaderboard_search_help">حداقل ۲ نویسه، یا یک شناسه کامل مانند EX-A7K4P2 وارد کنید.</string>
     <string name="profile_leaderboard_no_results">هیچ بازیکن مشابهی یافت نشد.</string>
-    <string name="profile_leaderboard_loading_more">در حال بارگیری بازیکنان بیشتر…</string>
     <string name="profile_leaderboard_refresh">به‌روزرسانی رتبه‌بندی</string>
-    <string name="profile_player_id">شناسه بازیکن</string>
     <string name="profile_player_id_format">شناسه بازیکن: %1$s</string>
     <string name="profile_rank">رتبه</string>
     <string name="profile_total_players">بازیکنان رتبه‌بندی شده</string>
@@ -1810,7 +1573,6 @@
     <string name="profile_player_card_footer">خاطرات PlayStation 2، ثبت شده توسط EmuCoreX</string>
     <string name="profile_stats_locked_title">آمار پیشرفته در Pro گنجانده شده است</string>
     <string name="profile_stats_locked_body">تاریخچه فعالیت، رکوردها، نمودارهای هفتگی و ماهانه، اطلاعات صدک و کارت‌های بازیکن را در تنظیمات &gt; Pro باز کنید.</string>
-    <string name="profile_stats_loading">در حال بارگیری فعالیت…</string>
     <string name="profile_stats_empty">تاریخچه فعالیت با جلسات بازی ثبت شده توسط این نسخه شروع می‌شود.</string>
     <string name="profile_stats_lifetime_title">نمای کلی</string>
     <string name="profile_stats_lifetime_body">مجموع کل، جلسات و موقعیت جهانی شما همیشه در اینجا در دسترس است.</string>
@@ -1825,7 +1587,6 @@
     <string name="profile_stats_days_format">%1$d روز</string>
     <string name="profile_stats_activity">فعالیت</string>
     <string name="profile_stats_weekly_chart">زمان بازی اخیر</string>
-    <string name="profile_stats_sessions_format">%1$d جلسه</string>
     <string name="profile_pro_updated">نمایه Pro به‌روزرسانی شد.</string>
     <string name="profile_edit_name_description">نامی را که سایر بازیکنان در جستجو و تابلوهای امتیازات می‌بینند انتخاب کنید.</string>
     <string name="profile_name_character_count">%1$d/32 نویسه</string>
@@ -1876,14 +1637,10 @@
     <string name="settings_customization_menu_sound_desc">پخش صدا در منوی داخل بازی</string>
     <string name="settings_customization_menu_sound_help">هنگام باز کردن، بستن و استفاده از منویی که روی بازی در حال اجرا نمایش داده می‌شود صدا پخش می‌کند.</string>
     <string name="settings_customization_sound_file">فایل صدا</string>
-    <string name="settings_customization_sound_default">صدای پیش‌فرض داخلی</string>
     <string name="settings_customization_sound_file_help">فایل صوتی دلخواه خود را انتخاب کنید. یک نسخه به‌صورت خصوصی درون برنامه ذخیره می‌شود، بنابراین حتی اگر فایل اصلی جابه‌جا یا حذف شود، پس از راه‌اندازی مجدد هم کار می‌کند. افکت‌های کوتاه باید کمتر از ۵ ثانیه و ۲ مگابایت باشند.</string>
-    <string name="settings_customization_sound_use_default">استفاده از صدای پیش‌فرض</string>
-    <string name="settings_customization_sound_use_default_desc">حذف فایل صوتی سفارشی</string>
     <string name="settings_customization_sound_volume">بلندی صدا</string>
     <string name="settings_customization_sound_applied">صدای سفارشی اعمال شد</string>
     <string name="settings_customization_sound_failed">استفاده از این فایل صوتی ممکن نبود</string>
-    <string name="settings_customization_sound_removed">صدای پیش‌فرض بازیابی شد</string>
     <string name="settings_customization_sound_custom_unnamed">صدای سفارشی</string>
     <string name="ui_sound_preset_default">پیش‌فرض</string>
     <string name="ui_sound_preset_classic">کلاسیک</string>
@@ -1910,7 +1667,6 @@
     <string name="settings_customization_touch_style_neon">مدرن</string>
     <string name="settings_game_menu_tab">منوی بازی</string>
     <string name="settings_game_menu_preview_section">پیش‌نمایش منو</string>
-    <string name="settings_game_menu_summary">انتخاب کنید کدام برگه‌ها و بخش‌های جلسه در حین بازی ظاهر شوند. عمل بستن و کنترل‌های ایمنی جلسه همیشه در دسترس باقی می‌مانند.</string>
     <string name="settings_game_menu_tabs_section">برگه‌ها و ترتیب</string>
     <string name="settings_game_menu_required">الزامی</string>
     <string name="settings_game_menu_session_safety_note">مکث / ادامه و خروج نمی‌توانند حذف شوند، بنابراین منوی بازی همیشه یک مسیر بازیابی امن دارد.</string>
@@ -1921,7 +1677,6 @@
     <string name="settings_game_menu_section_game_profile">نمایه مخصوص هر بازی</string>
     <string name="settings_game_menu_reset_section">بازیابی چیدمان</string>
     <string name="settings_game_menu_reset">بازنشانی منوی بازی</string>
-    <string name="settings_game_menu_reset_desc">نمایش هر برگه و بخش جلسه به ترتیب اصلی</string>
     <plurals name="settings_customization_games_per_row">
         <item quantity="one">%d بازی در هر ردیف</item>
         <item quantity="other">%d بازی در هر ردیف</item>
@@ -2016,7 +1771,6 @@
     <string name="feedback_category_feature">درخواست ویژگی</string>
     <string name="feedback_category_ui">رابط کاربری یا قابلیت استفاده</string>
     <string name="feedback_category_other">سایر</string>
-    <string name="feedback_details_title">جزئیات</string>
     <string name="feedback_game_label">بازی از کتابخانه شما (اختیاری)</string>
     <string name="feedback_game_placeholder">جستجو با عنوان یا سریال، یا تایپ دستی یک بازی</string>
     <string name="feedback_game_loading">در حال بارگذاری کتابخانه بازی شما…</string>
@@ -2026,9 +1780,6 @@
     <string name="feedback_message_label">بازخورد شما</string>
     <string name="feedback_message_placeholder">به ما بگویید چه اتفاقی افتاد، چه انتظاری داشتید و چگونه می‌توانیم آن را بازتولید کنیم.</string>
     <string name="feedback_character_counter">%1$d / %2$d</string>
-    <string name="feedback_attachments_title">پیوست‌ها</string>
-    <string name="feedback_attachments_help">حداکثر %1$d عکس، ویدیو، گزارش (Log)، فایل ذخیره یا سایر فایل‌ها اضافه کنید. حداکثر %2$d مگابایت برای هر فایل و در مجموع %3$d مگابایت.</string>
-    <string name="feedback_attachments_compact_help">حداکثر %1$d فایل · هر کدام %2$d مگابایت · در مجموع %3$d مگابایت</string>
     <string name="feedback_add_attachment">افزودن پیوست</string>
     <string name="feedback_attachment_source_title">انتخاب نوع پیوست</string>
     <string name="feedback_add_media">عکس یا ویدیو</string>
@@ -2109,7 +1860,6 @@
     <string name="settings_touchscreen_left_stick_sensitivity">حساسیت آنالوگ چپ روی صفحه لمسی</string>
     <string name="settings_help_touchscreen_left_stick_sensitivity">میزان تأثیر فاصله کشیدن روی صفحه بر استیک چپ مجازی را تنظیم می‌کند. این تنظیم حساسیت استیک چپ قابل مشاهده را تغییر نمی‌دهد.</string>
     <string name="shell_cheat_manager">مدیریت تقلب‌ها</string>
-    <string name="content_select_game">یک بازی از کتابخانه انتخاب کنید</string>
     <string name="content_library_empty">بازی سازگاری در کتابخانه پیدا نشد.</string>
     <string name="content_serial_unknown">شماره سریال نامشخص است</string>
     <string name="content_catalog_loading">در حال بارگیری فهرست آنلاین…</string>
@@ -2126,8 +1876,6 @@
     <string name="texture_catalog_title">بسته‌های بافت برای بازی‌های شما</string>
     <string name="texture_catalog_description">برای دیدن بسته‌های بافت سازگار انجمن، یک بازی را انتخاب کنید.</string>
     <string name="texture_catalog_no_packs">هنوز بسته بافت تأییدشده‌ای برای این بازی موجود نیست.</string>
-    <string name="texture_catalog_install_success">بسته بافت نصب و جایگزینی بافت فعال شد.</string>
-    <string name="texture_catalog_install_failed">بسته بافت با اطمینان بارگیری یا نصب نشد.</string>
     <string name="texture_catalog_pack_meta">نسخه %1$s • %2$s • %3$d فایل</string>
     <string name="texture_download_channel_name">بارگیری بافت‌ها</string>
     <string name="texture_download_channel_description">بارگیری و نصب بسته‌های بافت در پس‌زمینه</string>
@@ -2185,7 +1933,6 @@
     <string name="cheat_manager_category_stats">آمار و رکوردها</string>
     <string name="cheat_manager_category_hotkeys">ترکیب دکمه‌ها</string>
     <string name="cheat_manager_category_other">سایر</string>
-    <string name="content_select_game_named">بازی انتخاب‌شده: %1$s</string>
     <string name="settings_network_mode">حالت شبکه</string>
     <string name="settings_network_mode_online">آنلاین (Sockets)</string>
     <string name="settings_network_mode_local_host">میزبانی بازی محلی</string>
@@ -2208,7 +1955,6 @@
     <string name="settings_enable_fastmem_desc">برای JIT پردازنده EE از دسترسی مستقیم به حافظه مجازی استفاده می‌کند. فقط برای بررسی خرابی یا مشکل کامپایلر مجدد غیرفعال کنید.</string>
     <string name="settings_help_enable_fastmem">نشانی‌های PS2 را به یک محدوده رزروشده در حافظه دستگاه نگاشت می‌کند تا عملیات بازکامپایل‌شده از پردازشگرهای کندتر عبور نکنند. برای بازی عادی روشن بماند. خاموش کردن آن کارایی را بسیار کاهش می‌دهد، اما به تشخیص خطاهای Fastmem یا مشکلات نگاشت حافظه در دستگاه‌های خاص کمک می‌کند. برای اعمال، بازی را دوباره اجرا کنید.</string>
     <string name="settings_theme_custom">سفارشی</string>
-    <string name="settings_theme_custom_locked">سفارشی (PRO)</string>
     <string name="settings_theme_manager">مدیریت تم</string>
     <string name="settings_theme_manager_desc">ایجاد و پیش‌نمایش یک تم رابط کاربری کاملاً سفارشی</string>
     <string name="settings_theme_manager_locked">در دسترس با PRO</string>
@@ -2237,16 +1983,12 @@
     <string name="theme_manager_preset_sunset">غروب</string>
     <string name="theme_manager_preset_monochrome">تک‌رنگ</string>
     <string name="theme_manager_live_preview">پیش‌نمایش زنده رابط</string>
-    <string name="theme_manager_preview_title">بازی‌های شما</string>
-    <string name="theme_manager_preview_body">سطوح، متن، رنگ‌ها و اشکال فوراً به‌روز می‌شوند.</string>
     <string name="theme_manager_preview_library">کتابخانه بازی</string>
     <string name="theme_manager_preview_continue">ادامه بازی</string>
     <string name="theme_manager_preview_game_one">بازی اخیر</string>
     <string name="theme_manager_preview_game_two">مجموعه بازی</string>
     <string name="theme_manager_preview_appearance">ظاهر</string>
     <string name="theme_manager_preview_appearance_desc">تنظیمات تم و رابط کاربری</string>
-    <string name="theme_manager_preview_toggle">گزینه رابط کاربری</string>
-    <string name="theme_manager_preview_toggle_desc">کنترل‌ها سبک تم انتخاب‌شده را حفظ می‌کنند.</string>
     <string name="theme_manager_preview_button">اقدام اصلی</string>
     <string name="theme_manager_preview_secondary_button">ثانویه</string>
     <string name="theme_manager_preview_selected">انتخاب‌شده</string>
@@ -2260,7 +2002,6 @@
     <string name="theme_manager_preview_caption">توضیحات ثانویه و متن پشتیبان</string>
     <string name="theme_manager_preview_outlined_card">کارت حاشیه‌دار</string>
     <string name="theme_manager_preview_divider">جداکننده ظریف بین تنظیمات</string>
-    <string name="theme_manager_colors">پالت رنگ</string>
     <string name="theme_manager_studio">استودیوی تم</string>
     <string name="theme_manager_category_actions">اقدامات</string>
     <string name="theme_manager_category_accents">تأکیدها</string>
@@ -2275,8 +2016,6 @@
     <string name="theme_manager_group_text">عناوین، متن بدنه و توضیحات</string>
     <string name="theme_manager_group_outlines">حاشیه‌ها و جداکننده‌ها</string>
     <string name="theme_manager_group_errors">خطاها و هشدارها</string>
-    <string name="theme_manager_expand_group">نمایش کنترل‌های دقیق</string>
-    <string name="theme_manager_collapse_group">پنهان کردن کنترل‌های دقیق</string>
     <string name="theme_manager_hex_color">رنگ هگز</string>
     <string name="theme_manager_hex_hint">استفاده از #RRGGBB</string>
     <string name="theme_manager_color_primary">تأکید اصلی</string>
@@ -2327,7 +2066,6 @@
     <string name="theme_manager_usage_on_error">محتوای مستقیم روی رنگ خطا</string>
     <string name="theme_manager_usage_error_container">پس‌زمینه پیام‌های هشدار و خطا</string>
     <string name="theme_manager_usage_on_error_container">متن داخل پیام‌های هشدار و خطا</string>
-    <string name="theme_manager_rounding">گردی اجزا</string>
     <string name="theme_manager_rounding_small">کوچک</string>
     <string name="theme_manager_rounding_medium">متوسط</string>
     <string name="theme_manager_rounding_large">بزرگ</string>
@@ -2347,8 +2085,6 @@
     <string name="touch_control_creator_delete">حذف</string>
     <string name="touch_control_creator_empty">هنوز کنترل سفارشی وجود ندارد</string>
     <string name="touch_control_creator_empty_desc">اینجا دکمه اضافی بسازید. کنترل‌های استاندارد و ویرایشگر طرح‌بندی تغییر نمی‌کنند.</string>
-    <string name="touch_control_creator_live_canvas">بوم زنده بازی</string>
-    <string name="touch_control_creator_drag_hint">کنترل را بکشید یا از لغزنده‌های موقعیت دقیق استفاده کنید.</string>
     <string name="touch_control_creator_identity">هویت و اقدام</string>
     <string name="touch_control_creator_name">نام کنترل</string>
     <string name="touch_control_creator_action">اقدام کنترلر</string>
@@ -2365,8 +2101,6 @@
     <string name="touch_control_creator_width">عرض</string>
     <string name="touch_control_creator_height">ارتفاع</string>
     <string name="touch_control_creator_corner">شعاع گوشه</string>
-    <string name="touch_control_creator_position_x">موقعیت افقی</string>
-    <string name="touch_control_creator_position_y">موقعیت عمودی</string>
     <string name="touch_control_creator_appearance">رنگ‌ها و حاشیه</string>
     <string name="touch_control_creator_fill">پر کردن دکمه</string>
     <string name="touch_control_creator_foreground">نماد یا متن</string>
@@ -2411,7 +2145,6 @@
     <string name="touch_control_creator_local_preview">پیش‌نمایش زنده دکمه</string>
     <string name="touch_control_creator_normal_state">عادی</string>
     <string name="touch_control_creator_pressed_state">فشرده</string>
-    <string name="touch_control_creator_canvas_label">هم‌پوشانی بازی</string>
     <string name="touch_control_creator_presets">سبک‌های شروع</string>
     <string name="touch_control_creator_preset_classic">کلاسیک</string>
     <string name="touch_control_creator_preset_glass">شیشه‌ای</string>
@@ -2435,19 +2168,14 @@
     <string name="hub_tab_videos">ویدیوها</string>
     <string name="hub_tab_history">تاریخچه PS2</string>
     <string name="hub_tab_manuals">راهنماها</string>
-    <string name="hub_tab_themes">پوسته‌ها</string>
-    <string name="hub_empty_themes">هنوز پوسته قابل دانلودی وجود ندارد.</string>
     <string name="hub_theme_filter_all">همه</string>
     <string name="hub_theme_filter_free">رایگان</string>
     <string name="hub_theme_filter_pro">Pro</string>
-    <string name="hub_theme_filter_dark">تیره</string>
-    <string name="hub_theme_filter_light">روشن</string>
     <string name="hub_theme_installed">نصب‌شده</string>
     <string name="hub_theme_applied">اعمال‌شده</string>
     <string name="hub_theme_update_available">به‌روزرسانی موجود است</string>
     <string name="hub_theme_requires_newer_app">به نسخه جدیدتر برنامه نیاز دارد</string>
     <string name="hub_theme_action_install">نصب</string>
-    <string name="hub_theme_action_install_apply">نصب و اعمال</string>
     <string name="hub_theme_action_update">به‌روزرسانی</string>
     <string name="hub_theme_action_apply">اعمال</string>
     <string name="store_try_on">امتحان کن</string>
@@ -2455,9 +2183,6 @@
     <string name="store_try_on_hint">پوسته تا وقتی نگاه می‌کنید فعال می‌ماند؛ با ترک این صفحه پوستهٔ خودتان برمی‌گردد.</string>
     <string name="store_update_all">به‌روزرسانی همه (%1$d)</string>
     <string name="hub_theme_action_remove">حذف</string>
-    <string name="hub_theme_install_failed">نصب پوسته ناموفق بود</string>
-    <string name="hub_theme_installed_message">پوسته نصب شد</string>
-    <string name="hub_theme_requires_pro">این پوسته به Pro نیاز دارد</string>
     <string name="hub_related_materials">مطالب مرتبط</string>
     <string name="hub_tab_favorites">ذخیره شده</string>
     <string name="hub_mode_discover">کاوش</string>
@@ -2470,7 +2195,6 @@
     <string name="hub_close">بستن</string>
     <string name="hub_save">ذخیره</string>
     <string name="hub_remove_saved">حذف از ذخیره‌شده‌ها</string>
-    <string name="hub_share">اشتراک‌گذاری</string>
     <string name="hub_open_source">باز کردن منبع</string>
     <string name="hub_sources">منابع</string>
     <string name="hub_watch_video">تماشای ویدیو</string>
@@ -2484,26 +2208,12 @@
     <string name="hub_article_load_failed">این مقاله بارگیری نشد.</string>
     <string name="hub_offline_cached">حالت آفلاین · نمایش محتوای ذخیره‌شده</string>
     <string name="hub_language_fallback">این محتوا به زبان انگلیسی نمایش داده می‌شود.</string>
-    <string name="hub_updated">محتوای هاب به‌روز است.</string>
-    <string name="hub_read_article">خواندن مقاله</string>
     <string name="hub_featured">برگزیده</string>
-    <string name="hub_image">تصویر مقاله</string>
-    <string name="hub_open_image">باز کردن تصویر</string>
     <string name="hub_save_image">ذخیره تصویر</string>
     <string name="hub_image_saved">تصویر در Pictures/EmuCore ذخیره شد.</string>
     <string name="hub_image_save_failed">تصویر ذخیره نشد.</string>
-    <string name="hub_image_rights_restricted">ذخیره این تصویر امکان‌پذیر نیست.</string>
-    <string name="hub_content_unavailable">این محتوا دیگر در دسترس نیست.</string>
-    <string name="hub_video_unavailable">این ویدیو در دسترس نیست.</string>
-    <string name="hub_date_updated">به‌روزرسانی شده در %1$s</string>
-    <string name="hub_history_year">سال %1$d</string>
     <string name="hub_source_count">%1$d منبع</string>
-    <string name="hub_item_saved">ذخیره شد</string>
-    <string name="hub_item_removed">از ذخیره‌شده‌ها حذف شد</string>
     <string name="hub_image_counter">%1$d از %2$d</string>
-    <string name="hub_callout_info">اطلاعات</string>
-    <string name="hub_callout_warning">مهم</string>
-    <string name="hub_sort_and_filter">مرتب‌سازی و فیلتر</string>
     <string name="hub_sort_by">مرتب‌سازی بر اساس</string>
     <string name="hub_filter_by">فیلتر بر اساس</string>
     <string name="hub_featured_only">فقط برگزیده‌ها</string>
@@ -2597,7 +2307,6 @@
     <string name="settings_display_crop_pixels_unit">px</string>
     <string name="settings_help_display_crop">اوراسکن ناپایدار یا پیکسل‌های خراب را از هر سمت در منبع رندر حذف می‌کند. اگر بازی نیاز ندارد همه سمت‌ها را روی 0 بگذارید؛ برش پیش از مقیاس‌بندی نسبت تصویر اعمال می‌شود.</string>
     <string name="discord_title">Discord</string>
-    <string name="discord_subtitle">حساب و فعالیت بازی</string>
     <string name="discord_rich_presence_title">Discord Rich Presence</string>
     <string name="discord_intro">Discord را متصل کنید تا نشان دهد با EmuCoreX بازی می‌کنید. شما دقیقاً تعیین می‌کنید چه اطلاعاتی از بازی به اشتراک گذاشته شود.</string>
     <string name="discord_connected_account">حساب متصل</string>
@@ -2675,7 +2384,6 @@
     <string name="network_local_link_desc">دو دستگاه را در یک Wi-Fi یا نقطه اتصال تلفن وصل کنید.</string>
     <string name="network_internet_link_title">لینک اینترنت</string>
     <string name="network_internet_link_desc">یک بازی PS2 LAN را با دستگاه دیگری از طریق اینترنت با استفاده از کد اتاق بازی کنید.</string>
-    <string name="network_internet_link_preparing">حمل و نقل اتاق ایمن در حال راه اندازی است. ایجاد اتاق و پیوستن در اینجا نمایش داده می شود.</string>
     <string name="network_remote_play_title">پخش از راه دور</string>
     <string name="network_remote_play_notification">صفحه بازی شما در حال اشتراک گذاری است</string>
     <string name="network_advanced_desc">این گزینه های DEV9 و DNS توسط شبکه PS2 به اشتراک گذاشته شده است. آنها را تنها زمانی تغییر دهید که راهنمای سرور یا مرحله عیب‌یابی از شما بخواهد.</string>
@@ -2798,7 +2506,6 @@
     <string name="achievement_points_format">%1$d pts</string>
     <string name="achievement_progress_format">%1$d / %2$d</string>
     <string name="achievement_summary_format">%1$d of %2$d unlocked · %3$d pts</string>
-    <string name="achievement_empty">Your achievements will appear here after you start playing.</string>
     <string name="achievement_first_game_title">First launch</string>
     <string name="achievement_first_game_description">Play your first game.</string>
     <string name="achievement_five_games_title">Explorer</string>
@@ -2827,7 +2534,6 @@
     <string name="profile_features_title">Profile features</string>
     <string name="profile_devices_count">Devices · %1$d</string>
     <string name="profile_cloud_count">Cloud · %1$d</string>
-    <string name="profile_friends_count">Friends: %1$d</string>
     <string name="profile_devices_title">Your devices</string>
     <string name="profile_devices_description">Device details use a random app identifier, never a hardware ID. You choose whether one device is visible in your public profile.</string>
     <string name="profile_devices_empty">No registered devices yet.</string>
@@ -2864,7 +2570,6 @@
     <string name="profile_friend_removed">Friendship removed.</string>
     <string name="profile_player_blocked">Player blocked.</string>
     <string name="profile_player_unblocked">Player unblocked.</string>
-    <string name="profile_social_center_summary">Requests %1$d · blocked %2$d</string>
     <string name="profile_social_center_title">Friends and notifications</string>
     <string name="profile_friend_requests">Friend requests</string>
     <string name="profile_friend_requests_empty">No incoming requests.</string>
@@ -2880,7 +2585,6 @@
     <string name="profile_device_deleted">دستگاه حذف شد</string>
     <string name="profile_friend_remove_title">حذف دوست؟</string>
     <string name="profile_friend_remove_confirm">%1$s را از دوستان حذف کنیم؟</string>
-    <string name="profile_achievements_empty">هنوز موفقیتی باز نشده است</string>
     <string name="drive_title">Google Drive</string>
     <string name="drive_settings_tab">تنظیمات</string>
     <string name="drive_description">از تنظیمات، کارت‌های حافظه، وضعیت‌های ذخیره، تقلب‌ها و ظاهر در Drive خود پشتیبان بگیرید. بازی‌ها، BIOS، حافظهٔ نهان و اطلاعات ورود شامل نمی‌شوند.</string>
@@ -2945,7 +2649,6 @@
     <string name="home_hidden_show_all">نمایش همه</string>
     <string name="home_hidden_update_failed">تغییر وضعیت نمایش موارد ممکن نشد. دوباره تلاش کنید.</string>
     <string name="texture_opt_title">فشرده‌سازی بافت</string>
-    <string name="texture_opt_description">قالب واردکردن و دانلودهای جدید را انتخاب کنید. بسته‌های نصب‌شده تغییر نمی‌کنند.</string>
     <string name="texture_opt_none">بدون تبدیل</string>
     <string name="texture_opt_quality_help">بلوک‌های بزرگ‌تر ASTC حافظهٔ گرافیکی کمتری مصرف می‌کنند اما ممکن است جزئیات را از دست بدهند. 4×4 کیفیت‌محور است؛ 6×6 اندازه و جزئیات را متعادل می‌کند؛ 8×8 و بزرگ‌تر فشرده‌تر است. رمزگذاری زمان و باتری مصرف می‌کند. برای تغییر کیفیت، اصل بسته را دوباره وارد کنید.</string>
     <string name="texture_opt_original_quality">نگهداری PNG/DDS اصلی بدون افت کیفیت اضافی.</string>
@@ -2961,7 +2664,6 @@
     <string name="texture_opt_running">در حال بهینه‌سازی بافت‌ها</string>
     <string name="texture_opt_waiting">در انتظار بسته‌شدن بازی</string>
     <string name="texture_opt_optimize">بهینه‌سازی بسته</string>
-    <string name="texture_opt_choose_quality">ابتدا کیفیت ASTC را در تنظیمات فشرده‌سازی انتخاب کنید.</string>
     <string name="texture_opt_busy">عملیات دیگری برای بافت‌ها در حال اجرا یا متوقف است.</string>
     <string name="texture_opt_unsupported">این دستگاه از ASTC پشتیبانی نمی‌کند. بدون تبدیل را انتخاب کنید.</string>
     <string name="texture_opt_paused_hint">پیشرفت ذخیره شد. هر زمان آماده بودید ادامه دهید.</string>
@@ -3041,40 +2743,6 @@
     <string name="game_serial_dialog_cancel">لغو</string>
     <string name="game_serial_dialog_saved">شماره سریال بازی به‌روزرسانی شد</string>
 
-    <string name="shader_prep_offer_title">سایه‌زن‌های مشترک Vulkan آماده شوند؟</string>
-    <string name="shader_prep_offer_body">پیش از شروع، سایه‌زن‌های مشترک Vulkan را روی دستگاه گرافیکی فعلی آماده کنید. ممکن است بازی‌ها به نسخه‌های بیشتری از سایه‌زن‌ها نیاز داشته باشند. این کار ممکن است کمی زمان ببرد.</string>
-    <string name="shader_prep_prepare">آماده‌سازی</string>
-    <string name="shader_prep_skip">رد کردن</string>
-    <string name="shader_prep_progress">%1$d از %2$d سایه‌زن مشترک آماده است</string>
-    <string name="shader_prep_cached">از پیش موجود: %1$d</string>
-    <string name="shader_prep_in_flight">در حال کامپایل: %1$d</string>
-    <string name="shader_prep_failures">ناموفق: %1$d</string>
-    <string name="shader_prep_cancelled">لغوشده: %1$d</string>
-    <string name="shader_prep_adapter">دستگاه گرافیکی: %1$s</string>
-    <string name="shader_prep_cancel">لغو آماده‌سازی</string>
-    <string name="shader_prep_resume">ادامه آماده‌سازی</string>
-    <string name="shader_prep_continue_game">ادامه به بازی</string>
-    <string name="shader_prep_complete">آماده‌سازی سایه‌زن‌های مشترک کامل شد</string>
-    <string name="shader_prep_checkpoint_saved">حافظه نهان سایه‌زن‌ها ذخیره شد</string>
-    <string name="shader_prep_error_unsupported">آماده‌سازی سایه‌زن‌ها برای این پیکربندی در دسترس نیست.</string>
-    <string name="shader_prep_error_generic">آماده‌سازی سایه‌زن‌ها کامل نشد.</string>
-    <string name="shader_prep_state_idle">آماده برای آماده‌سازی</string>
-    <string name="shader_prep_state_waiting_for_lifecycle">در انتظار شبیه‌ساز</string>
-    <string name="shader_prep_state_starting">شروع آماده‌سازی</string>
-    <string name="shader_prep_state_running">در حال آماده‌سازی سایه‌زن‌ها</string>
-    <string name="shader_prep_state_cancelling">در حال لغو آماده‌سازی</string>
-    <string name="shader_prep_state_completed">آماده‌سازی کامل شد</string>
-    <string name="shader_prep_state_cancelled">آماده‌سازی لغو شد</string>
-    <string name="shader_prep_state_failed">آماده‌سازی ناموفق بود</string>
-    <string name="shader_prep_state_unsupported">آماده‌سازی در دسترس نیست</string>
-    <string name="shader_prep_error_lifecycle_busy">شبیه‌ساز مشغول است. پس از بستن بازی دوباره تلاش کنید.</string>
-    <string name="shader_prep_error_unsupported_renderer">آماده‌سازی سایه‌زن‌ها به Vulkan نیاز دارد.</string>
-    <string name="shader_prep_error_cache_disabled">برای آماده‌سازی سایه‌زن‌ها حافظه نهان را فعال کنید.</string>
-    <string name="shader_prep_error_missing_source">کد منبع سایه‌زن‌ها در دسترس نیست.</string>
-    <string name="shader_prep_error_device_creation_failed">راه‌اندازی دستگاه گرافیکی ممکن نشد.</string>
-    <string name="shader_prep_error_pipeline_failures">برخی سایه‌زن‌ها آماده نشدند.</string>
-    <string name="shader_prep_error_checkpoint_failed">ذخیره حافظه نهان سایه‌زن‌ها ممکن نشد.</string>
-    <string name="shader_prep_error_internal_error">هنگام آماده‌سازی سایه‌زن‌ها خطایی رخ داد.</string>
     <string name="gamedb_setting_coalesce_render_passes">ادغام گذرهای رندر</string>
     <string name="gamedb_setting_copy_road_maximum_blending">بیشترین سطح ترکیب هنگام کپی هدف رندر</string>
 
@@ -3112,7 +2780,6 @@
     <string name="settings_mouse_aim_left_stick">استیک چپ</string>
     <string name="settings_mouse_aim_mode_desc">یک استیک آنالوگ را با ماوس حرکت دهید.</string>
     <string name="settings_mouse_sensitivity">حساسیت ماوس</string>
-    <string name="settings_mouse_sensitivity_desc">تنظیم کنید ماوس چقدر استیک شبیه‌سازی‌شده را حرکت دهد.</string>
     <string name="settings_mouse_invert_y">معکوس‌کردن محور Y ماوس</string>
     <string name="settings_mouse_invert_y_desc">نشانه‌گیری عمودی ماوس را معکوس می‌کند.</string>
     <string name="settings_mouse_capture">گرفتن نشانگر ماوس</string>
@@ -3127,7 +2794,6 @@
     <string name="settings_keyboard_mouse_use_global">استفاده از تنظیمات سراسری صفحه‌کلید/ماوس</string>
     <string name="settings_keyboard_mouse_use_global_desc">حذف بازنویسی صفحه‌کلید و ماوس مخصوص این بازی.</string>
     <string name="settings_mouse_smoothing">نرم‌کردن ماوس</string>
-    <string name="settings_mouse_smoothing_desc">حرکات کوچک ماوس را برای نشانه‌گیری پایدارتر نرم می‌کند.</string>
     <string name="settings_mouse_invert_x">معکوس‌کردن محور X ماوس</string>
     <string name="settings_mouse_invert_x_desc">نشانه‌گیری افقی ماوس را معکوس می‌کند.</string>
     <string name="settings_mouse_left_handed">ماوس چپ‌دست</string>
@@ -3380,7 +3046,6 @@
     <string name="ps2ui_mc_no_data">داده‌ای وجود ندارد.</string>
     <string name="ps2ui_games_tab_recent">اخیر</string>
     <string name="projects_title">پروژه‌های دیگر ما</string>
-    <string name="projects_subtitle">شبیه‌ساز و برنامه‌های بیشتر از خانواده EmuCore.</string>
     <string name="projects_badge_on_play">در Google Play</string>
     <string name="projects_badge_coming_to_play">به‌زودی در Google Play</string>
     <string name="projects_badge_open_source">متن‌باز</string>
@@ -3399,7 +3064,6 @@
     <string name="projects_desc_r">شبیه‌ساز و کتابخانه PlayStation 1 با هسته ECR، JIT برای ARM64 و پوسته BIOS بومی.</string>
     <string name="projects_desc_v">شبیه‌ساز PlayStation Vita با هسته ECV، کتابخانه، فهرست و نصب VPK/PKG.</string>
     <string name="store_title">فروشگاه</string>
-    <string name="store_subtitle">تم‌ها، تصویر زمینه‌ها، صداها و کنترل‌ها</string>
     <string name="store_tab_themes">تم‌ها</string>
     <string name="store_tab_wallpapers">تصویر زمینه</string>
     <string name="store_tab_sounds">صداها</string>
@@ -3424,8 +3088,6 @@
     <string name="store_preview_stop">توقف</string>
     <string name="store_msg_preview_failed">پیش‌شنود ناموفق بود. اتصال خود را بررسی کنید.</string>
     <string name="store_font_sample">متن نمونه: روباه قهوه‌ای چابک از روی سگ تنبل می‌پرد. 0123456789</string>
-    <string name="store_search">جستجو در فروشگاه</string>
-    <string name="store_search_hint">نام یا برچسب</string>
     <string name="store_featured">ویژه</string>
     <string name="store_sort">مرتب‌سازی</string>
     <string name="store_similar">مشابه</string>
@@ -3651,7 +3313,6 @@
     <string name="play_time_no_sessions_body">یک بازی را اجرا کنید تا نشست‌های بازی شما اینجا نمایش داده شوند.</string>
     <string name="play_time_no_game_sessions_body">این بازی هنوز انجام نشده است. آن را اجرا کنید تا نشست‌های بازی آن اینجا نمایش داده شوند.</string>
     <string name="play_time_today">امروز</string>
-    <string name="play_time_yesterday">دیروز</string>
     <string name="play_time_source_profile">همگام‌شده با پروفایل شما</string>
     <string name="play_time_source_device">ذخیره‌شده در این دستگاه</string>
     <string name="play_time_source_fallback">پروفایل در دسترس نیست؛ داده‌های این دستگاه نمایش داده می‌شود</string>

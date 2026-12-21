@@ -1,6 +1,7 @@
 package com.sbro.emucorex.ui.common
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
@@ -12,6 +13,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusEventModifierNode
 import androidx.compose.ui.focus.FocusState
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.onFocusEvent
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.toRect
@@ -131,6 +133,14 @@ fun Modifier.focusFrame(shape: Shape, visibleSize: DpSize = DpSize.Unspecified):
  */
 @Composable
 fun Modifier.focusSilhouette(): Modifier = focusShapeless(focusFrameWidth())
+
+/**
+ * A tap on the dimmed area around a dialog or a menu. Nothing is drawn there, so the gamepad must
+ * not stop at it; the back button does the same.
+ */
+fun Modifier.clickableBackdrop(onClick: () -> Unit): Modifier = this
+    .focusProperties { canFocus = false }
+    .clickable(interactionSource = null, indication = null, onClick = onClick)
 
 /** The focus on a control that is only text: a frame would be a box around nothing, so the text lights up. */
 @Composable

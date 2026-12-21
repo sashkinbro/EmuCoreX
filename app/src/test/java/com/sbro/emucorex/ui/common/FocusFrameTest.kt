@@ -30,6 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.asAndroidBitmap
@@ -38,8 +39,10 @@ import androidx.compose.ui.input.InputModeManager
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import com.sbro.emucorex.core.GamepadManager
 import com.sbro.emucorex.core.LocalTvUiEnvironment
@@ -326,6 +329,43 @@ class FocusFrameTest {
         compose.runOnIdle { assertTrue("$value", value <= 100f); elsewhere.requestFocus() }
         compose.runOnIdle { saved.clear(); press(KeyEvent.KEYCODE_DPAD_LEFT) }
         compose.runOnIdle { assertEquals("the slider is left alone without the focus", emptyList<Float>(), saved) }
+    }
+
+    /** The dimmed area around a menu shows nothing, so the gamepad never stops there; a tap still closes the menu. */
+    @Test
+    fun gamepadNeverStopsAtTheDimmedArea() {
+        gamepads(1)
+        var focusedName = ""
+        var closed = 0
+        compose.setContent {
+            inputMode = LocalInputModeManager.current
+            ProvideGamepadUiNavigation()
+            Box(Modifier.size(300.dp)) {
+                Box(Modifier.testTag("around").matchParentSize().onFocusChanged { if (it.isFocused) focusedName = "around" }.clickableBackdrop { closed++ })
+                Column(Modifier.padding(100.dp)) {
+                    for (name in listOf("item 1", "item 2")) {
+                        Box(
+                            Modifier.then(if (name == "item 1") Modifier.focusRequester(target) else Modifier)
+                                .onFocusChanged { if (it.isFocused) focusedName = name }.clickable {}.size(40.dp)
+                        )
+                    }
+                }
+            }
+            // A dialog's dimmed area holds its card instead of lying behind it.
+            Box(Modifier.size(200.dp).clickableBackdrop {}.padding(50.dp)) {
+                Box(Modifier.focusRequester(elsewhere).onFocusChanged { if (it.isFocused) focusedName = "card" }.clickable {}.size(40.dp))
+            }
+        }
+        focus()
+        for (key in listOf(KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_DPAD_UP)) {
+            compose.runOnIdle { press(key) }
+            compose.runOnIdle { assertEquals("item 1", focusedName) }
+        }
+        compose.runOnIdle { press(KeyEvent.KEYCODE_DPAD_DOWN) }
+        compose.runOnIdle { assertEquals("item 2", focusedName); elsewhere.requestFocus() }
+        compose.runOnIdle { assertEquals("card", focusedName) }
+        compose.onNodeWithTag("around").performTouchInput { click(Offset(250f, 250f)) }
+        compose.runOnIdle { assertEquals(1, closed) }
     }
 
     private fun press(key: Int) = GamepadUiInputRouter.handleKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, key))
