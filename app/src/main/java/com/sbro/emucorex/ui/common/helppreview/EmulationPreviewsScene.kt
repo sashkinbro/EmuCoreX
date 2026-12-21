@@ -9,7 +9,6 @@ import com.sbro.emucorex.R
 import com.sbro.emucorex.ui.common.helppreview.EmuKit.AMBER
 import com.sbro.emucorex.ui.common.helppreview.EmuKit.BLUE
 import com.sbro.emucorex.ui.common.helppreview.EmuKit.CORAL
-import com.sbro.emucorex.ui.common.helppreview.EmuKit.GOLD
 import com.sbro.emucorex.ui.common.helppreview.EmuKit.GREEN
 import com.sbro.emucorex.ui.common.helppreview.EmuKit.INK
 import com.sbro.emucorex.ui.common.helppreview.EmuKit.MUTED

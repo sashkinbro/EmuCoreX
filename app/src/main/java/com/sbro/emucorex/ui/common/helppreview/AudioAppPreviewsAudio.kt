@@ -5,7 +5,6 @@ import com.sbro.emucorex.R
 import com.sbro.emucorex.ui.common.helppreview.AudioAppKit.AMBER
 import com.sbro.emucorex.ui.common.helppreview.AudioAppKit.BLUE
 import com.sbro.emucorex.ui.common.helppreview.AudioAppKit.FAINT
-import com.sbro.emucorex.ui.common.helppreview.AudioAppKit.GREEN
 import com.sbro.emucorex.ui.common.helppreview.AudioAppKit.INK
 import com.sbro.emucorex.ui.common.helppreview.AudioAppKit.MUTED
 import com.sbro.emucorex.ui.common.helppreview.AudioAppKit.ORANGE
@@ -14,7 +13,6 @@ import com.sbro.emucorex.ui.common.helppreview.AudioAppKit.PANEL_HI
 import com.sbro.emucorex.ui.common.helppreview.AudioAppKit.RED
 import com.sbro.emucorex.ui.common.helppreview.AudioAppKit.TEAL
 import com.sbro.emucorex.ui.common.helppreview.AudioAppKit.alpha
-import com.sbro.emucorex.ui.common.helppreview.AudioAppKit.bar
 import com.sbro.emucorex.ui.common.helppreview.AudioAppKit.chip
 import com.sbro.emucorex.ui.common.helppreview.AudioAppKit.dot
 import com.sbro.emucorex.ui.common.helppreview.AudioAppKit.frac
@@ -23,7 +21,6 @@ import com.sbro.emucorex.ui.common.helppreview.AudioAppKit.label
 import com.sbro.emucorex.ui.common.helppreview.AudioAppKit.line
 import com.sbro.emucorex.ui.common.helppreview.AudioAppKit.mix
 import com.sbro.emucorex.ui.common.helppreview.AudioAppKit.path
-import com.sbro.emucorex.ui.common.helppreview.AudioAppKit.ring
 import com.sbro.emucorex.ui.common.helppreview.AudioAppKit.rr
 import com.sbro.emucorex.ui.common.helppreview.AudioAppKit.rrStroke
 import com.sbro.emucorex.ui.common.helppreview.AudioAppKit.smooth
@@ -31,7 +28,6 @@ import com.sbro.emucorex.ui.common.helppreview.AudioAppKit.stroke
 import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.floor
-import kotlin.math.max
 import kotlin.math.sin
 
 // ---- Shared audio pieces ------------------------------------------------------------------------

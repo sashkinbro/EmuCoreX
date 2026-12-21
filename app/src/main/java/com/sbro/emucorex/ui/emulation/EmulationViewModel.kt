@@ -68,7 +68,6 @@ import com.sbro.emucorex.data.PerGameInterfaceSettings
 import com.sbro.emucorex.data.PerGameSettingsRepository
 import com.sbro.emucorex.data.RemoteCheatPack
 import com.sbro.emucorex.data.RemoteContentCatalogRepository
-import com.sbro.emucorex.data.resolveShaderChain
 import com.sbro.emucorex.data.toggleStick
 import com.sbro.emucorex.data.validatePerGameMemoryCardName
 import com.sbro.emucorex.data.TouchControlsLayoutProfile
