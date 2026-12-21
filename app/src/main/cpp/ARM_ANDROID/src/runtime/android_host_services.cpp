@@ -5,6 +5,9 @@
 
 #include "emucorex/android_crash_diagnostics.h"
 #include "emucorex/android_runtime.h"
+#if defined(EMUCOREX_PGO_GENERATE)
+#include "emucorex/pgo_profile.h"
+#endif
 #include "emucorex/retro_achievements_android.h"
 
 #include "pcsx2/Achievements.h"
@@ -454,11 +457,17 @@ void Host::OnVMStarted()
 void Host::OnVMDestroyed()
 {
 	EMUCOREX_DIAGNOSTIC_LOG_WRITE(ANDROID_LOG_INFO, LOG_TAG, "VM destroyed");
+#if defined(EMUCOREX_PGO_GENERATE)
+	emucorex::android::WritePgoProfile();
+#endif
 }
 
 void Host::OnVMPaused()
 {
 	EMUCOREX_DIAGNOSTIC_LOG_WRITE(ANDROID_LOG_INFO, LOG_TAG, "VM paused");
+#if defined(EMUCOREX_PGO_GENERATE)
+	emucorex::android::WritePgoProfile();
+#endif
 }
 
 void Host::OnVMResumed()
