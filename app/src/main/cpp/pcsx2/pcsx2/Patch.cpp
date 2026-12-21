@@ -25,6 +25,7 @@
 #include "fmt/format.h"
 
 #include <algorithm>
+#include <atomic>
 #include <cstring>
 #include <span>
 #include <sstream>
@@ -133,6 +134,17 @@ namespace Patch
 	static u32 s_cheats_counts = 0;
 
 	static std::vector<const PatchCommand*> s_active_patches;
+
+	// s_active_patches split in the order it is applied: GameDB and game patches (journalled, so
+	// turning one off can undo its writes), then cheats (not journalled). Cheats always come last
+	// in s_active_patches, so applying the two lists one after the other keeps the order.
+	static std::vector<const PatchCommand*> s_active_undoable;
+	static std::vector<const PatchCommand*> s_active_cheats;
+	static UndoJournal s_undo_journal;
+	// Set when the active patches change; the next vsync pass of each CPU puts back what patches
+	// that are no longer active wrote (it is the place where that CPU's memory may be written).
+	static std::atomic<bool> s_revert_ee_pending{false};
+	static std::atomic<bool> s_revert_iop_pending{false};
 	static std::vector<DynamicPatch> s_active_gamedb_dynamic_patches;
 	static std::vector<DynamicPatch> s_active_pnach_dynamic_patches;
 	static std::vector<std::string> s_enabled_cheats;
@@ -728,6 +740,9 @@ u32 Patch::EnablePatches(const std::vector<PatchGroup>* patches, const std::vect
 
 				EEMemoryInterface ee;
 				IOPMemoryInterface iop;
+				JournalingMemory journal_ee(ee, s_undo_journal, CPU_EE);
+				JournalingMemory journal_iop(iop, s_undo_journal, CPU_IOP);
+				const bool journal = patches != &s_cheat_patches;
 				ExtendedState state;
 
 				for (const PatchCommand& command : group.patches)
@@ -735,7 +750,10 @@ u32 Patch::EnablePatches(const std::vector<PatchGroup>* patches, const std::vect
 					if (command.placetopatch != PPT_ON_LOAD_OR_WHEN_ENABLED)
 						continue;
 
-					ApplyPatch(&command, ee, iop, state);
+					if (journal)
+						ApplyPatch(&command, journal_ee, journal_iop, state);
+					else
+						ApplyPatch(&command, ee, iop, state);
 				}
 			}
 		});
@@ -811,6 +829,7 @@ void Patch::UpdateActivePatches(bool reload_enabled_list, bool verbose, bool ver
 
 	const u32 p_count = EnablePatches(
 		&s_game_patches, s_enabled_patches, apply_new_patches ? &s_just_enabled_patches : nullptr);
+	const size_t undoable_end = s_active_patches.size();
 	s_patches_counts = p_count;
 	if (p_count > 0)
 		message.append_format("{}{}", message.empty() ? "" : "\n",
@@ -821,6 +840,14 @@ void Patch::UpdateActivePatches(bool reload_enabled_list, bool verbose, bool ver
 		c_count = EnablePatches(
 			&s_cheat_patches, s_enabled_cheats, apply_new_patches ? &s_just_enabled_cheats : nullptr);
 	s_cheats_counts = c_count;
+
+	s_active_undoable.assign(s_active_patches.begin(), s_active_patches.begin() + undoable_end);
+	s_active_cheats.assign(s_active_patches.begin() + undoable_end, s_active_patches.end());
+	if (s_undo_journal.Size() != 0)
+	{
+		s_revert_ee_pending.store(true, std::memory_order_release);
+		s_revert_iop_pending.store(true, std::memory_order_release);
+	}
 	if (c_count > 0)
 		message.append_format("{}{}", message.empty() ? "" : "\n",
 			TRANSLATE_PLURAL_STR("Patch", "%n cheat patches are active.", "OSD Message", c_count));
@@ -891,6 +918,11 @@ bool Patch::ReloadPatchAffectingOptions()
 	EmuConfig.GS.AspectRatio = new_ar;
 	EmuConfig.GS.InterlaceMode = static_cast<GSInterlaceMode>(Host::GetIntSettingValue(
 		"EmuCore/GS", "deinterlace_mode", static_cast<int>(Pcsx2Config::GSOptions::DEFAULT_INTERLACE_MODE)));
+	// The custom ratio only ever comes from a patch (ApplyPatchSettingOverrides). Clear it like
+	// Pcsx2Config::LoadSaveCore does, so a patch that was turned off does not keep the picture at its
+	// ratio: without this, turning widescreen patches off left the display at 16:9 until a restart.
+	if (new_ar == AspectRatioType::RAuto4_3_3_2)
+		EmuConfig.CurrentCustomAspectRatio = 0.f;
 
 	ApplyPatchSettingOverrides();
 
@@ -904,6 +936,11 @@ void Patch::UnloadPatches()
 	s_override_aspect_ratio = {};
 	s_patches_crc = 0;
 	s_active_patches = {};
+	s_active_undoable = {};
+	s_active_cheats = {};
+	s_undo_journal.Clear();
+	s_revert_ee_pending.store(false, std::memory_order_relaxed);
+	s_revert_iop_pending.store(false, std::memory_order_relaxed);
 	s_active_pnach_dynamic_patches = {};
 	s_active_gamedb_dynamic_patches = {};
 	s_enabled_patches = {};
@@ -1128,13 +1165,73 @@ void Patch::PatchFunc::dpatch(PatchGroup* group, const std::string_view cmd, con
 	group->dpatches.push_back(dpatch);
 }
 
+namespace Patch
+{
+	// Applies the active patches of one place: game patches through the journal, then cheats.
+	static void ApplyActivePatches(patch_place_type place, EEMemoryInterface& ee, IOPMemoryInterface& iop,
+		patch_cpu_filter filter = patch_cpu_filter::Both)
+	{
+		if (!s_active_undoable.empty())
+		{
+			JournalingMemory journal_ee(ee, s_undo_journal, CPU_EE);
+			JournalingMemory journal_iop(iop, s_undo_journal, CPU_IOP);
+			ApplyPatches(s_active_undoable, place, journal_ee, journal_iop, filter);
+		}
+		if (!s_active_cheats.empty())
+			ApplyPatches(s_active_cheats, place, ee, iop, filter);
+	}
+
+	// True while an active game patch writes some of [address, address + size) of [cpu]'s memory.
+	static bool IsTargetedByActivePatch(patch_cpu_type cpu, u32 address, u32 size)
+	{
+		const u64 begin = address;
+		const u64 end = begin + size;
+		for (const PatchCommand* p : s_active_undoable)
+		{
+			if (!p || p->cpu != cpu)
+				continue;
+			u64 p_begin = p->addr;
+			u64 p_size;
+			switch (p->type)
+			{
+				case BYTE_T: p_size = 1; break;
+				case SHORT_T: case SHORT_BE_T: p_size = 2; break;
+				case WORD_T: case WORD_BE_T: p_size = 4; break;
+				case DOUBLE_T: case DOUBLE_BE_T: p_size = 8; break;
+				case BYTES_T: p_size = p->data; break;
+				default:
+					// Extended codes write where their own encoding says (often addr & 0x0FFFFFFF, but
+					// also computed runs): keep anything near them rather than undo a live write.
+					p_begin = p->addr & 0x0FFFFFFFu;
+					if ((begin & 0x0FFFFFFFu) + size > p_begin && (begin & 0x0FFFFFFFu) < p_begin + 16)
+						return true;
+					continue;
+			}
+			if (begin < p_begin + p_size && p_begin < end)
+				return true;
+		}
+		return false;
+	}
+
+	static void RevertPendingWrites(patch_cpu_type cpu, MemoryInterface& memory)
+	{
+		std::atomic<bool>& pending = cpu == CPU_EE ? s_revert_ee_pending : s_revert_iop_pending;
+		if (!pending.exchange(false, std::memory_order_acq_rel)) [[likely]]
+			return;
+		const u32 reverted = s_undo_journal.Revert(cpu, &IsTargetedByActivePatch, memory);
+		if (reverted > 0)
+			Console.WriteLnFmt("Patch: put back {} {} write(s) of patches that were turned off.", reverted,
+				cpu == CPU_EE ? "EE" : "IOP");
+	}
+} // namespace Patch
+
 void Patch::ApplyBootPatches()
 {
 	EEMemoryInterface ee;
 	IOPMemoryInterface iop;
-	ApplyPatches(s_active_patches, PPT_ONCE_ON_LOAD, ee, iop);
-	ApplyPatches(s_active_patches, PPT_COMBINED_0_1, ee, iop);
-	ApplyPatches(s_active_patches, PPT_ON_LOAD_OR_WHEN_ENABLED, ee, iop);
+	ApplyActivePatches(PPT_ONCE_ON_LOAD, ee, iop);
+	ApplyActivePatches(PPT_COMBINED_0_1, ee, iop);
+	ApplyActivePatches(PPT_ON_LOAD_OR_WHEN_ENABLED, ee, iop);
 }
 
 void Patch::ApplyVsyncPatches()
@@ -1143,8 +1240,10 @@ void Patch::ApplyVsyncPatches()
 	{
 		EEMemoryInterface ee;
 		IOPMemoryInterface iop;
-		ApplyPatches(s_active_patches, PPT_CONTINUOUSLY, ee, iop);
-		ApplyPatches(s_active_patches, PPT_COMBINED_0_1, ee, iop);
+		RevertPendingWrites(CPU_EE, ee);
+		RevertPendingWrites(CPU_IOP, iop);
+		ApplyActivePatches(PPT_CONTINUOUSLY, ee, iop);
+		ApplyActivePatches(PPT_COMBINED_0_1, ee, iop);
 		return;
 	}
 	ApplyVsyncPatchesEE();
@@ -1155,16 +1254,81 @@ void Patch::ApplyVsyncPatchesEE()
 {
 	EEMemoryInterface ee;
 	IOPMemoryInterface iop;
-	ApplyPatches(s_active_patches, PPT_CONTINUOUSLY, ee, iop, patch_cpu_filter::EEOnly);
-	ApplyPatches(s_active_patches, PPT_COMBINED_0_1, ee, iop, patch_cpu_filter::EEOnly);
+	RevertPendingWrites(CPU_EE, ee);
+	ApplyActivePatches(PPT_CONTINUOUSLY, ee, iop, patch_cpu_filter::EEOnly);
+	ApplyActivePatches(PPT_COMBINED_0_1, ee, iop, patch_cpu_filter::EEOnly);
 }
 
 void Patch::ApplyVsyncPatchesIOP()
 {
 	EEMemoryInterface ee;
 	IOPMemoryInterface iop;
-	ApplyPatches(s_active_patches, PPT_CONTINUOUSLY, ee, iop, patch_cpu_filter::IOPOnly);
-	ApplyPatches(s_active_patches, PPT_COMBINED_0_1, ee, iop, patch_cpu_filter::IOPOnly);
+	RevertPendingWrites(CPU_IOP, iop);
+	ApplyActivePatches(PPT_CONTINUOUSLY, ee, iop, patch_cpu_filter::IOPOnly);
+	ApplyActivePatches(PPT_COMBINED_0_1, ee, iop, patch_cpu_filter::IOPOnly);
+}
+
+// ---- Undo journal -------------------------------------------------------------------------------
+
+void Patch::UndoJournal::Record(patch_cpu_type cpu, u32 address, std::span<const u8> before, std::span<const u8> after)
+{
+	if (before.size() != after.size() || before.empty())
+		return;
+	std::lock_guard lock(m_mutex);
+	Entry& entry = m_entries[Key{cpu, address, static_cast<u32>(after.size())}];
+	// A rewrite means memory held something else again (the game reloaded its code there, or
+	// this is the first write): what it held is what turning the patch off has to put back.
+	entry.before.assign(before.begin(), before.end());
+	entry.after.assign(after.begin(), after.end());
+}
+
+u32 Patch::UndoJournal::Revert(patch_cpu_type cpu, const TargetedFn& targeted, MemoryInterface& memory)
+{
+	std::lock_guard lock(m_mutex);
+	u32 reverted = 0;
+	for (auto it = m_entries.begin(); it != m_entries.end();)
+	{
+		const Key& key = it->first;
+		if (key.cpu != cpu || targeted(key.cpu, key.address, key.size))
+		{
+			++it;
+			continue;
+		}
+		const Entry& entry = it->second;
+		if (memory.CompareBytes(key.address, entry.after.data(), key.size) &&
+			memory.WriteBytes(key.address, entry.before.data(), key.size))
+		{
+			reverted++;
+		}
+		it = m_entries.erase(it);
+	}
+	return reverted;
+}
+
+void Patch::UndoJournal::Clear()
+{
+	std::lock_guard lock(m_mutex);
+	m_entries.clear();
+}
+
+size_t Patch::UndoJournal::Size() const
+{
+	std::lock_guard lock(m_mutex);
+	return m_entries.size();
+}
+
+bool Patch::JournalingMemory::WriteBytes(u32 address, const void* src, u32 size)
+{
+	// Long `bytes` patches are journalled in 16-byte pieces; each piece undoes on its own.
+	const u8* bytes = static_cast<const u8*>(src);
+	for (u32 offset = 0; offset < size; offset += 16)
+	{
+		const u32 piece = std::min<u32>(16, size - offset);
+		if (!Journalled(address + offset, bytes + offset, piece,
+				[&] { return m_inner.WriteBytes(address + offset, bytes + offset, piece); }))
+			return false;
+	}
+	return true;
 }
 
 static bool PatchIsInFilter(const Patch::PatchCommand* patch, Patch::patch_cpu_filter filter)

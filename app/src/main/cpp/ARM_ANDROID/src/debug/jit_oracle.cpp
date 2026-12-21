@@ -301,6 +301,7 @@ void CheckBits(bool pass, u32 actual, u32 expected, const char* name)
 #include "jit_oracle_gs_compile_queue.inl"
 #include "jit_oracle_gs_block_hash.inl"
 #include "jit_oracle_gs_back_thread.inl"
+#include "jit_oracle_patch_undo.inl"
 #if defined(EMUCOREX_ENABLE_TFX_PREPARATION)
 #include "jit_oracle_gs_restarts.inl"
 #endif
@@ -12991,6 +12992,8 @@ extern "C" __attribute__((visibility("default"))) int EmuCoreXRunJitOracle(const
         RunGsBlockHashTests();
     else if (std::strcmp(suite, "gs-back-thread") == 0)
         RunGsBackThreadTests();
+    else if (std::strcmp(suite, "patch-undo") == 0)
+        RunPatchUndoTests();
     else if (std::strcmp(suite, "gs-stencil-counter") == 0)
         GSRendererHW::TestStencilCounter(Check);
     else if (std::strcmp(suite, "gs-depth-floor") == 0)

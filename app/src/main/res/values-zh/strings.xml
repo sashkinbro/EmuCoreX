@@ -76,7 +76,6 @@
     <string name="emulation_exit">退出</string>
     <string name="emulation_exit_confirm">要退出游戏吗？</string>
     <string name="emulation_exit_confirm_desc">未保存的进度将会遗失。</string>
-    <string name="emulation_widescreen_patches_restart_required">宽屏补丁将在重新启动游戏后禁用。</string>
     <string name="emulation_saved">已保存</string>
     <string name="emulation_save_failed">保存即时存档失败。</string>
     <string name="emulation_loaded">已加载</string>

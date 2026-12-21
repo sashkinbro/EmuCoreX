@@ -1829,7 +1829,6 @@ fun EmulationScreen(
                 "disc_swap_success" -> stringResource(R.string.emulation_swap_disc_success)
                 "disc_swap_failed" -> stringResource(R.string.emulation_swap_disc_failed)
                 "disc_swap_invalid" -> stringResource(R.string.emulation_swap_disc_invalid)
-                "widescreen_patches_restart_required" -> stringResource(R.string.emulation_widescreen_patches_restart_required)
                 else -> uiState.toastMessage?.takeIf { it.startsWith("pause_cooldown:") }
                     ?.removePrefix("pause_cooldown:")?.toIntOrNull()
                     ?.let { stringResource(R.string.emulation_hardcore_pause_cooldown, it) }

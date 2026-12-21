@@ -245,6 +245,22 @@ class EmulationSettingsMutationTest {
     }
 
     /** Runs the main looper (the ViewModel's dispatcher) until all settings work is done. */
+    @Test fun turningWidescreenPatchesOffInGameNeedsNoRestart() {
+        // The core now puts back what the patches wrote; the old "restart the game" toast is gone.
+        vm.attachPerGameKeyForTest(gameKey)
+        vm.markRunningForTest()
+        vm.setEnableWidescreenPatches(true)
+        awaitSettingsWork()
+        assertEquals(true, PerGameSettingsRepository(app).get(gameKey)?.enableWidescreenPatches)
+
+        vm.setEnableWidescreenPatches(false)
+        awaitSettingsWork()
+
+        assertFalse(vm.uiState.value.widescreenPatches)
+        assertNull(vm.uiState.value.toastMessage)
+        assertTrue(PerGameSettingsRepository(app).get(gameKey)?.enableWidescreenPatches != true)
+    }
+
     private fun awaitSettingsWork() {
         val done = GlobalScope.async(Dispatchers.Main, start = CoroutineStart.UNDISPATCHED) { vm.awaitSettingsWork() }
         val deadline = System.currentTimeMillis() + 10_000

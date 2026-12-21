@@ -4618,7 +4618,8 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun setEnableWidescreenPatches(enabled: Boolean) {
-        val wasEnabled = _uiState.value.widescreenPatches
+        // Turning them off needs no restart: the core puts back what the patches wrote
+        // (Patch::UndoJournal) and drops the 16:9 ratio they set.
         mutateRuntimeSettings(
             persistGlobal = {
                 preferences.setPerformancePreset(PerformancePresets.CUSTOM)
@@ -4631,17 +4632,6 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
                 }
             }
         ) { markPerformancePresetCustom(it).copy(widescreenPatches = enabled) }
-        if (wasEnabled && !enabled && _uiState.value.isRunning) {
-            viewModelScope.launch { showWidescreenPatchesRestartToast() }
-        }
-    }
-
-    private suspend fun showWidescreenPatchesRestartToast() {
-        _uiState.value = _uiState.value.copy(toastMessage = "widescreen_patches_restart_required")
-        delay(2500.milliseconds)
-        if (_uiState.value.toastMessage == "widescreen_patches_restart_required") {
-            _uiState.value = _uiState.value.copy(toastMessage = null)
-        }
     }
 
     fun setEnableNoInterlacingPatches(enabled: Boolean) {
@@ -5300,6 +5290,12 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
     @androidx.annotation.VisibleForTesting
     internal fun attachPerGameKeyForTest(gameKey: String) {
         currentPerGameKey = gameKey
+    }
+
+    /** Tests only: the screen state of a game that is running (no core is started). */
+    @androidx.annotation.VisibleForTesting
+    internal fun markRunningForTest() {
+        _uiState.update { it.copy(isRunning = true) }
     }
 
     /** Tests only: suspends until every settings change made so far reached the core and the disk. */
