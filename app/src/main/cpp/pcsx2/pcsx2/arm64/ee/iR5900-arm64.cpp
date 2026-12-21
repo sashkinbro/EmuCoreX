@@ -99,6 +99,18 @@ static BASEBLOCK* recROM2 = nullptr; // also here
 static BaseBlocks recBlocks;
 static u8* recPtr = nullptr;
 static u8* recPtrEnd = nullptr;
+// SL-10: 1 MiB slabs split into 512 KiB hot + 512 KiB cold zones inside EErecSize (64 MiB).
+// Every hot site in [s_slabBase, s_hotLimit) is guaranteed < 1 MiB from every cold stub in
+// [s_hotLimit, s_coldLimit), so CBZ/CBNZ/B.cond (+/-1 MiB) always reach in a single instruction.
+static constexpr size_t kEeSlabSize = 1024 * 1024;
+static constexpr size_t kEeHotSlabSize = 512 * 1024;
+static constexpr size_t kEeHotBlockReserve = 64 * 1024;
+static constexpr size_t kEeColdBlockReserve = 64 * 1024;
+static u8* s_slabBase = nullptr;
+static u8* s_hotLimit = nullptr;
+static u8* s_coldPtr = nullptr;
+static u8* s_coldLimit = nullptr;
+static u8* s_eeRecHighWater = nullptr;
 EEINST* s_pInstCache = nullptr;
 static u32 s_nInstCacheSize = 0;
 
@@ -144,6 +156,190 @@ static void recResetSelfLoopState()
 	s_loopHeaderPtr = nullptr;
 	s_loopBackedgeSite = nullptr;
 	s_loopBackedgeStub = nullptr;
+}
+
+// EE-7 / SL-03: Superblocks across forward conditional branches (BEQ/BNE/BLTZ/BGEZ/BLEZ/BGTZ)
+// with out-of-line cold exit stubs emitted at the tail of each host block.
+static constexpr int kMaxSuperblockSideExits = 4;
+static constexpr u32 kMaxSuperblockInsts = 48;
+
+struct SuperblockExitStub
+{
+	SuperblockPatchKind kind = SuperblockPatchKind::Cond;
+	u8* branch_site = nullptr;
+	oak::Cond cond = oak::Cond::AL;
+	int reg_operand = -1;
+	u32 branch_to = 0;
+	u32 delay_pc = 0;
+	bool need_delay_slot = false;
+	_x86regs saved_x86regs[iREGCNT_GPR];
+	_xmmregs saved_xmmregs[EE_XMM_COUNT];
+	GPR_reg64 saved_const_regs[32];
+	u32 saved_has_const = 0;
+	u32 saved_flushed_const = 0;
+	u32 saved_block_cycles = 0;
+	EEINST* saved_inst_info = nullptr;
+	bool saved_flushed_pc = false;
+	bool saved_flushed_code = false;
+};
+
+static u32 s_sbGuardPcs[kMaxSuperblockSideExits] = {};
+static int s_sbGuardCount = 0;
+static bool s_sbEmittingColdStubs = false;
+static SuperblockExitStub s_sbExitStubs[kMaxSuperblockSideExits];
+static int s_sbExitStubCount = 0;
+
+#if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
+static u64 s_oracleSbBlocks = 0;
+static u64 s_oracleSbGuards = 0;
+static u64 s_oracleSbColdStubs = 0;
+static u64 s_oracleSbConstFallthroughs = 0;
+static u64 s_oracleSbColdBlocks = 0;
+static u64 s_oracleSbColdMinDisp = ~0ull;
+static u64 s_oracleSbColdMaxDisp = 0;
+#endif
+
+static void recResetSuperblockState()
+{
+	s_sbGuardCount = 0;
+	s_sbExitStubCount = 0;
+	s_sbEmittingColdStubs = false;
+}
+
+bool recIsSuperblockGuardBranch(u32 branch_pc)
+{
+	if (s_sbEmittingColdStubs || s_sbGuardCount == 0)
+		return false;
+	for (int k = 0; k < s_sbGuardCount; ++k)
+	{
+		if (s_sbGuardPcs[k] == branch_pc)
+			return true;
+	}
+	return false;
+}
+
+void recRecordSuperblockSideExit(SuperblockPatchKind kind, u8* branch_site, oak::Cond cond,
+	int reg_operand, u32 branch_to, bool need_delay_slot)
+{
+	pxAssert(s_sbExitStubCount < kMaxSuperblockSideExits);
+	SuperblockExitStub& stub = s_sbExitStubs[s_sbExitStubCount++];
+	stub.kind = kind;
+	stub.branch_site = branch_site;
+	stub.cond = cond;
+	stub.reg_operand = reg_operand;
+	stub.branch_to = branch_to;
+	stub.delay_pc = pc;
+	stub.need_delay_slot = need_delay_slot;
+	std::memcpy(stub.saved_x86regs, x86regs, sizeof(x86regs));
+	std::memcpy(stub.saved_xmmregs, xmmregs, sizeof(xmmregs));
+	std::memcpy(stub.saved_const_regs, g_cpuConstRegs, sizeof(g_cpuConstRegs));
+	stub.saved_has_const = g_cpuHasConstReg;
+	stub.saved_flushed_const = g_cpuFlushedConstReg;
+	stub.saved_block_cycles = s_nBlockCycles;
+	stub.saved_inst_info = g_pCurInstInfo;
+	stub.saved_flushed_pc = g_cpuFlushedPC;
+	stub.saved_flushed_code = g_cpuFlushedCode;
+}
+
+void recRecordSuperblockConstFallthrough()
+{
+#if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
+	s_oracleSbConstFallthroughs++;
+#endif
+}
+
+static bool recIsSuperblockBlocker(u32 code)
+{
+	if (OpcodeFamilies::EEShouldInterpret(code))
+		return true;
+	const u32 op = code >> 26;
+	if (op == 16) // COP0
+		return true;
+	if (op == 47 && CHECK_CACHE) // CACHE
+		return true;
+	if (op == 0)
+	{
+		const u32 funct = code & 0x3fu;
+		if (funct == 12 || funct == 13) // SYSCALL, BREAK
+			return true;
+	}
+	return false;
+}
+
+static void recEmitSuperblockSideExits()
+{
+	if (s_sbExitStubCount == 0)
+		return;
+
+	const u32 saved_final_pc = pc;
+	s_sbEmittingColdStubs = true;
+
+	for (int k = 0; k < s_sbExitStubCount; ++k)
+	{
+		const SuperblockExitStub& stub = s_sbExitStubs[k];
+		u8* const stub_entry = oakGetCurrentCodePointer();
+
+		switch (stub.kind)
+		{
+			case SuperblockPatchKind::Eq:
+				if (stub.reg_operand < 0)
+				{
+					oakPatchCondBranch(stub.branch_site, stub_entry, stub.cond, false);
+				}
+				else
+				{
+					pxAssert(stub.cond == oak::Cond::EQ || stub.cond == oak::Cond::NE);
+					pxAssert(stub.reg_operand < 32);
+					const s64 displacement = static_cast<s64>(
+						reinterpret_cast<intptr_t>(stub_entry) - reinterpret_cast<intptr_t>(stub.branch_site));
+					pxAssert((displacement & 3) == 0);
+					pxAssert(displacement >= -(1ll << 20) && displacement < (1ll << 20));
+					const u32 imm19 = static_cast<u32>((displacement >> 2) & 0x7ffffu);
+					const u32 encoded = 0xb4000000u | (stub.cond == oak::Cond::NE ? 0x01000000u : 0u) |
+						(imm19 << 5) | static_cast<u32>(stub.reg_operand);
+					std::memcpy(stub.branch_site, &encoded, sizeof(encoded));
+				}
+				break;
+
+			case SuperblockPatchKind::Cond:
+				oakPatchCondBranch(stub.branch_site, stub_entry, stub.cond, false);
+				break;
+		}
+#if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
+		{
+			const s64 disp = static_cast<s64>(
+				reinterpret_cast<intptr_t>(stub_entry) - reinterpret_cast<intptr_t>(stub.branch_site));
+			const u64 adisp = static_cast<u64>(disp < 0 ? -disp : disp);
+			if (adisp < s_oracleSbColdMinDisp)
+				s_oracleSbColdMinDisp = adisp;
+			if (adisp > s_oracleSbColdMaxDisp)
+				s_oracleSbColdMaxDisp = adisp;
+		}
+#endif
+
+		std::memcpy(x86regs, stub.saved_x86regs, sizeof(x86regs));
+		std::memcpy(xmmregs, stub.saved_xmmregs, sizeof(xmmregs));
+		std::memcpy(g_cpuConstRegs, stub.saved_const_regs, sizeof(g_cpuConstRegs));
+		g_cpuHasConstReg = stub.saved_has_const;
+		g_cpuFlushedConstReg = stub.saved_flushed_const;
+		s_nBlockCycles = stub.saved_block_cycles;
+		g_pCurInstInfo = stub.saved_inst_info;
+		g_cpuFlushedPC = stub.saved_flushed_pc;
+		g_cpuFlushedCode = stub.saved_flushed_code;
+		pc = stub.delay_pc;
+		g_branch = 0;
+
+		if (stub.need_delay_slot)
+			recompileNextInstruction(true, false);
+
+		SetBranchImm(stub.branch_to);
+#if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
+		s_oracleSbColdStubs++;
+#endif
+	}
+
+	pc = saved_final_pc;
+	s_sbEmittingColdStubs = false;
 }
 
 // save states for branches
@@ -631,10 +827,49 @@ static void recReserveRAM()
 	}
 }
 
+static void recInitSlabsFrom(u8* after_dispatchers)
+{
+	const uintptr_t aligned = (reinterpret_cast<uintptr_t>(after_dispatchers) + 4095u) & ~uintptr_t{4095u};
+	s_slabBase = reinterpret_cast<u8*>(aligned);
+	pxAssert(s_slabBase + kEeSlabSize <= SysMemory::GetEERecEnd());
+	recPtr = s_slabBase;
+	s_hotLimit = s_slabBase + kEeHotSlabSize;
+	recPtrEnd = s_hotLimit - kEeHotBlockReserve;
+	s_coldPtr = s_hotLimit;
+	s_coldLimit = s_slabBase + kEeSlabSize;
+	s_eeRecHighWater = recPtr;
+}
+
+static void recAdvanceSlabOrRequestReset()
+{
+	if (recPtr + kEeHotBlockReserve > s_hotLimit || s_coldPtr + kEeColdBlockReserve > s_coldLimit)
+	{
+		u8* const next_slab = s_slabBase + kEeSlabSize;
+		if (next_slab + kEeSlabSize > SysMemory::GetEERecEnd())
+		{
+			eeRecNeedsReset = true;
+		}
+		else
+		{
+			s_slabBase = next_slab;
+			recPtr = s_slabBase;
+			s_hotLimit = s_slabBase + kEeHotSlabSize;
+			recPtrEnd = s_hotLimit - kEeHotBlockReserve;
+			s_coldPtr = s_hotLimit;
+			s_coldLimit = s_slabBase + kEeSlabSize;
+		}
+	}
+}
+
 static void recReserve()
 {
 	recPtr = SysMemory::GetEERec();
 	recPtrEnd = SysMemory::GetEERecEnd() - _64kb;
+	s_slabBase = nullptr;
+	s_hotLimit = nullptr;
+	s_coldPtr = nullptr;
+	s_coldLimit = nullptr;
+	s_eeRecHighWater = nullptr;
 	recReserveRAM();
 
 	pxAssertRel(!s_pInstCache, "InstCache not allocated");
@@ -653,7 +888,7 @@ alignas(16) static u8 manual_counter[Ps2MemSize::TotalRam >> __pageshift];
 ////////////////////////////////////////////////////
 static void recResetRaw()
 {
-	u8* const old_high_water = recPtr;
+	u8* const old_high_water = s_eeRecHighWater ? s_eeRecHighWater : recPtr;
 	u8* const cache_start = SysMemory::GetEERec();
 	const u64 discarded_host_bytes = (old_high_water && old_high_water > cache_start) ?
 		static_cast<u64>(old_high_water - cache_start) : 0;
@@ -675,7 +910,8 @@ static void recResetRaw()
 
     // recVTLB => iR5900LoadStore
     recPtr = vtlb_DynGenDispatchers(recPtr);
-	SysMemory::DiscardCodeCachePages(recPtr, old_high_water);
+	recInitSlabsFrom(recPtr);
+	SysMemory::DiscardCodeCachePages(s_slabBase, old_high_water);
 
 	ClearRecLUT(reinterpret_cast<BASEBLOCK*>(recLutReserve_RAM.data()), recLutSize);
 	recRAMCopy.fill(0);
@@ -690,6 +926,7 @@ static void recResetRaw()
 
 	g_branch = 0;
 	recResetSelfLoopState();
+	recResetSuperblockState();
 
 	memset(manual_page, 0, sizeof(manual_page));
 	memset(manual_slow_page, 0, sizeof(manual_slow_page));
@@ -710,6 +947,11 @@ void recShutdown()
 
 	recPtr = nullptr;
 	recPtrEnd = nullptr;
+	s_slabBase = nullptr;
+	s_hotLimit = nullptr;
+	s_coldPtr = nullptr;
+	s_coldLimit = nullptr;
+	s_eeRecHighWater = nullptr;
 }
 
 void recStep()
@@ -1159,9 +1401,8 @@ void SetBranchReturn()
 
 u8* recBeginThunk()
 {
-	// if recPtr reached the mem limit reset whole mem
-	if (recPtr >= recPtrEnd)
-		eeRecNeedsReset = true;
+	// Advance slab if low; if no slab remains, request reset while still within reserve.
+	recAdvanceSlabOrRequestReset();
 
 	oakSetAsmPtr(recPtr, _4kb);
 	recPtr = oakStartBlock();
@@ -1172,8 +1413,11 @@ u8* recEndThunk()
 {
 	u8* block_end = oakEndBlock();
 
+	pxAssert(block_end <= s_hotLimit);
 	pxAssert(block_end < SysMemory::GetEERecEnd());
 	recPtr = block_end;
+	if (block_end > s_eeRecHighWater)
+		s_eeRecHighWater = block_end;
 	return block_end;
 }
 
@@ -3004,6 +3248,30 @@ extern "C" void EmuCoreXOracleForceNextRecompileReset()
 {
 	eeRecNeedsReset = true;
 }
+extern "C" void EmuCoreXOracleResetEeSuperblockStats()
+{
+	s_oracleSbBlocks = 0;
+	s_oracleSbGuards = 0;
+	s_oracleSbColdStubs = 0;
+	s_oracleSbConstFallthroughs = 0;
+	s_oracleSbColdBlocks = 0;
+	s_oracleSbColdMinDisp = ~0ull;
+	s_oracleSbColdMaxDisp = 0;
+}
+extern "C" void EmuCoreXOracleGetEeSuperblockStats(u64* superblocks, u64* guard_branches,
+	u64* cold_stubs, u64* const_fallthroughs)
+{
+	if (superblocks) *superblocks = s_oracleSbBlocks;
+	if (guard_branches) *guard_branches = s_oracleSbGuards;
+	if (cold_stubs) *cold_stubs = s_oracleSbColdStubs;
+	if (const_fallthroughs) *const_fallthroughs = s_oracleSbConstFallthroughs;
+}
+extern "C" void EmuCoreXOracleGetEeSuperblockColdMetrics(u64* cold_blocks, u64* min_disp, u64* max_disp)
+{
+	if (cold_blocks) *cold_blocks = s_oracleSbColdBlocks;
+	if (min_disp) *min_disp = (s_oracleSbColdBlocks > 0) ? s_oracleSbColdMinDisp : 0;
+	if (max_disp) *max_disp = s_oracleSbColdMaxDisp;
+}
 #endif
 
 #if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS) || 	(defined(EMUCOREX_ENABLE_EXPERIMENTAL_IR) && EMUCOREX_ENABLE_EXPERIMENTAL_IR)
@@ -3444,9 +3712,8 @@ static void recRecompile(const u32 startpc)
 
 	pxAssert(startpc);
 
-	// if recPtr reached the mem limit reset whole mem
-	if (recPtr >= recPtrEnd)
-		eeRecNeedsReset = true;
+	// Advance to the next 1 MiB hot/cold slab if needed; reset only when slabs are exhausted.
+	recAdvanceSlabOrRequestReset();
 
 	if (HWADDR(startpc) == VMManager::Internal::GetCurrentELFEntryPoint())
 		VMManager::Internal::EntryPointCompilingOnCPUThread();
@@ -3464,12 +3731,11 @@ static void recRecompile(const u32 startpc)
 		}
 	}
 
-	// recPtrEnd is the reset threshold, while the remaining 64 KiB is the
-	// in-flight block reserve. Never advertise capacity beyond EE's own region.
-	u8* const physical_end = SysMemory::GetEERecEnd();
-	pxAssert(recPtr < physical_end);
-	oakSetAsmPtr(recPtr, physical_end - recPtr);
-	recPtr = oakStartBlock();
+	// Emit the hot block body inside [s_slabBase, s_hotLimit).
+	pxAssert(recPtr < s_hotLimit);
+	oakSetAsmPtr(recPtr, s_hotLimit - recPtr);
+	u8* const hot_start = oakStartBlock();
+	recPtr = hot_start;
 	JitProfiler::BlockCompileScope compile_scope(0, HWADDR(startpc));
 
 	s_pCurBlock = PC_GETBLOCK(startpc);
@@ -3523,6 +3789,7 @@ static void recRecompile(const u32 startpc)
 
 	g_branch = 0;
 	recResetSelfLoopState();
+	recResetSuperblockState();
 
 	// reset recomp state variables
 	s_nBlockCycles = 0;
@@ -3576,6 +3843,19 @@ static void recRecompile(const u32 startpc)
 	s32 timeout_reg = -1;
 	bool is_timeout_loop = true;
 
+	const u32 sb_start_host_page = startpc & ~static_cast<u32>(__pagemask);
+	const bool sb_contains_thread_stack =
+		sb_start_host_page == (0x00081000u & ~static_cast<u32>(__pagemask)) ||
+		sb_start_host_page == (0x800010c0u & ~static_cast<u32>(__pagemask));
+	bool sb_allow_extend =
+		!EmuConfig.Gamefixes.GoemonTlbHack &&
+		!HangTrace::IsActive() &&
+		!(g_eeloadMain && HWADDR(startpc) == HWADDR(g_eeloadMain)) &&
+		!(g_eeloadExec && HWADDR(startpc) == HWADDR(g_eeloadExec)) &&
+		!sb_contains_thread_stack &&
+		mmap_GetRamPageInfo(HWADDR(startpc)) != ProtMode_Manual;
+	u32 sb_min_forward_target = 0xffffffffu;
+
 	// compile breakpoints as individual blocks
 	const int n1 = isBreakpointNeeded(i);
 	const int n2 = isMemcheckNeeded(i);
@@ -3616,10 +3896,29 @@ static void recRecompile(const u32 startpc)
 				s_nEndBlock = i;
 				break;
 			}
+
+			if (s_sbGuardCount > 0 &&
+				(i >= sb_min_forward_target || ((i - startpc) >> 2) >= kMaxSuperblockInsts))
+			{
+				willbranch3 = 1;
+				s_nEndBlock = i;
+				break;
+			}
 		}
 
 		//HUH ? PSM ? whut ? THIS IS VIRTUAL ACCESS GOD DAMMIT
 		cpuRegs.code = *(int*)PSM(i);
+
+		if (recIsSuperblockBlocker(static_cast<u32>(cpuRegs.code)))
+		{
+			if (s_sbGuardCount > 0)
+			{
+				willbranch3 = 1;
+				s_nEndBlock = i;
+				break;
+			}
+			sb_allow_extend = false;
+		}
 
 		if (is_timeout_loop)
 		{
@@ -3663,7 +3962,29 @@ static void recRecompile(const u32 startpc)
 				if (_Rt_ < 4 || (_Rt_ >= 16 && _Rt_ < 20))
 				{
 					// branches
-					s_branchTo = (_Imm_ << 2) + i + 4; // _Imm_ * 4
+					const u32 btarget = (_Imm_ << 2) + i + 4; // _Imm_ * 4
+					if ((_Rt_ == 0 || _Rt_ == 1) && // BLTZ, BGEZ
+						sb_allow_extend && s_sbGuardCount < kMaxSuperblockSideExits &&
+						((i + 8 - startpc) >> 2) < kMaxSuperblockInsts &&
+						btarget >= i + 16 && (i + 8) < sb_min_forward_target &&
+						((i + 4) & 0xffc) != 0 && ((i + 8) & 0xffc) != 0 &&
+						PC_GETBLOCK(i + 4)->GetFnptr() == (uptr)JITCompile &&
+						PC_GETBLOCK(i + 8)->GetFnptr() == (uptr)JITCompile &&
+						isBreakpointNeeded(i + 4) == 0 && isMemcheckNeeded(i + 4) == 0 &&
+						isBreakpointNeeded(i + 8) == 0 && isMemcheckNeeded(i + 8) == 0)
+					{
+						const u32 delay_code = *reinterpret_cast<const u32*>(PSM(i + 4));
+						if (!recIsDelaySlotBranch(delay_code) && !recIsSuperblockBlocker(delay_code))
+						{
+							s_sbGuardPcs[s_sbGuardCount++] = i;
+							sb_min_forward_target = std::min(sb_min_forward_target, btarget);
+							is_timeout_loop = false;
+							i += 8;
+							continue;
+						}
+					}
+
+					s_branchTo = btarget;
 					if (s_branchTo > startpc && s_branchTo < i)
 						s_nEndBlock = s_branchTo;
 					else
@@ -3688,13 +4009,39 @@ static void recRecompile(const u32 startpc)
 			case 21:
 			case 22:
 			case 23:
-				s_branchTo = (_Imm_ << 2) + i + 4; // _Imm_ * 4
-				if (s_branchTo > startpc && s_branchTo < i)
-					s_nEndBlock = s_branchTo;
-				else
-					s_nEndBlock = i + 8;
+				{
+					const u32 bop = static_cast<u32>(cpuRegs.code) >> 26;
+					const u32 btarget = (_Imm_ << 2) + i + 4; // _Imm_ * 4
+					const bool eligible_op = ((bop == 4 || bop == 5) && _Rs_ != _Rt_) || bop == 6 || bop == 7;
+					if (eligible_op &&
+						sb_allow_extend && s_sbGuardCount < kMaxSuperblockSideExits &&
+						((i + 8 - startpc) >> 2) < kMaxSuperblockInsts &&
+						btarget >= i + 16 && (i + 8) < sb_min_forward_target &&
+						((i + 4) & 0xffc) != 0 && ((i + 8) & 0xffc) != 0 &&
+						PC_GETBLOCK(i + 4)->GetFnptr() == (uptr)JITCompile &&
+						PC_GETBLOCK(i + 8)->GetFnptr() == (uptr)JITCompile &&
+						isBreakpointNeeded(i + 4) == 0 && isMemcheckNeeded(i + 4) == 0 &&
+						isBreakpointNeeded(i + 8) == 0 && isMemcheckNeeded(i + 8) == 0)
+					{
+						const u32 delay_code = *reinterpret_cast<const u32*>(PSM(i + 4));
+						if (!recIsDelaySlotBranch(delay_code) && !recIsSuperblockBlocker(delay_code))
+						{
+							s_sbGuardPcs[s_sbGuardCount++] = i;
+							sb_min_forward_target = std::min(sb_min_forward_target, btarget);
+							is_timeout_loop = false;
+							i += 8;
+							continue;
+						}
+					}
 
-				goto StartRecomp;
+					s_branchTo = btarget;
+					if (s_branchTo > startpc && s_branchTo < i)
+						s_nEndBlock = s_branchTo;
+					else
+						s_nEndBlock = i + 8;
+
+					goto StartRecomp;
+				}
 
 			case 16: // cp0
 				if (_Rs_ == 16)
@@ -3735,7 +4082,7 @@ StartRecomp:
 	// which alter the machine state apart from registers, it will do the same thing on every
 	// iteration.
 	s_nBlockFF = false;
-	if (s_branchTo == startpc)
+	if (s_branchTo == startpc && s_sbGuardCount == 0)
 	{
 		s_nBlockFF = true;
 
@@ -3846,6 +4193,25 @@ StartRecomp:
 
 		for (i = s_nEndBlock; i > startpc; i -= 4)
 		{
+			if (s_sbGuardCount > 0)
+			{
+				for (int g = 0; g < s_sbGuardCount; ++g)
+				{
+					if (i == s_sbGuardPcs[g] + 8)
+					{
+						for (u32 r = 0; r < std::size(pcur->regs); ++r)
+							pcur->regs[r] |= EEINST_LIVE;
+						for (u32 r = 0; r < std::size(pcur->fpuregs); ++r)
+							pcur->fpuregs[r] |= EEINST_LIVE;
+						for (u32 r = 0; r < std::size(pcur->vfregs); ++r)
+							pcur->vfregs[r] |= EEINST_LIVE;
+						for (u32 r = 0; r < std::size(pcur->viregs); ++r)
+							pcur->viregs[r] |= EEINST_LIVE;
+						break;
+					}
+				}
+			}
+
 			cpuRegs.code = *(int*)PSM(i - 4);
 			pcur[-1] = pcur[0];
 			recBackpropBSC(cpuRegs.code, pcur - 1, pcur);
@@ -3858,10 +4224,29 @@ StartRecomp:
 	// eventually we'll want to have a vector of passes or something.
 	if (has_cop2_instructions)
 	{
-		COP2MicroFinishPass().Run(startpc, s_nEndBlock, s_pInstCache + 1);
+		if (s_sbGuardCount == 0)
+		{
+			COP2MicroFinishPass().Run(startpc, s_nEndBlock, s_pInstCache + 1);
 
-		if (EmuConfig.Speedhacks.vuFlagHack)
-			COP2FlagHackPass().Run(startpc, s_nEndBlock, s_pInstCache + 1);
+			if (EmuConfig.Speedhacks.vuFlagHack)
+				COP2FlagHackPass().Run(startpc, s_nEndBlock, s_pInstCache + 1);
+		}
+		else
+		{
+			u32 seg_start = startpc;
+			for (int g = 0; g <= s_sbGuardCount; ++g)
+			{
+				const u32 seg_end = (g < s_sbGuardCount) ? (s_sbGuardPcs[g] + 8) : s_nEndBlock;
+				if (seg_end > seg_start)
+				{
+					EEINST* const seg_insts = s_pInstCache + 1 + ((seg_start - startpc) >> 2);
+					COP2MicroFinishPass().Run(seg_start, seg_end, seg_insts);
+					if (EmuConfig.Speedhacks.vuFlagHack)
+						COP2FlagHackPass().Run(seg_start, seg_end, seg_insts);
+				}
+				seg_start = seg_end;
+			}
+		}
 	}
 
 	// Detect and handle self-modified code
@@ -3876,7 +4261,7 @@ StartRecomp:
 		g_pCurInstInfo = s_pInstCache;
 		bool ir_compiled = false;
 #ifdef EMUCOREX_EE_IR_COMPILED
-		if (EeIrEnabled() && EeIrInRange(HWADDR(startpc)))
+		if (s_sbGuardCount == 0 && EeIrEnabled() && EeIrInRange(HWADDR(startpc)))
 		{
 			ir_compiled = TryCompileEeIrBlock(startpc);
 			if (ir_compiled)
@@ -3905,8 +4290,19 @@ StartRecomp:
 			{
 				recompileNextInstruction(false, false); // For the love of recursion, batman!
 			}
+
+			if (g_branch && s_sbGuardCount > 0)
+				willbranch3 = 0;
 		}
 	}
+
+#if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
+	if (s_sbGuardCount > 0)
+	{
+		s_oracleSbBlocks++;
+		s_oracleSbGuards += static_cast<u64>(s_sbGuardCount);
+	}
+#endif
 
 	pxAssert((pc - startpc) >> 2 <= 0xffff);
 	s_pCurBlockEx->size = (pc - startpc) >> 2;
@@ -3980,11 +4376,37 @@ StartRecomp:
 		}
 	}
 
-	pxAssert(oakGetCurrentCodePointer() < SysMemory::GetEERecEnd());
-
-	s_pCurBlockEx->x86size = static_cast<u32>(oakGetCurrentCodePointer() - recPtr);
+	pxAssert(oakGetCurrentCodePointer() <= s_hotLimit);
+	u8* const hot_end = oakEndBlock();
+	s_pCurBlockEx->x86size = static_cast<u32>(hot_end - hot_start);
 	s_pCurBlockEx->backedge_site = reinterpret_cast<uptr>(s_loopBackedgeSite);
 	s_pCurBlockEx->backedge_stub = reinterpret_cast<uptr>(s_loopBackedgeStub);
+	s_pCurBlockEx->cold_fnptr = 0;
+	s_pCurBlockEx->cold_size = 0;
+	recPtr = hot_end;
+	if (hot_end > s_eeRecHighWater)
+		s_eeRecHighWater = hot_end;
+
+	// SL-10: Emit cold exit stubs into the slab's separate 512 KiB cold zone so
+	// hot blocks stay tightly packed in L1i and branch displacements stay < 1 MiB.
+	if (s_sbExitStubCount > 0)
+	{
+		pxAssert(s_coldPtr < s_coldLimit);
+		oakSetAsmPtr(s_coldPtr, s_coldLimit - s_coldPtr);
+		u8* const cold_start = oakStartBlock();
+		recEmitSuperblockSideExits();
+		pxAssert(oakGetCurrentCodePointer() <= s_coldLimit);
+		u8* const cold_end = oakEndBlock();
+		HostSys::FlushInstructionCache(hot_start, static_cast<size_t>(hot_end - hot_start));
+		s_pCurBlockEx->cold_fnptr = reinterpret_cast<uptr>(cold_start);
+		s_pCurBlockEx->cold_size = static_cast<u32>(cold_end - cold_start);
+		s_coldPtr = cold_end;
+		if (cold_end > s_eeRecHighWater)
+			s_eeRecHighWater = cold_end;
+#if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
+		s_oracleSbColdBlocks++;
+#endif
+	}
 
 #if 0
 	// Example: Dump both arm64/EE code
@@ -3993,14 +4415,13 @@ StartRecomp:
 	}
 #endif
 	Perf::ee.RegisterPC((void*)s_pCurBlockEx->fnptr, s_pCurBlockEx->x86size, s_pCurBlockEx->startpc);
-	const u8* const compiled_host_end = oakGetCurrentCodePointer();
-	recPtr = oakEndBlock();
 	compile_scope.Finish(s_pCurBlockEx->size, s_pCurBlockEx->x86size,
-		reinterpret_cast<const void*>(s_pCurBlockEx->fnptr), compiled_host_end);
+		reinterpret_cast<const void*>(s_pCurBlockEx->fnptr), hot_end);
 
 	pxAssert((g_cpuHasConstReg & g_cpuFlushedConstReg) == g_cpuHasConstReg);
 
 	recResetSelfLoopState();
+	recResetSuperblockState();
 	s_pCurBlock = nullptr;
 	s_pCurBlockEx = nullptr;
 }

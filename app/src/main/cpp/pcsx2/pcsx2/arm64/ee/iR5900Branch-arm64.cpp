@@ -126,10 +126,11 @@ static void recPatchEqBranch(const RecEqBranchPatchpoint& patch, const void* tar
 	std::memcpy(patch.branch, &encoded, sizeof(encoded));
 }
 
-template <int Process>
+template <int Process, bool FlushBeforeCompare = true>
 static RecEqBranchPatchpoint recSetBranchEQExact_emit_oaknut()
 {
-	_eeFlushAllDirty();
+	if constexpr (FlushBeforeCompare)
+		_eeFlushAllDirty();
 
 	// A scalar EE GPR can be cached in either an ARM64 GPR or the low 64 bits of
 	// a vector register. Flushing dirty state leaves both mappings valid, so use
@@ -253,8 +254,42 @@ static bool recResolveTakenBeqDelayChain(u32 delay_pc, u32* branchTo)
 	return resolved && (*reinterpret_cast<u32*>(PSM(cursor)) == 0);
 }
 
+static void recSuperblockZeroCompare_emit_oaknut(int rs)
+{
+	const int regs = _checkX86reg(X86TYPE_GPR, rs, MODE_READ);
+	const int regsxmm = (regs < 0) ? _checkXMMreg(XMMTYPE_GPRREG, rs, MODE_READ) : -1;
+	recBeginOaknutEmit();
+	if (regs >= 0)
+	{
+		oakAsm->CMP(oakXRegister(regs), 0);
+	}
+	else if (regsxmm >= 0)
+	{
+		oakAsm->FMOV(OAK_XSCRATCH, oakDRegister(regsxmm));
+		oakAsm->CMP(OAK_XSCRATCH, 0);
+	}
+	else
+	{
+		oakLoad64(OAK_XSCRATCH, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, cpuRegs.GPR.r[rs].UD[0]))});
+		oakAsm->CMP(OAK_XSCRATCH, 0);
+	}
+	recEndOaknutEmit();
+}
+
 static void recBEQ_const()
 {
+	if (recIsSuperblockGuardBranch(pc - 4))
+	{
+		const u32 branchTo = ((s32)_Imm_ * 4) + pc;
+		const bool taken = (g_cpuConstRegs[_Rs_].SD[0] == g_cpuConstRegs[_Rt_].SD[0]);
+		recompileNextInstruction(true, false);
+		if (taken)
+			SetBranchImm(branchTo);
+		else
+			recRecordSuperblockConstFallthrough();
+		return;
+	}
+
 	u32 branchTo;
 
 	if (g_cpuConstRegs[_Rs_].SD[0] == g_cpuConstRegs[_Rt_].SD[0])
@@ -287,6 +322,24 @@ static void recBEQ_process()
 	}
 	else
 	{
+		if (recIsSuperblockGuardBranch(pc - 4))
+		{
+			const bool swap = TrySwapDelaySlot(_Rs_, _Rt_, 0, true);
+			const RecEqBranchPatchpoint j32Ptr = recSetBranchEQExact_emit_oaknut<Process, false>();
+			recRecordSuperblockSideExit(SuperblockPatchKind::Eq, j32Ptr.branch, oak::Cond::EQ,
+				j32Ptr.zero_register, branchTo, !swap);
+			if (swap)
+			{
+				// TrySwapDelaySlot already advanced pc past the delay slot; only advance g_pCurInstInfo.
+				g_pCurInstInfo++;
+			}
+			else
+			{
+				recompileNextInstruction(true, false);
+			}
+			return;
+		}
+
 		const bool swap = TrySwapDelaySlot(_Rs_, _Rt_, 0, true);
 
 		const RecEqBranchPatchpoint j32Ptr = recSetBranchEQExact_emit_oaknut<Process>();
@@ -329,6 +382,18 @@ void recBEQ()
 //// BNE
 static void recBNE_const()
 {
+	if (recIsSuperblockGuardBranch(pc - 4))
+	{
+		const u32 branchTo = ((s32)_Imm_ * 4) + pc;
+		const bool taken = (g_cpuConstRegs[_Rs_].SD[0] != g_cpuConstRegs[_Rt_].SD[0]);
+		recompileNextInstruction(true, false);
+		if (taken)
+			SetBranchImm(branchTo);
+		else
+			recRecordSuperblockConstFallthrough();
+		return;
+	}
+
 	u32 branchTo;
 
 	if (g_cpuConstRegs[_Rs_].SD[0] != g_cpuConstRegs[_Rt_].SD[0])
@@ -349,6 +414,24 @@ static void recBNE_process()
 	{
 		recompileNextInstruction(true, false);
 		SetBranchImm(pc);
+		return;
+	}
+
+	if (recIsSuperblockGuardBranch(pc - 4))
+	{
+		const bool swap = TrySwapDelaySlot(_Rs_, _Rt_, 0, true);
+		const RecEqBranchPatchpoint j32Ptr = recSetBranchEQExact_emit_oaknut<Process, false>();
+		recRecordSuperblockSideExit(SuperblockPatchKind::Eq, j32Ptr.branch, oak::Cond::NE,
+			j32Ptr.zero_register, branchTo, !swap);
+		if (swap)
+		{
+			// TrySwapDelaySlot already advanced pc past the delay slot; only advance g_pCurInstInfo.
+			g_pCurInstInfo++;
+		}
+		else
+		{
+			recompileNextInstruction(true, false);
+		}
 		return;
 	}
 
@@ -671,11 +754,41 @@ void recBLEZ()
 
 	if (GPR_IS_CONST1(_Rs_))
 	{
+		if (recIsSuperblockGuardBranch(pc - 4))
+		{
+			const bool taken = (g_cpuConstRegs[_Rs_].SD[0] <= 0);
+			recompileNextInstruction(true, false);
+			if (taken)
+				SetBranchImm(branchTo);
+			else
+				recRecordSuperblockConstFallthrough();
+			return;
+		}
+
 		if (!(g_cpuConstRegs[_Rs_].SD[0] <= 0))
 			branchTo = pc + 4;
 
 		recompileNextInstruction(true, false);
 		SetBranchImm(branchTo);
+		return;
+	}
+
+	if (recIsSuperblockGuardBranch(pc - 4))
+	{
+		const bool swap = TrySwapDelaySlot(_Rs_, 0, 0, true);
+		recSuperblockZeroCompare_emit_oaknut(_Rs_);
+		u8* j32Ptr = recBranchPatchpoint_emit_oaknut();
+		recRecordSuperblockSideExit(SuperblockPatchKind::Cond, j32Ptr, oak::Cond::LE,
+			-1, branchTo, !swap);
+		if (swap)
+		{
+			// TrySwapDelaySlot already advanced pc past the delay slot; only advance g_pCurInstInfo.
+			g_pCurInstInfo++;
+		}
+		else
+		{
+			recompileNextInstruction(true, false);
+		}
 		return;
 	}
 
@@ -717,11 +830,41 @@ void recBGTZ()
 
 	if (GPR_IS_CONST1(_Rs_))
 	{
+		if (recIsSuperblockGuardBranch(pc - 4))
+		{
+			const bool taken = (g_cpuConstRegs[_Rs_].SD[0] > 0);
+			recompileNextInstruction(true, false);
+			if (taken)
+				SetBranchImm(branchTo);
+			else
+				recRecordSuperblockConstFallthrough();
+			return;
+		}
+
 		if (!(g_cpuConstRegs[_Rs_].SD[0] > 0))
 			branchTo = pc + 4;
 
 		recompileNextInstruction(true, false);
 		SetBranchImm(branchTo);
+		return;
+	}
+
+	if (recIsSuperblockGuardBranch(pc - 4))
+	{
+		const bool swap = TrySwapDelaySlot(_Rs_, 0, 0, true);
+		recSuperblockZeroCompare_emit_oaknut(_Rs_);
+		u8* j32Ptr = recBranchPatchpoint_emit_oaknut();
+		recRecordSuperblockSideExit(SuperblockPatchKind::Cond, j32Ptr, oak::Cond::GT,
+			-1, branchTo, !swap);
+		if (swap)
+		{
+			// TrySwapDelaySlot already advanced pc past the delay slot; only advance g_pCurInstInfo.
+			g_pCurInstInfo++;
+		}
+		else
+		{
+			recompileNextInstruction(true, false);
+		}
 		return;
 	}
 
@@ -763,11 +906,41 @@ void recBLTZ()
 
 	if (GPR_IS_CONST1(_Rs_))
 	{
+		if (recIsSuperblockGuardBranch(pc - 4))
+		{
+			const bool taken = (g_cpuConstRegs[_Rs_].SD[0] < 0);
+			recompileNextInstruction(true, false);
+			if (taken)
+				SetBranchImm(branchTo);
+			else
+				recRecordSuperblockConstFallthrough();
+			return;
+		}
+
 		if (!(g_cpuConstRegs[_Rs_].SD[0] < 0))
 			branchTo = pc + 4;
 
 		recompileNextInstruction(true, false);
 		SetBranchImm(branchTo);
+		return;
+	}
+
+	if (recIsSuperblockGuardBranch(pc - 4))
+	{
+		const bool swap = TrySwapDelaySlot(_Rs_, 0, 0, true);
+		recSuperblockZeroCompare_emit_oaknut(_Rs_);
+		u8* const j32Ptr = recBranchPatchpoint_emit_oaknut();
+		recRecordSuperblockSideExit(SuperblockPatchKind::Cond, j32Ptr, oak::Cond::LT,
+			-1, branchTo, !swap);
+		if (swap)
+		{
+			// TrySwapDelaySlot already advanced pc past the delay slot; only advance g_pCurInstInfo.
+			g_pCurInstInfo++;
+		}
+		else
+		{
+			recompileNextInstruction(true, false);
+		}
 		return;
 	}
 
@@ -805,11 +978,41 @@ void recBGEZ()
 
 	if (GPR_IS_CONST1(_Rs_))
 	{
+		if (recIsSuperblockGuardBranch(pc - 4))
+		{
+			const bool taken = (g_cpuConstRegs[_Rs_].SD[0] >= 0);
+			recompileNextInstruction(true, false);
+			if (taken)
+				SetBranchImm(branchTo);
+			else
+				recRecordSuperblockConstFallthrough();
+			return;
+		}
+
 		if (!(g_cpuConstRegs[_Rs_].SD[0] >= 0))
 			branchTo = pc + 4;
 
 		recompileNextInstruction(true, false);
 		SetBranchImm(branchTo);
+		return;
+	}
+
+	if (recIsSuperblockGuardBranch(pc - 4))
+	{
+		const bool swap = TrySwapDelaySlot(_Rs_, 0, 0, true);
+		recSuperblockZeroCompare_emit_oaknut(_Rs_);
+		u8* const j32Ptr = recBranchPatchpoint_emit_oaknut();
+		recRecordSuperblockSideExit(SuperblockPatchKind::Cond, j32Ptr, oak::Cond::GE,
+			-1, branchTo, !swap);
+		if (swap)
+		{
+			// TrySwapDelaySlot already advanced pc past the delay slot; only advance g_pCurInstInfo.
+			g_pCurInstInfo++;
+		}
+		else
+		{
+			recompileNextInstruction(true, false);
+		}
 		return;
 	}
 

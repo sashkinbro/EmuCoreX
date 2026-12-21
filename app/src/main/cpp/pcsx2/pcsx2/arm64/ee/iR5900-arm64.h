@@ -78,6 +78,17 @@ void SetBranchCallImm(u32 imm, u32 ret_pc);
 void SetBranchCallReg(u32 ret_pc);
 void SetBranchReturn();
 
+enum class SuperblockPatchKind : u8
+{
+	Eq,
+	Cond,
+};
+
+bool recIsSuperblockGuardBranch(u32 branch_pc);
+void recRecordSuperblockSideExit(SuperblockPatchKind kind, u8* branch_site, oaknut::Cond cond,
+	int reg_operand, u32 branch_to, bool need_delay_slot);
+void recRecordSuperblockConstFallthrough();
+
 void iFlushCall(int flushtype);
 void recEmitExceptionExit();
 void recBranchCall(void (*func)());

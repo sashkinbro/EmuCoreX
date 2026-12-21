@@ -16,6 +16,9 @@ extern "C" bool EmuCoreXOracleGetEeBlockBackedge(u32 guest_pc, uptr* site, uptr*
 extern "C" void EmuCoreXOracleResetEeRetStackStats();
 extern "C" void EmuCoreXOracleGetEeRetStackStats(u64* call_imm, u64* call_reg, u64* ret_sites, u64* reenters);
 extern "C" void EmuCoreXOracleForceNextRecompileReset();
+extern "C" void EmuCoreXOracleResetEeSuperblockStats();
+extern "C" void EmuCoreXOracleGetEeSuperblockStats(u64* superblocks, u64* guard_branches, u64* cold_stubs, u64* const_fallthroughs);
+extern "C" void EmuCoreXOracleGetEeSuperblockColdMetrics(u64* cold_blocks, u64* min_disp, u64* max_disp);
 #include <GS/GSUtil.h>
 #if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS) && !defined(NDEBUG)
 #include <GS/GSXXH.h>
@@ -12713,6 +12716,7 @@ extern "C" __attribute__((visibility("default"))) int EmuCoreXReplayVU1Fallback(
 #include "jit_oracle_ee_wave3_unaligned_pair.inl"
 #include "jit_oracle_ee_wave4_selfloop.inl"
 #include "jit_oracle_ee_wave4_retstack.inl"
+#include "jit_oracle_ee_wave4_superblock.inl"
 #include "jit_oracle_sys_wave2_opt.inl"
 #include "jit_oracle_vu_wave2b_opt.inl"
 extern "C" void EmuCoreXOracleGSClutAlpha(void (*check)(bool, const char*));
@@ -13111,6 +13115,8 @@ extern "C" __attribute__((visibility("default"))) int EmuCoreXRunJitOracle(const
         EeWave4SelfLoopTests();
     else if (std::strcmp(suite, "ee-wave4-retstack") == 0)
         EeWave4RetStackTests();
+    else if (std::strcmp(suite, "ee-wave4-superblock") == 0)
+        EeWave4SuperblockTests();
     else if (std::strcmp(suite, "sys-wave2-opt") == 0)
         SysWave2OptTests();
     else if (std::strcmp(suite, "vu-wave2b-opt") == 0)

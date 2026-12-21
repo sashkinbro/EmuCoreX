@@ -32,6 +32,8 @@ struct BASEBLOCKEX
 	u64 execution_count;
 	uptr backedge_site;
 	uptr backedge_stub;
+	uptr cold_fnptr;
+	u32 cold_size;
 
 #ifdef PCSX2_DEVBUILD
 	// Could be useful to instrument the block
@@ -267,6 +269,19 @@ public:
 					reinterpret_cast<const void*>(dispatcher_reg ? dispatcher_reg : recompiler), true);
 				links.erase(link->second);
 				link = source_links.erase(link);
+			}
+			if (blocks[block_index].cold_fnptr && blocks[block_index].cold_size)
+			{
+				const uptr cold_begin = blocks[block_index].cold_fnptr;
+				const uptr cold_end = cold_begin + blocks[block_index].cold_size;
+				for (auto link = source_links.lower_bound(cold_begin);
+					link != source_links.end() && link->first < cold_end;)
+				{
+					oakPatchBranchPreserveLink(reinterpret_cast<void*>(link->first),
+						reinterpret_cast<const void*>(dispatcher_reg ? dispatcher_reg : recompiler), true);
+					links.erase(link->second);
+					link = source_links.erase(link);
+				}
 			}
 		}
 		blocks.erase(first, last + 1);
