@@ -12720,6 +12720,7 @@ extern "C" __attribute__((visibility("default"))) int EmuCoreXReplayVU1Fallback(
 #include "jit_oracle_ee_wave4_superblock.inl"
 #include "jit_oracle_sys_wave2_opt.inl"
 #include "jit_oracle_vu_wave2b_opt.inl"
+#include "jit_oracle_vu_compile_depth.inl"
 extern "C" void EmuCoreXOracleGSClutAlpha(void (*check)(bool, const char*));
 
 extern "C" __attribute__((visibility("default"))) int EmuCoreXRunJitOracle(const char* suite)
@@ -13124,6 +13125,8 @@ extern "C" __attribute__((visibility("default"))) int EmuCoreXRunJitOracle(const
         SysWave2OptTests();
     else if (std::strcmp(suite, "vu-wave2b-opt") == 0)
         VuWave2bOptTests();
+    else if (std::strcmp(suite, "vu-compile-depth") == 0)
+        RunVuCompileDepthTests();
     else if (std::strcmp(suite, "gs-init-failure") == 0)
 #if defined(EMUCOREX_ENABLE_TFX_PREPARATION)
         GSInitializationFailureTests();
