@@ -1,7 +1,8 @@
 // SPDX-FileCopyrightText: 2026 EmuCoreX Team
 // SPDX-License-Identifier: GPL-3.0+
 // EE-7 slab limits: a block that needs more hot code than its slab has left must never reach
-// the cold stubs behind the hot zone, whichever slab it is in and however long it is.
+// the cold stubs behind the hot zone, whichever slab it is in and however long it is. Also: slabs
+// are filled with hot and cold code in whatever ratio the game emits.
 // Also covers the end of the IOP code cache, which has VIF code right behind it.
 // Included from jit_oracle.cpp's anonymous namespace.
 #if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS) && !defined(NDEBUG)
@@ -9,6 +10,7 @@
 struct EmuCoreXOracleEeSlabStats
 {
     u64 abandons, truncations, overruns, thunk_spills, max_step_bytes, max_cold_bytes, step_reserve, cold_reserve;
+    u64 hot_bytes, cold_bytes, slabs, slab_size, full_resets;
 };
 extern "C" void EmuCoreXOracleSetEeSlabLayout(bool last_slab, u32 hot_room, u32 hot_size);
 extern "C" void EmuCoreXOracleGetEeSlabStats(EmuCoreXOracleEeSlabStats* stats, bool reset);
@@ -31,9 +33,9 @@ static void EeSlabLimitsTests()
         Cpu->Reset();
     });
 
-    // Smallest hot room a block may start with is 64 KiB, so 72 KiB is "nearly full".
+    // Enough for a block to start (32 KiB), far too little for the long one.
     constexpr u32 kNearlyFull = 72 * 1024;
-    constexpr u32 kSmallHotZone = 128 * 1024;
+    constexpr u32 kSmallHotZone = 96 * 1024;
     constexpr u32 kCycleBudget = 1000000;
 
     // One guest page each, so that a block can be close to 1024 instructions long.
@@ -191,7 +193,7 @@ static void EeSlabLimitsTests()
         static_cast<unsigned long long>(st.max_step_bytes), static_cast<unsigned long long>(st.max_cold_bytes));
     same(ref, plain, false, "slab_empty_cache");
     Check(st.abandons == 0 && st.truncations == 0 && long_bytes > kSmallHotZone,
-        "slab_long_block_exceeds_the_64k_reserve");
+        "slab_long_block_exceeds_the_room");
 
     // 2. The long block starts in a nearly full slab. Without the limit it runs over the entry
     //    block's cold stub, which pass 2 then executes.
@@ -218,12 +220,14 @@ static void EeSlabLimitsTests()
 
     // 5. Cutting must not lose VU0 flags: with vuFlagHack the status flag is denormalized between
     //    the first and last status write of a block, so a cut has to redo the analysis.
+    //    The divisions only make the block long enough.
     std::vector<u32> cop2;
     for (u32 i = 0; cop2.size() < 1000; ++i)
     {
         cop2.push_back(vop(5, 5, 1, 0x2c));          // VSUB: crosses zero now and then
         cop2.push_back(vop(6, 5, 2, 0x2a));          // VMUL
         cop2.push_back(vop(5, 5, 3 + (i & 1), 0x28)); // VADD
+        cop2.push_back(pdivbw(12 + (i & 3), 8 + (i % 3)));
         if (i % 40 == 39)
         {
             cop2.push_back(cfc2(21, 16));             // status flag
@@ -243,14 +247,12 @@ static void EeSlabLimitsTests()
         u32 cop2_bytes = 0;
         EmuCoreXOracleGetEeCompiledBlock(kLongPc, nullptr, &cop2_bytes);
         (void)take_stats();
-        // The smallest hot zone in which blocks can still start, page aligned.
-        const u32 zone = std::max<u32>(80 * 1024, (cop2_bytes / 2) & ~4095u);
-        const EESnapshot split = jit(false, 0, zone);
+        const EESnapshot split = jit(false, 0, kSmallHotZone);
         st = take_stats();
-        std::printf("INFO ee-slab-limits cop2 block %u bytes, zone %u, cuts %llu\n", cop2_bytes, zone,
+        std::printf("INFO ee-slab-limits cop2 block %u bytes, cuts %llu\n", cop2_bytes,
             static_cast<unsigned long long>(st.truncations));
         same(whole, split, true, flag_hack ? "slab_cop2_cut_vuflaghack" : "slab_cop2_cut");
-        Check(cop2_bytes + 16 * 1024 <= zone || (st.truncations >= 1 && st.overruns == 0),
+        Check(st.truncations >= 1 && st.overruns == 0,
             flag_hack ? "slab_cop2_cut_vuflaghack_truncated" : "slab_cop2_cut_truncated");
     }
     EmuConfig.Speedhacks.vuFlagHack = saved_vu_flag_hack;
@@ -276,7 +278,48 @@ static void EeSlabLimitsTests()
     same(faults_ref, faults_jit, false, "slab_thunks_past_last_slab");
     Check(st.thunk_spills > 0 && st.overruns == 0, "slab_thunks_use_the_tail");
 
-    // 7. The reserves the limits rely on, against the largest step and stub group seen above.
+    // 7. Several slabs full of superblocks. Pass 1 falls through every guard, pass 2 leaves every
+    //    block through its cold stub, so each of them has to be in place and in reach.
+    constexpr u32 kFillPc = 0x00400000;
+    constexpr u32 kFillBlocks = 12000;
+    constexpr u32 kFillWords = 16;
+    for (u32 b = 0; b < kFillBlocks; ++b)
+    {
+        const u32 pc = kFillPc + b * kFillWords * 4;
+        const u32 next = pc + kFillWords * 4;
+        std::vector<u32> words = {beq(4, 0, pc, next), addiu(17, 17, 1)};
+        for (u32 i = 0; i < 5; ++i)
+        {
+            words.push_back(lw(20, static_cast<s16>((b + i) % 32 * 4), 5));
+            words.push_back(paddw(18, 18, 20));
+        }
+        words.push_back(addiu(16, 16, 1));
+        words.push_back(0u);
+        words.push_back(jump(next));
+        words.push_back(addiu(19, 19, 3));
+        write(pc, words);
+    }
+    const u32 fill_end = kFillPc + kFillBlocks * kFillWords * 4;
+    write(fill_end, {beq(4, 0, fill_end, fill_end + 0x40), 0u, addiu(4, 0, 0), jump(kFillPc), 0u});
+    write(fill_end + 0x40, {jump(kHaltPc), 0u});
+    write(kEntryPc, {jump(kFillPc), 0u});
+    const EESnapshot fill_ref = interp(kFillBlocks * (kFillWords + 2) + 64);
+    EmuCoreXOracleResetEeSuperblockStats();
+    (void)take_stats();
+    const EESnapshot fill = jit(false, 0, 0);
+    st = take_stats();
+    u64 cold_blocks = 0, min_disp = 0, max_disp = 0;
+    EmuCoreXOracleGetEeSuperblockColdMetrics(&cold_blocks, &min_disp, &max_disp);
+    std::printf("INFO ee-slab-limits fill: hot %llu cold %llu bytes in %llu slabs, stub distance %llu..%llu\n",
+        static_cast<unsigned long long>(st.hot_bytes), static_cast<unsigned long long>(st.cold_bytes),
+        static_cast<unsigned long long>(st.slabs), static_cast<unsigned long long>(min_disp),
+        static_cast<unsigned long long>(max_disp));
+    same(fill_ref, fill, false, "slab_fill_every_block_and_stub_runs");
+    Check(cold_blocks >= kFillBlocks && max_disp < st.slab_size, "slab_fill_stubs_in_branch_range");
+    Check(st.slabs >= 3 && (st.hot_bytes + st.cold_bytes) * 10 >= (st.slabs - 1) * st.slab_size * 8,
+        "slab_fill_uses_most_of_each_slab");
+
+    // 8. The reserves the limits rely on, against the largest step and stub group seen above.
     Check(st.max_step_bytes <= st.step_reserve / 2 && st.max_cold_bytes <= st.cold_reserve / 4,
         "slab_reserves_have_headroom");
 }
