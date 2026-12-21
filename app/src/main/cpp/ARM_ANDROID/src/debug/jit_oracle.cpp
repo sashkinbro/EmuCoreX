@@ -13122,7 +13122,10 @@ extern "C" __attribute__((visibility("default"))) int EmuCoreXRunJitOracle(const
     else if (std::strcmp(suite, "ee-wave4-superblock") == 0)
         EeWave4SuperblockTests();
     else if (std::strcmp(suite, "ee-slab-limits") == 0)
+    {
         EeSlabLimitsTests();
+        IopCacheEndTests();
+    }
     else if (std::strcmp(suite, "sys-wave2-opt") == 0)
         SysWave2OptTests();
     else if (std::strcmp(suite, "vu-wave2b-opt") == 0)

@@ -141,6 +141,14 @@ static BASEBLOCK* recROM2 = nullptr; // also here
 static BaseBlocks recBlocks;
 static u8* recPtr = nullptr;
 static u8* recPtrEnd = nullptr;
+#if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
+static u32 s_oracleIopCacheRoom = 0;
+// One-shot: the next cache reset leaves only this many bytes before the reset threshold.
+extern "C" void EmuCoreXOracleSetIopCacheRoom(u32 bytes)
+{
+	s_oracleIopCacheRoom = bytes;
+}
+#endif
 u32 psxpc; // recompiler psxpc
 int psxbranch; // set for branch
 u32 g_iopCyclePenalty;
@@ -1088,6 +1096,11 @@ void recResetIOP()
 
 	recPtr = oakEndBlock();
 	SysMemory::DiscardCodeCachePages(recPtr, old_high_water);
+#if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
+	if (s_oracleIopCacheRoom != 0)
+		recPtr = recPtrEnd - s_oracleIopCacheRoom;
+	s_oracleIopCacheRoom = 0;
+#endif
 
 	iopClearRecLUT((BASEBLOCK*)m_recBlockAlloc,
 		(((Ps2MemSize::TotalIopRam + Ps2MemSize::Rom + Ps2MemSize::Rom1 + Ps2MemSize::Rom2) / 4)));
@@ -2175,10 +2188,12 @@ StartRecomp:
 #endif
 	while (!psxbranch && psxpc < s_nEndBlock)
 	{
-        // A page of IR memory operations can exceed the legacy 64 KiB block
-        // reserve. Split BEFORE the next fragment/instruction, leaving half
-        // the reserve for its bounded emission and the normal linking tail.
-        if (use_ir && oakGetCurrentCodePointer() - recPtr >= _32kb)
+        // A page of memory operations can exceed the 64 KiB block reserve. Split
+        // BEFORE the next fragment/instruction, leaving half the reserve for its
+        // bounded emission and the normal linking tail. Without IR only the end
+        // of the cache matters, so other long blocks stay whole.
+        if ((use_ir && oakGetCurrentCodePointer() - recPtr >= _32kb) ||
+            physical_end - oakGetCurrentCodePointer() < _32kb) [[unlikely]]
         {
             s_nEndBlock = psxpc;
             willbranch3 = 1;
@@ -2239,7 +2254,6 @@ StartRecomp:
 
 	pxAssert(oakGetCurrentCodePointer() < SysMemory::GetIOPRecEnd());
 
-	pxAssert(oakGetCurrentCodePointer() - recPtr < _64kb);
 	s_pCurBlockEx->x86size = oakGetCurrentCodePointer() - recPtr;
 
 	Perf::iop.RegisterPC((void*)s_pCurBlockEx->fnptr, s_pCurBlockEx->x86size, s_pCurBlockEx->startpc);

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0+
 // EE-7 slab limits: a block that needs more hot code than its slab has left must never reach
 // the cold stubs behind the hot zone, whichever slab it is in and however long it is.
+// Also covers the end of the IOP code cache, which has VIF code right behind it.
 // Included from jit_oracle.cpp's anonymous namespace.
 #if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS) && !defined(NDEBUG)
 
@@ -11,6 +12,7 @@ struct EmuCoreXOracleEeSlabStats
 };
 extern "C" void EmuCoreXOracleSetEeSlabLayout(bool last_slab, u32 hot_room, u32 hot_size);
 extern "C" void EmuCoreXOracleGetEeSlabStats(EmuCoreXOracleEeSlabStats* stats, bool reset);
+extern "C" void EmuCoreXOracleSetIopCacheRoom(u32 bytes);
 extern "C" bool EmuCoreXOracleGetEeCompiledBlock(u32 guest_pc, const void** host, u32* bytes);
 
 namespace
@@ -277,6 +279,39 @@ static void EeSlabLimitsTests()
     // 7. The reserves the limits rely on, against the largest step and stub group seen above.
     Check(st.max_step_bytes <= st.step_reserve / 2 && st.max_cold_bytes <= st.cold_reserve / 4,
         "slab_reserves_have_headroom");
+}
+
+static void IopCacheEndTests()
+{
+    GapEnv env(false);
+    if (!env.ok)
+        return;
+    psxCpu = &psxRec;
+    psxRec.Reserve();
+
+    // 960 unaligned loads need well over the 64 KiB kept free behind the reset threshold.
+    const auto mem = [](u32 op, u32 rt, u32 off) { return (op << 26) | (16u << 21) | (rt << 16) | off; };
+    std::vector<u32> code = {(15u << 26) | (16u << 16) | (IOP_TEST_SCRATCH >> 16)}; // LUI s0
+    for (u32 i = 0; i < 480; ++i)
+    {
+        const u32 rt = 8 + (i & 7);
+        code.push_back(mem(0x22, rt, (i % 24) + 3)); // LWL
+        code.push_back(mem(0x26, rt, i % 24));       // LWR
+    }
+    for (u32 r = 8; r < 16; ++r)
+        code.push_back(mem(0x2b, r, 64 + (r - 8) * 4)); // SW
+
+    const IOPSnapshot ref = RunIOPProgram(false, code);
+    u8* const behind = SysMemory::GetIOPRecEnd();
+    constexpr size_t kGuard = 256 * 1024;
+    const std::vector<u8> before(behind, behind + kGuard);
+    EmuCoreXOracleSetIopCacheRoom(16);
+    const IOPSnapshot got = RunIOPProgram(true, code);
+    Check(std::memcmp(before.data(), behind, kGuard) == 0, "iop_cache_end_not_overrun");
+    Check(std::memcmp(ref.gpr, got.gpr, sizeof(ref.gpr)) == 0 && ref.pc == got.pc &&
+            std::memcmp(ref.scratch, got.scratch, sizeof(ref.scratch)) == 0,
+        "iop_cache_end_split_matches_interpreter");
+    RunIOPProgram(true, code); // back to a normal cache
 }
 } // namespace
 
