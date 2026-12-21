@@ -62,7 +62,7 @@
 #include <array>
 #include <bit>
 #endif
-#if defined(__ANDROID__) && defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS) && !defined(NDEBUG)
+#if defined(__ANDROID__) && defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
 #include <sys/system_properties.h>
 #endif
 
@@ -4531,6 +4531,26 @@ static u64 ResolveAndroidIopAffinityOverride(u64 default_mask)
 #endif
 	return default_mask;
 }
+
+// For A/B measurements only: "setprop debug.emucorex.ee_pin_prime 1" before the VM starts keeps the
+// EE thread on the fastest core, while the other threads stay on the whole performance tier.
+static u64 ResolveAndroidEeAffinityOverride(u64 default_mask)
+{
+#if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
+	char value[PROP_VALUE_MAX] = {};
+	if (__system_property_get("debug.emucorex.ee_pin_prime", value) == 1 && value[0] == '1' &&
+		s_processor_list.front() < 64)
+	{
+		const u64 prime_mask = u64{1} << s_processor_list.front();
+		if (default_mask & prime_mask)
+		{
+			INFO_LOG("Debug EE affinity override selected: processor {}", s_processor_list.front());
+			return prime_mask;
+		}
+	}
+#endif
+	return default_mask;
+}
 #endif
 
 void VMManager::SetEmuThreadAffinities()
@@ -4591,7 +4611,7 @@ void VMManager::SetEmuThreadAffinities()
 		// An unknown topology or fewer cores than concurrent emulation threads
 		// must release every mask, rather than make them share too small a tier.
 		const u64 mask = tier.tier_fits ? performance_mask : 0;
-		s_vm_thread_handle.SetAffinity(mask);
+		s_vm_thread_handle.SetAffinity(ResolveAndroidEeAffinityOverride(mask));
 		MTGS::GetThreadHandle().SetAffinity(mask);
 		vu1Thread.GetThreadHandle().SetAffinity(mtvu ? mask : 0);
 		if (IopThread::g_thread.IsRunning())
