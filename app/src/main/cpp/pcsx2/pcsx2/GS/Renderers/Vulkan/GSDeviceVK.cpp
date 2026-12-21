@@ -3631,6 +3631,9 @@ void GSDeviceVK::EndPresent()
 	MoveToNextCommandBuffer();
 
 	InvalidateCachedState();
+
+	if (g_vulkan_shader_cache->WantsPipelineCacheRefill()) [[unlikely]]
+		RefillPipelineCache();
 }
 
 bool GSDeviceVK::IsPresenting() const
@@ -12516,6 +12519,39 @@ void GSDeviceVK::StartPipelinePrecompile(std::vector<PipelineSelector> selectors
 		return;
 	const u32 hw_threads = std::max(1u, std::thread::hardware_concurrency());
 	const u32 worker_count = std::min({2u, WarmupWorkerLimit(), std::max(1u, hw_threads / 2)});
+	if (StartPipelineBatch(m_pipeline_compile_queue, selectors, worker_count, true))
+	{
+#if defined(__ANDROID__)
+		__android_log_print(ANDROID_LOG_INFO, "EmuCoreX", "VK_PRECOMPILE start keys=%zu workers=%u", selectors.size(), worker_count);
+#endif
+		Console.WriteLn("VK_PRECOMPILE start keys=%zu workers=%u", selectors.size(), worker_count);
+	}
+}
+
+void GSDeviceVK::RefillPipelineCache()
+{
+	// WarmupWorkerLimit is about how many compiles a driver and the device put up with at once.
+	if (m_pipeline_compile_queue.GetStats().active_workers != 0)
+		return;
+	g_vulkan_shader_cache->ClearPipelineCacheRefill();
+	if (GSConfig.DisableShaderCache || !GSConfig.PrecompilePipelines || GSConfig.DisableAsyncTFXCompile ||
+		m_tfx_session_seen.empty() || IsWarmupBlocklisted())
+	{
+		return;
+	}
+	const std::vector<PipelineSelector> selectors(m_tfx_session_seen.begin(), m_tfx_session_seen.end());
+	if (StartPipelineBatch(m_pipeline_refill_queue, selectors, 1, false))
+	{
+#if defined(__ANDROID__)
+		__android_log_print(ANDROID_LOG_INFO, "EmuCoreX", "VK_CACHE_REFILL start keys=%zu", selectors.size());
+#endif
+		Console.WriteLn("VK_CACHE_REFILL start keys=%zu", selectors.size());
+	}
+}
+
+bool GSDeviceVK::StartPipelineBatch(GSCompileQueue& queue, const std::vector<PipelineSelector>& selectors,
+	u32 worker_count, bool keep_pipelines)
+{
 	const s64 deadline_ns = std::chrono::duration_cast<std::chrono::nanoseconds>(
 		(std::chrono::steady_clock::now() + std::chrono::seconds(60)).time_since_epoch())
 		.count();
@@ -12549,9 +12585,10 @@ void GSDeviceVK::StartPipelinePrecompile(std::vector<PipelineSelector> selectors
 		return reinterpret_cast<void*>(static_cast<uintptr_t>(transient));
 #endif
 	};
-	const auto compile_fn = [this](const GSCompileQueue::Key& k, void* thread_ctx) -> u64 {
+	const auto compile_fn = [this, keep_pipelines](const GSCompileQueue::Key& k, void* thread_ctx) -> u64 {
 		PipelineSelector p;
 		std::memcpy(&p, k.bytes.data(), sizeof(p));
+		if (keep_pipelines)
 		{
 			std::lock_guard lock(m_tfx_pipelines_mutex);
 			const auto it = m_tfx_pipelines.find(p);
@@ -12564,6 +12601,12 @@ void GSDeviceVK::StartPipelinePrecompile(std::vector<PipelineSelector> selectors
 		const VkPipelineCache cache = static_cast<VkPipelineCache>(reinterpret_cast<uintptr_t>(thread_ctx));
 #endif
 		const VkPipeline pipe = CreateTFXPipelineWithCache(p, cache, false);
+		if (!keep_pipelines)
+		{
+			if (pipe != VK_NULL_HANDLE)
+				vkDestroyPipeline(m_device, pipe, nullptr);
+			return 0;
+		}
 #if VK_USE_64_BIT_PTR_DEFINES == 1
 		return static_cast<u64>(reinterpret_cast<uintptr_t>(pipe));
 #else
@@ -12585,13 +12628,7 @@ void GSDeviceVK::StartPipelinePrecompile(std::vector<PipelineSelector> selectors
 		}
 		WarmupMarkerRelease(warmup_id);
 	};
-	if (m_pipeline_compile_queue.StartBatch(worker_count, std::move(keys), compile_fn, destroy_fn, on_start, on_exit, deadline_ns))
-	{
-#if defined(__ANDROID__)
-		__android_log_print(ANDROID_LOG_INFO, "EmuCoreX", "VK_PRECOMPILE start keys=%zu workers=%u", selectors.size(), worker_count);
-#endif
-		Console.WriteLn("VK_PRECOMPILE start keys=%zu workers=%u", selectors.size(), worker_count);
-	}
+	return queue.StartBatch(worker_count, std::move(keys), compile_fn, destroy_fn, on_start, on_exit, deadline_ns);
 }
 
 void GSDeviceVK::StopPipelinePrecompile(bool wait)
@@ -12606,9 +12643,15 @@ void GSDeviceVK::StopPipelinePrecompile(bool wait)
 #endif
 	};
 	if (wait)
+	{
+		m_pipeline_refill_queue.Stop(destroy_fn);
 		m_pipeline_compile_queue.Stop(destroy_fn);
+	}
 	else
+	{
+		m_pipeline_refill_queue.CancelBatch(destroy_fn);
 		m_pipeline_compile_queue.CancelBatch(destroy_fn);
+	}
 }
 
 void GSDeviceVK::SetGameIdentity(const std::string& serial, u32 crc)

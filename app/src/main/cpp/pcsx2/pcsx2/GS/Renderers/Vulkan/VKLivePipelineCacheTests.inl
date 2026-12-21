@@ -30,6 +30,8 @@ namespace VKLivePipelineCacheTests
 		std::atomic<bool> fail_merge{false};
 		/// Added to the cache between the size query and the read.
 		std::atomic<u32> grow_on_read{0};
+		/// Bytes one entry stands for in the size query.
+		std::atomic<size_t> entry_size{sizeof(u32)};
 	};
 	static FakeDriver s_fake;
 
@@ -93,7 +95,7 @@ namespace VKLivePipelineCacheTests
 			std::vector<u32> ids(Get(cache)->entries.begin(), Get(cache)->entries.end());
 			if (!data)
 			{
-				*size = ids.size() * sizeof(u32);
+				*size = ids.size() * s_fake.entry_size.load();
 				if (const u32 grow = s_fake.grow_on_read.exchange(0); grow != 0)
 				{
 					for (u32 i = 0; i < grow; i++)
@@ -218,10 +220,18 @@ namespace VKLivePipelineCacheTests
 		const std::set<u32> grown = Read(cache, &res);
 		check(res == Result::Ok && grown.size() == 5004, "live pipeline cache read survives growth between the two calls");
 
+		// 64 KiB to an entry: over the limit without a blob of that size.
+		s_fake.entry_size = 65536;
 		const VkPipelineCache stale = cache.CreateWorkerCache();
+		Read(cache, &res, 1024 * 1024);
+		s_fake.entry_size = sizeof(u32);
+		check(res == Result::Restarted && cache.GetOutgrownSize() > 1024 * 1024,
+			"live pipeline cache over its limit starts over instead of never being saved again");
+		CompileLive(cache, 7);
+		check(!cache.AbsorbWorkerCache(stale), "live pipeline cache turns away a worker's cache from before the restart");
+		check(Read(cache, &res) == std::set<u32>{7} && res == Result::Ok, "live pipeline cache is saved again after a restart");
 		const u64 generation = cache.GetGeneration();
 		cache.Reset();
-		check(!cache.AbsorbWorkerCache(stale), "live pipeline cache turns away a worker's cache from before a reset");
 		check(cache.GetGeneration() != generation && Read(cache).empty(), "live pipeline cache reset drops contents and moves the generation");
 		cache.Close();
 		check(s_fake.live == 0 && s_fake.violations == 0, "live pipeline cache saving leaks nothing and keeps to the rules");

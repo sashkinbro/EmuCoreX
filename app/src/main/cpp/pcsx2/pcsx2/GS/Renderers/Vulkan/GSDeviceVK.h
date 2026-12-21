@@ -786,11 +786,18 @@ private:
 
 	// Release background TFX pipeline precompilation (GS-4).
 	void StartPipelinePrecompile(std::vector<PipelineSelector> selectors);
+	/// Compiles the running game's pipelines again, for a pipeline cache that started over. Nothing is
+	/// drawn with the results, so no draw waits for them.
+	void RefillPipelineCache();
+	/// `keep_pipelines`: the results are for a draw to take. Otherwise only the cache wants them.
+	bool StartPipelineBatch(GSCompileQueue& queue, const std::vector<PipelineSelector>& selectors, u32 worker_count,
+		bool keep_pipelines);
 	void StopPipelinePrecompile(bool wait = true);
 	void RecordTFXPipelineKey(const PipelineSelector& p);
 	void LoadTFXPipelineKeys(std::vector<PipelineSelector>& out, size_t max_jobs);
 	VkPipeline TakePrecompiledTFXPipeline(const PipelineSelector& p);
 	GSCompileQueue m_pipeline_compile_queue;
+	GSCompileQueue m_pipeline_refill_queue;
 	std::shared_ptr<GSCacheFile::Pack> m_tfx_key_pack;
 	u32 m_tfx_key_session = 0;
 	std::unordered_set<PipelineSelector, PipelineSelectorHash> m_tfx_session_seen;

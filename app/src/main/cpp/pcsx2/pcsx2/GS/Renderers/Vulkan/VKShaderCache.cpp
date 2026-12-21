@@ -85,6 +85,7 @@ namespace
 	// Real pipeline caches are kilobytes to tens of megabytes. Cap at 128 MiB so
 	// runaway or corrupt blobs cannot stall startup or exhaust device storage.
 	static constexpr size_t MAX_PIPELINE_CACHE_SIZE = 128 * 1024 * 1024;
+	static constexpr size_t MAX_PIPELINE_CACHE_FILE_SIZE = MAX_PIPELINE_CACHE_SIZE + GSCacheFile::FRAMED_HEADER_SIZE;
 #if defined(EMUCOREX_ENABLE_TFX_PREPARATION)
 	static constexpr std::string_view TFX_PREPARATION_RECEIPT_HEADER = "EMUCOREX-TFX-PREP/1\n";
 	static constexpr size_t TFX_PREPARATION_IDENTITY_LENGTH = 64;
@@ -706,7 +707,15 @@ bool VKShaderCache::CreateNewPipelineCache()
 bool VKShaderCache::ReadExistingPipelineCache()
 {
 	const s64 file_size = FileSystem::GetPathFileSize(m_pipeline_cache_filename.c_str());
-	if (file_size > static_cast<s64>(MAX_PIPELINE_CACHE_SIZE + 56)) return false;
+	if (file_size > static_cast<s64>(MAX_PIPELINE_CACHE_FILE_SIZE))
+	{
+		// Only a build with a higher limit can have written it. Reading it would stall the start and the
+		// first save would drop it anyway, so it goes now rather than taking up storage until then.
+		WARNING_LOG("Vulkan: pipeline cache '{}' is {} bytes, over the limit of {}; starting a new one",
+			m_pipeline_cache_filename, file_size, MAX_PIPELINE_CACHE_FILE_SIZE);
+		FileSystem::DeleteFilePath(m_pipeline_cache_filename.c_str());
+		return false;
+	}
 	std::vector<u8> data;
 	const GSCacheFile::ReadResult res = GSCacheFile::ReadFramedFile(
 		m_pipeline_cache_filename, GSCacheFile::KIND_VK_PIPELINES, m_pipeline_cache_stamp, &data);
@@ -777,9 +786,16 @@ void VKShaderCache::WritePipelineCache(GSCacheFile::Clock::time_point deadline, 
 			LOG_VULKAN_ERROR(m_live_pipeline_cache.GetLastError(), "Reading the pipeline cache failed: ");
 			return;
 
-		case VKLivePipelineCache::SerializeResult::TooLarge:
-			WARNING_LOG("Vulkan: pipeline cache size {} exceeds cap {}; skipping write",
+		case VKLivePipelineCache::SerializeResult::Restarted:
+			// The blob is opaque, so there is no telling what to keep of it. The file stays as it is until
+			// the new cache has something to put there.
+			WARNING_LOG("Vulkan: pipeline cache is {} bytes, over the limit of {}; starting a new one",
 				m_live_pipeline_cache.GetOutgrownSize(), MAX_PIPELINE_CACHE_SIZE);
+#if defined(EMUCOREX_ENABLE_TFX_PREPARATION)
+			InvalidateTFXPreparationReceipt();
+#endif
+			m_pipeline_cache_saved_changes.store(changes, std::memory_order_relaxed);
+			m_pipeline_cache_wants_refill.store(true, std::memory_order_relaxed);
 			return;
 	}
 

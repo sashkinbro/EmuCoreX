@@ -196,8 +196,12 @@ VKLivePipelineCache::SerializeResult VKLivePipelineCache::Serialize(size_t max_s
 		if (res == VK_SUCCESS && size > max_size)
 		{
 			data->clear();
+			const VkPipelineCache fresh = CreateEmpty();
+			if (fresh == VK_NULL_HANDLE)
+				return SerializeResult::Failed;
 			m_outgrown_size = size;
-			return SerializeResult::TooLarge;
+			DropContents(fresh);
+			return SerializeResult::Restarted;
 		}
 		if (res == VK_SUCCESS)
 		{

@@ -30,6 +30,11 @@ public:
 	/// length of the create call.
 	VKLivePipelineCache& GetLivePipelineCache() { return m_live_pipeline_cache; }
 
+	/// The cache outgrew its limit and started over, and nobody has put the running game's pipelines into
+	/// the new one yet (GSDeviceVK::RefillPipelineCache).
+	bool WantsPipelineCacheRefill() const { return m_pipeline_cache_wants_refill.load(std::memory_order_relaxed); }
+	void ClearPipelineCacheRefill() { m_pipeline_cache_wants_refill.store(false, std::memory_order_relaxed); }
+
 	/// Asks the background writer to save the pipeline cache now instead of at its next pass (an app
 	/// about to be killed in the background). Returns at once.
 	void RequestFlush();
@@ -48,6 +53,7 @@ public:
     static bool TestTFXPreparationReceipt(const char* test_filename);
     static void TestGamePackStorage(void(*check)(bool,const char*),const char* directory);
     static void TestWave1CachePolicies(void(*check)(bool,const char*));
+    static void TestPipelineCacheRestart(void(*check)(bool,const char*),const char* directory);
 #endif
 
 
@@ -121,6 +127,7 @@ private:
 	VKLivePipelineCache m_live_pipeline_cache;
 	/// VKLivePipelineCache::GetChanges as of the last save.
 	std::atomic<u64> m_pipeline_cache_saved_changes{0};
+	std::atomic<bool> m_pipeline_cache_wants_refill{false};
 	/// When the cache was last serialised. Writer thread.
 	std::chrono::steady_clock::time_point m_last_pipeline_cache_flush{};
 };

@@ -70,7 +70,7 @@ namespace GSCacheFile
 			u64 header_hash; // of every field above
 		};
 #pragma pack(pop)
-		static_assert(sizeof(FileHeader) == 56);
+		static_assert(sizeof(FileHeader) == FRAMED_HEADER_SIZE);
 
 		static FileHeader MakeHeader(u32 magic, Kind kind, u32 param, const Digest& stamp, u64 size, u64 payload_hash)
 		{

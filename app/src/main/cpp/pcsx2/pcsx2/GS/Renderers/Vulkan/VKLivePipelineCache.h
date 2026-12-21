@@ -63,8 +63,8 @@ public:
 		Ok,
 		/// The driver reported an error (GetLastError), or the cache kept growing while it was read.
 		Failed,
-		/// The cache is over the limit. There is no data.
-		TooLarge,
+		/// The cache had outgrown the limit, and an empty one has taken its place. There is no data.
+		Restarted,
 	};
 
 	VKLivePipelineCache() = default;
@@ -91,12 +91,13 @@ public:
 	/// Takes over a worker's cache and everything in it. False when its contents were dropped.
 	bool AbsorbWorkerCache(VkPipelineCache cache);
 
-	/// Reads the driver's blob, unless it is above `max_size`.
+	/// Reads the driver's blob. Above `max_size` the cache starts over instead; pipelines already created
+	/// do not refer to it and stay valid.
 	SerializeResult Serialize(size_t max_size, std::vector<u8>* data);
 
 	/// The last error of the driver, for the log.
 	VkResult GetLastError() const { return m_last_error.load(std::memory_order_relaxed); }
-	/// Size of the cache the last TooLarge was about.
+	/// Size of the cache the last Restarted was about.
 	size_t GetOutgrownSize() const { return m_outgrown_size; }
 
 private:
@@ -120,7 +121,7 @@ private:
 	std::atomic<u64> m_changes{0};
 	std::atomic<u64> m_generation{0};
 
-	/// Worker caches handed out since the last reset. Another one holds what was dropped then.
+	/// Worker caches handed out since the last restart. Another one holds what was dropped then.
 	std::vector<VkPipelineCache> m_worker_caches;
 	/// Holds pipelines created while a Fold ran; joins the live cache at the next one.
 	VkPipelineCache m_leftover = VK_NULL_HANDLE;
