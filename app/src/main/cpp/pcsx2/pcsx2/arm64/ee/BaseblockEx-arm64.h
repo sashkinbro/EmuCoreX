@@ -30,6 +30,8 @@ struct BASEBLOCKEX
 	u32 size;    // The size in dwords (equivalent to the number of instructions)
 	u32 x86size; // The size in byte of the translated x86 instructions
 	u64 execution_count;
+	uptr backedge_site;
+	uptr backedge_stub;
 
 #ifdef PCSX2_DEVBUILD
 	// Could be useful to instrument the block
@@ -221,6 +223,12 @@ public:
 //                *(u32 *) i->second = recompiler - (i->second + 4);
                 oakEmitJmpPtr((void*)i->second, (void*)recompiler, true);
             }
+
+			if (blocks[idx].backedge_site && blocks[idx].backedge_stub)
+			{
+				oakEmitJmpPtr(reinterpret_cast<void*>(blocks[idx].backedge_site),
+					reinterpret_cast<const void*>(blocks[idx].backedge_stub), true);
+			}
 
 			if (IsDevBuild)
 			{

@@ -89,6 +89,7 @@ struct _x86regs
 	u8 mode;
 	u8 needed;
 	u8 type; // X86TYPE_
+	u8 looppin;
 	u16 counter;
 	u32 extra; // extra info assoc with the reg
 };
@@ -106,7 +107,8 @@ void _clearNeededX86regs();
 void _freeX86reg(int x86reg);
 void _freeX86regWithoutWriteback(int x86reg);
 void _freeX86regs();
-void _flushX86regs();
+void _flushX86regs(bool skip_looppins = false);
+bool _isLoopPinnedGPR(int gprreg);
 void _flushConstRegs(bool delete_const);
 void _flushConstReg(int reg);
 void _validateRegs();

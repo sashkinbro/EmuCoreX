@@ -468,6 +468,7 @@ int _allocGPRtoXMMreg(int gprreg, int mode)
 		if (mode & MODE_WRITE && hostx86reg >= 0)
 		{
 			x86regs[hostx86reg].inuse = 0;
+			x86regs[hostx86reg].looppin = 0;
 		}
 
 		if (mode & MODE_WRITE)
@@ -519,6 +520,7 @@ int _allocGPRtoXMMreg(int gprreg, int mode)
 				if (hostx86reg >= 0)
 				{
 					x86regs[hostx86reg].inuse = 0;
+					x86regs[hostx86reg].looppin = 0;
 				}
 			}
 			else if (hostx86reg >= 0)
@@ -756,11 +758,15 @@ void _deleteGPRtoX86reg(int reg, int flush)
 					}
 
 					if (flush == DELETE_REG_FLUSH_AND_FREE)
+					{
 						x86regs[i].inuse = 0;
+						x86regs[i].looppin = 0;
+					}
 					break;
 
 				case DELETE_REG_FREE_NO_WRITEBACK:
 					x86regs[i].inuse = 0;
+					x86regs[i].looppin = 0;
 					break;
 			}
 

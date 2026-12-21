@@ -33,8 +33,8 @@ void _initX86regs()
 
 int _getFreeX86reg(int mode, int type)
 {
-    int i, tempi = -1;
-    u32 bestcount = 0x10000;
+    int i, tempi = -1, pinned_tempi = -1;
+    u32 bestcount = 0x10000, pinned_bestcount = 0x10000;
     const bool require_callee_saved = (mode & MODE_CALLEESAVED) != 0;
     // Allow callee-saved X20-X23 for guest EE GPRs only; keep IOP (X86TYPE_PSX),
     // VIREG, FPRC, and non-MODE_CALLEESAVED TEMP strictly caller-saved.
@@ -103,6 +103,16 @@ int _getFreeX86reg(int mode, int type)
         if (x86regs[i].needed)
             continue;
 
+        if (x86regs[i].looppin)
+        {
+            if (x86regs[i].counter < pinned_bestcount)
+            {
+                pinned_tempi = static_cast<int>(i);
+                pinned_bestcount = x86regs[i].counter;
+            }
+            continue;
+        }
+
         if (x86regs[i].type != X86TYPE_TEMP)
         {
             if (x86regs[i].counter < bestcount)
@@ -121,6 +131,12 @@ int _getFreeX86reg(int mode, int type)
     {
         _freeX86reg(tempi);
         return tempi;
+    }
+
+    if (pinned_tempi != -1)
+    {
+        _freeX86reg(pinned_tempi);
+        return pinned_tempi;
     }
 
 	pxFailRel("ARM64 register allocation error");
@@ -422,6 +438,7 @@ int _allocX86reg(int type, int reg, int mode)
 	x86regs[regnum].counter = g_x86AllocCounter++;
 	x86regs[regnum].needed = true;
 	x86regs[regnum].inuse = true;
+	x86regs[regnum].looppin = 0;
 
 	if (type == X86TYPE_GPR)
 	{
@@ -646,6 +663,7 @@ void _freeX86regWithoutWriteback(int x86reg)
 	pxAssert(x86reg >= 0 && x86reg < (int)iREGCNT_GPR);
 
 	x86regs[x86reg].inuse = 0;
+	x86regs[x86reg].looppin = 0;
 
 	if (x86regs[x86reg].type == X86TYPE_VIREG)
 	{
@@ -662,12 +680,12 @@ void _freeX86regs()
     }
 }
 
-void _flushX86regs()
+void _flushX86regs(bool skip_looppins)
 {
     u32 i;
 	for (i = 0; i < iREGCNT_GPR; ++i)
 	{
-		if (x86regs[i].inuse && x86regs[i].mode & MODE_WRITE)
+		if (x86regs[i].inuse && (x86regs[i].mode & MODE_WRITE) && !(skip_looppins && x86regs[i].looppin))
 		{
 			// shouldn't be const, because if we got to write mode, we should've flushed then
 //			pxAssert(x86regs[i].type != X86TYPE_GPR || !GPR_IS_DIRTY_CONST(x86regs[i].reg));

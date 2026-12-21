@@ -65,7 +65,8 @@ void _flushEEreg(int reg, bool clear)
 int _eeTryRenameReg(int to, int from, int fromx86, int other, int xmminfo)
 {
 	// can't rename when in form Rd = Rs op Rt and Rd == Rs or Rd == Rt
-	if ((xmminfo & XMMINFO_NORENAME) || fromx86 < 0 || to == from || to == other || !EEINST_RENAMETEST(from))
+	if ((xmminfo & XMMINFO_NORENAME) || fromx86 < 0 || to == from || to == other ||
+		!EEINST_RENAMETEST(from) || x86regs[fromx86].looppin || _isLoopPinnedGPR(to))
 		return -1;
 
 

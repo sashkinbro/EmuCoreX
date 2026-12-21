@@ -108,6 +108,44 @@ u32 s_nEndBlock = 0; // what pc the current block ends
 u32 s_branchTo;
 static bool s_nBlockFF;
 
+// SL-1: Loop-carried GPR residency for single-block self-loops (callee-saved X20-X23).
+static constexpr int kMaxLoopPins = 4;
+static constexpr u8 kLoopPinHostRegs[kMaxLoopPins] = {20, 21, 22, 23};
+struct LoopPinEntry
+{
+	u8 guest;
+	u8 host;
+	bool written;
+};
+static LoopPinEntry s_loopPins[kMaxLoopPins] = {};
+static int s_loopPinCount = 0;
+static u32 s_loopPinGuestMask = 0;
+static u32 s_loopStartPc = 0;
+static u8* s_loopHeaderPtr = nullptr;
+static u8* s_loopBackedgeSite = nullptr;
+static u8* s_loopBackedgeStub = nullptr;
+
+#if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
+static u64 s_oracleSelfLoopCompiledBlocks = 0;
+static u64 s_oracleSelfLoopTotalPins = 0;
+static u64 s_oracleSelfLoopBackedgesEmitted = 0;
+#endif
+
+bool _isLoopPinnedGPR(int gprreg)
+{
+	return gprreg > 0 && gprreg < 32 && (s_loopPinGuestMask & (1u << gprreg)) != 0;
+}
+
+static void recResetSelfLoopState()
+{
+	s_loopPinCount = 0;
+	s_loopPinGuestMask = 0;
+	s_loopStartPc = 0;
+	s_loopHeaderPtr = nullptr;
+	s_loopBackedgeSite = nullptr;
+	s_loopBackedgeStub = nullptr;
+}
+
 // save states for branches
 GPR_reg64 s_saveConstRegs[32];
 static u32 s_saveHasConstReg = 0, s_saveFlushedConstReg = 0;
@@ -118,6 +156,8 @@ static u32 s_savenBlockCycles = 0;
 static void iBranchTest(u32 newpc = 0xffffffff, bool pc_in_w0 = false);
 static void ClearRecLUT(BASEBLOCK* base, int count);
 static u32 scaleblockcycles();
+static u8* recEventBranchPatchpoint_emit_oaknut();
+static void iBranchTestUpdateCycleAndCompareEvent_emit_oaknut(u32 scaled_cycles);
 void recExitExecutionImmediate();
 static void recExitExecution();
 
@@ -126,7 +166,7 @@ static void recExitExecution();
 void _eeFlushAllDirty()
 {
 	_flushXMMregs();
-	_flushX86regs();
+	_flushX86regs(s_loopPinCount > 0);
 
 	// flush constants, do them all at once for slightly better codegen
 	_flushConstRegs(false);
@@ -611,6 +651,7 @@ static void recResetRaw()
 	vtlb_ClearLoadStoreInfo();
 
 	g_branch = 0;
+	recResetSelfLoopState();
 
 	memset(manual_page, 0, sizeof(manual_page));
 	memset(manual_slow_page, 0, sizeof(manual_slow_page));
@@ -833,6 +874,97 @@ void SetBranchImm(u32 imm)
 	g_branch = 1;
 
 	pxAssert(imm);
+
+	if (s_loopPinCount > 0 && s_loopHeaderPtr != nullptr && s_loopBackedgeSite == nullptr &&
+		imm == s_loopStartPc && !(EmuConfig.Speedhacks.WaitLoop && s_nBlockFF && imm == s_branchTo))
+	{
+		for (u32 i = 0; i < iREGCNT_GPR; ++i)
+		{
+			if (x86regs[i].inuse && !x86regs[i].looppin)
+				_freeX86reg(static_cast<int>(i));
+		}
+		for (u32 i = 0; i < EE_XMM_COUNT; ++i)
+		{
+			if (xmmregs[i].inuse)
+				_freeXMMreg(static_cast<int>(i));
+		}
+
+		// Flush and delete non-pinned constant registers only.
+		for (u32 r = 1; r < 32; ++r)
+		{
+			if ((s_loopPinGuestMask & (1u << r)) != 0)
+				continue;
+			if (GPR_IS_CONST1(r))
+			{
+				_flushConstReg(static_cast<int>(r));
+				GPR_DEL_CONST(r);
+			}
+		}
+
+		bool pin_dirty[kMaxLoopPins] = {};
+		for (int p = 0; p < s_loopPinCount; ++p)
+		{
+			const u8 g = s_loopPins[p].guest;
+			const u8 h = s_loopPins[p].host;
+			pin_dirty[p] = s_loopPins[p].written;
+
+			if (x86regs[h].inuse && x86regs[h].type == X86TYPE_GPR && x86regs[h].reg == g && !GPR_IS_CONST1(g))
+			{
+				if (x86regs[h].mode & MODE_WRITE)
+					pin_dirty[p] = true;
+				continue;
+			}
+
+			// Do not mark x86regs[h].inuse = 1 here: on swap==true conditional branches,
+			// the sibling not-taken exit skips over this repair code and must not assume
+			// host register h holds guest register g.
+			if (GPR_IS_CONST1(g))
+			{
+				if (GPR_IS_DIRTY_CONST(g))
+					pin_dirty[p] = true;
+				recBeginOaknutEmit();
+				oakAsm->MOV(oakXRegister(h), g_cpuConstRegs[g].UD[0]);
+				recEndOaknutEmit();
+				g_cpuFlushedConstReg |= (1u << g);
+				GPR_DEL_CONST(g);
+			}
+			else
+			{
+				recBeginOaknutEmit();
+				oakLoad64(oakXRegister(h), {oak::util::X27, eeGpr128Offset(g)});
+				recEndOaknutEmit();
+			}
+		}
+
+		iBranchTestUpdateCycleAndCompareEvent_emit_oaknut(scaleblockcycles());
+		u8* event_branch = recEventBranchPatchpoint_emit_oaknut();
+
+		recBeginOaknutEmit();
+		s_loopBackedgeSite = oakGetCurrentCodePointer();
+		oakEmitJmp(s_loopHeaderPtr);
+		recEndOaknutEmit();
+
+		s_loopBackedgeStub = oakGetCurrentCodePointer();
+		oakPatchCondBranch(event_branch, s_loopBackedgeStub, oak::Cond::PL, false);
+
+		recBeginOaknutEmit();
+		for (int p = 0; p < s_loopPinCount; ++p)
+		{
+			if (pin_dirty[p])
+				oakStore64(oakXRegister(s_loopPins[p].host), {oak::util::X27, eeGpr128Offset(s_loopPins[p].guest)});
+		}
+		oakAsm->MOV(OAK_WSCRATCH, imm);
+		oakStore32(OAK_WSCRATCH, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, cpuRegs.pc))});
+		oakAsm->CMP(oak::util::W24, 0);
+		oakEmitCondBranch(oak::Cond::PL, DispatcherEvent);
+		oakEmitJmp(DispatcherReg);
+		recEndOaknutEmit();
+
+#if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
+		s_oracleSelfLoopBackedgesEmitted++;
+#endif
+		return;
+	}
 
 	// end the current block
 	iFlushCall(FLUSH_EVERYTHING);
@@ -2123,7 +2255,7 @@ void dyna_page_reset(u32 start, u32 sz)
 	mmap_MarkCountedRamPage(start);
 }
 
-static void memory_protect_recompiled_code(u32 startpc, u32 size)
+static vtlb_ProtectionMode memory_protect_recompiled_code(u32 startpc, u32 size)
 {
 	u32 inpage_ptr = HWADDR(startpc);
 	const u32 inpage_sz = size << 2; // size * 4
@@ -2228,6 +2360,178 @@ static void memory_protect_recompiled_code(u32 startpc, u32 size)
 			}
 			break;
 	}
+
+	return PageType;
+}
+
+static bool recIsDelaySlotBranch(u32 code)
+{
+	const u32 op = code >> 26;
+	const u32 rs = (code >> 21) & 0x1fu;
+	const u32 rt = (code >> 16) & 0x1fu;
+	const u32 funct = code & 0x3fu;
+	switch (op)
+	{
+		case 0:
+			return funct == 8 || funct == 9; // JR, JALR
+		case 1:
+			return rt <= 3 || (rt >= 0x10 && rt <= 0x13);
+		case 2:
+		case 3:
+		case 4:
+		case 5:
+		case 6:
+		case 7:
+		case 0x14:
+		case 0x15:
+		case 0x16:
+		case 0x17:
+			return true;
+		case 0x10:
+		case 0x11:
+		case 0x12:
+			return rs == 8; // BC0/BC1/BC2
+		default:
+			return false;
+	}
+}
+
+static bool recTrySelectAndEmitSelfLoopPins(u32 startpc, u32 end_pc)
+{
+	const u32 inst_count = (end_pc - startpc) >> 2;
+	if (inst_count < 2 || inst_count > 256)
+		return false;
+
+	bool has_calleesaved_pressure = false;
+	bool branch_links_ra = false;
+
+	for (u32 k = 0; k < inst_count; ++k)
+	{
+		const u32 cur_pc = startpc + (k << 2);
+		const u32 code = *reinterpret_cast<const u32*>(PSM(cur_pc));
+		const u32 op = code >> 26;
+		const u32 rs = (code >> 21) & 0x1fu;
+		const u32 rt = (code >> 16) & 0x1fu;
+		const u32 funct = code & 0x3fu;
+
+		if (OpcodeFamilies::EEShouldInterpret(code))
+			return false;
+		if (isBreakpointNeeded(cur_pc) != 0 || isMemcheckNeeded(cur_pc) != 0)
+			return false;
+
+		if (op == 0 && (funct == 12 || funct == 13)) // SYSCALL, BREAK
+			return false;
+		if (op == 16 && rs != 0 && rs != 2 && rs != 8) // COP0 ERET/MTC0/CTC0/TLB*/EI/DI
+			return false;
+		if (op == 47 && CHECK_CACHE) // CACHE when cache emulation enabled
+			return false;
+		if (k == inst_count - 1 && recIsDelaySlotBranch(code))
+			return false;
+
+		if (op == 26 || op == 27 || op == 34 || op == 38 ||
+			op == 42 || op == 44 || op == 45 || op == 46 ||
+			(op == 18 && rs == 6))
+		{
+			has_calleesaved_pressure = true;
+		}
+		if (k == inst_count - 2)
+		{
+			if (op == 3 || (op == 1 && rt >= 16 && rt <= 19))
+				branch_links_ra = true;
+		}
+	}
+
+	u32 read_count[32] = {};
+	u32 write_count[32] = {};
+	bool xmm_used[32] = {};
+
+	for (u32 k = 0; k <= inst_count; ++k)
+	{
+		const EEINST& inst = s_pInstCache[k];
+		for (u32 g = 1; g < 32; ++g)
+		{
+			if (inst.regs[g] & EEINST_XMM)
+				xmm_used[g] = true;
+		}
+		if (k == 0)
+			continue;
+		for (int i = 0; i < 4; ++i)
+		{
+			if (inst.readType[i] == XMMTYPE_GPRREG && inst.readReg[i] > 0 && inst.readReg[i] < 32)
+				read_count[inst.readReg[i]]++;
+		}
+		for (int i = 0; i < 3; ++i)
+		{
+			if (inst.writeType[i] == XMMTYPE_GPRREG && inst.writeReg[i] > 0 && inst.writeReg[i] < 32)
+				write_count[inst.writeReg[i]]++;
+		}
+	}
+
+	struct Candidate
+	{
+		u8 guest;
+		u32 score;
+		bool written;
+	};
+	Candidate candidates[32];
+	int num_candidates = 0;
+	for (u32 g = 1; g < 32; ++g)
+	{
+		if (!(s_pInstCache[0].regs[g] & EEINST_LIVE))
+			continue;
+		if (xmm_used[g])
+			continue;
+		if (branch_links_ra && g == 31)
+			continue;
+		if (read_count[g] == 0 && write_count[g] == 0)
+			continue;
+
+		const bool written = write_count[g] > 0;
+		const u32 score = (written ? 1000u : 0u) + read_count[g] * 4u + write_count[g] * 4u;
+		candidates[num_candidates++] = {static_cast<u8>(g), score, written};
+	}
+
+	if (num_candidates == 0)
+		return false;
+
+	std::sort(candidates, candidates + num_candidates, [](const Candidate& a, const Candidate& b) {
+		if (a.score != b.score)
+			return a.score > b.score;
+		return a.guest < b.guest;
+	});
+
+	const int max_pins = has_calleesaved_pressure ? 2 : kMaxLoopPins;
+	const int pin_count = std::min(num_candidates, max_pins);
+
+	recBeginOaknutEmit();
+	for (int p = 0; p < pin_count; ++p)
+	{
+		const u8 g = candidates[p].guest;
+		const u8 h = kLoopPinHostRegs[p];
+		oakLoad64(oakXRegister(h), {oak::util::X27, eeGpr128Offset(g)});
+		s_loopPins[p] = {g, h, candidates[p].written};
+		s_loopPinGuestMask |= (1u << g);
+
+		x86regs[h].inuse = 1;
+		x86regs[h].type = X86TYPE_GPR;
+		x86regs[h].reg = static_cast<s8>(g);
+		// Mark written pins dirty upfront so branch-likely exit paths (where the write
+		// only executes in the taken delay slot) always spill on exit.
+		x86regs[h].mode = MODE_READ | (candidates[p].written ? MODE_WRITE : 0);
+		x86regs[h].needed = 0;
+		x86regs[h].looppin = 1;
+		x86regs[h].counter = g_x86AllocCounter++;
+	}
+	s_loopPinCount = pin_count;
+	s_loopHeaderPtr = oakGetCurrentCodePointer();
+	s_loopStartPc = startpc;
+	recEndOaknutEmit();
+
+#if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
+	s_oracleSelfLoopCompiledBlocks++;
+	s_oracleSelfLoopTotalPins += static_cast<u64>(pin_count);
+#endif
+	return true;
 }
 
 // Skip MPEG Game-Fix
@@ -2475,6 +2779,29 @@ extern "C" bool EmuCoreXOracleGetEeCompiledBlock(u32 guest_pc, const void** host
 		*host = reinterpret_cast<const void*>(block->fnptr);
 	if (bytes)
 		*bytes = block->x86size;
+	return true;
+}
+extern "C" void EmuCoreXOracleResetEeSelfLoopStats()
+{
+	s_oracleSelfLoopCompiledBlocks = 0;
+	s_oracleSelfLoopTotalPins = 0;
+	s_oracleSelfLoopBackedgesEmitted = 0;
+}
+extern "C" void EmuCoreXOracleGetEeSelfLoopStats(u64* blocks, u64* pins, u64* backedges)
+{
+	if (blocks) *blocks = s_oracleSelfLoopCompiledBlocks;
+	if (pins) *pins = s_oracleSelfLoopTotalPins;
+	if (backedges) *backedges = s_oracleSelfLoopBackedgesEmitted;
+}
+extern "C" bool EmuCoreXOracleGetEeBlockBackedge(u32 guest_pc, uptr* site, uptr* stub)
+{
+	if (site) *site = 0;
+	if (stub) *stub = 0;
+	const BASEBLOCKEX* const block = recBlocks.Get(HWADDR(guest_pc));
+	if (!block || block->startpc != HWADDR(guest_pc))
+		return false;
+	if (site) *site = block->backedge_site;
+	if (stub) *stub = block->backedge_stub;
 	return true;
 }
 #endif
@@ -2988,6 +3315,7 @@ static void recRecompile(const u32 startpc)
     }
 
 	g_branch = 0;
+	recResetSelfLoopState();
 
 	// reset recomp state variables
 	s_nBlockCycles = 0;
@@ -3330,7 +3658,7 @@ StartRecomp:
 	}
 
 	// Detect and handle self-modified code
-	memory_protect_recompiled_code(startpc, (s_nEndBlock - startpc) >> 2);
+	const vtlb_ProtectionMode page_prot = memory_protect_recompiled_code(startpc, (s_nEndBlock - startpc) >> 2);
 
 	// Skip Recompilation if sceMpegIsEnd Pattern detected
 	const bool doRecompilation = !skipMPEG_By_Pattern(startpc) && !recSkipTimeoutLoop(timeout_reg, is_timeout_loop);
@@ -3355,6 +3683,17 @@ StartRecomp:
 #endif
 		if (!ir_compiled)
 		{
+			if (s_branchTo == startpc && willbranch3 == 0 &&
+				!(EmuConfig.Speedhacks.WaitLoop && s_nBlockFF) &&
+				page_prot != ProtMode_Manual &&
+				!EmuConfig.Gamefixes.GoemonTlbHack &&
+				!HangTrace::IsActive() &&
+				!(g_eeloadMain && HWADDR(startpc) == HWADDR(g_eeloadMain)) &&
+				!(g_eeloadExec && HWADDR(startpc) == HWADDR(g_eeloadExec)))
+			{
+				recTrySelectAndEmitSelfLoopPins(startpc, s_nEndBlock);
+			}
+
 			while (!g_branch && pc < s_nEndBlock)
 			{
 				recompileNextInstruction(false, false); // For the love of recursion, batman!
@@ -3437,6 +3776,8 @@ StartRecomp:
 	pxAssert(oakGetCurrentCodePointer() < SysMemory::GetEERecEnd());
 
 	s_pCurBlockEx->x86size = static_cast<u32>(oakGetCurrentCodePointer() - recPtr);
+	s_pCurBlockEx->backedge_site = reinterpret_cast<uptr>(s_loopBackedgeSite);
+	s_pCurBlockEx->backedge_stub = reinterpret_cast<uptr>(s_loopBackedgeStub);
 
 #if 0
 	// Example: Dump both arm64/EE code
@@ -3452,6 +3793,7 @@ StartRecomp:
 
 	pxAssert((g_cpuHasConstReg & g_cpuFlushedConstReg) == g_cpuHasConstReg);
 
+	recResetSelfLoopState();
 	s_pCurBlock = nullptr;
 	s_pCurBlockEx = nullptr;
 }
