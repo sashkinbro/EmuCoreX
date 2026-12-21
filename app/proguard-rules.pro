@@ -91,29 +91,13 @@
 # that native code resolves by string.
 -keep,includedescriptorclasses class org.libsdl.app.** { *; }
 
-# Typed Navigation Compose routes are kotlinx-serializable. Their generated serializers
-# are used by navigation to encode/decode route arguments, including after process death.
--keep,includedescriptorclasses class com.sbro.emucorex.navigation.** { *; }
--keep,includedescriptorclasses class com.sbro.emucorex.navigation.**$$serializer { *; }
--keepclassmembers class com.sbro.emucorex.navigation.** {
-    public static ** serializer(...);
-    public static **[] values();
-    public static ** valueOf(java.lang.String);
-}
-
-# Keep Kotlin serialization generated companions/serializers generally. This is narrow
-# enough for release, but avoids R8 removing serializer singletons that are reached
-# through generated lookup paths.
--keepclassmembers class ** {
-    *** Companion;
-}
--keepclassmembers class **$Companion {
-    kotlinx.serialization.KSerializer serializer(...);
-}
--keep,includedescriptorclasses class **$$serializer { *; }
--keepclassmembers class **$$serializer {
-    public static ** INSTANCE;
-}
+# Typed Navigation Compose routes are kotlinx-serializable: navigation finds a route's
+# serializer through its Companion/INSTANCE, and kotlinx.serialization ships the R8 rules
+# that keep exactly those members of every @Serializable class (kotlinx-serialization-r8.pro
+# and -common.pro in its jar). Route patterns come from the serial names stored in the
+# generated descriptors, so obfuscated class names are fine. No app rules are needed here;
+# a blanket "keep every Companion of every class" stopped R8 from folding Compose and
+# coroutines companions (plan E2).
 
 # DataStore stores preferences by string keys, so no app classes need to be kept for it.
 # JSON parsing in the app is manual org.json; no Gson/Moshi reflection model rules needed.

@@ -379,11 +379,29 @@ val stageEmucore16k by tasks.registering(Copy::class) {
     into(generated16kJniDirectory)
 }
 
-tasks.matching { it.name == "mergeReleaseJniLibFolders" || it.name == "mergeDebugJniLibFolders" }.configureEach {
+// Every variant that merges JNI folders reads the staged 16 KB core (benchmark too: building it
+// together with release otherwise fails Gradle's implicit-dependency check).
+tasks.matching {
+    it.name == "mergeReleaseJniLibFolders" || it.name == "mergeDebugJniLibFolders" ||
+        it.name == "mergeBenchmarkJniLibFolders"
+}.configureEach {
     dependsOn(stageEmucore16k)
 }
 
+// Compose compiler reports (plan E3): which composables can skip and which parameters are
+// unstable. Off by default; `./gradlew :app:compileDebugKotlin -PcomposeReports=true` writes
+// them to app/build/compose_compiler.
+composeCompiler {
+    if (providers.gradleProperty("composeReports").orNull == "true") {
+        reportsDestination = layout.buildDirectory.dir("compose_compiler")
+        metricsDestination = layout.buildDirectory.dir("compose_compiler")
+    }
+}
+
 dependencies {
+    // Installs the baseline profile (src/main/baseline-prof.txt, plan E1) on sideloaded installs,
+    // where no store compiles it ahead of time.
+    implementation(libs.androidx.profileinstaller)
     implementation(project(":native-ui:android"))
     implementation(libs.androidx.credentials)
     implementation(libs.androidx.credentials.play.services)

@@ -25,3 +25,4 @@ dependencyResolutionManagement {
 rootProject.name = "EmuCoreX"
 include(":app")
 include(":native-ui:android")
+if (file("baselineprofile").isDirectory) include(":baselineprofile") // local tool, not in git
