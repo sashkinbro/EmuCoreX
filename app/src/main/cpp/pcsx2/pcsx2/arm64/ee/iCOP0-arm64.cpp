@@ -312,6 +312,14 @@ static void recERET_emit_oaknut()
 	oakStore32(OAK_WSCRATCH, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, cpuRegs.CP0.n.Status))});
 
 	oakAsm->l(done);
+	// Reset host EE BL/RET stack on exception return (kernel thread switches / traps).
+	{
+		oak::Label skip_sp_reset;
+		oakLoad64(OAK_XSCRATCH, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, eeHostStackBase))});
+		oakAsm->CBZ(OAK_XSCRATCH, skip_sp_reset);
+		oakAsm->MOV(oak::util::SP, OAK_XSCRATCH);
+		oakAsm->l(skip_sp_reset);
+	}
 	recTestIntsAfterStatusChange_inline_oaknut();
 	recEndOaknutEmit();
 }

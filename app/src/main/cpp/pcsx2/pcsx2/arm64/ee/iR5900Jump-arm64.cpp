@@ -126,24 +126,25 @@ void recJ()
 ////////////////////////////////////////////////////
 static void recJAL_emit_oaknut()
 {
-	u32 newpc = (_InstrucTarget_ << 2) + (pc & 0xf0000000);
+	const u32 newpc = (_InstrucTarget_ << 2) + (pc & 0xf0000000);
+	const u32 ret_pc = pc + 4;
 	_deleteEEreg(31, 0);
 	if (EE_CONST_PROP)
 	{
 		GPR_SET_CONST(31);
-		g_cpuConstRegs[31].UL[0] = pc + 4;
+		g_cpuConstRegs[31].UL[0] = ret_pc;
 		g_cpuConstRegs[31].UL[1] = 0;
 	}
 	else
 	{
-		recStoreJumpLink_emit_oaknut(31, pc + 4);
+		recStoreJumpLink_emit_oaknut(31, ret_pc);
 	}
 
 	recompileNextInstruction(true, false);
 	if (EmuConfig.Gamefixes.GoemonTlbHack)
 		SetBranchImm(vtlb_V2P(newpc));
 	else
-		SetBranchImm(newpc);
+		SetBranchCallImm(newpc, ret_pc);
 }
 
 void recJAL()
@@ -198,7 +199,10 @@ static void recJR_emit_oaknut()
 		}
 	}
 
-	SetBranchReg();
+	if (!EmuConfig.Gamefixes.GoemonTlbHack && _Rs_ == 31)
+		SetBranchReturn();
+	else
+		SetBranchReg();
 }
 
 void recJR()
@@ -281,7 +285,10 @@ static void recJALR_emit_oaknut()
 		}
 	}
 
-	SetBranchReg();
+	if (!EmuConfig.Gamefixes.GoemonTlbHack && _Rd_ == 31)
+		SetBranchCallReg(newpc);
+	else
+		SetBranchReg();
 }
 
 void recJALR()

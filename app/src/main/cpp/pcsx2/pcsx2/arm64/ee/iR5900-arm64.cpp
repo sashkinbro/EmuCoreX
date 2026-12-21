@@ -157,6 +157,8 @@ static void iBranchTest(u32 newpc = 0xffffffff, bool pc_in_w0 = false);
 static void ClearRecLUT(BASEBLOCK* base, int count);
 static u32 scaleblockcycles();
 static u8* recEventBranchPatchpoint_emit_oaknut();
+static u8* recBlockLinkPatchpoint_emit_oaknut();
+static void recJumpDispatcherEvent_emit_oaknut();
 static void iBranchTestUpdateCycleAndCompareEvent_emit_oaknut(u32 scaled_cycles);
 void recExitExecutionImmediate();
 static void recExitExecution();
@@ -331,6 +333,17 @@ static const void* JITCompile = nullptr;
 static const void* EnterRecompiledCode = nullptr;
 static const void* DispatchBlockDiscard = nullptr;
 static const void* DispatchPageReset = nullptr;
+static const void* ReturnMissJr = nullptr;
+
+static constexpr u32 kMaxEeCallStackDepth = 64;
+static constexpr u32 kMaxEeCallStackBytes = kMaxEeCallStackDepth * 16;
+
+#if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
+static u64 s_oracleEeRetStackCallImm = 0;
+static u64 s_oracleEeRetStackCallReg = 0;
+static u64 s_oracleEeRetStackReturns = 0;
+static u64 s_oracleEeRetStackReenters = 0;
+#endif
 
 #if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
 extern "C" int EmuCoreXOracleSkipEvents();
@@ -393,6 +406,17 @@ static void oakEmitDispatcherRegBodyFromW0()
 	oakAsm->LSR(W0, W0, 2);
 	oakAsm->LDR(X0, X1, X0, oak::IndexExt::LSL, 3);
 	oakAsm->BR(X0);
+}
+
+static void oakEmitDispatcherRegCallFromW0()
+{
+	using namespace oak::util;
+
+	oakAsm->LSR(W1, W0, 16);
+	oakAsm->LDR(X1, X29, X1, oak::IndexExt::LSL, 3);
+	oakAsm->LSR(W0, W0, 2);
+	oakAsm->LDR(X0, X1, X0, oak::IndexExt::LSL, 3);
+	oakAsm->BLR(X0);
 }
 
 static void oakEmitDispatcherRegBody()
@@ -469,6 +493,8 @@ static const void* _DynGen_EnterRecompiledCodeOaknut()
 	oakMoveAddressToReg(X28, &psxRegs);
 	oakMoveAddressToReg(X27, &g_cpuRegistersPack);
 	oakMoveAddressToReg(OAK_XVUCLAMP, &g_cpuRegistersPack.mVUglob);
+	oakAsm->MOV(OAK_XSCRATCH, SP);
+	oakStore64(OAK_XSCRATCH, {X27, static_cast<s64>(offsetof(cpuRegistersPack, eeHostStackBase))});
 
 	if (CHECK_FASTMEM)
 		oakLoad64(oak::util::X19, {X27, offsetof(cpuRegistersPack, vtlbdata.fastmem_base)});
@@ -509,6 +535,16 @@ static const void* _DynGen_DispatchPageResetOaknut()
 	return retval;
 }
 
+static const void* _DynGen_ReturnMissJrOaknut()
+{
+	using namespace oak::util;
+	u8* retval = oakGetCurrentCodePointer();
+	oakLoad64(OAK_XSCRATCH, {X27, static_cast<s64>(offsetof(cpuRegistersPack, eeHostStackBase))});
+	oakAsm->MOV(SP, OAK_XSCRATCH);
+	oakEmitDispatcherRegBodyFromW0();
+	return retval;
+}
+
 static void _DynGen_DispatchersOaknut()
 {
 	const u8* start = oakGetCurrentCodePointer();
@@ -520,8 +556,10 @@ static void _DynGen_DispatchersOaknut()
 	EnterRecompiledCode = _DynGen_EnterRecompiledCodeOaknut();
 	DispatchBlockDiscard = _DynGen_DispatchBlockDiscardOaknut();
 	DispatchPageReset = _DynGen_DispatchPageResetOaknut();
+	ReturnMissJr = _DynGen_ReturnMissJrOaknut();
 
 	recBlocks.SetJITCompile(JITCompile);
+	recBlocks.SetDispatcherReg(DispatcherReg);
 
 	Perf::any.Register(start, static_cast<u32>(oakGetCurrentCodePointer() - start), "EE Dispatcher Oaknut");
 }
@@ -737,24 +775,31 @@ static void recExecute()
 	// Reset before we try to execute any code, if there's one pending.
 	// We need to do this here, because if we reset while we're executing, it sets the "needs reset"
 	// flag, which triggers a JIT exit (the fastjmp_set below), and eventually loops back here.
-	if (eeRecNeedsReset)
+	// When recRecompile triggers a mid-execution cache reset (jmp_res == 2), unwind any live
+	// BL/RET host stack frames cleanly and re-enter EnterRecompiledCode with an empty stack.
+	for (;;)
 	{
-		eeRecNeedsReset = false;
-		recResetRaw();
+		if (eeRecNeedsReset)
+		{
+			eeRecNeedsReset = false;
+			recResetRaw();
+		}
+
+		// setjmp will save the register context and will return 0
+		// A call to longjmp will restore the context (included the eip/rip)
+		// but will return the longjmp 2nd parameter (here 1 exit, 2 re-enter)
+		const int jmp_res = fastjmp_set(&m_SetJmp_StateCheck);
+		if (jmp_res == 0)
+		{
+			eeCpuExecuting = true;
+			((void (*)())EnterRecompiledCode)();
+		}
+
+		eeCpuExecuting = false;
+		if (jmp_res == 2)
+			continue;
+		break;
 	}
-
-	// setjmp will save the register context and will return 0
-	// A call to longjmp will restore the context (included the eip/rip)
-	// but will return the longjmp 2nd parameter (here 1)
-	if (!fastjmp_set(&m_SetJmp_StateCheck))
-	{
-		eeCpuExecuting = true;
-		((void (*)())EnterRecompiledCode)();
-
-		// Generally unreachable code here ...
-	}
-
-	eeCpuExecuting = false;
 
 	EE::Profiler.Print();
 }
@@ -973,6 +1018,143 @@ void SetBranchImm(u32 imm)
 	oakStore32(OAK_WSCRATCH, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, cpuRegs.pc))});
 	recEndOaknutEmit();
 	iBranchTest(imm);
+}
+
+void SetBranchCallImm(u32 imm, u32 ret_pc)
+{
+	// JAL .+8 (get-PC idiom), self-loop pins, and WaitLoop must stay on plain SetBranchImm
+	// so they never push an unmatched host return frame.
+	if (imm == ret_pc ||
+		(s_loopPinCount > 0 && s_loopHeaderPtr != nullptr && s_loopBackedgeSite == nullptr && imm == s_loopStartPc) ||
+		(EmuConfig.Speedhacks.WaitLoop && s_nBlockFF && imm == s_branchTo))
+	{
+		SetBranchImm(imm);
+		return;
+	}
+
+	g_branch = 1;
+	pxAssert(imm);
+
+	iFlushCall(FLUSH_EVERYTHING);
+	recBeginOaknutEmit();
+	oakAsm->MOV(OAK_WSCRATCH, imm);
+	oakStore32(OAK_WSCRATCH, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, cpuRegs.pc))});
+	recEndOaknutEmit();
+
+	iBranchTestUpdateCycleAndCompareEvent_emit_oaknut(scaleblockcycles());
+	u8* event_branch = recEventBranchPatchpoint_emit_oaknut();
+
+	oak::Label resume_label;
+	oak::Label plain_link;
+	recBeginOaknutEmit();
+	oakLoad64(OAK_XSCRATCH, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, eeHostStackBase))});
+	oakAsm->SUB(OAK_XSCRATCH, OAK_XSCRATCH, oak::util::SP);
+	oakAsm->CMP(OAK_XSCRATCH, kMaxEeCallStackBytes);
+	oakAsm->B(oak::Cond::HS, plain_link);
+	oakAsm->ADR(OAK_XSCRATCH, resume_label);
+	oakAsm->MOV(OAK_WSCRATCH2, ret_pc);
+	oakAsm->STP(OAK_XSCRATCH2, OAK_XSCRATCH, oak::util::SP, oak::PreIndexed{}, oak::SOffset<10, 3>(-16));
+	recEndOaknutEmit();
+
+	u8* call_patch = recBlockLinkPatchpoint_emit_oaknut();
+	recBlocks.LinkCall(HWADDR(imm), reinterpret_cast<s32*>(call_patch));
+
+	recBeginOaknutEmit();
+	oakAsm->l(resume_label);
+	recEndOaknutEmit();
+	u8* resume_patch = recBlockLinkPatchpoint_emit_oaknut();
+	recBlocks.Link(HWADDR(ret_pc), reinterpret_cast<s32*>(resume_patch));
+
+	recBeginOaknutEmit();
+	oakAsm->l(plain_link);
+	recEndOaknutEmit();
+	u8* plain_patch = recBlockLinkPatchpoint_emit_oaknut();
+	recBlocks.Link(HWADDR(imm), reinterpret_cast<s32*>(plain_patch));
+
+	oakPatchCondBranch(event_branch, oakGetCurrentCodePointer(), oak::Cond::PL, false);
+	recJumpDispatcherEvent_emit_oaknut();
+
+#if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
+	s_oracleEeRetStackCallImm++;
+#endif
+}
+
+void SetBranchCallReg(u32 ret_pc)
+{
+	g_branch = 1;
+	pxAssert(!x86regs[EE_HOST_RAX].inuse);
+	recBeginOaknutEmit();
+	oakStore32(oakWRegister(EE_HOST_RAX), {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, cpuRegs.pc))});
+	recEndOaknutEmit();
+
+	iFlushCall(FLUSH_EVERYTHING);
+
+	iBranchTestUpdateCycleAndCompareEvent_emit_oaknut(scaleblockcycles());
+	u8* event_branch = recEventBranchPatchpoint_emit_oaknut();
+
+	oak::Label resume_label;
+	oak::Label plain_dispatch;
+	recBeginOaknutEmit();
+	oakLoad64(OAK_XSCRATCH, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, eeHostStackBase))});
+	oakAsm->SUB(OAK_XSCRATCH, OAK_XSCRATCH, oak::util::SP);
+	oakAsm->CMP(OAK_XSCRATCH, kMaxEeCallStackBytes);
+	oakAsm->B(oak::Cond::HS, plain_dispatch);
+	oakAsm->ADR(OAK_XSCRATCH, resume_label);
+	oakAsm->MOV(OAK_WSCRATCH2, ret_pc);
+	oakAsm->STP(OAK_XSCRATCH2, OAK_XSCRATCH, oak::util::SP, oak::PreIndexed{}, oak::SOffset<10, 3>(-16));
+	oakEmitDispatcherRegCallFromW0();
+	oakAsm->l(resume_label);
+	recEndOaknutEmit();
+
+	u8* resume_patch = recBlockLinkPatchpoint_emit_oaknut();
+	recBlocks.Link(HWADDR(ret_pc), reinterpret_cast<s32*>(resume_patch));
+
+	recBeginOaknutEmit();
+	oakAsm->l(plain_dispatch);
+	oakEmitDispatcherRegBodyFromW0();
+	recEndOaknutEmit();
+
+	oakPatchCondBranch(event_branch, oakGetCurrentCodePointer(), oak::Cond::PL, false);
+	recJumpDispatcherEvent_emit_oaknut();
+
+#if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
+	s_oracleEeRetStackCallReg++;
+#endif
+}
+
+void SetBranchReturn()
+{
+	g_branch = 1;
+	pxAssert(!x86regs[EE_HOST_RAX].inuse);
+	recBeginOaknutEmit();
+	oakStore32(oakWRegister(EE_HOST_RAX), {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, cpuRegs.pc))});
+	recEndOaknutEmit();
+
+	iFlushCall(FLUSH_EVERYTHING);
+
+	iBranchTestUpdateCycleAndCompareEvent_emit_oaknut(scaleblockcycles());
+	u8* event_branch = recEventBranchPatchpoint_emit_oaknut();
+
+	oak::Label ret_miss;
+	recBeginOaknutEmit();
+	oakLoad64(OAK_XSCRATCH, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, eeHostStackBase))});
+	oakAsm->CMP(oak::util::SP, OAK_XSCRATCH);
+	oakAsm->B(oak::Cond::HS, ret_miss);
+	oakAsm->LDP(OAK_XSCRATCH2, oak::util::X30, oak::util::SP, oak::SOffset<10, 3>(0));
+	oakAsm->CMP(oakWRegister(EE_HOST_RAX), OAK_WSCRATCH2);
+	oakAsm->B(oak::Cond::NE, ret_miss);
+	oakAsm->ADD(oak::util::SP, oak::util::SP, 16);
+	oakAsm->RET();
+	oakAsm->l(ret_miss);
+	oakEmitJmp(ReturnMissJr);
+	recEndOaknutEmit();
+
+	oakPatchCondBranch(event_branch, oakGetCurrentCodePointer(), oak::Cond::PL, false);
+	recJumpDispatcherEvent_emit_oaknut();
+
+#if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
+	s_oracleEeRetStackReturns++;
+#endif
 }
 
 u8* recBeginThunk()
@@ -2804,6 +2986,24 @@ extern "C" bool EmuCoreXOracleGetEeBlockBackedge(u32 guest_pc, uptr* site, uptr*
 	if (stub) *stub = block->backedge_stub;
 	return true;
 }
+extern "C" void EmuCoreXOracleResetEeRetStackStats()
+{
+	s_oracleEeRetStackCallImm = 0;
+	s_oracleEeRetStackCallReg = 0;
+	s_oracleEeRetStackReturns = 0;
+	s_oracleEeRetStackReenters = 0;
+}
+extern "C" void EmuCoreXOracleGetEeRetStackStats(u64* call_imm, u64* call_reg, u64* ret_sites, u64* reenters)
+{
+	if (call_imm) *call_imm = s_oracleEeRetStackCallImm;
+	if (call_reg) *call_reg = s_oracleEeRetStackCallReg;
+	if (ret_sites) *ret_sites = s_oracleEeRetStackReturns;
+	if (reenters) *reenters = s_oracleEeRetStackReenters;
+}
+extern "C" void EmuCoreXOracleForceNextRecompileReset()
+{
+	eeRecNeedsReset = true;
+}
 #endif
 
 #if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS) || 	(defined(EMUCOREX_ENABLE_EXPERIMENTAL_IR) && EMUCOREX_ENABLE_EXPERIMENTAL_IR)
@@ -3255,6 +3455,13 @@ static void recRecompile(const u32 startpc)
 	{
 		eeRecNeedsReset = false;
 		recResetRaw();
+		if (eeCpuExecuting)
+		{
+#if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
+			s_oracleEeRetStackReenters++;
+#endif
+			fastjmp_jmp(&m_SetJmp_StateCheck, 2);
+		}
 	}
 
 	// recPtrEnd is the reset threshold, while the remaining 64 KiB is the

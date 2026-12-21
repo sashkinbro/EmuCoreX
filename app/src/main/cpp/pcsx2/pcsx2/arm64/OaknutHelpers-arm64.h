@@ -79,6 +79,8 @@ void oakEmitCbz(oak::XReg reg, const void* ptr);
 void oakEmitCbnz(oak::WReg reg, const void* ptr);
 void oakEmitCbnz(oak::XReg reg, const void* ptr);
 void oakEmitJmpPtr(void* code, const void* dst, bool flush_icache = true);
+void oakEmitCallPtr(void* code, const void* dst, bool flush_icache = true);
+void oakPatchBranchPreserveLink(void* code, const void* dst, bool flush_icache = true);
 void oakPatchCondBranch(void* code, const void* dst, oak::Cond cond, bool flush_icache = true);
 void oakAddSignedImm(oak::WReg dst, oak::WReg src, s32 imm, oak::WReg scratch);
 void oakAddSignedImm(oak::XReg dst, oak::XReg src, s64 imm, oak::XReg scratch);

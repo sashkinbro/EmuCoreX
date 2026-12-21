@@ -313,6 +313,33 @@ void oakEmitJmpPtr(void* code, const void* dst, bool flush_icache)
 		HostSys::FlushInstructionCache(code, sizeof(encoded));
 }
 
+void oakEmitCallPtr(void* code, const void* dst, bool flush_icache)
+{
+	const s64 displacement = static_cast<s64>(reinterpret_cast<intptr_t>(dst) - reinterpret_cast<intptr_t>(code));
+	pxAssert((displacement & 3) == 0);
+	pxAssert(displacement >= -(1ll << 27) && displacement < (1ll << 27));
+
+	const u32 imm26 = static_cast<u32>((displacement >> 2) & 0x03ffffff);
+	const u32 encoded = 0x94000000u | imm26;
+	std::memcpy(code, &encoded, sizeof(encoded));
+	if (oakAddressRecorder)
+		oakAddressRecorder->OnBranch(static_cast<u8*>(code), dst, OakAddressRecorder::BranchForm::Rel26);
+
+	if (flush_icache)
+		HostSys::FlushInstructionCache(code, sizeof(encoded));
+}
+
+void oakPatchBranchPreserveLink(void* code, const void* dst, bool flush_icache)
+{
+	u32 existing = 0;
+	std::memcpy(&existing, code, sizeof(existing));
+	pxAssert((existing & 0x7c000000u) == 0x14000000u);
+	if ((existing & 0x80000000u) != 0)
+		oakEmitCallPtr(code, dst, flush_icache);
+	else
+		oakEmitJmpPtr(code, dst, flush_icache);
+}
+
 void oakPatchCondBranch(void* code, const void* dst, oak::Cond cond, bool flush_icache)
 {
 	const s64 displacement = static_cast<s64>(reinterpret_cast<intptr_t>(dst) - reinterpret_cast<intptr_t>(code));

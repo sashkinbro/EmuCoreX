@@ -24,8 +24,11 @@ struct cpuRegistersPack
     alignas(16) Pcsx2Config::CpuOptions Cpu;
     alignas(16) mVU_SSE4 mVUss4;
     alignas(32) mVU_Globals mVUglob;
+    alignas(8) uptr eeHostStackBase = 0;
     alignas(64) vtlb_private::MapData vtlbdata;
 };
+static_assert(offsetof(cpuRegistersPack, eeHostStackBase) <= 32760,
+              "eeHostStackBase must remain directly addressable via X27 + scaled imm12");
 static_assert(offsetof(cpuRegistersPack, vtlbdata.vmap) <= 32760 &&
               offsetof(cpuRegistersPack, vtlbdata.ppmap) <= 32760 &&
               offsetof(cpuRegistersPack, vtlbdata.fastmem_base) <= 32760,

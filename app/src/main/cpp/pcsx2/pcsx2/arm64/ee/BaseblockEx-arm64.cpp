@@ -8,7 +8,7 @@ BASEBLOCKEX* BaseBlocks::New(u32 startpc, uptr fnptr)
 	std::pair<linkiter_t, linkiter_t> range = links.equal_range(startpc);
 	for (auto i = range.first; i != range.second; ++i) {
 //        *(u32 *) i->second = fnptr - (i->second + 4);
-        oakEmitJmpPtr((void*)(i->second), (void*)fnptr, true);
+        oakPatchBranchPreserveLink((void*)(i->second), (void*)fnptr, true);
     }
 
 	return blocks.insert(startpc, fnptr);
@@ -70,6 +70,17 @@ void BaseBlocks::Link(u32 pc, s32* jumpptr)
 //        *jumpptr = (s32) (recompiler - (sptr) (jumpptr + 1));
         oakEmitJmpPtr(jumpptr, (void*)recompiler);
     }
+	const auto link = links.emplace(pc, reinterpret_cast<uptr>(jumpptr));
+	source_links.emplace(reinterpret_cast<uptr>(jumpptr), link);
+}
+
+void BaseBlocks::LinkCall(u32 pc, s32* jumpptr)
+{
+	BASEBLOCKEX* targetblock = Get(pc);
+	if (targetblock && targetblock->startpc == pc)
+		oakEmitCallPtr(jumpptr, (void*)targetblock->fnptr);
+	else
+		oakEmitCallPtr(jumpptr, (void*)recompiler);
 	const auto link = links.emplace(pc, reinterpret_cast<uptr>(jumpptr));
 	source_links.emplace(reinterpret_cast<uptr>(jumpptr), link);
 }

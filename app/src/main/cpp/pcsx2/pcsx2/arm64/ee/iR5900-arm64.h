@@ -74,6 +74,9 @@ void LoadBranchState();
 void recompileNextInstruction(bool delayslot, bool swapped_delay_slot);
 void SetBranchReg();
 void SetBranchImm(u32 imm);
+void SetBranchCallImm(u32 imm, u32 ret_pc);
+void SetBranchCallReg(u32 ret_pc);
+void SetBranchReturn();
 
 void iFlushCall(int flushtype);
 void recEmitExceptionExit();

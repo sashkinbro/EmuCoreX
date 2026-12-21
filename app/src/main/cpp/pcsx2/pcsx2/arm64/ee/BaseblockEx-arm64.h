@@ -157,11 +157,13 @@ protected:
 	// Keep target lookup for relinking and source lookup for retiring patch records.
 	std::multimap<uptr, linkiter_t> source_links;
 	uptr recompiler;
+	uptr dispatcher_reg;
 	BaseBlockArray blocks;
 
 public:
 	BaseBlocks()
 		: recompiler(0)
+		, dispatcher_reg(0)
 		, blocks(0x4000)
 	{
 	}
@@ -169,6 +171,11 @@ public:
 	void SetJITCompile(const void *recompiler_)
 	{
 		recompiler = reinterpret_cast<uptr>(recompiler_);
+	}
+
+	void SetDispatcherReg(const void *dispatcher_reg_)
+	{
+		dispatcher_reg = reinterpret_cast<uptr>(dispatcher_reg_);
 	}
 
 	BASEBLOCKEX* New(u32 startpc, uptr fnptr);
@@ -221,7 +228,7 @@ public:
 			auto range = links.equal_range(blocks[idx].startpc);
 			for (auto i = range.first; i != range.second; ++i) {
 //                *(u32 *) i->second = recompiler - (i->second + 4);
-                oakEmitJmpPtr((void*)i->second, (void*)recompiler, true);
+                oakPatchBranchPreserveLink((void*)i->second, (void*)recompiler, true);
             }
 
 			if (blocks[idx].backedge_site && blocks[idx].backedge_stub)
@@ -252,6 +259,12 @@ public:
 			for (auto link = source_links.lower_bound(source_begin);
 				link != source_links.end() && link->first < source_end;)
 			{
+				// Patch retired outgoing links (including BL/RET .resume targets) to
+				// DispatcherReg so an in-flight return landing on a removed caller safely
+				// dispatches cpuRegs.pc instead of jumping to a stale target or tripping
+				// recRecompile's JITCompile assert.
+				oakPatchBranchPreserveLink(reinterpret_cast<void*>(link->first),
+					reinterpret_cast<const void*>(dispatcher_reg ? dispatcher_reg : recompiler), true);
 				links.erase(link->second);
 				link = source_links.erase(link);
 			}
@@ -260,6 +273,7 @@ public:
 	}
 
 	void Link(u32 pc, s32* jumpptr);
+	void LinkCall(u32 pc, s32* jumpptr);
 
 	__fi void Reset()
 	{
