@@ -32,10 +32,6 @@ internal class ShaderPreparationLifecycleGate {
         }
     }
 
-    fun markInactive() {
-        mayBeActive = false
-    }
-
     fun setMayBeActive(value: Boolean) {
         mayBeActive = value
     }

@@ -805,10 +805,6 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
         set(value) = shaderPreparationLifecycleGate.setMayBeActive(value)
     private val shaderPreparationChoiceGate = ShaderPreparationChoiceGate()
     @Volatile
-    private var shaderPreparationAbortRequested = false
-    @Volatile
-    private var shaderPreparationCancelRequested = false
-    @Volatile
     private var pausedForBackground = false
     private var hostInBackground = false
     @Volatile
@@ -1943,210 +1939,6 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
         )
     }
 
-    private fun setShaderPreparationPhase(
-        phase: ShaderPreparationUiPhase,
-        error: ShaderPreparationUiError? = null
-    ) {
-        _shaderPreparationUiState.value = _shaderPreparationUiState.value.copy(phase = phase, error = error)
-    }
-
-    private suspend fun awaitShaderPreparationChoice(
-        phase: ShaderPreparationUiPhase,
-        error: ShaderPreparationUiError? = null
-    ): LaunchPreparationChoice {
-        if (shaderPreparationAbortRequested || cancelPendingStart) {
-            return LaunchPreparationChoice.Abort
-        }
-        return shaderPreparationChoiceGate.await {
-            setShaderPreparationPhase(phase, error)
-            if (shaderPreparationAbortRequested || cancelPendingStart) {
-                shaderPreparationChoiceGate.abort()
-            }
-        }
-    }
-
-    private fun isShaderPreparationTerminal(status: com.sbro.emucorex.core.ShaderPreparationStatus): Boolean =
-        status.state == com.sbro.emucorex.core.ShaderPreparationStatus.State.COMPLETED ||
-            status.state == com.sbro.emucorex.core.ShaderPreparationStatus.State.CANCELLED ||
-            status.state == com.sbro.emucorex.core.ShaderPreparationStatus.State.FAILED ||
-            status.state == com.sbro.emucorex.core.ShaderPreparationStatus.State.UNSUPPORTED
-
-    private suspend fun prepareShadersBeforeLaunch(
-        renderer: Int,
-        bootToBios: Boolean,
-        bootSmokeProbe: Boolean,
-        autotestMode: Boolean,
-        restoredAfterProcessDeath: Boolean
-    ): Boolean {
-        fun shouldOffer(readiness: ShaderPreparationReadiness) = ShaderPreparationUiPolicy.shouldOffer(
-                renderer = RendererDefaults.normalizeAndroidRenderer(renderer),
-                bootToBios = bootToBios,
-                bootSmokeProbe = bootSmokeProbe,
-                autotestMode = autotestMode,
-                restoredAfterProcessDeath = restoredAfterProcessDeath,
-                readiness = readiness
-            )
-
-        if (!shouldOffer(ShaderPreparationReadiness.NeedsPreparation)) {
-            return true
-        }
-
-        shaderPreparationAbortRequested = false
-        shaderPreparationCancelRequested = false
-        shaderPreparationMayBeActive = false
-        shaderPreparationChoiceGate.reset()
-        _shaderPreparationUiState.value = _shaderPreparationUiState.value.copy(
-            phase = ShaderPreparationUiPhase.Hidden,
-            error = null,
-            ownerKnown = true
-        )
-
-        val readiness = ShaderPreparationReadinessCoordinator.check(
-            lifecycleGate = shaderPreparationLifecycleGate,
-            isAborted = { shaderPreparationAbortRequested || cancelPendingStart },
-            probe = { EmulatorBridge.checkShaderPreparationReadiness() }
-        )
-        if (readiness == ShaderPreparationReadinessResult.Aborted ||
-            shaderPreparationAbortRequested || cancelPendingStart) {
-            return false
-        }
-        if (readiness == ShaderPreparationReadinessResult.Prepared &&
-            !shouldOffer(ShaderPreparationReadiness.ValidatedPrepared)) {
-            return !shaderPreparationAbortRequested && !cancelPendingStart
-        }
-
-        _shaderPreparationUiState.value = _shaderPreparationUiState.value.copy(
-            phase = ShaderPreparationUiPhase.Offer,
-            error = null,
-            jobId = 0L,
-            attempt = 0,
-            total = 0,
-            completed = 0,
-            alreadyAvailable = 0,
-            failed = 0,
-            cancelled = 0,
-            inFlight = 0,
-            finished = false,
-            checkpointSaved = false,
-            adapterName = null,
-            cancelRequested = false,
-            ownerKnown = true
-        )
-
-        when (awaitShaderPreparationChoice(ShaderPreparationUiPhase.Offer)) {
-            LaunchPreparationChoice.Skip -> {
-                setShaderPreparationPhase(ShaderPreparationUiPhase.Hidden)
-                return true
-            }
-            LaunchPreparationChoice.Abort -> return false
-            LaunchPreparationChoice.Prepare -> Unit
-            else -> return false
-        }
-
-        var firstStart = true
-        while (true) {
-            if (shaderPreparationAbortRequested || cancelPendingStart) {
-                return false
-            }
-
-            val result = shaderPreparationLifecycleGate.admitAndObserve(
-                admit = {
-                    shaderPreparationMayBeActive = true
-                    if (firstStart) {
-                        setShaderPreparationPhase(ShaderPreparationUiPhase.Starting)
-                        firstStart = false
-                        EmulatorBridge.startShaderPreparation()
-                    } else {
-                        val jobId = _shaderPreparationUiState.value.jobId
-                        shaderPreparationCancelRequested = false
-                        jobId > 0L && EmulatorBridge.resumeShaderPreparation(jobId)
-                    }
-                },
-                observe = { started ->
-                    if (!started) {
-                        Log.w(TAG, "Shader preparation start or resume was rejected by native runtime")
-                    }
-                    ShaderPreparationRunCoordinator.awaitKnownTerminal(
-                    startAccepted = started,
-                    readStatus = { EmulatorBridge.getShaderPreparationStatusSnapshot() },
-                    cancellationRequested = {
-                        shaderPreparationAbortRequested || shaderPreparationCancelRequested || cancelPendingStart
-                    },
-                    cancel = { jobId -> EmulatorBridge.cancelShaderPreparation(jobId) },
-                    waitBetweenPolls = { delay(250L) },
-                    onStatus = { status -> publishShaderPreparationStatus(status) },
-                    shutdownIfStatusRemainsUnknown = {
-                        val stopped = EmulatorBridge.shutdownShaderPreparationRuntime()
-                        if (stopped) shaderPreparationMayBeActive = false
-                        stopped
-                    }
-                    )
-                }
-            )
-
-            when (result) {
-                is ShaderPreparationWaitResult.Terminal -> {
-                    shaderPreparationMayBeActive = false
-                    shaderPreparationCancelRequested = false
-                    publishShaderPreparationStatus(result.status)
-                    if (result.status.state == com.sbro.emucorex.core.ShaderPreparationStatus.State.COMPLETED) {
-                        return when (awaitShaderPreparationChoice(ShaderPreparationUiPhase.Completed)) {
-                            LaunchPreparationChoice.ContinueToGame -> {
-                                setShaderPreparationPhase(ShaderPreparationUiPhase.Hidden)
-                                true
-                            }
-                            LaunchPreparationChoice.Abort -> false
-                            else -> false
-                        }
-                    }
-                    if (shaderPreparationAbortRequested || cancelPendingStart) return false
-                    when (awaitShaderPreparationChoice(_shaderPreparationUiState.value.phase)) {
-                        LaunchPreparationChoice.Resume -> continue
-                        LaunchPreparationChoice.ContinueToGame -> {
-                            setShaderPreparationPhase(ShaderPreparationUiPhase.Hidden)
-                            return true
-                        }
-                        LaunchPreparationChoice.Abort -> return false
-                        else -> return false
-                    }
-                }
-                ShaderPreparationWaitResult.NoWorker -> {
-                    shaderPreparationMayBeActive = false
-                    _shaderPreparationUiState.value = _shaderPreparationUiState.value.copy(
-                        phase = ShaderPreparationUiPhase.Failed,
-                        error = ShaderPreparationUiError.InternalError,
-                        jobId = 0L,
-                        ownerKnown = true
-                    )
-                    when (awaitShaderPreparationChoice(ShaderPreparationUiPhase.Failed, ShaderPreparationUiError.InternalError)) {
-                        LaunchPreparationChoice.ContinueToGame -> {
-                            setShaderPreparationPhase(ShaderPreparationUiPhase.Hidden)
-                            return true
-                        }
-                        LaunchPreparationChoice.Abort -> return false
-                        else -> return false
-                    }
-                }
-                ShaderPreparationWaitResult.StatusUnavailable -> {
-                    _shaderPreparationUiState.value = _shaderPreparationUiState.value.copy(
-                        phase = ShaderPreparationUiPhase.Failed,
-                        error = ShaderPreparationUiError.InternalError,
-                        ownerKnown = false
-                    )
-                    when (awaitShaderPreparationChoice(ShaderPreparationUiPhase.Failed, ShaderPreparationUiError.InternalError)) {
-                        LaunchPreparationChoice.Abort -> return false
-                        else -> return false
-                    }
-                }
-                ShaderPreparationWaitResult.RuntimeShutdown -> {
-                    shaderPreparationMayBeActive = false
-                    setShaderPreparationPhase(ShaderPreparationUiPhase.Hidden)
-                    return false
-                }
-            }
-        }
-    }
-
     fun prepareShaders() {
         shaderPreparationChoiceGate.choose(LaunchPreparationChoice.Prepare)
     }
@@ -2161,7 +1953,6 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
             abortPendingShaderPreparation()
             return
         }
-        shaderPreparationCancelRequested = true
         viewModelScope.launch(Dispatchers.IO) {
             val _ = runCatching { EmulatorBridge.cancelShaderPreparation(jobId) }
         }
@@ -2176,7 +1967,6 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun abortPendingShaderPreparation() {
-        shaderPreparationAbortRequested = true
         shaderPreparationChoiceGate.abort()
         val state = _shaderPreparationUiState.value
         val required = ShaderPreparationExitCleanup.isRequired(
