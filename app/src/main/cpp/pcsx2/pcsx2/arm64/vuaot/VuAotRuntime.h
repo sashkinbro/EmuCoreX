@@ -22,7 +22,7 @@ namespace mvu_aot
 	void Reset(microVU& mvu);
 	void ObserveImage(microVU& mvu);
 	void BeforeProgram(microVU& mvu);
-	void Remember(microVU& mvu, const vuaot::MvuBlockTrace& trace);
+	__noinline void Remember(microVU& mvu, const vuaot::MvuBlockTrace& trace);
 	// Baseline control links keep immutable private targets while recording.
 	void* CanonicalStaticTarget(const void* target);
 	// Internal tails preserve active branch-delay VI backup labels.
@@ -32,7 +32,9 @@ namespace mvu_aot
 	void RememberHydratedBlock(microVU& mvu, microProgram* owner, microBlock* block, u32 pc, const void* state);
 	// Owner-only framed body hook; never publishes into an active compiler.
 	bool HasPublishedJobs(microVU& mvu);
-	bool CompileBody(microVU& mvu, const vuaot::MvuBlockTrace& trace);
+	// Not inlined: it holds a 16 KiB copy of VU memory, and the caller, mVUcompile, recurses once per
+	// linked block. In the caller's frame that copy would be on the stack again at every level.
+	__noinline bool CompileBody(microVU& mvu, const vuaot::MvuBlockTrace& trace);
 	void* Dispatch(microVU& mvu, u32 pc, void* baselineEntry);
 	void* AfterJump(microVU& mvu, u32 pc, const void* state, void* baselineEntry);
 	void OnJumpMiss(microVU& mvu);

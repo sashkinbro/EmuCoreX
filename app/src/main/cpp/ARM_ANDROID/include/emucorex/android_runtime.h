@@ -2,6 +2,7 @@
 
 #include <jni.h>
 
+#include "emucorex/emu_thread.h"
 #include "emucorex/tfx_preparation_job.h"
 
 #include <condition_variable>
@@ -140,7 +141,7 @@ private:
 	float surface_refresh_rate_ = 0.0f;
 	std::string current_path_;
 	RuntimeSettings settings_;
-	std::thread vm_thread_;
+	EmuThread vm_thread_;
 #if defined(EMUCOREX_ENABLE_TFX_PREPARATION)
 	bool tfx_readiness_probe_active_ = false;
 	std::shared_ptr<TFXPreparationJob> tfx_preparation_job_;
