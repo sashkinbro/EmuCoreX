@@ -21,6 +21,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -281,8 +282,6 @@ import com.sbro.emucorex.ui.settings.KeyboardMouseSettingsDialog
 import com.sbro.emucorex.ui.settings.toControlsEditorState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.collectLatest
-import androidx.compose.runtime.snapshotFlow
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -2175,27 +2174,19 @@ fun EmulationScreen(
         val globalDimOpacity by controlPreferences.overlayDimOpacity.collectAsState(initial = AppPreferences.DEFAULT_OVERLAY_DIM_OPACITY)
         val autoDimSeconds = gameControlFeel?.autoDimSeconds ?: globalAutoDimSeconds
         val dimOpacity = gameControlFeel?.dimOpacity ?: globalDimOpacity
-        // Every pointer event on the overlay stamps this. It is read only inside the effect below (through a
-        // snapshot flow), never in composition: a keyed LaunchedEffect read it here and recomposed the whole
-        // game screen on every touch move while playing.
-        val lastOverlayTouchNanos = remember { mutableLongStateOf(0L) }
-        var overlayIdle by remember { mutableStateOf(false) }
+        // Every pointer event on the overlay stamps a time here. It is never read in composition (a keyed
+        // LaunchedEffect once recomposed the whole game screen on every touch move) and costs no state
+        // write and no coroutine per pointer move (OverlayAutoDim).
+        val autoDim = remember { OverlayAutoDim() }
+        // The dimming runs entirely in this effect and is read only inside draw lambdas: going
+        // idle and waking redraw the controls without recomposing this screen, not even once per
+        // transition (plan C1 / C-phase 1). Waking takes 120 ms, dimming 600 ms, as before.
+        val dimFactor = remember { Animatable(1f) }
+        val currentDimOpacity by rememberUpdatedState(dimOpacity)
         LaunchedEffect(autoDimSeconds) {
-            snapshotFlow { lastOverlayTouchNanos.longValue }.collectLatest {
-                overlayIdle = false
-                if (autoDimSeconds > 0) {
-                    kotlinx.coroutines.delay(autoDimSeconds * 1000L)
-                    overlayIdle = true
-                }
-            }
+            autoDim.run(autoDimSeconds, dimFactor) { currentDimOpacity }
         }
-        // Read only inside draw lambdas (never here), so dimming and waking redraw the controls
-        // without recomposing this screen on every animation frame (plan C1).
-        val dimFactorState = animateFloatAsState(
-            targetValue = if (overlayIdle) dimOpacity / 100f else 1f,
-            animationSpec = tween(durationMillis = if (overlayIdle) 600 else 120),
-            label = "overlay_auto_dim"
-        )
+        val dimFactorState = dimFactor.asState()
         val handleDimFactor: () -> Float = remember(shouldShowOverlay) {
             if (shouldShowOverlay) { { dimFactorState.value } } else { { 1f } }
         }
@@ -2304,7 +2295,7 @@ fun EmulationScreen(
                 position = gameMenuHandlePosition,
                 dimFactor = handleDimFactor,
                 contentDescription = stringResource(R.string.game_menu_edge_handle_open),
-                onInteraction = { lastOverlayTouchNanos.longValue = System.nanoTime() },
+                onInteraction = autoDim::touch,
                 onPositionCommit = { fraction -> scope.launch { controlPreferences.setGameMenuHandlePosition(fraction) } },
                 onOpen = { handleOpen(gameMenuHandlePullTarget(gameMenuHandleGestures)) },
                 onTap = { handleOpen(gameMenuHandleTapTarget(gameMenuHandleGestures)) },
@@ -2315,7 +2306,7 @@ fun EmulationScreen(
                         actions = quickDockActions,
                         onInteraction = {
                             quickDockTouchNanos = System.nanoTime()
-                            lastOverlayTouchNanos.longValue = System.nanoTime()
+                            autoDim.touch()
                         }
                     )
                 }
@@ -2337,7 +2328,7 @@ fun EmulationScreen(
                 awaitPointerEventScope {
                     while (true) {
                         awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
-                        lastOverlayTouchNanos.longValue = System.nanoTime()
+                        autoDim.touch()
                     }
                 }
             }
