@@ -25,6 +25,9 @@ internal class SettingsWorkQueue(
     init {
         scope.launch {
             for (item in work) {
+                // An item already waiting in the channel is taken without suspending, so the
+                // loop would not notice its scope was cancelled: check before running each one.
+                currentCoroutineContext().ensureActive()
                 try {
                     item()
                 } catch (cancelled: CancellationException) {

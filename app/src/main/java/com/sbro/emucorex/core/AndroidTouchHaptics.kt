@@ -43,7 +43,14 @@ object AndroidTouchHaptics {
         }
     }
 
-    /** Short, distinct virtual-button feedback. Press is crisp; release is lighter and shorter. */
+    @Volatile
+    private var buttonHaptics: ButtonHaptics? = null
+
+    /**
+     * Short, distinct virtual-button feedback. Press is crisp; release is lighter and shorter.
+     * Runs on every press and release, so the vibrator is looked up once per process and each
+     * effect is built once (no Binder lookups or allocations per touch).
+     */
     fun playButton(
         context: Context,
         view: View? = null,
@@ -51,12 +58,69 @@ object AndroidTouchHaptics {
         preset: Int,
         phase: ButtonPhase
     ) {
-        val vibrator = findVibrator(context)
-        val played = vibrator != null && runCatching {
-            vibrate(vibrator, createButtonEffect(vibrator, strengthPercent, preset, phase))
-        }.isSuccess
-        if (!played) {
+        val haptics = buttonHaptics ?: synchronized(this) {
+            buttonHaptics ?: ButtonHaptics(
+                findVibrator = { findVibrator(context) },
+                hasAmplitudeControl = { runCatching { it.hasAmplitudeControl() }.getOrDefault(false) },
+                buildEffect = ::createButtonEffect,
+                vibrate = ::vibrate
+            ).also { buttonHaptics = it }
+        }
+        if (!haptics.play(strengthPercent, preset, phase)) {
             performViewHaptic(view, phase)
+        }
+    }
+
+    /**
+     * Vibrator and effects for [playButton], kept for the whole process. Settings changes need
+     * no reset: strength, preset and phase are the cache key.
+     */
+    internal class ButtonHaptics(
+        private val findVibrator: () -> Vibrator?,
+        private val hasAmplitudeControl: (Vibrator) -> Boolean,
+        private val buildEffect: (amplitudeControl: Boolean, strengthPercent: Int, preset: Int, phase: ButtonPhase) -> VibrationEffect,
+        private val vibrate: (Vibrator, VibrationEffect) -> Unit,
+        private val nanoTime: () -> Long = System::nanoTime
+    ) {
+        private var lookedUp = false
+        private var vibrator: Vibrator? = null
+        private var amplitudeControl = false
+        private val effects = arrayOfNulls<VibrationEffect>(EFFECT_SLOTS)
+        private var lastSlot = -1
+        private var lastPulseNanos = 0L
+
+        /** False when there is no vibrator or it refused, so the caller can fall back to the view. */
+        @Synchronized
+        fun play(strengthPercent: Int, preset: Int, phase: ButtonPhase): Boolean {
+            if (!lookedUp) {
+                vibrator = findVibrator()
+                amplitudeControl = vibrator?.let(hasAmplitudeControl) ?: false
+                lookedUp = true
+            }
+            val target = vibrator ?: return false
+            val strength = strengthPercent.coerceIn(MIN_STRENGTH, MAX_STRENGTH)
+            val safePreset = preset.coerceIn(0, PRESETS - 1)
+            val slot = ((strength - MIN_STRENGTH) * PRESETS + safePreset) * 2 + phase.ordinal
+            val now = nanoTime()
+            // Two buttons hit together ask for the same pulse twice; the second call would only
+            // restart the first. One pulse feels the same and saves a Binder call.
+            if (slot == lastSlot && now - lastPulseNanos < COALESCE_NANOS) return true
+            val effect = effects[slot]
+                ?: buildEffect(amplitudeControl, strength, safePreset, phase).also { effects[slot] = it }
+            val played = runCatching { vibrate(target, effect) }.isSuccess
+            if (played) {
+                lastSlot = slot
+                lastPulseNanos = now
+            }
+            return played
+        }
+
+        internal companion object {
+            const val MIN_STRENGTH = 10
+            const val MAX_STRENGTH = 100
+            const val PRESETS = 4
+            const val EFFECT_SLOTS = (MAX_STRENGTH - MIN_STRENGTH + 1) * PRESETS * 2
+            const val COALESCE_NANOS = 24_000_000L
         }
     }
 
@@ -82,7 +146,7 @@ object AndroidTouchHaptics {
     }
 
     private fun createButtonEffect(
-        vibrator: Vibrator,
+        amplitudeControl: Boolean,
         strengthPercent: Int,
         preset: Int,
         phase: ButtonPhase
@@ -100,7 +164,7 @@ object AndroidTouchHaptics {
             3 -> if (phase == ButtonPhase.PRESS) Pulse(32L, 55, 191, 255) else Pulse(20L, 28, 125, 209)
             else -> if (phase == ButtonPhase.PRESS) Pulse(24L, 28, 153, 255) else Pulse(14L, 14, 98, 163)
         }
-        if (!runCatching { vibrator.hasAmplitudeControl() }.getOrDefault(false)) {
+        if (!amplitudeControl) {
             if (strengthPercent.coerceIn(10, 100) == 60) {
                 return VibrationEffect.createPredefined(
                     when {

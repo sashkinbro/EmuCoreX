@@ -1,9 +1,26 @@
 package com.sbro.emucorex.core
 
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
+import org.junit.AfterClass
+import org.junit.BeforeClass
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class GamepadManagerStickShapingTest {
+    companion object {
+        // GamepadManager builds its scope on Dispatchers.Main when the class loads. On the plain
+        // JVM, kotlinx-coroutines-test (pulled in by the Compose UI test library) only provides
+        // Main once one is set, so set one for this class.
+        @OptIn(ExperimentalCoroutinesApi::class)
+        @JvmStatic @BeforeClass fun setMainDispatcher() = Dispatchers.setMain(UnconfinedTestDispatcher())
+
+        @OptIn(ExperimentalCoroutinesApi::class)
+        @JvmStatic @AfterClass fun resetMainDispatcher() = Dispatchers.resetMain()
+    }
     private val epsilon = 1e-4f
 
     private fun shape(

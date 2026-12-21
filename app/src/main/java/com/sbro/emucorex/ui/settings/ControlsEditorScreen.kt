@@ -2615,7 +2615,6 @@ private fun PreviewLayout(
                         shape = control.composeShape(),
                         alpha = if (control.enabled) control.opacity / 100f else 0.38f,
                         selected = selected,
-                        interactive = false,
                         visualStyle = state.touchControlVisualStyle,
                         pressEffect = state.touchControlPressEffect,
                         modifier = Modifier.testTag("controls_editor_custom_${control.id}")
@@ -2829,7 +2828,6 @@ private fun PreviewCanvasButton(
             shape = spec.shape,
             alpha = if (spec.visible) spec.opacity / 100f else 0.38f,
             selected = selected,
-            interactive = false,
             visualStyle = visualStyle,
             pressEffect = pressEffect
         )

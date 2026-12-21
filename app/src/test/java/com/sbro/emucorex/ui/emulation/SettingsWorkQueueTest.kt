@@ -52,6 +52,22 @@ class SettingsWorkQueueTest {
         assertEquals(2, errors.size)
     }
 
+    @Test fun itemsWaitingWhenTheScopeIsCancelledNeverRun() = runBlocking {
+        // Deterministic form of the race behind a rare failure of aCancelledScopeStopsTheQueue:
+        // items already waiting are taken without suspending, so the loop has to check itself.
+        val started = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val cancelled = java.util.concurrent.atomic.AtomicBoolean(false)
+        val ran = Collections.synchronizedList(mutableListOf<Int>())
+        // Busy, without suspending, until the scope is gone.
+        queue.post { started.complete(Unit); while (!cancelled.get()) Thread.yield() }
+        repeat(5) { i -> queue.post { ran += i } }
+        withTimeout(5_000) { started.await() }
+        scope.cancel()
+        cancelled.set(true)
+        delay(100)
+        assertEquals(emptyList<Int>(), ran)
+    }
+
     @Test fun aCancelledScopeStopsTheQueue() = runBlocking {
         scope.cancel()
         queue.post { error("must not run") }

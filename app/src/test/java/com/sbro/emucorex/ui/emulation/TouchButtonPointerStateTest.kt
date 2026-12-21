@@ -1,5 +1,7 @@
 package com.sbro.emucorex.ui.emulation
 
+import org.junit.Assert.assertTrue
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -209,28 +211,53 @@ class TouchButtonPointerStateTest {
         assertEquals(setOf("circle"), repeatedCancel.activeTargets)
     }
 
+    private fun hitIndex(vararg buttons: Pair<String, Boolean>) = TouchButtonHitIndex(
+        ids = buttons.map { it.first },
+        // Every button covers the same 100 x 100 square, so a point inside hits them all.
+        rects = buttons.map { androidx.compose.ui.geometry.Rect(0f, 0f, 100f, 100f) },
+        clickOnly = buttons.map { it.second }
+    )
+
+    private fun TouchButtonHitIndex.at(x: Float = 50f, y: Float = 50f): List<String> {
+        hitsAt(x, y)
+        return hitList()
+    }
+
     @Test
     fun `click-only utility on top remains exclusive over a gameplay hitbox`() {
-        val targets = selectTouchButtonHitTargets(
-            listOf(
-                TouchButtonHitCandidate("cross", clickOnlyUtility = false),
-                TouchButtonHitCandidate("left_input_toggle", clickOnlyUtility = true)
-            )
-        )
-
-        assertEquals(listOf("left_input_toggle"), targets)
+        assertEquals(listOf("left_input_toggle"), hitIndex("cross" to false, "left_input_toggle" to true).at())
     }
 
     @Test
     fun `overlapping gameplay hitboxes remain in stable draw order`() {
-        val targets = selectTouchButtonHitTargets(
-            listOf(
-                TouchButtonHitCandidate("cross", clickOnlyUtility = false),
-                TouchButtonHitCandidate("circle", clickOnlyUtility = false)
-            )
-        )
+        assertEquals(listOf("cross", "circle"), hitIndex("cross" to false, "circle" to false).at())
+    }
 
-        assertEquals(listOf("cross", "circle"), targets)
+    @Test
+    fun `click-only utility under gameplay buttons is skipped`() {
+        assertEquals(listOf("cross", "circle"), hitIndex("cross" to false, "menu" to true, "circle" to false).at())
+    }
+
+    @Test
+    fun `hit edges match Rect contains`() {
+        val index = hitIndex("cross" to false)
+        assertEquals(listOf("cross"), index.at(0f, 0f))
+        assertEquals(emptyList<String>(), index.at(100f, 50f))
+        assertEquals(emptyList<String>(), index.at(50f, 100f))
+        assertEquals(emptyList<String>(), index.at(-0.01f, 50f))
+    }
+
+    @Test
+    fun `sameAs compares the last hit with what the finger holds`() {
+        val index = hitIndex("cross" to false, "circle" to false)
+        index.hitsAt(50f, 50f)
+        assertTrue(index.sameAs(setOf("circle", "cross")))
+        assertFalse(index.sameAs(setOf("cross")))
+        assertFalse(index.sameAs(setOf("cross", "square")))
+        assertFalse(index.sameAs(null))
+        index.hitsAt(500f, 500f)
+        assertTrue(index.sameAs(null))
+        assertFalse(index.sameAs(setOf("cross")))
     }
 
     @Test

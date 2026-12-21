@@ -16,8 +16,6 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
@@ -28,12 +26,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -88,13 +87,14 @@ import com.sbro.emucorex.ui.theme.neon.neonShape
 private val OverlaySelectedStroke = Color(0xFF7CC8FF).copy(alpha = 0.88f)
 private val OverlayPreviewStroke = Color.White.copy(alpha = 0.18f)
 
+/** The press scale as a state: read it only while drawing, so the animation recomposes nothing (plan C6). */
 @Composable
 private fun animatedPressScale(
     pressed: Boolean,
     effect: TouchControlPressEffect,
     growScale: Float,
     label: String
-): Float {
+): State<Float> {
     val target = if (!pressed) {
         1f
     } else {
@@ -116,7 +116,7 @@ private fun animatedPressScale(
             tween(durationMillis = if (effect == TouchControlPressEffect.SHRINK) 70 else 90)
         },
         label = label
-    ).value
+    )
 }
 
 enum class OverlayDpadDirection {
@@ -167,6 +167,15 @@ class ControlSkinBitmaps(
 
 /** Applied skin for the emulation overlay; null (default) keeps the built-in style art. */
 val LocalControlSkin = staticCompositionLocalOf<ControlSkinBitmaps?> { null }
+
+private val OpaqueOverlay: () -> Float = { 1f }
+
+/**
+ * The in-game overlay's opacity times its idle dim, as a function read while drawing. Each control
+ * multiplies it into its own small layer, so there is no screen-sized offscreen layer over the game
+ * and the dim animation recomposes nothing (plan C1). Outside the game (editor, previews) it is 1.
+ */
+val LocalOverlayAlpha = staticCompositionLocalOf { OpaqueOverlay }
 
 private val SkinControlIds = listOf(
     "triangle", "cross", "square", "circle",
@@ -347,16 +356,13 @@ fun VectorOverlayButton(
     alpha: Float = 1f,
     selected: Boolean = false,
     pressed: Boolean = false,
-    interactive: Boolean = true,
     pressedScale: Float = 1.3f,
     visualStyle: TouchControlVisualStyle = TouchControlVisualStyle.CLASSIC,
-    pressEffect: TouchControlPressEffect = TouchControlPressEffect.GROW,
-    onClick: (() -> Unit)? = null,
-    onPressChange: ((Boolean) -> Unit)? = null
+    pressEffect: TouchControlPressEffect = TouchControlPressEffect.GROW
 ) {
-    val interactionSource = remember { MutableInteractionSource() }
-    val isPressed by interactionSource.collectIsPressedAsState()
-    val isActivelyPressed = pressed || (interactive && isPressed)
+    // Only draws. Touches are handled by whoever places it (the game's button group, the editor),
+    // which passes [pressed]; the button has no interaction source or click handling of its own (plan C6).
+    val isActivelyPressed = pressed
     val skin = LocalControlSkin.current
     val skinControlId = if (skin != null) drawableControlIds[drawableRes] else null
     val skinImage = skinControlId?.let { skin?.images?.get(it) }
@@ -376,23 +382,6 @@ fun VectorOverlayButton(
         animationSpec = tween(durationMillis = 110),
         label = "vector_overlay_button_glow"
     )
-
-    LaunchedEffect(isPressed, onPressChange) {
-        onPressChange?.invoke(interactive && isPressed)
-    }
-
-    val clickableModifier = if (interactive && (onPressChange != null || onClick != null)) {
-        Modifier.clickable(
-            interactionSource = interactionSource,
-            indication = null
-        ) {
-            onClick?.invoke()
-        }
-    } else if (onClick != null) {
-        Modifier.clickable(onClick = onClick)
-    } else {
-        Modifier
-    }
 
     val isFaceButton = drawableRes == R.drawable.ic_controller_triangle_button ||
         drawableRes == R.drawable.ic_controller_cross_button ||
@@ -449,14 +438,16 @@ fun VectorOverlayButton(
         TouchControlVisualStyle.MINIMAL -> MaterialTheme.colorScheme.onSurface.copy(alpha = if (isActivelyPressed) 0.88f else 0.52f)
     }
 
+    val ownAlpha = if (skinImage != null && skin != null) alpha * skin.opacity else alpha
+    val overlayAlpha = LocalOverlayAlpha.current
     Box(
         modifier = modifier
             .size(width = width, height = height)
-            .graphicsLayer(
-                scaleX = scale,
-                scaleY = scale,
-                alpha = if (skinImage != null && skin != null) alpha * skin.opacity else alpha
-            )
+            .graphicsLayer {
+                scaleX = scale.value
+                scaleY = scale.value
+                this.alpha = ownAlpha * overlayAlpha()
+            }
             .clip(styleShape)
             .then(styleBrush?.let { Modifier.background(it, styleShape) } ?: Modifier)
             .then(
@@ -491,8 +482,7 @@ fun VectorOverlayButton(
                 } else {
                     Modifier
                 }
-            )
-            .then(clickableModifier),
+            ),
         contentAlignment = Alignment.Center
     ) {
         when (if (skinImage != null) null else visualStyle) {
@@ -796,10 +786,11 @@ fun VectorDpadCluster(
     val downOffset = directionOffsets[OverlayDpadDirection.Down] ?: DpOffset.Zero
     val leftOffset = directionOffsets[OverlayDpadDirection.Left] ?: DpOffset.Zero
     val rightOffset = directionOffsets[OverlayDpadDirection.Right] ?: DpOffset.Zero
+    val overlayAlpha = LocalOverlayAlpha.current
     Box(
         modifier = modifier
             .size(surface.width, surface.height)
-            .graphicsLayer(alpha = alpha)
+            .graphicsLayer { this.alpha = alpha * overlayAlpha() }
             .then(
                 when {
                     selected -> Modifier.border(1.5.dp, OverlaySelectedStroke, shape)
@@ -810,6 +801,8 @@ fun VectorDpadCluster(
             .onSizeChanged { bounds = androidx.compose.ui.geometry.Size(it.width.toFloat(), it.height.toFloat()) }
             .then(pointerModifier)
     ) {
+        // The arrows sit inside this cluster's layer, which already carries the overlay alpha.
+        CompositionLocalProvider(LocalOverlayAlpha provides OpaqueOverlay) {
         if (showDirections) {
             Box(
                 modifier = Modifier
@@ -822,7 +815,6 @@ fun VectorDpadCluster(
                     height = arrowSize,
                     shape = neonShape(8.dp),
                     pressed = activeDirections.contains(OverlayDpadDirection.Up),
-                    interactive = false,
                     visualStyle = visualStyle,
                     pressEffect = pressEffect,
                     modifier = Modifier
@@ -835,7 +827,6 @@ fun VectorDpadCluster(
                     height = arrowSize,
                     shape = neonShape(8.dp),
                     pressed = activeDirections.contains(OverlayDpadDirection.Down),
-                    interactive = false,
                     visualStyle = visualStyle,
                     pressEffect = pressEffect,
                     modifier = Modifier
@@ -848,7 +839,6 @@ fun VectorDpadCluster(
                     height = arrowSize,
                     shape = neonShape(8.dp),
                     pressed = activeDirections.contains(OverlayDpadDirection.Left),
-                    interactive = false,
                     visualStyle = visualStyle,
                     pressEffect = pressEffect,
                     modifier = Modifier
@@ -861,7 +851,6 @@ fun VectorDpadCluster(
                     height = arrowSize,
                     shape = neonShape(8.dp),
                     pressed = activeDirections.contains(OverlayDpadDirection.Right),
-                    interactive = false,
                     visualStyle = visualStyle,
                     pressEffect = pressEffect,
                     modifier = Modifier
@@ -870,6 +859,7 @@ fun VectorDpadCluster(
                 )
             }
         }
+        }
     }
 }
 
@@ -877,6 +867,21 @@ fun VectorDpadCluster(
 internal const val STICK_VISUAL_SCALE = 0.86f
 /** The thumb keeps its size while the ring tightens around it (about a 0.6 thumb-to-ring ratio). */
 internal const val STICK_THUMB_SCALE = 1f
+
+/**
+ * True when the stick held by [pointerId] should let go on [event]: its finger was lifted, or the
+ * finger vanished without an up (the system cancelled the touch) and nothing else is pressed. The
+ * old loop skipped such events and the stick stayed tilted until the next touch (plan C3). An event
+ * without the finger while another one is pressed (a hovering stylus, say) changes nothing.
+ */
+internal fun stickLetsGo(event: androidx.compose.ui.input.pointer.PointerEvent, pointerId: Long?): Boolean {
+    val changes = event.changes
+    for (i in changes.indices) {
+        if (changes[i].id.value == pointerId) return !changes[i].pressed
+    }
+    for (i in changes.indices) if (changes[i].pressed) return false
+    return true
+}
 
 @Composable
 fun VectorAnalogStick(
@@ -987,14 +992,13 @@ fun VectorAnalogStick(
 
                         while (pointerId != null) {
                             val event = awaitPointerEvent()
-                            val change = event.changes.firstOrNull { it.id.value == pointerId }
-                                ?: continue
-                            if (!change.pressed) {
+                            if (stickLetsGo(event, pointerId)) {
                                 pointerId = null
                                 activePointerId = null
                                 resetStick()
                                 continue
                             }
+                            val change = event.changes.firstOrNull { it.id.value == pointerId } ?: continue
 
                             updateStickFromPosition(change.position)
                             change.consume()
@@ -1025,23 +1029,28 @@ fun VectorAnalogStick(
     } else {
         Offset.Zero
     }
-    val animatedVisualThumbX by animateFloatAsState(
+    val animatedVisualThumbX = animateFloatAsState(
         targetValue = visualThumbOffset.x,
         animationSpec = tween(durationMillis = 90),
         label = "vector_analog_stick_visual_x"
     )
-    val animatedVisualThumbY by animateFloatAsState(
+    val animatedVisualThumbY = animateFloatAsState(
         targetValue = visualThumbOffset.y,
         animationSpec = tween(durationMillis = 90),
         label = "vector_analog_stick_visual_y"
     )
+    // Read only while placing the thumb (layout phase), never here: a finger move then moves the
+    // thumb without recomposing the whole stick (plan C3).
     // The drawing below is scaled by stickVisualScale, so divide the offset back out: the thumb
     // then sits exactly under the finger while the ring and the thumb look smaller.
-    val displayedThumbOffset = if (activePointerId != null) {
-        thumbOffset
-    } else {
-        Offset(animatedVisualThumbX, animatedVisualThumbY)
-    } / stickVisualScale
+    val thumbPlacement: androidx.compose.ui.unit.Density.() -> IntOffset = {
+        val shown = if (activePointerId != null) {
+            thumbOffset
+        } else {
+            Offset(animatedVisualThumbX.value, animatedVisualThumbY.value)
+        } / stickVisualScale
+        IntOffset(shown.x.roundToInt(), shown.y.roundToInt())
+    }
     val selectionShape = if (!surfaceOnly) {
         CircleShape
     } else {
@@ -1062,10 +1071,15 @@ fun VectorAnalogStick(
         label = "vector_analog_stick_glow"
     )
 
+    val overlayAlpha = LocalOverlayAlpha.current
     Box(
         modifier = modifier
             .size(width = analogWidth, height = analogHeight)
-            .graphicsLayer(alpha = alpha, scaleX = pressScale, scaleY = pressScale)
+            .graphicsLayer {
+                this.alpha = alpha * overlayAlpha()
+                scaleX = pressScale
+                scaleY = pressScale
+            }
             .then(
                 if (glowProgress > 0.01f) {
                     Modifier.border(
@@ -1202,7 +1216,7 @@ fun VectorAnalogStick(
                             }
                         )
                         .background(guideColor.copy(alpha = 0.78f))
-                        .offset { IntOffset(displayedThumbOffset.x.roundToInt(), displayedThumbOffset.y.roundToInt()) }
+                        .offset(thumbPlacement)
                         .graphicsLayer { scaleX = thumbScale; scaleY = thumbScale }
                 )
             } else if (analogSkinBase != null || analogSkinStick != null) {
@@ -1237,7 +1251,7 @@ fun VectorAnalogStick(
                         contentDescription = null,
                         modifier = Modifier
                             .size(analogSize * 0.52f)
-                            .offset { IntOffset(displayedThumbOffset.x.roundToInt(), displayedThumbOffset.y.roundToInt()) }
+                            .offset(thumbPlacement)
                             .graphicsLayer { scaleX = thumbScale; scaleY = thumbScale },
                         contentScale = rememberSkinArtworkScale(R.drawable.ic_controller_analog_stick),
                         alpha = skinAlpha,
@@ -1250,7 +1264,7 @@ fun VectorAnalogStick(
                         contentDescription = null,
                         modifier = Modifier
                             .size(analogSize * 0.52f)
-                            .offset { IntOffset(displayedThumbOffset.x.roundToInt(), displayedThumbOffset.y.roundToInt()) }
+                            .offset(thumbPlacement)
                             .graphicsLayer { scaleX = thumbScale; scaleY = thumbScale },
                         contentScale = ContentScale.Fit,
                         alpha = skinAlpha
@@ -1270,7 +1284,7 @@ fun VectorAnalogStick(
                             contentDescription = null,
                             modifier = Modifier
                                 .size(analogSize * 0.52f)
-                                .offset { IntOffset(displayedThumbOffset.x.roundToInt(), displayedThumbOffset.y.roundToInt()) }
+                                .offset(thumbPlacement)
                                 .graphicsLayer { scaleX = thumbScale; scaleY = thumbScale },
                             contentScale = ContentScale.Fit
                         )
@@ -1298,7 +1312,7 @@ fun VectorAnalogStick(
                         Box(
                             modifier = Modifier
                                 .size(analogSize * 0.52f)
-                                .offset { IntOffset(displayedThumbOffset.x.roundToInt(), displayedThumbOffset.y.roundToInt()) }
+                                .offset(thumbPlacement)
                                 .graphicsLayer { scaleX = thumbScale; scaleY = thumbScale }
                                 .shadow(5.dp, CircleShape, clip = false)
                                 .clip(CircleShape)
@@ -1362,7 +1376,7 @@ fun VectorAnalogStick(
                         Box(
                             modifier = Modifier
                                 .size(analogSize * 0.48f)
-                                .offset { IntOffset(displayedThumbOffset.x.roundToInt(), displayedThumbOffset.y.roundToInt()) }
+                                .offset(thumbPlacement)
                                 .graphicsLayer { scaleX = thumbScale; scaleY = thumbScale }
                                 .shadow(6.dp, thumbShape, clip = false)
                                 .clip(thumbShape)
@@ -1408,7 +1422,7 @@ fun VectorAnalogStick(
                         Box(
                             modifier = Modifier
                                 .size(analogSize * 0.5f)
-                                .offset { IntOffset(displayedThumbOffset.x.roundToInt(), displayedThumbOffset.y.roundToInt()) }
+                                .offset(thumbPlacement)
                                 .graphicsLayer { scaleX = thumbScale; scaleY = thumbScale }
                                 .shadow(7.dp, CircleShape, clip = false)
                                 .clip(CircleShape)
@@ -1443,7 +1457,7 @@ fun VectorAnalogStick(
                         Box(
                             modifier = Modifier
                                 .size(analogSize * 0.38f)
-                                .offset { IntOffset(displayedThumbOffset.x.roundToInt(), displayedThumbOffset.y.roundToInt()) }
+                                .offset(thumbPlacement)
                                 .graphicsLayer { scaleX = thumbScale; scaleY = thumbScale }
                                 .clip(CircleShape)
                                 .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.52f))

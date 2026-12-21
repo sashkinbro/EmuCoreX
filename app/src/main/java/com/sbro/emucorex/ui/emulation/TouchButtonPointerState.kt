@@ -110,18 +110,61 @@ internal class TouchButtonPointerState(
     ) + actionOwners(latchedTargets) + transientOwnersBySource.values.flatten().toSet()
 }
 
-internal data class TouchButtonHitCandidate(
-    val id: String,
-    val clickOnlyUtility: Boolean
-)
+/**
+ * Hit test for one button group. It runs on every finger move, so it allocates nothing: [hitsAt]
+ * writes the buttons under a point into a reused array, [sameAs] compares them with what the finger
+ * already holds, and only [hitList] (called when something changed) builds a list.
+ *
+ * Rule: a click-only utility on top takes the touch alone; otherwise every gameplay button under the
+ * finger is hit, in draw order, and utilities underneath are skipped. Main thread only.
+ */
+internal class TouchButtonHitIndex(
+    ids: List<String>,
+    rects: List<androidx.compose.ui.geometry.Rect>,
+    clickOnly: List<Boolean>
+) {
+    private val ids = ids.toTypedArray()
+    private val left = FloatArray(ids.size) { rects[it].left }
+    private val top = FloatArray(ids.size) { rects[it].top }
+    private val right = FloatArray(ids.size) { rects[it].right }
+    private val bottom = FloatArray(ids.size) { rects[it].bottom }
+    private val clickOnly = BooleanArray(ids.size) { clickOnly[it] }
+    private val hits = IntArray(ids.size)
+    private var count = 0
 
-/** Keeps utility clicks topmost-exclusive while allowing overlapping gameplay buttons together. */
-internal fun selectTouchButtonHitTargets(
-    candidatesInDrawOrder: List<TouchButtonHitCandidate>
-): List<String> {
-    val topmost = candidatesInDrawOrder.lastOrNull() ?: return emptyList()
-    if (topmost.clickOnlyUtility) return listOf(topmost.id)
-    return candidatesInDrawOrder.filterNot(TouchButtonHitCandidate::clickOnlyUtility).map(TouchButtonHitCandidate::id)
+    init {
+        require(rects.size == ids.size && clickOnly.size == ids.size)
+    }
+
+    /** Finds the buttons under ([x], [y]) and returns how many there are. */
+    fun hitsAt(x: Float, y: Float): Int {
+        var n = 0
+        for (i in ids.indices) {
+            // Same edges as Rect.contains: left and top inside, right and bottom outside.
+            if (x >= left[i] && x < right[i] && y >= top[i] && y < bottom[i]) hits[n++] = i
+        }
+        if (n > 0 && clickOnly[hits[n - 1]]) {
+            hits[0] = hits[n - 1]
+            n = 1
+        } else {
+            var kept = 0
+            for (k in 0 until n) if (!clickOnly[hits[k]]) hits[kept++] = hits[k]
+            n = kept
+        }
+        count = n
+        return n
+    }
+
+    /** True when the last [hitsAt] found exactly the buttons in [held] (null = none). */
+    fun sameAs(held: Set<String>?): Boolean {
+        if (held == null) return count == 0
+        if (held.size != count) return false
+        for (k in 0 until count) if (ids[hits[k]] !in held) return false
+        return true
+    }
+
+    /** The buttons the last [hitsAt] found, in draw order. */
+    fun hitList(): List<String> = if (count == 0) emptyList() else List(count) { ids[hits[it]] }
 }
 
 internal fun matchingTouchButtonReleaseTargets(
