@@ -74,6 +74,7 @@
 // Implemented by android_crash_diagnostics.cpp. Weak so other platforms and the
 // standalone native tools do not need to link the Android runtime.
 extern "C" void EmuCoreXRecordTFXCompileSelector(u32 vs, u64 ps_hi, u64 ps_lo) __attribute__((weak));
+extern "C" void EmuCoreXRecordVulkanStage(const char* stage) __attribute__((weak));
 extern "C" void EmuCoreXClearTFXCompileSelector() __attribute__((weak));
 #endif
 
@@ -229,12 +230,13 @@ static constexpr VkClearValue s_present_clear_color = {{{0.0f, 0.0f, 0.0f, 1.0f}
 // We need to synchronize instance creation because of adapter enumeration from the UI thread.
 static std::mutex s_instance_mutex;
 
-// How far device creation got. A driver that crashes takes the process with it, and these lines are in the
-// logcat excerpt of the system's crash record, so they are kept in release builds.
+// How far device creation got. A driver that crashes takes the process with it, so release builds write
+// these lines too, straight to the app's crash.log.
 static void LogCreateStage(const char* stage)
 {
 #if defined(__ANDROID__)
-	__android_log_print(ANDROID_LOG_INFO, "EmuCoreX", "VK_CREATE %s", stage);
+	if (EmuCoreXRecordVulkanStage)
+		EmuCoreXRecordVulkanStage(stage);
 #else
 	DEV_LOG("VK_CREATE {}", stage);
 #endif
@@ -1204,14 +1206,14 @@ bool GSDeviceVK::CreateDevice(VkSurfaceKHR surface, bool enable_validation_layer
 	for (const char* name : enabled_extensions)
 		extension_names.append(extension_names.empty() ? "" : ",").append(name);
 	LogCreateStage(fmt::format("device vendor=0x{:04x} device=0x{:08x} name='{}' api={}.{}.{} driver_id={} driver=0x{:08x} "
-							   "info='{}' families={} graphics={} present={} spin={} extensions={}",
+							   "info='{}' families={} graphics={} present={} spin={}",
 		m_device_properties.vendorID, m_device_properties.deviceID, m_name,
 		VK_API_VERSION_MAJOR(m_device_properties.apiVersion), VK_API_VERSION_MINOR(m_device_properties.apiVersion),
 		VK_API_VERSION_PATCH(m_device_properties.apiVersion), static_cast<u32>(m_device_driver_properties.driverID),
 		m_device_properties.driverVersion, m_device_driver_properties.driverInfo, queue_family_count,
-		m_graphics_queue_family_index, m_present_queue_family_index, m_spin_queue_family_index,
-		extension_names)
+		m_graphics_queue_family_index, m_present_queue_family_index, m_spin_queue_family_index)
 					   .c_str());
+	LogCreateStage(fmt::format("extensions {}", extension_names).c_str());
 	VkResult res = vkCreateDevice(m_physical_device, &device_info, nullptr, &m_device);
 	if (res != VK_SUCCESS)
 	{
