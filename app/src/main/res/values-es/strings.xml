@@ -2756,6 +2756,9 @@
     <string name="settings_low_latency_mode">Modo de baja latencia</string>
     <string name="settings_low_latency_mode_desc">Usa una cola GS sin fotogramas acumulados y solicita un modo de alta frecuencia compatible.</string>
     <string name="settings_help_low_latency_mode">Evita que el hilo GS ponga fotogramas en cola por adelantado y elige un múltiplo uniforme de la frecuencia del juego para reducir el retraso entre el mando y la pantalla. Desactívalo si el ritmo de fotogramas se vuelve irregular.</string>
+    <string name="settings_fast_control_response">Respuesta de control ultrarrápida</string>
+    <string name="settings_fast_control_response_desc">Los movimientos táctiles y de los sticks llegan al juego en cuanto se producen, no una vez por refresco de pantalla. Consume más tiempo de procesador y batería, y genera más calor.</string>
+    <string name="settings_help_fast_control_response">Android normalmente reúne los movimientos táctiles y de los sticks analógicos y se los entrega a la app una vez por refresco de pantalla. Con esta opción cada movimiento se entrega en el instante en que llega, de modo que el juego lo ve hasta un refresco de pantalla antes: unos 4 ms en una pantalla de 120 Hz, hasta 16 ms a 60 Hz. El precio: el procesador gestiona cada movimiento por separado, varias veces más a menudo mientras se mueve un dedo o un stick, lo que gasta más batería y calienta el dispositivo. Los botones del mando no se ven afectados: siempre se entregan al instante. Requiere Android 11 o posterior. Para obtener también el menor retraso en pantalla, combínala con el modo de baja latencia.</string>
 
     <string name="achievement_library_title">Library milestone · %1$d</string>
     <string name="achievement_library_description">Play %1$d different games.</string>

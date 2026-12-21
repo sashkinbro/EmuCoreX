@@ -2753,6 +2753,9 @@
     <string name="settings_low_latency_mode">低遅延モード</string>
     <string name="settings_low_latency_mode_desc">GS の先行フレームキューをゼロにし、適切な高リフレッシュレート表示を要求します。</string>
     <string name="settings_help_low_latency_mode">GS スレッドによるフレームの先行キューを防ぎ、ゲーム速度の整数倍となる表示レートを選んで、コントローラーから画面までの遅延を減らします。フレームペーシングが不安定になる場合は無効にしてください。</string>
+    <string name="settings_fast_control_response">超高速コントロール応答</string>
+    <string name="settings_fast_control_response_desc">タッチやスティックの動きを、画面の更新ごとではなく届いた時点でゲームに渡します。プロセッサの処理時間とバッテリーを多く使い、発熱も増えます。</string>
+    <string name="settings_help_fast_control_response">Android は通常、タッチやアナログスティックの動きをまとめて、画面の更新ごとに 1 回だけアプリに渡します。このオプションを有効にすると、すべての動きが届いた瞬間に渡されるため、ゲームは最大で画面の更新 1 回分早く動きを受け取れます（120 Hz の画面で約 4 ms、60 Hz で最大 16 ms）。その代償として、プロセッサは動きを 1 つずつ処理し、指やスティックを動かしている間は何倍も頻繁に処理するため、バッテリー消費が増え、本体が熱くなります。ゲームパッドのボタンには影響しません。ボタンは常に即座に渡されます。Android 11 以降が必要です。画面表示の遅延も最短にするには、低遅延モードと併用してください。</string>
 
     <string name="achievement_library_title">Library milestone · %1$d</string>
     <string name="achievement_library_description">Play %1$d different games.</string>

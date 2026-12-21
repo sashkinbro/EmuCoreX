@@ -2754,6 +2754,9 @@
     <string name="settings_low_latency_mode">कम विलंबता मोड</string>
     <string name="settings_low_latency_mode_desc">शून्य-फ़्रेम GS कतार का उपयोग करता है और मेल खाता उच्च रिफ़्रेश डिस्प्ले मोड माँगता है।</string>
     <string name="settings_help_low_latency_mode">GS थ्रेड को फ़्रेम पहले से कतार में लगाने से रोकता है और कंट्रोलर से डिस्प्ले तक की देरी घटाने के लिए गेम दर का सही गुणक चुनता है। फ़्रेम पेसिंग असमान हो तो इसे बंद करें।</string>
+    <string name="settings_fast_control_response">अति-तेज़ नियंत्रण प्रतिक्रिया</string>
+    <string name="settings_fast_control_response_desc">टच और स्टिक की हरकतें होते ही गेम तक पहुँचती हैं, हर स्क्रीन रिफ़्रेश पर एक बार नहीं। प्रोसेसर का अधिक समय और बैटरी लगती है, और गर्मी भी बढ़ती है।</string>
+    <string name="settings_help_fast_control_response">Android आम तौर पर टच और एनालॉग स्टिक की हरकतों को इकट्ठा करके ऐप को हर स्क्रीन रिफ़्रेश पर एक बार देता है। इस विकल्प के साथ हर हरकत पहुँचते ही सौंप दी जाती है, इसलिए गेम उसे एक स्क्रीन रिफ़्रेश तक पहले देख लेता है — 120 Hz स्क्रीन पर लगभग 4 ms, 60 Hz पर 16 ms तक। इसकी कीमत: प्रोसेसर हर हरकत को अलग से संभालता है, उँगली या स्टिक चलने के दौरान कई गुना अधिक बार, जिससे बैटरी ज़्यादा खर्च होती है और डिवाइस गर्म होता है। गेमपैड के बटन प्रभावित नहीं होते: वे हमेशा तुरंत पहुँचाए जाते हैं। Android 11 या नए संस्करण की आवश्यकता है। स्क्रीन पर भी सबसे कम देरी के लिए इसे कम विलंबता मोड के साथ इस्तेमाल करें।</string>
 
     <string name="achievement_library_title">Library milestone · %1$d</string>
     <string name="achievement_library_description">Play %1$d different games.</string>

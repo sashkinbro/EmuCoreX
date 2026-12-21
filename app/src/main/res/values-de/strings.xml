@@ -2756,6 +2756,9 @@
     <string name="settings_low_latency_mode">Modus mit niedriger Latenz</string>
     <string name="settings_low_latency_mode_desc">Verwendet eine GS-Warteschlange ohne vorgepufferte Frames und fordert einen passenden Modus mit hoher Bildwiederholrate an.</string>
     <string name="settings_help_low_latency_mode">Verhindert, dass der GS-Thread Frames vorpuffert, und wählt ein sauberes Vielfaches der Spielrate, um die Verzögerung vom Controller bis zum Display zu verringern. Bei ungleichmäßiger Frame-Ausgabe deaktivieren.</string>
+    <string name="settings_fast_control_response">Ultraschnelle Steuerungsreaktion</string>
+    <string name="settings_fast_control_response_desc">Touch- und Stick-Bewegungen erreichen das Spiel sofort, nicht nur einmal pro Bildschirmaktualisierung. Benötigt mehr Prozessorzeit und Akku und erzeugt mehr Wärme.</string>
+    <string name="settings_help_fast_control_response">Android sammelt Touch- und Analogstick-Bewegungen normalerweise und übergibt sie der App einmal pro Bildschirmaktualisierung. Mit dieser Option wird jede Bewegung in dem Moment zugestellt, in dem sie eintrifft. Das Spiel sieht sie dadurch bis zu eine Bildschirmaktualisierung früher – etwa 4 ms bei 120 Hz, bis zu 16 ms bei 60 Hz. Der Preis: Der Prozessor verarbeitet jede Bewegung einzeln, bei bewegtem Finger oder Stick mehrmals so oft, was mehr Akku verbraucht und das Gerät erwärmt. Gamepad-Tasten sind nicht betroffen: Sie werden immer sofort zugestellt. Erfordert Android 11 oder neuer. Für die kürzeste Verzögerung auch auf dem Bildschirm kombiniere sie mit dem Modus mit niedriger Latenz.</string>
 
     <string name="achievement_library_title">Library milestone · %1$d</string>
     <string name="achievement_library_description">Play %1$d different games.</string>

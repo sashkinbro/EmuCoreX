@@ -2,9 +2,12 @@ package com.sbro.emucorex.ui.common.helppreview
 
 import android.graphics.Canvas
 import kotlin.math.PI
+import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.exp
+import kotlin.math.floor
 import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.sin
 
 /*
@@ -468,5 +471,112 @@ internal val remapDrawer = PreviewDrawer { c, w, h, t, after, _, density ->
         val k = 0.8f + 0.2f * press
         Ck.glow(c, Ck.screen.centerX(), Ck.screen.centerY(), h * 0.06f, Ck.GLYPH[got], press)
         Ck.glyph(c, got, Ck.screen.centerX(), Ck.screen.centerY(), h * 0.06f * k, Ck.GLYPH[got], press)
+    }
+}
+
+/**
+ * Fast control response: a finger (left) slides up and down on the screen and the system reads its position
+ * ten times a second, each reading a small dot. Off: the dots wait at a gate that opens once per screen
+ * refresh and reach the game together as one batch, so the game's marker moves in steps behind the finger
+ * (the ring). On: every dot goes straight through and the marker follows the finger closely.
+ */
+internal val fastControlResponseDrawer = PreviewDrawer { c, w, h, t, after, _, density ->
+    Ck.begin(c, w, h, density, panel = true)
+    val sample = 0.1f
+    val frame = 0.6f
+    val toGate = 0.5f
+    val release = 0.35f
+    val laneY = h * 0.5f
+    val amp = h * 0.16f
+    val padX = w * 0.115f
+    val x0 = w * 0.215f
+    val gateX = w * 0.43f
+    val gap = w * 0.016f
+    val tvX = w * 0.8f
+    val tvW = h * 0.56f
+    val tvH = h * 0.4f
+    val xe = tvX - tvW / 2f
+    val slow = (2f * PI / 2.4f).toFloat()
+    // Lane the readings travel along.
+    Ck.stroke.color = 0x33FFFFFF
+    Ck.stroke.strokeWidth = 1.2f * Ck.d
+    Ck.stroke.pathEffect = Ck.dashed()
+    c.drawLine(x0, laneY, xe, laneY, Ck.stroke)
+    Ck.stroke.pathEffect = null
+    // Touch area and the finger moving in it.
+    Ck.rect.set(padX - w * 0.07f, laneY - amp - h * 0.13f, padX + w * 0.07f, laneY + amp + h * 0.13f)
+    Ck.fill.color = Ck.alpha(Ck.WHITE, 0.05f)
+    c.drawRoundRect(Ck.rect, h * 0.05f, h * 0.05f, Ck.fill)
+    Ck.stroke.color = 0x40FFFFFF
+    c.drawRoundRect(Ck.rect, h * 0.05f, h * 0.05f, Ck.stroke)
+    Ck.finger(c, padX, laneY + sin(t * slow) * amp, h * 0.07f, 1f)
+    // The gate: closed (amber) except for a moment at each screen refresh.
+    val p = Ck.frac(t / frame) * frame
+    if (!after) {
+        val open = max(Ck.ease((p - (frame - 0.05f)) / 0.05f), 1f - Ck.ease(p / 0.12f))
+        val half = h * 0.36f
+        val gapHalf = half * 0.5f * open
+        Ck.stroke.color = Ck.alpha(Ck.mixColor(Ck.AMBER, Ck.TEAL, open), 0.9f)
+        Ck.stroke.strokeWidth = 3f * Ck.d
+        c.drawLine(gateX, laneY - half, gateX, laneY - gapHalf, Ck.stroke)
+        c.drawLine(gateX, laneY + gapHalf, gateX, laneY + half, Ck.stroke)
+        if (p < 0.3f) {
+            Ck.stroke.color = Ck.alpha(Ck.AMBER, 0.55f * (1f - p / 0.3f))
+            Ck.stroke.strokeWidth = 1.6f * Ck.d
+            c.drawCircle(gateX, laneY - half - h * 0.05f, h * (0.025f + p * 0.1f), Ck.stroke)
+        }
+    }
+    // The game and what it has been told so far.
+    Ck.tv(c, tvX, laneY, tvW, tvH)
+    val scrAmp = Ck.screen.height() * 0.3f
+    val scrX = Ck.screen.centerX()
+    val scrY = Ck.screen.centerY()
+    val seen = if (after) {
+        floor((t - toGate - release) / sample + 1e-4f)
+    } else {
+        floor((floor((t - release) / frame) * frame - toGate) / sample + 1e-4f)
+    }
+    Ck.stroke.color = Ck.alpha(Ck.WHITE, 0.55f)
+    Ck.stroke.strokeWidth = 1.4f * Ck.d
+    c.drawCircle(scrX, scrY + sin(t * slow) * scrAmp, h * 0.034f, Ck.stroke)
+    Ck.glow(c, scrX, scrY + sin(seen * sample * slow) * scrAmp, h * 0.04f, Ck.TEAL, 1f)
+    Ck.fill.color = Ck.TEAL
+    c.drawCircle(scrX, scrY + sin(seen * sample * slow) * scrAmp, h * 0.03f, Ck.fill)
+    // The readings in flight.
+    val newest = floor(t / sample).toInt()
+    for (i in newest downTo newest - 20) {
+        val born = i * sample
+        val age = t - born
+        if (age < 0f) continue
+        val y = laneY + sin(born * slow) * amp
+        var x: Float
+        var arrived: Float
+        var held = false
+        if (after) {
+            x = x0 + (xe - x0) * (age / (toGate + release))
+            arrived = age - (toGate + release)
+        } else {
+            val batch = ceil((born + toGate) / frame - 1e-4f)
+            val opens = batch * frame
+            val first = floor(((batch - 1f) * frame - toGate) / sample + 1e-4f).toInt() + 1
+            val stop = gateX - (i - first) * gap
+            val running = x0 + (gateX - x0) * (age / toGate)
+            if (t < opens) {
+                x = min(running, stop)
+                held = running >= stop
+                arrived = -1f
+            } else {
+                x = stop + (xe - stop) * Ck.ease((t - opens) / release)
+                arrived = t - opens - release
+            }
+        }
+        if (arrived > 0.16f) continue
+        val glowK = if (arrived >= 0f) 1f - arrived / 0.16f else 0f
+        val px = if (arrived >= 0f) xe else x
+        if (glowK > 0f) Ck.glow(c, xe, y, h * 0.05f, Ck.TEAL, glowK)
+        else {
+            Ck.fill.color = if (held) Ck.AMBER else Ck.TEAL
+            c.drawCircle(px, y, h * 0.026f, Ck.fill)
+        }
     }
 }

@@ -2756,6 +2756,9 @@
     <string name="settings_low_latency_mode">Modo de baixa latência</string>
     <string name="settings_low_latency_mode_desc">Usa uma fila GS sem quadros acumulados e solicita um modo de alta atualização compatível.</string>
     <string name="settings_help_low_latency_mode">Impede que a thread GS enfileire quadros antecipadamente e escolhe um múltiplo uniforme da taxa do jogo para reduzir o atraso entre o controle e a tela. Desative se o ritmo dos quadros ficar irregular.</string>
+    <string name="settings_fast_control_response">Resposta de controle ultrarrápida</string>
+    <string name="settings_fast_control_response_desc">Os movimentos de toque e dos analógicos chegam ao jogo assim que acontecem, e não uma vez por atualização da tela. Usa mais tempo do processador e mais bateria, e esquenta mais.</string>
+    <string name="settings_help_fast_control_response">O Android normalmente reúne os movimentos de toque e dos analógicos e os entrega ao app uma vez por atualização da tela. Com esta opção, cada movimento é entregue no instante em que chega, então o jogo o vê até uma atualização de tela mais cedo: cerca de 4 ms em uma tela de 120 Hz, até 16 ms a 60 Hz. O preço: o processador trata cada movimento separadamente, várias vezes mais seguido enquanto um dedo ou analógico se move, o que gasta mais bateria e esquenta o aparelho. Os botões do controle não são afetados: são sempre entregues na hora. Requer Android 11 ou mais recente. Para ter também o menor atraso na tela, combine com o modo de baixa latência.</string>
 
     <string name="achievement_library_title">Library milestone · %1$d</string>
     <string name="achievement_library_description">Play %1$d different games.</string>

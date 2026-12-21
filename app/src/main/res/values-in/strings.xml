@@ -2768,6 +2768,9 @@
     <string name="settings_low_latency_mode">Mode latensi rendah</string>
     <string name="settings_low_latency_mode_desc">Menggunakan antrean GS tanpa frame tertunda dan meminta mode layar refresh tinggi yang sesuai.</string>
     <string name="settings_help_low_latency_mode">Mencegah thread GS mengantrekan frame lebih awal dan memilih kelipatan bersih dari laju game untuk mengurangi jeda dari pengontrol ke layar. Nonaktifkan jika pacing frame menjadi tidak stabil.</string>
+    <string name="settings_fast_control_response">Respons kontrol super cepat</string>
+    <string name="settings_fast_control_response_desc">Gerakan sentuh dan stik sampai ke game begitu terjadi, bukan sekali per penyegaran layar. Memakai lebih banyak waktu prosesor dan baterai, serta lebih panas.</string>
+    <string name="settings_help_fast_control_response">Android biasanya mengumpulkan gerakan sentuh dan stik analog lalu menyerahkannya ke aplikasi sekali per penyegaran layar. Dengan opsi ini setiap gerakan dikirim begitu tiba, sehingga game melihatnya hingga satu penyegaran layar lebih awal — sekitar 4 ms pada layar 120 Hz, hingga 16 ms pada 60 Hz. Harganya: prosesor menangani tiap gerakan secara terpisah, beberapa kali lebih sering saat jari atau stik bergerak, sehingga baterai lebih boros dan perangkat menghangat. Tombol gamepad tidak terpengaruh: tombol selalu dikirim seketika. Memerlukan Android 11 atau lebih baru. Untuk jeda terpendek di layar juga, gabungkan dengan Mode latensi rendah.</string>
 
     <string name="achievement_library_title">Library milestone · %1$d</string>
     <string name="achievement_library_description">Play %1$d different games.</string>

@@ -2478,6 +2478,15 @@ private fun SettingsContent(
                             onResetToDefault = { viewModel.setHideOverlayOnGamepad(overlayDefaults.hideOverlayOnGamepad) }
                         )
                         ToggleItem(
+                            icon = Icons.Rounded.Bolt,
+                            title = stringResource(R.string.settings_fast_control_response),
+                            subtitle = stringResource(R.string.settings_fast_control_response_desc),
+                            checked = uiState.fastControlResponse,
+                            onCheckedChange = viewModel::setFastControlResponse,
+                            helpText = stringResource(R.string.settings_help_fast_control_response),
+                            onResetToDefault = { viewModel.setFastControlResponse(overlayDefaults.fastControlResponse) }
+                        )
+                        ToggleItem(
                             icon = Icons.Rounded.SettingsSuggest,
                             title = stringResource(R.string.settings_auto_progressive_scan),
                             subtitle = stringResource(R.string.settings_auto_progressive_scan_desc),
@@ -6045,6 +6054,7 @@ private fun rememberSettingsSearchEntries(active: Boolean, hasSecondaryDisplay: 
         entry(SettingsTab.Controls, R.string.settings_gamepad_external_player_one),
         entry(SettingsTab.Controls, R.string.settings_gamepad_assignment_title),
         entry(SettingsTab.Controls, R.string.settings_gamepad_hide_overlay),
+        entry(SettingsTab.Controls, R.string.settings_fast_control_response),
         entry(SettingsTab.Controls, R.string.settings_auto_progressive_scan),
         entry(SettingsTab.Controls, R.string.settings_touch_haptics),
         entry(SettingsTab.Controls, R.string.settings_touch_haptics_preset),

@@ -14,6 +14,7 @@ internal val controlsPreviews: List<Pair<Int, CustomPreview>> = listOf(
     R.string.settings_help_stick_scale to CustomPreview(stickScaleDrawer, usesScene = true, labels = LESS_MORE),
     R.string.settings_help_compact_controls to CustomPreview(compactDrawer, usesScene = true, labels = OFF_ON),
     R.string.settings_help_hide_overlay_on_gamepad to CustomPreview(hideOnGamepadDrawer, usesScene = true, labels = OFF_ON),
+    R.string.settings_help_fast_control_response to CustomPreview(fastControlResponseDrawer, layout = SIDE, labels = OFF_ON),
     R.string.controls_overlay_auto_dim_help to CustomPreview(
         autoDimDrawer, usesScene = true,
         // Never dims vs. dims after 3 s (the drawing's timer), named like the option chips.

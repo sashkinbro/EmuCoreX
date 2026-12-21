@@ -1,5 +1,8 @@
 package com.sbro.emucorex.data
 
+import com.sbro.emucorex.ui.emulation.EmulationUiState
+import com.sbro.emucorex.ui.emulation.toInterfaceSettings
+import com.sbro.emucorex.ui.emulation.withInterfaceSettings
 import kotlinx.serialization.json.Json
 import org.junit.Assert.*
 import org.junit.Test
@@ -17,6 +20,7 @@ class PerGameInterfaceSettingsTest {
             "overlayScale" to defaults.copy(overlayScale = 125),
             "overlayOpacity" to defaults.copy(overlayOpacity = 25),
             "hideOverlayOnGamepad" to defaults.copy(hideOverlayOnGamepad = false),
+            "fastControlResponse" to defaults.copy(fastControlResponse = true),
             "compactControls" to defaults.copy(compactControls = false),
             "keepScreenOn" to defaults.copy(keepScreenOn = false),
             "leftStickSensitivity" to defaults.copy(leftStickSensitivity = 150),
@@ -38,6 +42,29 @@ class PerGameInterfaceSettingsTest {
             assertEquals(key, changed, reloaded.resolveAgainst(defaults).copy(providedKeys = emptySet()))
             assertNull(key, reloaded.resolveAgainst(changed).overridesComparedWith(changed))
         }
+    }
+
+    @Test fun fastControlResponseIsOffByDefaultAndAPerGameValueOverridesTheGlobalOne() {
+        assertFalse(defaults.fastControlResponse)
+        assertFalse(SettingsSnapshot().fastControlResponse)
+        assertFalse(OverlayLayoutSnapshot().fastControlResponse)
+        val global = defaults.copy(fastControlResponse = true)
+        val own = requireNotNull(defaults.copy(fastControlResponse = true).overridesComparedWith(defaults))
+        assertEquals(setOf("fastControlResponse"), own.providedKeys)
+        // The game turned it on over a global "off", and a game without an override follows the global value.
+        assertTrue(own.resolveAgainst(defaults).fastControlResponse)
+        assertTrue(PerGameInterfaceSettings().resolveAgainst(global).fastControlResponse)
+        assertFalse(PerGameInterfaceSettings().resolveAgainst(defaults).fastControlResponse)
+        // The game turned it off over a global "on".
+        val off = requireNotNull(defaults.copy(fastControlResponse = false).overridesComparedWith(global))
+        assertFalse(off.resolveAgainst(global).fastControlResponse)
+        // The value survives the stored (JSON) form of the override.
+        assertTrue(PerGameInterfaceSettings.decode(own.encode()).resolveAgainst(defaults).fastControlResponse)
+        assertFalse(PerGameInterfaceSettings.decode(off.encode()).resolveAgainst(global).fastControlResponse)
+        // And the game screen state mapping carries it both ways.
+        val state = EmulationUiState().withInterfaceSettings(own)
+        assertTrue(state.fastControlResponse)
+        assertTrue(state.toInterfaceSettings().fastControlResponse)
     }
 
     @Test fun unownedSettingsTrackNewDefaultsWithoutAffectingAnotherGame() {

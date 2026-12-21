@@ -2754,6 +2754,9 @@
     <string name="settings_low_latency_mode">Modalità a bassa latenza</string>
     <string name="settings_low_latency_mode_desc">Usa una coda GS senza fotogrammi in attesa e richiede una modalità ad alta frequenza compatibile.</string>
     <string name="settings_help_low_latency_mode">Impedisce al thread GS di accodare fotogrammi in anticipo e sceglie un multiplo regolare della frequenza del gioco per ridurre il ritardo dal controller allo schermo. Disattivala se il frame pacing diventa irregolare.</string>
+    <string name="settings_fast_control_response">Risposta dei comandi ultra-rapida</string>
+    <string name="settings_fast_control_response_desc">I movimenti del tocco e degli stick arrivano al gioco appena avvengono, non una volta per aggiornamento dello schermo. Usa più tempo del processore e più batteria, e scalda di più.</string>
+    <string name="settings_help_fast_control_response">Di norma Android raccoglie i movimenti del tocco e degli stick analogici e li consegna all\'app una volta per aggiornamento dello schermo. Con questa opzione ogni movimento viene consegnato nell\'istante in cui arriva, quindi il gioco lo vede fino a un aggiornamento dello schermo prima: circa 4 ms su uno schermo a 120 Hz, fino a 16 ms a 60 Hz. Il prezzo: il processore gestisce ogni movimento separatamente, diverse volte più spesso mentre un dito o uno stick si muove, consumando più batteria e scaldando il dispositivo. I pulsanti del gamepad non sono interessati: vengono sempre consegnati subito. Richiede Android 11 o successivo. Per avere anche il ritardo minimo sullo schermo, abbinala alla modalità a bassa latenza.</string>
 
     <string name="achievement_library_title">Library milestone · %1$d</string>
     <string name="achievement_library_description">Play %1$d different games.</string>

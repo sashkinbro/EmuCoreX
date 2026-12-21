@@ -2754,6 +2754,9 @@
     <string name="settings_low_latency_mode">Düşük gecikme modu</string>
     <string name="settings_low_latency_mode_desc">Sıfır karelik GS kuyruğu kullanır ve uygun yüksek yenileme hızlı ekran modunu ister.</string>
     <string name="settings_help_low_latency_mode">GS iş parçacığının kareleri önceden kuyruğa almasını önler ve kontrolcüden ekrana gecikmeyi azaltmak için oyun hızının düzgün bir katını seçer. Kare zamanlaması düzensizleşirse kapatın.</string>
+    <string name="settings_fast_control_response">Ultra hızlı kontrol yanıtı</string>
+    <string name="settings_fast_control_response_desc">Dokunma ve çubuk hareketleri, her ekran yenilemesinde bir kez değil, oluştukları anda oyuna ulaşır. Daha fazla işlemci süresi ve pil harcar, cihazı daha çok ısıtır.</string>
+    <string name="settings_help_fast_control_response">Android normalde dokunma ve analog çubuk hareketlerini toplar ve uygulamaya her ekran yenilemesinde bir kez iletir. Bu seçenekle her hareket geldiği anda iletilir; böylece oyun onu en fazla bir ekran yenilemesi daha erken görür: 120 Hz ekranda yaklaşık 4 ms, 60 Hz\'de 16 ms\'ye kadar. Bedeli: işlemci her hareketi ayrı ayrı işler, parmak veya çubuk hareket ederken birkaç kat daha sık, bu da daha fazla pil harcar ve cihazı ısıtır. Oyun kumandası düğmeleri etkilenmez: her zaman hemen iletilir. Android 11 veya daha yenisi gerekir. Ekranda da en kısa gecikme için Düşük gecikme modu ile birlikte kullanın.</string>
 
     <string name="achievement_library_title">Library milestone · %1$d</string>
     <string name="achievement_library_description">Play %1$d different games.</string>

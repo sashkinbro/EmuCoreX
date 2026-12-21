@@ -2756,6 +2756,9 @@
     <string name="settings_low_latency_mode">Mode faible latence</string>
     <string name="settings_low_latency_mode_desc">Utilise une file GS sans image en attente et demande un mode haute fréquence adapté.</string>
     <string name="settings_help_low_latency_mode">Empêche le thread GS de mettre des images en file à l’avance et choisit un multiple régulier de la fréquence du jeu afin de réduire le délai entre la manette et l’écran. Désactivez-le si la cadence devient irrégulière.</string>
+    <string name="settings_fast_control_response">Réponse des commandes ultra-rapide</string>
+    <string name="settings_fast_control_response_desc">Les mouvements tactiles et ceux des sticks arrivent dans le jeu dès qu\'ils se produisent, et non une fois par rafraîchissement de l\'écran. Consomme plus de temps processeur et de batterie, et chauffe davantage.</string>
+    <string name="settings_help_fast_control_response">Android regroupe normalement les mouvements tactiles et ceux des sticks analogiques et les transmet à l\'application une fois par rafraîchissement de l\'écran. Avec cette option, chaque mouvement est livré à l\'instant où il arrive : le jeu le voit jusqu\'à un rafraîchissement d\'écran plus tôt, soit environ 4 ms sur un écran 120 Hz et jusqu\'à 16 ms à 60 Hz. Le prix : le processeur traite chaque mouvement séparément, plusieurs fois plus souvent tant qu\'un doigt ou un stick bouge, ce qui consomme davantage de batterie et chauffe l\'appareil. Les boutons de manette ne sont pas concernés : ils sont toujours livrés immédiatement. Nécessite Android 11 ou plus récent. Pour réduire aussi au maximum le délai à l\'écran, combinez-la avec le mode faible latence.</string>
 
     <string name="achievement_library_title">Library milestone · %1$d</string>
     <string name="achievement_library_description">Play %1$d different games.</string>

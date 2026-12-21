@@ -2755,6 +2755,9 @@
     <string name="settings_low_latency_mode">低延迟模式</string>
     <string name="settings_low_latency_mode_desc">使用零帧 GS 队列，并请求匹配的高刷新率显示模式。</string>
     <string name="settings_help_low_latency_mode">防止 GS 线程提前排队帧，并选择游戏帧率的整数倍刷新率，以降低从控制器到屏幕的延迟。如果帧节奏不稳定，请将其关闭。</string>
+    <string name="settings_fast_control_response">超快控制响应</string>
+    <string name="settings_fast_control_response_desc">触摸和摇杆的移动会在产生的瞬间传给游戏，而不是每次屏幕刷新才传一次。会占用更多处理器时间和电量，并产生更多热量。</string>
+    <string name="settings_help_fast_control_response">Android 通常会收集触摸和模拟摇杆的移动，并在每次屏幕刷新时才一次性交给应用。启用此选项后，每次移动都会在到达的瞬间送达，游戏最多可提前一次屏幕刷新看到它——120 Hz 屏幕上约 4 毫秒，60 Hz 下最多 16 毫秒。代价是：处理器会逐个处理每次移动，手指或摇杆移动时的处理频率会高出数倍，因此更耗电，设备也会发热。游戏手柄按键不受影响：它们始终即时送达。需要 Android 11 或更高版本。若想让屏幕上的延迟也降到最短，请与低延迟模式搭配使用。</string>
 
     <string name="achievement_library_title">Library milestone · %1$d</string>
     <string name="achievement_library_description">Play %1$d different games.</string>

@@ -67,6 +67,7 @@ interface MenuActions {
     fun setEnableWidescreenPatches(enabled: Boolean)
     fun setEstimateTextureRegion(enabled: Boolean)
     fun setFastCdvd(enabled: Boolean)
+    fun setFastControlResponse(enabled: Boolean)
     fun setForceEvenSpritePosition(enabled: Boolean)
     fun setFpsOverlayCorner(corner: Int)
     fun setFpsOverlayMetrics(metrics: Int)

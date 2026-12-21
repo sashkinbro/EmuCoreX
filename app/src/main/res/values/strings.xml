@@ -2831,6 +2831,9 @@
     <string name="settings_low_latency_mode">Low latency mode</string>
     <string name="settings_low_latency_mode_desc">Uses a zero-frame GS queue and requests a matching high-refresh display mode.</string>
     <string name="settings_help_low_latency_mode">Prevents the GS thread from queuing frames ahead and selects a clean display multiple of the game rate to reduce controller-to-display delay. Disable it if a game shows uneven frame pacing.</string>
+    <string name="settings_fast_control_response">Ultra-fast control response</string>
+    <string name="settings_fast_control_response_desc">Touch and stick moves reach the game as they arrive, not once per screen refresh. Uses more processor time, battery and heat.</string>
+    <string name="settings_help_fast_control_response">Android normally collects touch and analog-stick movements and hands them to the app once per screen refresh. With this option every movement is delivered the moment it arrives, so the game sees it up to one screen refresh sooner — about 4 ms on a 120 Hz screen, up to 16 ms at 60 Hz. The price: the processor handles each movement separately, several times more often while a finger or stick is moving, which uses more battery and warms the device. Gamepad buttons are not affected: they are always delivered at once. Requires Android 11 or newer. For the shortest delay on screen as well, combine it with Low latency mode.</string>
 
     <string name="achievement_library_title">Library milestone · %1$d</string>
     <string name="achievement_library_description">Play %1$d different games.</string>

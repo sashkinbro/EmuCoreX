@@ -204,6 +204,7 @@ data class EmulationUiState(
     val gameMenuSectionOrder: List<GameMenuSectionId> = DefaultGameMenuSectionOrder,
     val hiddenGameMenuSections: Set<GameMenuSectionId> = emptySet(),
     val hideOverlayOnGamepad: Boolean = true,
+    val fastControlResponse: Boolean = false,
     val dpadOffset: Pair<Float, Float> = AppPreferences.DEFAULT_DPAD_OFFSET_X to AppPreferences.DEFAULT_DPAD_OFFSET_Y,
     val lstickOffset: Pair<Float, Float> = AppPreferences.DEFAULT_LSTICK_OFFSET_X to AppPreferences.DEFAULT_LSTICK_OFFSET_Y,
     val rstickOffset: Pair<Float, Float> = AppPreferences.DEFAULT_RSTICK_OFFSET_X to AppPreferences.DEFAULT_RSTICK_OFFSET_Y,
@@ -3115,6 +3116,12 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
+    override fun setFastControlResponse(enabled: Boolean) {
+        mutateInterfaceSettings(persistGlobal = { preferences.setFastControlResponse(enabled) }) {
+            it.copy(fastControlResponse = enabled)
+        }
+    }
+
     override fun setCompactControls(enabled: Boolean) {
         mutateInterfaceSettings(persistGlobal = { preferences.setCompactControls(enabled) }) {
             it.copy(compactControls = enabled)
@@ -5168,6 +5175,7 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
         globalInterfaceSettings = globalInterfaceSettings.copy(
             overlayScale = snapshot.overlayScale, overlayOpacity = snapshot.overlayOpacity,
             hideOverlayOnGamepad = snapshot.hideOverlayOnGamepad,
+            fastControlResponse = snapshot.fastControlResponse,
             leftStickSensitivity = snapshot.leftStickSensitivity, rightStickSensitivity = snapshot.rightStickSensitivity,
             invertLeftStick = snapshot.invertLeftStick, invertRightStick = snapshot.invertRightStick,
             invertLeftStickHorizontal = snapshot.invertLeftStickHorizontal,
@@ -5183,6 +5191,7 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
             overlayScale = snapshot.overlayScale,
             overlayOpacity = snapshot.overlayOpacity,
             hideOverlayOnGamepad = snapshot.hideOverlayOnGamepad,
+            fastControlResponse = snapshot.fastControlResponse,
             dpadOffset = snapshot.dpadOffset,
             lstickOffset = snapshot.lstickOffset,
             rstickOffset = snapshot.rstickOffset,
@@ -6837,14 +6846,33 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
         NativeApp.setCrashContextBool("emu_paused", false)
     }
 
+    private val padInputHandler = android.os.Handler(android.os.Looper.getMainLooper())
+
+    // On-screen buttons: a very quick tap stays pressed long enough for the game to see it.
+    private val minimumPress = MinimumPressFilter(
+        clock = android.os.SystemClock::uptimeMillis,
+        postDelayed = { delayMillis, release -> padInputHandler.postDelayed(release, delayMillis) },
+        removeCallbacks = padInputHandler::removeCallbacks,
+        send = { padIndex, keyCode, range, pressed ->
+            try {
+                EmulatorBridge.setPadButton(padIndex, keyCode, range, pressed)
+            } catch (_: Exception) { }
+        }
+    )
+
     fun onPadInput(padIndex: Int, keyCode: Int, range: Int = 0, pressed: Boolean) {
-        try {
-            EmulatorBridge.setPadButton(padIndex, keyCode, range, pressed)
-        } catch (_: Exception) { }
+        if (android.os.Looper.myLooper() === padInputHandler.looper) {
+            minimumPress.input(padIndex, keyCode, range, pressed)
+        } else {
+            try {
+                EmulatorBridge.setPadButton(padIndex, keyCode, range, pressed)
+            } catch (_: Exception) { }
+        }
     }
 
     override fun onCleared() {
         viewModelCleared = true
+        minimumPress.flush()
         cancelPendingStart = true
         abortPendingShaderPreparation()
         DiscordIntegration.clearGame()

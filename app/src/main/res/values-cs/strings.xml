@@ -2774,6 +2774,9 @@
     <string name="settings_low_latency_mode">Režim nízké latence</string>
     <string name="settings_low_latency_mode_desc">Používá nulovou frontu snímků GS a žádá odpovídající režim s vysokou obnovovací frekvencí.</string>
     <string name="settings_help_low_latency_mode">Zabraňuje vláknu GS řadit snímky dopředu a volí čistý násobek snímkové frekvence hry, čímž snižuje prodlevu mezi ovladačem a obrazovkou. Při nerovnoměrném vykreslování jej vypněte.</string>
+    <string name="settings_fast_control_response">Ultrarychlá odezva ovládání</string>
+    <string name="settings_fast_control_response_desc">Pohyby prstu a páček se dostanou do hry hned, jak vzniknou, ne jednou za překreslení obrazovky. Zabírá více času procesoru a baterie a více zahřívá zařízení.</string>
+    <string name="settings_help_fast_control_response">Android běžně shromažďuje pohyby prstu a analogových páček a předává je aplikaci jednou za překreslení obrazovky. S touto volbou se každý pohyb doručí ve chvíli, kdy vznikne, takže jej hra uvidí až o jedno překreslení obrazovky dříve – asi o 4 ms na obrazovce se 120 Hz, až o 16 ms při 60 Hz. Cena: procesor zpracovává každý pohyb zvlášť, při pohybu prstu nebo páčky několikrát častěji, což spotřebovává více baterie a zahřívá zařízení. Tlačítka gamepadu to neovlivní: ta se doručují vždy okamžitě. Vyžaduje Android 11 nebo novější. Pro nejkratší zpoždění i na obrazovce ji kombinujte s režimem nízké latence.</string>
 
     <string name="achievement_library_title">Library milestone · %1$d</string>
     <string name="achievement_library_description">Play %1$d different games.</string>

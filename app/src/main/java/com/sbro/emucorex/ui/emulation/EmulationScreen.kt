@@ -882,6 +882,7 @@ fun EmulationScreen(
 
     LocalConfiguration.current
     val view = LocalView.current
+    UnbufferedGameInput(enabled = uiState.fastControlResponse)
     var showExitDialog by remember { mutableStateOf(false) }
     var exitDispatched by remember { mutableStateOf(false) }
     var showQuickSaveDialog by remember { mutableStateOf(false) }
@@ -5011,6 +5012,16 @@ internal fun EmulationSidebarMenu(
                                                 onCheckedChange = actions::setHideOverlayOnGamepad,
                                                 helpText = stringResource(R.string.settings_help_hide_overlay_on_gamepad),
                                                 onResetToDefault = { actions.setHideOverlayOnGamepad(overlayDefaults.hideOverlayOnGamepad) }
+                                            )
+                                        }
+
+                                        row("settings_fast_control_response", "SettingsToggle") {
+                                            SettingsToggle(
+                                                title = stringResource(R.string.settings_fast_control_response),
+                                                checked = uiState.fastControlResponse,
+                                                onCheckedChange = actions::setFastControlResponse,
+                                                helpText = stringResource(R.string.settings_help_fast_control_response),
+                                                onResetToDefault = { actions.setFastControlResponse(overlayDefaults.fastControlResponse) }
                                             )
                                         }
 

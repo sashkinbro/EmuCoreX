@@ -2753,6 +2753,9 @@
     <string name="settings_low_latency_mode">저지연 모드</string>
     <string name="settings_low_latency_mode_desc">GS 선행 프레임 대기열을 비우고 알맞은 고주사율 화면 모드를 요청합니다.</string>
     <string name="settings_help_low_latency_mode">GS 스레드가 프레임을 미리 대기열에 넣지 않게 하고 게임 속도의 정확한 배수인 화면 주사율을 선택해 컨트롤러에서 화면까지의 지연을 줄입니다. 프레임 페이싱이 불안정하면 끄세요.</string>
+    <string name="settings_fast_control_response">초고속 컨트롤 반응</string>
+    <string name="settings_fast_control_response_desc">터치와 스틱 움직임이 화면 갱신 주기마다 한 번이 아니라 발생하는 즉시 게임에 전달됩니다. 프로세서 시간과 배터리를 더 쓰고 열도 더 납니다.</string>
+    <string name="settings_help_fast_control_response">Android는 보통 터치와 아날로그 스틱의 움직임을 모아 화면 갱신마다 한 번씩 앱에 넘깁니다. 이 옵션을 켜면 모든 움직임이 들어오는 즉시 전달되어, 게임이 최대 화면 갱신 한 번만큼 더 빨리 움직임을 받습니다. 120Hz 화면에서는 약 4ms, 60Hz에서는 최대 16ms입니다. 대가로 프로세서가 움직임을 하나씩 따로 처리하며, 손가락이나 스틱이 움직이는 동안에는 몇 배 더 자주 처리하므로 배터리를 더 쓰고 기기가 따뜻해집니다. 게임패드 버튼은 영향을 받지 않으며 항상 즉시 전달됩니다. Android 11 이상이 필요합니다. 화면에 표시되는 지연도 가장 짧게 하려면 저지연 모드와 함께 사용하세요.</string>
 
     <string name="achievement_library_title">Library milestone · %1$d</string>
     <string name="achievement_library_description">Play %1$d different games.</string>

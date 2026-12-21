@@ -83,6 +83,7 @@ internal fun EmulationUiState.toSessionMenuState() = SessionMenuState(
 internal data class ControlsMenuState(
     val compactControls: Boolean,
     val controlsVisible: Boolean,
+    val fastControlResponse: Boolean,
     val gamepadLeftStickAntiDeadzone: Int,
     val gamepadLeftStickCurve: Int,
     val gamepadLeftStickNegativeDeadzone: Int,
@@ -116,6 +117,7 @@ internal data class ControlsMenuState(
 internal fun EmulationUiState.toControlsMenuState() = ControlsMenuState(
     compactControls = compactControls,
     controlsVisible = controlsVisible,
+    fastControlResponse = fastControlResponse,
     gamepadLeftStickAntiDeadzone = gamepadLeftStickAntiDeadzone,
     gamepadLeftStickCurve = gamepadLeftStickCurve,
     gamepadLeftStickNegativeDeadzone = gamepadLeftStickNegativeDeadzone,

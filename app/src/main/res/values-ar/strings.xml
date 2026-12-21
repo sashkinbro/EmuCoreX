@@ -2758,6 +2758,9 @@
     <string name="settings_low_latency_mode">وضع زمن الاستجابة المنخفض</string>
     <string name="settings_low_latency_mode_desc">يستخدم طابور GS بلا إطارات ويطلب وضع عرض عالي التحديث متوافقًا.</string>
     <string name="settings_help_low_latency_mode">يمنع خيط GS من تكديس الإطارات مسبقًا ويختار معدل تحديث مضاعفًا منتظمًا لمعدل اللعبة لتقليل التأخير من وحدة التحكم إلى الشاشة. عطّله إذا أصبح تتابع الإطارات غير منتظم.</string>
+    <string name="settings_fast_control_response">استجابة فائقة السرعة للتحكم</string>
+    <string name="settings_fast_control_response_desc">تصل حركات اللمس وعصا التحكم إلى اللعبة لحظة حدوثها، وليس مرة واحدة عند كل تحديث للشاشة. تستهلك مزيدًا من وقت المعالج والبطارية وتزيد الحرارة.</string>
+    <string name="settings_help_fast_control_response">يجمع Android عادةً حركات اللمس وعصا التحكم التناظرية ويسلّمها إلى التطبيق مرة واحدة عند كل تحديث للشاشة. مع هذا الخيار تُسلَّم كل حركة لحظة وصولها، فتراها اللعبة قبل ذلك بما يصل إلى تحديث واحد للشاشة — نحو 4 مللي ثانية على شاشة 120 هرتز، وحتى 16 مللي ثانية على 60 هرتز. الثمن: يعالج المعالج كل حركة على حدة، وبوتيرة أعلى بعدة مرات أثناء تحريك الإصبع أو العصا، مما يستهلك مزيدًا من البطارية ويرفع حرارة الجهاز. لا تتأثر أزرار ذراع التحكم: فهي تُسلَّم دائمًا فورًا. يتطلب Android 11 أو أحدث. للحصول على أقصر تأخير على الشاشة أيضًا، استخدمه مع وضع زمن الاستجابة المنخفض.</string>
 
     <string name="achievement_library_title">Library milestone · %1$d</string>
     <string name="achievement_library_description">Play %1$d different games.</string>

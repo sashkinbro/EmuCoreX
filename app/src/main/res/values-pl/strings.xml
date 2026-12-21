@@ -2776,6 +2776,9 @@
     <string name="settings_low_latency_mode">Tryb niskiego opóźnienia</string>
     <string name="settings_low_latency_mode_desc">Używa zerowej kolejki klatek GS i żąda pasującego trybu o wysokiej częstotliwości odświeżania.</string>
     <string name="settings_help_low_latency_mode">Zapobiega kolejkowaniu klatek z wyprzedzeniem przez wątek GS i wybiera równą wielokrotność częstotliwości gry, aby zmniejszyć opóźnienie od kontrolera do ekranu. Wyłącz, jeśli płynność klatek stanie się nierówna.</string>
+    <string name="settings_fast_control_response">Ultraszybka reakcja sterowania</string>
+    <string name="settings_fast_control_response_desc">Ruchy palca i gałek trafiają do gry w chwili, gdy się pojawią, a nie raz na odświeżenie ekranu. Zużywa więcej czasu procesora i baterii oraz bardziej nagrzewa urządzenie.</string>
+    <string name="settings_help_fast_control_response">Android zwykle zbiera ruchy dotyku i analogowych gałek i przekazuje je aplikacji raz na odświeżenie ekranu. Przy tej opcji każdy ruch jest dostarczany w chwili nadejścia, więc gra widzi go nawet o jedno odświeżenie ekranu wcześniej – około 4 ms na ekranie 120 Hz, do 16 ms przy 60 Hz. Cena: procesor obsługuje każdy ruch osobno, kilka razy częściej, gdy palec lub gałka się porusza, co zużywa więcej baterii i nagrzewa urządzenie. Przyciski pada nie są objęte tą opcją: zawsze są dostarczane natychmiast. Wymaga Androida 11 lub nowszego. Aby uzyskać też najkrótsze opóźnienie na ekranie, połącz ją z trybem niskiego opóźnienia.</string>
 
     <string name="achievement_library_title">Library milestone · %1$d</string>
     <string name="achievement_library_description">Play %1$d different games.</string>
