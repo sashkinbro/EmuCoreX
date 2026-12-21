@@ -694,7 +694,7 @@ private fun SavedThemeCard(
 ) {
     Surface(
         onClick = onClick,
-        modifier = Modifier.width(186.dp).focusFrame(managerControlShape()),
+        modifier = Modifier.width(186.dp).focusFrame(managerControlShape(), outlined = active),
         shape = managerControlShape(),
         color = if (selected) {
             MaterialTheme.colorScheme.primaryContainer

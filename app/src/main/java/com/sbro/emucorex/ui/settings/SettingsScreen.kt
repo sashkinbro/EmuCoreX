@@ -1562,7 +1562,7 @@ internal fun CustomizationSettingsTab(
                     modifier = Modifier
                         .width(156.dp)
                         .aspectRatio(16f / 9f)
-                        .focusFrame(neonShape(14.dp))
+                        .focusFrame(neonShape(14.dp), outlined = selected)
                         .clickable { viewModel.setHomeBackgroundPreset(preset) },
                     shape = neonShape(14.dp),
                     color = MaterialTheme.colorScheme.surfaceVariant,
@@ -2216,7 +2216,7 @@ private fun VisualStylePreviewCard(
         modifier = Modifier
             .width(176.dp)
             .height(132.dp)
-            .focusFrame(shape)
+            .focusFrame(shape, outlined = selected)
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,

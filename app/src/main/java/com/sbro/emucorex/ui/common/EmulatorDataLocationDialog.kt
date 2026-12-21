@@ -103,7 +103,7 @@ private fun EmulatorDataLocationOption(
     Surface(
         modifier = modifier
             .fillMaxWidth()
-            .focusFrame(shape)
+            .focusFrame(shape, outlined = selected)
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,

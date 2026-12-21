@@ -48,8 +48,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
@@ -110,7 +108,6 @@ private fun GamePickerSheetContent(
     var selectedLetter by rememberSaveable { mutableStateOf<String?>(null) }
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
-    val focusRequester = remember { FocusRequester() }
     val keyboardController = LocalSoftwareKeyboardController.current
 
     // Extract all unique first letters available across games for fast navigation
@@ -182,7 +179,7 @@ private fun GamePickerSheetContent(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = ScreenHorizontalPadding)
-                        .focusRequester(focusRequester),
+                        .skipGamepadTextFieldFocus(),
                     textStyle = MaterialTheme.typography.bodyMedium,
                     placeholder = {
                         Text(
@@ -325,7 +322,7 @@ private fun LetterFilterChip(
             }
         ),
         modifier = Modifier
-            .focusFrame(shape)
+            .focusFrame(shape, outlined = isSelected)
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
@@ -362,7 +359,7 @@ private fun GamePickerItem(
             .fillMaxWidth()
             .padding(horizontal = ScreenHorizontalPadding)
             .padding(vertical = 2.dp)
-            .focusFrame(shape)
+            .focusFrame(shape, outlined = isSelected)
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,

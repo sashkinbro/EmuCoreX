@@ -208,7 +208,7 @@ private fun HandleStylePreview(
         Surface(
             modifier = Modifier
                 .size(width = 76.dp, height = 96.dp)
-                .focusFrame(shape)
+                .focusFrame(shape, outlined = selected)
                 .selectable(selected = selected, role = Role.RadioButton, onClick = onClick),
             shape = shape,
             color = Color.Transparent,

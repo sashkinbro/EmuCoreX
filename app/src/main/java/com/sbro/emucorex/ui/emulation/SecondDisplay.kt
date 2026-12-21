@@ -235,7 +235,7 @@ internal fun SecondaryDisplaySettingsRows(
                     shape = neonShape(16.dp),
                     color = if (selected) scheme.primaryContainer else scheme.surfaceVariant.copy(alpha = 0.6f),
                     border = BorderStroke(if (selected) 2.dp else 1.dp, if (selected) scheme.primary else scheme.outline.copy(alpha = 0.3f)),
-                    modifier = Modifier.widthIn(min = 132.dp).focusFrame(neonShape(16.dp)).selectable(
+                    modifier = Modifier.widthIn(min = 132.dp).focusFrame(neonShape(16.dp), outlined = selected).selectable(
                         selected = selected,
                         role = Role.RadioButton,
                         onClick = { scope.launch { preferences.setCompanionDisplayMode(option) } }

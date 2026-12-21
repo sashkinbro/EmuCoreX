@@ -23,6 +23,7 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.addOutline
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
@@ -71,7 +72,7 @@ internal class ControlFocus {
     @Composable
     fun border(own: BorderStroke?, container: Color, content: Color, covered: Dp = 0.dp): BorderStroke? {
         if (!focused || !isFocusShown()) return own
-        return BorderStroke(focusFrameWidth() + covered, focusFrameColor(container, content))
+        return BorderStroke(focusFrameWidth() + covered, focusFrameColor(container, content, own))
     }
 }
 
@@ -95,15 +96,25 @@ private fun isFocusShown(): Boolean {
 @Composable
 private fun focusFrameWidth(): Dp = if (LocalTvUiEnvironment.current.enabled) 3.dp else 2.dp
 
-/** The accent color, or the control's text color on a control that is itself accent-colored. */
+/**
+ * The accent color, or the control's text color on a control that is itself accent-colored. A
+ * selected card already has an accent outline, so there the frame takes the page's text color.
+ */
 @Composable
-private fun focusFrameColor(container: Color, content: Color): Color {
+private fun focusFrameColor(container: Color, content: Color, own: BorderStroke?): Color {
     val scheme = MaterialTheme.colorScheme
+    if (own.isAccent(scheme.primary)) return scheme.onSurface
     if (!container.isSpecified || !content.isSpecified) return scheme.primary
     val behind = container.compositeOver(scheme.surface)
     return if (contrastRatio(scheme.primary, behind) >= MIN_FRAME_CONTRAST) scheme.primary else content
 }
 
+private fun BorderStroke?.isAccent(accent: Color): Boolean {
+    val color = (this?.brush as? SolidColor)?.value ?: return false
+    return color.alpha >= STRONG_OUTLINE && color.copy(alpha = 1f) == accent.copy(alpha = 1f)
+}
+
+private const val STRONG_OUTLINE = 0.6f
 private const val MIN_FRAME_CONTRAST = 1.8f
 
 internal fun contrastRatio(a: Color, b: Color): Float {
@@ -114,14 +125,15 @@ internal fun contrastRatio(a: Color, b: Color): Float {
 
 /**
  * The focus frame for a control that has no border of its own to light up. [shape] is the
- * control's shape; [visibleSize] is its size where that is less than its touch area.
+ * control's shape; [visibleSize] is its size where that is less than its touch area. [outlined] is
+ * for a control that has an accent outline already, as a selected card does.
  */
 @Composable
-fun Modifier.focusFrame(shape: Shape, visibleSize: DpSize = DpSize.Unspecified): Modifier = then(
+fun Modifier.focusFrame(shape: Shape, visibleSize: DpSize = DpSize.Unspecified, outlined: Boolean = false): Modifier = then(
     FocusFrameElement(
         shape = shape,
         visibleSize = visibleSize,
-        color = MaterialTheme.colorScheme.primary,
+        color = if (outlined) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.primary,
         width = focusFrameWidth(),
         always = LocalTvUiEnvironment.current.enabled
     )

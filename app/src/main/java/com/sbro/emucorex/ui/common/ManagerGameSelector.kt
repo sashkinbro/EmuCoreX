@@ -88,7 +88,7 @@ fun ManagerGameSelector(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = horizontalContentPadding)
-                .focusFrame(shape)
+                .focusFrame(shape, outlined = selectedGame != null)
                 .clickable(
                     interactionSource = interactionSource,
                     indication = null,

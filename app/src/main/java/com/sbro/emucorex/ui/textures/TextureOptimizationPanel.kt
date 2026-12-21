@@ -128,7 +128,7 @@ internal fun TextureOptimizationPanel(
                     color = if (requestedBlock == choice) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.24f) else MaterialTheme.colorScheme.surfaceContainerLow,
                     border = BorderStroke(if (requestedBlock == choice) 2.dp else 1.dp,
                         if (requestedBlock == choice) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant)) {
-                Row(Modifier.fillMaxWidth().focusFrame(neonShape(16.dp)).clickable(enabled = choice < 0 || supportsAstc == true) {
+                Row(Modifier.fillMaxWidth().focusFrame(neonShape(16.dp), outlined = requestedBlock == choice).clickable(enabled = choice < 0 || supportsAstc == true) {
                         requestedBlock = choice
                     }
                     .padding(horizontal = 14.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {

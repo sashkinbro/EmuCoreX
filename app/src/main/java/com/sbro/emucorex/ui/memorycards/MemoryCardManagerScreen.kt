@@ -857,7 +857,7 @@ private fun MemoryCardCreateTypeRow(
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .focusFrame(neonShape(16.dp))
+            .focusFrame(neonShape(16.dp), outlined = selected)
             .clip(neonShape(16.dp))
             .clickable(onClick = onClick),
         shape = neonShape(16.dp),

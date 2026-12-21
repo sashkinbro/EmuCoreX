@@ -331,6 +331,26 @@ class FocusFrameTest {
         compose.runOnIdle { assertEquals("the slider is left alone without the focus", emptyList<Float>(), saved) }
     }
 
+    /** A selected card is outlined in the accent color as it is; the focus on it must still be seen. */
+    @Test
+    fun theFrameStandsOutOnASelectedCard() {
+        gamepads(1)
+        val selected = BorderStroke(2.dp, Color.Cyan)
+        var shared by mutableStateOf(true)
+        show {
+            if (shared) Surface(onClick = {}, modifier = it, border = selected) { Box(Modifier.size(90.dp, 60.dp)) }
+            else Surface(modifier = it.focusFrame(RoundedCornerShape(0.dp), outlined = true).clickable {}, border = selected) { Box(Modifier.size(90.dp, 60.dp)) }
+        }
+        for (kind in listOf(true, false)) {
+            compose.runOnIdle { shared = kind }
+            val before = shot()
+            focus()
+            val after = shot()
+            assertFalse("shared=$kind", near(before.getPixel(before.width / 2, 31), after.getPixel(after.width / 2, 31), by = 60))
+            compose.runOnIdle { elsewhere.requestFocus() }
+        }
+    }
+
     /** The dimmed area around a menu shows nothing, so the gamepad never stops there; a tap still closes the menu. */
     @Test
     fun gamepadNeverStopsAtTheDimmedArea() {
@@ -356,7 +376,9 @@ class FocusFrameTest {
                 Box(Modifier.focusRequester(elsewhere).onFocusChanged { if (it.isFocused) focusedName = "card" }.clickable {}.size(40.dp))
             }
         }
-        focus()
+        // Nothing has the focus yet: the first press gives it to the first thing one can see.
+        compose.runOnIdle { inputMode.requestInputMode(InputMode.Keyboard); press(KeyEvent.KEYCODE_DPAD_DOWN) }
+        compose.runOnIdle { assertEquals("item 1", focusedName) }
         for (key in listOf(KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_DPAD_UP)) {
             compose.runOnIdle { press(key) }
             compose.runOnIdle { assertEquals("item 1", focusedName) }
