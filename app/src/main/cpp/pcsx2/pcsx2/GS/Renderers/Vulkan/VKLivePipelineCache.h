@@ -5,7 +5,11 @@
 
 #include "common/Pcsx2Defs.h"
 
-#include "vulkan/vulkan.h"
+// Types only. VKLoader.h, which may come later, declares the functions as pointers and picks the platform.
+#ifndef VK_NO_PROTOTYPES
+#define VK_NO_PROTOTYPES
+#endif
+#include "vulkan/vulkan_core.h"
 
 #include <atomic>
 #include <mutex>
