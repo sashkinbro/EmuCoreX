@@ -13,11 +13,11 @@ import com.sbro.emucorex.discord.DiscordIntegration
 import com.sbro.emucorex.core.AndroidGamePerformance
 import com.sbro.emucorex.core.AndroidGamePhase
 import com.sbro.emucorex.core.AppAnalytics
+import com.sbro.emucorex.core.UiTrace
 import com.sbro.emucorex.core.AudioDefaults
 import com.sbro.emucorex.core.BiosValidator
 import com.sbro.emucorex.core.DocumentPathResolver
 import com.sbro.emucorex.core.EmulatorBridge
-import com.sbro.emucorex.core.UiTrace
 import com.sbro.emucorex.core.RendererDefaults
 import com.sbro.emucorex.core.SetupValidator
 import com.sbro.emucorex.core.VulkanStartupGuard
@@ -97,8 +97,11 @@ import com.sbro.emucorex.data.SaveStateRepository
 import com.sbro.emucorex.data.ShaderPackInstallProgress
 import com.sbro.emucorex.data.ShaderPackInstallStage
 import com.sbro.emucorex.data.pcsx2.Pcsx2CompatibilityRepository
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -114,9 +117,11 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.util.Locale
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 
 enum class EmulationTransportMode {
     None,
@@ -668,6 +673,9 @@ internal object EmulationExitCoordinator {
 class EmulationViewModel(application: Application) : AndroidViewModel(application) {
     private companion object {
         const val TAG = "EmulationViewModel"
+
+        /** How long the exit waits for settings changes still queued. */
+        val SETTINGS_DRAIN_TIMEOUT = 2.seconds
         private const val AUTO_SAVE_SLOT = 0
         private const val PLAY_TIME_LOCAL_CACHE_INTERVAL_MS = 60_000L
         private const val PLAY_TIME_CLOUD_SYNC_INTERVAL_MS = 10L * 60_000L
@@ -688,7 +696,8 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
     private val compatibilityRepository = Pcsx2CompatibilityRepository(application)
     private val gameRepository = GameRepository()
     private val saveStateRepository = SaveStateRepository(application)
-    private val playerProfileRepository = PlayerProfileRepository(application)
+    // Firebase Auth is only needed when play time is recorded, not to open a game.
+    private val playerProfileRepository by lazy { PlayerProfileRepository(application) }
     private val playTimeSyncCacheRepository = PlayTimeSyncCacheRepository(application)
     private val playTimeSessionTracker = PlayTimeSessionTracker(PlayTimeRepository(application)) { session ->
         playerProfileRepository.recordRecentSession(session)
@@ -759,6 +768,20 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
     @Volatile
     private var rawGpuDriverCatalog: List<RemoteGpuDriver> = emptyList()
     private val lifecycleMutex = Mutex()
+    // Core and disk half of every in-game settings change, in click order (mutate*Settings).
+    // Its own scope, not viewModelScope: changes still queued when the screen goes away are
+    // run by the exit job (drainSettingsWork) before the core shuts down, then it is cancelled.
+    private val settingsScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val settingsWork = SettingsWorkQueue(settingsScope) { error ->
+        Log.w(TAG, "Settings change could not be applied or saved", error)
+    }
+
+    /**
+     * Global (no game) menu changes published but not yet in the preferences. Main thread only.
+     * While above zero the preference collectors ignore what they read: the screen already
+     * shows the newer value.
+     */
+    private var pendingGlobalSettingWrites = 0
     private val touchControlsLayoutEdits = TouchControlsLayoutEditCoordinator()
     private val transportMutex = Mutex()
     private val shaderPreparationLifecycleGate = ShaderPreparationLifecycleGate()
@@ -836,52 +859,13 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
         state.withInterfaceSettings(currentInterfaceSettingsProfile?.resolveAgainst(globalInterfaceSettings) ?: globalInterfaceSettings)
 
     private fun applyGlobalInterfacePreferenceUpdate(transform: (PerGameInterfaceSettings) -> PerGameInterfaceSettings) {
+        // A menu change is on screen already; its own write is what this collector would see,
+        // and an older write landing first would flick the control back for a moment.
+        if (pendingGlobalSettingWrites > 0) return
         globalInterfaceSettings = transform(globalInterfaceSettings).sanitized()
         _uiState.value = applyInterfaceSettings(_uiState.value)
         syncNativePerformanceOverlayState(_uiState.value)
         syncGamepadAnalogSettings(_uiState.value)
-    }
-
-    private suspend fun persistInterfaceSettings(updatedState: EmulationUiState, persistGlobal: suspend () -> Unit) {
-        val normalized = updatedState.toInterfaceSettings().sanitized()
-        val gameKey = activePerGameKey()
-        var profileActive = false
-        if (gameKey == null) {
-            globalInterfaceSettings = normalized.copy(providedKeys = emptySet())
-            currentInterfaceSettingsProfile = null
-            persistGlobal()
-        } else {
-            val overrides = normalized.overridesComparedWith(globalInterfaceSettings)
-            profileActive = perGameSettingsRepository.transaction {
-                val existing = perGameSettingsRepository.get(gameKey)
-                val keys = existing?.providedKeys
-                    ?.minus("interfaceSettings")
-                    ?.let { if (overrides != null) it + "interfaceSettings" else it }
-                val active = existing != null || overrides != null
-                if (active) {
-                    perGameSettingsRepository.save((existing ?: PerGameSettings(
-                        gameKey = gameKey,
-                        gameTitle = resolvePerGameTitle(updatedState),
-                        gameSerial = currentGameSerial.takeIf { it.isNotBlank() }
-                    )).copy(interfaceSettings = overrides, providedKeys = keys))
-                }
-                active
-            }
-            if (activePerGameKey() != gameKey) return
-            currentInterfaceSettingsProfile = overrides
-        }
-        if (activePerGameKey() != gameKey) return
-        val autoSaveWasEnabled = _uiState.value.autoSaveEnabled
-        val finalState = _uiState.updateAndGet { current ->
-            current.withInterfaceSettings(normalized).copy(
-                gameSettingsProfileActive = gameKey != null && profileActive
-            )
-        }
-        UiTrace.settingsPublished()
-        if (!autoSaveWasEnabled && finalState.autoSaveEnabled) lastAutoSavePlayTimeMs = _activePlayTimeMs.value
-        syncNativePerformanceOverlayState(finalState)
-        syncGamepadAnalogSettings(finalState)
-        refreshKeyboardMouseOverride()
     }
 
     private suspend fun refreshKeyboardMouseOverride() {
@@ -936,6 +920,8 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
     ) {
         val current = _uiState.value
         if (current.gameSettingsProfileActive) return
+        // See applyGlobalInterfacePreferenceUpdate.
+        if (pendingGlobalSettingWrites > 0) return
         _uiState.value = transform(current)
         syncNativePerformanceOverlayState(_uiState.value)
         syncGamepadRuntimeSettings(_uiState.value)
@@ -3031,6 +3017,7 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
         DiscordIntegration.setPaused(hostInBackground)
         updateCrashContext(launchState = if (hostInBackground) "paused" else "running")
         synchronizePauseState()
+        flushProfileWrites()
     }
 
     private fun synchronizePauseState() {
@@ -3046,11 +3033,8 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun toggleControlsVisibility() {
-        viewModelScope.launch {
-            val newValue = !_uiState.value.controlsVisible
-            persistInterfaceSettings(_uiState.value.copy(controlsVisible = newValue)) {
-                preferences.setOverlayShow(newValue)
-            }
+        mutateInterfaceSettings(persistGlobal = { state -> preferences.setOverlayShow(state.controlsVisible) }) {
+            it.copy(controlsVisible = !it.controlsVisible)
         }
     }
 
@@ -3061,47 +3045,32 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun setOverlayScale(value: Int) {
-        viewModelScope.launch {
-            persistInterfaceSettings(_uiState.value.copy(overlayScale = value.coerceIn(50, 150))) {
-                preferences.setOverlayScale(value)
-            }
+        mutateInterfaceSettings(persistGlobal = { preferences.setOverlayScale(value) }) {
+            it.copy(overlayScale = value.coerceIn(50, 150))
         }
     }
 
     fun setOverlayOpacity(value: Int) {
-        viewModelScope.launch {
-            persistInterfaceSettings(_uiState.value.copy(
-                overlayOpacity = value.coerceIn(
-                    AppPreferences.OVERLAY_OPACITY_MIN,
-                    AppPreferences.OVERLAY_OPACITY_MAX
-                )
-            )) {
-                preferences.setOverlayOpacity(value)
-            }
+        mutateInterfaceSettings(persistGlobal = { preferences.setOverlayOpacity(value) }) {
+            it.copy(overlayOpacity = value.coerceIn(AppPreferences.OVERLAY_OPACITY_MIN, AppPreferences.OVERLAY_OPACITY_MAX))
         }
     }
 
     fun setHideOverlayOnGamepad(enabled: Boolean) {
-        viewModelScope.launch {
-            persistInterfaceSettings(_uiState.value.copy(hideOverlayOnGamepad = enabled)) {
-                preferences.setHideOverlayOnGamepad(enabled)
-            }
+        mutateInterfaceSettings(persistGlobal = { preferences.setHideOverlayOnGamepad(enabled) }) {
+            it.copy(hideOverlayOnGamepad = enabled)
         }
     }
 
     fun setCompactControls(enabled: Boolean) {
-        viewModelScope.launch {
-            persistInterfaceSettings(_uiState.value.copy(compactControls = enabled)) {
-                preferences.setCompactControls(enabled)
-            }
+        mutateInterfaceSettings(persistGlobal = { preferences.setCompactControls(enabled) }) {
+            it.copy(compactControls = enabled)
         }
     }
 
     fun setKeepScreenOn(enabled: Boolean) {
-        viewModelScope.launch {
-            persistInterfaceSettings(_uiState.value.copy(keepScreenOn = enabled)) {
-                preferences.setKeepScreenOn(enabled)
-            }
+        mutateInterfaceSettings(persistGlobal = { preferences.setKeepScreenOn(enabled) }) {
+            it.copy(keepScreenOn = enabled)
         }
     }
 
@@ -3128,213 +3097,166 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun setLeftStickSensitivity(value: Int) {
-        viewModelScope.launch {
-            val normalized = value.coerceIn(50, 200)
-            persistInterfaceSettings(_uiState.value.copy(leftStickSensitivity = normalized)) {
-                preferences.setLeftStickSensitivity(normalized)
-            }
+        val normalized = value.coerceIn(50, 200)
+        mutateInterfaceSettings(persistGlobal = { preferences.setLeftStickSensitivity(normalized) }) {
+            it.copy(leftStickSensitivity = normalized)
         }
     }
 
     fun setRightStickSensitivity(value: Int) {
-        viewModelScope.launch {
-            val normalized = value.coerceIn(50, 200)
-            persistInterfaceSettings(_uiState.value.copy(rightStickSensitivity = normalized)) {
-                preferences.setRightStickSensitivity(normalized)
-            }
+        val normalized = value.coerceIn(50, 200)
+        mutateInterfaceSettings(persistGlobal = { preferences.setRightStickSensitivity(normalized) }) {
+            it.copy(rightStickSensitivity = normalized)
         }
     }
 
     fun setInvertLeftStick(enabled: Boolean) {
-        viewModelScope.launch {
-            persistInterfaceSettings(_uiState.value.copy(invertLeftStick = enabled)) {
-                preferences.setInvertLeftStick(enabled)
-            }
+        mutateInterfaceSettings(persistGlobal = { preferences.setInvertLeftStick(enabled) }) {
+            it.copy(invertLeftStick = enabled)
         }
     }
 
     fun setInvertRightStick(enabled: Boolean) {
-        viewModelScope.launch {
-            persistInterfaceSettings(_uiState.value.copy(invertRightStick = enabled)) {
-                preferences.setInvertRightStick(enabled)
-            }
+        mutateInterfaceSettings(persistGlobal = { preferences.setInvertRightStick(enabled) }) {
+            it.copy(invertRightStick = enabled)
         }
     }
 
     fun setInvertLeftStickHorizontal(enabled: Boolean) {
-        viewModelScope.launch {
-            persistInterfaceSettings(_uiState.value.copy(invertLeftStickHorizontal = enabled)) {
-                preferences.setInvertLeftStickHorizontal(enabled)
-            }
+        mutateInterfaceSettings(persistGlobal = { preferences.setInvertLeftStickHorizontal(enabled) }) {
+            it.copy(invertLeftStickHorizontal = enabled)
         }
     }
 
     fun setLeftStickAsDpad(enabled: Boolean) {
-        viewModelScope.launch {
-            persistInterfaceSettings(_uiState.value.copy(leftStickAsDpad = enabled)) {
-                preferences.setLeftStickAsDpad(enabled)
-            }
+        mutateInterfaceSettings(persistGlobal = { preferences.setLeftStickAsDpad(enabled) }) {
+            it.copy(leftStickAsDpad = enabled)
         }
     }
 
     fun setInvertRightStickHorizontal(enabled: Boolean) {
-        viewModelScope.launch {
-            persistInterfaceSettings(_uiState.value.copy(invertRightStickHorizontal = enabled)) {
-                preferences.setInvertRightStickHorizontal(enabled)
-            }
+        mutateInterfaceSettings(persistGlobal = { preferences.setInvertRightStickHorizontal(enabled) }) {
+            it.copy(invertRightStickHorizontal = enabled)
         }
     }
 
     fun setGamepadStickDeadzone(value: Int) {
-        viewModelScope.launch {
-            val normalized = value.coerceIn(0, 35)
-            persistRuntimeState(_uiState.value.copy(gamepadStickDeadzone = normalized)) {
-                preferences.setGamepadStickDeadzone(normalized)
-            }
-        }
+        val normalized = value.coerceIn(0, 35)
+        mutateRuntimeSettings(
+            persistGlobal = { preferences.setGamepadStickDeadzone(normalized) }
+        ) { it.copy(gamepadStickDeadzone = normalized) }
     }
 
     fun setGamepadLeftStickSensitivity(value: Int) {
-        viewModelScope.launch {
-            val normalized = value.coerceIn(50, 200)
-            persistRuntimeState(_uiState.value.copy(gamepadLeftStickSensitivity = normalized)) {
-                preferences.setGamepadLeftStickSensitivity(normalized)
-            }
-        }
+        val normalized = value.coerceIn(50, 200)
+        mutateRuntimeSettings(
+            persistGlobal = { preferences.setGamepadLeftStickSensitivity(normalized) }
+        ) { it.copy(gamepadLeftStickSensitivity = normalized) }
     }
 
     fun setGamepadRightStickSensitivity(value: Int) {
-        viewModelScope.launch {
-            val normalized = value.coerceIn(50, 200)
-            persistRuntimeState(_uiState.value.copy(gamepadRightStickSensitivity = normalized)) {
-                preferences.setGamepadRightStickSensitivity(normalized)
-            }
-        }
+        val normalized = value.coerceIn(50, 200)
+        mutateRuntimeSettings(
+            persistGlobal = { preferences.setGamepadRightStickSensitivity(normalized) }
+        ) { it.copy(gamepadRightStickSensitivity = normalized) }
     }
 
     fun setGamepadLeftStickNegativeDeadzone(value: Int) {
-        viewModelScope.launch {
-            val normalized = value.coerceIn(0, AppPreferences.GAMEPAD_STICK_NEGATIVE_DEADZONE_MAX)
-            persistRuntimeState(_uiState.value.copy(gamepadLeftStickNegativeDeadzone = normalized)) {
-                preferences.setGamepadLeftStickNegativeDeadzone(normalized)
-            }
-        }
+        val normalized = value.coerceIn(0, AppPreferences.GAMEPAD_STICK_NEGATIVE_DEADZONE_MAX)
+        mutateRuntimeSettings(
+            persistGlobal = { preferences.setGamepadLeftStickNegativeDeadzone(normalized) }
+        ) { it.copy(gamepadLeftStickNegativeDeadzone = normalized) }
     }
 
     fun setGamepadRightStickNegativeDeadzone(value: Int) {
-        viewModelScope.launch {
-            val normalized = value.coerceIn(0, AppPreferences.GAMEPAD_STICK_NEGATIVE_DEADZONE_MAX)
-            persistRuntimeState(_uiState.value.copy(gamepadRightStickNegativeDeadzone = normalized)) {
-                preferences.setGamepadRightStickNegativeDeadzone(normalized)
-            }
-        }
+        val normalized = value.coerceIn(0, AppPreferences.GAMEPAD_STICK_NEGATIVE_DEADZONE_MAX)
+        mutateRuntimeSettings(
+            persistGlobal = { preferences.setGamepadRightStickNegativeDeadzone(normalized) }
+        ) { it.copy(gamepadRightStickNegativeDeadzone = normalized) }
     }
 
     fun setGamepadLeftStickAntiDeadzone(value: Int) {
-        viewModelScope.launch {
-            val normalized = value.coerceIn(0, AppPreferences.GAMEPAD_STICK_ANTI_DEADZONE_MAX)
-            persistRuntimeState(_uiState.value.copy(gamepadLeftStickAntiDeadzone = normalized)) {
-                preferences.setGamepadLeftStickAntiDeadzone(normalized)
-            }
-        }
+        val normalized = value.coerceIn(0, AppPreferences.GAMEPAD_STICK_ANTI_DEADZONE_MAX)
+        mutateRuntimeSettings(
+            persistGlobal = { preferences.setGamepadLeftStickAntiDeadzone(normalized) }
+        ) { it.copy(gamepadLeftStickAntiDeadzone = normalized) }
     }
 
     fun setGamepadRightStickAntiDeadzone(value: Int) {
-        viewModelScope.launch {
-            val normalized = value.coerceIn(0, AppPreferences.GAMEPAD_STICK_ANTI_DEADZONE_MAX)
-            persistRuntimeState(_uiState.value.copy(gamepadRightStickAntiDeadzone = normalized)) {
-                preferences.setGamepadRightStickAntiDeadzone(normalized)
-            }
-        }
+        val normalized = value.coerceIn(0, AppPreferences.GAMEPAD_STICK_ANTI_DEADZONE_MAX)
+        mutateRuntimeSettings(
+            persistGlobal = { preferences.setGamepadRightStickAntiDeadzone(normalized) }
+        ) { it.copy(gamepadRightStickAntiDeadzone = normalized) }
     }
 
     fun setGamepadLeftStickCurve(value: Int) {
-        viewModelScope.launch {
-            val normalized = value.coerceIn(
-                AppPreferences.GAMEPAD_STICK_CURVE_MIN,
-                AppPreferences.GAMEPAD_STICK_CURVE_MAX
-            )
-            persistRuntimeState(_uiState.value.copy(gamepadLeftStickCurve = normalized)) {
-                preferences.setGamepadLeftStickCurve(normalized)
-            }
-        }
+        val normalized = value.coerceIn(
+            AppPreferences.GAMEPAD_STICK_CURVE_MIN,
+            AppPreferences.GAMEPAD_STICK_CURVE_MAX
+        )
+        mutateRuntimeSettings(
+            persistGlobal = { preferences.setGamepadLeftStickCurve(normalized) }
+        ) { it.copy(gamepadLeftStickCurve = normalized) }
     }
 
     fun setGamepadRightStickCurve(value: Int) {
-        viewModelScope.launch {
-            val normalized = value.coerceIn(
-                AppPreferences.GAMEPAD_STICK_CURVE_MIN,
-                AppPreferences.GAMEPAD_STICK_CURVE_MAX
-            )
-            persistRuntimeState(_uiState.value.copy(gamepadRightStickCurve = normalized)) {
-                preferences.setGamepadRightStickCurve(normalized)
-            }
-        }
+        val normalized = value.coerceIn(
+            AppPreferences.GAMEPAD_STICK_CURVE_MIN,
+            AppPreferences.GAMEPAD_STICK_CURVE_MAX
+        )
+        mutateRuntimeSettings(
+            persistGlobal = { preferences.setGamepadRightStickCurve(normalized) }
+        ) { it.copy(gamepadRightStickCurve = normalized) }
     }
 
     fun setGamepadRightStickUpToR2(enabled: Boolean) {
-        viewModelScope.launch {
-            val newState = _uiState.value.copy(gamepadRightStickUpToR2 = enabled)
-            persistRuntimeState(newState) {
-                preferences.setGamepadRightStickUpToR2(enabled)
-            }
-            syncGamepadRightStickTriggerMapping(newState)
-        }
+        mutateRuntimeSettings(
+            persistGlobal = { preferences.setGamepadRightStickUpToR2(enabled) },
+            apply = { state -> syncGamepadRightStickTriggerMapping(state) }
+        ) { it.copy(gamepadRightStickUpToR2 = enabled) }
     }
 
     fun setGamepadRightStickDownToL2(enabled: Boolean) {
-        viewModelScope.launch {
-            val newState = _uiState.value.copy(gamepadRightStickDownToL2 = enabled)
-            persistRuntimeState(newState) {
-                preferences.setGamepadRightStickDownToL2(enabled)
-            }
-            syncGamepadRightStickTriggerMapping(newState)
-        }
+        mutateRuntimeSettings(
+            persistGlobal = { preferences.setGamepadRightStickDownToL2(enabled) },
+            apply = { state -> syncGamepadRightStickTriggerMapping(state) }
+        ) { it.copy(gamepadRightStickDownToL2 = enabled) }
     }
 
     fun setTouchscreenRightStick(enabled: Boolean) {
-        viewModelScope.launch {
-            persistRuntimeState(_uiState.value.copy(touchscreenRightStick = enabled)) {
-                preferences.setTouchscreenRightStick(enabled)
-            }
-        }
+        mutateRuntimeSettings(
+            persistGlobal = { preferences.setTouchscreenRightStick(enabled) }
+        ) { it.copy(touchscreenRightStick = enabled) }
     }
 
     fun setTouchscreenRightStickSensitivity(value: Int) {
-        viewModelScope.launch {
-            val normalized = value.coerceIn(
-                AppPreferences.TOUCHSCREEN_RIGHT_STICK_SENSITIVITY_MIN,
-                AppPreferences.TOUCHSCREEN_RIGHT_STICK_SENSITIVITY_MAX
-            )
-            persistRuntimeState(_uiState.value.copy(touchscreenRightStickSensitivity = normalized)) {
-                preferences.setTouchscreenRightStickSensitivity(normalized)
-            }
-        }
+        val normalized = value.coerceIn(
+            AppPreferences.TOUCHSCREEN_RIGHT_STICK_SENSITIVITY_MIN,
+            AppPreferences.TOUCHSCREEN_RIGHT_STICK_SENSITIVITY_MAX
+        )
+        mutateRuntimeSettings(
+            persistGlobal = { preferences.setTouchscreenRightStickSensitivity(normalized) }
+        ) { it.copy(touchscreenRightStickSensitivity = normalized) }
     }
 
     fun setTouchscreenLeftStick(enabled: Boolean) {
-        viewModelScope.launch {
-            persistRuntimeState(_uiState.value.copy(touchscreenLeftStick = enabled)) {
-                preferences.setTouchscreenLeftStick(enabled)
-            }
-        }
+        mutateRuntimeSettings(
+            persistGlobal = { preferences.setTouchscreenLeftStick(enabled) }
+        ) { it.copy(touchscreenLeftStick = enabled) }
     }
 
     fun setTouchscreenLeftStickSensitivity(value: Int) {
-        viewModelScope.launch {
-            val normalized = value.coerceIn(
-                AppPreferences.TOUCHSCREEN_RIGHT_STICK_SENSITIVITY_MIN,
-                AppPreferences.TOUCHSCREEN_RIGHT_STICK_SENSITIVITY_MAX
-            )
-            persistRuntimeState(_uiState.value.copy(touchscreenLeftStickSensitivity = normalized)) {
-                preferences.setTouchscreenLeftStickSensitivity(normalized)
-            }
-        }
+        val normalized = value.coerceIn(
+            AppPreferences.TOUCHSCREEN_RIGHT_STICK_SENSITIVITY_MIN,
+            AppPreferences.TOUCHSCREEN_RIGHT_STICK_SENSITIVITY_MAX
+        )
+        mutateRuntimeSettings(
+            persistGlobal = { preferences.setTouchscreenLeftStickSensitivity(normalized) }
+        ) { it.copy(touchscreenLeftStickSensitivity = normalized) }
     }
 
     fun setGamepadBindingsByPad(bindingsByPad: Map<Int, Map<String, Int>>) {
         viewModelScope.launch {
-            val newState = _uiState.value.copy(gamepadBindingsByPad = bindingsByPad)
             val saved = perGameSettingsRepository.transaction {
                 val gameKey = activePerGameKey() ?: return@transaction false
                 val existingProfile = perGameSettingsRepository.get(gameKey)
@@ -3343,9 +3265,9 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
                 true
             }
             if (saved) {
-                _uiState.value = newState
+                _uiState.update { it.copy(gamepadBindingsByPad = bindingsByPad) }
             } else {
-                persistRuntimeState(newState)
+                saveRuntimeProfileNow { it.copy(gamepadBindingsByPad = bindingsByPad) }
             }
             GamepadManager.applyPerGameOverrides(
                 bindingsByPad = bindingsByPad,
@@ -3357,12 +3279,10 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun setStickToggleTarget(value: Int) {
-        viewModelScope.launch {
-            val target = AppPreferences.normalizeStickToggleTarget(value)
-            persistRuntimeState(_uiState.value.copy(stickToggleTarget = target)) {
-                preferences.setStickToggleTarget(target)
-            }
-        }
+        val target = AppPreferences.normalizeStickToggleTarget(value)
+        mutateRuntimeSettings(
+            persistGlobal = { preferences.setStickToggleTarget(target) }
+        ) { it.copy(stickToggleTarget = target) }
     }
 
     fun toggleSelectedStick() {
@@ -3501,40 +3421,31 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun toggleFpsVisibility() {
-        viewModelScope.launch {
-            val newValue = !_uiState.value.showFps
-            persistRuntimeState(_uiState.value.copy(showFps = newValue)) {
-                preferences.setShowFps(newValue)
-            }
-        }
+        mutateRuntimeSettings(
+            persistGlobal = { state -> preferences.setShowFps(state.showFps) }
+        ) { it.copy(showFps = !it.showFps) }
     }
 
     fun setFpsOverlayMode(mode: Int) {
-        viewModelScope.launch {
-            persistRuntimeState(_uiState.value.copy(fpsOverlayMode = mode)) {
-                preferences.setFpsOverlayMode(mode)
-            }
-        }
+        mutateRuntimeSettings(
+            persistGlobal = { preferences.setFpsOverlayMode(mode) }
+        ) { it.copy(fpsOverlayMode = mode) }
     }
 
     fun setFpsOverlayCorner(corner: Int) {
-        viewModelScope.launch {
-            persistInterfaceSettings(_uiState.value.copy(fpsOverlayCorner = corner)) {
-                preferences.setFpsOverlayCorner(corner)
-            }
+        mutateInterfaceSettings(persistGlobal = { preferences.setFpsOverlayCorner(corner) }) {
+            it.copy(fpsOverlayCorner = corner)
         }
     }
 
     fun setRenderer(renderer: Int) {
-        viewModelScope.launch {
-            val newState = markPerformancePresetCustom(_uiState.value).copy(renderer = renderer)
-            persistRuntimeState(newState) {
+        mutateRuntimeSettings(
+            persistGlobal = {
                 preferences.setPerformancePreset(PerformancePresets.CUSTOM)
                 preferences.setRenderer(renderer)
-            }
-            EmulatorBridge.setRenderer(renderer)
-            updateCrashContext()
-        }
+            },
+            apply = { EmulatorBridge.setRenderer(renderer) }
+        ) { markPerformancePresetCustom(it).copy(renderer = renderer) }
     }
 
     fun setFrameGeneration(settings: FrameGenerationSettings) {
@@ -3546,272 +3457,220 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
                 flowScalePercent = FrameGenerationManager.normalizeFlowScale(settings.flowScalePercent),
                 targetRefreshRate = settings.targetRefreshRate.coerceIn(0, 240)
             )
-            val newState = _uiState.value.copy(
-                frameGenerationReady = setup.isConfigured,
-                frameGenerationEnabled = normalized.enabled,
-                frameGenerationMultiplier = normalized.multiplier,
-                frameGenerationPerformance = normalized.performanceMode,
-                frameGenerationFlowScale = normalized.flowScalePercent,
-                frameGenerationTargetRate = normalized.targetRefreshRate
-            )
             val hasPerGameProfile = activePerGameKey() != null
-            persistRuntimeState(newState) {
-                frameGenerationManager.updateSettings(normalized)
-            }
-            if (hasPerGameProfile) {
-                frameGenerationManager.applySettingsToNative(normalized, setup)
+            mutateRuntimeSettings(
+                persistGlobal = { frameGenerationManager.updateSettings(normalized) },
+                apply = {
+                    if (hasPerGameProfile) {
+                        frameGenerationManager.applySettingsToNative(normalized, setup)
+                    }
+                }
+            ) {
+                it.copy(
+                    frameGenerationReady = setup.isConfigured,
+                    frameGenerationEnabled = normalized.enabled,
+                    frameGenerationMultiplier = normalized.multiplier,
+                    frameGenerationPerformance = normalized.performanceMode,
+                    frameGenerationFlowScale = normalized.flowScalePercent,
+                    frameGenerationTargetRate = normalized.targetRefreshRate
+                )
             }
         }
     }
 
     fun setUpscale(upscale: Float) {
-        viewModelScope.launch {
-            val normalizedUpscale = normalizeUpscale(upscale)
-            val newState = markPerformancePresetCustom(_uiState.value).copy(upscale = normalizedUpscale)
-            persistRuntimeState(newState) {
+        val normalizedUpscale = normalizeUpscale(upscale)
+        mutateRuntimeSettings(
+            persistGlobal = {
                 preferences.setPerformancePreset(PerformancePresets.CUSTOM)
                 preferences.setUpscaleMultiplier(normalizedUpscale)
-            }
-            EmulatorBridge.setUpscaleMultiplier(normalizedUpscale)
-            updateCrashContext()
-        }
+            },
+            apply = { EmulatorBridge.setUpscaleMultiplier(normalizedUpscale) }
+        ) { markPerformancePresetCustom(it).copy(upscale = normalizedUpscale) }
     }
 
     fun setAspectRatio(value: Int) {
-        viewModelScope.launch {
-            persistRuntimeState(_uiState.value.copy(aspectRatio = value)) {
-                preferences.setAspectRatio(value)
-            }
-            EmulatorBridge.setAspectRatio(value)
-            updateCrashContext()
-        }
+        mutateRuntimeSettings(
+            persistGlobal = { preferences.setAspectRatio(value) },
+            apply = { EmulatorBridge.setAspectRatio(value) }
+        ) { it.copy(aspectRatio = value) }
     }
 
     fun setMtvu(enabled: Boolean) {
         viewModelScope.launch {
             val effectiveEnabled = enabled && preferences.enableVu1Recompiler.first()
-            val newState = markPerformancePresetCustom(_uiState.value).copy(enableMtvu = effectiveEnabled)
-            persistRuntimeState(newState) {
-                preferences.setPerformancePreset(PerformancePresets.CUSTOM)
-                preferences.setEnableMtvu(effectiveEnabled)
-            }
-            EmulatorBridge.setSetting("EmuCore/Speedhacks", "vuThread", "bool", effectiveEnabled.toString())
-            updateCrashContext()
+            mutateRuntimeSettings(
+                persistGlobal = {
+                    preferences.setPerformancePreset(PerformancePresets.CUSTOM)
+                    preferences.setEnableMtvu(effectiveEnabled)
+                },
+                apply = { EmulatorBridge.setSetting("EmuCore/Speedhacks", "vuThread", "bool", effectiveEnabled.toString()) }
+            ) { markPerformancePresetCustom(it).copy(enableMtvu = effectiveEnabled) }
         }
     }
 
     fun setIopThread(enabled: Boolean) {
-        viewModelScope.launch {
-            val newState = markPerformancePresetCustom(_uiState.value).copy(enableIopThread = enabled)
-            persistRuntimeState(newState) {
+        mutateRuntimeSettings(
+            persistGlobal = {
                 preferences.setPerformancePreset(PerformancePresets.CUSTOM)
                 preferences.setEnableIopThread(enabled)
-            }
-            EmulatorBridge.setSetting("EmuCore/Speedhacks", "iopThread", "bool", enabled.toString())
-            updateCrashContext()
-        }
+            },
+            apply = { EmulatorBridge.setSetting("EmuCore/Speedhacks", "iopThread", "bool", enabled.toString()) }
+        ) { markPerformancePresetCustom(it).copy(enableIopThread = enabled) }
     }
 
     fun setVUAot(enabled: Boolean) {
-        viewModelScope.launch {
-            val newState = markPerformancePresetCustom(_uiState.value).copy(enableVUAot = enabled)
-            persistRuntimeState(newState) {
+        mutateRuntimeSettings(
+            persistGlobal = {
                 preferences.setPerformancePreset(PerformancePresets.CUSTOM)
                 preferences.setEnableVUAot(enabled)
-            }
-            EmulatorBridge.setSetting("EmuCore/CPU/Recompiler", "EnableVUAot", "bool", enabled.toString())
-            updateCrashContext()
-        }
+            },
+            apply = { EmulatorBridge.setSetting("EmuCore/CPU/Recompiler", "EnableVUAot", "bool", enabled.toString()) }
+        ) { markPerformancePresetCustom(it).copy(enableVUAot = enabled) }
     }
 
     fun setGsBackThread(enabled: Boolean) {
-        viewModelScope.launch {
-            val newState = markPerformancePresetCustom(_uiState.value).copy(enableGsBackThread = enabled)
-            persistRuntimeState(newState) {
+        mutateRuntimeSettings(
+            persistGlobal = {
                 preferences.setPerformancePreset(PerformancePresets.CUSTOM)
                 preferences.setEnableGsBackThread(enabled)
-            }
-            EmulatorBridge.setSetting("EmuCore/GS", "GSBackThreadMode", "int", if (enabled) "1" else "0")
-            updateCrashContext()
-        }
+            },
+            apply = { EmulatorBridge.setSetting("EmuCore/GS", "GSBackThreadMode", "int", if (enabled) "1" else "0") }
+        ) { markPerformancePresetCustom(it).copy(enableGsBackThread = enabled) }
     }
 
     fun setLocalMultiplayerMode(value: Int) {
-        viewModelScope.launch {
-            val normalized = value.coerceIn(
-                AppPreferences.LOCAL_MULTIPLAYER_OFF,
-                AppPreferences.LOCAL_MULTIPLAYER_HORIZONTAL_CROP_SWAPPED
-            )
-            persistRuntimeState(_uiState.value.copy(localMultiplayerMode = normalized)) {
-                preferences.setLocalMultiplayerMode(normalized)
-            }
-            EmulatorBridge.setLocalMultiplayerMode(normalized)
-            updateCrashContext()
-        }
+        val normalized = value.coerceIn(
+            AppPreferences.LOCAL_MULTIPLAYER_OFF,
+            AppPreferences.LOCAL_MULTIPLAYER_HORIZONTAL_CROP_SWAPPED
+        )
+        mutateRuntimeSettings(
+            persistGlobal = { preferences.setLocalMultiplayerMode(normalized) },
+            apply = { EmulatorBridge.setLocalMultiplayerMode(normalized) }
+        ) { it.copy(localMultiplayerMode = normalized) }
     }
 
     fun setDisplayCrop(value: DisplayCrop) {
-        viewModelScope.launch {
-            val crop = value.sanitized()
-            persistRuntimeState(_uiState.value.copy(displayCrop = crop)) {
-                preferences.setDisplayCrop(crop)
-            }
-            EmulatorBridge.setDisplayCrop(crop)
-            updateCrashContext()
-        }
+        val crop = value.sanitized()
+        mutateRuntimeSettings(
+            persistGlobal = { preferences.setDisplayCrop(crop) },
+            apply = { EmulatorBridge.setDisplayCrop(crop) }
+        ) { it.copy(displayCrop = crop) }
     }
 
     fun setFpsOverlayScale(scale: Int) {
-        viewModelScope.launch {
-            persistInterfaceSettings(_uiState.value.copy(fpsOverlayScale = scale)) {
-                preferences.setFpsOverlayScale(scale)
-            }
+        mutateInterfaceSettings(persistGlobal = { preferences.setFpsOverlayScale(scale) }) {
+            it.copy(fpsOverlayScale = scale)
         }
     }
 
     fun setFpsOverlayMetrics(metrics: Int) {
-        viewModelScope.launch {
-            persistInterfaceSettings(_uiState.value.copy(fpsOverlayMetrics = metrics)) {
-                preferences.setFpsOverlayMetrics(metrics)
-            }
+        mutateInterfaceSettings(persistGlobal = { preferences.setFpsOverlayMetrics(metrics) }) {
+            it.copy(fpsOverlayMetrics = metrics)
         }
     }
 
     fun setThreadPinning(enabled: Boolean) {
-        viewModelScope.launch {
-            val newState = markPerformancePresetCustom(_uiState.value).copy(enableThreadPinning = enabled)
-            persistRuntimeState(newState) {
+        mutateRuntimeSettings(
+            persistGlobal = {
                 preferences.setPerformancePreset(PerformancePresets.CUSTOM)
                 preferences.setEnableThreadPinning(enabled)
-            }
-            EmulatorBridge.setSetting("EmuCore", "EnableThreadPinning", "bool", enabled.toString())
-            updateCrashContext()
-        }
+            },
+            apply = { EmulatorBridge.setSetting("EmuCore", "EnableThreadPinning", "bool", enabled.toString()) }
+        ) { markPerformancePresetCustom(it).copy(enableThreadPinning = enabled) }
     }
 
     fun setFastCdvd(enabled: Boolean) {
-        viewModelScope.launch {
-            val newState = markPerformancePresetCustom(_uiState.value).copy(enableFastCdvd = enabled)
-            persistRuntimeState(newState) {
+        mutateRuntimeSettings(
+            persistGlobal = {
                 preferences.setPerformancePreset(PerformancePresets.CUSTOM)
                 preferences.setEnableFastCdvd(enabled)
-            }
-            EmulatorBridge.setSetting("EmuCore/Speedhacks", "fastCDVD", "bool", enabled.toString())
-            updateCrashContext()
-        }
+            },
+            apply = { EmulatorBridge.setSetting("EmuCore/Speedhacks", "fastCDVD", "bool", enabled.toString()) }
+        ) { markPerformancePresetCustom(it).copy(enableFastCdvd = enabled) }
     }
 
     fun setEnableCheats(enabled: Boolean) {
-        viewModelScope.launch {
-            if (enabled && isRetroAchievementsHardcoreRestricted()) {
-                persistRuntimeState(_uiState.value.copy(enableCheats = false)) {
-                    preferences.setEnableCheats(false)
+        if (enabled && isRetroAchievementsHardcoreRestricted()) {
+            mutateRuntimeSettings(
+                persistGlobal = { preferences.setEnableCheats(false) },
+                apply = {
+                    EmulatorBridge.setSetting("EmuCore", "EnableCheats", "bool", "false")
+                    EmulatorBridge.reloadPatches()
                 }
-                EmulatorBridge.setSetting("EmuCore", "EnableCheats", "bool", "false")
-                EmulatorBridge.reloadPatches()
-                showHardcoreBlockedToast()
-                return@launch
-            }
+            ) { it.copy(enableCheats = false) }
+            showHardcoreBlockedToast()
+            return
+        }
 
-            persistRuntimeState(_uiState.value.copy(enableCheats = enabled)) {
-                preferences.setEnableCheats(enabled)
-            }
-            EmulatorBridge.setSetting("EmuCore", "EnableCheats", "bool", enabled.toString())
-            if (enabled) {
-                refreshAvailableCheats()
-            }
-            updateCrashContext()
+        mutateRuntimeSettings(
+            persistGlobal = { preferences.setEnableCheats(enabled) },
+            apply = { EmulatorBridge.setSetting("EmuCore", "EnableCheats", "bool", enabled.toString()) }
+        ) { it.copy(enableCheats = enabled) }
+        if (enabled) {
+            // After the core has cheats on: the refresh reloads the patches.
+            settingsWork.post { refreshAvailableCheats() }
         }
     }
 
     fun setCheatEnabled(blockId: String, enabled: Boolean) {
-        viewModelScope.launch(Dispatchers.IO) {
-            if (enabled && isRetroAchievementsHardcoreRestricted()) {
-                val _ = runCatching { EmulatorBridge.setSetting("EmuCore", "EnableCheats", "bool", "false") }
-                val _ = runCatching { EmulatorBridge.reloadPatches() }
-                showHardcoreBlockedToast()
-                return@launch
-            }
-
-            val currentState = _uiState.value
-            val gameKey = currentState.cheatsGameKey ?: return@launch
-            val updatedBlocks = currentState.availableCheats.map { block ->
-                if (block.id == blockId) block.copy(enabled = enabled) else block
-            }
-            // Only this ID is written, so toggles made in the cheat manager
-            // (which share the same state file) are preserved.
-            cheatRepository.setBlockEnabled(gameKey, blockId, enabled)
-            syncCheatsForCurrentGame(gameKey)
-            persistRuntimeState(_uiState.value.copy(
-                availableCheats = updatedBlocks,
-                enableCheats = true
-            )) {
-                preferences.setEnableCheats(true)
-            }
-            EmulatorBridge.setSetting("EmuCore", "EnableCheats", "bool", "true")
-            EmulatorBridge.reloadPatches()
-        }
+        // A single switch always leaves cheats on, also when it turns its cheat off (as before).
+        setCheatBlocksEnabled(setOf(blockId), enabled, turnCheatsOn = true)
     }
 
     /** Enables or disables every cheat in a group (category) at once. */
     fun setCheatGroupEnabled(blockIds: Collection<String>, enabled: Boolean) {
         if (blockIds.isEmpty()) return
-        viewModelScope.launch(Dispatchers.IO) {
-            if (enabled && isRetroAchievementsHardcoreRestricted()) {
-                val _ = runCatching { EmulatorBridge.setSetting("EmuCore", "EnableCheats", "bool", "false") }
-                val _ = runCatching { EmulatorBridge.reloadPatches() }
-                showHardcoreBlockedToast()
-                return@launch
-            }
-
-            val currentState = _uiState.value
-            val gameKey = currentState.cheatsGameKey ?: return@launch
-            val idSet = blockIds.toSet()
-            val updatedBlocks = currentState.availableCheats.map { block ->
-                if (block.id in idSet) block.copy(enabled = enabled) else block
-            }
-            cheatRepository.setBlocksEnabled(gameKey, idSet, enabled)
-            syncCheatsForCurrentGame(gameKey)
-            if (enabled) {
-                persistRuntimeState(currentState.copy(availableCheats = updatedBlocks, enableCheats = true)) {
-                    preferences.setEnableCheats(true)
-                }
-                EmulatorBridge.setSetting("EmuCore", "EnableCheats", "bool", "true")
-            } else {
-                _uiState.value = currentState.copy(availableCheats = updatedBlocks)
-            }
-            EmulatorBridge.reloadPatches()
-        }
+        setCheatBlocksEnabled(blockIds.toSet(), enabled, turnCheatsOn = enabled)
     }
 
     fun setAllCheatsEnabled(enabled: Boolean) {
-        viewModelScope.launch(Dispatchers.IO) {
-            if (enabled && isRetroAchievementsHardcoreRestricted()) {
+        setCheatBlocksEnabled(_uiState.value.availableCheats.mapTo(HashSet()) { it.id }, enabled, turnCheatsOn = enabled)
+    }
+
+    /**
+     * Cheat switches: on screen at once, then the cheat files, then the core, in click order on
+     * [settingsWork]. Only [blockIds] are written, so toggles made in the cheat manager (which
+     * shares the same state file) are preserved. [turnCheatsOn] also switches cheats on.
+     */
+    private fun setCheatBlocksEnabled(blockIds: Set<String>, enabled: Boolean, turnCheatsOn: Boolean) {
+        if (enabled && isRetroAchievementsHardcoreRestricted()) {
+            settingsWork.post {
                 val _ = runCatching { EmulatorBridge.setSetting("EmuCore", "EnableCheats", "bool", "false") }
                 val _ = runCatching { EmulatorBridge.reloadPatches() }
-                showHardcoreBlockedToast()
-                return@launch
             }
-
-            val currentState = _uiState.value
-            val gameKey = currentState.cheatsGameKey ?: return@launch
-            if (currentState.availableCheats.isEmpty()) return@launch
-            val updatedBlocks = currentState.availableCheats.map { block -> block.copy(enabled = enabled) }
-            cheatRepository.setBlocksEnabled(
-                gameKey = gameKey,
-                blockIds = currentState.availableCheats.map { it.id },
-                enabled = enabled
-            )
-            syncCheatsForCurrentGame(gameKey)
-            if (enabled) {
-                persistRuntimeState(currentState.copy(availableCheats = updatedBlocks, enableCheats = true)) {
-                    preferences.setEnableCheats(true)
+            showHardcoreBlockedToast()
+            return
+        }
+        val gameKey = _uiState.value.cheatsGameKey ?: return
+        if (blockIds.isEmpty()) return
+        fun EmulationUiState.withBlocks() = copy(
+            availableCheats = availableCheats.map { block ->
+                if (block.id in blockIds) block.copy(enabled = enabled) else block
+            }
+        )
+        val writeCheatFiles: suspend () -> Unit = {
+            withContext(Dispatchers.IO) {
+                cheatRepository.setBlocksEnabled(gameKey, blockIds, enabled)
+                syncCheatsForCurrentGame(gameKey)
+            }
+        }
+        if (turnCheatsOn) {
+            mutateRuntimeSettings(
+                persistGlobal = { preferences.setEnableCheats(true) },
+                apply = {
+                    writeCheatFiles()
+                    EmulatorBridge.setSetting("EmuCore", "EnableCheats", "bool", "true")
+                    EmulatorBridge.reloadPatches()
                 }
-                EmulatorBridge.setSetting("EmuCore", "EnableCheats", "bool", "true")
-            } else {
-                _uiState.value = currentState.copy(availableCheats = updatedBlocks)
+            ) { it.withBlocks().copy(enableCheats = true) }
+        } else {
+            // Which cheats are on lives in the cheat files, not in the game profile.
+            _uiState.update { it.withBlocks() }
+            settingsWork.post {
+                writeCheatFiles()
+                EmulatorBridge.reloadPatches()
             }
-            EmulatorBridge.reloadPatches()
         }
     }
 
@@ -3950,21 +3809,20 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
-    private suspend fun finishCheatPackInstall(packId: String?) {
+    private suspend fun finishCheatPackInstall(packId: String?) = withContext(Dispatchers.Main.immediate) {
         _cheatPackBrowser.update { it.finishInstall(packId) }
         if (isRetroAchievementsHardcoreRestricted()) {
             // Installing is safe in hardcore mode, but cheats must not be enabled.
             refreshAvailableCheats()
             showHardcoreBlockedToast()
-            return
+            return@withContext
         }
-        runCatching {
-            persistRuntimeState(_uiState.value.copy(enableCheats = true)) {
-                preferences.setEnableCheats(true)
-            }
-            EmulatorBridge.setSetting("EmuCore", "EnableCheats", "bool", "true")
-        }.onFailure { Log.w(TAG, "Could not enable cheats after installing a pack", it) }
-        refreshAvailableCheats()
+        mutateRuntimeSettings(
+            persistGlobal = { preferences.setEnableCheats(true) },
+            apply = { EmulatorBridge.setSetting("EmuCore", "EnableCheats", "bool", "true") }
+        ) { it.copy(enableCheats = true) }
+        // After the core has cheats on: the refresh reloads the patches.
+        settingsWork.post { refreshAvailableCheats() }
     }
 
     /**
@@ -4133,7 +3991,7 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
                         // do not create one just for returning to the default.
                         val hasProfile = perGameSettingsRepository.get(gameKey) != null
                         if (hasProfile || update.overrideEnabled != null) {
-                            persistRuntimeState(_uiState.value, shaderChainUpdate = update)
+                            saveRuntimeProfileNow(shaderChainUpdate = update)
                         }
                     } else {
                         // BIOS-only sessions have no per-game profile. The
@@ -4383,18 +4241,12 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
                 if (before.activeScope == GpuDriverScope.Game && gameKey != null) {
                     if (useGlobalForGame) {
                         if (gameOverride) {
-                            persistRuntimeState(
-                                _uiState.value,
-                                gpuDriverUpdate = GpuDriverProfileUpdate.UseGlobal
-                            )
+                            saveRuntimeProfileNow(gpuDriverUpdate = GpuDriverProfileUpdate.UseGlobal)
                         }
                         gameOverride = false
                         gamePath = null
                     } else {
-                        persistRuntimeState(
-                            _uiState.value,
-                            gpuDriverUpdate = GpuDriverProfileUpdate.Override(path)
-                        )
+                        saveRuntimeProfileNow(gpuDriverUpdate = GpuDriverProfileUpdate.Override(path))
                         gameOverride = true
                         gamePath = path
                     }
@@ -4447,96 +4299,79 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
     // endregion
 
     fun setHwDownloadMode(value: Int) {
-        viewModelScope.launch {
-            val newState = markPerformancePresetCustom(_uiState.value).copy(
+        mutateRuntimeSettings(
+            explicitlyClaimedGsKeys = setOf("hwDownloadMode"),
+            persistGlobal = {
+                preferences.setPerformancePreset(PerformancePresets.CUSTOM)
+                preferences.setHwDownloadMode(value)
+            },
+            apply = {
+                EmulatorBridge.setSetting("EmuCore/GS", "HWDownloadMode", "int", value.toString())
+                EmulatorBridge.setSetting("EmuCore/GS", "HWDownloadModeUserOverride", "bool", "true")
+            }
+        ) {
+            markPerformancePresetCustom(it).copy(
                 hwDownloadMode = value,
                 hwDownloadModeUserOverride = true
             )
-            persistRuntimeState(newState, explicitlyClaimedGsKeys = setOf("hwDownloadMode")) {
-                preferences.setPerformancePreset(PerformancePresets.CUSTOM)
-                preferences.setHwDownloadMode(value)
-            }
-            EmulatorBridge.setSetting("EmuCore/GS", "HWDownloadMode", "int", value.toString())
-            EmulatorBridge.setSetting("EmuCore/GS", "HWDownloadModeUserOverride", "bool", "true")
-            updateCrashContext()
         }
     }
 
     fun setEeCycleRate(value: Int) {
-        viewModelScope.launch {
-            val clamped = value.coerceIn(-3, 3)
-            val newState = markPerformancePresetCustom(_uiState.value).copy(eeCycleRate = clamped)
-            persistRuntimeState(newState) {
+        val clamped = value.coerceIn(-3, 3)
+        mutateRuntimeSettings(
+            persistGlobal = {
                 preferences.setPerformancePreset(PerformancePresets.CUSTOM)
                 preferences.setEeCycleRate(clamped)
-            }
-            EmulatorBridge.setSetting("EmuCore/Speedhacks", "EECycleRate", "int", clamped.toString())
-            updateCrashContext()
-        }
+            },
+            apply = { EmulatorBridge.setSetting("EmuCore/Speedhacks", "EECycleRate", "int", clamped.toString()) }
+        ) { markPerformancePresetCustom(it).copy(eeCycleRate = clamped) }
     }
 
     fun setEeCycleSkip(value: Int) {
-        viewModelScope.launch {
-            val clamped = value.coerceIn(0, 3)
-            val newState = markPerformancePresetCustom(_uiState.value).copy(eeCycleSkip = clamped)
-            persistRuntimeState(newState) {
+        val clamped = value.coerceIn(0, 3)
+        mutateRuntimeSettings(
+            persistGlobal = {
                 preferences.setPerformancePreset(PerformancePresets.CUSTOM)
                 preferences.setEeCycleSkip(clamped)
-            }
-            EmulatorBridge.setSetting("EmuCore/Speedhacks", "EECycleSkip", "int", clamped.toString())
-            updateCrashContext()
-        }
+            },
+            apply = { EmulatorBridge.setSetting("EmuCore/Speedhacks", "EECycleSkip", "int", clamped.toString()) }
+        ) { markPerformancePresetCustom(it).copy(eeCycleSkip = clamped) }
     }
 
     fun setFrameSkip(value: Int) {
-        viewModelScope.launch {
-            val newState = markPerformancePresetCustom(_uiState.value).copy(frameSkip = value)
-            persistRuntimeState(newState) {
+        mutateRuntimeSettings(
+            persistGlobal = {
                 preferences.setPerformancePreset(PerformancePresets.CUSTOM)
                 preferences.setFrameSkip(value)
-            }
-            EmulatorBridge.setFrameSkip(value)
-            updateCrashContext()
-        }
+            },
+            apply = { EmulatorBridge.setFrameSkip(value) }
+        ) { markPerformancePresetCustom(it).copy(frameSkip = value) }
     }
 
     fun setSkipDuplicateFrames(enabled: Boolean) {
-        viewModelScope.launch {
-            persistRuntimeState(_uiState.value.copy(skipDuplicateFrames = enabled)) {
-                preferences.setSkipDuplicateFrames(enabled)
-            }
-            EmulatorBridge.setSkipDuplicateFrames(enabled)
-            updateCrashContext()
-        }
+        mutateRuntimeSettings(
+            persistGlobal = { preferences.setSkipDuplicateFrames(enabled) },
+            apply = { EmulatorBridge.setSkipDuplicateFrames(enabled) }
+        ) { it.copy(skipDuplicateFrames = enabled) }
     }
 
     fun setLowLatencyMode(enabled: Boolean) {
-        viewModelScope.launch {
-            persistRuntimeState(_uiState.value.copy(lowLatencyMode = enabled)) {
-                preferences.setLowLatencyMode(enabled)
-            }
-            EmulatorBridge.setLowLatencyMode(enabled)
-            updateCrashContext()
-        }
+        mutateRuntimeSettings(
+            persistGlobal = { preferences.setLowLatencyMode(enabled) },
+            apply = { EmulatorBridge.setLowLatencyMode(enabled) }
+        ) { it.copy(lowLatencyMode = enabled) }
     }
 
     fun setFrameLimitEnabled(enabled: Boolean) {
-        viewModelScope.launch {
-            if (!enabled && isRetroAchievementsHardcoreRestricted()) {
-                persistRuntimeState(_uiState.value.copy(frameLimitEnabled = true)) {
-                    preferences.setFrameLimitEnabled(true)
-                }
-                EmulatorBridge.setFrameLimitEnabled(true)
-                showHardcoreBlockedToast()
-                return@launch
-            }
-
-            persistRuntimeState(_uiState.value.copy(frameLimitEnabled = enabled)) {
-                preferences.setFrameLimitEnabled(enabled)
-            }
-            EmulatorBridge.setFrameLimitEnabled(enabled)
-            updateCrashContext()
-        }
+        // Hardcore forbids turning the limiter off: keep it on and say why.
+        val blocked = !enabled && isRetroAchievementsHardcoreRestricted()
+        val effective = enabled || blocked
+        mutateRuntimeSettings(
+            persistGlobal = { preferences.setFrameLimitEnabled(effective) },
+            apply = { EmulatorBridge.setFrameLimitEnabled(effective) }
+        ) { it.copy(frameLimitEnabled = effective) }
+        if (blocked) showHardcoreBlockedToast()
     }
 
     fun setFastForwardHeld(enabled: Boolean) {
@@ -4569,224 +4404,207 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun setTargetFps(value: Int) {
-        viewModelScope.launch {
-            val clamped = if (value <= 0) 0 else value.coerceIn(20, 120)
-            persistRuntimeState(_uiState.value.copy(targetFps = clamped)) {
-                preferences.setTargetFps(clamped)
-            }
-            EmulatorBridge.setTargetFps(clamped, _uiState.value.ntscFramerate, _uiState.value.palFramerate)
-            updateCrashContext()
-        }
+        val clamped = if (value <= 0) 0 else value.coerceIn(20, 120)
+        mutateRuntimeSettings(
+            persistGlobal = { preferences.setTargetFps(clamped) },
+            apply = { state -> EmulatorBridge.setTargetFps(clamped, state.ntscFramerate, state.palFramerate) }
+        ) { it.copy(targetFps = clamped) }
     }
 
     fun setTextureFiltering(value: Int) {
-        viewModelScope.launch {
-            val newState = markPerformancePresetCustom(_uiState.value).copy(textureFiltering = value)
-            persistRuntimeState(newState) {
+        mutateRuntimeSettings(
+            persistGlobal = {
                 preferences.setPerformancePreset(PerformancePresets.CUSTOM)
                 preferences.setTextureFiltering(value)
-            }
-            EmulatorBridge.setSetting("EmuCore/GS", "filter", "int", value.toString())
-            updateCrashContext()
-        }
+            },
+            apply = { EmulatorBridge.setSetting("EmuCore/GS", "filter", "int", value.toString()) }
+        ) { markPerformancePresetCustom(it).copy(textureFiltering = value) }
     }
 
     fun setTrilinearFiltering(value: Int) {
-        viewModelScope.launch {
-            val newState = markPerformancePresetCustom(_uiState.value).copy(trilinearFiltering = value)
-            persistRuntimeState(newState) {
+        mutateRuntimeSettings(
+            persistGlobal = {
                 preferences.setPerformancePreset(PerformancePresets.CUSTOM)
                 preferences.setTrilinearFiltering(value)
-            }
-            EmulatorBridge.setSetting("EmuCore/GS", "TriFilter", "int", value.toString())
-            updateCrashContext()
-        }
+            },
+            apply = { EmulatorBridge.setSetting("EmuCore/GS", "TriFilter", "int", value.toString()) }
+        ) { markPerformancePresetCustom(it).copy(trilinearFiltering = value) }
     }
 
     fun setBlendingAccuracy(value: Int) {
-        viewModelScope.launch {
-            val newState = markPerformancePresetCustom(_uiState.value).copy(
-                blendingAccuracy = value,
-                blendingAccuracyUserOverride = true
-            )
-            persistRuntimeState(newState, explicitlyClaimedGsKeys = setOf("blendingAccuracy")) {
+        mutateRuntimeSettings(
+            explicitlyClaimedGsKeys = setOf("blendingAccuracy"),
+            persistGlobal = {
                 preferences.setPerformancePreset(PerformancePresets.CUSTOM)
                 preferences.setBlendingAccuracy(value)
+            },
+            apply = {
+                EmulatorBridge.setSetting("EmuCore/GS", "accurate_blending_unit", "int", value.toString())
+                EmulatorBridge.setSetting("EmuCore/GS", "BlendingAccuracyUserOverride", "bool", "true")
             }
-            EmulatorBridge.setSetting("EmuCore/GS", "accurate_blending_unit", "int", value.toString())
-            EmulatorBridge.setSetting("EmuCore/GS", "BlendingAccuracyUserOverride", "bool", "true")
-            updateCrashContext()
-        }
+        ) { markPerformancePresetCustom(it).copy(blendingAccuracy = value, blendingAccuracyUserOverride = true) }
     }
 
     fun setTexturePreloading(value: Int) {
-        viewModelScope.launch {
-            val newState = markPerformancePresetCustom(_uiState.value).copy(texturePreloading = value)
-            persistRuntimeState(newState) {
+        mutateRuntimeSettings(
+            persistGlobal = {
                 preferences.setPerformancePreset(PerformancePresets.CUSTOM)
                 preferences.setTexturePreloading(value)
-            }
-            EmulatorBridge.setSetting("EmuCore/GS", "texture_preloading", "int", value.toString())
-            updateCrashContext()
-        }
+            },
+            apply = { EmulatorBridge.setSetting("EmuCore/GS", "texture_preloading", "int", value.toString()) }
+        ) { markPerformancePresetCustom(it).copy(texturePreloading = value) }
     }
 
     fun setEnableFxaa(enabled: Boolean) {
-        viewModelScope.launch {
-            val newState = markPerformancePresetCustom(_uiState.value).copy(enableFxaa = enabled)
-            persistRuntimeState(newState) {
+        mutateRuntimeSettings(
+            persistGlobal = {
                 preferences.setPerformancePreset(PerformancePresets.CUSTOM)
                 preferences.setEnableFxaa(enabled)
-            }
-            EmulatorBridge.setSetting("EmuCore/GS", "fxaa", "bool", enabled.toString())
-            updateCrashContext()
-        }
+            },
+            apply = { EmulatorBridge.setSetting("EmuCore/GS", "fxaa", "bool", enabled.toString()) }
+        ) { markPerformancePresetCustom(it).copy(enableFxaa = enabled) }
     }
 
     fun setCasMode(value: Int) {
-        viewModelScope.launch {
-            val newState = markPerformancePresetCustom(_uiState.value).copy(casMode = value)
-            persistRuntimeState(newState) {
+        mutateRuntimeSettings(
+            persistGlobal = {
                 preferences.setPerformancePreset(PerformancePresets.CUSTOM)
                 preferences.setCasMode(value)
-            }
-            EmulatorBridge.setSetting("EmuCore/GS", "CASMode", "int", value.toString())
-            updateCrashContext()
-        }
+            },
+            apply = { EmulatorBridge.setSetting("EmuCore/GS", "CASMode", "int", value.toString()) }
+        ) { markPerformancePresetCustom(it).copy(casMode = value) }
     }
 
     fun setCasSharpness(value: Int) {
-        viewModelScope.launch {
-            val clamped = value.coerceIn(0, 100)
-            val newState = markPerformancePresetCustom(_uiState.value).copy(casSharpness = clamped)
-            persistRuntimeState(newState) {
+        val clamped = value.coerceIn(0, 100)
+        mutateRuntimeSettings(
+            persistGlobal = {
                 preferences.setPerformancePreset(PerformancePresets.CUSTOM)
                 preferences.setCasSharpness(clamped)
-            }
-            EmulatorBridge.setSetting("EmuCore/GS", "CASSharpness", "int", clamped.toString())
-            updateCrashContext()
-        }
+            },
+            apply = { EmulatorBridge.setSetting("EmuCore/GS", "CASSharpness", "int", clamped.toString()) }
+        ) { markPerformancePresetCustom(it).copy(casSharpness = clamped) }
     }
 
     fun setSgsrMode(value: Int) {
-        viewModelScope.launch {
-            val clamped = value.coerceIn(0, 3)
-            val newState = markPerformancePresetCustom(_uiState.value).copy(sgsrMode = clamped)
-            persistRuntimeState(newState) {
+        val clamped = value.coerceIn(0, 3)
+        mutateRuntimeSettings(
+            persistGlobal = {
                 preferences.setPerformancePreset(PerformancePresets.CUSTOM)
                 preferences.setSgsrMode(clamped)
-            }
-            EmulatorBridge.setSetting("EmuCore/GS", "SGSRMode", "int", clamped.toString())
-            updateCrashContext()
-        }
+            },
+            apply = { EmulatorBridge.setSetting("EmuCore/GS", "SGSRMode", "int", clamped.toString()) }
+        ) { markPerformancePresetCustom(it).copy(sgsrMode = clamped) }
     }
 
     fun setTvShader(value: Int) {
-        viewModelScope.launch {
-            val clamped = GsHackDefaults.coerceTvShader(value)
-            val newState = markPerformancePresetCustom(_uiState.value).copy(tvShader = clamped)
-            persistRuntimeState(newState) {
+        val clamped = GsHackDefaults.coerceTvShader(value)
+        mutateRuntimeSettings(
+            persistGlobal = {
                 preferences.setPerformancePreset(PerformancePresets.CUSTOM)
                 preferences.setTvShader(clamped)
-            }
-            EmulatorBridge.setSetting("EmuCore/GS", "TVShader", "int", clamped.toString())
-            updateCrashContext()
-        }
+            },
+            apply = { EmulatorBridge.setSetting("EmuCore/GS", "TVShader", "int", clamped.toString()) }
+        ) { markPerformancePresetCustom(it).copy(tvShader = clamped) }
     }
 
     fun setShadeBoostBrightness(value: Int) {
-        viewModelScope.launch {
-            val clamped = value.coerceIn(1, 100)
-            val enabled = isShadeBoostActive(
-                brightness = clamped,
-                contrast = _uiState.value.shadeBoostContrast,
-                saturation = _uiState.value.shadeBoostSaturation,
-                gamma = _uiState.value.shadeBoostGamma
-            )
-            val newState = markPerformancePresetCustom(_uiState.value).copy(
-                shadeBoostEnabled = enabled,
+        val clamped = value.coerceIn(1, 100)
+        mutateRuntimeSettings(
+            persistGlobal = { state ->
+                preferences.setPerformancePreset(PerformancePresets.CUSTOM)
+                preferences.setShadeBoostEnabled(state.shadeBoostEnabled)
+                preferences.setShadeBoostBrightness(clamped)
+            },
+            apply = { state ->
+                EmulatorBridge.setSetting("EmuCore/GS", "ShadeBoost", "bool", state.shadeBoostEnabled.toString())
+                EmulatorBridge.setSetting("EmuCore/GS", "ShadeBoost_Brightness", "int", clamped.toString())
+            }
+        ) { current ->
+            markPerformancePresetCustom(current).copy(
+                shadeBoostEnabled = isShadeBoostActive(
+                    brightness = clamped,
+                    contrast = current.shadeBoostContrast,
+                    saturation = current.shadeBoostSaturation,
+                    gamma = current.shadeBoostGamma
+                ),
                 shadeBoostBrightness = clamped
             )
-            persistRuntimeState(newState) {
-                preferences.setPerformancePreset(PerformancePresets.CUSTOM)
-                preferences.setShadeBoostEnabled(enabled)
-                preferences.setShadeBoostBrightness(clamped)
-            }
-            EmulatorBridge.setSetting("EmuCore/GS", "ShadeBoost", "bool", enabled.toString())
-            EmulatorBridge.setSetting("EmuCore/GS", "ShadeBoost_Brightness", "int", clamped.toString())
-            updateCrashContext()
         }
     }
 
     fun setShadeBoostContrast(value: Int) {
-        viewModelScope.launch {
-            val clamped = value.coerceIn(1, 100)
-            val enabled = isShadeBoostActive(
-                brightness = _uiState.value.shadeBoostBrightness,
-                contrast = clamped,
-                saturation = _uiState.value.shadeBoostSaturation,
-                gamma = _uiState.value.shadeBoostGamma
-            )
-            val newState = markPerformancePresetCustom(_uiState.value).copy(
-                shadeBoostEnabled = enabled,
+        val clamped = value.coerceIn(1, 100)
+        mutateRuntimeSettings(
+            persistGlobal = { state ->
+                preferences.setPerformancePreset(PerformancePresets.CUSTOM)
+                preferences.setShadeBoostEnabled(state.shadeBoostEnabled)
+                preferences.setShadeBoostContrast(clamped)
+            },
+            apply = { state ->
+                EmulatorBridge.setSetting("EmuCore/GS", "ShadeBoost", "bool", state.shadeBoostEnabled.toString())
+                EmulatorBridge.setSetting("EmuCore/GS", "ShadeBoost_Contrast", "int", clamped.toString())
+            }
+        ) { current ->
+            markPerformancePresetCustom(current).copy(
+                shadeBoostEnabled = isShadeBoostActive(
+                    brightness = current.shadeBoostBrightness,
+                    contrast = clamped,
+                    saturation = current.shadeBoostSaturation,
+                    gamma = current.shadeBoostGamma
+                ),
                 shadeBoostContrast = clamped
             )
-            persistRuntimeState(newState) {
-                preferences.setPerformancePreset(PerformancePresets.CUSTOM)
-                preferences.setShadeBoostEnabled(enabled)
-                preferences.setShadeBoostContrast(clamped)
-            }
-            EmulatorBridge.setSetting("EmuCore/GS", "ShadeBoost", "bool", enabled.toString())
-            EmulatorBridge.setSetting("EmuCore/GS", "ShadeBoost_Contrast", "int", clamped.toString())
-            updateCrashContext()
         }
     }
 
     fun setShadeBoostSaturation(value: Int) {
-        viewModelScope.launch {
-            val clamped = value.coerceIn(1, 100)
-            val enabled = isShadeBoostActive(
-                brightness = _uiState.value.shadeBoostBrightness,
-                contrast = _uiState.value.shadeBoostContrast,
-                saturation = clamped,
-                gamma = _uiState.value.shadeBoostGamma
-            )
-            val newState = markPerformancePresetCustom(_uiState.value).copy(
-                shadeBoostEnabled = enabled,
+        val clamped = value.coerceIn(1, 100)
+        mutateRuntimeSettings(
+            persistGlobal = { state ->
+                preferences.setPerformancePreset(PerformancePresets.CUSTOM)
+                preferences.setShadeBoostEnabled(state.shadeBoostEnabled)
+                preferences.setShadeBoostSaturation(clamped)
+            },
+            apply = { state ->
+                EmulatorBridge.setSetting("EmuCore/GS", "ShadeBoost", "bool", state.shadeBoostEnabled.toString())
+                EmulatorBridge.setSetting("EmuCore/GS", "ShadeBoost_Saturation", "int", clamped.toString())
+            }
+        ) { current ->
+            markPerformancePresetCustom(current).copy(
+                shadeBoostEnabled = isShadeBoostActive(
+                    brightness = current.shadeBoostBrightness,
+                    contrast = current.shadeBoostContrast,
+                    saturation = clamped,
+                    gamma = current.shadeBoostGamma
+                ),
                 shadeBoostSaturation = clamped
             )
-            persistRuntimeState(newState) {
-                preferences.setPerformancePreset(PerformancePresets.CUSTOM)
-                preferences.setShadeBoostEnabled(enabled)
-                preferences.setShadeBoostSaturation(clamped)
-            }
-            EmulatorBridge.setSetting("EmuCore/GS", "ShadeBoost", "bool", enabled.toString())
-            EmulatorBridge.setSetting("EmuCore/GS", "ShadeBoost_Saturation", "int", clamped.toString())
-            updateCrashContext()
         }
     }
 
     fun setShadeBoostGamma(value: Int) {
-        viewModelScope.launch {
-            val clamped = value.coerceIn(1, 100)
-            val enabled = isShadeBoostActive(
-                brightness = _uiState.value.shadeBoostBrightness,
-                contrast = _uiState.value.shadeBoostContrast,
-                saturation = _uiState.value.shadeBoostSaturation,
-                gamma = clamped
-            )
-            val newState = markPerformancePresetCustom(_uiState.value).copy(
-                shadeBoostEnabled = enabled,
+        val clamped = value.coerceIn(1, 100)
+        mutateRuntimeSettings(
+            persistGlobal = { state ->
+                preferences.setPerformancePreset(PerformancePresets.CUSTOM)
+                preferences.setShadeBoostEnabled(state.shadeBoostEnabled)
+                preferences.setShadeBoostGamma(clamped)
+            },
+            apply = { state ->
+                EmulatorBridge.setSetting("EmuCore/GS", "ShadeBoost", "bool", state.shadeBoostEnabled.toString())
+                EmulatorBridge.setSetting("EmuCore/GS", "ShadeBoost_Gamma", "int", clamped.toString())
+            }
+        ) { current ->
+            markPerformancePresetCustom(current).copy(
+                shadeBoostEnabled = isShadeBoostActive(
+                    brightness = current.shadeBoostBrightness,
+                    contrast = current.shadeBoostContrast,
+                    saturation = current.shadeBoostSaturation,
+                    gamma = clamped
+                ),
                 shadeBoostGamma = clamped
             )
-            persistRuntimeState(newState) {
-                preferences.setPerformancePreset(PerformancePresets.CUSTOM)
-                preferences.setShadeBoostEnabled(enabled)
-                preferences.setShadeBoostGamma(clamped)
-            }
-            EmulatorBridge.setSetting("EmuCore/GS", "ShadeBoost", "bool", enabled.toString())
-            EmulatorBridge.setSetting("EmuCore/GS", "ShadeBoost_Gamma", "int", clamped.toString())
-            updateCrashContext()
         }
     }
 
@@ -4800,21 +4618,21 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun setEnableWidescreenPatches(enabled: Boolean) {
-        viewModelScope.launch {
-            val wasEnabled = _uiState.value.widescreenPatches
-            val newState = markPerformancePresetCustom(_uiState.value).copy(widescreenPatches = enabled)
-            persistRuntimeState(newState) {
+        val wasEnabled = _uiState.value.widescreenPatches
+        mutateRuntimeSettings(
+            persistGlobal = {
                 preferences.setPerformancePreset(PerformancePresets.CUSTOM)
                 preferences.setEnableWidescreenPatches(enabled)
+            },
+            apply = {
+                EmulatorBridge.setSetting("EmuCore", "EnableWideScreenPatches", "bool", enabled.toString())
+                if (NativeApp.hasNativeCore) {
+                    NativeApp.reloadPatches()
+                }
             }
-            EmulatorBridge.setSetting("EmuCore", "EnableWideScreenPatches", "bool", enabled.toString())
-            if (NativeApp.hasNativeCore) {
-                NativeApp.reloadPatches()
-            }
-            updateCrashContext()
-            if (wasEnabled && !enabled && _uiState.value.isRunning) {
-                showWidescreenPatchesRestartToast()
-            }
+        ) { markPerformancePresetCustom(it).copy(widescreenPatches = enabled) }
+        if (wasEnabled && !enabled && _uiState.value.isRunning) {
+            viewModelScope.launch { showWidescreenPatchesRestartToast() }
         }
     }
 
@@ -4827,405 +4645,399 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun setEnableNoInterlacingPatches(enabled: Boolean) {
-        viewModelScope.launch {
-            val newState = markPerformancePresetCustom(_uiState.value).copy(noInterlacingPatches = enabled)
-            persistRuntimeState(newState) {
+        mutateRuntimeSettings(
+            persistGlobal = {
                 preferences.setPerformancePreset(PerformancePresets.CUSTOM)
                 preferences.setEnableNoInterlacingPatches(enabled)
+            },
+            apply = {
+                EmulatorBridge.setSetting("EmuCore", "EnableNoInterlacingPatches", "bool", enabled.toString())
+                if (NativeApp.hasNativeCore) {
+                    NativeApp.reloadPatches()
+                }
             }
-            EmulatorBridge.setSetting("EmuCore", "EnableNoInterlacingPatches", "bool", enabled.toString())
-            if (NativeApp.hasNativeCore) {
-                NativeApp.reloadPatches()
-            }
-            updateCrashContext()
-        }
+        ) { markPerformancePresetCustom(it).copy(noInterlacingPatches = enabled) }
     }
 
     fun setAnisotropicFiltering(value: Int) {
-        viewModelScope.launch {
-            val newState = markPerformancePresetCustom(_uiState.value).copy(anisotropicFiltering = value)
-            persistRuntimeState(newState) {
+        mutateRuntimeSettings(
+            persistGlobal = {
                 preferences.setPerformancePreset(PerformancePresets.CUSTOM)
                 preferences.setAnisotropicFiltering(value)
-            }
-            EmulatorBridge.setSetting("EmuCore/GS", "MaxAnisotropy", "int", value.toString())
-            updateCrashContext()
-        }
+            },
+            apply = { EmulatorBridge.setSetting("EmuCore/GS", "MaxAnisotropy", "int", value.toString()) }
+        ) { markPerformancePresetCustom(it).copy(anisotropicFiltering = value) }
     }
 
     fun setEnableHwMipmapping(enabled: Boolean) {
-        viewModelScope.launch {
-            val newState = markPerformancePresetCustom(_uiState.value).copy(enableHwMipmapping = enabled)
-            persistRuntimeState(newState) {
+        mutateRuntimeSettings(
+            persistGlobal = {
                 preferences.setPerformancePreset(PerformancePresets.CUSTOM)
                 preferences.setEnableHwMipmapping(enabled)
-            }
-            EmulatorBridge.setSetting("EmuCore/GS", "hw_mipmap", "bool", enabled.toString())
-            updateCrashContext()
-        }
+            },
+            apply = { EmulatorBridge.setSetting("EmuCore/GS", "hw_mipmap", "bool", enabled.toString()) }
+        ) { markPerformancePresetCustom(it).copy(enableHwMipmapping = enabled) }
     }
 
     fun setAntiBlur(enabled: Boolean) {
-        viewModelScope.launch {
-            val newState = markPerformancePresetCustom(_uiState.value).copy(antiBlur = enabled)
-            persistRuntimeState(newState) {
+        mutateRuntimeSettings(
+            persistGlobal = {
                 preferences.setPerformancePreset(PerformancePresets.CUSTOM)
                 preferences.setAntiBlur(enabled)
-            }
-            EmulatorBridge.setSetting("EmuCore/GS", "pcrtc_antiblur", "bool", enabled.toString())
-            updateCrashContext()
-        }
+            },
+            apply = { EmulatorBridge.setSetting("EmuCore/GS", "pcrtc_antiblur", "bool", enabled.toString()) }
+        ) { markPerformancePresetCustom(it).copy(antiBlur = enabled) }
     }
 
     fun setCpuSpriteRenderSize(value: Int) {
-        viewModelScope.launch {
-            val newState = markPerformancePresetCustom(_uiState.value).copy(cpuSpriteRenderSize = value)
-            persistRuntimeState(newState) {
+        mutateRuntimeSettings(
+            persistGlobal = {
                 preferences.setPerformancePreset(PerformancePresets.CUSTOM)
                 preferences.setCpuSpriteRenderSize(value)
+            },
+            apply = { state ->
+                EmulatorBridge.setSetting("EmuCore/GS", "UserHacks_CPUSpriteRenderBW", "int", value.toString())
+                refreshManualHardwareFixes(state)
             }
-            EmulatorBridge.setSetting("EmuCore/GS", "UserHacks_CPUSpriteRenderBW", "int", value.toString())
-            refreshManualHardwareFixes(newState)
-            updateCrashContext()
-        }
+        ) { markPerformancePresetCustom(it).copy(cpuSpriteRenderSize = value) }
     }
 
     fun setCpuSpriteRenderLevel(value: Int) {
-        viewModelScope.launch {
-            val newState = markPerformancePresetCustom(_uiState.value).copy(cpuSpriteRenderLevel = value)
-            persistRuntimeState(newState) {
+        mutateRuntimeSettings(
+            persistGlobal = {
                 preferences.setPerformancePreset(PerformancePresets.CUSTOM)
                 preferences.setCpuSpriteRenderLevel(value)
+            },
+            apply = { state ->
+                EmulatorBridge.setSetting("EmuCore/GS", "UserHacks_CPUSpriteRenderLevel", "int", value.toString())
+                refreshManualHardwareFixes(state)
             }
-            EmulatorBridge.setSetting("EmuCore/GS", "UserHacks_CPUSpriteRenderLevel", "int", value.toString())
-            refreshManualHardwareFixes(newState)
-            updateCrashContext()
-        }
+        ) { markPerformancePresetCustom(it).copy(cpuSpriteRenderLevel = value) }
     }
 
     fun setSoftwareClutRender(value: Int) {
-        viewModelScope.launch {
-            val newState = markPerformancePresetCustom(_uiState.value).copy(softwareClutRender = value)
-            persistRuntimeState(newState) {
+        mutateRuntimeSettings(
+            persistGlobal = {
                 preferences.setPerformancePreset(PerformancePresets.CUSTOM)
                 preferences.setSoftwareClutRender(value)
+            },
+            apply = { state ->
+                EmulatorBridge.setSetting("EmuCore/GS", "UserHacks_CPUCLUTRender", "int", value.toString())
+                refreshManualHardwareFixes(state)
             }
-            EmulatorBridge.setSetting("EmuCore/GS", "UserHacks_CPUCLUTRender", "int", value.toString())
-            refreshManualHardwareFixes(newState)
-            updateCrashContext()
-        }
+        ) { markPerformancePresetCustom(it).copy(softwareClutRender = value) }
     }
 
     fun setGpuTargetClutMode(value: Int) {
-        viewModelScope.launch {
-            val newState = markPerformancePresetCustom(_uiState.value).copy(gpuTargetClutMode = value)
-            persistRuntimeState(newState) {
+        mutateRuntimeSettings(
+            persistGlobal = {
                 preferences.setPerformancePreset(PerformancePresets.CUSTOM)
                 preferences.setGpuTargetClutMode(value)
+            },
+            apply = { state ->
+                EmulatorBridge.setSetting("EmuCore/GS", "UserHacks_GPUTargetCLUTMode", "int", value.toString())
+                refreshManualHardwareFixes(state)
             }
-            EmulatorBridge.setSetting("EmuCore/GS", "UserHacks_GPUTargetCLUTMode", "int", value.toString())
-            refreshManualHardwareFixes(newState)
-            updateCrashContext()
-        }
+        ) { markPerformancePresetCustom(it).copy(gpuTargetClutMode = value) }
     }
 
     fun setSkipDrawStart(value: Int) {
-        viewModelScope.launch {
-            val newState = markPerformancePresetCustom(_uiState.value).copy(skipDrawStart = value)
-            persistRuntimeState(newState) {
+        mutateRuntimeSettings(
+            persistGlobal = {
                 preferences.setPerformancePreset(PerformancePresets.CUSTOM)
                 preferences.setSkipDrawStart(value)
+            },
+            apply = { state ->
+                EmulatorBridge.setSetting("EmuCore/GS", "UserHacks_SkipDraw_Start", "int", value.toString())
+                refreshManualHardwareFixes(state)
             }
-            EmulatorBridge.setSetting("EmuCore/GS", "UserHacks_SkipDraw_Start", "int", value.toString())
-            refreshManualHardwareFixes(newState)
-            updateCrashContext()
-        }
+        ) { markPerformancePresetCustom(it).copy(skipDrawStart = value) }
     }
 
     fun setSkipDrawEnd(value: Int) {
-        viewModelScope.launch {
-            val newState = markPerformancePresetCustom(_uiState.value).copy(skipDrawEnd = value)
-            persistRuntimeState(newState) {
+        mutateRuntimeSettings(
+            persistGlobal = {
                 preferences.setPerformancePreset(PerformancePresets.CUSTOM)
                 preferences.setSkipDrawEnd(value)
+            },
+            apply = { state ->
+                EmulatorBridge.setSetting("EmuCore/GS", "UserHacks_SkipDraw_End", "int", value.toString())
+                refreshManualHardwareFixes(state)
             }
-            EmulatorBridge.setSetting("EmuCore/GS", "UserHacks_SkipDraw_End", "int", value.toString())
-            refreshManualHardwareFixes(newState)
-            updateCrashContext()
-        }
+        ) { markPerformancePresetCustom(it).copy(skipDrawEnd = value) }
     }
 
     fun setAutoFlushHardware(value: Int) {
-        viewModelScope.launch {
-            val newState = markPerformancePresetCustom(_uiState.value).copy(autoFlushHardware = value)
-            persistRuntimeState(newState) {
+        mutateRuntimeSettings(
+            persistGlobal = {
                 preferences.setPerformancePreset(PerformancePresets.CUSTOM)
                 preferences.setAutoFlushHardware(value)
+            },
+            apply = { state ->
+                EmulatorBridge.setSetting("EmuCore/GS", "UserHacks_AutoFlushLevel", "int", value.toString())
+                refreshManualHardwareFixes(state)
             }
-            EmulatorBridge.setSetting("EmuCore/GS", "UserHacks_AutoFlushLevel", "int", value.toString())
-            refreshManualHardwareFixes(newState)
-            updateCrashContext()
-        }
+        ) { markPerformancePresetCustom(it).copy(autoFlushHardware = value) }
     }
 
     fun setCpuFramebufferConversion(enabled: Boolean) {
-        viewModelScope.launch {
-            val newState = markPerformancePresetCustom(_uiState.value).copy(cpuFramebufferConversion = enabled)
-            persistRuntimeState(newState) {
+        mutateRuntimeSettings(
+            persistGlobal = {
                 preferences.setPerformancePreset(PerformancePresets.CUSTOM)
                 preferences.setCpuFramebufferConversion(enabled)
+            },
+            apply = { state ->
+                EmulatorBridge.setSetting("EmuCore/GS", "UserHacks_CPU_FB_Conversion", "bool", enabled.toString())
+                refreshManualHardwareFixes(state)
             }
-            EmulatorBridge.setSetting("EmuCore/GS", "UserHacks_CPU_FB_Conversion", "bool", enabled.toString())
-            refreshManualHardwareFixes(newState)
-            updateCrashContext()
-        }
+        ) { markPerformancePresetCustom(it).copy(cpuFramebufferConversion = enabled) }
     }
 
     fun setDisableDepthConversion(enabled: Boolean) {
-        viewModelScope.launch {
-            val newState = markPerformancePresetCustom(_uiState.value).copy(disableDepthConversion = enabled)
-            persistRuntimeState(newState) {
+        mutateRuntimeSettings(
+            persistGlobal = {
                 preferences.setPerformancePreset(PerformancePresets.CUSTOM)
                 preferences.setDisableDepthConversion(enabled)
+            },
+            apply = { state ->
+                EmulatorBridge.setSetting("EmuCore/GS", "UserHacks_DisableDepthSupport", "bool", enabled.toString())
+                refreshManualHardwareFixes(state)
             }
-            EmulatorBridge.setSetting("EmuCore/GS", "UserHacks_DisableDepthSupport", "bool", enabled.toString())
-            refreshManualHardwareFixes(newState)
-            updateCrashContext()
-        }
+        ) { markPerformancePresetCustom(it).copy(disableDepthConversion = enabled) }
     }
 
     fun setDisableSafeFeatures(enabled: Boolean) {
-        viewModelScope.launch {
-            val newState = markPerformancePresetCustom(_uiState.value).copy(disableSafeFeatures = enabled)
-            persistRuntimeState(newState) {
+        mutateRuntimeSettings(
+            persistGlobal = {
                 preferences.setPerformancePreset(PerformancePresets.CUSTOM)
                 preferences.setDisableSafeFeatures(enabled)
+            },
+            apply = { state ->
+                EmulatorBridge.setSetting("EmuCore/GS", "UserHacks_Disable_Safe_Features", "bool", enabled.toString())
+                refreshManualHardwareFixes(state)
             }
-            EmulatorBridge.setSetting("EmuCore/GS", "UserHacks_Disable_Safe_Features", "bool", enabled.toString())
-            refreshManualHardwareFixes(newState)
-            updateCrashContext()
-        }
+        ) { markPerformancePresetCustom(it).copy(disableSafeFeatures = enabled) }
     }
 
     fun setDisableRenderFixes(enabled: Boolean) {
-        viewModelScope.launch {
-            val newState = markPerformancePresetCustom(_uiState.value).copy(disableRenderFixes = enabled)
-            persistRuntimeState(newState) {
+        mutateRuntimeSettings(
+            persistGlobal = {
                 preferences.setPerformancePreset(PerformancePresets.CUSTOM)
                 preferences.setDisableRenderFixes(enabled)
+            },
+            apply = { state ->
+                EmulatorBridge.setSetting("EmuCore/GS", "UserHacks_DisableRenderFixes", "bool", enabled.toString())
+                refreshManualHardwareFixes(state)
             }
-            EmulatorBridge.setSetting("EmuCore/GS", "UserHacks_DisableRenderFixes", "bool", enabled.toString())
-            refreshManualHardwareFixes(newState)
-            updateCrashContext()
-        }
+        ) { markPerformancePresetCustom(it).copy(disableRenderFixes = enabled) }
     }
 
     fun setPreloadFrameData(enabled: Boolean) {
-        viewModelScope.launch {
-            val newState = markPerformancePresetCustom(_uiState.value).copy(preloadFrameData = enabled)
-            persistRuntimeState(newState) {
+        mutateRuntimeSettings(
+            persistGlobal = {
                 preferences.setPerformancePreset(PerformancePresets.CUSTOM)
                 preferences.setPreloadFrameData(enabled)
+            },
+            apply = { state ->
+                EmulatorBridge.setSetting("EmuCore/GS", "preload_frame_with_gs_data", "bool", enabled.toString())
+                refreshManualHardwareFixes(state)
             }
-            EmulatorBridge.setSetting("EmuCore/GS", "preload_frame_with_gs_data", "bool", enabled.toString())
-            refreshManualHardwareFixes(newState)
-            updateCrashContext()
-        }
+        ) { markPerformancePresetCustom(it).copy(preloadFrameData = enabled) }
     }
 
     fun setDisablePartialInvalidation(enabled: Boolean) {
-        viewModelScope.launch {
-            val newState = markPerformancePresetCustom(_uiState.value).copy(disablePartialInvalidation = enabled)
-            persistRuntimeState(newState) {
+        mutateRuntimeSettings(
+            persistGlobal = {
                 preferences.setPerformancePreset(PerformancePresets.CUSTOM)
                 preferences.setDisablePartialInvalidation(enabled)
+            },
+            apply = { state ->
+                EmulatorBridge.setSetting("EmuCore/GS", "UserHacks_DisablePartialInvalidation", "bool", enabled.toString())
+                refreshManualHardwareFixes(state)
             }
-            EmulatorBridge.setSetting("EmuCore/GS", "UserHacks_DisablePartialInvalidation", "bool", enabled.toString())
-            refreshManualHardwareFixes(newState)
-            updateCrashContext()
-        }
+        ) { markPerformancePresetCustom(it).copy(disablePartialInvalidation = enabled) }
     }
 
     fun setTextureInsideRt(value: Int) {
-        viewModelScope.launch {
-            val newState = markPerformancePresetCustom(_uiState.value).copy(textureInsideRt = value)
-            persistRuntimeState(newState) {
+        mutateRuntimeSettings(
+            persistGlobal = {
                 preferences.setPerformancePreset(PerformancePresets.CUSTOM)
                 preferences.setTextureInsideRt(value)
+            },
+            apply = { state ->
+                EmulatorBridge.setSetting("EmuCore/GS", "UserHacks_TextureInsideRt", "int", value.toString())
+                refreshManualHardwareFixes(state)
             }
-            EmulatorBridge.setSetting("EmuCore/GS", "UserHacks_TextureInsideRt", "int", value.toString())
-            refreshManualHardwareFixes(newState)
-            updateCrashContext()
-        }
+        ) { markPerformancePresetCustom(it).copy(textureInsideRt = value) }
     }
 
     fun setReadTargetsOnClose(enabled: Boolean) {
-        viewModelScope.launch {
-            val newState = markPerformancePresetCustom(_uiState.value).copy(readTargetsOnClose = enabled)
-            persistRuntimeState(newState) {
+        mutateRuntimeSettings(
+            persistGlobal = {
                 preferences.setPerformancePreset(PerformancePresets.CUSTOM)
                 preferences.setReadTargetsOnClose(enabled)
+            },
+            apply = { state ->
+                EmulatorBridge.setSetting("EmuCore/GS", "UserHacks_ReadTCOnClose", "bool", enabled.toString())
+                refreshManualHardwareFixes(state)
             }
-            EmulatorBridge.setSetting("EmuCore/GS", "UserHacks_ReadTCOnClose", "bool", enabled.toString())
-            refreshManualHardwareFixes(newState)
-            updateCrashContext()
-        }
+        ) { markPerformancePresetCustom(it).copy(readTargetsOnClose = enabled) }
     }
 
     fun setEstimateTextureRegion(enabled: Boolean) {
-        viewModelScope.launch {
-            val newState = markPerformancePresetCustom(_uiState.value).copy(estimateTextureRegion = enabled)
-            persistRuntimeState(newState) {
+        mutateRuntimeSettings(
+            persistGlobal = {
                 preferences.setPerformancePreset(PerformancePresets.CUSTOM)
                 preferences.setEstimateTextureRegion(enabled)
+            },
+            apply = { state ->
+                EmulatorBridge.setSetting("EmuCore/GS", "UserHacks_EstimateTextureRegion", "bool", enabled.toString())
+                refreshManualHardwareFixes(state)
             }
-            EmulatorBridge.setSetting("EmuCore/GS", "UserHacks_EstimateTextureRegion", "bool", enabled.toString())
-            refreshManualHardwareFixes(newState)
-            updateCrashContext()
-        }
+        ) { markPerformancePresetCustom(it).copy(estimateTextureRegion = enabled) }
     }
 
     fun setGpuPaletteConversion(enabled: Boolean) {
-        viewModelScope.launch {
-            val newState = markPerformancePresetCustom(_uiState.value).copy(gpuPaletteConversion = enabled)
-            persistRuntimeState(newState) {
+        mutateRuntimeSettings(
+            persistGlobal = {
                 preferences.setPerformancePreset(PerformancePresets.CUSTOM)
                 preferences.setGpuPaletteConversion(enabled)
+            },
+            apply = { state ->
+                EmulatorBridge.setSetting("EmuCore/GS", "paltex", "bool", enabled.toString())
+                refreshManualHardwareFixes(state)
             }
-            EmulatorBridge.setSetting("EmuCore/GS", "paltex", "bool", enabled.toString())
-            refreshManualHardwareFixes(newState)
-            updateCrashContext()
-        }
+        ) { markPerformancePresetCustom(it).copy(gpuPaletteConversion = enabled) }
     }
 
     fun setHalfPixelOffset(value: Int) {
-        viewModelScope.launch {
-            val newState = markPerformancePresetCustom(_uiState.value).copy(halfPixelOffset = value)
-            persistRuntimeState(newState) {
+        mutateRuntimeSettings(
+            persistGlobal = {
                 preferences.setPerformancePreset(PerformancePresets.CUSTOM)
                 preferences.setHalfPixelOffset(value)
+            },
+            apply = { state ->
+                EmulatorBridge.setSetting("EmuCore/GS", "UserHacks_HalfPixelOffset", "int", value.toString())
+                refreshManualHardwareFixes(state)
             }
-            EmulatorBridge.setSetting("EmuCore/GS", "UserHacks_HalfPixelOffset", "int", value.toString())
-            refreshManualHardwareFixes(newState)
-            updateCrashContext()
-        }
+        ) { markPerformancePresetCustom(it).copy(halfPixelOffset = value) }
     }
 
     fun setNativeScaling(value: Int) {
-        viewModelScope.launch {
-            val newState = markPerformancePresetCustom(_uiState.value).copy(nativeScaling = value)
-            persistRuntimeState(newState) {
+        mutateRuntimeSettings(
+            persistGlobal = {
                 preferences.setPerformancePreset(PerformancePresets.CUSTOM)
                 preferences.setNativeScaling(value)
+            },
+            apply = { state ->
+                EmulatorBridge.setSetting("EmuCore/GS", "UserHacks_native_scaling", "int", value.toString())
+                refreshManualHardwareFixes(state)
             }
-            EmulatorBridge.setSetting("EmuCore/GS", "UserHacks_native_scaling", "int", value.toString())
-            refreshManualHardwareFixes(newState)
-            updateCrashContext()
-        }
+        ) { markPerformancePresetCustom(it).copy(nativeScaling = value) }
     }
 
     fun setRoundSprite(value: Int) {
-        viewModelScope.launch {
-            val newState = markPerformancePresetCustom(_uiState.value).copy(roundSprite = value)
-            persistRuntimeState(newState) {
+        mutateRuntimeSettings(
+            persistGlobal = {
                 preferences.setPerformancePreset(PerformancePresets.CUSTOM)
                 preferences.setRoundSprite(value)
+            },
+            apply = { state ->
+                EmulatorBridge.setSetting("EmuCore/GS", "UserHacks_round_sprite_offset", "int", value.toString())
+                refreshManualHardwareFixes(state)
             }
-            EmulatorBridge.setSetting("EmuCore/GS", "UserHacks_round_sprite_offset", "int", value.toString())
-            refreshManualHardwareFixes(newState)
-            updateCrashContext()
-        }
+        ) { markPerformancePresetCustom(it).copy(roundSprite = value) }
     }
 
     fun setBilinearUpscale(value: Int) {
-        viewModelScope.launch {
-            val newState = markPerformancePresetCustom(_uiState.value).copy(bilinearUpscale = value)
-            persistRuntimeState(newState) {
+        mutateRuntimeSettings(
+            persistGlobal = {
                 preferences.setPerformancePreset(PerformancePresets.CUSTOM)
                 preferences.setBilinearUpscale(value)
+            },
+            apply = { state ->
+                EmulatorBridge.setSetting("EmuCore/GS", "UserHacks_BilinearHack", "int", value.toString())
+                refreshManualHardwareFixes(state)
             }
-            EmulatorBridge.setSetting("EmuCore/GS", "UserHacks_BilinearHack", "int", value.toString())
-            refreshManualHardwareFixes(newState)
-            updateCrashContext()
-        }
+        ) { markPerformancePresetCustom(it).copy(bilinearUpscale = value) }
     }
 
     fun setTextureOffsetX(value: Int) {
-        viewModelScope.launch {
-            val newState = markPerformancePresetCustom(_uiState.value).copy(textureOffsetX = value)
-            persistRuntimeState(newState) {
+        mutateRuntimeSettings(
+            persistGlobal = {
                 preferences.setPerformancePreset(PerformancePresets.CUSTOM)
                 preferences.setTextureOffsetX(value)
+            },
+            apply = { state ->
+                EmulatorBridge.setSetting("EmuCore/GS", "UserHacks_TCOffsetX", "int", value.toString())
+                refreshManualHardwareFixes(state)
             }
-            EmulatorBridge.setSetting("EmuCore/GS", "UserHacks_TCOffsetX", "int", value.toString())
-            refreshManualHardwareFixes(newState)
-            updateCrashContext()
-        }
+        ) { markPerformancePresetCustom(it).copy(textureOffsetX = value) }
     }
 
     fun setTextureOffsetY(value: Int) {
-        viewModelScope.launch {
-            val newState = markPerformancePresetCustom(_uiState.value).copy(textureOffsetY = value)
-            persistRuntimeState(newState) {
+        mutateRuntimeSettings(
+            persistGlobal = {
                 preferences.setPerformancePreset(PerformancePresets.CUSTOM)
                 preferences.setTextureOffsetY(value)
+            },
+            apply = { state ->
+                EmulatorBridge.setSetting("EmuCore/GS", "UserHacks_TCOffsetY", "int", value.toString())
+                refreshManualHardwareFixes(state)
             }
-            EmulatorBridge.setSetting("EmuCore/GS", "UserHacks_TCOffsetY", "int", value.toString())
-            refreshManualHardwareFixes(newState)
-            updateCrashContext()
-        }
+        ) { markPerformancePresetCustom(it).copy(textureOffsetY = value) }
     }
 
     fun setAlignSprite(enabled: Boolean) {
-        viewModelScope.launch {
-            val newState = markPerformancePresetCustom(_uiState.value).copy(alignSprite = enabled)
-            persistRuntimeState(newState) {
+        mutateRuntimeSettings(
+            persistGlobal = {
                 preferences.setPerformancePreset(PerformancePresets.CUSTOM)
                 preferences.setAlignSprite(enabled)
+            },
+            apply = { state ->
+                EmulatorBridge.setSetting("EmuCore/GS", "UserHacks_align_sprite_X", "bool", enabled.toString())
+                refreshManualHardwareFixes(state)
             }
-            EmulatorBridge.setSetting("EmuCore/GS", "UserHacks_align_sprite_X", "bool", enabled.toString())
-            refreshManualHardwareFixes(newState)
-            updateCrashContext()
-        }
+        ) { markPerformancePresetCustom(it).copy(alignSprite = enabled) }
     }
 
     fun setMergeSprite(enabled: Boolean) {
-        viewModelScope.launch {
-            val newState = markPerformancePresetCustom(_uiState.value).copy(mergeSprite = enabled)
-            persistRuntimeState(newState) {
+        mutateRuntimeSettings(
+            persistGlobal = {
                 preferences.setPerformancePreset(PerformancePresets.CUSTOM)
                 preferences.setMergeSprite(enabled)
+            },
+            apply = { state ->
+                EmulatorBridge.setSetting("EmuCore/GS", "UserHacks_merge_pp_sprite", "bool", enabled.toString())
+                refreshManualHardwareFixes(state)
             }
-            EmulatorBridge.setSetting("EmuCore/GS", "UserHacks_merge_pp_sprite", "bool", enabled.toString())
-            refreshManualHardwareFixes(newState)
-            updateCrashContext()
-        }
+        ) { markPerformancePresetCustom(it).copy(mergeSprite = enabled) }
     }
 
     fun setForceEvenSpritePosition(enabled: Boolean) {
-        viewModelScope.launch {
-            val newState = markPerformancePresetCustom(_uiState.value).copy(forceEvenSpritePosition = enabled)
-            persistRuntimeState(newState) {
+        mutateRuntimeSettings(
+            persistGlobal = {
                 preferences.setPerformancePreset(PerformancePresets.CUSTOM)
                 preferences.setForceEvenSpritePosition(enabled)
+            },
+            apply = { state ->
+                EmulatorBridge.setSetting("EmuCore/GS", "UserHacks_ForceEvenSpritePosition", "bool", enabled.toString())
+                refreshManualHardwareFixes(state)
             }
-            EmulatorBridge.setSetting("EmuCore/GS", "UserHacks_ForceEvenSpritePosition", "bool", enabled.toString())
-            refreshManualHardwareFixes(newState)
-            updateCrashContext()
-        }
+        ) { markPerformancePresetCustom(it).copy(forceEvenSpritePosition = enabled) }
     }
 
     fun setNativePaletteDraw(enabled: Boolean) {
-        viewModelScope.launch {
-            val newState = markPerformancePresetCustom(_uiState.value).copy(nativePaletteDraw = enabled)
-            persistRuntimeState(newState) {
+        mutateRuntimeSettings(
+            persistGlobal = {
                 preferences.setPerformancePreset(PerformancePresets.CUSTOM)
                 preferences.setNativePaletteDraw(enabled)
+            },
+            apply = { state ->
+                EmulatorBridge.setSetting("EmuCore/GS", "UserHacks_NativePaletteDraw", "bool", enabled.toString())
+                refreshManualHardwareFixes(state)
             }
-            EmulatorBridge.setSetting("EmuCore/GS", "UserHacks_NativePaletteDraw", "bool", enabled.toString())
-            refreshManualHardwareFixes(newState)
-            updateCrashContext()
-        }
+        ) { markPerformancePresetCustom(it).copy(nativePaletteDraw = enabled) }
     }
 
     private fun markPerformancePresetCustom(state: EmulationUiState): EmulationUiState {
@@ -5435,43 +5247,215 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
             )
     }
 
-    private suspend fun persistRuntimeState(
-        updatedState: EmulationUiState,
+    /**
+     * One in-game settings change (plan A1/A2).
+     *
+     * [transform] runs on the CURRENT state inside [MutableStateFlow.updateAndGet], so the new
+     * value is on screen in this frame and a second change made before the first one reached the
+     * disk still sees the first. [apply] (the core) and the disk write then run on [settingsWork]
+     * in click order. The per-game profile is built from the newest state at write time, never
+     * from the snapshot of one click, so two quick changes cannot roll each other back.
+     *
+     * [persistGlobal] runs instead of the profile write while no game key is active. The profile
+     * is saved with write-behind (plan A3, [PerGameSettingsRepository.saveDeferred]); see
+     * [flushProfileWrites] for where it reaches the disk.
+     * [apply] and [persistGlobal] get the state this change published. They must not wait
+     * (no `delay`, no toasts that time out): every later change waits for them.
+     */
+    @androidx.annotation.VisibleForTesting
+    internal fun mutateRuntimeSettings(
         explicitlyClaimedGsKeys: Set<String> = emptySet(),
-        shaderChainUpdate: ShaderChainUpdate? = null,
-        gpuDriverUpdate: GpuDriverProfileUpdate? = null,
-        persistGlobal: suspend () -> Unit = {}
+        persistGlobal: suspend (EmulationUiState) -> Unit = {},
+        apply: suspend (EmulationUiState) -> Unit = {},
+        transform: (EmulationUiState) -> EmulationUiState
     ): EmulationUiState {
         val gameKey = activePerGameKey()
-        return if (gameKey != null) {
-            val finalState = perGameSettingsRepository.transaction {
-                val existingProfile = perGameSettingsRepository.get(gameKey)
+        val published = _uiState.updateAndGet { current ->
+            val next = transform(current)
+            if (gameKey != null) applyInterfaceSettings(next.copy(gameSettingsProfileActive = true)) else next
+        }
+        UiTrace.settingsPublished()
+        if (gameKey != null) syncGamepadAnalogSettings(published)
+        syncNativePerformanceOverlayState(published)
+        if (gameKey == null) pendingGlobalSettingWrites++
+        settingsWork.post {
+            // Saved before the core call, as before: a core call that fails or takes the
+            // process down must not lose the setting.
+            if (gameKey == null) {
+                try {
+                    persistGlobal(published)
+                } finally {
+                    pendingGlobalSettingWrites--
+                }
+            } else {
+                writeRuntimeProfile(gameKey, explicitlyClaimedGsKeys)
+            }
+            apply(published)
+            updateCrashContext()
+        }
+        return published
+    }
+
+    /** Tests only: settings changes go to the profile of [gameKey] as if that game were running. */
+    @androidx.annotation.VisibleForTesting
+    internal fun attachPerGameKeyForTest(gameKey: String) {
+        currentPerGameKey = gameKey
+    }
+
+    /** Tests only: suspends until every settings change made so far reached the core and the disk. */
+    @androidx.annotation.VisibleForTesting
+    internal suspend fun awaitSettingsWork() = settingsWork.awaitIdle()
+
+    /** Writes the active game's profile from the newest state (see [mutateRuntimeSettings]). */
+    private suspend fun writeRuntimeProfile(gameKey: String, explicitlyClaimedGsKeys: Set<String>) {
+        perGameSettingsRepository.transaction {
+            if (activePerGameKey() != gameKey) return@transaction
+            val existingProfile = perGameSettingsRepository.get(gameKey)
+            perGameSettingsRepository.saveDeferred(
+                buildRuntimeProfile(
+                    gameKey = gameKey,
+                    updatedState = _uiState.value,
+                    existingProfile = existingProfile,
+                    explicitlyClaimedGsKeys = explicitlyClaimedGsKeys,
+                    shaderChainUpdate = null
+                )
+            )
+        }
+    }
+
+    /**
+     * Interface settings (overlay, sticks, FPS overlay, auto-save) the same way as
+     * [mutateRuntimeSettings]: on screen at once, saved behind. A game profile is created only
+     * when the new values differ from the global ones, as before.
+     */
+    private fun mutateInterfaceSettings(
+        persistGlobal: suspend (EmulationUiState) -> Unit,
+        transform: (EmulationUiState) -> EmulationUiState
+    ): EmulationUiState {
+        val gameKey = activePerGameKey()
+        val autoSaveWasEnabled = _uiState.value.autoSaveEnabled
+        var overrides: PerGameInterfaceSettings? = null
+        val published = _uiState.updateAndGet { current ->
+            val next = transform(current)
+            val normalized = next.toInterfaceSettings().sanitized()
+            overrides = if (gameKey == null) null else normalized.overridesComparedWith(globalInterfaceSettings)
+            next.withInterfaceSettings(normalized).copy(
+                gameSettingsProfileActive = gameKey != null &&
+                    (current.gameSettingsProfileActive || overrides != null)
+            )
+        }
+        val normalized = published.toInterfaceSettings().sanitized()
+        if (gameKey == null) {
+            globalInterfaceSettings = normalized.copy(providedKeys = emptySet())
+            currentInterfaceSettingsProfile = null
+        } else {
+            currentInterfaceSettingsProfile = overrides
+        }
+        UiTrace.settingsPublished()
+        if (!autoSaveWasEnabled && published.autoSaveEnabled) lastAutoSavePlayTimeMs = _activePlayTimeMs.value
+        syncNativePerformanceOverlayState(published)
+        syncGamepadAnalogSettings(published)
+        if (gameKey == null) pendingGlobalSettingWrites++
+        settingsWork.post {
+            if (gameKey == null) {
+                try {
+                    persistGlobal(published)
+                } finally {
+                    pendingGlobalSettingWrites--
+                }
+            } else {
+                writeInterfaceProfile(gameKey)
+            }
+            refreshKeyboardMouseOverride()
+        }
+        return published
+    }
+
+    /** Stores the newest interface overrides in the active game's profile. */
+    private suspend fun writeInterfaceProfile(gameKey: String) {
+        perGameSettingsRepository.transaction {
+            if (activePerGameKey() != gameKey) return@transaction
+            val latest = _uiState.value
+            val overrides = latest.toInterfaceSettings().sanitized().overridesComparedWith(globalInterfaceSettings)
+            val existing = perGameSettingsRepository.get(gameKey)
+            if (existing == null && overrides == null) {
+                // Changed and changed back before the write: no profile, as if never touched.
+                _uiState.update { state ->
+                    if (activePerGameKey() == gameKey && state.toInterfaceSettings().sanitized()
+                            .overridesComparedWith(globalInterfaceSettings) == null
+                    ) state.copy(gameSettingsProfileActive = false) else state
+                }
+                return@transaction
+            }
+            val keys = existing?.providedKeys
+                ?.minus("interfaceSettings")
+                ?.let { if (overrides != null) it + "interfaceSettings" else it }
+            perGameSettingsRepository.saveDeferred((existing ?: PerGameSettings(
+                gameKey = gameKey,
+                gameTitle = resolvePerGameTitle(latest),
+                gameSerial = currentGameSerial.takeIf { it.isNotBlank() }
+            )).copy(interfaceSettings = overrides, providedKeys = keys))
+        }
+    }
+
+    /**
+     * Puts the game menu's write-behind profile changes on disk once the changes already queued
+     * on [settingsWork] are saved. Called where losing the last change would matter: the menu
+     * closes, the app goes to the background. Stopping and clearing write directly (see
+     * [stopEmulation], [onCleared]); anything later is written by the repository's own timer.
+     */
+    private fun flushProfileWrites() {
+        settingsWork.post { withContext(Dispatchers.IO) { PerGameSettingsRepository.flushPendingWrites() } }
+    }
+
+    /**
+     * For the exit job: runs the settings changes still queued (they reach the core before it
+     * shuts down, and their saves are kept), then writes the profiles. Bounded, so a stuck
+     * change can never hold up the exit.
+     */
+    private suspend fun drainSettingsWork() {
+        val _ = withTimeoutOrNull(SETTINGS_DRAIN_TIMEOUT) { settingsWork.awaitIdle() }
+        withContext(Dispatchers.IO) { PerGameSettingsRepository.flushPendingWrites() }
+    }
+
+    /**
+     * Saves the active game's profile at once (not write-behind), built from the newest state
+     * with [transform] applied, then publishes [transform] on the CURRENT state. For the paths
+     * that read the saved profile back or must know the write succeeded (shader chain, GPU
+     * driver, gamepad bindings). Never publishes an older snapshot, so a menu change made while
+     * this waits for the file is kept. Without a game only [transform] is published.
+     */
+    private suspend fun saveRuntimeProfileNow(
+        shaderChainUpdate: ShaderChainUpdate? = null,
+        gpuDriverUpdate: GpuDriverProfileUpdate? = null,
+        transform: (EmulationUiState) -> EmulationUiState = { it }
+    ) {
+        val gameKey = activePerGameKey()
+        if (gameKey != null) {
+            var saved = false
+            perGameSettingsRepository.transaction {
+                if (activePerGameKey() != gameKey) return@transaction
                 perGameSettingsRepository.save(
                     buildRuntimeProfile(
                         gameKey = gameKey,
-                        updatedState = updatedState,
-                        existingProfile = existingProfile,
-                        explicitlyClaimedGsKeys = explicitlyClaimedGsKeys,
+                        updatedState = transform(_uiState.value),
+                        existingProfile = perGameSettingsRepository.get(gameKey),
+                        explicitlyClaimedGsKeys = emptySet(),
                         shaderChainUpdate = shaderChainUpdate,
                         gpuDriverUpdate = gpuDriverUpdate
                     )
                 )
-                applyInterfaceSettings(updatedState.copy(gameSettingsProfileActive = true))
+                saved = true
             }
-            if (activePerGameKey() != gameKey) return _uiState.value
-            val published = _uiState.updateAndGet { current -> finalState.withCurrentSession(current) }
-            UiTrace.settingsPublished()
-            syncGamepadAnalogSettings(published)
-            syncNativePerformanceOverlayState(published)
-            published
-        } else {
-            persistGlobal()
-            if (activePerGameKey() != gameKey) return _uiState.value
-            val published = _uiState.updateAndGet { current -> updatedState.withCurrentSession(current) }
-            UiTrace.settingsPublished()
-            syncNativePerformanceOverlayState(published)
-            published
+            if (!saved) return
         }
+        val published = _uiState.updateAndGet { current ->
+            val next = transform(current)
+            if (gameKey != null) applyInterfaceSettings(next.copy(gameSettingsProfileActive = true)) else next
+        }
+        UiTrace.settingsPublished()
+        if (gameKey != null) syncGamepadAnalogSettings(published)
+        syncNativePerformanceOverlayState(published)
     }
 
     /**
@@ -6239,33 +6223,23 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
     private fun normalizeManualSaveSlot(slot: Int): Int = slot.coerceIn(1, 10)
 
     fun setAutoSaveEnabled(enabled: Boolean) {
-        viewModelScope.launch {
-            persistInterfaceSettings(_uiState.value.copy(autoSaveEnabled = enabled)) {
-                preferences.setAutoSaveEnabled(enabled)
-            }
+        mutateInterfaceSettings(persistGlobal = { preferences.setAutoSaveEnabled(enabled) }) {
+            it.copy(autoSaveEnabled = enabled)
         }
     }
 
     fun setAutoSaveIntervalMinutes(value: Int) {
-        viewModelScope.launch {
-            persistInterfaceSettings(_uiState.value.copy(autoSaveIntervalMinutes = value)) {
-                preferences.setAutoSaveIntervalMinutes(value)
-            }
+        mutateInterfaceSettings(persistGlobal = { preferences.setAutoSaveIntervalMinutes(value) }) {
+            it.copy(autoSaveIntervalMinutes = value)
         }
     }
 
     fun setAutoSaveOnExit(enabled: Boolean) {
-        viewModelScope.launch(Dispatchers.IO) {
-            val updated = _uiState.value.copy(autoSaveOnExit = enabled)
-            persistRuntimeState(updated)
-        }
+        mutateRuntimeSettings { it.copy(autoSaveOnExit = enabled) }
     }
 
     fun setAutoLoadOnStart(enabled: Boolean) {
-        viewModelScope.launch(Dispatchers.IO) {
-            val updated = _uiState.value.copy(autoLoadOnStart = enabled)
-            persistRuntimeState(updated)
-        }
+        mutateRuntimeSettings { it.copy(autoLoadOnStart = enabled) }
     }
 
     private data class SaveStatePreviewMetadata(
@@ -6545,6 +6519,7 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
         pausedForBackground = false
         // Process scope: clearing the ViewModel must not cancel the exit autosave/shutdown.
         EmulationExitCoordinator.launchTracked {
+            drainSettingsWork()
             cleanupPendingShaderPreparation()
             if (_uiState.value.autoSaveOnExit && currentGamePath != null) {
                 saveAutoSaveSlot(
@@ -6570,6 +6545,7 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
             hostInBackground = true
             // Process death in the background must not lose the minute since the last heartbeat.
             playTimeSessionTracker.flush(_activePlayTimeMs.value)
+            flushProfileWrites()
             val state = _uiState.value
             if (!state.isRunning || state.isStarting || isShuttingDown) {
                 return@launch
@@ -6761,9 +6737,19 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
         fastForwardRequested = false
         playTimeSessionTracker.finish(_activePlayTimeMs.value)
         // Claim this ViewModel's exit only. Another ViewModel may already have a job in the queue.
-        if (!stopDispatched.compareAndSet(false, true)) return
+        if (!stopDispatched.compareAndSet(false, true)) {
+            // stopEmulation already drained the queue; anything posted since still runs and
+            // saves, then the queue's scope goes away with this ViewModel.
+            EmulationExitCoordinator.scope.launch {
+                drainSettingsWork()
+                settingsScope.cancel()
+            }
+            return
+        }
         val needsShutdown = _uiState.value.let { it.isRunning || it.isStarting }
         EmulationExitCoordinator.launchTracked {
+            drainSettingsWork()
+            settingsScope.cancel()
             val _ = runCatching { cachePendingPlayTime() }
             if (needsShutdown) {
                 val _ = runCatching {
