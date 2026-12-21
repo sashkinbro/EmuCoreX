@@ -14,6 +14,7 @@
 #include <sys/mman.h>
 #include "elf_soname_patcher.h"
 #include "android_linker_ns.h"
+#include "loader_call.h"
 
 using loader_android_create_namespace_t = android_namespace_t *(*)(const char *, const char *, const char *, uint64_t, const char *, android_namespace_t *, const void *);
 static loader_android_create_namespace_t loader_android_create_namespace;
@@ -127,40 +128,29 @@ static void *align_ptr(void *ptr) {
 
 /* Private */
 __attribute__((constructor)) static void resolve_linker_symbols() {
-    using loader_dlopen_t = void *(*)(const char *, int, const void *);
-
     if (android_get_device_api_level() < 28)
         return;
 
-    // ARM64 specific function walking to locate the internal dlopen handler
-    auto loader_dlopen{[]() {
-        union BranchLinked {
-            uint32_t raw;
+    // dlopen is just a wrapper for __loader_dlopen that passes the return address as the third arg hence we can just walk it to find __loader_dlopen
+    // The wrapper is a handful of instructions; the bound keeps an unexpected libdl from walking us into unrelated code
+    constexpr size_t MaxWrapperInstructions{16};
+    const auto *dlopenCode{reinterpret_cast<const uint32_t *>(&dlopen)};
 
-            struct {
-                int32_t offset : 26; //!< 26-bit branch offset
-                uint8_t sig : 6;  //!< 6-bit signature
-            };
+    // Some devices ship with --X mapping for executables so work around that
+    auto *protectStart{static_cast<uint8_t *>(align_ptr(reinterpret_cast<void *>(&dlopen)))};
+    const auto *protectEnd{reinterpret_cast<const uint8_t *>(dlopenCode + MaxWrapperInstructions)};
+    if (mprotect(protectStart, protectEnd - protectStart, PROT_READ | PROT_EXEC) != 0)
+        return;
 
-            bool Verify() {
-                return sig == 0x25;
-            }
-        };
-        static_assert(sizeof(BranchLinked) == 4, "BranchLinked is wrong size");
+    const auto loaderDlopen{reinterpret_cast<loader_dlopen_t>(
+        const_cast<uint32_t *>(linkernsbypass_find_first_call(dlopenCode, MaxWrapperInstructions)))};
+    if (!loaderDlopen)
+        return;
 
-        // Some devices ship with --X mapping for exexecutables so work around that
-        mprotect(align_ptr(reinterpret_cast<void *>(&dlopen)), getpagesize(), PROT_WRITE | PROT_READ | PROT_EXEC);
-
-        // dlopen is just a wrapper for __loader_dlopen that passes the return address as the third arg hence we can just walk it to find __loader_dlopen
-        auto blInstr{reinterpret_cast<BranchLinked *>(&dlopen)};
-        while (!blInstr->Verify())
-            blInstr++;
-
-        return reinterpret_cast<loader_dlopen_t>(blInstr + blInstr->offset);
-    }()};
-
-    // Protect the loader_dlopen function to remove the BTI attribute (since this is an internal function that isn't intended to be jumped indirectly to)
-    mprotect(align_ptr(reinterpret_cast<void *>(&loader_dlopen)), getpagesize(), PROT_WRITE | PROT_READ | PROT_EXEC);
+    // The target is libdl's PLT entry for __loader_dlopen, which has no BTI landing pad and may lie in another page than dlopen
+    auto loader_dlopen{[loaderDlopen](const char *filename, int flags, const void *caller) {
+        return linkernsbypass_call_direct_target(filename, flags, caller, loaderDlopen);
+    }};
 
     // Passing dlopen as a caller address tricks the linker into using the internal unrestricted namespace letting us access libraries that are normally forbidden in the classloader namespace imposed on apps
     auto ldHandle{loader_dlopen("ld-android.so", RTLD_LAZY, reinterpret_cast<void *>(&dlopen))};

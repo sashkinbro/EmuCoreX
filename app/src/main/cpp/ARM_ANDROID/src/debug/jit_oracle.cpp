@@ -12720,6 +12720,7 @@ extern "C" __attribute__((visibility("default"))) int EmuCoreXReplayVU1Fallback(
 #include "jit_oracle_ee_wave4_superblock.inl"
 #include "jit_oracle_sys_wave2_opt.inl"
 #include "jit_oracle_vu_wave2b_opt.inl"
+#include "jit_oracle_driver_loader.inl"
 #include "jit_oracle_ee_code_mirror.inl"
 #include "jit_oracle_gs_draw_staging.inl"
 #include "jit_oracle_vu_compile_depth.inl"
@@ -13127,6 +13128,8 @@ extern "C" __attribute__((visibility("default"))) int EmuCoreXRunJitOracle(const
         SysWave2OptTests();
     else if (std::strcmp(suite, "vu-wave2b-opt") == 0)
         VuWave2bOptTests();
+    else if (std::strcmp(suite, "driver-loader") == 0)
+        DriverLoaderTests();
     else if (std::strcmp(suite, "ee-code-mirror") == 0)
         EeCodeMirrorTests();
     else if (std::strcmp(suite, "gs-draw-staging") == 0)
