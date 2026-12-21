@@ -2514,13 +2514,14 @@ fun EmulationScreen(
         val gameMenuMotion by controlPreferences.gameMenuMotion.collectAsState(initial = GameMenuMotionSpec())
         AnimatedVisibility(
             visible = uiState.showMenu && !showControlsEditor,
-            enter = gameMenuMotion.enterTransition(),
-            exit = gameMenuMotion.exitTransition(),
+            enter = gameMenuMotion.enterTransition(includeFade = false),
+            exit = gameMenuMotion.exitTransition(includeFade = false),
             modifier = Modifier.fillMaxHeight()
         ) {
+            val menuFade = gameMenuFade(gameMenuMotion)
             gameMenuStateHolder.SaveableStateProvider("emulation_game_menu") {
             Box(
-                modifier = Modifier.fillMaxSize()
+                modifier = Modifier.fillMaxSize().then(menuFade)
             ) {
                 Box(
                     modifier = Modifier

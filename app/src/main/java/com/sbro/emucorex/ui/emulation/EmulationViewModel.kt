@@ -47,6 +47,7 @@ import com.sbro.emucorex.core.utils.RetroAchievementsStateManager
 import com.sbro.emucorex.core.normalizeUpscale
 import com.sbro.emucorex.data.ActivePatchNotice
 import com.sbro.emucorex.data.AppPreferences
+import com.sbro.emucorex.data.GameMenuMotionSpec
 import com.sbro.emucorex.data.InputRemapRepository
 import com.sbro.emucorex.data.AppPreferences.Companion.FPS_OVERLAY_MODE_SIMPLE
 import com.sbro.emucorex.data.AppPreferences.Companion.FPS_OVERLAY_MODE_DETAILED
@@ -1011,6 +1012,9 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     init {
+        viewModelScope.launch {
+            preferences.gameMenuMotion.collect { menuExitMillis = it.sanitized().exit.durationMs.toLong() }
+        }
         viewModelScope.launch {
             preferences.overlayShow.collect { enabled ->
                 applyGlobalInterfacePreferenceUpdate { it.copy(overlayShow = enabled) }
@@ -2880,6 +2884,14 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
      * Lifecycle pauses (app backgrounded, surface lost) must not go through here.
      */
     private fun requestUserPause(onAllowed: () -> Unit) {
+        // Outside Hardcore rc_client_can_pause always allows it: pause in this frame instead of
+        // hopping to a worker and back, which cost the menu at least one frame (plan F1). Either
+        // flag being set takes the checked path, so a Hardcore session never skips the limit.
+        val achievements = RetroAchievementsLiveStateManager.state.value
+        if (!achievements.hardcoreActive && !achievements.hardcorePreference) {
+            onAllowed()
+            return
+        }
         if (userPauseRequestInFlight) return
         userPauseRequestInFlight = true
         viewModelScope.launch {
@@ -2949,11 +2961,12 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
     private fun openMenu() {
         val showMenu = !_uiState.value.showMenu
         if (showMenu) {
+            // The menu state first, so the panel starts in this frame; the rest follows (plan F2).
+            _uiState.value = _uiState.value.copy(showMenu = true, isPaused = true)
+            UiTrace.menuVisible(true)
             pausedForBackground = false
             EmulatorBridge.resetKeyStatus()
             refreshSaveStateMetadata()
-            _uiState.value = _uiState.value.copy(showMenu = true, isPaused = true)
-            UiTrace.menuVisible(true)
             preloadMenuBrowsers()
             DiscordIntegration.setPaused(true)
             updateCrashContext(launchState = "paused")
@@ -3037,14 +3050,27 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
         refreshGpuDriverSources(loadCatalog = false, forceCatalog = false)
     }
 
+    /** How long the menu's exit animation runs (Settings -> Game menu animation). */
+    @Volatile
+    private var menuExitMillis = GameMenuMotionSpec().exit.durationMs.toLong()
+    private var resumeAfterMenuJob: Job? = null
+
     private fun closeMenu() {
         pausedForBackground = hostInBackground
         _uiState.value = _uiState.value.copy(showMenu = false, isPaused = hostInBackground)
         UiTrace.menuVisible(false)
         DiscordIntegration.setPaused(hostInBackground)
         updateCrashContext(launchState = if (hostInBackground) "paused" else "running")
-        synchronizePauseState()
-        flushProfileWrites()
+        // The core starts again once the menu has slid away (plan F3): resuming it, rebinding the
+        // surface and writing the profile inside the exit animation made the close stutter.
+        // synchronizePauseState reads the state as it is then, so a menu opened again meanwhile
+        // keeps the game paused.
+        resumeAfterMenuJob?.cancel()
+        resumeAfterMenuJob = viewModelScope.launch {
+            delay(menuExitMillis.milliseconds)
+            synchronizePauseState()
+            flushProfileWrites()
+        }
     }
 
     private fun synchronizePauseState() {
