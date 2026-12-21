@@ -186,6 +186,8 @@ const char* GSUtil::GetPerfMonCounterName(GSPerfMon::counter_t counter, bool hw)
 {
 	if (counter == GSPerfMon::SwPaletteBlockCopies)
 		return "SwPaletteBlockCopies";
+	if (counter == GSPerfMon::UploadPassBreaks)
+		return "UploadPassBreaks";
 	if (hw)
 	{
 		static constexpr const char* names_hw[GSPerfMon::CounterLastHW] = {

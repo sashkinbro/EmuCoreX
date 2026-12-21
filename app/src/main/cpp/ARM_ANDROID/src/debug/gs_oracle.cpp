@@ -1070,7 +1070,7 @@ extern "C" __attribute__((visibility("default"))) int EmuCoreXRunGSOracle(int ar
         manifest << "],\"profiles\":[";
         constexpr const char* counter_names[]{"primitives", "draws", "draw_calls", "readbacks",
             "swizzle_bytes", "unswizzle_bytes", "copies_or_fillrate", "uploads_or_syncpoints", "barriers", "render_passes",
-            "rov_copies", "rov_draw_calls", "rov_barriers", "sw_palette_block_copies"};
+            "rov_copies", "rov_draw_calls", "rov_barriers", "sw_palette_block_copies", "upload_pass_breaks"};
         static_assert(std::size(counter_names) == GSPerfMon::CounterLast);
         for (size_t i = 0; i < replay.profiles.size(); ++i)
         {

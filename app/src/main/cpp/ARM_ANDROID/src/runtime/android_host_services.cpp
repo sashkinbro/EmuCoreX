@@ -9,6 +9,7 @@
 #include "pcsx2/Achievements.h"
 #include "pcsx2/Counters.h"
 #include "pcsx2/GS/GS.h"
+#include "pcsx2/GS/GSPerfMon.h"
 #include "pcsx2/GS/Renderers/Common/GSDevice.h"
 #include "pcsx2/GS/Renderers/Vulkan/GSLsfg.h"
 #include "pcsx2/Host.h"
@@ -246,7 +247,7 @@ void SetPerformanceMetricsCallbackEnabled(bool enabled, bool detailed, bool gpu_
 	// The Android overlay exposes interval frame-time stats, not the upstream history graph.
 	// Native OSD frame graphs still override this gate through GSConfig.OsdShowFrameTimes.
 	PerformanceMetrics::SetFrameTimeHistoryEnabled(false);
-	const bool request_gs_counters = enabled && detailed;
+	const bool request_gs_counters = (enabled && detailed) || DebugPerformanceLogEnabled();
 	const bool request_gpu_timing = enabled && detailed && gpu_timing;
 	s_performance_gpu_timing_requested.store(request_gpu_timing, std::memory_order_relaxed);
 	if (MTGS::IsOpen())
@@ -492,6 +493,13 @@ void Host::OnPerformanceMetricsUpdated()
 				PerformanceMetrics::IsInternalFPSValid() ? 1 : 0,
 				PerformanceMetrics::GetVUThreadAverageTime(), PerformanceMetrics::GetGPUAverageTime(),
 				PerformanceMetrics::GetGPUUsage());
+			// Per frame, over the previous metrics window; this runs on the GS thread, which owns them.
+			EMUCOREX_DIAGNOSTIC_LOG_PRINT(ANDROID_LOG_INFO, "EmuPerf",
+				"gs_counters coalesce=%d draws=%.1f passes=%.1f barriers=%.1f copies=%.1f uploads=%.1f upload_pass_breaks=%.2f",
+				GSConfig.CoalesceRenderPasses ? 1 : 0, g_perfmon.Get(GSPerfMon::DrawCalls),
+				g_perfmon.Get(GSPerfMon::RenderPasses), g_perfmon.Get(GSPerfMon::Barriers),
+				g_perfmon.Get(GSPerfMon::TextureCopies), g_perfmon.Get(GSPerfMon::TextureUploads),
+				g_perfmon.Get(GSPerfMon::UploadPassBreaks));
 		}
 	}
 #endif

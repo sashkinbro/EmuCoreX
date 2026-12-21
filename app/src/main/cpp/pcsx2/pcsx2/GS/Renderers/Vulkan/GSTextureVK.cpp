@@ -310,6 +310,8 @@ VkCommandBuffer GSTextureVK::GetCommandBufferForUpdate()
 	if (!IsTexture() || m_use_fence_counter == GSDeviceVK::GetInstance()->GetCurrentFenceCounter())
 	{
 		// Console.WriteLn("Texture update within frame, can't use do beforehand");
+		if (GSDeviceVK::GetInstance()->InRenderPass())
+			g_perfmon.Put(GSPerfMon::UploadPassBreaks, 1);
 		GSDeviceVK::GetInstance()->EndRenderPass();
 		return GSDeviceVK::GetInstance()->GetCurrentCommandBuffer();
 	}
