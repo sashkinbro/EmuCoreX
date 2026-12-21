@@ -181,6 +181,15 @@ android {
                 "src/main/cpp/PCSX2/3rdparty/SDL3/android-project/app/proguard-rules.pro"
             )
         }
+        // Release code (R8, release native core) signed with the debug key and the same
+        // application id, so it installs over a debug build and keeps its SAF grants.
+        // Only for measuring the UI (profiler/UI); never shipped.
+        create("benchmark") {
+            initWith(getByName("release"))
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += "release"
+            isDebuggable = false
+        }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

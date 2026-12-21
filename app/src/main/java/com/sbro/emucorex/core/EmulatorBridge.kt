@@ -284,6 +284,7 @@ object EmulatorBridge {
                             val value = op.fields.getOrNull(3) ?: return@forEach
                             val cacheKey = "$section:$key"
                             if (skipUnchangedSetting && settingsCache[cacheKey] == value) return@forEach
+                            UiTrace.nativeSetSetting()
                             NativeApp.setSetting(section, key, type, value)
                             settingsCache[cacheKey] = value
                         }
@@ -1419,6 +1420,7 @@ object EmulatorBridge {
 
     fun setPadButton(padIndex: Int, index: Int, range: Int, pressed: Boolean) {
         if (!isNativeLoaded) return
+        UiTrace.padInput()
         if (InputRemapper.process(padIndex, index, range, pressed, InputRemapper.SOURCE_DIRECT)) return
         sendPadButton(padIndex, index, range, pressed)
     }

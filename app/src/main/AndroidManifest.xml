@@ -93,6 +93,8 @@
         <meta-data
             android:name="google_analytics_default_allow_ad_personalization_signals"
             android:value="false" />
+        <!-- Lets Perfetto/simpleperf trace a release build; it does not make the app debuggable. -->
+        <profileable android:shell="true" />
 
         <activity
             android:name=".MainActivity"

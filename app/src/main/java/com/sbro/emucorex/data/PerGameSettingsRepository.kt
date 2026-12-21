@@ -218,6 +218,7 @@ class PerGameSettingsRepository(context: Context) {
 
     /** Blocking rewrite: call off the main thread, or inside [transaction]. */
     fun save(settings: PerGameSettings) = synchronized(fileIoLock) {
+        com.sbro.emucorex.core.UiTrace.profileWrite()
         val items = readProfiles()
             .filterNot { it.gameKey == settings.gameKey } +
             settings.copy(updatedAt = System.currentTimeMillis())

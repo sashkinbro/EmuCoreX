@@ -51,6 +51,7 @@ object CrashLogger {
     }
 
     fun logContext(key: String, value: Any?) {
+        UiTrace.crashContext()
         writeEntry("CTX", "$key = $value")
     }
 

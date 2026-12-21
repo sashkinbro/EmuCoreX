@@ -17,6 +17,7 @@ import com.sbro.emucorex.core.AudioDefaults
 import com.sbro.emucorex.core.BiosValidator
 import com.sbro.emucorex.core.DocumentPathResolver
 import com.sbro.emucorex.core.EmulatorBridge
+import com.sbro.emucorex.core.UiTrace
 import com.sbro.emucorex.core.RendererDefaults
 import com.sbro.emucorex.core.SetupValidator
 import com.sbro.emucorex.core.VulkanStartupGuard
@@ -876,6 +877,7 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
                 gameSettingsProfileActive = gameKey != null && profileActive
             )
         }
+        UiTrace.settingsPublished()
         if (!autoSaveWasEnabled && finalState.autoSaveEnabled) lastAutoSavePlayTimeMs = _activePlayTimeMs.value
         syncNativePerformanceOverlayState(finalState)
         syncGamepadAnalogSettings(finalState)
@@ -2951,6 +2953,7 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
             EmulatorBridge.resetKeyStatus()
             refreshSaveStateMetadata()
             _uiState.value = _uiState.value.copy(showMenu = true, isPaused = true)
+            UiTrace.menuVisible(true)
             DiscordIntegration.setPaused(true)
             updateCrashContext(launchState = "paused")
             synchronizePauseState()
@@ -3024,6 +3027,7 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
     private fun closeMenu() {
         pausedForBackground = hostInBackground
         _uiState.value = _uiState.value.copy(showMenu = false, isPaused = hostInBackground)
+        UiTrace.menuVisible(false)
         DiscordIntegration.setPaused(hostInBackground)
         updateCrashContext(launchState = if (hostInBackground) "paused" else "running")
         synchronizePauseState()
@@ -5456,6 +5460,7 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
             }
             if (activePerGameKey() != gameKey) return _uiState.value
             val published = _uiState.updateAndGet { current -> finalState.withCurrentSession(current) }
+            UiTrace.settingsPublished()
             syncGamepadAnalogSettings(published)
             syncNativePerformanceOverlayState(published)
             published
@@ -5463,6 +5468,7 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
             persistGlobal()
             if (activePerGameKey() != gameKey) return _uiState.value
             val published = _uiState.updateAndGet { current -> updatedState.withCurrentSession(current) }
+            UiTrace.settingsPublished()
             syncNativePerformanceOverlayState(published)
             published
         }
