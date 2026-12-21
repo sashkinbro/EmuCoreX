@@ -51,7 +51,7 @@ class RetroArchShaderRepository(private val context: Context) {
 
     }
 
-    private val root: File
+    internal val root: File
         get() = File(context.filesDir, "retroarch-shaders")
 
     private val store: ShaderPackStore get() = ShaderPackStore(root, context.cacheDir)

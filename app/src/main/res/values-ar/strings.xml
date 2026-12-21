@@ -593,6 +593,7 @@
     <string name="settings_touch_controls_section">عناصر التحكم باللمس</string>
     <string name="settings_gamepad_controls_section">وحدة التحكم الفعلية</string>
     <string name="settings_gamepad_controls_disconnected_hint">قم بتوصيل وحدة تحكم لضبط إعدادات العصا الفعلية.</string>
+    <string name="settings_gamepad_mapping_disconnected_hint">وصّل يد تحكم لإعادة تعيين أزرارها.</string>
     <string name="settings_gamepad_stick_deadzone">المنطقة الميتة للعصا</string>
     <string name="settings_gamepad_left_stick_sensitivity">حساسية العصا اليسرى</string>
     <string name="settings_gamepad_right_stick_sensitivity">حساسية العصا اليمنى</string>

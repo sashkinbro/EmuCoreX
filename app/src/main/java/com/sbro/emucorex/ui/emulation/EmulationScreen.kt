@@ -2,6 +2,7 @@ package com.sbro.emucorex.ui.emulation
 
 import com.sbro.emucorex.ui.common.fadingHorizontalScroll
 import com.sbro.emucorex.ui.common.FadingLazyRow
+import com.sbro.emucorex.ui.common.fadingVerticalScroll
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Context
@@ -124,7 +125,14 @@ import com.sbro.emucorex.ui.theme.style.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import com.sbro.emucorex.core.UiTrace
 import androidx.compose.runtime.LaunchedEffect
 import androidx.collection.MutableLongObjectMap
 import androidx.compose.runtime.State
@@ -763,10 +771,24 @@ fun EmulationScreen(
     onExit: (activePlayTimeMs: Long) -> Unit,
     viewModel: EmulationViewModel = viewModel()
 ) {
-    val uiState by viewModel.uiState.collectAsState()
-    val cheatPackBrowserState by viewModel.cheatPackBrowser.collectAsState()
-    val shaderBrowserState by viewModel.shaderBrowser.collectAsState()
-    val driverBrowserState by viewModel.gpuDriverBrowser.collectAsState()
+    if (UiTrace.ENABLED) SideEffect { UiTrace.rootRecomposed() }
+    // The whole state is collected once and never read here: this screen reads only its own slice,
+    // and each host below reads its slice in its own scope (plan B1). A setting changed in the game
+    // menu recomposes the rows that show it, not this 2000-line function.
+    val uiStateHolder = viewModel.uiState.collectAsState()
+    val uiState by remember(uiStateHolder) { derivedStateOf { uiStateHolder.value.toEmulationRootUiState() } }
+    val overlayState = remember(uiStateHolder) { derivedStateOf { uiStateHolder.value.toOverlayUiState() } }
+    val hudState = remember(uiStateHolder) { derivedStateOf { uiStateHolder.value.toHudUiState() } }
+    val performanceOverlayState = remember(uiStateHolder) { derivedStateOf { uiStateHolder.value.toPerformanceOverlayUiState() } }
+    val aspectRatioState = remember(uiStateHolder) { derivedStateOf { uiStateHolder.value.aspectRatio } }
+    val keepScreenOnState = remember(uiStateHolder) { derivedStateOf { uiStateHolder.value.keepScreenOn } }
+    val controlsEditorState = remember(uiStateHolder) { derivedStateOf { uiStateHolder.value.toControlsEditorState() } }
+    // Collected here, read only inside their menu tabs (plan B7): a driver download's progress never
+    // recomposes this screen or the menu frame.
+    val cheatPackBrowser = viewModel.cheatPackBrowser.collectAsState()
+    val shaderBrowser = viewModel.shaderBrowser.collectAsState()
+    val driverBrowser = viewModel.gpuDriverBrowser.collectAsState()
+    val maxUpscaleMultiplier = viewModel.maxUpscaleMultiplier.collectAsState()
     val saveSlotMetadataState = viewModel.saveSlotMetadata.collectAsState()
     val shaderPreparationState by viewModel.shaderPreparationUiState.collectAsState()
     val activePatchNotice by viewModel.activePatchNotice.collectAsState()
@@ -868,8 +890,9 @@ fun EmulationScreen(
     var floatingQuickSavePosition by remember { mutableStateOf<Offset?>(null) }
     var floatingQuickLoadPosition by remember { mutableStateOf<Offset?>(null) }
     var lightGunAim by remember { mutableStateOf<Offset?>(null) }
-    var touchLightGunStick by remember { mutableStateOf(Offset.Zero) }
-    val physicalLightGunSticks by GamepadManager.lightGunStickByPad.collectAsState()
+    // The touch aim stick moves at touch rate: only [LightGunStickDriver] reads it (plan B8).
+    val touchLightGunStickState = remember { mutableStateOf(Offset.Zero) }
+    var touchLightGunStick by touchLightGunStickState
     var showAutoSaveLoadDialog by remember { mutableStateOf(false) }
     var showControlsEditor by remember { mutableStateOf(false) }
     var showGamepadMappingDialog by remember { mutableStateOf(false) }
@@ -1042,29 +1065,15 @@ fun EmulationScreen(
         }
         lastLightGunStickNanos = 0L
     }
-    LaunchedEffect(lightGunInputContext, uiState.lightGunAim, uiState.isRunning, uiState.isPaused,
-        uiState.showMenu, showControlsEditor, physicalLightGunSticks, touchLightGunStick, overlayPadIndex) {
-        if (!lightGunInputContext || !uiState.isRunning || uiState.isPaused || uiState.showMenu ||
-            showControlsEditor || uiState.lightGunAim == AppPreferences.LIGHT_GUN_AIM_GYRO) {
-            lastLightGunStickNanos = 0L
-            if (uiState.showMenu || showControlsEditor) touchLightGunStick = Offset.Zero
-            return@LaunchedEffect
-        }
-        val physical = physicalLightGunSticks[overlayPadIndex]
-            ?.takeIf { it.first != 0f || it.second != 0f }
-            ?: physicalLightGunSticks.values.firstOrNull { it.first != 0f || it.second != 0f }
-        val vector = if (physical != null) {
-            Offset(physical.first, physical.second)
-        } else touchLightGunStick
-        if (vector == Offset.Zero) {
-            lastLightGunStickNanos = 0L
-            return@LaunchedEffect
-        }
-        while (true) {
-            advanceLightGunStickAim(vector.x, vector.y)
-            delay(16)
-        }
-    }
+    LightGunStickDriver(
+        active = lightGunInputContext && uiState.isRunning && !uiState.isPaused && !uiState.showMenu &&
+            !showControlsEditor && uiState.lightGunAim != AppPreferences.LIGHT_GUN_AIM_GYRO,
+        releaseTouchStick = uiState.showMenu || showControlsEditor,
+        padIndex = overlayPadIndex,
+        touchStick = touchLightGunStickState,
+        onStop = { lastLightGunStickNanos = 0L },
+        onAdvance = ::advanceLightGunStickAim
+    )
     var showGamepadIndicator by remember { mutableStateOf(gamepadConnected) }
 
     val tvUiEnabled = LocalTvUiEnvironment.current.enabled
@@ -1514,11 +1523,13 @@ fun EmulationScreen(
         }
     }
 
-    DisposableEffect(uiState.keepScreenOn) {
-        val previousValue = view.keepScreenOn
-        view.keepScreenOn = uiState.keepScreenOn
-        onDispose {
-            view.keepScreenOn = previousValue
+    ReadScope(keepScreenOnState) { keepScreenOn ->
+        DisposableEffect(keepScreenOn) {
+            val previousValue = view.keepScreenOn
+            view.keepScreenOn = keepScreenOn
+            onDispose {
+                view.keepScreenOn = previousValue
+            }
         }
     }
 
@@ -1548,15 +1559,25 @@ fun EmulationScreen(
         displayCoverExpired = true
     }
 
-    val requestedFrameGenerationRate = FrameGenerationRefreshRate.requested(
-        FrameGenerationSettings(
-            enabled = uiState.frameGenerationEnabled,
-            multiplier = uiState.frameGenerationMultiplier,
-            performanceMode = uiState.frameGenerationPerformance,
-            flowScalePercent = uiState.frameGenerationFlowScale,
-            targetRefreshRate = uiState.frameGenerationTargetRate
-        )
-    )
+    // Read by the surface's factory and update blocks, not by this function: a frame generation or
+    // low-latency change re-applies the refresh rate without recomposing the screen (plan B1).
+    val surfaceRefresh = remember(uiStateHolder) {
+        derivedStateOf {
+            val ui = uiStateHolder.value
+            SurfaceRefreshRequest(
+                rate = FrameGenerationRefreshRate.requested(
+                    FrameGenerationSettings(
+                        enabled = ui.frameGenerationEnabled,
+                        multiplier = ui.frameGenerationMultiplier,
+                        performanceMode = ui.frameGenerationPerformance,
+                        flowScalePercent = ui.frameGenerationFlowScale,
+                        targetRefreshRate = ui.frameGenerationTargetRate
+                    )
+                ),
+                lowLatency = ui.lowLatencyMode
+            )
+        }
+    }
 
     val quickDockTapGuard = remember { QuickDockTapGuard() }
     Box(modifier = Modifier.fillMaxSize().closeQuickDockOnOutsideTap(quickDockTapGuard)) {
@@ -1565,10 +1586,8 @@ fun EmulationScreen(
             session = secondDisplaySession,
             factory = { ctx ->
                 EmulationSurfaceView(ctx).also { surfaceView ->
-                    surfaceView.applyRequestedRefreshRate(
-                        requestedFrameGenerationRate,
-                        lowLatencyEnabled = uiState.lowLatencyMode
-                    )
+                    val refresh = surfaceRefresh.value
+                    surfaceView.applyRequestedRefreshRate(refresh.rate, lowLatencyEnabled = refresh.lowLatency)
                     surfaceView.apply {
                         isClickable = false
                         isFocusable = false
@@ -1627,10 +1646,8 @@ fun EmulationScreen(
                     false
                 },
             update = { surfaceView ->
-                surfaceView.applyRequestedRefreshRate(
-                    requestedFrameGenerationRate,
-                    lowLatencyEnabled = uiState.lowLatencyMode
-                )
+                val refresh = surfaceRefresh.value
+                surfaceView.applyRequestedRefreshRate(refresh.rate, lowLatencyEnabled = refresh.lowLatency)
             },
             onRelease = { surfaceView ->
                 surfaceView.applyRequestedRefreshRate(0f, lowLatencyEnabled = false)
@@ -1678,7 +1695,7 @@ fun EmulationScreen(
                 selectSlot = viewModel::setSlot,
                 save = viewModel::quickSave.takeUnless { uiState.isActionInProgress },
                 load = viewModel::quickLoad.takeUnless { uiState.isActionInProgress || retroAchievementsState.hardcoreActive },
-                slotsRevision = saveSlotMetadataState.value.currentSlotLastModified
+                slotsRevision = { saveSlotMetadataState.value.currentSlotLastModified }
             ),
             gamepad = {
                 CompositionLocalProvider(
@@ -1689,8 +1706,8 @@ fun EmulationScreen(
                     LocalMultiplayerTouchZone(
                         modifier = Modifier.fillMaxSize(),
                         padIndex = currentOverlayPadIndex,
-                        uiState = uiState,
-                        scaleFactor = uiState.overlayScale / 100f,
+                        uiState = overlayState.value,
+                        scaleFactor = overlayState.value.overlayScale / 100f,
                         onToggleSelectedStick = viewModel::toggleSelectedStick,
                         onFastForwardHoldChange = viewModel::setFastForwardHeld,
                         onPadInput = viewModel::onPadInput,
@@ -1711,14 +1728,16 @@ fun EmulationScreen(
             )
         }
 
-        EmulationSideArtworkOverlay(
-            artwork = globalDefaults.emulationSideArtwork,
-            revision = globalDefaults.emulationSideArtworkRevision,
-            aspectRatioMode = uiState.aspectRatio,
-            nativeDrawRect = nativeDisplayDrawRect,
-            modifier = Modifier.fillMaxSize(),
-            dimPercent = globalDefaults.emulationSideArtworkDim
-        )
+        ReadScope(aspectRatioState) { aspectRatio ->
+            EmulationSideArtworkOverlay(
+                artwork = globalDefaults.emulationSideArtwork,
+                revision = globalDefaults.emulationSideArtworkRevision,
+                aspectRatioMode = aspectRatio,
+                nativeDrawRect = nativeDisplayDrawRect,
+                modifier = Modifier.fillMaxSize(),
+                dimPercent = globalDefaults.emulationSideArtworkDim
+            )
+        }
 
         if (!showControlsEditor) {
         // Top systemic overlay (Gamepad, Achievements)
@@ -1777,9 +1796,10 @@ fun EmulationScreen(
         }
 
         // Native PCSX2 OSD will handle drawing performance stats natively
-        // Toast notifications
+        // Toast notifications: read in the HUD host's own scope (plan B1).
+        EmulationHudHost(hudState) { hud ->
         AnimatedVisibility(
-            visible = showOverlayShortcut && !uiState.showMenu,
+            visible = showOverlayShortcut && !hud.showMenu,
             enter = fadeIn(tween(160)) + scaleIn(initialScale = 0.88f, animationSpec = tween(180)),
             exit = fadeOut(tween(160)) + scaleOut(targetScale = 0.88f, animationSpec = tween(160)),
             modifier = Modifier
@@ -1813,7 +1833,7 @@ fun EmulationScreen(
 
         // Toast notifications
         AnimatedVisibility(
-            visible = uiState.toastMessage != null,
+            visible = hud.toastMessage != null,
             enter = fadeIn(tween(150)) + scaleIn(initialScale = 0.85f, animationSpec = tween(150)),
             exit = fadeOut(tween(150)) + scaleOut(targetScale = 0.85f, animationSpec = tween(150)),
             modifier = Modifier
@@ -1821,7 +1841,7 @@ fun EmulationScreen(
                 .padding(top = 48.dp, start = overlayHorizontalSafeInset, end = overlayHorizontalSafeInset)
                 .zIndex(40f)
         ) {
-            val message = when (uiState.toastMessage) {
+            val message = when (hud.toastMessage) {
                 "saved" -> stringResource(R.string.emulation_saved)
                 "save_failed" -> stringResource(R.string.emulation_save_failed)
                 "loaded" -> stringResource(R.string.emulation_loaded)
@@ -1834,10 +1854,10 @@ fun EmulationScreen(
                 "disc_swap_success" -> stringResource(R.string.emulation_swap_disc_success)
                 "disc_swap_failed" -> stringResource(R.string.emulation_swap_disc_failed)
                 "disc_swap_invalid" -> stringResource(R.string.emulation_swap_disc_invalid)
-                else -> uiState.toastMessage?.takeIf { it.startsWith("pause_cooldown:") }
+                else -> hud.toastMessage?.takeIf { it.startsWith("pause_cooldown:") }
                     ?.removePrefix("pause_cooldown:")?.toIntOrNull()
                     ?.let { stringResource(R.string.emulation_hardcore_pause_cooldown, it) }
-                    ?: uiState.toastMessage?.takeIf { it.startsWith("launch_error:") }
+                    ?: hud.toastMessage?.takeIf { it.startsWith("launch_error:") }
                         ?.removePrefix("launch_error:").orEmpty()
             }
             Box(
@@ -1859,6 +1879,7 @@ fun EmulationScreen(
                     color = MaterialTheme.colorScheme.onPrimary
                 )
             }
+        }
         }
 
         // Patch summary for the current launch. The core's own OSD is not rendered on
@@ -1927,9 +1948,11 @@ fun EmulationScreen(
             }
         }
 
+        // Achievement pop-ups step aside from the performance overlay: read its corner in their own scope.
+        ReadScope(performanceOverlayState) { perf ->
         val raNotificationAlignment = if (
-            uiState.showFps &&
-            uiState.fpsOverlayCorner == AppPreferences.FPS_OVERLAY_CORNER_TOP_LEFT
+            perf.showFps &&
+            perf.fpsOverlayCorner == AppPreferences.FPS_OVERLAY_CORNER_TOP_LEFT
         ) {
             Alignment.TopEnd
         } else {
@@ -1967,8 +1990,8 @@ fun EmulationScreen(
             }
         if (showRaIndicators) {
             // Bottom-right like upstream; step aside when the performance OSD sits there.
-            val osdBottomRight = uiState.showFps &&
-                uiState.fpsOverlayCorner == AppPreferences.FPS_OVERLAY_CORNER_BOTTOM_RIGHT
+            val osdBottomRight = perf.showFps &&
+                perf.fpsOverlayCorner == AppPreferences.FPS_OVERLAY_CORNER_BOTTOM_RIGHT
             RetroAchievementsIndicatorsOverlay(
                 indicators = retroAchievementsIndicators,
                 showChallenge = retroAchievementsSettings.achievementIndicators,
@@ -1985,10 +2008,12 @@ fun EmulationScreen(
                     .zIndex(34f)
             )
         }
+        }
 
+        EmulationHudHost(hudState) { hud ->
         // Full screen loading overlay specifically for loading save state
         AnimatedVisibility(
-            visible = (uiState.isActionInProgress && uiState.actionLabel == "loading") || uiState.statusMessage == "status_loading_state",
+            visible = (hud.isActionInProgress && hud.actionLabel == "loading") || hud.statusMessage == "status_loading_state",
             enter = fadeIn(tween(200)),
             exit = fadeOut(tween(200)),
             modifier = Modifier.fillMaxSize()
@@ -2027,13 +2052,13 @@ fun EmulationScreen(
         }
 
         AnimatedVisibility(
-            visible = uiState.statusMessage != null && !uiState.isActionInProgress && uiState.statusMessage != "status_loading_state",
+            visible = hud.statusMessage != null && !hud.isActionInProgress && hud.statusMessage != "status_loading_state",
             enter = fadeIn(tween(250)) + scaleIn(initialScale = 0.9f, animationSpec = tween(250)),
             exit = fadeOut(tween(200)) + scaleOut(targetScale = 0.9f, animationSpec = tween(200)),
             modifier = Modifier
                 .align(Alignment.Center)
         ) {
-            val statusText = when (uiState.statusMessage) {
+            val statusText = when (hud.statusMessage) {
                 "status_preparing" -> stringResource(R.string.emulation_status_preparing)
                 "status_checking_bios" -> stringResource(R.string.emulation_status_checking_bios)
                 "status_loading_game" -> stringResource(R.string.emulation_status_loading_game)
@@ -2045,7 +2070,7 @@ fun EmulationScreen(
                 "status_loading_state" -> stringResource(R.string.emulation_status_loading_state)
                 else -> ""
             }
-            val isRunningStatus = uiState.statusMessage == "status_running"
+            val isRunningStatus = hud.statusMessage == "status_running"
             Box(
                 modifier = Modifier
                     .clip(neonShape(18.dp))
@@ -2091,10 +2116,11 @@ fun EmulationScreen(
                 }
             }
         }
+        }
 
         EmulationPerformanceOverlay(
             viewModel = viewModel,
-            uiState = uiState,
+            state = performanceOverlayState,
             showControlsEditor = showControlsEditor,
             overlayHorizontalSafeInset = overlayHorizontalSafeInset,
             overlayTopSafeInset = overlayTopSafeInset,
@@ -2298,8 +2324,9 @@ fun EmulationScreen(
 
         // On-screen controls
         if (shouldShowOverlay && !uiState.showMenu && !showControlsEditor) {
-            val scaleFactor = uiState.overlayScale / 100f
-            val overlayOpacity = uiState.overlayOpacity / 100f
+        EmulationOverlayHost(overlayState) { overlay ->
+            val scaleFactor = overlay.overlayScale / 100f
+            val overlayOpacity = overlay.overlayOpacity / 100f
             // Applied by each control in its own small layer (LocalOverlayAlpha) instead of one
             // screen-sized offscreen layer over the game (plan C1).
             val overlayAlpha: () -> Float = remember(overlayOpacity) { { overlayOpacity * dimFactorState.value } }
@@ -2324,45 +2351,45 @@ fun EmulationScreen(
                 LocalTouchStickFeel provides touchStickFeel,
                 com.sbro.emucorex.ui.common.LocalOverlayAlpha provides overlayAlpha
             ) {
-                if (uiState.localMultiplayerMode == AppPreferences.LOCAL_MULTIPLAYER_OFF) {
+                if (overlay.localMultiplayerMode == AppPreferences.LOCAL_MULTIPLAYER_OFF) {
                     OnScreenControls(
                     modifier = Modifier
                         .fillMaxSize()
                         .zIndex(20f)
                         .then(overlayActivity),
                     scaleFactor = scaleFactor,
-                    stickScaleFactor = uiState.stickScale / 100f,
-                    leftStickSensitivity = uiState.leftStickSensitivity / 100f,
-                    rightStickSensitivity = uiState.rightStickSensitivity / 100f,
-                    invertLeftStick = uiState.invertLeftStick,
-                    invertRightStick = uiState.invertRightStick,
-                    invertLeftStickHorizontal = uiState.invertLeftStickHorizontal,
-                    invertRightStickHorizontal = uiState.invertRightStickHorizontal,
-                    leftStickAsDpad = uiState.leftStickAsDpad,
-                    rightStickUpToR2 = uiState.gamepadRightStickUpToR2,
-                    rightStickDownToL2 = uiState.gamepadRightStickDownToL2,
-                    touchscreenRightStick = uiState.touchscreenRightStick,
-                    touchscreenRightStickSensitivity = uiState.touchscreenRightStickSensitivity / 100f,
-                    touchscreenLeftStick = uiState.touchscreenLeftStick,
-                    touchscreenLeftStickSensitivity = uiState.touchscreenLeftStickSensitivity / 100f,
-                    touchHaptics = uiState.touchHaptics,
-                    touchHapticsPreset = uiState.touchHapticsPreset,
-                    touchHapticsStrength = uiState.touchHapticsStrength,
-                    visualStyle = uiState.touchControlVisualStyle,
-                    pressEffect = uiState.touchControlPressEffect,
-                    customControls = uiState.customTouchControls.controls,
-                    dpadOffset = uiState.dpadOffset,
-                    lstickOffset = uiState.lstickOffset,
-                    rstickOffset = uiState.rstickOffset,
-                    actionOffset = uiState.actionOffset,
-                    lbtnOffset = uiState.lbtnOffset,
-                    rbtnOffset = uiState.rbtnOffset,
-                    centerOffset = uiState.centerOffset,
-                    controlLayouts = uiState.controlLayouts,
-                    racingMode = uiState.racingMode,
-                    stickyButtons = uiState.stickyButtons,
-                    stickToggleTarget = uiState.stickToggleTarget,
-                    lightGunAimSource = if (lightGunInputContext) uiState.lightGunAim
+                    stickScaleFactor = overlay.stickScale / 100f,
+                    leftStickSensitivity = overlay.leftStickSensitivity / 100f,
+                    rightStickSensitivity = overlay.rightStickSensitivity / 100f,
+                    invertLeftStick = overlay.invertLeftStick,
+                    invertRightStick = overlay.invertRightStick,
+                    invertLeftStickHorizontal = overlay.invertLeftStickHorizontal,
+                    invertRightStickHorizontal = overlay.invertRightStickHorizontal,
+                    leftStickAsDpad = overlay.leftStickAsDpad,
+                    rightStickUpToR2 = overlay.gamepadRightStickUpToR2,
+                    rightStickDownToL2 = overlay.gamepadRightStickDownToL2,
+                    touchscreenRightStick = overlay.touchscreenRightStick,
+                    touchscreenRightStickSensitivity = overlay.touchscreenRightStickSensitivity / 100f,
+                    touchscreenLeftStick = overlay.touchscreenLeftStick,
+                    touchscreenLeftStickSensitivity = overlay.touchscreenLeftStickSensitivity / 100f,
+                    touchHaptics = overlay.touchHaptics,
+                    touchHapticsPreset = overlay.touchHapticsPreset,
+                    touchHapticsStrength = overlay.touchHapticsStrength,
+                    visualStyle = overlay.touchControlVisualStyle,
+                    pressEffect = overlay.touchControlPressEffect,
+                    customControls = overlay.customTouchControls.controls,
+                    dpadOffset = overlay.dpadOffset,
+                    lstickOffset = overlay.lstickOffset,
+                    rstickOffset = overlay.rstickOffset,
+                    actionOffset = overlay.actionOffset,
+                    lbtnOffset = overlay.lbtnOffset,
+                    rbtnOffset = overlay.rbtnOffset,
+                    centerOffset = overlay.centerOffset,
+                    controlLayouts = overlay.controlLayouts,
+                    racingMode = overlay.racingMode,
+                    stickyButtons = overlay.stickyButtons,
+                    stickToggleTarget = overlay.stickToggleTarget,
+                    lightGunAimSource = if (lightGunInputContext) overlay.lightGunAim
                         else AppPreferences.LIGHT_GUN_AIM_GYRO,
                     onLightGunStickAim = ::applyLightGunStickAim,
                     onLightGunRecalibrate = {
@@ -2389,8 +2416,8 @@ fun EmulationScreen(
                             .fillMaxSize()
                             .zIndex(20f)
                             .then(overlayActivity),
-                        mode = uiState.localMultiplayerMode,
-                        uiState = uiState,
+                        mode = overlay.localMultiplayerMode,
+                        uiState = overlay,
                         scaleFactor = scaleFactor,
                         onToggleSelectedStick = viewModel::toggleSelectedStick,
                         onFastForwardHoldChange = viewModel::setFastForwardHeld,
@@ -2398,6 +2425,7 @@ fun EmulationScreen(
                     )
                 }
             }
+        }
         }
         }
 
@@ -2442,27 +2470,30 @@ fun EmulationScreen(
         }
 
         if (showControlsEditor) {
-            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                ControlsEditorScreen(
-                    state = uiState.toControlsEditorState(),
-                    onBackClick = { showControlsEditor = false },
-                    manageActivityOrientation = false,
-                    overlayLeftSafeInset = overlayLeftSafeInset,
-                    overlayRightSafeInset = overlayRightSafeInset,
-                    overlayTopSafeInset = overlayTopSafeInset,
-                    overlayBottomSafeInset = overlayBottomSafeInset,
-                    onUpdateControlOffset = viewModel::updateTouchControlOffset,
-                    onUpdateControlOffsets = viewModel::updateTouchControlOffsets,
-                    onUpdateControlScale = viewModel::updateTouchControlScale,
-                    onUpdateControlWidthScale = viewModel::updateTouchControlWidthScale,
-                    onUpdateControlOpacity = viewModel::updateTouchControlOpacity,
-                    onUpdateControlSecondaryAction = viewModel::updateTouchControlSecondaryAction,
-                    onSetControlVisible = viewModel::setTouchControlVisible,
-                    onSetStickSurfaceMode = viewModel::setTouchStickSurfaceMode,
-                    onResetLayout = viewModel::resetTouchControlsLayout,
-                    onCustomControlsChange = viewModel::setCustomTouchControls,
-                    onRestoreLayout = viewModel::restoreTouchControlsLayout
-                )
+            // Its own scope: the editor follows every overlay change, the screen around it does not.
+            ReadScope(controlsEditorState) { editorState ->
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                    ControlsEditorScreen(
+                        state = editorState,
+                        onBackClick = { showControlsEditor = false },
+                        manageActivityOrientation = false,
+                        overlayLeftSafeInset = overlayLeftSafeInset,
+                        overlayRightSafeInset = overlayRightSafeInset,
+                        overlayTopSafeInset = overlayTopSafeInset,
+                        overlayBottomSafeInset = overlayBottomSafeInset,
+                        onUpdateControlOffset = viewModel::updateTouchControlOffset,
+                        onUpdateControlOffsets = viewModel::updateTouchControlOffsets,
+                        onUpdateControlScale = viewModel::updateTouchControlScale,
+                        onUpdateControlWidthScale = viewModel::updateTouchControlWidthScale,
+                        onUpdateControlOpacity = viewModel::updateTouchControlOpacity,
+                        onUpdateControlSecondaryAction = viewModel::updateTouchControlSecondaryAction,
+                        onSetControlVisible = viewModel::setTouchControlVisible,
+                        onSetStickSurfaceMode = viewModel::setTouchStickSurfaceMode,
+                        onResetLayout = viewModel::resetTouchControlsLayout,
+                        onCustomControlsChange = viewModel::setCustomTouchControls,
+                        onRestoreLayout = viewModel::restoreTouchControlsLayout
+                    )
+                }
             }
         }
 
@@ -2512,7 +2543,9 @@ fun EmulationScreen(
 
                 EmulationSidebarMenu(
                     secondDisplaySession = secondDisplaySession,
-                    uiState = uiState,
+                    uiStateHolder = uiStateHolder,
+                    maxUpscaleMultiplier = maxUpscaleMultiplier,
+                    actions = viewModel,
                     activePlayTimeMsFlow = viewModel.activePlayTimeMs,
                     saveSlotMetadata = saveSlotMetadataState,
                     gamepadConnected = gamepadConnected,
@@ -2526,143 +2559,13 @@ fun EmulationScreen(
                     onQuickSave = requestQuickSaveClick,
                     onQuickLoad = requestQuickLoadClick,
                     onLoadAutoSave = requestAutoSaveLoadClick,
-                    onSetAutoSaveEnabled = { viewModel.setAutoSaveEnabled(it) },
-                    onSetAutoSaveIntervalMinutes = { viewModel.setAutoSaveIntervalMinutes(it) },
-                    onSetAutoSaveOnExit = { viewModel.setAutoSaveOnExit(it) },
-                    onSetAutoLoadOnStart = { viewModel.setAutoLoadOnStart(it) },
-                    onResetGameSettingsProfile = { viewModel.resetCurrentGameSettingsProfile() },
-                    onNextSlot = { viewModel.setSlot(viewModel.uiState.value.currentSlot + 1) },
-                    onPrevSlot = { viewModel.setSlot(viewModel.uiState.value.currentSlot - 1) },
-                    onToggleFps = { viewModel.toggleFpsVisibility() },
-                    onSetFpsOverlayMode = { viewModel.setFpsOverlayMode(it) },
-                    onSetFpsOverlayCorner = { viewModel.setFpsOverlayCorner(it) },
-                    onSetFpsOverlayScale = { viewModel.setFpsOverlayScale(it) },
-                    onSetFpsOverlayMetrics = { viewModel.setFpsOverlayMetrics(it) },
-                    onSetOverlayScale = { viewModel.setOverlayScale(it) },
-                    onSetOverlayOpacity = { viewModel.setOverlayOpacity(it) },
-                    onSetHideOverlayOnGamepad = { viewModel.setHideOverlayOnGamepad(it) },
-                    onSetCompactControls = { viewModel.setCompactControls(it) },
-                    onSetKeepScreenOn = { viewModel.setKeepScreenOn(it) },
-                    onSetStickToggleTarget = viewModel::setStickToggleTarget,
-                    onSetStickScale = { viewModel.setStickScale(it) },
-                    onSetLeftStickSensitivity = { viewModel.setLeftStickSensitivity(it) },
-                    onSetRightStickSensitivity = { viewModel.setRightStickSensitivity(it) },
-                    onSetInvertLeftStick = { viewModel.setInvertLeftStick(it) },
-                    onSetInvertRightStick = { viewModel.setInvertRightStick(it) },
-                    onSetInvertLeftStickHorizontal = { viewModel.setInvertLeftStickHorizontal(it) },
-                    onSetLeftStickAsDpad = { viewModel.setLeftStickAsDpad(it) },
-                    onSetInvertRightStickHorizontal = { viewModel.setInvertRightStickHorizontal(it) },
-                    onSetGamepadStickDeadzone = { viewModel.setGamepadStickDeadzone(it) },
-                    onSetGamepadLeftStickSensitivity = { viewModel.setGamepadLeftStickSensitivity(it) },
-                    onSetGamepadRightStickSensitivity = { viewModel.setGamepadRightStickSensitivity(it) },
-                    onSetGamepadLeftStickNegativeDeadzone = { viewModel.setGamepadLeftStickNegativeDeadzone(it) },
-                    onSetGamepadRightStickNegativeDeadzone = { viewModel.setGamepadRightStickNegativeDeadzone(it) },
-                    onSetGamepadLeftStickAntiDeadzone = { viewModel.setGamepadLeftStickAntiDeadzone(it) },
-                    onSetGamepadRightStickAntiDeadzone = { viewModel.setGamepadRightStickAntiDeadzone(it) },
-                    onSetGamepadLeftStickCurve = { viewModel.setGamepadLeftStickCurve(it) },
-                    onSetGamepadRightStickCurve = { viewModel.setGamepadRightStickCurve(it) },
-                    onSetGamepadRightStickUpToR2 = { viewModel.setGamepadRightStickUpToR2(it) },
-                    onSetGamepadRightStickDownToL2 = { viewModel.setGamepadRightStickDownToL2(it) },
-                    onSetTouchscreenRightStick = { viewModel.setTouchscreenRightStick(it) },
-                    onSetTouchscreenRightStickSensitivity = { viewModel.setTouchscreenRightStickSensitivity(it) },
-                    onSetTouchscreenLeftStick = { viewModel.setTouchscreenLeftStick(it) },
-                    onSetTouchscreenLeftStickSensitivity = { viewModel.setTouchscreenLeftStickSensitivity(it) },
                     onToggleControls = toggleControlsClick,
                     onOpenControlsEditor = { showControlsEditor = true },
                     onOpenGamepadMapping = { showGamepadMappingDialog = true },
                     onOpenKeyboardMouseSettings = { showKeyboardMouseSettingsDialog = true },
-                    onSetRenderer = { viewModel.setRenderer(it) },
-                    onSetFrameGeneration = viewModel::setFrameGeneration,
-                    onSetUpscale = { viewModel.setUpscale(it) },
-                    onSetAspectRatio = { viewModel.setAspectRatio(it) },
-                    onSetDisplayCrop = { viewModel.setDisplayCrop(it) },
-                    onSetLocalMultiplayerMode = viewModel::setLocalMultiplayerMode,
-                    onSetMtvu = { viewModel.setMtvu(it) },
-                    onSetIopThread = { viewModel.setIopThread(it) },
-                    onSetVUAot = { viewModel.setVUAot(it) },
-                    onSetGsBackThread = { viewModel.setGsBackThread(it) },
-                    onSetThreadPinning = { viewModel.setThreadPinning(it) },
-                    onSetFastCdvd = { viewModel.setFastCdvd(it) },
-                    onSetEnableCheats = { viewModel.setEnableCheats(it) },
-                    onToggleCheat = { id, enabled -> viewModel.setCheatEnabled(id, enabled) },
-                    onSetCheatGroupEnabled = { ids, enabled -> viewModel.setCheatGroupEnabled(ids, enabled) },
-                    onSetAllCheatsEnabled = { viewModel.setAllCheatsEnabled(it) },
-                    onRefreshCheats = { viewModel.refreshAvailableCheats() },
-                    cheatPackBrowserState = cheatPackBrowserState,
-                    onLoadCheatPacks = { forceRefresh -> viewModel.loadCheatPacks(forceRefresh) },
-                    onInstallCheatPack = { pack -> viewModel.installCheatPack(pack) },
-                    onImportCheatPack = { contents, fallbackName ->
-                        viewModel.importCheatPackText(contents, fallbackName)
-                    },
-                    shaderBrowserState = shaderBrowserState,
-                    onRefreshShaders = { viewModel.refreshShaderBrowser() },
-                    onDownloadShaderPack = { viewModel.downloadOfficialShaderPack() },
-                    onImportShaderPack = { viewModel.importShaderPack(it) },
-                    onSelectShaderPreset = { viewModel.selectShaderPreset(it) },
-                    onUseGlobalShader = { viewModel.useGlobalShaderSettings() },
-                    onSetInGameShadersEnabled = { viewModel.setInGameShadersEnabled(it) },
-                    driverBrowserState = driverBrowserState,
-                    onRefreshDrivers = { viewModel.refreshGpuDriverBrowser() },
-                    onSetDriverScope = { viewModel.setGpuDriverScope(it) },
-                    onSelectDriver = { viewModel.selectGpuDriver(it) },
-                    onUseGlobalDriver = { viewModel.useGlobalGpuDriverForGame() },
-                    onDownloadDriver = { viewModel.downloadGpuDriver(it) },
-                    onImportDriver = { viewModel.importGpuDriver(it) },
-                    onRefreshDriverCatalog = { viewModel.refreshGpuDriverBrowser(forceCatalog = true) },
-                    onDriverMessageShown = { viewModel.clearGpuDriverMessage() },
-                    onSetHwDownloadMode = { viewModel.setHwDownloadMode(it) },
-                    onSetEeCycleRate = { viewModel.setEeCycleRate(it) },
-                    onSetEeCycleSkip = { viewModel.setEeCycleSkip(it) },
-                    onSetFrameSkip = { viewModel.setFrameSkip(it) },
-                    onSetSkipDuplicateFrames = { viewModel.setSkipDuplicateFrames(it) },
-                    onSetLowLatencyMode = { viewModel.setLowLatencyMode(it) },
-                    onSetFrameLimitEnabled = { viewModel.setFrameLimitEnabled(it) },
-                    onSetTargetFps = { viewModel.setTargetFps(it) },
-                    onSetTextureFiltering = { viewModel.setTextureFiltering(it) },
-                    onSetTrilinearFiltering = { viewModel.setTrilinearFiltering(it) },
-                    onSetBlendingAccuracy = { viewModel.setBlendingAccuracy(it) },
-                    onSetTexturePreloading = { viewModel.setTexturePreloading(it) },
-                    onSetEnableFxaa = { viewModel.setEnableFxaa(it) },
-                    onSetCasMode = { viewModel.setCasMode(it) },
-                    onSetSgsrMode = { viewModel.setSgsrMode(it) },
-                    onSetCasSharpness = { viewModel.setCasSharpness(it) },
-                    onSetTvShader = { viewModel.setTvShader(it) },
-                    onSetShadeBoostBrightness = { viewModel.setShadeBoostBrightness(it) },
-                    onSetShadeBoostContrast = { viewModel.setShadeBoostContrast(it) },
-                    onSetShadeBoostSaturation = { viewModel.setShadeBoostSaturation(it) },
-                    onSetShadeBoostGamma = { viewModel.setShadeBoostGamma(it) },
-                    onSetEnableWidescreenPatches = { viewModel.setEnableWidescreenPatches(it) },
-                    onSetEnableNoInterlacingPatches = { viewModel.setEnableNoInterlacingPatches(it) },
-                    onSetAntiBlur = { viewModel.setAntiBlur(it) },
-                    onSetAnisotropicFiltering = { viewModel.setAnisotropicFiltering(it) },
-                    onSetEnableHwMipmapping = { viewModel.setEnableHwMipmapping(it) },
-                    onSetCpuSpriteRenderSize = { viewModel.setCpuSpriteRenderSize(it) },
-                    onSetCpuSpriteRenderLevel = { viewModel.setCpuSpriteRenderLevel(it) },
-                    onSetSoftwareClutRender = { viewModel.setSoftwareClutRender(it) },
-                    onSetGpuTargetClutMode = { viewModel.setGpuTargetClutMode(it) },
-                    onSetSkipDrawStart = { viewModel.setSkipDrawStart(it) },
-                    onSetSkipDrawEnd = { viewModel.setSkipDrawEnd(it) },
-                    onSetAutoFlushHardware = { viewModel.setAutoFlushHardware(it) },
-                    onSetCpuFramebufferConversion = { viewModel.setCpuFramebufferConversion(it) },
-                    onSetDisableDepthConversion = { viewModel.setDisableDepthConversion(it) },
-                    onSetDisableSafeFeatures = { viewModel.setDisableSafeFeatures(it) },
-                    onSetDisableRenderFixes = { viewModel.setDisableRenderFixes(it) },
-                    onSetPreloadFrameData = { viewModel.setPreloadFrameData(it) },
-                    onSetDisablePartialInvalidation = { viewModel.setDisablePartialInvalidation(it) },
-                    onSetTextureInsideRt = { viewModel.setTextureInsideRt(it) },
-                    onSetReadTargetsOnClose = { viewModel.setReadTargetsOnClose(it) },
-                    onSetEstimateTextureRegion = { viewModel.setEstimateTextureRegion(it) },
-                    onSetGpuPaletteConversion = { viewModel.setGpuPaletteConversion(it) },
-                    onSetHalfPixelOffset = { viewModel.setHalfPixelOffset(it) },
-                    onSetNativeScaling = { viewModel.setNativeScaling(it) },
-                    onSetRoundSprite = { viewModel.setRoundSprite(it) },
-                    onSetBilinearUpscale = { viewModel.setBilinearUpscale(it) },
-                    onSetTextureOffsetX = { viewModel.setTextureOffsetX(it) },
-                    onSetTextureOffsetY = { viewModel.setTextureOffsetY(it) },
-                    onSetAlignSprite = { viewModel.setAlignSprite(it) },
-                    onSetMergeSprite = { viewModel.setMergeSprite(it) },
-                    onSetForceEvenSpritePosition = { viewModel.setForceEvenSpritePosition(it) },
-                    onSetNativePaletteDraw = { viewModel.setNativePaletteDraw(it) },
+                    cheatPackBrowser = cheatPackBrowser,
+                    shaderBrowser = shaderBrowser,
+                    driverBrowser = driverBrowser,
                     onExit = requestExitClick,
                     modifier = Modifier
                         .fillMaxHeight()
@@ -2985,7 +2888,7 @@ fun EmulationScreen(
 @Composable
 private fun BoxScope.EmulationPerformanceOverlay(
     viewModel: EmulationViewModel,
-    uiState: EmulationUiState,
+    state: State<PerformanceOverlayUiState>,
     showControlsEditor: Boolean,
     overlayHorizontalSafeInset: Dp,
     overlayTopSafeInset: Dp,
@@ -2994,6 +2897,7 @@ private fun BoxScope.EmulationPerformanceOverlay(
     // Metrics change four times per second; keep their state reads below the
     // screen's restart scope so they only recompose the monitoring overlay.
     val performance by viewModel.performanceState.collectAsState()
+    val uiState = state.value
     val showPerformanceHud = uiState.showFps &&
         !uiState.showMenu &&
         !showControlsEditor &&
@@ -3115,7 +3019,7 @@ private fun TransportStatusOverlay(mode: EmulationTransportMode) {
 private fun LocalMultiplayerTouchControls(
     modifier: Modifier,
     mode: Int,
-    uiState: EmulationUiState,
+    uiState: OverlayUiState,
     scaleFactor: Float,
     onToggleSelectedStick: () -> Unit,
     onFastForwardHoldChange: (Boolean) -> Unit,
@@ -3188,7 +3092,7 @@ internal fun localMultiplayerPadOrder(mode: Int): Pair<Int, Int> {
 private fun LocalMultiplayerTouchZone(
     modifier: Modifier,
     padIndex: Int,
-    uiState: EmulationUiState,
+    uiState: OverlayUiState,
     scaleFactor: Float,
     onToggleSelectedStick: () -> Unit,
     onFastForwardHoldChange: (Boolean) -> Unit,
@@ -4478,9 +4382,11 @@ private fun formatPlayTime(milliseconds: Long): String {
 }
 
 @Composable
-private fun EmulationSidebarMenu(
+internal fun EmulationSidebarMenu(
     secondDisplaySession: SecondaryDisplaySession,
-    uiState: EmulationUiState,
+    uiStateHolder: State<EmulationUiState>,
+    maxUpscaleMultiplier: State<Int>,
+    actions: MenuActions,
     activePlayTimeMsFlow: StateFlow<Long>,
     saveSlotMetadata: State<SaveSlotMetadata>,
     gamepadConnected: Boolean,
@@ -4494,150 +4400,35 @@ private fun EmulationSidebarMenu(
     onQuickSave: () -> Unit,
     onQuickLoad: () -> Unit,
     onLoadAutoSave: () -> Unit,
-    onSetAutoSaveEnabled: (Boolean) -> Unit,
-    onSetAutoSaveIntervalMinutes: (Int) -> Unit,
-    onSetAutoSaveOnExit: (Boolean) -> Unit,
-    onSetAutoLoadOnStart: (Boolean) -> Unit,
-    onResetGameSettingsProfile: () -> Unit,
-    onNextSlot: () -> Unit,
-    onPrevSlot: () -> Unit,
-    onToggleFps: () -> Unit,
-    onSetFpsOverlayMode: (Int) -> Unit,
-    onSetFpsOverlayCorner: (Int) -> Unit,
-    onSetFpsOverlayScale: (Int) -> Unit,
-    onSetFpsOverlayMetrics: (Int) -> Unit,
-    onSetOverlayScale: (Int) -> Unit,
-    onSetOverlayOpacity: (Int) -> Unit,
-    onSetHideOverlayOnGamepad: (Boolean) -> Unit,
-    onSetCompactControls: (Boolean) -> Unit,
-    onSetKeepScreenOn: (Boolean) -> Unit,
-    onSetStickToggleTarget: (Int) -> Unit,
-    onSetStickScale: (Int) -> Unit,
-    onSetLeftStickSensitivity: (Int) -> Unit,
-    onSetRightStickSensitivity: (Int) -> Unit,
-    onSetInvertLeftStick: (Boolean) -> Unit,
-    onSetInvertRightStick: (Boolean) -> Unit,
-    onSetInvertLeftStickHorizontal: (Boolean) -> Unit,
-    onSetLeftStickAsDpad: (Boolean) -> Unit,
-    onSetInvertRightStickHorizontal: (Boolean) -> Unit,
-    onSetGamepadStickDeadzone: (Int) -> Unit,
-    onSetGamepadLeftStickSensitivity: (Int) -> Unit,
-    onSetGamepadRightStickSensitivity: (Int) -> Unit,
-    onSetGamepadLeftStickNegativeDeadzone: (Int) -> Unit,
-    onSetGamepadRightStickNegativeDeadzone: (Int) -> Unit,
-    onSetGamepadLeftStickAntiDeadzone: (Int) -> Unit,
-    onSetGamepadRightStickAntiDeadzone: (Int) -> Unit,
-    onSetGamepadLeftStickCurve: (Int) -> Unit,
-    onSetGamepadRightStickCurve: (Int) -> Unit,
-    onSetGamepadRightStickUpToR2: (Boolean) -> Unit,
-    onSetGamepadRightStickDownToL2: (Boolean) -> Unit,
-    onSetTouchscreenRightStick: (Boolean) -> Unit,
-    onSetTouchscreenRightStickSensitivity: (Int) -> Unit,
-    onSetTouchscreenLeftStick: (Boolean) -> Unit,
-    onSetTouchscreenLeftStickSensitivity: (Int) -> Unit,
     onToggleControls: () -> Unit,
     onOpenControlsEditor: () -> Unit,
     onOpenGamepadMapping: () -> Unit,
     onOpenKeyboardMouseSettings: () -> Unit,
-    onSetRenderer: (Int) -> Unit,
-    onSetFrameGeneration: (FrameGenerationSettings) -> Unit,
-    onSetUpscale: (Float) -> Unit,
-    onSetAspectRatio: (Int) -> Unit,
-    onSetDisplayCrop: (DisplayCrop) -> Unit,
-    onSetLocalMultiplayerMode: (Int) -> Unit,
-    onSetMtvu: (Boolean) -> Unit,
-    onSetIopThread: (Boolean) -> Unit,
-    onSetVUAot: (Boolean) -> Unit,
-    onSetGsBackThread: (Boolean) -> Unit,
-    onSetThreadPinning: (Boolean) -> Unit,
-    onSetFastCdvd: (Boolean) -> Unit,
-    onSetEnableCheats: (Boolean) -> Unit,
-    onToggleCheat: (String, Boolean) -> Unit,
-    onSetCheatGroupEnabled: (List<String>, Boolean) -> Unit,
-    onSetAllCheatsEnabled: (Boolean) -> Unit,
-    onRefreshCheats: () -> Unit,
-    cheatPackBrowserState: CheatPackBrowserState,
-    onLoadCheatPacks: (Boolean) -> Unit,
-    onInstallCheatPack: (RemoteCheatPack) -> Unit,
-    onImportCheatPack: (String, String?) -> Unit,
-    shaderBrowserState: ShaderBrowserState,
-    onRefreshShaders: () -> Unit,
-    onDownloadShaderPack: () -> Unit,
-    onImportShaderPack: (android.net.Uri) -> Unit,
-    onSelectShaderPreset: (String) -> Unit,
-    onUseGlobalShader: () -> Unit,
-    onSetInGameShadersEnabled: (Boolean) -> Unit,
-    driverBrowserState: GpuDriverBrowserState,
-    onRefreshDrivers: () -> Unit,
-    onSetDriverScope: (GpuDriverScope) -> Unit,
-    onSelectDriver: (String?) -> Unit,
-    onUseGlobalDriver: () -> Unit,
-    onDownloadDriver: (com.sbro.emucorex.core.RemoteGpuDriver) -> Unit,
-    onImportDriver: (android.net.Uri) -> Unit,
-    onRefreshDriverCatalog: () -> Unit,
-    onDriverMessageShown: () -> Unit,
-    onSetHwDownloadMode: (Int) -> Unit,
-    onSetEeCycleRate: (Int) -> Unit,
-    onSetEeCycleSkip: (Int) -> Unit,
-    onSetFrameSkip: (Int) -> Unit,
-    onSetSkipDuplicateFrames: (Boolean) -> Unit,
-    onSetLowLatencyMode: (Boolean) -> Unit,
-    onSetFrameLimitEnabled: (Boolean) -> Unit,
-    onSetTargetFps: (Int) -> Unit,
-    onSetTextureFiltering: (Int) -> Unit,
-    onSetTrilinearFiltering: (Int) -> Unit,
-    onSetBlendingAccuracy: (Int) -> Unit,
-    onSetTexturePreloading: (Int) -> Unit,
-    onSetEnableFxaa: (Boolean) -> Unit,
-    onSetCasMode: (Int) -> Unit,
-    onSetSgsrMode: (Int) -> Unit,
-    onSetCasSharpness: (Int) -> Unit,
-    onSetTvShader: (Int) -> Unit,
-    onSetShadeBoostBrightness: (Int) -> Unit,
-    onSetShadeBoostContrast: (Int) -> Unit,
-    onSetShadeBoostSaturation: (Int) -> Unit,
-    onSetShadeBoostGamma: (Int) -> Unit,
-    onSetEnableWidescreenPatches: (Boolean) -> Unit,
-    onSetEnableNoInterlacingPatches: (Boolean) -> Unit,
-    onSetAntiBlur: (Boolean) -> Unit,
-    onSetAnisotropicFiltering: (Int) -> Unit,
-    onSetEnableHwMipmapping: (Boolean) -> Unit,
-    onSetCpuSpriteRenderSize: (Int) -> Unit,
-    onSetCpuSpriteRenderLevel: (Int) -> Unit,
-    onSetSoftwareClutRender: (Int) -> Unit,
-    onSetGpuTargetClutMode: (Int) -> Unit,
-    onSetSkipDrawStart: (Int) -> Unit,
-    onSetSkipDrawEnd: (Int) -> Unit,
-    onSetAutoFlushHardware: (Int) -> Unit,
-    onSetCpuFramebufferConversion: (Boolean) -> Unit,
-    onSetDisableDepthConversion: (Boolean) -> Unit,
-    onSetDisableSafeFeatures: (Boolean) -> Unit,
-    onSetDisableRenderFixes: (Boolean) -> Unit,
-    onSetPreloadFrameData: (Boolean) -> Unit,
-    onSetDisablePartialInvalidation: (Boolean) -> Unit,
-    onSetTextureInsideRt: (Int) -> Unit,
-    onSetReadTargetsOnClose: (Boolean) -> Unit,
-    onSetEstimateTextureRegion: (Boolean) -> Unit,
-    onSetGpuPaletteConversion: (Boolean) -> Unit,
-    onSetHalfPixelOffset: (Int) -> Unit,
-    onSetNativeScaling: (Int) -> Unit,
-    onSetRoundSprite: (Int) -> Unit,
-    onSetBilinearUpscale: (Int) -> Unit,
-    onSetTextureOffsetX: (Int) -> Unit,
-    onSetTextureOffsetY: (Int) -> Unit,
-    onSetAlignSprite: (Boolean) -> Unit,
-    onSetMergeSprite: (Boolean) -> Unit,
-    onSetForceEvenSpritePosition: (Boolean) -> Unit,
-    onSetNativePaletteDraw: (Boolean) -> Unit,
+    cheatPackBrowser: State<CheatPackBrowserState>,
+    shaderBrowser: State<ShaderBrowserState>,
+    driverBrowser: State<GpuDriverBrowserState>,
     onExit: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    if (UiTrace.ENABLED) SideEffect { UiTrace.menuRecomposed() }
+    // Each part of the menu reads only its own slice of the state (plan B2), and reads it as low as it
+    // can: the frame here, a tab's slice inside each of that tab's rows. A setting changed on one tab
+    // re-runs that tab's visible rows and nothing else; the slices of hidden tabs are never computed.
+    // The frame also carries what decides which rows exist (section order, optional rows).
+    val frameState = remember(uiStateHolder) { derivedStateOf { uiStateHolder.value.toMenuFrameState() } }
+    // Read here, by the frame, as a plain value: the list content below must not read state itself.
+    // LazyColumn rebuilds its content whenever a state it read changes, and that re-runs every visible
+    // row. Rows read their tab's slice inside their own scope instead (`val uiState by ...Tab`).
+    val frame = frameState.value
+    val sessionTab = remember(uiStateHolder) { derivedStateOf { uiStateHolder.value.toSessionMenuState() } }
+    val controlsTab = remember(uiStateHolder) { derivedStateOf { uiStateHolder.value.toControlsMenuState() } }
+    val emulationTab = remember(uiStateHolder) { derivedStateOf { uiStateHolder.value.toEmulationMenuState() } }
+    val cheatsTab = remember(uiStateHolder) { derivedStateOf { uiStateHolder.value.toCheatsMenuState() } }
+    val graphicsTab = remember(uiStateHolder) { derivedStateOf { uiStateHolder.value.toGraphicsMenuState() } }
+    val fixesTab = remember(uiStateHolder) { derivedStateOf { uiStateHolder.value.toFixesMenuState() } }
+    val achievementsTab = remember(uiStateHolder) { derivedStateOf { uiStateHolder.value.toAchievementsMenuState() } }
     val sectionTitleColor = MaterialTheme.colorScheme.primary
     val sectionSpacing = 16.dp
-    // This native capability is independent of tab visibility and scroll position.
-    val maxUpscaleMultiplier = remember(uiState.renderer) {
-        EmulatorBridge.getMaxUpscaleMultiplier(uiState.renderer)
-    }
     val sectionLabelInset = 4.dp
     val sectionLabelTopPadding = 8.dp
     val navPadding = WindowInsets.navigationBars.asPaddingValues()
@@ -4652,8 +4443,8 @@ private fun EmulationSidebarMenu(
         label = "emulation_menu_bottom_inset"
     )
     val drawerBottomPadding = when {
-        !uiState.controlsVisible -> 0.dp
-        uiState.compactControls -> 28.dp
+        !frame.controlsVisible -> 0.dp
+        frame.compactControls -> 28.dp
         else -> 36.dp
     }
     var selectedMenuTabName by rememberSaveable { mutableStateOf(EmulationMenuTab.Session.name) }
@@ -4662,8 +4453,8 @@ private fun EmulationSidebarMenu(
     val railFocusRequesters = remember {
         EmulationMenuTab.entries.associateWith { FocusRequester() }
     }
-    var autoSaveIntervalText by remember(uiState.autoSaveIntervalMinutes) {
-        mutableStateOf(uiState.autoSaveIntervalMinutes.toString())
+    var autoSaveIntervalText by remember(frame.autoSaveIntervalMinutes) {
+        mutableStateOf(frame.autoSaveIntervalMinutes.toString())
     }
     val sessionListState = rememberLazyListState()
     val controlsListState = rememberLazyListState()
@@ -4689,37 +4480,22 @@ private fun EmulationSidebarMenu(
     LaunchedEffect(selectedMenuTab) {
         railFocusRequesters[selectedMenuTab]?.requestFocus()
     }
-    // Cheats can be toggled or installed from the cheat manager; re-read the
-    // installed list every time the tab is opened so both stay in sync. The
-    // pack catalog is fetched at the same time (cached by the repository).
+    // Installed cheats, shader presets and drivers are loaded when the menu opens, and re-read only
+    // when their files changed (plan B4): switching tabs reads nothing from disk. Only the online
+    // catalogs are fetched on demand, the first time their tab is shown (both are cached).
     LaunchedEffect(selectedMenuTab) {
-        if (selectedMenuTab == EmulationMenuTab.Cheats) {
-            onRefreshCheats()
-            onLoadCheatPacks(false)
+        when (selectedMenuTab) {
+            EmulationMenuTab.Cheats -> actions.loadCheatPacks(false)
+            EmulationMenuTab.Drivers -> actions.loadGpuDriverCatalogIfNeeded()
+            else -> Unit
         }
     }
-    // The app-wide shader or the game manager can change the selected preset
-    // while the game is running, so re-resolve the effective selection whenever
-    // the Shaders tab is opened.
-    LaunchedEffect(selectedMenuTab) {
-        if (selectedMenuTab == EmulationMenuTab.Shaders) {
-            onRefreshShaders()
-        }
-    }
-    // Installed drivers and the effective selection can change outside the menu (the driver
-    // manager, a game profile edit), so re-read them whenever the Drivers tab is opened. The
-    // catalog is only fetched until it has loaded once.
-    LaunchedEffect(selectedMenuTab) {
-        if (selectedMenuTab == EmulationMenuTab.Drivers) {
-            onRefreshDrivers()
-        }
-    }
-    DriverMessageEffect(state = driverBrowserState, onMessageShown = onDriverMessageShown)
-    val importDriverClick = rememberDriverImportLauncher(onImportDriver)
+    DriverMessageHost(state = driverBrowser, onMessageShown = actions::clearGpuDriverMessage)
+    val importDriverClick = rememberDriverImportLauncher(actions::importGpuDriver)
     val customDriversSupported = customGpuDriversSupported()
-    val menuTabs = remember(uiState.gameMenuTabOrder, uiState.hiddenGameMenuTabs, customDriversSupported) {
-        uiState.gameMenuTabOrder
-            .filterNot(uiState.hiddenGameMenuTabs::contains)
+    val menuTabs = remember(frame.gameMenuTabOrder, frame.hiddenGameMenuTabs, customDriversSupported) {
+        frame.gameMenuTabOrder
+            .filterNot(frame.hiddenGameMenuTabs::contains)
             .filter { it != GameMenuTabId.DRIVERS || customDriversSupported }
             .map(GameMenuTabId::toEmulationMenuTab)
             .ifEmpty { listOf(EmulationMenuTab.Session) }
@@ -4762,7 +4538,7 @@ private fun EmulationSidebarMenu(
                         horizontalArrangement = Arrangement.spacedBy(16.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        val gameTitle = uiState.currentGameTitle.ifBlank { stringResource(R.string.emulation_sidebar_title) }
+                        val gameTitle = frame.currentGameTitle.ifBlank { stringResource(R.string.emulation_sidebar_title) }
                         Box(
                             modifier = Modifier
                                 .width(74.dp)
@@ -4770,7 +4546,7 @@ private fun EmulationSidebarMenu(
                                 .clip(neonShape(14.dp))
                         ) {
                             GameCoverArt(
-                                coverPath = uiState.currentGameCoverArtPath,
+                                coverPath = frame.currentGameCoverArtPath,
                                 fallbackTitle = gameTitle,
                                 modifier = Modifier.fillMaxSize(),
                                 contentScale = ContentScale.Fit
@@ -4788,7 +4564,7 @@ private fun EmulationSidebarMenu(
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
-                                text = uiState.currentGameSubtitle.ifBlank { stringResource(R.string.emulation_menu_subtitle) },
+                                text = frame.currentGameSubtitle.ifBlank { stringResource(R.string.emulation_menu_subtitle) },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
@@ -4817,6 +4593,7 @@ private fun EmulationSidebarMenu(
 
             when (selectedMenuTab) {
                     EmulationMenuTab.Session -> {
+                        val uiState by sessionTab
                         item {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -4862,9 +4639,9 @@ private fun EmulationSidebarMenu(
 
                         val visibleSessionSections = gameMenuSectionsForTab(
                             GameMenuTabId.SESSION,
-                            uiState.gameMenuSectionOrder
+                            frame.gameMenuSectionOrder
                         )
-                            .filterNot(uiState.hiddenGameMenuSections::contains)
+                            .filterNot(frame.hiddenGameMenuSections::contains)
                         menuSectionIndexed(visibleSessionSections, sectionSpacing) { index, section ->
                         val includeFollowingAutoSave = section == GameMenuSectionId.SAVE_STATES &&
                             visibleSessionSections.getOrNull(index + 1) == GameMenuSectionId.AUTO_SAVE
@@ -4893,7 +4670,7 @@ private fun EmulationSidebarMenu(
                                         modifier = Modifier.weight(1f)
                                     )
                                     androidx.compose.material3.IconButton(
-                                        onClick = onPrevSlot,
+                                        onClick = actions::prevSlot,
                                         enabled = uiState.currentSlot > 1,
                                         colors = androidx.compose.material3.IconButtonDefaults.iconButtonColors(
                                             contentColor = MaterialTheme.colorScheme.primary
@@ -4908,7 +4685,7 @@ private fun EmulationSidebarMenu(
                                         modifier = Modifier.padding(horizontal = 4.dp)
                                     )
                                     androidx.compose.material3.IconButton(
-                                        onClick = onNextSlot,
+                                        onClick = actions::nextSlot,
                                         enabled = uiState.currentSlot < 10,
                                         colors = androidx.compose.material3.IconButtonDefaults.iconButtonColors(
                                             contentColor = MaterialTheme.colorScheme.primary
@@ -4977,7 +4754,7 @@ private fun EmulationSidebarMenu(
                                     }
                                     Switch(
                                         checked = uiState.autoSaveEnabled,
-                                        onCheckedChange = onSetAutoSaveEnabled,
+                                        onCheckedChange = actions::setAutoSaveEnabled,
                                         enabled = !uiState.isActionInProgress
                                     )
                                 }
@@ -5000,7 +4777,7 @@ private fun EmulationSidebarMenu(
                                                 val filtered = raw.filter(Char::isDigit).take(3)
                                                 autoSaveIntervalText = filtered
                                                 filtered.toIntOrNull()?.takeIf { it >= 1 }?.let { minutes ->
-                                                    onSetAutoSaveIntervalMinutes(minutes)
+                                                    actions.setAutoSaveIntervalMinutes(minutes)
                                                 }
                                             },
                                             enabled = !uiState.isActionInProgress,
@@ -5127,7 +4904,7 @@ private fun EmulationSidebarMenu(
                             title = stringResource(R.string.emulation_auto_save_on_exit),
                             checked = uiState.autoSaveOnExit,
                             enabled = !uiState.isActionInProgress,
-                            onCheckedChange = onSetAutoSaveOnExit,
+                            onCheckedChange = actions::setAutoSaveOnExit,
                             helpText = stringResource(R.string.emulation_auto_save_on_exit_desc)
                         )
 
@@ -5135,7 +4912,7 @@ private fun EmulationSidebarMenu(
                             title = stringResource(R.string.emulation_auto_load_on_start),
                             checked = uiState.autoLoadOnStart,
                             enabled = !uiState.isActionInProgress,
-                            onCheckedChange = onSetAutoLoadOnStart,
+                            onCheckedChange = actions::setAutoLoadOnStart,
                             helpText = stringResource(R.string.emulation_auto_load_on_start_desc)
                         )
 
@@ -5187,7 +4964,7 @@ private fun EmulationSidebarMenu(
                                 MenuButton(
                                     icon = Icons.Rounded.Restore,
                                     text = stringResource(R.string.game_settings_overlay_reset),
-                                    onClick = onResetGameSettingsProfile,
+                                    onClick = actions::resetCurrentGameSettingsProfile,
                                     enabled = !uiState.isActionInProgress && uiState.gameSettingsProfileActive,
                                     containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f)
                                 )
@@ -5200,10 +4977,11 @@ private fun EmulationSidebarMenu(
                     }
 
                     EmulationMenuTab.Controls -> {
+                        val uiState by controlsTab
                         val controlsSections = gameMenuSectionsForTab(
                             GameMenuTabId.CONTROLS,
-                            uiState.gameMenuSectionOrder
-                        ).filterNot(uiState.hiddenGameMenuSections::contains)
+                            frame.gameMenuSectionOrder
+                        ).filterNot(frame.hiddenGameMenuSections::contains)
                         menuRows(controlsSections) { section ->
                                 when (section) {
                                     GameMenuSectionId.CONTROLS_GENERAL -> {
@@ -5238,9 +5016,9 @@ private fun EmulationSidebarMenu(
                                             SettingsToggle(
                                                 title = stringResource(R.string.settings_gamepad_hide_overlay),
                                                 checked = uiState.hideOverlayOnGamepad,
-                                                onCheckedChange = onSetHideOverlayOnGamepad,
+                                                onCheckedChange = actions::setHideOverlayOnGamepad,
                                                 helpText = stringResource(R.string.settings_help_hide_overlay_on_gamepad),
-                                                onResetToDefault = { onSetHideOverlayOnGamepad(overlayDefaults.hideOverlayOnGamepad) }
+                                                onResetToDefault = { actions.setHideOverlayOnGamepad(overlayDefaults.hideOverlayOnGamepad) }
                                             )
                                         }
 
@@ -5248,9 +5026,9 @@ private fun EmulationSidebarMenu(
                                             SettingsToggle(
                                                 title = stringResource(R.string.settings_compact_controls),
                                                 checked = uiState.compactControls,
-                                                onCheckedChange = onSetCompactControls,
+                                                onCheckedChange = actions::setCompactControls,
                                                 helpText = stringResource(R.string.settings_help_compact_controls),
-                                                onResetToDefault = { onSetCompactControls(globalDefaults.compactControls) }
+                                                onResetToDefault = { actions.setCompactControls(globalDefaults.compactControls) }
                                             )
                                         }
 
@@ -5258,9 +5036,9 @@ private fun EmulationSidebarMenu(
                                             SettingsToggle(
                                                 title = stringResource(R.string.settings_keep_screen_on),
                                                 checked = uiState.keepScreenOn,
-                                                onCheckedChange = onSetKeepScreenOn,
+                                                onCheckedChange = actions::setKeepScreenOn,
                                                 helpText = stringResource(R.string.settings_help_keep_screen_on),
-                                                onResetToDefault = { onSetKeepScreenOn(globalDefaults.keepScreenOn) }
+                                                onResetToDefault = { actions.setKeepScreenOn(globalDefaults.keepScreenOn) }
                                             )
                                         }
                                     }
@@ -5277,9 +5055,9 @@ private fun EmulationSidebarMenu(
                                                 value = uiState.overlayScale.toFloat(),
                                                 range = 50f..150f,
                                                 steps = 99,
-                                                onValueChange = { onSetOverlayScale(it.toInt()) },
+                                                onValueChange = { actions.setOverlayScale(it.toInt()) },
                                                 helpText = stringResource(R.string.settings_help_overlay_scale),
-                                                onResetToDefault = { onSetOverlayScale(overlayDefaults.overlayScale) }
+                                                onResetToDefault = { actions.setOverlayScale(overlayDefaults.overlayScale) }
                                             )
                                         }
 
@@ -5292,9 +5070,9 @@ private fun EmulationSidebarMenu(
                                                     AppPreferences.OVERLAY_OPACITY_MAX.toFloat(),
                                                 steps = AppPreferences.OVERLAY_OPACITY_MAX -
                                                     AppPreferences.OVERLAY_OPACITY_MIN - 1,
-                                                onValueChange = { onSetOverlayOpacity(it.toInt()) },
+                                                onValueChange = { actions.setOverlayOpacity(it.toInt()) },
                                                 helpText = stringResource(R.string.settings_help_overlay_opacity),
-                                                onResetToDefault = { onSetOverlayOpacity(overlayDefaults.overlayOpacity) }
+                                                onResetToDefault = { actions.setOverlayOpacity(overlayDefaults.overlayOpacity) }
                                             )
                                         }
 
@@ -5306,9 +5084,9 @@ private fun EmulationSidebarMenu(
                                                     LiveSelectionOption(AppPreferences.STICK_TOGGLE_RIGHT, stringResource(R.string.settings_stick_toggle_right))
                                                 ),
                                                 currentValue = uiState.stickToggleTarget,
-                                                onValueChange = onSetStickToggleTarget,
+                                                onValueChange = actions::setStickToggleTarget,
                                                 helpText = stringResource(R.string.settings_help_stick_toggle_target),
-                                                onResetToDefault = { onSetStickToggleTarget(globalDefaults.stickToggleTarget) }
+                                                onResetToDefault = { actions.setStickToggleTarget(globalDefaults.stickToggleTarget) }
                                             )
                                         }
 
@@ -5321,9 +5099,9 @@ private fun EmulationSidebarMenu(
                                                     AppPreferences.OVERLAY_CONTROL_SCALE_MAX.toFloat(),
                                                 steps = AppPreferences.OVERLAY_CONTROL_SCALE_MAX -
                                                     AppPreferences.OVERLAY_CONTROL_SCALE_MIN - 1,
-                                                onValueChange = { onSetStickScale(it.toInt()) },
+                                                onValueChange = { actions.setStickScale(it.toInt()) },
                                                 helpText = stringResource(R.string.settings_help_stick_scale),
-                                                onResetToDefault = { onSetStickScale(overlayDefaults.stickScale) }
+                                                onResetToDefault = { actions.setStickScale(overlayDefaults.stickScale) }
                                             )
                                         }
 
@@ -5334,9 +5112,9 @@ private fun EmulationSidebarMenu(
                                                 value = uiState.leftStickSensitivity.toFloat(),
                                                 range = 50f..200f,
                                                 steps = 149,
-                                                onValueChange = { onSetLeftStickSensitivity(it.toInt()) },
+                                                onValueChange = { actions.setLeftStickSensitivity(it.toInt()) },
                                                 helpText = stringResource(R.string.settings_help_left_stick_sensitivity),
-                                                onResetToDefault = { onSetLeftStickSensitivity(overlayDefaults.leftStickSensitivity) }
+                                                onResetToDefault = { actions.setLeftStickSensitivity(overlayDefaults.leftStickSensitivity) }
                                             )
                                         }
 
@@ -5347,9 +5125,9 @@ private fun EmulationSidebarMenu(
                                                 value = uiState.rightStickSensitivity.toFloat(),
                                                 range = 50f..200f,
                                                 steps = 149,
-                                                onValueChange = { onSetRightStickSensitivity(it.toInt()) },
+                                                onValueChange = { actions.setRightStickSensitivity(it.toInt()) },
                                                 helpText = stringResource(R.string.settings_help_right_stick_sensitivity),
-                                                onResetToDefault = { onSetRightStickSensitivity(overlayDefaults.rightStickSensitivity) }
+                                                onResetToDefault = { actions.setRightStickSensitivity(overlayDefaults.rightStickSensitivity) }
                                             )
                                         }
 
@@ -5357,9 +5135,9 @@ private fun EmulationSidebarMenu(
                                             SettingsToggle(
                                                 title = stringResource(R.string.settings_invert_left_stick),
                                                 checked = uiState.invertLeftStick,
-                                                onCheckedChange = onSetInvertLeftStick,
+                                                onCheckedChange = actions::setInvertLeftStick,
                                                 helpText = stringResource(R.string.settings_help_invert_left_stick),
-                                                onResetToDefault = { onSetInvertLeftStick(overlayDefaults.invertLeftStick) }
+                                                onResetToDefault = { actions.setInvertLeftStick(overlayDefaults.invertLeftStick) }
                                             )
                                         }
 
@@ -5367,9 +5145,9 @@ private fun EmulationSidebarMenu(
                                             SettingsToggle(
                                                 title = stringResource(R.string.settings_invert_left_stick_horizontal),
                                                 checked = uiState.invertLeftStickHorizontal,
-                                                onCheckedChange = onSetInvertLeftStickHorizontal,
+                                                onCheckedChange = actions::setInvertLeftStickHorizontal,
                                                 helpText = stringResource(R.string.settings_help_invert_left_stick_horizontal),
-                                                onResetToDefault = { onSetInvertLeftStickHorizontal(overlayDefaults.invertLeftStickHorizontal) }
+                                                onResetToDefault = { actions.setInvertLeftStickHorizontal(overlayDefaults.invertLeftStickHorizontal) }
                                             )
                                         }
 
@@ -5377,9 +5155,9 @@ private fun EmulationSidebarMenu(
                                             SettingsToggle(
                                                 title = stringResource(R.string.settings_left_stick_as_dpad),
                                                 checked = uiState.leftStickAsDpad,
-                                                onCheckedChange = onSetLeftStickAsDpad,
+                                                onCheckedChange = actions::setLeftStickAsDpad,
                                                 helpText = stringResource(R.string.settings_left_stick_as_dpad_desc),
-                                                onResetToDefault = { onSetLeftStickAsDpad(overlayDefaults.leftStickAsDpad) }
+                                                onResetToDefault = { actions.setLeftStickAsDpad(overlayDefaults.leftStickAsDpad) }
                                             )
                                         }
 
@@ -5387,9 +5165,9 @@ private fun EmulationSidebarMenu(
                                             SettingsToggle(
                                                 title = stringResource(R.string.settings_invert_right_stick),
                                                 checked = uiState.invertRightStick,
-                                                onCheckedChange = onSetInvertRightStick,
+                                                onCheckedChange = actions::setInvertRightStick,
                                                 helpText = stringResource(R.string.settings_help_invert_right_stick),
-                                                onResetToDefault = { onSetInvertRightStick(overlayDefaults.invertRightStick) }
+                                                onResetToDefault = { actions.setInvertRightStick(overlayDefaults.invertRightStick) }
                                             )
                                         }
 
@@ -5397,9 +5175,9 @@ private fun EmulationSidebarMenu(
                                             SettingsToggle(
                                                 title = stringResource(R.string.settings_invert_right_stick_horizontal),
                                                 checked = uiState.invertRightStickHorizontal,
-                                                onCheckedChange = onSetInvertRightStickHorizontal,
+                                                onCheckedChange = actions::setInvertRightStickHorizontal,
                                                 helpText = stringResource(R.string.settings_help_invert_right_stick_horizontal),
-                                                onResetToDefault = { onSetInvertRightStickHorizontal(overlayDefaults.invertRightStickHorizontal) }
+                                                onResetToDefault = { actions.setInvertRightStickHorizontal(overlayDefaults.invertRightStickHorizontal) }
                                             )
                                         }
                                     }
@@ -5427,9 +5205,9 @@ private fun EmulationSidebarMenu(
                                                 range = 0f..35f,
                                                 steps = 34,
                                                 enabled = gamepadConnected,
-                                                onValueChange = { onSetGamepadStickDeadzone(it.toInt()) },
+                                                onValueChange = { actions.setGamepadStickDeadzone(it.toInt()) },
                                                 helpText = stringResource(R.string.settings_help_gamepad_stick_deadzone),
-                                                onResetToDefault = { onSetGamepadStickDeadzone(globalDefaults.gamepadStickDeadzone) }
+                                                onResetToDefault = { actions.setGamepadStickDeadzone(globalDefaults.gamepadStickDeadzone) }
                                             )
                                         }
 
@@ -5441,9 +5219,9 @@ private fun EmulationSidebarMenu(
                                                 range = 50f..200f,
                                                 steps = 149,
                                                 enabled = gamepadConnected,
-                                                onValueChange = { onSetGamepadLeftStickSensitivity(it.toInt()) },
+                                                onValueChange = { actions.setGamepadLeftStickSensitivity(it.toInt()) },
                                                 helpText = stringResource(R.string.settings_help_gamepad_left_stick_sensitivity),
-                                                onResetToDefault = { onSetGamepadLeftStickSensitivity(globalDefaults.gamepadLeftStickSensitivity) }
+                                                onResetToDefault = { actions.setGamepadLeftStickSensitivity(globalDefaults.gamepadLeftStickSensitivity) }
                                             )
                                         }
 
@@ -5455,9 +5233,9 @@ private fun EmulationSidebarMenu(
                                                 range = 50f..200f,
                                                 steps = 149,
                                                 enabled = gamepadConnected,
-                                                onValueChange = { onSetGamepadRightStickSensitivity(it.toInt()) },
+                                                onValueChange = { actions.setGamepadRightStickSensitivity(it.toInt()) },
                                                 helpText = stringResource(R.string.settings_help_gamepad_right_stick_sensitivity),
-                                                onResetToDefault = { onSetGamepadRightStickSensitivity(globalDefaults.gamepadRightStickSensitivity) }
+                                                onResetToDefault = { actions.setGamepadRightStickSensitivity(globalDefaults.gamepadRightStickSensitivity) }
                                             )
                                         }
 
@@ -5469,9 +5247,9 @@ private fun EmulationSidebarMenu(
                                                 range = 0f..AppPreferences.GAMEPAD_STICK_NEGATIVE_DEADZONE_MAX.toFloat(),
                                                 steps = AppPreferences.GAMEPAD_STICK_NEGATIVE_DEADZONE_MAX - 1,
                                                 enabled = gamepadConnected,
-                                                onValueChange = { onSetGamepadLeftStickNegativeDeadzone(it.toInt()) },
+                                                onValueChange = { actions.setGamepadLeftStickNegativeDeadzone(it.toInt()) },
                                                 helpText = stringResource(R.string.settings_help_gamepad_stick_negative_deadzone),
-                                                onResetToDefault = { onSetGamepadLeftStickNegativeDeadzone(globalDefaults.gamepadLeftStickNegativeDeadzone) }
+                                                onResetToDefault = { actions.setGamepadLeftStickNegativeDeadzone(globalDefaults.gamepadLeftStickNegativeDeadzone) }
                                             )
                                         }
 
@@ -5483,9 +5261,9 @@ private fun EmulationSidebarMenu(
                                                 range = 0f..AppPreferences.GAMEPAD_STICK_NEGATIVE_DEADZONE_MAX.toFloat(),
                                                 steps = AppPreferences.GAMEPAD_STICK_NEGATIVE_DEADZONE_MAX - 1,
                                                 enabled = gamepadConnected,
-                                                onValueChange = { onSetGamepadRightStickNegativeDeadzone(it.toInt()) },
+                                                onValueChange = { actions.setGamepadRightStickNegativeDeadzone(it.toInt()) },
                                                 helpText = stringResource(R.string.settings_help_gamepad_stick_negative_deadzone),
-                                                onResetToDefault = { onSetGamepadRightStickNegativeDeadzone(globalDefaults.gamepadRightStickNegativeDeadzone) }
+                                                onResetToDefault = { actions.setGamepadRightStickNegativeDeadzone(globalDefaults.gamepadRightStickNegativeDeadzone) }
                                             )
                                         }
 
@@ -5497,9 +5275,9 @@ private fun EmulationSidebarMenu(
                                                 range = 0f..AppPreferences.GAMEPAD_STICK_ANTI_DEADZONE_MAX.toFloat(),
                                                 steps = AppPreferences.GAMEPAD_STICK_ANTI_DEADZONE_MAX - 1,
                                                 enabled = gamepadConnected,
-                                                onValueChange = { onSetGamepadLeftStickAntiDeadzone(it.toInt()) },
+                                                onValueChange = { actions.setGamepadLeftStickAntiDeadzone(it.toInt()) },
                                                 helpText = stringResource(R.string.settings_help_gamepad_stick_anti_deadzone),
-                                                onResetToDefault = { onSetGamepadLeftStickAntiDeadzone(globalDefaults.gamepadLeftStickAntiDeadzone) }
+                                                onResetToDefault = { actions.setGamepadLeftStickAntiDeadzone(globalDefaults.gamepadLeftStickAntiDeadzone) }
                                             )
                                         }
 
@@ -5511,9 +5289,9 @@ private fun EmulationSidebarMenu(
                                                 range = 0f..AppPreferences.GAMEPAD_STICK_ANTI_DEADZONE_MAX.toFloat(),
                                                 steps = AppPreferences.GAMEPAD_STICK_ANTI_DEADZONE_MAX - 1,
                                                 enabled = gamepadConnected,
-                                                onValueChange = { onSetGamepadRightStickAntiDeadzone(it.toInt()) },
+                                                onValueChange = { actions.setGamepadRightStickAntiDeadzone(it.toInt()) },
                                                 helpText = stringResource(R.string.settings_help_gamepad_stick_anti_deadzone),
-                                                onResetToDefault = { onSetGamepadRightStickAntiDeadzone(globalDefaults.gamepadRightStickAntiDeadzone) }
+                                                onResetToDefault = { actions.setGamepadRightStickAntiDeadzone(globalDefaults.gamepadRightStickAntiDeadzone) }
                                             )
                                         }
 
@@ -5525,9 +5303,9 @@ private fun EmulationSidebarMenu(
                                                 range = AppPreferences.GAMEPAD_STICK_CURVE_MIN.toFloat()..AppPreferences.GAMEPAD_STICK_CURVE_MAX.toFloat(),
                                                 steps = AppPreferences.GAMEPAD_STICK_CURVE_MAX - AppPreferences.GAMEPAD_STICK_CURVE_MIN - 1,
                                                 enabled = gamepadConnected,
-                                                onValueChange = { onSetGamepadLeftStickCurve(it.toInt()) },
+                                                onValueChange = { actions.setGamepadLeftStickCurve(it.toInt()) },
                                                 helpText = stringResource(R.string.settings_help_gamepad_stick_curve),
-                                                onResetToDefault = { onSetGamepadLeftStickCurve(globalDefaults.gamepadLeftStickCurve) }
+                                                onResetToDefault = { actions.setGamepadLeftStickCurve(globalDefaults.gamepadLeftStickCurve) }
                                             )
                                         }
 
@@ -5539,9 +5317,9 @@ private fun EmulationSidebarMenu(
                                                 range = AppPreferences.GAMEPAD_STICK_CURVE_MIN.toFloat()..AppPreferences.GAMEPAD_STICK_CURVE_MAX.toFloat(),
                                                 steps = AppPreferences.GAMEPAD_STICK_CURVE_MAX - AppPreferences.GAMEPAD_STICK_CURVE_MIN - 1,
                                                 enabled = gamepadConnected,
-                                                onValueChange = { onSetGamepadRightStickCurve(it.toInt()) },
+                                                onValueChange = { actions.setGamepadRightStickCurve(it.toInt()) },
                                                 helpText = stringResource(R.string.settings_help_gamepad_stick_curve),
-                                                onResetToDefault = { onSetGamepadRightStickCurve(globalDefaults.gamepadRightStickCurve) }
+                                                onResetToDefault = { actions.setGamepadRightStickCurve(globalDefaults.gamepadRightStickCurve) }
                                             )
                                         }
 
@@ -5549,9 +5327,9 @@ private fun EmulationSidebarMenu(
                                             SettingsToggle(
                                                 title = stringResource(R.string.settings_gamepad_right_stick_up_to_r2),
                                                 checked = uiState.gamepadRightStickUpToR2,
-                                                onCheckedChange = onSetGamepadRightStickUpToR2,
+                                                onCheckedChange = actions::setGamepadRightStickUpToR2,
                                                 helpText = stringResource(R.string.settings_help_gamepad_right_stick_up_to_r2),
-                                                onResetToDefault = { onSetGamepadRightStickUpToR2(globalDefaults.gamepadRightStickUpToR2) }
+                                                onResetToDefault = { actions.setGamepadRightStickUpToR2(globalDefaults.gamepadRightStickUpToR2) }
                                             )
                                         }
 
@@ -5559,9 +5337,9 @@ private fun EmulationSidebarMenu(
                                             SettingsToggle(
                                                 title = stringResource(R.string.settings_gamepad_right_stick_down_to_l2),
                                                 checked = uiState.gamepadRightStickDownToL2,
-                                                onCheckedChange = onSetGamepadRightStickDownToL2,
+                                                onCheckedChange = actions::setGamepadRightStickDownToL2,
                                                 helpText = stringResource(R.string.settings_help_gamepad_right_stick_down_to_l2),
-                                                onResetToDefault = { onSetGamepadRightStickDownToL2(globalDefaults.gamepadRightStickDownToL2) }
+                                                onResetToDefault = { actions.setGamepadRightStickDownToL2(globalDefaults.gamepadRightStickDownToL2) }
                                             )
                                         }
 
@@ -5569,13 +5347,13 @@ private fun EmulationSidebarMenu(
                                             SettingsToggle(
                                                 title = stringResource(R.string.settings_touchscreen_left_stick),
                                                 checked = uiState.touchscreenLeftStick,
-                                                onCheckedChange = onSetTouchscreenLeftStick,
+                                                onCheckedChange = actions::setTouchscreenLeftStick,
                                                 helpText = stringResource(R.string.settings_help_touchscreen_left_stick),
-                                                onResetToDefault = { onSetTouchscreenLeftStick(globalDefaults.touchscreenLeftStick) }
+                                                onResetToDefault = { actions.setTouchscreenLeftStick(globalDefaults.touchscreenLeftStick) }
                                             )
                                         }
 
-                                        if (uiState.touchscreenLeftStick) {
+                                        if (frame.touchscreenLeftStick) {
                                             row("settings_touchscreen_left_stick_sensitivity", "LiveSliderRow") {
                                                 LiveSliderRow(
                                                     title = stringResource(R.string.settings_touchscreen_left_stick_sensitivity),
@@ -5585,10 +5363,10 @@ private fun EmulationSidebarMenu(
                                                         AppPreferences.TOUCHSCREEN_RIGHT_STICK_SENSITIVITY_MAX.toFloat(),
                                                     steps = AppPreferences.TOUCHSCREEN_RIGHT_STICK_SENSITIVITY_MAX -
                                                         AppPreferences.TOUCHSCREEN_RIGHT_STICK_SENSITIVITY_MIN - 1,
-                                                    onValueChange = { onSetTouchscreenLeftStickSensitivity(it.toInt()) },
+                                                    onValueChange = { actions.setTouchscreenLeftStickSensitivity(it.toInt()) },
                                                     helpText = stringResource(R.string.settings_help_touchscreen_left_stick_sensitivity),
                                                     onResetToDefault = {
-                                                        onSetTouchscreenLeftStickSensitivity(
+                                                        actions.setTouchscreenLeftStickSensitivity(
                                                             globalDefaults.touchscreenLeftStickSensitivity
                                                         )
                                                     }
@@ -5600,13 +5378,13 @@ private fun EmulationSidebarMenu(
                                             SettingsToggle(
                                                 title = stringResource(R.string.settings_touchscreen_right_stick),
                                                 checked = uiState.touchscreenRightStick,
-                                                onCheckedChange = onSetTouchscreenRightStick,
+                                                onCheckedChange = actions::setTouchscreenRightStick,
                                                 helpText = stringResource(R.string.settings_help_touchscreen_right_stick),
-                                                onResetToDefault = { onSetTouchscreenRightStick(globalDefaults.touchscreenRightStick) }
+                                                onResetToDefault = { actions.setTouchscreenRightStick(globalDefaults.touchscreenRightStick) }
                                             )
                                         }
 
-                                        if (uiState.touchscreenRightStick) {
+                                        if (frame.touchscreenRightStick) {
                                             row("settings_touchscreen_right_stick_sensitivity", "LiveSliderRow") {
                                                 LiveSliderRow(
                                                     title = stringResource(R.string.settings_touchscreen_right_stick_sensitivity),
@@ -5616,10 +5394,10 @@ private fun EmulationSidebarMenu(
                                                         AppPreferences.TOUCHSCREEN_RIGHT_STICK_SENSITIVITY_MAX.toFloat(),
                                                     steps = AppPreferences.TOUCHSCREEN_RIGHT_STICK_SENSITIVITY_MAX -
                                                         AppPreferences.TOUCHSCREEN_RIGHT_STICK_SENSITIVITY_MIN - 1,
-                                                    onValueChange = { onSetTouchscreenRightStickSensitivity(it.toInt()) },
+                                                    onValueChange = { actions.setTouchscreenRightStickSensitivity(it.toInt()) },
                                                     helpText = stringResource(R.string.settings_help_touchscreen_right_stick_sensitivity),
                                                     onResetToDefault = {
-                                                        onSetTouchscreenRightStickSensitivity(
+                                                        actions.setTouchscreenRightStickSensitivity(
                                                             globalDefaults.touchscreenRightStickSensitivity
                                                         )
                                                     }
@@ -5635,6 +5413,17 @@ private fun EmulationSidebarMenu(
                                                 enabled = gamepadConnected,
                                                 containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.40f)
                                             )
+                                        }
+
+                                        // Without a gamepad the button above is disabled: say why.
+                                        if (!gamepadConnected) {
+                                            row("settings_gamepad_mapping_disconnected_hint", "Text") {
+                                                Text(
+                                                    text = stringResource(R.string.settings_gamepad_mapping_disconnected_hint),
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                            }
                                         }
 
                                         row("settings_keyboard_mouse_section", "MenuButton") {
@@ -5653,10 +5442,11 @@ private fun EmulationSidebarMenu(
                     }
 
                     EmulationMenuTab.Emulation -> {
+                        val uiState by emulationTab
                         val emulationSections = gameMenuSectionsForTab(
                             GameMenuTabId.EMULATION,
-                            uiState.gameMenuSectionOrder
-                        ).filterNot(uiState.hiddenGameMenuSections::contains)
+                            frame.gameMenuSectionOrder
+                        ).filterNot(frame.hiddenGameMenuSections::contains)
                         menuRows(emulationSections) { section ->
                                 when (section) {
                                     GameMenuSectionId.EMULATION_PERFORMANCE -> {
@@ -5673,11 +5463,11 @@ private fun EmulationSidebarMenu(
                                             SettingsToggle(
                                                 title = stringResource(R.string.emulation_performance_stats),
                                                 checked = uiState.showFps,
-                                                onCheckedChange = { onToggleFps() },
+                                                onCheckedChange = { actions.toggleFpsVisibility() },
                                                 helpText = stringResource(R.string.settings_help_show_fps),
                                                 onResetToDefault = {
                                                     if (uiState.showFps != globalDefaults.showFps) {
-                                                        onToggleFps()
+                                                        actions.toggleFpsVisibility()
                                                     }
                                                 }
                                             )
@@ -5691,9 +5481,9 @@ private fun EmulationSidebarMenu(
                                                     LiveSelectionOption(FPS_OVERLAY_MODE_DETAILED, stringResource(R.string.settings_fps_overlay_mode_detailed))
                                                 ),
                                                 currentValue = uiState.fpsOverlayMode,
-                                                onValueChange = onSetFpsOverlayMode,
+                                                onValueChange = actions::setFpsOverlayMode,
                                                 helpText = stringResource(R.string.settings_help_fps_overlay_mode),
-                                                onResetToDefault = { onSetFpsOverlayMode(globalDefaults.fpsOverlayMode) }
+                                                onResetToDefault = { actions.setFpsOverlayMode(globalDefaults.fpsOverlayMode) }
                                             )
                                         }
 
@@ -5702,11 +5492,11 @@ private fun EmulationSidebarMenu(
                                                 title = stringResource(R.string.settings_fps_overlay_position),
                                                 options = fpsOverlayCornerLiveOptions(),
                                                 currentValue = uiState.fpsOverlayCorner,
-                                                onValueChange = onSetFpsOverlayCorner,
+                                                onValueChange = actions::setFpsOverlayCorner,
                                                 allowWrap = false,
                                                 horizontalScrolling = true,
                                                 helpText = stringResource(R.string.settings_help_fps_overlay_position),
-                                                onResetToDefault = { onSetFpsOverlayCorner(globalDefaults.fpsOverlayCorner) }
+                                                onResetToDefault = { actions.setFpsOverlayCorner(globalDefaults.fpsOverlayCorner) }
                                             )
                                         }
 
@@ -5718,21 +5508,21 @@ private fun EmulationSidebarMenu(
                                                 value = uiState.fpsOverlayScale.toFloat(),
                                                 range = AppPreferences.MIN_FPS_OVERLAY_SCALE.toFloat()..AppPreferences.MAX_FPS_OVERLAY_SCALE.toFloat(),
                                                 steps = 24,
-                                                onValueChange = { onSetFpsOverlayScale(it.toInt()) },
+                                                onValueChange = { actions.setFpsOverlayScale(it.toInt()) },
                                                 helpText = stringResource(R.string.settings_help_fps_overlay_scale),
-                                                onResetToDefault = { onSetFpsOverlayScale(globalDefaults.fpsOverlayScale) }
+                                                onResetToDefault = { actions.setFpsOverlayScale(globalDefaults.fpsOverlayScale) }
                                             )
                                         }
 
-                                        if (uiState.fpsOverlayMode == FPS_OVERLAY_MODE_DETAILED) {
+                                        if (frame.fpsOverlayDetailed) {
                                             row("settings_fps_overlay_metrics", "LiveBitmaskChoiceRow") {
                                                 LiveBitmaskChoiceRow(
                                                     title = stringResource(R.string.settings_fps_overlay_metrics),
                                                     options = fpsOverlayMetricLiveOptions(),
                                                     selectedMask = uiState.fpsOverlayMetrics,
-                                                    onToggle = { metric -> onSetFpsOverlayMetrics(uiState.fpsOverlayMetrics xor metric) },
+                                                    onToggle = { metric -> actions.setFpsOverlayMetrics(uiState.fpsOverlayMetrics xor metric) },
                                                     helpText = stringResource(R.string.settings_help_fps_overlay_metrics),
-                                                    onResetToDefault = { onSetFpsOverlayMetrics(globalDefaults.fpsOverlayMetrics) }
+                                                    onResetToDefault = { actions.setFpsOverlayMetrics(globalDefaults.fpsOverlayMetrics) }
                                                 )
                                             }
                                         }
@@ -5753,11 +5543,11 @@ private fun EmulationSidebarMenu(
                                                 title = stringResource(R.string.settings_ee_cycle_rate),
                                                 options = eeCycleRateLiveOptions(),
                                                 currentValue = uiState.eeCycleRate,
-                                                onValueChange = onSetEeCycleRate,
+                                                onValueChange = actions::setEeCycleRate,
                                                 allowWrap = false,
                                                 horizontalScrolling = true,
                                                 helpText = stringResource(R.string.settings_help_ee_cycle_rate),
-                                                onResetToDefault = { onSetEeCycleRate(globalDefaults.eeCycleRate) }
+                                                onResetToDefault = { actions.setEeCycleRate(globalDefaults.eeCycleRate) }
                                             )
                                         }
 
@@ -5766,11 +5556,11 @@ private fun EmulationSidebarMenu(
                                                 title = stringResource(R.string.settings_ee_cycle_skip),
                                                 options = eeCycleSkipLiveOptions(),
                                                 currentValue = uiState.eeCycleSkip,
-                                                onValueChange = onSetEeCycleSkip,
+                                                onValueChange = actions::setEeCycleSkip,
                                                 allowWrap = false,
                                                 horizontalScrolling = true,
                                                 helpText = stringResource(R.string.settings_help_ee_cycle_skip),
-                                                onResetToDefault = { onSetEeCycleSkip(globalDefaults.eeCycleSkip) }
+                                                onResetToDefault = { actions.setEeCycleSkip(globalDefaults.eeCycleSkip) }
                                             )
                                         }
 
@@ -5778,9 +5568,9 @@ private fun EmulationSidebarMenu(
                                             SettingsToggle(
                                                 title = stringResource(R.string.settings_frame_limiter),
                                                 checked = uiState.frameLimitEnabled,
-                                                onCheckedChange = onSetFrameLimitEnabled,
+                                                onCheckedChange = actions::setFrameLimitEnabled,
                                                 helpText = stringResource(R.string.settings_help_frame_limiter),
-                                                onResetToDefault = { onSetFrameLimitEnabled(globalDefaults.frameLimitEnabled) }
+                                                onResetToDefault = { actions.setFrameLimitEnabled(globalDefaults.frameLimitEnabled) }
                                             )
                                         }
 
@@ -5793,17 +5583,17 @@ private fun EmulationSidebarMenu(
                                                 ),
                                                 currentValue = if (uiState.targetFps <= 0) 0 else 1,
                                                 onValueChange = { mode ->
-                                                    onSetTargetFps(
+                                                    actions.setTargetFps(
                                                         if (mode == 0) 0 else resolveManualTargetFps(uiState.targetFps, globalDefaults.targetFps)
                                                     )
                                                 },
                                                 allowWrap = false,
                                                 helpText = stringResource(R.string.settings_help_target_fps),
-                                                onResetToDefault = { onSetTargetFps(globalDefaults.targetFps) }
+                                                onResetToDefault = { actions.setTargetFps(globalDefaults.targetFps) }
                                             )
                                         }
 
-                                        if (uiState.targetFps > 0) {
+                                        if (frame.targetFpsEnabled) {
                                             row("settings_target_fps", "LiveSliderRow") {
                                                 LiveSliderRow(
                                                     title = stringResource(R.string.settings_target_fps),
@@ -5812,9 +5602,9 @@ private fun EmulationSidebarMenu(
                                                     value = uiState.targetFps.toFloat(),
                                                     range = 20f..120f,
                                                     steps = 99,
-                                                    onValueChange = { onSetTargetFps(it.toInt()) },
+                                                    onValueChange = { actions.setTargetFps(it.toInt()) },
                                                     helpText = stringResource(R.string.settings_help_target_fps),
-                                                    onResetToDefault = { onSetTargetFps(globalDefaults.targetFps) }
+                                                    onResetToDefault = { actions.setTargetFps(globalDefaults.targetFps) }
                                                 )
                                             }
                                         }
@@ -5823,9 +5613,9 @@ private fun EmulationSidebarMenu(
                                             SettingsToggle(
                                                 title = stringResource(R.string.settings_mtvu),
                                                 checked = uiState.enableMtvu,
-                                                onCheckedChange = onSetMtvu,
+                                                onCheckedChange = actions::setMtvu,
                                                 helpText = stringResource(R.string.settings_help_mtvu),
-                                                onResetToDefault = { onSetMtvu(globalDefaults.enableMtvu) }
+                                                onResetToDefault = { actions.setMtvu(globalDefaults.enableMtvu) }
                                             )
                                         }
 
@@ -5833,9 +5623,9 @@ private fun EmulationSidebarMenu(
                                             SettingsToggle(
                                                 title = stringResource(R.string.settings_iop_thread),
                                                 checked = uiState.enableIopThread,
-                                                onCheckedChange = onSetIopThread,
+                                                onCheckedChange = actions::setIopThread,
                                                 helpText = stringResource(R.string.settings_help_iop_thread),
-                                                onResetToDefault = { onSetIopThread(globalDefaults.enableIopThread) }
+                                                onResetToDefault = { actions.setIopThread(globalDefaults.enableIopThread) }
                                             )
                                         }
 
@@ -5843,9 +5633,9 @@ private fun EmulationSidebarMenu(
                                             SettingsToggle(
                                                 title = stringResource(R.string.settings_vu_aot),
                                                 checked = uiState.enableVUAot,
-                                                onCheckedChange = onSetVUAot,
+                                                onCheckedChange = actions::setVUAot,
                                                 helpText = stringResource(R.string.settings_help_vu_aot),
-                                                onResetToDefault = { onSetVUAot(globalDefaults.enableVUAot) }
+                                                onResetToDefault = { actions.setVUAot(globalDefaults.enableVUAot) }
                                             )
                                         }
 
@@ -5854,9 +5644,9 @@ private fun EmulationSidebarMenu(
                                                 title = stringResource(R.string.settings_gs_back_thread),
                                                 checked = uiState.enableGsBackThread,
                                                 enabled = uiState.renderer != 12 && (uiState.renderer == 13 || uiState.hwDownloadMode != 3),
-                                                onCheckedChange = onSetGsBackThread,
+                                                onCheckedChange = actions::setGsBackThread,
                                                 helpText = stringResource(R.string.settings_help_gs_back_thread),
-                                                onResetToDefault = { onSetGsBackThread(globalDefaults.enableGsBackThread) }
+                                                onResetToDefault = { actions.setGsBackThread(globalDefaults.enableGsBackThread) }
                                             )
                                         }
 
@@ -5864,9 +5654,9 @@ private fun EmulationSidebarMenu(
                                             SettingsToggle(
                                                 title = stringResource(R.string.settings_thread_pinning),
                                                 checked = uiState.enableThreadPinning,
-                                                onCheckedChange = onSetThreadPinning,
+                                                onCheckedChange = actions::setThreadPinning,
                                                 helpText = stringResource(R.string.settings_help_thread_pinning),
-                                                onResetToDefault = { onSetThreadPinning(globalDefaults.enableThreadPinning) }
+                                                onResetToDefault = { actions.setThreadPinning(globalDefaults.enableThreadPinning) }
                                             )
                                         }
 
@@ -5874,9 +5664,9 @@ private fun EmulationSidebarMenu(
                                             SettingsToggle(
                                                 title = stringResource(R.string.settings_fast_cdvd),
                                                 checked = uiState.enableFastCdvd,
-                                                onCheckedChange = onSetFastCdvd,
+                                                onCheckedChange = actions::setFastCdvd,
                                                 helpText = stringResource(R.string.settings_help_fast_cdvd),
-                                                onResetToDefault = { onSetFastCdvd(globalDefaults.enableFastCdvd) }
+                                                onResetToDefault = { actions.setFastCdvd(globalDefaults.enableFastCdvd) }
                                             )
                                         }
 
@@ -5884,9 +5674,9 @@ private fun EmulationSidebarMenu(
                                             SettingsToggle(
                                                 title = stringResource(R.string.settings_low_latency_mode),
                                                 checked = uiState.lowLatencyMode,
-                                                onCheckedChange = onSetLowLatencyMode,
+                                                onCheckedChange = actions::setLowLatencyMode,
                                                 helpText = stringResource(R.string.settings_help_low_latency_mode),
-                                                onResetToDefault = { onSetLowLatencyMode(globalDefaults.lowLatencyMode) }
+                                                onResetToDefault = { actions.setLowLatencyMode(globalDefaults.lowLatencyMode) }
                                             )
                                         }
 
@@ -5894,9 +5684,9 @@ private fun EmulationSidebarMenu(
                                             SettingsToggle(
                                                 title = stringResource(R.string.settings_skip_duplicate_frames),
                                                 checked = uiState.skipDuplicateFrames,
-                                                onCheckedChange = onSetSkipDuplicateFrames,
+                                                onCheckedChange = actions::setSkipDuplicateFrames,
                                                 helpText = stringResource(R.string.settings_help_skip_duplicate_frames),
-                                                onResetToDefault = { onSetSkipDuplicateFrames(globalDefaults.skipDuplicateFrames) }
+                                                onResetToDefault = { actions.setSkipDuplicateFrames(globalDefaults.skipDuplicateFrames) }
                                             )
                                         }
 
@@ -5909,9 +5699,9 @@ private fun EmulationSidebarMenu(
                                                     LiveSelectionOption(2, "1/4")
                                                 ),
                                                 currentValue = uiState.frameSkip,
-                                                onValueChange = onSetFrameSkip,
+                                                onValueChange = actions::setFrameSkip,
                                                 helpText = stringResource(R.string.settings_help_frame_skip),
-                                                onResetToDefault = { onSetFrameSkip(globalDefaults.frameSkip) }
+                                                onResetToDefault = { actions.setFrameSkip(globalDefaults.frameSkip) }
                                             )
                                         }
                                     }
@@ -5922,10 +5712,11 @@ private fun EmulationSidebarMenu(
                     }
 
                     EmulationMenuTab.Cheats -> {
+                        val uiState by cheatsTab
                         val cheatsSections = gameMenuSectionsForTab(
                             GameMenuTabId.CHEATS,
-                            uiState.gameMenuSectionOrder
-                        ).filterNot(uiState.hiddenGameMenuSections::contains)
+                            frame.gameMenuSectionOrder
+                        ).filterNot(frame.hiddenGameMenuSections::contains)
                         menuSection(cheatsSections, sectionSpacing) { section ->
                                 when (section) {
                                     GameMenuSectionId.EMULATION_CHEATS -> {
@@ -5939,24 +5730,24 @@ private fun EmulationSidebarMenu(
                         SettingsToggle(
                             title = stringResource(R.string.settings_enable_cheats),
                             checked = uiState.enableCheats,
-                            onCheckedChange = onSetEnableCheats,
+                            onCheckedChange = actions::setEnableCheats,
                             helpText = stringResource(R.string.settings_help_cheats),
-                            onResetToDefault = { onSetEnableCheats(globalDefaults.enableCheats) }
+                            onResetToDefault = { actions.setEnableCheats(globalDefaults.enableCheats) }
                         )
 
                         EmulationCheatPacksSection(
-                            state = cheatPackBrowserState,
+                            state = cheatPackBrowser.value,
                             hasInstalledCheats = uiState.availableCheats.isNotEmpty(),
-                            onLoad = onLoadCheatPacks,
-                            onInstallPack = onInstallCheatPack,
-                            onImportText = onImportCheatPack
+                            onLoad = actions::loadCheatPacks,
+                            onInstallPack = actions::installCheatPack,
+                            onImportText = actions::importCheatPackText
                         )
 
                         EmulationCheatsSection(
                             blocks = uiState.availableCheats,
-                            onCheatToggle = onToggleCheat,
-                            onGroupToggle = onSetCheatGroupEnabled,
-                            onSetAllEnabled = onSetAllCheatsEnabled
+                            onCheatToggle = actions::setCheatEnabled,
+                            onGroupToggle = actions::setCheatGroupEnabled,
+                            onSetAllEnabled = actions::setAllCheatsEnabled
                         )
                                     }
 
@@ -5968,8 +5759,8 @@ private fun EmulationSidebarMenu(
                     EmulationMenuTab.Shaders -> {
                         val shaderSections = gameMenuSectionsForTab(
                             GameMenuTabId.SHADERS,
-                            uiState.gameMenuSectionOrder
-                        ).filterNot(uiState.hiddenGameMenuSections::contains)
+                            frame.gameMenuSectionOrder
+                        ).filterNot(frame.hiddenGameMenuSections::contains)
                         menuSection(shaderSections, sectionSpacing) { section ->
                                 when (section) {
                                     GameMenuSectionId.SHADERS_LIBRARY -> {
@@ -5981,12 +5772,12 @@ private fun EmulationSidebarMenu(
                                         )
 
                                         EmulationShadersSection(
-                                            state = shaderBrowserState,
-                                            onDownloadPack = onDownloadShaderPack,
-                                            onImportPack = onImportShaderPack,
-                                            onSelectPreset = onSelectShaderPreset,
-                                            onUseGlobal = onUseGlobalShader,
-                                            onSetEnabled = onSetInGameShadersEnabled
+                                            state = shaderBrowser.value,
+                                            onDownloadPack = actions::downloadOfficialShaderPack,
+                                            onImportPack = actions::importShaderPack,
+                                            onSelectPreset = actions::selectShaderPreset,
+                                            onUseGlobal = actions::useGlobalShaderSettings,
+                                            onSetEnabled = actions::setInGameShadersEnabled
                                         )
                                     }
 
@@ -5998,8 +5789,8 @@ private fun EmulationSidebarMenu(
                     EmulationMenuTab.Drivers -> {
                         val driverSections = gameMenuSectionsForTab(
                             GameMenuTabId.DRIVERS,
-                            uiState.gameMenuSectionOrder
-                        ).filterNot(uiState.hiddenGameMenuSections::contains)
+                            frame.gameMenuSectionOrder
+                        ).filterNot(frame.hiddenGameMenuSections::contains)
                         // Each driver card is its own keyed lazy item (not one big section item), so a
                         // state update after applying a driver keeps the scroll position.
                         driverSections.forEach { section ->
@@ -6015,13 +5806,13 @@ private fun EmulationSidebarMenu(
                                     }
 
                                     emulationDriversItems(
-                                        state = driverBrowserState,
-                                        onScopeChange = onSetDriverScope,
-                                        onSelect = onSelectDriver,
-                                        onUseGlobal = onUseGlobalDriver,
-                                        onDownload = onDownloadDriver,
+                                        state = driverBrowser.value,
+                                        onScopeChange = actions::setGpuDriverScope,
+                                        onSelect = actions::selectGpuDriver,
+                                        onUseGlobal = actions::useGlobalGpuDriverForGame,
+                                        onDownload = actions::downloadGpuDriver,
                                         onImportClick = importDriverClick,
-                                        onRefreshCatalog = onRefreshDriverCatalog
+                                        onRefreshCatalog = actions::refreshGpuDriverCatalog
                                     )
                                 }
 
@@ -6031,6 +5822,7 @@ private fun EmulationSidebarMenu(
                     }
 
                     EmulationMenuTab.Graphics -> {
+                        val uiState by graphicsTab
                         if (secondaryDisplay != null) {
                             item(key = "second-display-settings") {
                                 SecondaryDisplaySettingsRows(secondaryDisplay, session = secondDisplaySession)
@@ -6038,8 +5830,8 @@ private fun EmulationSidebarMenu(
                         }
                         val graphicsSections = gameMenuSectionsForTab(
                             GameMenuTabId.GRAPHICS,
-                            uiState.gameMenuSectionOrder
-                        ).filterNot(uiState.hiddenGameMenuSections::contains)
+                            frame.gameMenuSectionOrder
+                        ).filterNot(frame.hiddenGameMenuSections::contains)
                         menuRows(graphicsSections) { section ->
                                 when (section) {
                                     GameMenuSectionId.GRAPHICS_DISPLAY -> {
@@ -6061,20 +5853,20 @@ private fun EmulationSidebarMenu(
                                                     LiveSelectionOption(13, stringResource(R.string.settings_renderer_software))
                                                 ),
                                                 currentValue = uiState.renderer,
-                                                onValueChange = onSetRenderer,
+                                                onValueChange = actions::setRenderer,
                                                 allowWrap = false,
                                                 helpText = stringResource(R.string.settings_help_renderer),
-                                                onResetToDefault = { onSetRenderer(globalDefaults.renderer) }
+                                                onResetToDefault = { actions.setRenderer(globalDefaults.renderer) }
                                             )
                                         }
 
-                                        if (uiState.frameGenerationReady) {
+                                        if (frame.frameGenerationReady) {
                                             row("frame_generation_enable", "SettingsToggle") {
                                                 SettingsToggle(
                                                     title = stringResource(R.string.frame_generation_enable),
                                                     checked = uiState.frameGenerationEnabled,
                                                     onCheckedChange = {
-                                                        onSetFrameGeneration(
+                                                        actions.setFrameGeneration(
                                                             FrameGenerationSettings(
                                                                 enabled = it,
                                                                 multiplier = uiState.frameGenerationMultiplier,
@@ -6095,7 +5887,7 @@ private fun EmulationSidebarMenu(
                                                     helpText = stringResource(R.string.help_app_frame_gen_multiplier),
                                                     currentValue = uiState.frameGenerationMultiplier,
                                                     onValueChange = {
-                                                        onSetFrameGeneration(
+                                                        actions.setFrameGeneration(
                                                             FrameGenerationSettings(
                                                                 enabled = uiState.frameGenerationEnabled,
                                                                 multiplier = it,
@@ -6115,7 +5907,7 @@ private fun EmulationSidebarMenu(
                                                         listOf(100 to stringResource(R.string.settings_auto)),
                                                     currentValue = uiState.frameGenerationFlowScale,
                                                     onValueChange = {
-                                                        onSetFrameGeneration(
+                                                        actions.setFrameGeneration(
                                                             FrameGenerationSettings(
                                                                 enabled = uiState.frameGenerationEnabled,
                                                                 multiplier = uiState.frameGenerationMultiplier,
@@ -6134,7 +5926,7 @@ private fun EmulationSidebarMenu(
                                                     title = stringResource(R.string.frame_generation_performance),
                                                     checked = uiState.frameGenerationPerformance,
                                                     onCheckedChange = {
-                                                        onSetFrameGeneration(
+                                                        actions.setFrameGeneration(
                                                             FrameGenerationSettings(
                                                                 enabled = uiState.frameGenerationEnabled,
                                                                 multiplier = uiState.frameGenerationMultiplier,
@@ -6156,7 +5948,7 @@ private fun EmulationSidebarMenu(
                                                     helpText = stringResource(R.string.help_app_frame_gen_target_rate),
                                                     currentValue = uiState.frameGenerationTargetRate,
                                                     onValueChange = {
-                                                        onSetFrameGeneration(
+                                                        actions.setFrameGeneration(
                                                             FrameGenerationSettings(
                                                                 enabled = uiState.frameGenerationEnabled,
                                                                 multiplier = uiState.frameGenerationMultiplier,
@@ -6172,16 +5964,16 @@ private fun EmulationSidebarMenu(
 
                                         row("settings_upscale", "LiveChipsSelectionRow") {
                                             val nativeUpscaleLabel = stringResource(R.string.settings_upscale_native)
-                                            val upscaleOptions = remember(nativeUpscaleLabel, maxUpscaleMultiplier) {
-                                                buildUpscaleOptions(nativeUpscaleLabel, maxUpscaleMultiplier)
+                                            val upscaleOptions = remember(nativeUpscaleLabel, maxUpscaleMultiplier.value) {
+                                                buildUpscaleOptions(nativeUpscaleLabel, maxUpscaleMultiplier.value)
                                             }
                                             LiveChipsSelectionRow(
                                                 title = stringResource(R.string.settings_upscale),
                                                 options = upscaleOptions,
                                                 currentValue = upscaleMultiplierValue(uiState.upscale),
-                                                onValueChange = { onSetUpscale(upscaleKeyToMultiplier(it)) },
+                                                onValueChange = { actions.setUpscale(upscaleKeyToMultiplier(it)) },
                                                 helpText = stringResource(R.string.settings_help_upscale),
-                                                onResetToDefault = { onSetUpscale(globalDefaults.upscaleMultiplier) }
+                                                onResetToDefault = { actions.setUpscale(globalDefaults.upscaleMultiplier) }
                                             )
                                         }
 
@@ -6203,11 +5995,11 @@ private fun EmulationSidebarMenu(
                                                     )
                                                 ),
                                                 currentValue = uiState.aspectRatio,
-                                                onValueChange = onSetAspectRatio,
+                                                onValueChange = actions::setAspectRatio,
                                                 allowWrap = false,
                                                 horizontalScrolling = true,
                                                 helpText = stringResource(R.string.settings_help_aspect_ratio),
-                                                onResetToDefault = { onSetAspectRatio(globalDefaults.aspectRatio) }
+                                                onResetToDefault = { actions.setAspectRatio(globalDefaults.aspectRatio) }
                                             )
                                         }
 
@@ -6237,12 +6029,12 @@ private fun EmulationSidebarMenu(
                                                     )
                                                 ),
                                                 currentValue = uiState.localMultiplayerMode,
-                                                onValueChange = onSetLocalMultiplayerMode,
+                                                onValueChange = actions::setLocalMultiplayerMode,
                                                 allowWrap = false,
                                                 horizontalScrolling = true,
                                                 helpText = stringResource(R.string.emulation_local_multiplayer_help),
                                                 onResetToDefault = {
-                                                    onSetLocalMultiplayerMode(globalDefaults.localMultiplayerMode)
+                                                    actions.setLocalMultiplayerMode(globalDefaults.localMultiplayerMode)
                                                 }
                                             )
                                         }
@@ -6266,13 +6058,13 @@ private fun EmulationSidebarMenu(
                                                 currentValue = cropPreset,
                                                 onValueChange = { preset ->
                                                     when (preset) {
-                                                        0 -> onSetDisplayCrop(DisplayCrop.None)
-                                                        2 -> onSetDisplayCrop(DisplayCrop.ThinEdges)
-                                                        4 -> onSetDisplayCrop(DisplayCrop.SafeEdges)
+                                                        0 -> actions.setDisplayCrop(DisplayCrop.None)
+                                                        2 -> actions.setDisplayCrop(DisplayCrop.ThinEdges)
+                                                        4 -> actions.setDisplayCrop(DisplayCrop.SafeEdges)
                                                     }
                                                 },
                                                 helpText = stringResource(R.string.settings_help_display_crop),
-                                                onResetToDefault = { onSetDisplayCrop(globalDefaults.displayCrop) }
+                                                onResetToDefault = { actions.setDisplayCrop(globalDefaults.displayCrop) }
                                             )
                                         }
                                     }
@@ -6299,11 +6091,11 @@ private fun EmulationSidebarMenu(
                                                     LiveSelectionOption(5, stringResource(R.string.settings_hw_download_mode_asynchronous))
                                                 ),
                                                 currentValue = uiState.hwDownloadMode,
-                                                onValueChange = onSetHwDownloadMode,
+                                                onValueChange = actions::setHwDownloadMode,
                                                 allowWrap = false,
                                                 horizontalScrolling = true,
                                                 helpText = stringResource(R.string.settings_help_hw_download_mode),
-                                                onResetToDefault = { onSetHwDownloadMode(globalDefaults.hwDownloadMode) }
+                                                onResetToDefault = { actions.setHwDownloadMode(globalDefaults.hwDownloadMode) }
                                             )
                                         }
 
@@ -6319,9 +6111,9 @@ private fun EmulationSidebarMenu(
                                                     5 to stringResource(R.string.settings_blending_accuracy_maximum)
                                                 ),
                                                 currentValue = uiState.blendingAccuracy,
-                                                onValueChange = onSetBlendingAccuracy,
+                                                onValueChange = actions::setBlendingAccuracy,
                                                 helpText = stringResource(R.string.settings_help_blending_accuracy),
-                                                onResetToDefault = { onSetBlendingAccuracy(globalDefaults.blendingAccuracy) }
+                                                onResetToDefault = { actions.setBlendingAccuracy(globalDefaults.blendingAccuracy) }
                                             )
                                         }
 
@@ -6334,9 +6126,9 @@ private fun EmulationSidebarMenu(
                                                     2 to stringResource(R.string.settings_texture_preloading_full)
                                                 ),
                                                 currentValue = uiState.texturePreloading,
-                                                onValueChange = onSetTexturePreloading,
+                                                onValueChange = actions::setTexturePreloading,
                                                 helpText = stringResource(R.string.settings_help_texture_preloading),
-                                                onResetToDefault = { onSetTexturePreloading(globalDefaults.texturePreloading) }
+                                                onResetToDefault = { actions.setTexturePreloading(globalDefaults.texturePreloading) }
                                             )
                                         }
 
@@ -6350,9 +6142,9 @@ private fun EmulationSidebarMenu(
                                                     3 to stringResource(R.string.settings_bilinear_filtering_no_sprite)
                                                 ),
                                                 currentValue = uiState.textureFiltering,
-                                                onValueChange = onSetTextureFiltering,
+                                                onValueChange = actions::setTextureFiltering,
                                                 helpText = stringResource(R.string.settings_help_bilinear_filtering),
-                                                onResetToDefault = { onSetTextureFiltering(globalDefaults.textureFiltering) }
+                                                onResetToDefault = { actions.setTextureFiltering(globalDefaults.textureFiltering) }
                                             )
                                         }
 
@@ -6366,9 +6158,9 @@ private fun EmulationSidebarMenu(
                                                     2 to stringResource(R.string.settings_trilinear_filtering_forced)
                                                 ),
                                                 currentValue = uiState.trilinearFiltering,
-                                                onValueChange = onSetTrilinearFiltering,
+                                                onValueChange = actions::setTrilinearFiltering,
                                                 helpText = stringResource(R.string.settings_help_trilinear_filtering),
-                                                onResetToDefault = { onSetTrilinearFiltering(globalDefaults.trilinearFiltering) }
+                                                onResetToDefault = { actions.setTrilinearFiltering(globalDefaults.trilinearFiltering) }
                                             )
                                         }
 
@@ -6383,9 +6175,9 @@ private fun EmulationSidebarMenu(
                                                     16 to "16x"
                                                 ),
                                                 currentValue = uiState.anisotropicFiltering,
-                                                onValueChange = onSetAnisotropicFiltering,
+                                                onValueChange = actions::setAnisotropicFiltering,
                                                 helpText = stringResource(R.string.settings_help_anisotropic_filtering),
-                                                onResetToDefault = { onSetAnisotropicFiltering(globalDefaults.anisotropicFiltering) }
+                                                onResetToDefault = { actions.setAnisotropicFiltering(globalDefaults.anisotropicFiltering) }
                                             )
                                         }
 
@@ -6393,9 +6185,9 @@ private fun EmulationSidebarMenu(
                                             SettingsToggle(
                                                 title = stringResource(R.string.settings_fxaa),
                                                 checked = uiState.enableFxaa,
-                                                onCheckedChange = onSetEnableFxaa,
+                                                onCheckedChange = actions::setEnableFxaa,
                                                 helpText = stringResource(R.string.settings_help_fxaa),
-                                                onResetToDefault = { onSetEnableFxaa(globalDefaults.enableFxaa) }
+                                                onResetToDefault = { actions.setEnableFxaa(globalDefaults.enableFxaa) }
                                             )
                                         }
 
@@ -6409,9 +6201,9 @@ private fun EmulationSidebarMenu(
                                                     3 to stringResource(R.string.settings_sgsr_performance)
                                                 ),
                                                 currentValue = uiState.sgsrMode,
-                                                onValueChange = onSetSgsrMode,
+                                                onValueChange = actions::setSgsrMode,
                                                 helpText = stringResource(R.string.settings_help_sgsr),
-                                                onResetToDefault = { onSetSgsrMode(globalDefaults.sgsrMode) }
+                                                onResetToDefault = { actions.setSgsrMode(globalDefaults.sgsrMode) }
                                             )
                                         }
 
@@ -6424,13 +6216,13 @@ private fun EmulationSidebarMenu(
                                                     2 to stringResource(R.string.settings_cas_mode_sharpen_resize)
                                                 ),
                                                 currentValue = uiState.casMode,
-                                                onValueChange = onSetCasMode,
+                                                onValueChange = actions::setCasMode,
                                                 helpText = stringResource(R.string.settings_help_cas),
-                                                onResetToDefault = { onSetCasMode(globalDefaults.casMode) }
+                                                onResetToDefault = { actions.setCasMode(globalDefaults.casMode) }
                                             )
                                         }
 
-                                        if (uiState.casMode != 0) {
+                                        if (frame.casEnabled) {
                                             row("settings_cas_sharpness", "LiveSliderRow") {
                                                 LiveSliderRow(
                                                     title = stringResource(R.string.settings_cas_sharpness),
@@ -6438,9 +6230,9 @@ private fun EmulationSidebarMenu(
                                                     value = uiState.casSharpness.toFloat(),
                                                     range = 0f..100f,
                                                     steps = 99,
-                                                    onValueChange = { onSetCasSharpness(it.toInt()) },
+                                                    onValueChange = { actions.setCasSharpness(it.toInt()) },
                                                     helpText = stringResource(R.string.settings_help_cas_sharpness),
-                                                    onResetToDefault = { onSetCasSharpness(globalDefaults.casSharpness) }
+                                                    onResetToDefault = { actions.setCasSharpness(globalDefaults.casSharpness) }
                                                 )
                                             }
                                         }
@@ -6459,9 +6251,9 @@ private fun EmulationSidebarMenu(
                                                     7 to stringResource(R.string.settings_tv_shader_nx_agss)
                                                 ),
                                                 currentValue = uiState.tvShader,
-                                                onValueChange = onSetTvShader,
+                                                onValueChange = actions::setTvShader,
                                                 helpText = stringResource(R.string.settings_help_tv_shader),
-                                                onResetToDefault = { onSetTvShader(globalDefaults.tvShader) }
+                                                onResetToDefault = { actions.setTvShader(globalDefaults.tvShader) }
                                             )
                                         }
 
@@ -6469,9 +6261,9 @@ private fun EmulationSidebarMenu(
                                             SettingsToggle(
                                                 title = stringResource(R.string.settings_hw_mipmapping),
                                                 checked = uiState.enableHwMipmapping,
-                                                onCheckedChange = onSetEnableHwMipmapping,
+                                                onCheckedChange = actions::setEnableHwMipmapping,
                                                 helpText = stringResource(R.string.settings_help_hw_mipmapping),
-                                                onResetToDefault = { onSetEnableHwMipmapping(globalDefaults.enableHwMipmapping) }
+                                                onResetToDefault = { actions.setEnableHwMipmapping(globalDefaults.enableHwMipmapping) }
                                             )
                                         }
                                     }
@@ -6494,9 +6286,9 @@ private fun EmulationSidebarMenu(
                                                 value = uiState.shadeBoostBrightness.toFloat(),
                                                 range = 1f..100f,
                                                 steps = 98,
-                                                onValueChange = { onSetShadeBoostBrightness(it.toInt()) },
+                                                onValueChange = { actions.setShadeBoostBrightness(it.toInt()) },
                                                 helpText = stringResource(R.string.settings_help_shadeboost_brightness),
-                                                onResetToDefault = { onSetShadeBoostBrightness(globalDefaults.shadeBoostBrightness) }
+                                                onResetToDefault = { actions.setShadeBoostBrightness(globalDefaults.shadeBoostBrightness) }
                                             )
                                         }
 
@@ -6507,9 +6299,9 @@ private fun EmulationSidebarMenu(
                                                 value = uiState.shadeBoostContrast.toFloat(),
                                                 range = 1f..100f,
                                                 steps = 98,
-                                                onValueChange = { onSetShadeBoostContrast(it.toInt()) },
+                                                onValueChange = { actions.setShadeBoostContrast(it.toInt()) },
                                                 helpText = stringResource(R.string.settings_help_shadeboost_contrast),
-                                                onResetToDefault = { onSetShadeBoostContrast(globalDefaults.shadeBoostContrast) }
+                                                onResetToDefault = { actions.setShadeBoostContrast(globalDefaults.shadeBoostContrast) }
                                             )
                                         }
 
@@ -6520,9 +6312,9 @@ private fun EmulationSidebarMenu(
                                                 value = uiState.shadeBoostSaturation.toFloat(),
                                                 range = 1f..100f,
                                                 steps = 98,
-                                                onValueChange = { onSetShadeBoostSaturation(it.toInt()) },
+                                                onValueChange = { actions.setShadeBoostSaturation(it.toInt()) },
                                                 helpText = stringResource(R.string.settings_help_shadeboost_saturation),
-                                                onResetToDefault = { onSetShadeBoostSaturation(globalDefaults.shadeBoostSaturation) }
+                                                onResetToDefault = { actions.setShadeBoostSaturation(globalDefaults.shadeBoostSaturation) }
                                             )
                                         }
 
@@ -6533,9 +6325,9 @@ private fun EmulationSidebarMenu(
                                                 value = uiState.shadeBoostGamma.toFloat(),
                                                 range = 1f..100f,
                                                 steps = 98,
-                                                onValueChange = { onSetShadeBoostGamma(it.toInt()) },
+                                                onValueChange = { actions.setShadeBoostGamma(it.toInt()) },
                                                 helpText = stringResource(R.string.settings_help_shadeboost_gamma),
-                                                onResetToDefault = { onSetShadeBoostGamma(globalDefaults.shadeBoostGamma) }
+                                                onResetToDefault = { actions.setShadeBoostGamma(globalDefaults.shadeBoostGamma) }
                                             )
                                         }
                                     }
@@ -6546,10 +6338,11 @@ private fun EmulationSidebarMenu(
                     }
 
                     EmulationMenuTab.Fixes -> {
+                        val uiState by fixesTab
                         val fixesSections = gameMenuSectionsForTab(
                             GameMenuTabId.FIXES,
-                            uiState.gameMenuSectionOrder
-                        ).filterNot(uiState.hiddenGameMenuSections::contains)
+                            frame.gameMenuSectionOrder
+                        ).filterNot(frame.hiddenGameMenuSections::contains)
                         menuRows(fixesSections) { section ->
                                 when (section) {
                                     GameMenuSectionId.FIXES_PATCHES -> {
@@ -6566,9 +6359,9 @@ private fun EmulationSidebarMenu(
                                             SettingsToggle(
                                                 title = stringResource(R.string.settings_widescreen_patches),
                                                 checked = uiState.widescreenPatches,
-                                                onCheckedChange = onSetEnableWidescreenPatches,
+                                                onCheckedChange = actions::setEnableWidescreenPatches,
                                                 helpText = stringResource(R.string.settings_help_widescreen_patches),
-                                                onResetToDefault = { onSetEnableWidescreenPatches(globalDefaults.enableWidescreenPatches) }
+                                                onResetToDefault = { actions.setEnableWidescreenPatches(globalDefaults.enableWidescreenPatches) }
                                             )
                                         }
 
@@ -6576,9 +6369,9 @@ private fun EmulationSidebarMenu(
                                             SettingsToggle(
                                                 title = stringResource(R.string.settings_no_interlacing_patches),
                                                 checked = uiState.noInterlacingPatches,
-                                                onCheckedChange = onSetEnableNoInterlacingPatches,
+                                                onCheckedChange = actions::setEnableNoInterlacingPatches,
                                                 helpText = stringResource(R.string.settings_help_no_interlacing_patches),
-                                                onResetToDefault = { onSetEnableNoInterlacingPatches(globalDefaults.enableNoInterlacingPatches) }
+                                                onResetToDefault = { actions.setEnableNoInterlacingPatches(globalDefaults.enableNoInterlacingPatches) }
                                             )
                                         }
 
@@ -6586,9 +6379,9 @@ private fun EmulationSidebarMenu(
                                             SettingsToggle(
                                                 title = stringResource(R.string.settings_anti_blur),
                                                 checked = uiState.antiBlur,
-                                                onCheckedChange = onSetAntiBlur,
+                                                onCheckedChange = actions::setAntiBlur,
                                                 helpText = stringResource(R.string.settings_help_anti_blur),
-                                                onResetToDefault = { onSetAntiBlur(globalDefaults.antiBlur) }
+                                                onResetToDefault = { actions.setAntiBlur(globalDefaults.antiBlur) }
                                             )
                                         }
                                     }
@@ -6614,9 +6407,9 @@ private fun EmulationSidebarMenu(
                                                     }
                                                 },
                                                 currentValue = uiState.cpuSpriteRenderSize,
-                                                onValueChange = onSetCpuSpriteRenderSize,
+                                                onValueChange = actions::setCpuSpriteRenderSize,
                                                 helpText = stringResource(R.string.settings_help_cpu_sprite_render_size),
-                                                onResetToDefault = { onSetCpuSpriteRenderSize(globalDefaults.cpuSpriteRenderSize) }
+                                                onResetToDefault = { actions.setCpuSpriteRenderSize(globalDefaults.cpuSpriteRenderSize) }
                                             )
                                         }
 
@@ -6629,9 +6422,9 @@ private fun EmulationSidebarMenu(
                                                     2 to stringResource(R.string.settings_cpu_sprite_render_level_blended)
                                                 ),
                                                 currentValue = uiState.cpuSpriteRenderLevel,
-                                                onValueChange = onSetCpuSpriteRenderLevel,
+                                                onValueChange = actions::setCpuSpriteRenderLevel,
                                                 helpText = stringResource(R.string.settings_help_cpu_sprite_render_level),
-                                                onResetToDefault = { onSetCpuSpriteRenderLevel(globalDefaults.cpuSpriteRenderLevel) }
+                                                onResetToDefault = { actions.setCpuSpriteRenderLevel(globalDefaults.cpuSpriteRenderLevel) }
                                             )
                                         }
 
@@ -6644,9 +6437,9 @@ private fun EmulationSidebarMenu(
                                                     2 to stringResource(R.string.settings_aggressive_short)
                                                 ),
                                                 currentValue = uiState.softwareClutRender,
-                                                onValueChange = onSetSoftwareClutRender,
+                                                onValueChange = actions::setSoftwareClutRender,
                                                 helpText = stringResource(R.string.settings_help_software_clut_render),
-                                                onResetToDefault = { onSetSoftwareClutRender(globalDefaults.softwareClutRender) }
+                                                onResetToDefault = { actions.setSoftwareClutRender(globalDefaults.softwareClutRender) }
                                             )
                                         }
 
@@ -6659,9 +6452,9 @@ private fun EmulationSidebarMenu(
                                                     2 to stringResource(R.string.settings_gpu_target_clut_inside)
                                                 ),
                                                 currentValue = uiState.gpuTargetClutMode,
-                                                onValueChange = onSetGpuTargetClutMode,
+                                                onValueChange = actions::setGpuTargetClutMode,
                                                 helpText = stringResource(R.string.settings_help_gpu_target_clut),
-                                                onResetToDefault = { onSetGpuTargetClutMode(globalDefaults.gpuTargetClutMode) }
+                                                onResetToDefault = { actions.setGpuTargetClutMode(globalDefaults.gpuTargetClutMode) }
                                             )
                                         }
 
@@ -6674,9 +6467,9 @@ private fun EmulationSidebarMenu(
                                                     2 to stringResource(R.string.settings_auto_flush_all)
                                                 ),
                                                 currentValue = uiState.autoFlushHardware,
-                                                onValueChange = onSetAutoFlushHardware,
+                                                onValueChange = actions::setAutoFlushHardware,
                                                 helpText = stringResource(R.string.settings_help_auto_flush_hardware),
-                                                onResetToDefault = { onSetAutoFlushHardware(globalDefaults.autoFlushHardware) }
+                                                onResetToDefault = { actions.setAutoFlushHardware(globalDefaults.autoFlushHardware) }
                                             )
                                         }
 
@@ -6687,9 +6480,9 @@ private fun EmulationSidebarMenu(
                                                 value = uiState.skipDrawStart.toFloat(),
                                                 range = 0f..100f,
                                                 steps = 99,
-                                                onValueChange = { onSetSkipDrawStart(it.toInt()) },
+                                                onValueChange = { actions.setSkipDrawStart(it.toInt()) },
                                                 helpText = stringResource(R.string.settings_help_skip_draw_start),
-                                                onResetToDefault = { onSetSkipDrawStart(globalDefaults.skipDrawStart) }
+                                                onResetToDefault = { actions.setSkipDrawStart(globalDefaults.skipDrawStart) }
                                             )
                                         }
 
@@ -6700,9 +6493,9 @@ private fun EmulationSidebarMenu(
                                                 value = uiState.skipDrawEnd.toFloat(),
                                                 range = 0f..100f,
                                                 steps = 99,
-                                                onValueChange = { onSetSkipDrawEnd(it.toInt()) },
+                                                onValueChange = { actions.setSkipDrawEnd(it.toInt()) },
                                                 helpText = stringResource(R.string.settings_help_skip_draw_end),
-                                                onResetToDefault = { onSetSkipDrawEnd(globalDefaults.skipDrawEnd) }
+                                                onResetToDefault = { actions.setSkipDrawEnd(globalDefaults.skipDrawEnd) }
                                             )
                                         }
 
@@ -6710,9 +6503,9 @@ private fun EmulationSidebarMenu(
                                             SettingsToggle(
                                                 title = stringResource(R.string.settings_cpu_framebuffer_conversion),
                                                 checked = uiState.cpuFramebufferConversion,
-                                                onCheckedChange = onSetCpuFramebufferConversion,
+                                                onCheckedChange = actions::setCpuFramebufferConversion,
                                                 helpText = stringResource(R.string.settings_help_cpu_framebuffer_conversion),
-                                                onResetToDefault = { onSetCpuFramebufferConversion(globalDefaults.cpuFramebufferConversion) }
+                                                onResetToDefault = { actions.setCpuFramebufferConversion(globalDefaults.cpuFramebufferConversion) }
                                             )
                                         }
 
@@ -6720,9 +6513,9 @@ private fun EmulationSidebarMenu(
                                             SettingsToggle(
                                                 title = stringResource(R.string.settings_disable_depth_conversion),
                                                 checked = uiState.disableDepthConversion,
-                                                onCheckedChange = onSetDisableDepthConversion,
+                                                onCheckedChange = actions::setDisableDepthConversion,
                                                 helpText = stringResource(R.string.settings_help_disable_depth_conversion),
-                                                onResetToDefault = { onSetDisableDepthConversion(globalDefaults.disableDepthConversion) }
+                                                onResetToDefault = { actions.setDisableDepthConversion(globalDefaults.disableDepthConversion) }
                                             )
                                         }
 
@@ -6730,9 +6523,9 @@ private fun EmulationSidebarMenu(
                                             SettingsToggle(
                                                 title = stringResource(R.string.settings_disable_safe_features),
                                                 checked = uiState.disableSafeFeatures,
-                                                onCheckedChange = onSetDisableSafeFeatures,
+                                                onCheckedChange = actions::setDisableSafeFeatures,
                                                 helpText = stringResource(R.string.settings_help_disable_safe_features),
-                                                onResetToDefault = { onSetDisableSafeFeatures(globalDefaults.disableSafeFeatures) }
+                                                onResetToDefault = { actions.setDisableSafeFeatures(globalDefaults.disableSafeFeatures) }
                                             )
                                         }
 
@@ -6740,9 +6533,9 @@ private fun EmulationSidebarMenu(
                                             SettingsToggle(
                                                 title = stringResource(R.string.settings_disable_render_fixes),
                                                 checked = uiState.disableRenderFixes,
-                                                onCheckedChange = onSetDisableRenderFixes,
+                                                onCheckedChange = actions::setDisableRenderFixes,
                                                 helpText = stringResource(R.string.settings_help_disable_render_fixes),
-                                                onResetToDefault = { onSetDisableRenderFixes(globalDefaults.disableRenderFixes) }
+                                                onResetToDefault = { actions.setDisableRenderFixes(globalDefaults.disableRenderFixes) }
                                             )
                                         }
 
@@ -6750,9 +6543,9 @@ private fun EmulationSidebarMenu(
                                             SettingsToggle(
                                                 title = stringResource(R.string.settings_preload_frame_data),
                                                 checked = uiState.preloadFrameData,
-                                                onCheckedChange = onSetPreloadFrameData,
+                                                onCheckedChange = actions::setPreloadFrameData,
                                                 helpText = stringResource(R.string.settings_help_preload_frame_data),
-                                                onResetToDefault = { onSetPreloadFrameData(globalDefaults.preloadFrameData) }
+                                                onResetToDefault = { actions.setPreloadFrameData(globalDefaults.preloadFrameData) }
                                             )
                                         }
 
@@ -6760,9 +6553,9 @@ private fun EmulationSidebarMenu(
                                             SettingsToggle(
                                                 title = stringResource(R.string.settings_disable_partial_invalidation),
                                                 checked = uiState.disablePartialInvalidation,
-                                                onCheckedChange = onSetDisablePartialInvalidation,
+                                                onCheckedChange = actions::setDisablePartialInvalidation,
                                                 helpText = stringResource(R.string.settings_help_disable_partial_invalidation),
-                                                onResetToDefault = { onSetDisablePartialInvalidation(globalDefaults.disablePartialInvalidation) }
+                                                onResetToDefault = { actions.setDisablePartialInvalidation(globalDefaults.disablePartialInvalidation) }
                                             )
                                         }
 
@@ -6775,9 +6568,9 @@ private fun EmulationSidebarMenu(
                                                     2 to stringResource(R.string.settings_texture_inside_rt_merge)
                                                 ),
                                                 currentValue = uiState.textureInsideRt,
-                                                onValueChange = onSetTextureInsideRt,
+                                                onValueChange = actions::setTextureInsideRt,
                                                 helpText = stringResource(R.string.settings_help_texture_inside_rt),
-                                                onResetToDefault = { onSetTextureInsideRt(globalDefaults.textureInsideRt) }
+                                                onResetToDefault = { actions.setTextureInsideRt(globalDefaults.textureInsideRt) }
                                             )
                                         }
 
@@ -6785,9 +6578,9 @@ private fun EmulationSidebarMenu(
                                             SettingsToggle(
                                                 title = stringResource(R.string.settings_read_targets_on_close),
                                                 checked = uiState.readTargetsOnClose,
-                                                onCheckedChange = onSetReadTargetsOnClose,
+                                                onCheckedChange = actions::setReadTargetsOnClose,
                                                 helpText = stringResource(R.string.settings_help_read_targets_on_close),
-                                                onResetToDefault = { onSetReadTargetsOnClose(globalDefaults.readTargetsOnClose) }
+                                                onResetToDefault = { actions.setReadTargetsOnClose(globalDefaults.readTargetsOnClose) }
                                             )
                                         }
 
@@ -6795,9 +6588,9 @@ private fun EmulationSidebarMenu(
                                             SettingsToggle(
                                                 title = stringResource(R.string.settings_estimate_texture_region),
                                                 checked = uiState.estimateTextureRegion,
-                                                onCheckedChange = onSetEstimateTextureRegion,
+                                                onCheckedChange = actions::setEstimateTextureRegion,
                                                 helpText = stringResource(R.string.settings_help_estimate_texture_region),
-                                                onResetToDefault = { onSetEstimateTextureRegion(globalDefaults.estimateTextureRegion) }
+                                                onResetToDefault = { actions.setEstimateTextureRegion(globalDefaults.estimateTextureRegion) }
                                             )
                                         }
 
@@ -6805,9 +6598,9 @@ private fun EmulationSidebarMenu(
                                             SettingsToggle(
                                                 title = stringResource(R.string.settings_gpu_palette_conversion),
                                                 checked = uiState.gpuPaletteConversion,
-                                                onCheckedChange = onSetGpuPaletteConversion,
+                                                onCheckedChange = actions::setGpuPaletteConversion,
                                                 helpText = stringResource(R.string.settings_help_gpu_palette_conversion),
-                                                onResetToDefault = { onSetGpuPaletteConversion(globalDefaults.gpuPaletteConversion) }
+                                                onResetToDefault = { actions.setGpuPaletteConversion(globalDefaults.gpuPaletteConversion) }
                                             )
                                         }
                                     }
@@ -6834,9 +6627,9 @@ private fun EmulationSidebarMenu(
                                                     5 to stringResource(R.string.settings_half_pixel_native_tex)
                                                 ),
                                                 currentValue = uiState.halfPixelOffset,
-                                                onValueChange = onSetHalfPixelOffset,
+                                                onValueChange = actions::setHalfPixelOffset,
                                                 helpText = stringResource(R.string.settings_help_half_pixel_offset),
-                                                onResetToDefault = { onSetHalfPixelOffset(globalDefaults.halfPixelOffset) }
+                                                onResetToDefault = { actions.setHalfPixelOffset(globalDefaults.halfPixelOffset) }
                                             )
                                         }
 
@@ -6851,9 +6644,9 @@ private fun EmulationSidebarMenu(
                                                     4 to stringResource(R.string.settings_native_scaling_aggressive_maintain_upscale)
                                                 ),
                                                 currentValue = uiState.nativeScaling,
-                                                onValueChange = onSetNativeScaling,
+                                                onValueChange = actions::setNativeScaling,
                                                 helpText = stringResource(R.string.settings_help_native_scaling),
-                                                onResetToDefault = { onSetNativeScaling(globalDefaults.nativeScaling) }
+                                                onResetToDefault = { actions.setNativeScaling(globalDefaults.nativeScaling) }
                                             )
                                         }
 
@@ -6866,9 +6659,9 @@ private fun EmulationSidebarMenu(
                                                     2 to stringResource(R.string.settings_round_sprite_full)
                                                 ),
                                                 currentValue = uiState.roundSprite,
-                                                onValueChange = onSetRoundSprite,
+                                                onValueChange = actions::setRoundSprite,
                                                 helpText = stringResource(R.string.settings_help_round_sprite),
-                                                onResetToDefault = { onSetRoundSprite(globalDefaults.roundSprite) }
+                                                onResetToDefault = { actions.setRoundSprite(globalDefaults.roundSprite) }
                                             )
                                         }
 
@@ -6881,9 +6674,9 @@ private fun EmulationSidebarMenu(
                                                     2 to stringResource(R.string.settings_bilinear_upscale_force_nearest)
                                                 ),
                                                 currentValue = uiState.bilinearUpscale,
-                                                onValueChange = onSetBilinearUpscale,
+                                                onValueChange = actions::setBilinearUpscale,
                                                 helpText = stringResource(R.string.settings_help_bilinear_upscale),
-                                                onResetToDefault = { onSetBilinearUpscale(globalDefaults.bilinearUpscale) }
+                                                onResetToDefault = { actions.setBilinearUpscale(globalDefaults.bilinearUpscale) }
                                             )
                                         }
 
@@ -6894,9 +6687,9 @@ private fun EmulationSidebarMenu(
                                                 value = uiState.textureOffsetX.toFloat(),
                                                 range = -512f..512f,
                                                 steps = 1023,
-                                                onValueChange = { onSetTextureOffsetX(it.toInt()) },
+                                                onValueChange = { actions.setTextureOffsetX(it.toInt()) },
                                                 helpText = stringResource(R.string.settings_help_texture_offset_x),
-                                                onResetToDefault = { onSetTextureOffsetX(globalDefaults.textureOffsetX) }
+                                                onResetToDefault = { actions.setTextureOffsetX(globalDefaults.textureOffsetX) }
                                             )
                                         }
 
@@ -6907,9 +6700,9 @@ private fun EmulationSidebarMenu(
                                                 value = uiState.textureOffsetY.toFloat(),
                                                 range = -512f..512f,
                                                 steps = 1023,
-                                                onValueChange = { onSetTextureOffsetY(it.toInt()) },
+                                                onValueChange = { actions.setTextureOffsetY(it.toInt()) },
                                                 helpText = stringResource(R.string.settings_help_texture_offset_y),
-                                                onResetToDefault = { onSetTextureOffsetY(globalDefaults.textureOffsetY) }
+                                                onResetToDefault = { actions.setTextureOffsetY(globalDefaults.textureOffsetY) }
                                             )
                                         }
 
@@ -6917,9 +6710,9 @@ private fun EmulationSidebarMenu(
                                             SettingsToggle(
                                                 title = stringResource(R.string.settings_align_sprite),
                                                 checked = uiState.alignSprite,
-                                                onCheckedChange = onSetAlignSprite,
+                                                onCheckedChange = actions::setAlignSprite,
                                                 helpText = stringResource(R.string.settings_help_align_sprite),
-                                                onResetToDefault = { onSetAlignSprite(globalDefaults.alignSprite) }
+                                                onResetToDefault = { actions.setAlignSprite(globalDefaults.alignSprite) }
                                             )
                                         }
 
@@ -6927,9 +6720,9 @@ private fun EmulationSidebarMenu(
                                             SettingsToggle(
                                                 title = stringResource(R.string.settings_merge_sprite),
                                                 checked = uiState.mergeSprite,
-                                                onCheckedChange = onSetMergeSprite,
+                                                onCheckedChange = actions::setMergeSprite,
                                                 helpText = stringResource(R.string.settings_help_merge_sprite),
-                                                onResetToDefault = { onSetMergeSprite(globalDefaults.mergeSprite) }
+                                                onResetToDefault = { actions.setMergeSprite(globalDefaults.mergeSprite) }
                                             )
                                         }
 
@@ -6937,9 +6730,9 @@ private fun EmulationSidebarMenu(
                                             SettingsToggle(
                                                 title = stringResource(R.string.settings_force_even_sprite_position),
                                                 checked = uiState.forceEvenSpritePosition,
-                                                onCheckedChange = onSetForceEvenSpritePosition,
+                                                onCheckedChange = actions::setForceEvenSpritePosition,
                                                 helpText = stringResource(R.string.settings_help_force_even_sprite_position),
-                                                onResetToDefault = { onSetForceEvenSpritePosition(globalDefaults.forceEvenSpritePosition) }
+                                                onResetToDefault = { actions.setForceEvenSpritePosition(globalDefaults.forceEvenSpritePosition) }
                                             )
                                         }
 
@@ -6947,9 +6740,9 @@ private fun EmulationSidebarMenu(
                                             SettingsToggle(
                                                 title = stringResource(R.string.settings_native_palette_draw),
                                                 checked = uiState.nativePaletteDraw,
-                                                onCheckedChange = onSetNativePaletteDraw,
+                                                onCheckedChange = actions::setNativePaletteDraw,
                                                 helpText = stringResource(R.string.settings_help_native_palette_draw),
-                                                onResetToDefault = { onSetNativePaletteDraw(globalDefaults.nativePaletteDraw) }
+                                                onResetToDefault = { actions.setNativePaletteDraw(globalDefaults.nativePaletteDraw) }
                                             )
                                         }
                                     }
@@ -6960,8 +6753,9 @@ private fun EmulationSidebarMenu(
                     }
 
                     EmulationMenuTab.Achievements -> {
+                        val uiState by achievementsTab
                         item {
-                        if (GameMenuSectionId.ACHIEVEMENTS_PROGRESS !in uiState.hiddenGameMenuSections) {
+                        if (GameMenuSectionId.ACHIEVEMENTS_PROGRESS !in frame.hiddenGameMenuSections) {
                             OverlayAchievementsPane(
                                 gamePath = currentGamePath,
                                 currentGameTitle = uiState.currentGameTitle,
@@ -6974,7 +6768,7 @@ private fun EmulationSidebarMenu(
     }
 
     GameMenuLayoutHost(
-        style = uiState.gameMenuLayoutStyle,
+        style = frame.gameMenuLayoutStyle,
         modifier = modifier,
         menuTabs = menuTabs,
         selectedMenuTab = selectedMenuTab,
@@ -6987,6 +6781,69 @@ private fun EmulationSidebarMenu(
         onClose = onClose,
         content = menuContent
     )
+}
+
+/**
+ * The on-screen controls' slice, read in this host's own recomposition scope (plan B1): a change to
+ * the controls recomposes the controls, and a change elsewhere does not reach them.
+ */
+@Composable
+private fun EmulationOverlayHost(state: State<OverlayUiState>, content: @Composable (OverlayUiState) -> Unit) =
+    content(state.value)
+
+/**
+ * Moves the light-gun aim while a stick is held (plan B8). A physical stick reports at input rate and
+ * the touch aim stick at touch rate, so both are read here, in this small scope, and never by the game
+ * screen. The aim keeps moving every 16 ms while the stick stays off centre.
+ */
+@Composable
+private fun LightGunStickDriver(
+    active: Boolean,
+    releaseTouchStick: Boolean,
+    padIndex: Int,
+    touchStick: MutableState<Offset>,
+    onStop: () -> Unit,
+    onAdvance: (Float, Float) -> Unit
+) {
+    val physicalSticks by GamepadManager.lightGunStickByPad.collectAsState()
+    val touch = touchStick.value
+    LaunchedEffect(active, releaseTouchStick, physicalSticks, touch, padIndex) {
+        if (!active) {
+            onStop()
+            if (releaseTouchStick) touchStick.value = Offset.Zero
+            return@LaunchedEffect
+        }
+        val physical = physicalSticks[padIndex]
+            ?.takeIf { it.first != 0f || it.second != 0f }
+            ?: physicalSticks.values.firstOrNull { it.first != 0f || it.second != 0f }
+        val vector = if (physical != null) Offset(physical.first, physical.second) else touch
+        if (vector == Offset.Zero) {
+            onStop()
+            return@LaunchedEffect
+        }
+        while (true) {
+            onAdvance(vector.x, vector.y)
+            delay(16)
+        }
+    }
+}
+
+/** Runs [content] with [state]'s value in its own recomposition scope, keeping the read out of the caller. */
+@Composable
+private fun <T> ReadScope(state: State<T>, content: @Composable (T) -> Unit) = content(state.value)
+
+/** What the game surface's refresh rate depends on (see `surfaceRefresh` in [EmulationScreen]). */
+private data class SurfaceRefreshRequest(val rate: Float, val lowLatency: Boolean)
+
+/** Toasts and status messages, read in the host's own scope like [EmulationOverlayHost]. */
+@Composable
+private fun EmulationHudHost(state: State<HudUiState>, content: @Composable (HudUiState) -> Unit) =
+    content(state.value)
+
+/** Reads the driver browser in its own scope, so its updates do not recompose the menu frame. */
+@Composable
+private fun DriverMessageHost(state: State<GpuDriverBrowserState>, onMessageShown: () -> Unit) {
+    DriverMessageEffect(state = state.value, onMessageShown = onMessageShown)
 }
 
 @Composable
@@ -7300,7 +7157,8 @@ private fun GameMenuVerticalNavigation(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .verticalScroll(railScrollState)
+                // Same fade as the horizontal tab strips, only on the side that can still scroll.
+                .fadingVerticalScroll(railScrollState, fadeHeight = 32.dp, edgeAlpha = 0f)
                 .padding(vertical = 16.dp, horizontal = if (showLabels) 12.dp else 10.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -8362,7 +8220,7 @@ private fun ConnectedInputBadge(
 }
 
 @Composable
-private fun SettingsToggle(
+internal fun SettingsToggle(
     title: String,
     checked: Boolean,
     enabled: Boolean = true,
@@ -8389,6 +8247,11 @@ private fun SettingsToggle(
                     }
                 } else null
             )
+            // The row is the switch: TalkBack and the tests hear "switch, on/off", not a bare button.
+            .semantics {
+                role = Role.Switch
+                toggleableState = ToggleableState(checked)
+            }
             .gamepadFocusableCard(
                 shape = shape,
                 interactionSource = interactionSource,

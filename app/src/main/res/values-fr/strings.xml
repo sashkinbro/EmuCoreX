@@ -1012,6 +1012,7 @@
     <string name="settings_touch_controls_section">Contrôles tactiles</string>
     <string name="settings_gamepad_controls_section">Manette physique</string>
     <string name="settings_gamepad_controls_disconnected_hint">Connectez une manette pour ajuster les paramètres des sticks physiques.</string>
+    <string name="settings_gamepad_mapping_disconnected_hint">Connectez une manette pour réattribuer ses boutons.</string>
     <string name="settings_gamepad_stick_deadzone">Zone morte du stick</string>
     <string name="settings_gamepad_left_stick_sensitivity">Sensibilité du stick gauche</string>
     <string name="settings_gamepad_right_stick_sensitivity">Sensibilité du stick droit</string>

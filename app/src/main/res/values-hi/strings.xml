@@ -514,6 +514,7 @@
     <string name="settings_touch_controls_section">टच कंट्रोल्स</string>
     <string name="settings_gamepad_controls_section">भौतिक गेमपैड</string>
     <string name="settings_gamepad_controls_disconnected_hint">भौतिक स्टिक सेटिंग्स को समायोजित करने के लिए एक गेमपैड कनेक्ट करें।</string>
+    <string name="settings_gamepad_mapping_disconnected_hint">बटन फिर से मैप करने के लिए गेमपैड कनेक्ट करें।</string>
     <string name="settings_gamepad_stick_deadzone">स्टिक डेडज़ोन</string>
     <string name="settings_gamepad_left_stick_sensitivity">लेफ्ट स्टिक संवेदनशीलता</string>
     <string name="settings_gamepad_right_stick_sensitivity">राइट स्टिक संवेदनशीलता</string>

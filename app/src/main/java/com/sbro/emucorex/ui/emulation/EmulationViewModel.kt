@@ -670,7 +670,7 @@ internal object EmulationExitCoordinator {
     }
 }
 
-class EmulationViewModel(application: Application) : AndroidViewModel(application) {
+class EmulationViewModel(application: Application) : AndroidViewModel(application), MenuActions {
     private companion object {
         const val TAG = "EmulationViewModel"
 
@@ -717,6 +717,15 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
         )
     )
     val uiState: StateFlow<EmulationUiState> = _uiState.asStateFlow()
+    private val maxUpscale = MaxUpscaleCapability(
+        scope = viewModelScope,
+        renderer = _uiState.map { it.renderer },
+        running = _uiState.map { it.isRunning },
+        worker = Dispatchers.Default,
+        query = EmulatorBridge::getMaxUpscaleMultiplier
+    )
+    /** The upscale list's ceiling, asked off the main thread (see [MaxUpscaleCapability]). */
+    val maxUpscaleMultiplier: StateFlow<Int> get() = maxUpscale.value
     private val _saveSlotMetadata = MutableStateFlow(SaveSlotMetadata())
     val saveSlotMetadata: StateFlow<SaveSlotMetadata> = _saveSlotMetadata.asStateFlow()
     private val _performanceState = MutableStateFlow(EmulationPerformanceState())
@@ -762,6 +771,10 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
     private val _gpuDriverBrowser = MutableStateFlow(GpuDriverBrowserState())
     internal val gpuDriverBrowser: StateFlow<GpuDriverBrowserState> = _gpuDriverBrowser.asStateFlow()
     private var gpuDriverRefreshJob: Job? = null
+    // What the game menu's cheat, shader and driver lists were last loaded from (plan B4).
+    private val cheatsStamp = MenuSourceStamp()
+    private val shaderStamp = MenuSourceStamp()
+    private val driverStamp = MenuSourceStamp()
     private var gpuDriverImportJob: Job? = null
     private val gpuDriverDownloadJobs = HashMap<String, Job>()
     private val gpuDriverApplying = java.util.concurrent.atomic.AtomicBoolean(false)
@@ -2617,6 +2630,7 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
                         else -> "unknown"
                     }
                     refreshCurrentGameCheats(metadata, config.enableCheats)
+                    cheatsStamp.record(cheatRepository.configStamp(currentCheatLookupKeys()))
                     _uiState.value = _uiState.value.copy(
                         currentGameTitle = currentGameTitle,
                         currentGameSubtitle = currentGameSubtitle(),
@@ -2940,6 +2954,7 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
             refreshSaveStateMetadata()
             _uiState.value = _uiState.value.copy(showMenu = true, isPaused = true)
             UiTrace.menuVisible(true)
+            preloadMenuBrowsers()
             DiscordIntegration.setPaused(true)
             updateCrashContext(launchState = "paused")
             synchronizePauseState()
@@ -3010,6 +3025,18 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
+    /**
+     * Loads the menu's cheat, shader and driver lists when it opens, off the main thread (plan B4), so
+     * their tabs show them at once instead of re-reading the disk on every tab switch. Each source is
+     * re-read only when its files changed since its last load.
+     */
+    private fun preloadMenuBrowsers() {
+        refreshAvailableCheatsIfChanged()
+        refreshShaderBrowser()
+        // Without driver support the folder does not exist: the stamp check is all that runs.
+        refreshGpuDriverSources(loadCatalog = false, forceCatalog = false)
+    }
+
     private fun closeMenu() {
         pausedForBackground = hostInBackground
         _uiState.value = _uiState.value.copy(showMenu = false, isPaused = hostInBackground)
@@ -3038,43 +3065,43 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
-    fun resetCurrentGameSettingsProfile() {
+    override fun resetCurrentGameSettingsProfile() {
         viewModelScope.launch {
             resetCurrentGameProfile()
         }
     }
 
-    fun setOverlayScale(value: Int) {
+    override fun setOverlayScale(value: Int) {
         mutateInterfaceSettings(persistGlobal = { preferences.setOverlayScale(value) }) {
             it.copy(overlayScale = value.coerceIn(50, 150))
         }
     }
 
-    fun setOverlayOpacity(value: Int) {
+    override fun setOverlayOpacity(value: Int) {
         mutateInterfaceSettings(persistGlobal = { preferences.setOverlayOpacity(value) }) {
             it.copy(overlayOpacity = value.coerceIn(AppPreferences.OVERLAY_OPACITY_MIN, AppPreferences.OVERLAY_OPACITY_MAX))
         }
     }
 
-    fun setHideOverlayOnGamepad(enabled: Boolean) {
+    override fun setHideOverlayOnGamepad(enabled: Boolean) {
         mutateInterfaceSettings(persistGlobal = { preferences.setHideOverlayOnGamepad(enabled) }) {
             it.copy(hideOverlayOnGamepad = enabled)
         }
     }
 
-    fun setCompactControls(enabled: Boolean) {
+    override fun setCompactControls(enabled: Boolean) {
         mutateInterfaceSettings(persistGlobal = { preferences.setCompactControls(enabled) }) {
             it.copy(compactControls = enabled)
         }
     }
 
-    fun setKeepScreenOn(enabled: Boolean) {
+    override fun setKeepScreenOn(enabled: Boolean) {
         mutateInterfaceSettings(persistGlobal = { preferences.setKeepScreenOn(enabled) }) {
             it.copy(keepScreenOn = enabled)
         }
     }
 
-    fun setStickScale(value: Int) {
+    override fun setStickScale(value: Int) {
         viewModelScope.launch {
             val scaledValue = value.coerceIn(
                 AppPreferences.OVERLAY_CONTROL_SCALE_MIN,
@@ -3096,100 +3123,100 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
-    fun setLeftStickSensitivity(value: Int) {
+    override fun setLeftStickSensitivity(value: Int) {
         val normalized = value.coerceIn(50, 200)
         mutateInterfaceSettings(persistGlobal = { preferences.setLeftStickSensitivity(normalized) }) {
             it.copy(leftStickSensitivity = normalized)
         }
     }
 
-    fun setRightStickSensitivity(value: Int) {
+    override fun setRightStickSensitivity(value: Int) {
         val normalized = value.coerceIn(50, 200)
         mutateInterfaceSettings(persistGlobal = { preferences.setRightStickSensitivity(normalized) }) {
             it.copy(rightStickSensitivity = normalized)
         }
     }
 
-    fun setInvertLeftStick(enabled: Boolean) {
+    override fun setInvertLeftStick(enabled: Boolean) {
         mutateInterfaceSettings(persistGlobal = { preferences.setInvertLeftStick(enabled) }) {
             it.copy(invertLeftStick = enabled)
         }
     }
 
-    fun setInvertRightStick(enabled: Boolean) {
+    override fun setInvertRightStick(enabled: Boolean) {
         mutateInterfaceSettings(persistGlobal = { preferences.setInvertRightStick(enabled) }) {
             it.copy(invertRightStick = enabled)
         }
     }
 
-    fun setInvertLeftStickHorizontal(enabled: Boolean) {
+    override fun setInvertLeftStickHorizontal(enabled: Boolean) {
         mutateInterfaceSettings(persistGlobal = { preferences.setInvertLeftStickHorizontal(enabled) }) {
             it.copy(invertLeftStickHorizontal = enabled)
         }
     }
 
-    fun setLeftStickAsDpad(enabled: Boolean) {
+    override fun setLeftStickAsDpad(enabled: Boolean) {
         mutateInterfaceSettings(persistGlobal = { preferences.setLeftStickAsDpad(enabled) }) {
             it.copy(leftStickAsDpad = enabled)
         }
     }
 
-    fun setInvertRightStickHorizontal(enabled: Boolean) {
+    override fun setInvertRightStickHorizontal(enabled: Boolean) {
         mutateInterfaceSettings(persistGlobal = { preferences.setInvertRightStickHorizontal(enabled) }) {
             it.copy(invertRightStickHorizontal = enabled)
         }
     }
 
-    fun setGamepadStickDeadzone(value: Int) {
+    override fun setGamepadStickDeadzone(value: Int) {
         val normalized = value.coerceIn(0, 35)
         mutateRuntimeSettings(
             persistGlobal = { preferences.setGamepadStickDeadzone(normalized) }
         ) { it.copy(gamepadStickDeadzone = normalized) }
     }
 
-    fun setGamepadLeftStickSensitivity(value: Int) {
+    override fun setGamepadLeftStickSensitivity(value: Int) {
         val normalized = value.coerceIn(50, 200)
         mutateRuntimeSettings(
             persistGlobal = { preferences.setGamepadLeftStickSensitivity(normalized) }
         ) { it.copy(gamepadLeftStickSensitivity = normalized) }
     }
 
-    fun setGamepadRightStickSensitivity(value: Int) {
+    override fun setGamepadRightStickSensitivity(value: Int) {
         val normalized = value.coerceIn(50, 200)
         mutateRuntimeSettings(
             persistGlobal = { preferences.setGamepadRightStickSensitivity(normalized) }
         ) { it.copy(gamepadRightStickSensitivity = normalized) }
     }
 
-    fun setGamepadLeftStickNegativeDeadzone(value: Int) {
+    override fun setGamepadLeftStickNegativeDeadzone(value: Int) {
         val normalized = value.coerceIn(0, AppPreferences.GAMEPAD_STICK_NEGATIVE_DEADZONE_MAX)
         mutateRuntimeSettings(
             persistGlobal = { preferences.setGamepadLeftStickNegativeDeadzone(normalized) }
         ) { it.copy(gamepadLeftStickNegativeDeadzone = normalized) }
     }
 
-    fun setGamepadRightStickNegativeDeadzone(value: Int) {
+    override fun setGamepadRightStickNegativeDeadzone(value: Int) {
         val normalized = value.coerceIn(0, AppPreferences.GAMEPAD_STICK_NEGATIVE_DEADZONE_MAX)
         mutateRuntimeSettings(
             persistGlobal = { preferences.setGamepadRightStickNegativeDeadzone(normalized) }
         ) { it.copy(gamepadRightStickNegativeDeadzone = normalized) }
     }
 
-    fun setGamepadLeftStickAntiDeadzone(value: Int) {
+    override fun setGamepadLeftStickAntiDeadzone(value: Int) {
         val normalized = value.coerceIn(0, AppPreferences.GAMEPAD_STICK_ANTI_DEADZONE_MAX)
         mutateRuntimeSettings(
             persistGlobal = { preferences.setGamepadLeftStickAntiDeadzone(normalized) }
         ) { it.copy(gamepadLeftStickAntiDeadzone = normalized) }
     }
 
-    fun setGamepadRightStickAntiDeadzone(value: Int) {
+    override fun setGamepadRightStickAntiDeadzone(value: Int) {
         val normalized = value.coerceIn(0, AppPreferences.GAMEPAD_STICK_ANTI_DEADZONE_MAX)
         mutateRuntimeSettings(
             persistGlobal = { preferences.setGamepadRightStickAntiDeadzone(normalized) }
         ) { it.copy(gamepadRightStickAntiDeadzone = normalized) }
     }
 
-    fun setGamepadLeftStickCurve(value: Int) {
+    override fun setGamepadLeftStickCurve(value: Int) {
         val normalized = value.coerceIn(
             AppPreferences.GAMEPAD_STICK_CURVE_MIN,
             AppPreferences.GAMEPAD_STICK_CURVE_MAX
@@ -3199,7 +3226,7 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
         ) { it.copy(gamepadLeftStickCurve = normalized) }
     }
 
-    fun setGamepadRightStickCurve(value: Int) {
+    override fun setGamepadRightStickCurve(value: Int) {
         val normalized = value.coerceIn(
             AppPreferences.GAMEPAD_STICK_CURVE_MIN,
             AppPreferences.GAMEPAD_STICK_CURVE_MAX
@@ -3209,27 +3236,27 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
         ) { it.copy(gamepadRightStickCurve = normalized) }
     }
 
-    fun setGamepadRightStickUpToR2(enabled: Boolean) {
+    override fun setGamepadRightStickUpToR2(enabled: Boolean) {
         mutateRuntimeSettings(
             persistGlobal = { preferences.setGamepadRightStickUpToR2(enabled) },
             apply = { state -> syncGamepadRightStickTriggerMapping(state) }
         ) { it.copy(gamepadRightStickUpToR2 = enabled) }
     }
 
-    fun setGamepadRightStickDownToL2(enabled: Boolean) {
+    override fun setGamepadRightStickDownToL2(enabled: Boolean) {
         mutateRuntimeSettings(
             persistGlobal = { preferences.setGamepadRightStickDownToL2(enabled) },
             apply = { state -> syncGamepadRightStickTriggerMapping(state) }
         ) { it.copy(gamepadRightStickDownToL2 = enabled) }
     }
 
-    fun setTouchscreenRightStick(enabled: Boolean) {
+    override fun setTouchscreenRightStick(enabled: Boolean) {
         mutateRuntimeSettings(
             persistGlobal = { preferences.setTouchscreenRightStick(enabled) }
         ) { it.copy(touchscreenRightStick = enabled) }
     }
 
-    fun setTouchscreenRightStickSensitivity(value: Int) {
+    override fun setTouchscreenRightStickSensitivity(value: Int) {
         val normalized = value.coerceIn(
             AppPreferences.TOUCHSCREEN_RIGHT_STICK_SENSITIVITY_MIN,
             AppPreferences.TOUCHSCREEN_RIGHT_STICK_SENSITIVITY_MAX
@@ -3239,13 +3266,13 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
         ) { it.copy(touchscreenRightStickSensitivity = normalized) }
     }
 
-    fun setTouchscreenLeftStick(enabled: Boolean) {
+    override fun setTouchscreenLeftStick(enabled: Boolean) {
         mutateRuntimeSettings(
             persistGlobal = { preferences.setTouchscreenLeftStick(enabled) }
         ) { it.copy(touchscreenLeftStick = enabled) }
     }
 
-    fun setTouchscreenLeftStickSensitivity(value: Int) {
+    override fun setTouchscreenLeftStickSensitivity(value: Int) {
         val normalized = value.coerceIn(
             AppPreferences.TOUCHSCREEN_RIGHT_STICK_SENSITIVITY_MIN,
             AppPreferences.TOUCHSCREEN_RIGHT_STICK_SENSITIVITY_MAX
@@ -3278,7 +3305,7 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
-    fun setStickToggleTarget(value: Int) {
+    override fun setStickToggleTarget(value: Int) {
         val target = AppPreferences.normalizeStickToggleTarget(value)
         mutateRuntimeSettings(
             persistGlobal = { preferences.setStickToggleTarget(target) }
@@ -3420,25 +3447,25 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
-    fun toggleFpsVisibility() {
+    override fun toggleFpsVisibility() {
         mutateRuntimeSettings(
             persistGlobal = { state -> preferences.setShowFps(state.showFps) }
         ) { it.copy(showFps = !it.showFps) }
     }
 
-    fun setFpsOverlayMode(mode: Int) {
+    override fun setFpsOverlayMode(mode: Int) {
         mutateRuntimeSettings(
             persistGlobal = { preferences.setFpsOverlayMode(mode) }
         ) { it.copy(fpsOverlayMode = mode) }
     }
 
-    fun setFpsOverlayCorner(corner: Int) {
+    override fun setFpsOverlayCorner(corner: Int) {
         mutateInterfaceSettings(persistGlobal = { preferences.setFpsOverlayCorner(corner) }) {
             it.copy(fpsOverlayCorner = corner)
         }
     }
 
-    fun setRenderer(renderer: Int) {
+    override fun setRenderer(renderer: Int) {
         mutateRuntimeSettings(
             persistGlobal = {
                 preferences.setPerformancePreset(PerformancePresets.CUSTOM)
@@ -3448,7 +3475,7 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
         ) { markPerformancePresetCustom(it).copy(renderer = renderer) }
     }
 
-    fun setFrameGeneration(settings: FrameGenerationSettings) {
+    override fun setFrameGeneration(settings: FrameGenerationSettings) {
         viewModelScope.launch {
             val setup = frameGenerationManager.snapshot()
             val normalized = settings.copy(
@@ -3478,7 +3505,7 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
-    fun setUpscale(upscale: Float) {
+    override fun setUpscale(upscale: Float) {
         val normalizedUpscale = normalizeUpscale(upscale)
         mutateRuntimeSettings(
             persistGlobal = {
@@ -3489,14 +3516,14 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
         ) { markPerformancePresetCustom(it).copy(upscale = normalizedUpscale) }
     }
 
-    fun setAspectRatio(value: Int) {
+    override fun setAspectRatio(value: Int) {
         mutateRuntimeSettings(
             persistGlobal = { preferences.setAspectRatio(value) },
             apply = { EmulatorBridge.setAspectRatio(value) }
         ) { it.copy(aspectRatio = value) }
     }
 
-    fun setMtvu(enabled: Boolean) {
+    override fun setMtvu(enabled: Boolean) {
         viewModelScope.launch {
             val effectiveEnabled = enabled && preferences.enableVu1Recompiler.first()
             mutateRuntimeSettings(
@@ -3509,7 +3536,7 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
-    fun setIopThread(enabled: Boolean) {
+    override fun setIopThread(enabled: Boolean) {
         mutateRuntimeSettings(
             persistGlobal = {
                 preferences.setPerformancePreset(PerformancePresets.CUSTOM)
@@ -3519,7 +3546,7 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
         ) { markPerformancePresetCustom(it).copy(enableIopThread = enabled) }
     }
 
-    fun setVUAot(enabled: Boolean) {
+    override fun setVUAot(enabled: Boolean) {
         mutateRuntimeSettings(
             persistGlobal = {
                 preferences.setPerformancePreset(PerformancePresets.CUSTOM)
@@ -3529,7 +3556,7 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
         ) { markPerformancePresetCustom(it).copy(enableVUAot = enabled) }
     }
 
-    fun setGsBackThread(enabled: Boolean) {
+    override fun setGsBackThread(enabled: Boolean) {
         mutateRuntimeSettings(
             persistGlobal = {
                 preferences.setPerformancePreset(PerformancePresets.CUSTOM)
@@ -3539,7 +3566,7 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
         ) { markPerformancePresetCustom(it).copy(enableGsBackThread = enabled) }
     }
 
-    fun setLocalMultiplayerMode(value: Int) {
+    override fun setLocalMultiplayerMode(value: Int) {
         val normalized = value.coerceIn(
             AppPreferences.LOCAL_MULTIPLAYER_OFF,
             AppPreferences.LOCAL_MULTIPLAYER_HORIZONTAL_CROP_SWAPPED
@@ -3550,7 +3577,7 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
         ) { it.copy(localMultiplayerMode = normalized) }
     }
 
-    fun setDisplayCrop(value: DisplayCrop) {
+    override fun setDisplayCrop(value: DisplayCrop) {
         val crop = value.sanitized()
         mutateRuntimeSettings(
             persistGlobal = { preferences.setDisplayCrop(crop) },
@@ -3558,19 +3585,19 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
         ) { it.copy(displayCrop = crop) }
     }
 
-    fun setFpsOverlayScale(scale: Int) {
+    override fun setFpsOverlayScale(scale: Int) {
         mutateInterfaceSettings(persistGlobal = { preferences.setFpsOverlayScale(scale) }) {
             it.copy(fpsOverlayScale = scale)
         }
     }
 
-    fun setFpsOverlayMetrics(metrics: Int) {
+    override fun setFpsOverlayMetrics(metrics: Int) {
         mutateInterfaceSettings(persistGlobal = { preferences.setFpsOverlayMetrics(metrics) }) {
             it.copy(fpsOverlayMetrics = metrics)
         }
     }
 
-    fun setThreadPinning(enabled: Boolean) {
+    override fun setThreadPinning(enabled: Boolean) {
         mutateRuntimeSettings(
             persistGlobal = {
                 preferences.setPerformancePreset(PerformancePresets.CUSTOM)
@@ -3580,7 +3607,7 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
         ) { markPerformancePresetCustom(it).copy(enableThreadPinning = enabled) }
     }
 
-    fun setFastCdvd(enabled: Boolean) {
+    override fun setFastCdvd(enabled: Boolean) {
         mutateRuntimeSettings(
             persistGlobal = {
                 preferences.setPerformancePreset(PerformancePresets.CUSTOM)
@@ -3590,7 +3617,7 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
         ) { markPerformancePresetCustom(it).copy(enableFastCdvd = enabled) }
     }
 
-    fun setEnableCheats(enabled: Boolean) {
+    override fun setEnableCheats(enabled: Boolean) {
         if (enabled && isRetroAchievementsHardcoreRestricted()) {
             mutateRuntimeSettings(
                 persistGlobal = { preferences.setEnableCheats(false) },
@@ -3613,18 +3640,18 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
-    fun setCheatEnabled(blockId: String, enabled: Boolean) {
+    override fun setCheatEnabled(blockId: String, enabled: Boolean) {
         // A single switch always leaves cheats on, also when it turns its cheat off (as before).
         setCheatBlocksEnabled(setOf(blockId), enabled, turnCheatsOn = true)
     }
 
     /** Enables or disables every cheat in a group (category) at once. */
-    fun setCheatGroupEnabled(blockIds: Collection<String>, enabled: Boolean) {
+    override fun setCheatGroupEnabled(blockIds: Collection<String>, enabled: Boolean) {
         if (blockIds.isEmpty()) return
         setCheatBlocksEnabled(blockIds.toSet(), enabled, turnCheatsOn = enabled)
     }
 
-    fun setAllCheatsEnabled(enabled: Boolean) {
+    override fun setAllCheatsEnabled(enabled: Boolean) {
         setCheatBlocksEnabled(_uiState.value.availableCheats.mapTo(HashSet()) { it.id }, enabled, turnCheatsOn = enabled)
     }
 
@@ -3679,7 +3706,7 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
      * the running game. Called when the Cheats tab is opened; [forceRefresh]
      * bypasses a previous result for the same game.
      */
-    fun loadCheatPacks(forceRefresh: Boolean = false) {
+    override fun loadCheatPacks(forceRefresh: Boolean) {
         val serial = currentGameSerial.trim()
         val crc = currentGameCrc.trim().uppercase(Locale.US)
         val title = currentGameTitle.trim().takeIf {
@@ -3742,7 +3769,7 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
      * cheats are merged, enabled blocks are preserved, and only the newly added
      * blocks start disabled, exactly like the cheat manager.
      */
-    fun installCheatPack(pack: RemoteCheatPack) {
+    override fun installCheatPack(pack: RemoteCheatPack) {
         if (cheatPackInstallJob?.isActive == true) return
         val serial = currentGameSerial.trim()
         val crc = currentGameCrc.trim().uppercase(Locale.US)
@@ -3781,7 +3808,7 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
      * manager: the file replaces the current one for this game and the newly
      * imported blocks start disabled.
      */
-    fun importCheatPackText(contents: String, fallbackName: String?) {
+    override fun importCheatPackText(contents: String, fallbackName: String?) {
         if (cheatPackInstallJob?.isActive == true) return
         val gameKey = resolveCheatPackGameKey(
             serial = currentGameSerial,
@@ -3830,11 +3857,18 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
      * Called when the in-game Shaders tab is opened so a shader changed in the
      * game manager (or the app-wide setting) is shown immediately.
      */
-    fun refreshShaderBrowser() {
+    override fun refreshShaderBrowser() {
         if (shaderBrowserJob?.isActive == true || shaderPackInstallJob?.isActive == true) return
         val generation = ++shaderBrowserRefreshGeneration
-        _shaderBrowser.update { it.copy(loading = true, message = null) }
         shaderBrowserJob = viewModelScope.launch(Dispatchers.IO) {
+            // The preset list is scanned again only when the shader folder changed (plan B4); the
+            // selection is cheap and can change outside the menu, so it is always re-read.
+            val stamp = directoryStamp(retroArchShaderRepository.root)
+            if (shaderStamp.isCurrent(stamp)) {
+                refreshShaderBrowserSelection()
+                return@launch
+            }
+            _shaderBrowser.update { it.copy(loading = true, message = null) }
             val selection = loadShaderSelection()
             val presets = runCatching { retroArchShaderRepository.listPresets() }.getOrDefault(emptyList())
             val installed = runCatching { retroArchShaderRepository.hasInstalledPack() }.getOrDefault(false)
@@ -3852,6 +3886,7 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
                     )
                 }
             }
+            if (generation == shaderBrowserRefreshGeneration) shaderStamp.record(stamp)
         }
     }
 
@@ -3873,7 +3908,7 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     /** Downloads the official RetroArch Slang shader pack from inside the game. */
-    fun downloadOfficialShaderPack() {
+    override fun downloadOfficialShaderPack() {
         if (shaderPackInstallJob?.isActive == true || _shaderBrowser.value.busy) return
         ++shaderBrowserRefreshGeneration
         _shaderBrowser.update {
@@ -3884,9 +3919,13 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
             )
         }
         shaderPackInstallJob = viewModelScope.launch(Dispatchers.IO) {
+            val step = PercentStep()
             val result = runCatching {
                 retroArchShaderRepository.downloadOfficialPack { progress ->
-                    _shaderBrowser.update { it.copy(progress = progress) }
+                    // One redraw per whole percent or stage, not per buffer (plan B7).
+                    if (step.advanced(progress.fraction, progress.stage.ordinal)) {
+                        _shaderBrowser.update { it.copy(progress = progress) }
+                    }
                 }
             }
             finishShaderPackInstall(succeeded = result.isSuccess)
@@ -3894,7 +3933,7 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     /** Imports a user-provided shader-pack archive while the game is running. */
-    fun importShaderPack(uri: Uri) {
+    override fun importShaderPack(uri: Uri) {
         if (shaderPackInstallJob?.isActive == true || _shaderBrowser.value.busy) return
         ++shaderBrowserRefreshGeneration
         _shaderBrowser.update {
@@ -3931,7 +3970,7 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
      * Selects a preset for the running game. The write always goes to the
      * per-game profile; the app-wide shader preference stays untouched.
      */
-    fun selectShaderPreset(path: String) {
+    override fun selectShaderPreset(path: String) {
         val preset = path.trim()
         applyShaderChainUpdate(
             if (preset.isEmpty()) {
@@ -3943,7 +3982,7 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     /** Restores inheritance from the app-wide shader setting for this game. */
-    fun useGlobalShaderSettings() {
+    override fun useGlobalShaderSettings() {
         applyShaderChainUpdate(ShaderChainUpdate.InheritGlobal)
     }
 
@@ -3952,7 +3991,7 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
      * writes a game-only override but keeps the game preset so enabling the
      * switch again restores it; the global preference is never edited.
      */
-    fun setInGameShadersEnabled(enabled: Boolean) {
+    override fun setInGameShadersEnabled(enabled: Boolean) {
         val selection = _shaderBrowser.value.selection
         if (!enabled) {
             applyShaderChainUpdate(
@@ -4042,12 +4081,33 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
      * opened. The catalog is only fetched while it has not loaded successfully yet; [forceCatalog]
      * refetches it on demand.
      */
-    fun refreshGpuDriverBrowser(forceCatalog: Boolean = false) {
-        if (gpuDriverRefreshJob?.isActive == true) return
+    override fun refreshGpuDriverBrowser(forceCatalog: Boolean) =
+        refreshGpuDriverSources(loadCatalog = true, forceCatalog = forceCatalog)
+
+    override fun loadGpuDriverCatalogIfNeeded() {
+        viewModelScope.launch(Dispatchers.IO) {
+            val state = _gpuDriverBrowser.value
+            if (!state.catalogLoaded && !state.catalogLoading) loadGpuDriverCatalog()
+        }
+    }
+
+    /**
+     * Installed drivers and the effective selection. The driver folder is listed again only when it
+     * changed (plan B4); the catalog is fetched only when asked, by the Drivers tab, never at menu open.
+     */
+    private fun refreshGpuDriverSources(loadCatalog: Boolean, forceCatalog: Boolean) {
+        val previous = gpuDriverRefreshJob
         gpuDriverRefreshJob = viewModelScope.launch(Dispatchers.IO) {
-            val installed = runCatching {
-                GpuDriverManager(getApplication()).listInstalledDrivers().filter { it.isUsable }
-            }.getOrDefault(emptyList())
+            // One refresh at a time; a request during one runs after it and finds the stamp current.
+            previous?.join()
+            val manager = GpuDriverManager(getApplication())
+            val stamp = directoryStamp(manager.driversRoot())
+            val rescan = !driverStamp.isCurrent(stamp)
+            val installed = if (!rescan) {
+                _gpuDriverBrowser.value.installed
+            } else {
+                runCatching { manager.listInstalledDrivers().filter { it.isUsable } }.getOrDefault(emptyList())
+            }
             val selection = loadGpuDriverSelection()
             _gpuDriverBrowser.update { current ->
                 val keepScope = current.scopeInitialized &&
@@ -4067,8 +4127,9 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
                     catalog = rankGpuDriverCatalog(rawGpuDriverCatalog)
                 )
             }
+            if (rescan) driverStamp.record(stamp)
             val state = _gpuDriverBrowser.value
-            if ((forceCatalog || !state.catalogLoaded) && !state.catalogLoading) {
+            if (loadCatalog && (forceCatalog || !state.catalogLoaded) && !state.catalogLoading) {
                 loadGpuDriverCatalog()
             }
         }
@@ -4134,13 +4195,13 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
             }
     }
 
-    internal fun setGpuDriverScope(scope: GpuDriverScope) {
+    override fun setGpuDriverScope(scope: GpuDriverScope) {
         _gpuDriverBrowser.update { current ->
             if (scope == GpuDriverScope.Game && !current.canUseGameScope) current else current.copy(scope = scope)
         }
     }
 
-    fun clearGpuDriverMessage() {
+    override fun clearGpuDriverMessage() {
         _gpuDriverBrowser.update { it.copy(message = null, messageArg = null) }
     }
 
@@ -4159,17 +4220,21 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     /** Downloads a catalog driver and installs it; it becomes selectable but is not applied. */
-    fun downloadGpuDriver(driver: RemoteGpuDriver) {
+    override fun downloadGpuDriver(driver: RemoteGpuDriver) {
         if (gpuDriverDownloadJobs[driver.id]?.isActive == true) return
         val job = viewModelScope.launch(Dispatchers.IO) {
             val self = coroutineContext[Job]
             _gpuDriverBrowser.update { it.copy(downloads = it.downloads + (driver.id to 0f)) }
+            val step = PercentStep()
             try {
                 val installedName = runCatching {
                     val archive = gpuDriverCatalogRepository.downloadDriver(driver) { progress ->
                         // Blocking copy loop: abort promptly when the view model is cleared.
                         self?.ensureActive()
-                        _gpuDriverBrowser.update { it.copy(downloads = it.downloads + (driver.id to progress)) }
+                        // Every buffer reports; the tab redraws once per whole percent (plan B7).
+                        if (step.advanced(progress)) {
+                            _gpuDriverBrowser.update { it.copy(downloads = it.downloads + (driver.id to progress)) }
+                        }
                     }
                     try {
                         GpuDriverManager(getApplication()).installFromArchive(archive, driver.vendor)
@@ -4193,7 +4258,7 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
         gpuDriverDownloadJobs[driver.id] = job
     }
 
-    fun importGpuDriver(uri: Uri) {
+    override fun importGpuDriver(uri: Uri) {
         if (gpuDriverImportJob?.isActive == true) return
         _gpuDriverBrowser.update { it.copy(importing = true) }
         gpuDriverImportJob = viewModelScope.launch(Dispatchers.IO) {
@@ -4214,12 +4279,12 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     /** Picks [path] (null = system driver) for the selected scope and applies it live. */
-    fun selectGpuDriver(path: String?) {
+    override fun selectGpuDriver(path: String?) {
         applyGpuDriverChange(path = path, useGlobalForGame = false)
     }
 
     /** Drops this game's driver override so it inherits the app-wide driver again. */
-    fun useGlobalGpuDriverForGame() {
+    override fun useGlobalGpuDriverForGame() {
         applyGpuDriverChange(path = null, useGlobalForGame = true)
     }
 
@@ -4266,6 +4331,7 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
                     }
                 } else {
                     val status = EmulatorBridge.reloadGpuDriver(newEffective)
+                    maxUpscale.driverReloaded()
                     message = gpuDriverMessageForReloadStatus(status)
                     if (newEffective != null) {
                         failedPaths = when (message) {
@@ -4298,7 +4364,7 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
 
     // endregion
 
-    fun setHwDownloadMode(value: Int) {
+    override fun setHwDownloadMode(value: Int) {
         mutateRuntimeSettings(
             explicitlyClaimedGsKeys = setOf("hwDownloadMode"),
             persistGlobal = {
@@ -4317,7 +4383,7 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
-    fun setEeCycleRate(value: Int) {
+    override fun setEeCycleRate(value: Int) {
         val clamped = value.coerceIn(-3, 3)
         mutateRuntimeSettings(
             persistGlobal = {
@@ -4328,7 +4394,7 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
         ) { markPerformancePresetCustom(it).copy(eeCycleRate = clamped) }
     }
 
-    fun setEeCycleSkip(value: Int) {
+    override fun setEeCycleSkip(value: Int) {
         val clamped = value.coerceIn(0, 3)
         mutateRuntimeSettings(
             persistGlobal = {
@@ -4339,7 +4405,7 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
         ) { markPerformancePresetCustom(it).copy(eeCycleSkip = clamped) }
     }
 
-    fun setFrameSkip(value: Int) {
+    override fun setFrameSkip(value: Int) {
         mutateRuntimeSettings(
             persistGlobal = {
                 preferences.setPerformancePreset(PerformancePresets.CUSTOM)
@@ -4349,21 +4415,21 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
         ) { markPerformancePresetCustom(it).copy(frameSkip = value) }
     }
 
-    fun setSkipDuplicateFrames(enabled: Boolean) {
+    override fun setSkipDuplicateFrames(enabled: Boolean) {
         mutateRuntimeSettings(
             persistGlobal = { preferences.setSkipDuplicateFrames(enabled) },
             apply = { EmulatorBridge.setSkipDuplicateFrames(enabled) }
         ) { it.copy(skipDuplicateFrames = enabled) }
     }
 
-    fun setLowLatencyMode(enabled: Boolean) {
+    override fun setLowLatencyMode(enabled: Boolean) {
         mutateRuntimeSettings(
             persistGlobal = { preferences.setLowLatencyMode(enabled) },
             apply = { EmulatorBridge.setLowLatencyMode(enabled) }
         ) { it.copy(lowLatencyMode = enabled) }
     }
 
-    fun setFrameLimitEnabled(enabled: Boolean) {
+    override fun setFrameLimitEnabled(enabled: Boolean) {
         // Hardcore forbids turning the limiter off: keep it on and say why.
         val blocked = !enabled && isRetroAchievementsHardcoreRestricted()
         val effective = enabled || blocked
@@ -4403,7 +4469,7 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
-    fun setTargetFps(value: Int) {
+    override fun setTargetFps(value: Int) {
         val clamped = if (value <= 0) 0 else value.coerceIn(20, 120)
         mutateRuntimeSettings(
             persistGlobal = { preferences.setTargetFps(clamped) },
@@ -4411,7 +4477,7 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
         ) { it.copy(targetFps = clamped) }
     }
 
-    fun setTextureFiltering(value: Int) {
+    override fun setTextureFiltering(value: Int) {
         mutateRuntimeSettings(
             persistGlobal = {
                 preferences.setPerformancePreset(PerformancePresets.CUSTOM)
@@ -4421,7 +4487,7 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
         ) { markPerformancePresetCustom(it).copy(textureFiltering = value) }
     }
 
-    fun setTrilinearFiltering(value: Int) {
+    override fun setTrilinearFiltering(value: Int) {
         mutateRuntimeSettings(
             persistGlobal = {
                 preferences.setPerformancePreset(PerformancePresets.CUSTOM)
@@ -4431,7 +4497,7 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
         ) { markPerformancePresetCustom(it).copy(trilinearFiltering = value) }
     }
 
-    fun setBlendingAccuracy(value: Int) {
+    override fun setBlendingAccuracy(value: Int) {
         mutateRuntimeSettings(
             explicitlyClaimedGsKeys = setOf("blendingAccuracy"),
             persistGlobal = {
@@ -4445,7 +4511,7 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
         ) { markPerformancePresetCustom(it).copy(blendingAccuracy = value, blendingAccuracyUserOverride = true) }
     }
 
-    fun setTexturePreloading(value: Int) {
+    override fun setTexturePreloading(value: Int) {
         mutateRuntimeSettings(
             persistGlobal = {
                 preferences.setPerformancePreset(PerformancePresets.CUSTOM)
@@ -4455,7 +4521,7 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
         ) { markPerformancePresetCustom(it).copy(texturePreloading = value) }
     }
 
-    fun setEnableFxaa(enabled: Boolean) {
+    override fun setEnableFxaa(enabled: Boolean) {
         mutateRuntimeSettings(
             persistGlobal = {
                 preferences.setPerformancePreset(PerformancePresets.CUSTOM)
@@ -4465,7 +4531,7 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
         ) { markPerformancePresetCustom(it).copy(enableFxaa = enabled) }
     }
 
-    fun setCasMode(value: Int) {
+    override fun setCasMode(value: Int) {
         mutateRuntimeSettings(
             persistGlobal = {
                 preferences.setPerformancePreset(PerformancePresets.CUSTOM)
@@ -4475,7 +4541,7 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
         ) { markPerformancePresetCustom(it).copy(casMode = value) }
     }
 
-    fun setCasSharpness(value: Int) {
+    override fun setCasSharpness(value: Int) {
         val clamped = value.coerceIn(0, 100)
         mutateRuntimeSettings(
             persistGlobal = {
@@ -4486,7 +4552,7 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
         ) { markPerformancePresetCustom(it).copy(casSharpness = clamped) }
     }
 
-    fun setSgsrMode(value: Int) {
+    override fun setSgsrMode(value: Int) {
         val clamped = value.coerceIn(0, 3)
         mutateRuntimeSettings(
             persistGlobal = {
@@ -4497,7 +4563,7 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
         ) { markPerformancePresetCustom(it).copy(sgsrMode = clamped) }
     }
 
-    fun setTvShader(value: Int) {
+    override fun setTvShader(value: Int) {
         val clamped = GsHackDefaults.coerceTvShader(value)
         mutateRuntimeSettings(
             persistGlobal = {
@@ -4508,7 +4574,7 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
         ) { markPerformancePresetCustom(it).copy(tvShader = clamped) }
     }
 
-    fun setShadeBoostBrightness(value: Int) {
+    override fun setShadeBoostBrightness(value: Int) {
         val clamped = value.coerceIn(1, 100)
         mutateRuntimeSettings(
             persistGlobal = { state ->
@@ -4533,7 +4599,7 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
-    fun setShadeBoostContrast(value: Int) {
+    override fun setShadeBoostContrast(value: Int) {
         val clamped = value.coerceIn(1, 100)
         mutateRuntimeSettings(
             persistGlobal = { state ->
@@ -4558,7 +4624,7 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
-    fun setShadeBoostSaturation(value: Int) {
+    override fun setShadeBoostSaturation(value: Int) {
         val clamped = value.coerceIn(1, 100)
         mutateRuntimeSettings(
             persistGlobal = { state ->
@@ -4583,7 +4649,7 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
-    fun setShadeBoostGamma(value: Int) {
+    override fun setShadeBoostGamma(value: Int) {
         val clamped = value.coerceIn(1, 100)
         mutateRuntimeSettings(
             persistGlobal = { state ->
@@ -4617,7 +4683,7 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
         return brightness != 50 || contrast != 50 || saturation != 50 || gamma != 50
     }
 
-    fun setEnableWidescreenPatches(enabled: Boolean) {
+    override fun setEnableWidescreenPatches(enabled: Boolean) {
         // Turning them off needs no restart: the core puts back what the patches wrote
         // (Patch::UndoJournal) and drops the 16:9 ratio they set.
         mutateRuntimeSettings(
@@ -4634,7 +4700,7 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
         ) { markPerformancePresetCustom(it).copy(widescreenPatches = enabled) }
     }
 
-    fun setEnableNoInterlacingPatches(enabled: Boolean) {
+    override fun setEnableNoInterlacingPatches(enabled: Boolean) {
         mutateRuntimeSettings(
             persistGlobal = {
                 preferences.setPerformancePreset(PerformancePresets.CUSTOM)
@@ -4649,7 +4715,7 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
         ) { markPerformancePresetCustom(it).copy(noInterlacingPatches = enabled) }
     }
 
-    fun setAnisotropicFiltering(value: Int) {
+    override fun setAnisotropicFiltering(value: Int) {
         mutateRuntimeSettings(
             persistGlobal = {
                 preferences.setPerformancePreset(PerformancePresets.CUSTOM)
@@ -4659,7 +4725,7 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
         ) { markPerformancePresetCustom(it).copy(anisotropicFiltering = value) }
     }
 
-    fun setEnableHwMipmapping(enabled: Boolean) {
+    override fun setEnableHwMipmapping(enabled: Boolean) {
         mutateRuntimeSettings(
             persistGlobal = {
                 preferences.setPerformancePreset(PerformancePresets.CUSTOM)
@@ -4669,7 +4735,7 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
         ) { markPerformancePresetCustom(it).copy(enableHwMipmapping = enabled) }
     }
 
-    fun setAntiBlur(enabled: Boolean) {
+    override fun setAntiBlur(enabled: Boolean) {
         mutateRuntimeSettings(
             persistGlobal = {
                 preferences.setPerformancePreset(PerformancePresets.CUSTOM)
@@ -4679,7 +4745,7 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
         ) { markPerformancePresetCustom(it).copy(antiBlur = enabled) }
     }
 
-    fun setCpuSpriteRenderSize(value: Int) {
+    override fun setCpuSpriteRenderSize(value: Int) {
         mutateRuntimeSettings(
             persistGlobal = {
                 preferences.setPerformancePreset(PerformancePresets.CUSTOM)
@@ -4692,7 +4758,7 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
         ) { markPerformancePresetCustom(it).copy(cpuSpriteRenderSize = value) }
     }
 
-    fun setCpuSpriteRenderLevel(value: Int) {
+    override fun setCpuSpriteRenderLevel(value: Int) {
         mutateRuntimeSettings(
             persistGlobal = {
                 preferences.setPerformancePreset(PerformancePresets.CUSTOM)
@@ -4705,7 +4771,7 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
         ) { markPerformancePresetCustom(it).copy(cpuSpriteRenderLevel = value) }
     }
 
-    fun setSoftwareClutRender(value: Int) {
+    override fun setSoftwareClutRender(value: Int) {
         mutateRuntimeSettings(
             persistGlobal = {
                 preferences.setPerformancePreset(PerformancePresets.CUSTOM)
@@ -4718,7 +4784,7 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
         ) { markPerformancePresetCustom(it).copy(softwareClutRender = value) }
     }
 
-    fun setGpuTargetClutMode(value: Int) {
+    override fun setGpuTargetClutMode(value: Int) {
         mutateRuntimeSettings(
             persistGlobal = {
                 preferences.setPerformancePreset(PerformancePresets.CUSTOM)
@@ -4731,7 +4797,7 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
         ) { markPerformancePresetCustom(it).copy(gpuTargetClutMode = value) }
     }
 
-    fun setSkipDrawStart(value: Int) {
+    override fun setSkipDrawStart(value: Int) {
         mutateRuntimeSettings(
             persistGlobal = {
                 preferences.setPerformancePreset(PerformancePresets.CUSTOM)
@@ -4744,7 +4810,7 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
         ) { markPerformancePresetCustom(it).copy(skipDrawStart = value) }
     }
 
-    fun setSkipDrawEnd(value: Int) {
+    override fun setSkipDrawEnd(value: Int) {
         mutateRuntimeSettings(
             persistGlobal = {
                 preferences.setPerformancePreset(PerformancePresets.CUSTOM)
@@ -4757,7 +4823,7 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
         ) { markPerformancePresetCustom(it).copy(skipDrawEnd = value) }
     }
 
-    fun setAutoFlushHardware(value: Int) {
+    override fun setAutoFlushHardware(value: Int) {
         mutateRuntimeSettings(
             persistGlobal = {
                 preferences.setPerformancePreset(PerformancePresets.CUSTOM)
@@ -4770,7 +4836,7 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
         ) { markPerformancePresetCustom(it).copy(autoFlushHardware = value) }
     }
 
-    fun setCpuFramebufferConversion(enabled: Boolean) {
+    override fun setCpuFramebufferConversion(enabled: Boolean) {
         mutateRuntimeSettings(
             persistGlobal = {
                 preferences.setPerformancePreset(PerformancePresets.CUSTOM)
@@ -4783,7 +4849,7 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
         ) { markPerformancePresetCustom(it).copy(cpuFramebufferConversion = enabled) }
     }
 
-    fun setDisableDepthConversion(enabled: Boolean) {
+    override fun setDisableDepthConversion(enabled: Boolean) {
         mutateRuntimeSettings(
             persistGlobal = {
                 preferences.setPerformancePreset(PerformancePresets.CUSTOM)
@@ -4796,7 +4862,7 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
         ) { markPerformancePresetCustom(it).copy(disableDepthConversion = enabled) }
     }
 
-    fun setDisableSafeFeatures(enabled: Boolean) {
+    override fun setDisableSafeFeatures(enabled: Boolean) {
         mutateRuntimeSettings(
             persistGlobal = {
                 preferences.setPerformancePreset(PerformancePresets.CUSTOM)
@@ -4809,7 +4875,7 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
         ) { markPerformancePresetCustom(it).copy(disableSafeFeatures = enabled) }
     }
 
-    fun setDisableRenderFixes(enabled: Boolean) {
+    override fun setDisableRenderFixes(enabled: Boolean) {
         mutateRuntimeSettings(
             persistGlobal = {
                 preferences.setPerformancePreset(PerformancePresets.CUSTOM)
@@ -4822,7 +4888,7 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
         ) { markPerformancePresetCustom(it).copy(disableRenderFixes = enabled) }
     }
 
-    fun setPreloadFrameData(enabled: Boolean) {
+    override fun setPreloadFrameData(enabled: Boolean) {
         mutateRuntimeSettings(
             persistGlobal = {
                 preferences.setPerformancePreset(PerformancePresets.CUSTOM)
@@ -4835,7 +4901,7 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
         ) { markPerformancePresetCustom(it).copy(preloadFrameData = enabled) }
     }
 
-    fun setDisablePartialInvalidation(enabled: Boolean) {
+    override fun setDisablePartialInvalidation(enabled: Boolean) {
         mutateRuntimeSettings(
             persistGlobal = {
                 preferences.setPerformancePreset(PerformancePresets.CUSTOM)
@@ -4848,7 +4914,7 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
         ) { markPerformancePresetCustom(it).copy(disablePartialInvalidation = enabled) }
     }
 
-    fun setTextureInsideRt(value: Int) {
+    override fun setTextureInsideRt(value: Int) {
         mutateRuntimeSettings(
             persistGlobal = {
                 preferences.setPerformancePreset(PerformancePresets.CUSTOM)
@@ -4861,7 +4927,7 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
         ) { markPerformancePresetCustom(it).copy(textureInsideRt = value) }
     }
 
-    fun setReadTargetsOnClose(enabled: Boolean) {
+    override fun setReadTargetsOnClose(enabled: Boolean) {
         mutateRuntimeSettings(
             persistGlobal = {
                 preferences.setPerformancePreset(PerformancePresets.CUSTOM)
@@ -4874,7 +4940,7 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
         ) { markPerformancePresetCustom(it).copy(readTargetsOnClose = enabled) }
     }
 
-    fun setEstimateTextureRegion(enabled: Boolean) {
+    override fun setEstimateTextureRegion(enabled: Boolean) {
         mutateRuntimeSettings(
             persistGlobal = {
                 preferences.setPerformancePreset(PerformancePresets.CUSTOM)
@@ -4887,7 +4953,7 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
         ) { markPerformancePresetCustom(it).copy(estimateTextureRegion = enabled) }
     }
 
-    fun setGpuPaletteConversion(enabled: Boolean) {
+    override fun setGpuPaletteConversion(enabled: Boolean) {
         mutateRuntimeSettings(
             persistGlobal = {
                 preferences.setPerformancePreset(PerformancePresets.CUSTOM)
@@ -4900,7 +4966,7 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
         ) { markPerformancePresetCustom(it).copy(gpuPaletteConversion = enabled) }
     }
 
-    fun setHalfPixelOffset(value: Int) {
+    override fun setHalfPixelOffset(value: Int) {
         mutateRuntimeSettings(
             persistGlobal = {
                 preferences.setPerformancePreset(PerformancePresets.CUSTOM)
@@ -4913,7 +4979,7 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
         ) { markPerformancePresetCustom(it).copy(halfPixelOffset = value) }
     }
 
-    fun setNativeScaling(value: Int) {
+    override fun setNativeScaling(value: Int) {
         mutateRuntimeSettings(
             persistGlobal = {
                 preferences.setPerformancePreset(PerformancePresets.CUSTOM)
@@ -4926,7 +4992,7 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
         ) { markPerformancePresetCustom(it).copy(nativeScaling = value) }
     }
 
-    fun setRoundSprite(value: Int) {
+    override fun setRoundSprite(value: Int) {
         mutateRuntimeSettings(
             persistGlobal = {
                 preferences.setPerformancePreset(PerformancePresets.CUSTOM)
@@ -4939,7 +5005,7 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
         ) { markPerformancePresetCustom(it).copy(roundSprite = value) }
     }
 
-    fun setBilinearUpscale(value: Int) {
+    override fun setBilinearUpscale(value: Int) {
         mutateRuntimeSettings(
             persistGlobal = {
                 preferences.setPerformancePreset(PerformancePresets.CUSTOM)
@@ -4952,7 +5018,7 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
         ) { markPerformancePresetCustom(it).copy(bilinearUpscale = value) }
     }
 
-    fun setTextureOffsetX(value: Int) {
+    override fun setTextureOffsetX(value: Int) {
         mutateRuntimeSettings(
             persistGlobal = {
                 preferences.setPerformancePreset(PerformancePresets.CUSTOM)
@@ -4965,7 +5031,7 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
         ) { markPerformancePresetCustom(it).copy(textureOffsetX = value) }
     }
 
-    fun setTextureOffsetY(value: Int) {
+    override fun setTextureOffsetY(value: Int) {
         mutateRuntimeSettings(
             persistGlobal = {
                 preferences.setPerformancePreset(PerformancePresets.CUSTOM)
@@ -4978,7 +5044,7 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
         ) { markPerformancePresetCustom(it).copy(textureOffsetY = value) }
     }
 
-    fun setAlignSprite(enabled: Boolean) {
+    override fun setAlignSprite(enabled: Boolean) {
         mutateRuntimeSettings(
             persistGlobal = {
                 preferences.setPerformancePreset(PerformancePresets.CUSTOM)
@@ -4991,7 +5057,7 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
         ) { markPerformancePresetCustom(it).copy(alignSprite = enabled) }
     }
 
-    fun setMergeSprite(enabled: Boolean) {
+    override fun setMergeSprite(enabled: Boolean) {
         mutateRuntimeSettings(
             persistGlobal = {
                 preferences.setPerformancePreset(PerformancePresets.CUSTOM)
@@ -5004,7 +5070,7 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
         ) { markPerformancePresetCustom(it).copy(mergeSprite = enabled) }
     }
 
-    fun setForceEvenSpritePosition(enabled: Boolean) {
+    override fun setForceEvenSpritePosition(enabled: Boolean) {
         mutateRuntimeSettings(
             persistGlobal = {
                 preferences.setPerformancePreset(PerformancePresets.CUSTOM)
@@ -5017,7 +5083,7 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
         ) { markPerformancePresetCustom(it).copy(forceEvenSpritePosition = enabled) }
     }
 
-    fun setNativePaletteDraw(enabled: Boolean) {
+    override fun setNativePaletteDraw(enabled: Boolean) {
         mutateRuntimeSettings(
             persistGlobal = {
                 preferences.setPerformancePreset(PerformancePresets.CUSTOM)
@@ -6125,21 +6191,42 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
         ).applyProfile(profile)
     }
 
-    fun refreshAvailableCheats() {
+    /** The cheat file names [refreshAvailableCheats] looks up for the current game, best match first. */
+    private fun currentCheatLookupKeys(): List<String> {
         val serial = currentGameSerial.trim()
         val crc = currentGameCrc.trim()
         val title = currentGameTitle.trim().takeIf { it.isNotBlank() && it != "PlayStation 2 BIOS" }
-        val previousKey = _uiState.value.cheatsGameKey
-        val cheatsEnabled = _uiState.value.enableCheats
-        val keys = buildList {
-            previousKey?.takeIf { it.isNotBlank() }?.let(::add)
+        return buildList {
+            _uiState.value.cheatsGameKey?.takeIf { it.isNotBlank() }?.let(::add)
             if (serial.isNotBlank() && crc.isNotBlank()) add("${serial}_$crc")
             if (crc.isNotBlank()) add(crc)
             if (serial.isNotBlank()) add(serial)
             title?.let(::add)
         }
+    }
+
+    /**
+     * Re-reads the game's cheats only when their files changed since the last read (plan B4): the cheat
+     * manager can change them while the game runs, but opening the menu must not re-parse them, re-sync
+     * them and reload the core's patches every time.
+     */
+    private fun refreshAvailableCheatsIfChanged() {
+        val keys = currentCheatLookupKeys()
         if (keys.isEmpty()) return
         viewModelScope.launch(Dispatchers.IO) {
+            if (!cheatsStamp.isCurrent(cheatRepository.configStamp(keys))) refreshAvailableCheats()
+        }
+    }
+
+    override fun refreshAvailableCheats() {
+        val serial = currentGameSerial.trim()
+        val crc = currentGameCrc.trim()
+        val previousKey = _uiState.value.cheatsGameKey
+        val cheatsEnabled = _uiState.value.enableCheats
+        val keys = currentCheatLookupKeys()
+        if (keys.isEmpty()) return
+        viewModelScope.launch(Dispatchers.IO) {
+            val stamp = cheatRepository.configStamp(keys)
             val config = cheatRepository.getGameConfig(
                 gameKeys = keys,
                 serial = serial,
@@ -6149,13 +6236,16 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
                 cheatsGameKey = config?.gameKey,
                 availableCheats = config?.blocks.orEmpty()
             )
-            if (!cheatsEnabled) return@launch
-            if (config != null) {
-                syncCheatsForCurrentGame(config.gameKey)
-            } else if (previousKey != null) {
-                syncCheatsForCurrentGame(previousKey)
+            if (cheatsEnabled) {
+                if (config != null) {
+                    syncCheatsForCurrentGame(config.gameKey)
+                } else if (previousKey != null) {
+                    syncCheatsForCurrentGame(previousKey)
+                }
+                val _ = runCatching { EmulatorBridge.reloadPatches() }
             }
-            val _ = runCatching { EmulatorBridge.reloadPatches() }
+            // Syncing rewrites the cheat state, so the stamp is taken again for the files as they are now.
+            cheatsStamp.record(if (cheatsEnabled) cheatRepository.configStamp(currentCheatLookupKeys()) else stamp)
         }
     }
 
@@ -6198,6 +6288,12 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
         return keys.toList()
     }
 
+    override fun nextSlot() = setSlot(_uiState.value.currentSlot + 1)
+
+    override fun prevSlot() = setSlot(_uiState.value.currentSlot - 1)
+
+    override fun refreshGpuDriverCatalog() = refreshGpuDriverBrowser(forceCatalog = true)
+
     fun setSlot(slot: Int) {
         val state = _uiState.value
         val normalized = normalizeManualSaveSlot(slot)
@@ -6218,23 +6314,23 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
 
     private fun normalizeManualSaveSlot(slot: Int): Int = slot.coerceIn(1, 10)
 
-    fun setAutoSaveEnabled(enabled: Boolean) {
+    override fun setAutoSaveEnabled(enabled: Boolean) {
         mutateInterfaceSettings(persistGlobal = { preferences.setAutoSaveEnabled(enabled) }) {
             it.copy(autoSaveEnabled = enabled)
         }
     }
 
-    fun setAutoSaveIntervalMinutes(value: Int) {
+    override fun setAutoSaveIntervalMinutes(value: Int) {
         mutateInterfaceSettings(persistGlobal = { preferences.setAutoSaveIntervalMinutes(value) }) {
             it.copy(autoSaveIntervalMinutes = value)
         }
     }
 
-    fun setAutoSaveOnExit(enabled: Boolean) {
+    override fun setAutoSaveOnExit(enabled: Boolean) {
         mutateRuntimeSettings { it.copy(autoSaveOnExit = enabled) }
     }
 
-    fun setAutoLoadOnStart(enabled: Boolean) {
+    override fun setAutoLoadOnStart(enabled: Boolean) {
         mutateRuntimeSettings { it.copy(autoLoadOnStart = enabled) }
     }
 

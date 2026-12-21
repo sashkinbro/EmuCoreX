@@ -9,7 +9,7 @@ import com.sbro.emucorex.ui.settings.installedDriverName
 internal val GPU_DRIVER_PROFILE_KEYS = setOf("gpuDriverType", "customDriverPath")
 
 /** Which value an in-game driver change edits. */
-internal enum class GpuDriverScope {
+enum class GpuDriverScope {
     Game,
     Global
 }

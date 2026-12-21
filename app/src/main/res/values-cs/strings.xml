@@ -985,6 +985,7 @@
     <string name="settings_touch_controls_section">Dotykové ovládání</string>
     <string name="settings_gamepad_controls_section">Fyzický gamepad</string>
     <string name="settings_gamepad_controls_disconnected_hint">Připojte gamepad, abyste mohli upravit nastavení fyzických páček.</string>
+    <string name="settings_gamepad_mapping_disconnected_hint">Připojte gamepad a pak můžete přemapovat jeho tlačítka.</string>
     <string name="settings_gamepad_stick_deadzone">Mrtvá zóna páčky (Deadzone)</string>
     <string name="settings_gamepad_left_stick_sensitivity">Citlivost levé páčky</string>
     <string name="settings_gamepad_right_stick_sensitivity">Citlivost pravé páčky</string>

@@ -82,6 +82,8 @@ android {
         buildConfigField("long", "DISCORD_APPLICATION_ID", "${discordApplicationId}L")
         buildConfigField("boolean", "DISCORD_SDK_AVAILABLE", (discordSdkDirectory != null).toString())
         buildConfigField("boolean", "TFX_PREPARATION_DIAGNOSTICS", "false")
+        // UI tracing markers and counters (core/UiTrace): compiled out of release.
+        buildConfigField("boolean", "UI_TRACE", "true")
         manifestPlaceholders["discordSdkAvailable"] = (discordSdkDirectory != null).toString()
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -155,6 +157,7 @@ android {
             }
         }
         release {
+            buildConfigField("boolean", "UI_TRACE", "false")
             externalNativeBuild {
                 cmake {
                     arguments("-DEMUCOREX_ENABLE_TFX_PREPARATION=OFF")
@@ -189,6 +192,8 @@ android {
             signingConfig = signingConfigs.getByName("debug")
             matchingFallbacks += "release"
             isDebuggable = false
+            // The measuring build keeps the UI markers the release build drops.
+            buildConfigField("boolean", "UI_TRACE", "true")
         }
     }
     testOptions {

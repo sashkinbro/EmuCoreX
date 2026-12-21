@@ -924,6 +924,7 @@
     <string name="settings_touch_controls_section">کنترل‌های لمسی</string>
     <string name="settings_gamepad_controls_section">گیم‌پد فیزیکی</string>
     <string name="settings_gamepad_controls_disconnected_hint">برای تنظیم استیک فیزیکی، یک گیم‌پد را متصل کنید.</string>
+    <string name="settings_gamepad_mapping_disconnected_hint">برای تغییر چیدمان دکمه‌ها، یک دسته بازی وصل کنید.</string>
     <string name="settings_gamepad_stick_deadzone">نقطه کور استیک (Deadzone)</string>
     <string name="settings_gamepad_left_stick_sensitivity">حساسیت استیک چپ</string>
     <string name="settings_gamepad_right_stick_sensitivity">حساسیت استیک راست</string>

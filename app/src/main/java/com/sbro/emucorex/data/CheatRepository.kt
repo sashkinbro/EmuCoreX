@@ -71,6 +71,13 @@ class CheatRepository(private val context: Context) {
         )
     }
 
+    /**
+     * A cheap stamp of what [getGameConfig] reads for [gameKeys] (the game's cheat files and the enabled
+     * state): it changes when one of them changes, and reads no file contents.
+     */
+    fun configStamp(gameKeys: List<String>): Long =
+        com.sbro.emucorex.ui.emulation.filesStamp(gameKeys.map(::resolveImportedFile) + stateFile)
+
     fun getGameConfig(gameKeys: List<String>, serial: String, crc: String?): CheatGameConfig? {
         return gameKeys.firstNotNullOfOrNull { gameKey ->
             getGameConfig(gameKey, serial, crc)

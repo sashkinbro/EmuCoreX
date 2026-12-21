@@ -1058,6 +1058,7 @@
     <string name="settings_touch_controls_section">Сенсорне керування</string>
     <string name="settings_gamepad_controls_section">Фізичний геймпад</string>
     <string name="settings_gamepad_controls_disconnected_hint">Підключіть геймпад, щоб налаштувати параметри фізичних стіків.</string>
+    <string name="settings_gamepad_mapping_disconnected_hint">Підключіть геймпад, щоб перевизначити його кнопки.</string>
     <string name="settings_gamepad_stick_deadzone">Мертва зона стіка</string>
     <string name="settings_gamepad_left_stick_sensitivity">Чутливість лівого стіка</string>
     <string name="settings_gamepad_right_stick_sensitivity">Чутливість правого стіка</string>

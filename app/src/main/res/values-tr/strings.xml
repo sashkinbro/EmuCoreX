@@ -593,6 +593,7 @@
     <string name="settings_touch_controls_section">Dokunmatik Kontroller</string>
     <string name="settings_gamepad_controls_section">Fiziksel Gamepad</string>
     <string name="settings_gamepad_controls_disconnected_hint">Fiziksel çubuk ayarlarını yapmak için bir gamepad bağlayın.</string>
+    <string name="settings_gamepad_mapping_disconnected_hint">Düğmelerini yeniden atamak için bir oyun kumandası bağlayın.</string>
     <string name="settings_gamepad_stick_deadzone">Çubuk Ölü Bölgesi (Deadzone)</string>
     <string name="settings_gamepad_left_stick_sensitivity">Sol Çubuk Hassasiyeti</string>
     <string name="settings_gamepad_right_stick_sensitivity">Sağ Çubuk Hassasiyeti</string>

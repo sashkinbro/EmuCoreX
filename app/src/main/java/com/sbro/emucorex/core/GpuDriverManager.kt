@@ -175,7 +175,7 @@ class GpuDriverManager(private val context: Context) {
         return driverName
     }
 
-    private fun driversRoot(): File = File(context.filesDir, "driver")
+    internal fun driversRoot(): File = File(context.filesDir, "driver")
 
     private fun isCompatibleForCurrentDevice(libraryFile: File, vendor: GpuDriverVendor): Boolean =
         GpuDriverCompatibility.isInstalledDriverCompatible(

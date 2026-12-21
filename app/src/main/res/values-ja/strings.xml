@@ -593,6 +593,7 @@
     <string name="settings_touch_controls_section">タッチコントロール</string>
     <string name="settings_gamepad_controls_section">物理ゲームパッド</string>
     <string name="settings_gamepad_controls_disconnected_hint">物理スティックの設定を調整するにはゲームパッドを接続してください。</string>
+    <string name="settings_gamepad_mapping_disconnected_hint">ボタンを割り当て直すには、ゲームパッドを接続してください。</string>
     <string name="settings_gamepad_stick_deadzone">スティックのデッドゾーン</string>
     <string name="settings_gamepad_left_stick_sensitivity">左スティックの感度</string>
     <string name="settings_gamepad_right_stick_sensitivity">右スティックの感度</string>

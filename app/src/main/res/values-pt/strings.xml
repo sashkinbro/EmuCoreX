@@ -1012,6 +1012,7 @@
     <string name="settings_touch_controls_section">Controles por toque</string>
     <string name="settings_gamepad_controls_section">Gamepad físico</string>
     <string name="settings_gamepad_controls_disconnected_hint">Conecte um gamepad para ajustar as configurações dos analógicos físicos.</string>
+    <string name="settings_gamepad_mapping_disconnected_hint">Conecte um controle para remapear os botões dele.</string>
     <string name="settings_gamepad_stick_deadzone">Zona morta do analógico</string>
     <string name="settings_gamepad_left_stick_sensitivity">Sensibilidade do analógico esquerdo</string>
     <string name="settings_gamepad_right_stick_sensitivity">Sensibilidade do analógico direito</string>

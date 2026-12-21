@@ -924,6 +924,7 @@
     <string name="settings_touch_controls_section">Kontrol Sentuh</string>
     <string name="settings_gamepad_controls_section">Gamepad Fisik</string>
     <string name="settings_gamepad_controls_disconnected_hint">Sambungkan gamepad untuk menyesuaikan pengaturan stik fisik.</string>
+    <string name="settings_gamepad_mapping_disconnected_hint">Hubungkan gamepad untuk memetakan ulang tombolnya.</string>
     <string name="settings_gamepad_stick_deadzone">Deadzone Stik</string>
     <string name="settings_gamepad_left_stick_sensitivity">Sensitivitas Stik Kiri</string>
     <string name="settings_gamepad_right_stick_sensitivity">Sensitivitas Stik Kanan</string>

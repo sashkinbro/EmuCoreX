@@ -514,6 +514,7 @@
     <string name="settings_touch_controls_section">Controlli touch</string>
     <string name="settings_gamepad_controls_section">Gamepad fisico</string>
     <string name="settings_gamepad_controls_disconnected_hint">Collega un gamepad per regolare le impostazioni delle levette fisiche.</string>
+    <string name="settings_gamepad_mapping_disconnected_hint">Collega un controller per rimappare i suoi tasti.</string>
     <string name="settings_gamepad_stick_deadzone">Zona morta levetta</string>
     <string name="settings_gamepad_left_stick_sensitivity">Sensibilità levetta sinistra</string>
     <string name="settings_gamepad_right_stick_sensitivity">Sensibilità levetta destra</string>

@@ -121,8 +121,11 @@ internal class CompanionInput(
     /** Saves into or loads the current slot straight away; the panel asks before loading itself. */
     val save: (() -> Unit)?,
     val load: (() -> Unit)?,
-    /** Changes whenever a save finishes, so the gallery reloads its pictures. */
-    val slotsRevision: Long
+    /**
+     * Changes whenever a save finishes, so the gallery reloads its pictures. Read by the gallery
+     * itself, so a save's new timestamp does not recompose the game screen (plan B6).
+     */
+    val slotsRevision: () -> Long
 )
 
 /** The tabs on top of the second display, in order. */
@@ -350,7 +353,8 @@ internal fun CompanionSaves(
 ) {
     var slots by remember { mutableStateOf<List<CompanionSaveSlot>>(emptyList()) }
     var confirmLoad by remember { mutableStateOf(false) }
-    LaunchedEffect(input.slotsRevision, currentSlot) {
+    val slotsRevision = input.slotsRevision()
+    LaunchedEffect(slotsRevision, currentSlot) {
         slots = runCatching { input.loadSlots() }.getOrDefault(emptyList())
     }
     LaunchedEffect(currentSlot) { confirmLoad = false }

@@ -593,6 +593,7 @@
     <string name="settings_touch_controls_section">터치 컨트롤</string>
     <string name="settings_gamepad_controls_section">물리 게임패드</string>
     <string name="settings_gamepad_controls_disconnected_hint">물리 스틱 설정을 조정하려면 게임패드를 연결하세요.</string>
+    <string name="settings_gamepad_mapping_disconnected_hint">버튼을 다시 지정하려면 게임패드를 연결하세요.</string>
     <string name="settings_gamepad_stick_deadzone">스틱 데드존</string>
     <string name="settings_gamepad_left_stick_sensitivity">왼쪽 스틱 감도</string>
     <string name="settings_gamepad_right_stick_sensitivity">오른쪽 스틱 감도</string>

@@ -1012,6 +1012,7 @@
     <string name="settings_touch_controls_section">Touch-Steuerung</string>
     <string name="settings_gamepad_controls_section">Physisches Gamepad</string>
     <string name="settings_gamepad_controls_disconnected_hint">Verbinde ein Gamepad, um die Einstellungen für physische Sticks anzupassen.</string>
+    <string name="settings_gamepad_mapping_disconnected_hint">Schließe einen Controller an, um seine Tasten neu zu belegen.</string>
     <string name="settings_gamepad_stick_deadzone">Stick-Deadzone</string>
     <string name="settings_gamepad_left_stick_sensitivity">Empfindlichkeit des linken Sticks</string>
     <string name="settings_gamepad_right_stick_sensitivity">Empfindlichkeit des rechten Sticks</string>

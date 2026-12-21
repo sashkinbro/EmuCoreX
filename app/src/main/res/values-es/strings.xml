@@ -1012,6 +1012,7 @@
     <string name="settings_touch_controls_section">Controles táctiles</string>
     <string name="settings_gamepad_controls_section">Gamepad físico</string>
     <string name="settings_gamepad_controls_disconnected_hint">Conecta un gamepad para ajustar la configuración de los sticks físicos.</string>
+    <string name="settings_gamepad_mapping_disconnected_hint">Conecta un mando para reasignar sus botones.</string>
     <string name="settings_gamepad_stick_deadzone">Zona muerta del stick</string>
     <string name="settings_gamepad_left_stick_sensitivity">Sensibilidad del stick izquierdo</string>
     <string name="settings_gamepad_right_stick_sensitivity">Sensibilidad del stick derecho</string>

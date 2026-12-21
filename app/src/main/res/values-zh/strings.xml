@@ -1012,6 +1012,7 @@
     <string name="settings_touch_controls_section">触屏控制</string>
     <string name="settings_gamepad_controls_section">物理手柄</string>
     <string name="settings_gamepad_controls_disconnected_hint">连接手柄以调整物理摇杆设置。</string>
+    <string name="settings_gamepad_mapping_disconnected_hint">连接手柄后即可重新映射其按键。</string>
     <string name="settings_gamepad_stick_deadzone">摇杆死区</string>
     <string name="settings_gamepad_left_stick_sensitivity">左摇杆灵敏度</string>
     <string name="settings_gamepad_right_stick_sensitivity">右摇杆灵敏度</string>

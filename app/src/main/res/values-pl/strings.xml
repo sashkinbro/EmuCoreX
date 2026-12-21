@@ -983,6 +983,7 @@
     <string name="settings_touch_controls_section">Sterowanie dotykowe</string>
     <string name="settings_gamepad_controls_section">Fizyczny gamepad</string>
     <string name="settings_gamepad_controls_disconnected_hint">Podłącz gamepad, aby dostosować ustawienia fizycznych gałek.</string>
+    <string name="settings_gamepad_mapping_disconnected_hint">Podłącz gamepad, aby zmienić przypisanie jego przycisków.</string>
     <string name="settings_gamepad_stick_deadzone">Martwa strefa gałki</string>
     <string name="settings_gamepad_left_stick_sensitivity">Czułość lewej gałki</string>
     <string name="settings_gamepad_right_stick_sensitivity">Czułość prawej gałki</string>
