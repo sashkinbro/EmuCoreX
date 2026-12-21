@@ -12580,6 +12580,9 @@ void GSDeviceVK::RefillPipelineCache()
 	if (m_pipeline_compile_queue.GetStats().active_workers != 0)
 		return;
 	g_vulkan_shader_cache->ClearPipelineCacheRefill();
+	// A game whose own pipelines are over the limit would start this over every time the cache is saved.
+	if (std::exchange(m_pipeline_cache_refilled, true))
+		return;
 	if (GSConfig.DisableShaderCache || !GSConfig.PrecompilePipelines || GSConfig.DisableAsyncTFXCompile ||
 		m_tfx_session_seen.empty() || IsWarmupBlocklisted())
 	{

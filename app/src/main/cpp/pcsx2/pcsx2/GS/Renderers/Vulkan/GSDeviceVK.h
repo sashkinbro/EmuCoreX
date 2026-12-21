@@ -798,6 +798,7 @@ private:
 	VkPipeline TakePrecompiledTFXPipeline(const PipelineSelector& p);
 	GSCompileQueue m_pipeline_compile_queue;
 	GSCompileQueue m_pipeline_refill_queue;
+	bool m_pipeline_cache_refilled = false;
 	std::shared_ptr<GSCacheFile::Pack> m_tfx_key_pack;
 	u32 m_tfx_key_session = 0;
 	std::unordered_set<PipelineSelector, PipelineSelectorHash> m_tfx_session_seen;
