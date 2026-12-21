@@ -25,11 +25,14 @@
 #include "fmt/format.h"
 
 #include <algorithm>
+#include <array>
 #include <atomic>
+#include <bit>
 #include <cstring>
 #include <span>
 #include <sstream>
 #include <type_traits>
+#include <utility>
 #include <vector>
 
 namespace Patch
@@ -70,7 +73,15 @@ namespace Patch
 		u32 prev_cheat_addr = 0;
 		u32 last_type = 0;
 		bool null_pointer_encountered = false;
+		u64 pointer_code = 0;
 	};
+
+	// Identifies a pointer code (6aaaaaaa) by all of its lines, for UndoJournal::Record. Never 0.
+	static u64 ExtendPointerCode(u64 code, const PatchCommand& line)
+	{
+		const u64 value = (static_cast<u64>(line.addr) << 32) | static_cast<u32>(line.data);
+		return ((std::rotl(code, 23) ^ value) * 0x9E3779B97F4A7C15ull) | 1;
+	}
 
 	namespace PatchFunc
 	{
@@ -1181,36 +1192,121 @@ namespace Patch
 			ApplyPatches(s_active_cheats, place, ee, iop, filter);
 	}
 
-	// True while an active game patch writes some of [address, address + size) of [cpu]'s memory.
-	static bool IsTargetedByActivePatch(patch_cpu_type cpu, u32 address, u32 size)
+	// Memory a journalled write covers, compared without the mirror bits: extended codes drop them.
+	struct WrittenRange
 	{
-		const u64 begin = address;
-		const u64 end = begin + size;
-		for (const PatchCommand* p : s_active_undoable)
+		s64 begin;
+		s64 end;
+
+		WrittenRange(u32 address, u64 size)
+			: begin(address & 0x0FFFFFFFu), end(begin + static_cast<s64>(size)) {}
+
+		bool Touches(u32 address, u64 size) const
 		{
-			if (!p || p->cpu != cpu)
-				continue;
-			u64 p_begin = p->addr;
-			u64 p_size;
-			switch (p->type)
-			{
-				case BYTE_T: p_size = 1; break;
-				case SHORT_T: case SHORT_BE_T: p_size = 2; break;
-				case WORD_T: case WORD_BE_T: p_size = 4; break;
-				case DOUBLE_T: case DOUBLE_BE_T: p_size = 8; break;
-				case BYTES_T: p_size = p->data; break;
-				default:
-					// Extended codes write where their own encoding says (often addr & 0x0FFFFFFF, but
-					// also computed runs): keep anything near them rather than undo a live write.
-					p_begin = p->addr & 0x0FFFFFFFu;
-					if ((begin & 0x0FFFFFFFu) + size > p_begin && (begin & 0x0FFFFFFFu) < p_begin + 16)
-						return true;
-					continue;
-			}
-			if (begin < p_begin + p_size && p_begin < end)
-				return true;
+			const WrittenRange other(address, size);
+			return begin < other.end && other.begin < end;
 		}
-		return false;
+
+		// Same for [count] writes of [size] bytes that are [stride] bytes apart.
+		bool TouchesRun(u32 address, u32 count, u32 stride, u32 size) const
+		{
+			if (count == 0)
+				return false;
+			const s64 first = address & 0x0FFFFFFFu;
+			// First write that ends behind begin.
+			s64 index = 0;
+			if (first + size <= begin)
+			{
+				if (stride == 0)
+					return false;
+				index = (begin - first - size) / stride + 1;
+			}
+			return index < count && first + index * stride < end;
+		}
+	};
+
+	// Same writes as handle_extended_t, without memory: conditions (D and E codes) are taken as met,
+	// because a patch whose condition does not hold right now is still turned on. A pointer code (6)
+	// can have written anywhere by now, so it is recognized by its own lines instead.
+	static bool ExtendedLineTouches(const PatchCommand& p, ExtendedState& state, const WrittenRange& range, u64 origin)
+	{
+		const u32 data = static_cast<u32>(p.data);
+		const u32 code = std::exchange(state.prev_cheat_type, 0);
+		switch (code)
+		{
+			case 0x3040:
+			case 0x3050:
+				return range.Touches(state.prev_cheat_addr, 4);
+			case 0x4000:
+				return range.TouchesRun(state.prev_cheat_addr, state.iteration_count, state.iteration_increment, 4);
+			case 0x5000:
+				return range.Touches(p.addr, state.iteration_count);
+			case 0x6000:
+			case 0x6001:
+				if (code == 0x6000) // this line holds one offset, the ones after it two each
+					state.iteration_count = std::max(p.addr & 0xFFFFu, 1u) - 1;
+				else
+					state.iteration_count -= std::min(state.iteration_count, 2u);
+				state.pointer_code = ExtendPointerCode(state.pointer_code, p);
+				if (state.iteration_count != 0)
+				{
+					state.prev_cheat_type = 0x6001;
+					return false;
+				}
+				return origin == state.pointer_code;
+			default:
+				break;
+		}
+
+		switch (p.addr >> 28)
+		{
+			case 0x0:
+				return range.Touches(p.addr, 1);
+			case 0x1:
+				return range.Touches(p.addr, 2);
+			case 0x2:
+				return range.Touches(p.addr, 4);
+			case 0x3:
+				switch (p.addr >> 16)
+				{
+					case 0x3000:
+					case 0x3010:
+						return range.Touches(data, 1);
+					case 0x3020:
+					case 0x3030:
+						return range.Touches(data, 2);
+					case 0x3040:
+					case 0x3050:
+						state.prev_cheat_type = p.addr >> 16;
+						state.prev_cheat_addr = data;
+						return false;
+					default:
+						return false;
+				}
+			case 0x4:
+				state.prev_cheat_type = 0x4000;
+				state.prev_cheat_addr = p.addr;
+				state.iteration_count = data >> 16;
+				state.iteration_increment = (data & 0xFFFFu) * 4;
+				return false;
+			case 0x5:
+				state.prev_cheat_type = 0x5000;
+				state.iteration_count = data;
+				return false;
+			case 0x6:
+				state.prev_cheat_type = 0x6000;
+				state.pointer_code = ExtendPointerCode(0, p);
+				return false;
+			case 0x7:
+				return range.Touches(p.addr, ((data >> 20) & 1) ? 2 : 1);
+			default:
+				return false;
+		}
+	}
+
+	static bool IsTargetedByActivePatch(patch_cpu_type cpu, u32 address, u32 size, u64 origin)
+	{
+		return IsTargetedByPatches(s_active_undoable, cpu, address, size, origin);
 	}
 
 	static void RevertPendingWrites(patch_cpu_type cpu, MemoryInterface& memory)
@@ -1224,6 +1320,40 @@ namespace Patch
 				cpu == CPU_EE ? "EE" : "IOP");
 	}
 } // namespace Patch
+
+bool Patch::IsTargetedByPatches(const std::vector<const PatchCommand*>& patches, patch_cpu_type cpu,
+	u32 address, u32 size, u64 origin)
+{
+	const WrittenRange range(address, size);
+	// Codes that span several lines continue on the next line of the same place, as in ApplyPatches.
+	std::array<ExtendedState, PPT_END_MARKER> states;
+	for (const PatchCommand* p : patches)
+	{
+		if (!p)
+		{
+			states = {};
+			continue;
+		}
+		if (p->cpu != cpu)
+			continue;
+		bool touches;
+		switch (p->type)
+		{
+			case BYTE_T: touches = range.Touches(p->addr, 1); break;
+			case SHORT_T: case SHORT_BE_T: touches = range.Touches(p->addr, 2); break;
+			case WORD_T: case WORD_BE_T: touches = range.Touches(p->addr, 4); break;
+			case DOUBLE_T: case DOUBLE_BE_T: touches = range.Touches(p->addr, 8); break;
+			case BYTES_T: touches = range.Touches(p->addr, p->data); break;
+			case EXTENDED_T: // EE only, see ApplyPatch
+				touches = cpu == CPU_EE && ExtendedLineTouches(*p, states[p->placetopatch], range, origin);
+				break;
+			default: touches = false; break;
+		}
+		if (touches)
+			return true;
+	}
+	return false;
+}
 
 void Patch::ApplyBootPatches()
 {
@@ -1270,7 +1400,8 @@ void Patch::ApplyVsyncPatchesIOP()
 
 // ---- Undo journal -------------------------------------------------------------------------------
 
-void Patch::UndoJournal::Record(patch_cpu_type cpu, u32 address, std::span<const u8> before, std::span<const u8> after)
+void Patch::UndoJournal::Record(patch_cpu_type cpu, u32 address, std::span<const u8> before, std::span<const u8> after,
+	u64 origin)
 {
 	if (before.size() != after.size() || before.empty())
 		return;
@@ -1280,6 +1411,7 @@ void Patch::UndoJournal::Record(patch_cpu_type cpu, u32 address, std::span<const
 	// this is the first write): what it held is what turning the patch off has to put back.
 	entry.before.assign(before.begin(), before.end());
 	entry.after.assign(after.begin(), after.end());
+	entry.origin = origin;
 }
 
 u32 Patch::UndoJournal::Revert(patch_cpu_type cpu, const TargetedFn& targeted, MemoryInterface& memory)
@@ -1289,12 +1421,12 @@ u32 Patch::UndoJournal::Revert(patch_cpu_type cpu, const TargetedFn& targeted, M
 	for (auto it = m_entries.begin(); it != m_entries.end();)
 	{
 		const Key& key = it->first;
-		if (key.cpu != cpu || targeted(key.cpu, key.address, key.size))
+		const Entry& entry = it->second;
+		if (key.cpu != cpu || targeted(key.cpu, key.address, key.size, entry.origin))
 		{
 			++it;
 			continue;
 		}
-		const Entry& entry = it->second;
 		if (memory.CompareBytes(key.address, entry.after.data(), key.size) &&
 			memory.WriteBytes(key.address, entry.before.data(), key.size))
 		{
@@ -1345,16 +1477,13 @@ static bool PatchIsInFilter(const Patch::PatchCommand* patch, Patch::patch_cpu_f
 	}
 }
 
-void Patch::ApplyPatches(
-	const std::vector<const PatchCommand*>& patches,
-	patch_place_type place,
-	EEMemoryInterface& ee,
-	IOPMemoryInterface& iop,
-	patch_cpu_filter filter)
+template <typename EEMemory, typename IOPMemory>
+static void ApplyPatchList(const std::vector<const Patch::PatchCommand*>& patches, Patch::patch_place_type place,
+	EEMemory& ee, IOPMemory& iop, Patch::patch_cpu_filter filter)
 {
-	ExtendedState state;
+	Patch::ExtendedState state;
 
-	for (const PatchCommand* patch : patches)
+	for (const Patch::PatchCommand* patch : patches)
 	{
 		if (!patch)
 		{
@@ -1368,8 +1497,18 @@ void Patch::ApplyPatches(
 		if (!PatchIsInFilter(patch, filter))
 			continue;
 
-		ApplyPatch(patch, ee, iop, state);
+		Patch::ApplyPatch(patch, ee, iop, state);
 	}
+}
+
+void Patch::ApplyPatches(
+	const std::vector<const PatchCommand*>& patches,
+	patch_place_type place,
+	EEMemoryInterface& ee,
+	IOPMemoryInterface& iop,
+	patch_cpu_filter filter)
+{
+	ApplyPatchList(patches, place, ee, iop, filter);
 }
 
 void Patch::ApplyPatches(
@@ -1379,24 +1518,17 @@ void Patch::ApplyPatches(
 	MemoryInterface& iop,
 	patch_cpu_filter filter)
 {
-	ExtendedState state;
+	ApplyPatchList(patches, place, ee, iop, filter);
+}
 
-	for (const PatchCommand* patch : patches)
-	{
-		if (!patch)
-		{
-			state = {};
-			continue;
-		}
-
-		if (patch->placetopatch != place)
-			continue;
-
-		if (!PatchIsInFilter(patch, filter))
-			continue;
-
-		ApplyPatch(patch, ee, iop, state);
-	}
+void Patch::ApplyPatches(
+	const std::vector<const PatchCommand*>& patches,
+	patch_place_type place,
+	JournalingMemory& ee,
+	JournalingMemory& iop,
+	patch_cpu_filter filter)
+{
+	ApplyPatchList(patches, place, ee, iop, filter);
 }
 
 u32 Patch::GetActiveGameDBPatchesCount()
@@ -1443,6 +1575,8 @@ template <typename Memory>
 	requires std::is_base_of_v<MemoryInterface, Memory>
 void Patch::writeCheat(Memory& memory, ExtendedState& state)
 {
+	if constexpr (std::is_same_v<Memory, JournalingMemory>)
+		memory.SetOrigin(state.pointer_code);
 	switch (state.last_type)
 	{
 		case 0x0:
@@ -1457,6 +1591,8 @@ void Patch::writeCheat(Memory& memory, ExtendedState& state)
 		default:
 			break;
 	}
+	if constexpr (std::is_same_v<Memory, JournalingMemory>)
+		memory.SetOrigin(0);
 }
 
 template <typename Memory>
@@ -1506,6 +1642,7 @@ void Patch::handle_extended_t(const PatchCommand* p, Memory& memory, ExtendedSta
 			case 0x6000: // 000Xnnnn iiiiiiii
 			{
 				state.null_pointer_encountered = false;
+				state.pointer_code = ExtendPointerCode(state.pointer_code, *p);
 
 				// Get Number of pointers
 				if (((u32)p->addr & 0x0000FFFF) == 0)
@@ -1538,6 +1675,7 @@ void Patch::handle_extended_t(const PatchCommand* p, Memory& memory, ExtendedSta
 
 			case 0x6001: // 000Xnnnn iiiiiiii
 			{
+				state.pointer_code = ExtendPointerCode(state.pointer_code, *p);
 				// Read first pointer
 				u32 mem = 0;
 				if (!state.null_pointer_encountered)
@@ -1651,6 +1789,7 @@ void Patch::handle_extended_t(const PatchCommand* p, Memory& memory, ExtendedSta
 					state.iteration_increment = ((u32)p->data);
 					state.iteration_count = 0;
 					state.prev_cheat_type = 0x6000;
+					state.pointer_code = ExtendPointerCode(0, *p);
 				}
 				else if ((p->addr & 0xF0000000) == 0x70000000)
 				{

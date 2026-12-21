@@ -210,10 +210,12 @@ namespace Patch
 	{
 	public:
 		/// Writes are recorded by up to 16 bytes; a longer `bytes` patch is split by the caller.
-		void Record(patch_cpu_type cpu, u32 address, std::span<const u8> before, std::span<const u8> after);
+		/// `origin` names the pointer code that made the write, 0 for writes at a fixed address.
+		void Record(patch_cpu_type cpu, u32 address, std::span<const u8> before, std::span<const u8> after,
+			u64 origin = 0);
 
 		/// Returns true while some active patch still writes [address, address + size).
-		using TargetedFn = std::function<bool(patch_cpu_type cpu, u32 address, u32 size)>;
+		using TargetedFn = std::function<bool(patch_cpu_type cpu, u32 address, u32 size, u64 origin)>;
 
 		/// Puts back every remembered [cpu] write that no active patch targets any more and forgets
 		/// it. Runs where that CPU's memory may be written (the vsync patch pass of that CPU).
@@ -238,6 +240,7 @@ namespace Patch
 		{
 			std::vector<u8> before;
 			std::vector<u8> after;
+			u64 origin;
 		};
 
 		mutable std::mutex m_mutex; // EE and IOP halves of the vsync patches may run on two threads.
@@ -268,6 +271,9 @@ namespace Patch
 		bool Write128(u32 address, u128 value) override { return Journalled(address, &value, sizeof(value), [&] { return m_inner.Write128(address, value); }); }
 		bool WriteBytes(u32 address, const void* src, u32 size) override;
 
+		/// Names the pointer code whose writes follow; 0 ends it.
+		void SetOrigin(u64 origin) { m_origin = origin; }
+
 	private:
 		template <typename F>
 		bool Journalled(u32 address, const void* value, u32 size, const F& write)
@@ -279,14 +285,20 @@ namespace Patch
 				return true; // a piece of a `bytes` patch that already matches: nothing to write or undo
 			const bool ok = write();
 			if (ok)
-				m_journal.Record(m_cpu, address, {before, size}, {static_cast<const u8*>(value), size});
+				m_journal.Record(m_cpu, address, {before, size}, {static_cast<const u8*>(value), size}, m_origin);
 			return ok;
 		}
 
 		MemoryInterface& m_inner;
 		UndoJournal& m_journal;
 		patch_cpu_type m_cpu;
+		u64 m_origin = 0;
 	};
+
+	/// True while some of [patches] writes part of [address, address + size) of [cpu]'s memory, or
+	/// contains the pointer code [origin].
+	extern bool IsTargetedByPatches(const std::vector<const PatchCommand*>& patches, patch_cpu_type cpu,
+		u32 address, u32 size, u64 origin);
 
 	/// Apply the patches from the provided list which have place values that
 	/// match the one specified.
@@ -301,6 +313,12 @@ namespace Patch
 		patch_place_type place,
 		MemoryInterface& ee,
 		MemoryInterface& iop,
+		patch_cpu_filter filter = patch_cpu_filter::Both);
+	extern void ApplyPatches(
+		const std::vector<const PatchCommand*>& patches,
+		patch_place_type place,
+		JournalingMemory& ee,
+		JournalingMemory& iop,
 		patch_cpu_filter filter = patch_cpu_filter::Both);
 
 	// Get the total counts of the active game patches.

@@ -74,7 +74,7 @@ public:
     }
 };
 
-static bool PatchUndoNothingTargeted(Patch::patch_cpu_type, u32, u32) { return false; }
+static bool PatchUndoNothingTargeted(Patch::patch_cpu_type, u32, u32, u64) { return false; }
 
 static Patch::PatchCommand PatchUndoCommand(Patch::patch_place_type place, Patch::patch_cpu_type cpu, u32 address,
     Patch::patch_data_type type, u64 data)
@@ -154,7 +154,7 @@ static void RunPatchUndoTests()
         JournalingMemory j(ee, journal, CPU_EE);
         j.IdempotentWrite32(0x500, 0x55);
         j.IdempotentWrite32(0x600, 0x66);
-        const auto keep_600 = [](patch_cpu_type cpu, u32 a, u32 size) { return cpu == CPU_EE && a <= 0x600 && 0x600 < a + size; };
+        const auto keep_600 = [](patch_cpu_type cpu, u32 a, u32 size, u64) { return cpu == CPU_EE && a <= 0x600 && 0x600 < a + size; };
         const u32 n = journal.Revert(CPU_EE, keep_600, ee);
         Check(n == 1 && ee.Read32(0x500) == 0x5 && ee.Read32(0x600) == 0x66 && journal.Size() == 1,
             "patch-undo a word another active patch still writes stays patched");
@@ -235,6 +235,107 @@ static void RunPatchUndoTests()
         journal.Revert(CPU_IOP, &PatchUndoNothingTargeted, iop);
         Check(ee.Read32(0x800) == 0x0C000001 && ee.Read32(0x804) == 0x0C000002 && iop.Read16(0x40) == 0x4444,
             "patch-undo turning the lines off restores EE and IOP memory");
+    }
+
+    // 9b. Extended codes: while a patch stays on, turning another one off must not undo any of its
+    //     writes, however far from the address in its first line they are. Turned off, all come back.
+    {
+        struct Line
+        {
+            u32 addr;
+            u32 data;
+        };
+        struct Case
+        {
+            const char* name;
+            std::vector<Line> lines;
+            size_t writes; // journal entries the code makes
+        };
+        const Case cases[] = {
+            {"0 byte", {{0x00000401, 0x5A}}, 1},
+            {"1 short", {{0x10000402, 0x5A5A}}, 1},
+            {"2 word", {{0x20000404, 0x5A5A5A5A}}, 1},
+            {"300 byte increment", {{0x30000005, 0x00000501}}, 1},
+            {"301 byte decrement", {{0x30100005, 0x00000501}}, 1},
+            {"302 short increment", {{0x30200005, 0x00000502}}, 1},
+            {"303 short decrement", {{0x30300005, 0x00000502}}, 1},
+            {"304 word increment", {{0x30400000, 0x00000504}, {0x00012345, 0}}, 1},
+            {"305 word decrement", {{0x30500000, 0x00000504}, {0x00012345, 0}}, 1},
+            {"4 word run", {{0x40000400, 0x00100002}, {0x5A000000, 1}}, 16},
+            {"4 single word, no step", {{0x40000400, 0x00010000}, {0x5A000000, 0}}, 1},
+            {"5 copy", {{0x50000201, 0x00000030}, {0x00000600, 0}}, 0x30},
+            {"6 pointer", {{0x60000100, 0x5A}, {0x00020001, 0x20}}, 1},
+            {"6 pointer to pointer", {{0x60000100, 0x5A5A}, {0x00010002, 0x40}, {0x00000008, 0}}, 1},
+            {"70 or", {{0x70000410, 0x00000041}}, 1},
+            {"71 or short", {{0x70000410, 0x00104141}}, 1},
+            {"72 and", {{0x70000410, 0x00200001}}, 1},
+            {"73 and short", {{0x70000410, 0x00300101}}, 1},
+            {"74 xor", {{0x70000410, 0x00400041}}, 1},
+            {"75 xor short", {{0x70000410, 0x00504141}}, 1},
+            {"D guarding a 4 run", {{0xD0000080, 0x02000007}, {0x40000400, 0x00080004}, {0x5A000000, 0}}, 8},
+            {"E guarding a word", {{0xE0010007, 0x00000080}, {0x20000404, 0x5A5A5A5A}}, 1},
+        };
+        for (const Case& c : cases)
+        {
+            PatchUndoFakeMemory ee(0x1000), iop(0x100);
+            for (u32 i = 0; i < ee.bytes.size(); i++)
+                ee.bytes[i] = static_cast<u8>(i * 5 + 2);
+            ee.Write32(0x080, 7);     // the D/E condition holds
+            ee.Write32(0x100, 0x700); // pointer
+            ee.Write32(0x740, 0x800); // second pointer
+            const std::vector<u8> original = ee.bytes;
+
+            std::vector<PatchCommand> commands;
+            for (const Line& line : c.lines)
+                commands.push_back(PatchUndoCommand(PPT_ONCE_ON_LOAD, CPU_EE, line.addr, EXTENDED_T, line.data));
+            const PatchCommand other = PatchUndoCommand(PPT_ONCE_ON_LOAD, CPU_EE, 0xF00, WORD_T, 0x12345678);
+            std::vector<const PatchCommand*> kept{nullptr};
+            for (const PatchCommand& command : commands)
+                kept.push_back(&command);
+            std::vector<const PatchCommand*> both = kept;
+            both.push_back(nullptr);
+            both.push_back(&other);
+
+            UndoJournal journal;
+            JournalingMemory jee(ee, journal, CPU_EE), jiop(iop, journal, CPU_IOP);
+            ApplyPatches(both, PPT_ONCE_ON_LOAD, jee, jiop);
+            std::vector<u8> patched = ee.bytes;
+            std::string label = std::string("patch-undo extended ") + c.name;
+            Check(journal.Size() == c.writes + 1, (label + ": every write is journalled").c_str());
+
+            // The game changes what the condition and the pointers read; the patch is still on.
+            ee.Write32(0x080, 0);
+            ee.Write32(0x100, 0x900);
+            const auto still_on = [&](patch_cpu_type cpu, u32 address, u32 size, u64 origin) {
+                return IsTargetedByPatches(kept, cpu, address, size, origin);
+            };
+            const u32 other_undone = journal.Revert(CPU_EE, still_on, ee);
+            std::memcpy(&patched[0x080], &ee.bytes[0x080], 4);
+            std::memcpy(&patched[0x100], &ee.bytes[0x100], 4);
+            std::memcpy(&patched[0xF00], &original[0xF00], 4);
+            Check(other_undone == 1 && ee.bytes == patched && journal.Size() == c.writes,
+                (label + ": survives another patch being turned off").c_str());
+
+            journal.Revert(CPU_EE, &PatchUndoNothingTargeted, ee);
+            ee.Write32(0x080, 7);
+            ee.Write32(0x100, 0x700);
+            Check(ee.bytes == original, (label + ": is undone completely").c_str());
+        }
+
+        // Only what a code writes counts: not the lines that hold values, and not the gaps of a run.
+        const PatchCommand run[] = {
+            PatchUndoCommand(PPT_CONTINUOUSLY, CPU_EE, 0x40000400, EXTENDED_T, 0x00030004),
+            PatchUndoCommand(PPT_CONTINUOUSLY, CPU_EE, 0x00000900, EXTENDED_T, 0),
+            PatchUndoCommand(PPT_CONTINUOUSLY, CPU_EE, 0xD0000A00, EXTENDED_T, 0),
+        };
+        const std::vector<const PatchCommand*> list{nullptr, &run[0], &run[1], &run[2]};
+        const auto targets = [&](u32 address, u32 size) { return IsTargetedByPatches(list, CPU_EE, address, size, 0); };
+        Check(targets(0x400, 4) && targets(0x410, 1) && targets(0x423, 1) && targets(0x20000420, 4) &&
+                targets(0x3FF, 2) && targets(0x404, 13),
+            "patch-undo a 4 run targets each of its words");
+        Check(!targets(0x404, 12) && !targets(0x424, 16) && !targets(0x430, 4) && !targets(0x900, 4) &&
+                !targets(0xA00, 2) && !IsTargetedByPatches(list, CPU_IOP, 0x400, 4, 0),
+            "patch-undo a 4 run targets nothing else");
     }
 
     // 10. Clear forgets everything (game shutdown): nothing is written afterwards.
