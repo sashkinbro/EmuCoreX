@@ -229,6 +229,17 @@ static constexpr VkClearValue s_present_clear_color = {{{0.0f, 0.0f, 0.0f, 1.0f}
 // We need to synchronize instance creation because of adapter enumeration from the UI thread.
 static std::mutex s_instance_mutex;
 
+// How far device creation got. A driver that crashes takes the process with it, and these lines are in the
+// logcat excerpt of the system's crash record, so they are kept in release builds.
+static void LogCreateStage(const char* stage)
+{
+#if defined(__ANDROID__)
+	__android_log_print(ANDROID_LOG_INFO, "EmuCoreX", "VK_CREATE %s", stage);
+#else
+	DEV_LOG("VK_CREATE {}", stage);
+#endif
+}
+
 // Pipelines built on the live cache, which a precompile worker may replace with a fuller one: held for the
 // create call only.
 template <typename Builder>
@@ -1071,7 +1082,7 @@ bool GSDeviceVK::CreateDevice(VkSurfaceKHR surface, bool enable_validation_layer
 	// Enable debug layer on debug builds
 	if (enable_validation_layer)
 	{
-		static const char* layer_names[] = {"VK_LAYER_LUNARG_standard_validation"};
+		static const char* layer_names[] = {"VK_LAYER_KHRONOS_validation"};
 		device_info.enabledLayerCount = 1;
 		device_info.ppEnabledLayerNames = layer_names;
 	}
@@ -1189,6 +1200,18 @@ bool GSDeviceVK::CreateDevice(VkSurfaceKHR surface, bool enable_validation_layer
 		Vulkan::AddPointerToChain(&device_info, &fragment_shader_interlock_ext_feature);
 	}
 
+	std::string extension_names;
+	for (const char* name : enabled_extensions)
+		extension_names.append(extension_names.empty() ? "" : ",").append(name);
+	LogCreateStage(fmt::format("device vendor=0x{:04x} device=0x{:08x} name='{}' api={}.{}.{} driver_id={} driver=0x{:08x} "
+							   "info='{}' families={} graphics={} present={} spin={} extensions={}",
+		m_device_properties.vendorID, m_device_properties.deviceID, m_name,
+		VK_API_VERSION_MAJOR(m_device_properties.apiVersion), VK_API_VERSION_MINOR(m_device_properties.apiVersion),
+		VK_API_VERSION_PATCH(m_device_properties.apiVersion), static_cast<u32>(m_device_driver_properties.driverID),
+		m_device_properties.driverVersion, m_device_driver_properties.driverInfo, queue_family_count,
+		m_graphics_queue_family_index, m_present_queue_family_index, m_spin_queue_family_index,
+		extension_names)
+					   .c_str());
 	VkResult res = vkCreateDevice(m_physical_device, &device_info, nullptr, &m_device);
 	if (res != VK_SUCCESS)
 	{
@@ -1203,6 +1226,8 @@ bool GSDeviceVK::CreateDevice(VkSurfaceKHR surface, bool enable_validation_layer
 		m_optional_extensions.vk_ext_attachment_feedback_loop_dynamic_state = false;
 	if (!vkCmdPushDescriptorSetKHR)
 		m_use_push_descriptors = false;
+	if (!vkGetCalibratedTimestampsEXT)
+		m_optional_extensions.vk_ext_calibrated_timestamps = false;
 
 	// Grab the graphics and present queues.
 	vkGetDeviceQueue(m_device, m_graphics_queue_family_index, 0, &m_graphics_queue);
@@ -1214,15 +1239,14 @@ bool GSDeviceVK::CreateDevice(VkSurfaceKHR surface, bool enable_validation_layer
 	}
 	if (async_present_queue_index != UINT32_MAX)
 		vkGetDeviceQueue(m_device, m_graphics_queue_family_index, async_present_queue_index, &m_async_present_queue);
-	m_spinning_supported = m_spin_queue_family_index != queue_family_count &&
-	                       queue_family_properties[m_graphics_queue_family_index].timestampValidBits > 0 &&
-	                       m_device_properties.limits.timestampPeriod > 0;
 	m_spin_queue_is_graphics_queue =
 		m_spin_queue_family_index == m_graphics_queue_family_index && spin_queue_index == 0;
 
 	m_gpu_timing_supported = (m_device_properties.limits.timestampComputeAndGraphics != 0 &&
 							  queue_family_properties[m_graphics_queue_family_index].timestampValidBits > 0 &&
 							  m_device_properties.limits.timestampPeriod > 0);
+	// Spinning writes to the timestamp pool, which is only made when GPU timing is supported.
+	m_spinning_supported = m_gpu_timing_supported && m_spin_queue_family_index != queue_family_count;
 	FinalizeDriverCapabilities(false);
 	DevCon.WriteLn("GPU timing is %s (TS=%u TS valid bits=%u, TS period=%f)",
 		m_gpu_timing_supported ? "supported" : "not supported",
@@ -1373,7 +1397,9 @@ bool GSDeviceVK::ProcessDeviceExtensions()
 		m_optional_extensions.vk_ext_line_rasterization = false;
 	}
 
-	// VK_EXT_calibrated_timestamps checking
+	// VK_EXT_calibrated_timestamps checking. The entry point is the instance's, which a driver may leave out
+	// while its device advertises the extension.
+	m_optional_extensions.vk_ext_calibrated_timestamps &= (vkGetPhysicalDeviceCalibrateableTimeDomainsEXT != nullptr);
 	if (m_optional_extensions.vk_ext_calibrated_timestamps)
 	{
 		u32 count = 0;
@@ -3113,6 +3139,7 @@ bool GSDeviceVK::Create(GSVSyncMode vsync_mode, bool allow_present_throttle)
 	if (!CreateDeviceAndSwapChain())
 		return false;
 
+	LogCreateStage("features");
 	if (!CheckFeatures())
 	{
 		Host::ReportErrorAsync("GS", TRANSLATE_SV("GSDeviceVK", "Your GPU does not support the required Vulkan features."));
@@ -3142,6 +3169,12 @@ bool GSDeviceVK::Create(GSVSyncMode vsync_mode, bool allow_present_throttle)
 		m_tfx_source = std::move(*shader);
 	}
 
+	LogCreateStage(fmt::format("pipelines fetch={} barrier={} loop_layout={} loop_per_draw={} roaa={} push={} depth={} "
+							   "dual_source={} primitive_id={} rov={}",
+		bool(m_features.framebuffer_fetch), bool(m_features.texture_barrier), UseFeedbackLoopLayout(), m_declare_loop_per_draw,
+		bool(m_optional_extensions.vk_ext_rasterization_order_attachment_access), m_use_push_descriptors,
+		static_cast<u32>(m_depth_format), bool(m_features.dual_source_blend), bool(m_features.primitive_id), bool(m_features.rov))
+					   .c_str());
 	if (!CreatePipelineLayouts())
 	{
 		Host::ReportErrorAsync("GS", "Failed to create pipeline layouts");
@@ -3158,10 +3191,18 @@ bool GSDeviceVK::Create(GSVSyncMode vsync_mode, bool allow_present_throttle)
 		return false;
 
 	if (!CompileConvertPipelines() || !CompilePresentPipelines() || !CompileInterlacePipelines() ||
-		!CompileMergePipelines() || !CompilePostProcessingPipelines() || !InitSpinResources())
+		!CompileMergePipelines() || !CompilePostProcessingPipelines())
 	{
 		Host::ReportErrorAsync("GS", "Failed to compile utility pipelines");
 		return false;
+	}
+
+	if (!InitSpinResources())
+	{
+		// Only the option to spin the GPU for readbacks needs them.
+		Console.Warning("VK: GPU spinning is not available on this driver.");
+		DestroySpinResources();
+		m_spinning_supported = false;
 	}
 
 	if (!CreatePersistentDescriptorSets())
@@ -3186,6 +3227,7 @@ bool GSDeviceVK::Create(GSVSyncMode vsync_mode, bool allow_present_throttle)
 #endif
 
 	InitializeState();
+	LogCreateStage("ready");
 	return true;
 }
 
@@ -3760,6 +3802,7 @@ bool GSDeviceVK::CreateVulkanInstanceAndDevice(bool force_surfaceless, VkSurface
 #endif
 		return CreateVulkanInstance(m_window_info, &m_optional_extensions, enable_debug_utils, enable_validation_layer);
 	};
+	LogCreateStage("instance");
 	m_instance = create_instance();
 	if (m_instance == VK_NULL_HANDLE && (enable_debug_utils || enable_validation_layer))
 	{
@@ -3878,6 +3921,7 @@ bool GSDeviceVK::CreateDeviceAndSwapChain()
 
 	VKShaderCache::Create();
 
+	LogCreateStage((surface != VK_NULL_HANDLE) ? "swapchain" : "surfaceless");
 	if (surface != VK_NULL_HANDLE)
 	{
 		VkPresentModeKHR present_mode;
