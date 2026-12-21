@@ -1,3 +1,4 @@
+#include "IopThread/IopThreadVm.h"
 #include "IopThread/OwnerAsserts.h"
 // SPDX-License-Identifier: GPL-3.0+
 #include "common/AndroidLogging.h"
@@ -500,6 +501,9 @@ void Host::OnPerformanceMetricsUpdated()
 				g_perfmon.Get(GSPerfMon::RenderPasses), g_perfmon.Get(GSPerfMon::Barriers),
 				g_perfmon.Get(GSPerfMon::TextureCopies), g_perfmon.Get(GSPerfMon::TextureUploads),
 				g_perfmon.Get(GSPerfMon::UploadPassBreaks));
+			// Empty when the IOP runs on the EE thread.
+			if (const std::string iop_stats = IopThread::OsdStatsLine(); !iop_stats.empty())
+				EMUCOREX_DIAGNOSTIC_LOG_PRINT(ANDROID_LOG_INFO, "EmuPerf", "%s", iop_stats.c_str());
 		}
 	}
 #endif
