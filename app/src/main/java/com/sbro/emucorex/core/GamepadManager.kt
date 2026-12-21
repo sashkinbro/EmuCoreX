@@ -2,8 +2,11 @@ package com.sbro.emucorex.core
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.hardware.input.InputManager
 import android.os.Build
 import android.os.CombinedVibration
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import android.os.VibrationEffect
 import android.os.Vibrator
@@ -14,6 +17,7 @@ import android.view.KeyEvent
 import android.view.MotionEvent
 import com.sbro.emucorex.data.AppPreferences
 import com.sbro.emucorex.data.GamepadBindingRules
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -77,8 +81,15 @@ object GamepadManager {
         var prevRightStickYFromTriggers: Float = 0f,
         var prevLeftStickDpad: LeftStickDpadMapper.DpadDirections = LeftStickDpadMapper.DpadDirections.NONE,
         var prevHatX: Float = 0f,
-        var prevHatY: Float = 0f
+        var prevHatY: Float = 0f,
+        val leftPull: TriggerPull = TriggerPull(),
+        val rightPull: TriggerPull = TriggerPull(),
+        /** Keys an axis has pressed through [dispatchSyntheticKey] and still has to release. */
+        val pressedKeys: MutableSet<Int> = mutableSetOf()
     )
+
+    /** What never changes while a device stays connected. Asking Android again costs a call to another process. */
+    private class DeviceProfile(val isController: Boolean, val layout: GamepadLayout?)
 
     private data class HeldButton(val padIndex: Int, val padKey: Int)
 
@@ -321,6 +332,10 @@ private const val MAX_PAD_SLOTS = 2
     private var appContext: Context? = null
     private val deviceToPadIndex = linkedMapOf<Int, Int>()
     private val startTransportHolds = mutableMapOf<Int, StartTransportHoldState>()
+    private val deviceProfiles = ConcurrentHashMap<Int, DeviceProfile>()
+    /** Devices the last [refreshConnectedGamepads] saw, with or without a pad slot. */
+    @Volatile
+    private var knownDeviceIds: Set<Int> = emptySet()
     private val analogStatesByDeviceId = mutableMapOf<Int, AnalogState>()
     private val heldButtonsByDeviceAndKey = mutableMapOf<Pair<Int, Int>, HeldButton>()
     private val rumbleStatesByPad = mutableMapOf<Int, RumbleState>()
@@ -372,8 +387,8 @@ private const val MAX_PAD_SLOTS = 2
         MappableButtonAction("r1", PadKey.R1, listOf(KeyEvent.KEYCODE_BUTTON_R1, KeyEvent.KEYCODE_BUTTON_6)),
         MappableButtonAction("l2", PadKey.L2, listOf(KeyEvent.KEYCODE_BUTTON_L2, KeyEvent.KEYCODE_BUTTON_7)),
         MappableButtonAction("r2", PadKey.R2, listOf(KeyEvent.KEYCODE_BUTTON_R2, KeyEvent.KEYCODE_BUTTON_8)),
-        MappableButtonAction("l3", PadKey.L3, listOf(KeyEvent.KEYCODE_BUTTON_THUMBL)),
-        MappableButtonAction("r3", PadKey.R3, listOf(KeyEvent.KEYCODE_BUTTON_THUMBR)),
+        MappableButtonAction("l3", PadKey.L3, listOf(KeyEvent.KEYCODE_BUTTON_THUMBL, KeyEvent.KEYCODE_BUTTON_11)),
+        MappableButtonAction("r3", PadKey.R3, listOf(KeyEvent.KEYCODE_BUTTON_THUMBR, KeyEvent.KEYCODE_BUTTON_12)),
         MappableButtonAction("select", PadKey.Select, listOf(KeyEvent.KEYCODE_BUTTON_SELECT, KeyEvent.KEYCODE_BUTTON_9)),
         MappableButtonAction("start", PadKey.Start, listOf(KeyEvent.KEYCODE_BUTTON_START, KeyEvent.KEYCODE_BUTTON_10)),
         MappableButtonAction("pressure", PadKey.Pressure, emptyList()),
@@ -609,12 +624,8 @@ private const val MAX_PAD_SLOTS = 2
                 refreshConnectedGamepads()
             }
         }
-        scope.launch {
-            while (true) {
-                refreshConnectedGamepads()
-                delay(750.milliseconds)
-            }
-        }
+        (context.applicationContext.getSystemService(Context.INPUT_SERVICE) as InputManager)
+            .registerInputDeviceListener(deviceListener, Handler(Looper.getMainLooper()))
         refreshConnectedGamepads()
     }
 
@@ -686,11 +697,18 @@ private const val MAX_PAD_SLOTS = 2
         return isGameController(device) || isBindableInputDevice(device, keyCode)
     }
 
-    fun resolveBindingForAction(actionId: String, customBindings: Map<String, Int>): Int? {
-        return customBindings[actionId] ?: actionsById[actionId]?.defaultKeyCodes?.firstOrNull()
+    /**
+     * The button that does [actionId], or null if none does. A binding holds the code the pad sends;
+     * it is shown as what is printed on the button of the pad that is connected now.
+     */
+    fun bindingLabel(padIndex: Int, actionId: String, customBindings: Map<String, Int>): String? {
+        val sent = customBindings[actionId]
+            ?: return actionsById[actionId]?.defaultKeyCodes?.firstOrNull()?.let(::keyCodeLabel)
+        val deviceId = connectedGamepads().firstOrNull { it.padIndex == normalizePadIndex(padIndex) }?.deviceId
+        return keyCodeLabel(if (deviceId == null) sent else standardKeyCode(deviceId, sent))
     }
 
-    fun keyCodeLabel(keyCode: Int): String {
+    internal fun keyCodeLabel(keyCode: Int): String {
         return when (keyCode) {
             KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_BUTTON_1 -> "A"
             KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BUTTON_2 -> "B"
@@ -700,16 +718,14 @@ private const val MAX_PAD_SLOTS = 2
             KeyEvent.KEYCODE_BUTTON_R1, KeyEvent.KEYCODE_BUTTON_6 -> "R1"
             KeyEvent.KEYCODE_BUTTON_L2, KeyEvent.KEYCODE_BUTTON_7 -> "L2"
             KeyEvent.KEYCODE_BUTTON_R2, KeyEvent.KEYCODE_BUTTON_8 -> "R2"
-            KeyEvent.KEYCODE_BUTTON_THUMBL -> "L3"
-            KeyEvent.KEYCODE_BUTTON_THUMBR -> "R3"
+            KeyEvent.KEYCODE_BUTTON_THUMBL, KeyEvent.KEYCODE_BUTTON_11 -> "L3"
+            KeyEvent.KEYCODE_BUTTON_THUMBR, KeyEvent.KEYCODE_BUTTON_12 -> "R3"
             KeyEvent.KEYCODE_BUTTON_SELECT, KeyEvent.KEYCODE_BUTTON_9 -> "Select"
             KeyEvent.KEYCODE_BUTTON_START, KeyEvent.KEYCODE_BUTTON_10 -> "Start"
             KeyEvent.KEYCODE_DPAD_UP -> "D-Pad Up"
             KeyEvent.KEYCODE_DPAD_DOWN -> "D-Pad Down"
             KeyEvent.KEYCODE_DPAD_LEFT -> "D-Pad Left"
             KeyEvent.KEYCODE_DPAD_RIGHT -> "D-Pad Right"
-            KeyEvent.KEYCODE_BUTTON_11 -> "Button 11"
-            KeyEvent.KEYCODE_BUTTON_12 -> "Button 12"
             KeyEvent.KEYCODE_BUTTON_13 -> "Button 13"
             KeyEvent.KEYCODE_BUTTON_14 -> "Button 14"
             KeyEvent.KEYCODE_BUTTON_15 -> "Button 15"
@@ -769,11 +785,19 @@ private const val MAX_PAD_SLOTS = 2
         val captureState = bindingCaptureState ?: return false
         if (!isGameController(event.device) || event.action != MotionEvent.ACTION_MOVE) return false
         if (resolvePadIndexForDevice(event.deviceId) != captureState.padIndex) return true
-        val left = getAxisValueWithFallback(event, MotionEvent.AXIS_LTRIGGER, MotionEvent.AXIS_BRAKE)
-        val right = getAxisValueWithFallback(event, MotionEvent.AXIS_RTRIGGER, MotionEvent.AXIS_GAS)
+        val layout = profileOf(event.device).layout ?: return true
+        layout.read(event)
+        val left = layout.leftTrigger
+        val right = layout.rightTrigger
+        val hatX = event.getAxisValue(MotionEvent.AXIS_HAT_X)
+        val hatY = event.getAxisValue(MotionEvent.AXIS_HAT_Y)
         val capturedKey = when {
-            left > 0.65f && left >= right -> KeyEvent.KEYCODE_BUTTON_L2
-            right > 0.65f -> KeyEvent.KEYCODE_BUTTON_R2
+            left > 0.65f && left >= right -> layout.triggerKeyCode(left = true)
+            right > 0.65f -> layout.triggerKeyCode(left = false)
+            hatY < -0.5f -> KeyEvent.KEYCODE_DPAD_UP
+            hatY > 0.5f -> KeyEvent.KEYCODE_DPAD_DOWN
+            hatX < -0.5f -> KeyEvent.KEYCODE_DPAD_LEFT
+            hatX > 0.5f -> KeyEvent.KEYCODE_DPAD_RIGHT
             else -> captureAxisButton(event)
         }
         if (capturedKey != null) {
@@ -800,16 +824,40 @@ private const val MAX_PAD_SLOTS = 2
         baseline <= AXIS_REST_MAX && value > AXIS_BUTTON_PRESS && value - baseline > AXIS_BUTTON_MIN_DELTA
 
     fun isGameController(device: InputDevice?): Boolean {
-        if (device == null) return false
+        return device != null && profileOf(device).isController
+    }
+
+    private fun profileOf(device: InputDevice): DeviceProfile = deviceProfiles[device.id] ?: run {
+        val isController = readsAsController(device)
+        DeviceProfile(isController, if (isController) GamepadLayout.of(device) else null)
+            .also { deviceProfiles[device.id] = it }
+    }
+
+    private fun readsAsController(device: InputDevice): Boolean {
         if (device.isVirtual) return false
         if (isFingerprintUinputDevice(device)) return false
         val sources = device.sources
         val hasControllerSource =
             (sources and InputDevice.SOURCE_GAMEPAD) == InputDevice.SOURCE_GAMEPAD ||
             (sources and InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK
-        if (!hasControllerSource) return false
+        return hasControllerSource && (hasRecognizedGamepadButton(device) || hasRecognizedJoystickAxis(device))
+    }
 
-        return hasRecognizedGamepadButton(device) || hasRecognizedJoystickAxis(device)
+    /** The usual key code for what is printed on the pressed button; see [GamepadLayout.standardKeyCode]. */
+    internal fun standardKeyCode(event: KeyEvent): Int = standardKeyCode(event.deviceId, event.keyCode)
+
+    private fun standardKeyCode(deviceId: Int, keyCode: Int): Int =
+        deviceProfiles[deviceId]?.layout?.standardKeyCode(keyCode) ?: keyCode
+
+    private val deviceListener = object : InputManager.InputDeviceListener {
+        override fun onInputDeviceAdded(deviceId: Int) = onDeviceChanged(deviceId)
+        override fun onInputDeviceRemoved(deviceId: Int) = onDeviceChanged(deviceId)
+        override fun onInputDeviceChanged(deviceId: Int) = onDeviceChanged(deviceId)
+    }
+
+    private fun onDeviceChanged(deviceId: Int) {
+        deviceProfiles.remove(deviceId)
+        refreshConnectedGamepads()
     }
 
     fun isGamepadConnected(): Boolean = connectedGamepads().isNotEmpty()
@@ -1000,6 +1048,8 @@ private const val MAX_PAD_SLOTS = 2
             if (heldButton.padKey == PadKey.Start) {
                 return handleStartTransportEvent(heldButton.padIndex, event)
             }
+            // The key of a trigger goes up before the trigger does; its axis releases the button.
+            if (isPressedByAxis(event.deviceId, code)) return true
             setGamepadButton(heldButton.padIndex, heldButton.padKey, 0, false)
             return true
         }
@@ -1008,8 +1058,9 @@ private const val MAX_PAD_SLOTS = 2
         // Secondary/keyboard-class nodes only act on keys the user explicitly bound.
         if (!isController && !isKeyBoundForPad(padIndex, code)) return false
         if (event.action == KeyEvent.ACTION_DOWN && heldButton != null) return true
+        val standardCode = standardKeyCode(event.deviceId, code)
         val selectedActionId = resolveMappedActionIdForKeyCode(
-            code, customBindingsByPad[normalizePadIndex(padIndex)].orEmpty()
+            code, customBindingsByPad[normalizePadIndex(padIndex)].orEmpty(), standardCode
         )
         val shortcutActionId = mapKeyCodeToShortcutActionId(padIndex, code)
             ?.takeUnless { selectedActionId != null && GamepadBindingRules.isArcadeAction(selectedActionId) }
@@ -1033,12 +1084,7 @@ private const val MAX_PAD_SLOTS = 2
         val rawPadKey = selectedActionId?.let { actionsById[it]?.padKey } ?: return false
         if (event.action == KeyEvent.ACTION_DOWN && tryFireHotkey(padIndex, rawPadKey, physicalKey, event)) return true
         if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
-            val normalizedPadIndex = normalizePadIndex(padIndex)
-            val resolvedActionId = resolveMappedActionIdForKeyCode(
-                keyCode = code,
-                customBindings = customBindingsByPad[normalizedPadIndex].orEmpty()
-            )
-            if (resolvedActionId == "gun_recalibrate") {
+            if (selectedActionId == "gun_recalibrate") {
                 _gamepadShortcutActions.tryEmit(
                     GamepadShortcutAction(padIndex, "gun_recalibrate")
                 )
@@ -1068,8 +1114,31 @@ private const val MAX_PAD_SLOTS = 2
             if (pressed && event.repeatCount == 0) startTurbo(physicalKey, padIndex, padKey)
             return true
         }
-        setGamepadButton(padIndex, padKey, range, pressed)
+        val pressedByAxis = triggerOf(event.deviceId, code)?.let { left ->
+            deviceProfiles[event.deviceId]?.layout?.hasMoved(left) == true && !actsAsKey(padIndex, selectedActionId)
+        } == true
+        if (!pressedByAxis) setGamepadButton(padIndex, padKey, range, pressed)
         return true
+    }
+
+    /** True for the left trigger, false for the right one, null if [keyCode] is neither. */
+    private fun triggerOf(deviceId: Int, keyCode: Int): Boolean? = when (standardKeyCode(deviceId, keyCode)) {
+        KeyEvent.KEYCODE_BUTTON_L2, KeyEvent.KEYCODE_BUTTON_7 -> true
+        KeyEvent.KEYCODE_BUTTON_R2, KeyEvent.KEYCODE_BUTTON_8 -> false
+        else -> null
+    }
+
+    private fun isPressedByAxis(deviceId: Int, keyCode: Int): Boolean {
+        val left = triggerOf(deviceId, keyCode) ?: return false
+        val state = synchronized(connectionLock) { analogStatesByDeviceId[deviceId] } ?: return false
+        return if (left) state.prevLT != 0f && !state.leftPull.actsAsKey else state.prevRT != 0f && !state.rightPull.actsAsKey
+    }
+
+    /** True if [actionId] takes one press, not a position: an axis that does it has to act as a key. */
+    private fun actsAsKey(padIndex: Int, actionId: String): Boolean {
+        val padKey = actionsById[actionId]?.padKey ?: return true
+        return padKey == PadKey.Start || (padKey == PadKey.Select && hotkeysEnabled) ||
+            actionId == "gun_recalibrate" || isTurboAction(actionId) || firesHotkey(padIndex, padKey)
     }
 
     @Volatile
@@ -1085,13 +1154,17 @@ private const val MAX_PAD_SLOTS = 2
         hotkeyActionsByPartner = hotkeys.entries.associate { it.value to it.key }
     }
 
-    private fun tryFireHotkey(padIndex: Int, padKey: Int, physicalKey: Pair<Int, Int>, event: KeyEvent): Boolean {
-        if (!hotkeysEnabled || padKey == PadKey.Select) return false
-        val action = hotkeyActionsByPartner[padKey] ?: return false
-        val selectHeld = synchronized(connectionLock) {
+    /** True if [padKey] pressed now, with Select held, is a hotkey. */
+    private fun firesHotkey(padIndex: Int, padKey: Int): Boolean {
+        if (!hotkeysEnabled || padKey == PadKey.Select || padKey !in hotkeyActionsByPartner) return false
+        return synchronized(connectionLock) {
             heldButtonsByDeviceAndKey.values.any { it.padIndex == padIndex && it.padKey == PadKey.Select }
         }
-        if (!selectHeld) return false
+    }
+
+    private fun tryFireHotkey(padIndex: Int, padKey: Int, physicalKey: Pair<Int, Int>, event: KeyEvent): Boolean {
+        if (!firesHotkey(padIndex, padKey)) return false
+        val action = hotkeyActionsByPartner[padKey] ?: return false
         if (event.repeatCount > 0) return true
         // The game saw Select go down; let it go up now so the combo does not also act as Select.
         setGamepadButton(padIndex, PadKey.Select, 0, false)
@@ -1242,7 +1315,9 @@ private const val MAX_PAD_SLOTS = 2
         if (!isGameController(event.device)) return false
         if (event.action != MotionEvent.ACTION_MOVE) return false
 
+        val layout = profileOf(event.device).layout ?: return false
         val padIndex = resolvePadIndexForDevice(event.deviceId) ?: return false
+        layout.read(event)
         val state = synchronized(connectionLock) {
             analogStatesByDeviceId.getOrPut(event.deviceId) { AnalogState() }
         }
@@ -1302,26 +1377,27 @@ private const val MAX_PAD_SLOTS = 2
         }
 
         val rightX = processStickAxis(
-            value = getRightStickAxisValue(event, MotionEvent.AXIS_Z, MotionEvent.AXIS_RX),
+            value = layout.rightX,
             sensitivity = rightStickSensitivity,
             negativeDeadzone = rightNegativeDeadzone,
             antiDeadzone = rightAntiDeadzone,
             curve = rightStickCurve
         ).let { if (invertRightStickHorizontal) -it else it }
         val physicalRightY = processStickAxis(
-            value = getRightStickAxisValue(event, MotionEvent.AXIS_RZ, MotionEvent.AXIS_RY),
+            value = layout.rightY,
             sensitivity = rightStickSensitivity,
             negativeDeadzone = rightNegativeDeadzone,
             antiDeadzone = rightAntiDeadzone,
             curve = rightStickCurve
         )
         val rightY = physicalRightY.let { if (invertRightStick) -it else it }
-        val physicalLT = getAxisValueWithFallback(event, MotionEvent.AXIS_LTRIGGER, MotionEvent.AXIS_BRAKE)
-        val physicalRT = getAxisValueWithFallback(event, MotionEvent.AXIS_RTRIGGER, MotionEvent.AXIS_GAS)
-        val mappedLTPadKey = mapTriggerAxisToRawPadKey(padIndex, "l2")
-            ?.let(::remapTriggerPadKeyForRightStick)
-        val mappedRTPadKey = mapTriggerAxisToRawPadKey(padIndex, "r2")
-            ?.let(::remapTriggerPadKeyForRightStick)
+        val physicalLT = layout.leftTrigger
+        val physicalRT = layout.rightTrigger
+        // A trigger at rest needs no mapping, and most events only move a stick.
+        val mappedLTPadKey = if (physicalLT == 0f && !state.leftPull.isPulled) state.prevLTPadKey else
+            mapTriggerAxis(event.deviceId, padIndex, layout, left = true, physicalLT, state)?.let(::remapTriggerPadKeyForRightStick)
+        val mappedRTPadKey = if (physicalRT == 0f && !state.rightPull.isPulled) state.prevRTPadKey else
+            mapTriggerAxis(event.deviceId, padIndex, layout, left = false, physicalRT, state)?.let(::remapTriggerPadKeyForRightStick)
         val ltControlsRightStick = mappedLTPadKey == PadKey.RightStickDown
         val rtControlsRightStick = mappedRTPadKey == PadKey.RightStickUp
         val rightStickYFromTriggers = (
@@ -1348,12 +1424,12 @@ private const val MAX_PAD_SLOTS = 2
         val lt = if (ltControlsRightStick) 0f else physicalLT
         val rt = if (rtControlsRightStick) 0f else physicalRT
         if (mappedLTPadKey != state.prevLTPadKey) {
-            state.prevLTPadKey?.let { dispatchAnalogButton(padIndex, it, 0f) }
+            if (state.prevLT != 0f) state.prevLTPadKey?.let { dispatchAnalogButton(padIndex, it, 0f) }
             state.prevLTPadKey = mappedLTPadKey
             state.prevLT = 0f
         }
         if (mappedRTPadKey != state.prevRTPadKey) {
-            state.prevRTPadKey?.let { dispatchAnalogButton(padIndex, it, 0f) }
+            if (state.prevRT != 0f) state.prevRTPadKey?.let { dispatchAnalogButton(padIndex, it, 0f) }
             state.prevRTPadKey = mappedRTPadKey
             state.prevRT = 0f
         }
@@ -1370,10 +1446,10 @@ private const val MAX_PAD_SLOTS = 2
         val hatX = event.getAxisValue(MotionEvent.AXIS_HAT_X)
         val hatY = event.getAxisValue(MotionEvent.AXIS_HAT_Y)
         if (hatX != state.prevHatX || hatY != state.prevHatY) {
-            setGamepadButton(padIndex, PadKey.Left, 0, hatX < -0.5f)
-            setGamepadButton(padIndex, PadKey.Right, 0, hatX > 0.5f)
-            setGamepadButton(padIndex, PadKey.Up, 0, hatY < -0.5f)
-            setGamepadButton(padIndex, PadKey.Down, 0, hatY > 0.5f)
+            dispatchHat(event.deviceId, padIndex, KeyEvent.KEYCODE_DPAD_LEFT, PadKey.Left, state.prevHatX < -0.5f, hatX < -0.5f, state)
+            dispatchHat(event.deviceId, padIndex, KeyEvent.KEYCODE_DPAD_RIGHT, PadKey.Right, state.prevHatX > 0.5f, hatX > 0.5f, state)
+            dispatchHat(event.deviceId, padIndex, KeyEvent.KEYCODE_DPAD_UP, PadKey.Up, state.prevHatY < -0.5f, hatY < -0.5f, state)
+            dispatchHat(event.deviceId, padIndex, KeyEvent.KEYCODE_DPAD_DOWN, PadKey.Down, state.prevHatY > 0.5f, hatY > 0.5f, state)
             state.prevHatX = hatX
             state.prevHatY = hatY
         }
@@ -1489,6 +1565,13 @@ private const val MAX_PAD_SLOTS = 2
         }
     }
 
+    /** The d-pad of most pads is a pair of axes; bound to something else, it acts as the key it stands for. */
+    private fun dispatchHat(deviceId: Int, padIndex: Int, keyCode: Int, padKey: Int, was: Boolean, pressed: Boolean, state: AnalogState) {
+        if (was == pressed) return
+        val asKey = if (pressed) isKeyBoundForPad(padIndex, keyCode) || firesHotkey(padIndex, padKey) else keyCode in state.pressedKeys
+        if (asKey) dispatchAxisKey(deviceId, keyCode, pressed, state) else setGamepadButton(padIndex, padKey, 0, pressed)
+    }
+
     private fun dispatchLeftStickAsDpad(
         padIndex: Int,
         previous: LeftStickDpadMapper.DpadDirections,
@@ -1540,12 +1623,12 @@ private const val MAX_PAD_SLOTS = 2
             }
         if (changedPadIndices.isEmpty()) return
 
-        synchronized(connectionLock) {
-            val changedDeviceIds = deviceToPadIndex
-                .filterValues { it in changedPadIndices }
-                .keys
-            changedDeviceIds.forEach(analogStatesByDeviceId::remove)
+        val pressedKeys = synchronized(connectionLock) {
+            deviceToPadIndex.filterValues { it in changedPadIndices }.keys.flatMap { deviceId ->
+                analogStatesByDeviceId.remove(deviceId)?.pressedKeys.orEmpty().map { deviceId to it }
+            }
         }
+        pressedKeys.forEach { (deviceId, keyCode) -> dispatchSyntheticKey(deviceId, keyCode, false) }
         if (emulationInputEnabled) {
             changedPadIndices.forEach(::resetGamepadPadState)
         }
@@ -1590,32 +1673,38 @@ private const val MAX_PAD_SLOTS = 2
 
     private fun shouldUseAnalogTriggerAxisForRightStickMapping(device: InputDevice?, padKey: Int): Boolean {
         return when (padKey) {
-            PadKey.L2 -> rightStickDownToL2 && hasAnyJoystickAxis(
-                device = device,
-                MotionEvent.AXIS_LTRIGGER,
-                MotionEvent.AXIS_BRAKE
-            )
-            PadKey.R2 -> rightStickUpToR2 && hasAnyJoystickAxis(
-                device = device,
-                MotionEvent.AXIS_RTRIGGER,
-                MotionEvent.AXIS_GAS
-            )
+            PadKey.L2 -> rightStickDownToL2 && hasTriggerAxes(device)
+            PadKey.R2 -> rightStickUpToR2 && hasTriggerAxes(device)
             else -> false
         }
     }
 
-    private fun mapTriggerAxisToRawPadKey(padIndex: Int, triggerActionId: String): Int? {
-        val normalizedPadIndex = normalizePadIndex(padIndex)
+    /** The pad button a trigger pulled to [value] presses that far, or null if it presses none or acts as a key. */
+    private fun mapTriggerAxis(
+        deviceId: Int, padIndex: Int, layout: GamepadLayout, left: Boolean, value: Float, state: AnalogState
+    ): Int? {
         val actionId = resolveMappedActionIdForTriggerAxis(
-            triggerActionId = triggerActionId,
-            customBindings = customBindingsByPad[normalizedPadIndex].orEmpty()
-        ) ?: return null
-        return actionsById[actionId]?.padKey
+            triggerActionId = if (left) "l2" else "r2",
+            customBindings = customBindingsByPad[normalizePadIndex(padIndex)].orEmpty(),
+            standardKeyCode = layout::standardKeyCode
+        )
+        val pull = if (left) state.leftPull else state.rightPull
+        val changed = pull.update(value) { actionId != null && actsAsKey(padIndex, actionId) }
+        // Most pads send a key with the axis; for the others the axis has to press it.
+        if (changed && !layout.triggersHaveKeys) dispatchAxisKey(deviceId, layout.triggerKeyCode(left), pull.isDown, state)
+        return if (pull.actsAsKey) null else actionId?.let { actionsById[it]?.padKey }
     }
 
+    private fun dispatchAxisKey(deviceId: Int, keyCode: Int, pressed: Boolean, state: AnalogState) {
+        if (pressed) state.pressedKeys.add(keyCode) else if (!state.pressedKeys.remove(keyCode)) return
+        dispatchSyntheticKey(deviceId, keyCode, pressed)
+    }
+
+    /** A binding is kept as the [keyCode] the pad sends; the defaults go by [standardKeyCode]. */
     internal fun resolveMappedActionIdForKeyCode(
         keyCode: Int,
-        customBindings: Map<String, Int>
+        customBindings: Map<String, Int>,
+        standardKeyCode: Int = keyCode
     ): String? {
         val customActionId = customBindings.entries
             .filter { (actionId, mappedKeyCode) -> mappedKeyCode == keyCode && isActionActive(actionId) }
@@ -1624,18 +1713,19 @@ private const val MAX_PAD_SLOTS = 2
         if (customActionId != null) {
             return customActionId
         }
-        val defaultAction = mappableActions.firstOrNull { keyCode in it.defaultKeyCodes } ?: return null
+        val defaultAction = mappableActions.firstOrNull { standardKeyCode in it.defaultKeyCodes } ?: return null
         return defaultAction.id.takeUnless { it in customBindings && isActionActive(it) }
     }
 
     internal fun resolveMappedActionIdForTriggerAxis(
         triggerActionId: String,
-        customBindings: Map<String, Int>
+        customBindings: Map<String, Int>,
+        standardKeyCode: (Int) -> Int = { it }
     ): String? {
         val triggerAction = actionsById[triggerActionId] ?: return null
         customBindings.entries
             .filter { (actionId, keyCode) ->
-                keyCode in triggerAction.defaultKeyCodes && isActionActive(actionId)
+                standardKeyCode(keyCode) in triggerAction.defaultKeyCodes && isActionActive(actionId)
             }
             .maxByOrNull { (actionId, _) -> if (GamepadBindingRules.isArcadeAction(actionId)) 1 else 0 }
             ?.let { return it.key }
@@ -1715,32 +1805,6 @@ private const val MAX_PAD_SLOTS = 2
         curve = curve
     )
 
-    private fun getAxisValueWithFallback(event: MotionEvent, primaryAxis: Int, fallbackAxis: Int): Float {
-        val primary = if (hasJoystickAxis(event.device, primaryAxis)) event.getAxisValue(primaryAxis) else 0f
-        val fallback = if (hasJoystickAxis(event.device, fallbackAxis)) event.getAxisValue(fallbackAxis) else 0f
-        // Handhelds may advertise both trigger families while only one carries input.
-        return maxOf(primary, fallback)
-    }
-
-    private fun getRightStickAxisValue(event: MotionEvent, primaryAxis: Int, fallbackAxis: Int): Float {
-        val device = event.device
-        if (!hasJoystickAxis(device, primaryAxis)) return event.getAxisValue(fallbackAxis)
-        if (!hasJoystickAxis(device, fallbackAxis)) return event.getAxisValue(primaryAxis)
-        val primaryRange = device.getMotionRange(primaryAxis, InputDevice.SOURCE_JOYSTICK)
-        val fallbackRange = device.getMotionRange(fallbackAxis, InputDevice.SOURCE_JOYSTICK)
-        // Some handhelds expose Z/RZ as unipolar triggers and RX/RY as the right stick.
-        // The old presence-only fallback silently selected the trigger axes there.
-        if (primaryRange != null && fallbackRange != null &&
-            primaryRange.min >= 0f && fallbackRange.min < 0f) {
-            return event.getAxisValue(fallbackAxis)
-        }
-        val primary = event.getAxisValue(primaryAxis)
-        val fallback = event.getAxisValue(fallbackAxis)
-        return if (primary == 0f && fallback != 0f && fallbackRange?.min?.let { it < 0f } == true) {
-            fallback
-        } else primary
-    }
-
     private fun applyDeadzone(value: Float, deadzoneFraction: Float): Float {
         val deadzone = deadzoneFraction.coerceIn(0f, 0.35f)
         val magnitude = abs(value)
@@ -1779,23 +1843,12 @@ private const val MAX_PAD_SLOTS = 2
         }
     }
 
-    private fun hasJoystickAxis(device: InputDevice?, axis: Int): Boolean {
-        return device?.motionRanges?.any { range ->
-            (range.source and InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK &&
-                range.axis == axis
-        } == true
-    }
-
-    private fun hasAnyJoystickAxis(device: InputDevice?, vararg axes: Int): Boolean {
-        if (device == null || axes.isEmpty()) return false
-        return device.motionRanges.any { range ->
-            (range.source and InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK &&
-                range.axis in axes
-        }
-    }
+    private fun hasTriggerAxes(device: InputDevice?): Boolean =
+        device != null && profileOf(device).layout?.hasTriggerAxes == true
 
     private fun resolvePadIndexForDevice(deviceId: Int): Int? {
-        refreshConnectedGamepads()
+        // The listener keeps the slots current; an event can only be quicker than its first call.
+        if (deviceId !in knownDeviceIds) refreshConnectedGamepads()
         return synchronized(connectionLock) { deviceToPadIndex[deviceId] } ?: resolveSiblingPadIndex(deviceId)
     }
 
@@ -1824,6 +1877,7 @@ private const val MAX_PAD_SLOTS = 2
     private fun refreshConnectedGamepads(): List<ConnectedGamepad> {
         val releasedAssignments = mutableListOf<Pair<Int, Int>>()
         val liveDeviceIds = InputDevice.getDeviceIds().toSet()
+        deviceProfiles.keys.retainAll(liveDeviceIds)
         val connectedSnapshot = synchronized(connectionLock) {
             heldButtonsByDeviceAndKey.keys.removeAll { it.first !in liveDeviceIds }
             heldAxisButtons.removeAll { it.first !in liveDeviceIds }
@@ -1865,6 +1919,7 @@ private const val MAX_PAD_SLOTS = 2
 
             deviceToPadIndex.clear()
             deviceToPadIndex.putAll(updatedAssignments)
+            knownDeviceIds = liveDeviceIds
 
             val snapshot = connectedDevices.mapNotNull { device ->
                 val padIndex = deviceToPadIndex[device.id] ?: return@mapNotNull null
