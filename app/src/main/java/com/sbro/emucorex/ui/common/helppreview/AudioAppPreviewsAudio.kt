@@ -28,14 +28,11 @@ import com.sbro.emucorex.ui.common.helppreview.AudioAppKit.rr
 import com.sbro.emucorex.ui.common.helppreview.AudioAppKit.rrStroke
 import com.sbro.emucorex.ui.common.helppreview.AudioAppKit.smooth
 import com.sbro.emucorex.ui.common.helppreview.AudioAppKit.stroke
-import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.sin
-
-private const val aaTAU = (2.0 * PI).toFloat()
 
 // ---- Shared audio pieces ------------------------------------------------------------------------
 

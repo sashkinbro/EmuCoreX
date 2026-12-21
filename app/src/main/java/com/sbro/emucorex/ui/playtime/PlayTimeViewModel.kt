@@ -50,8 +50,7 @@ data class PlayTimeUiState(
     val sessions: List<PlayTimeSession> = emptyList(),
     /** True when the log includes sessions kept in the profile, not only this device's. */
     val hasProfileSessions: Boolean = false,
-    val selectedGameKey: String? = null,
-    val focusedGameKey: String? = null
+    val selectedGameKey: String? = null
 ) {
     val selectedGame: PlayTimeGameEntry?
         get() = selectedGameKey?.let { key -> games.firstOrNull { it.gameKey == key } }
@@ -135,8 +134,7 @@ class PlayTimeViewModel(application: Application) : AndroidViewModel(application
                 days = dayStarts.mapIndexed { index, start -> PlayTimeDayEntry(start, dayTotals.getOrElse(index) { 0L }) },
                 sessions = sessions,
                 hasProfileSessions = cloud?.sessions?.isNotEmpty() == true,
-                selectedGameKey = selected,
-                focusedGameKey = focusKey
+                selectedGameKey = selected
             )
         }
     }

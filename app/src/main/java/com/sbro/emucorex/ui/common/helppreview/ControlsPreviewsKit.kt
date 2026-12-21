@@ -232,14 +232,6 @@ internal object Ck {
         glyph(c, kind, cx, cy, r * 0.5f, if (arcade) GOLD else col, a * (0.85f + 0.15f * press))
     }
 
-    /** The diamond of four face buttons; [press] holds one amount per button (△ ○ ✕ □). */
-    fun faceCluster(c: Canvas, cx: Float, cy: Float, r: Float, gap: Float, a: Float, press: FloatArray) {
-        faceButton(c, cx, cy - gap, r, TRI, a, press[TRI])
-        faceButton(c, cx + gap, cy, r, CIR, a, press[CIR])
-        faceButton(c, cx, cy + gap, r, CROSS, a, press[CROSS])
-        faceButton(c, cx - gap, cy, r, SQ, a, press[SQ])
-    }
-
     fun faceX(kind: Int, cx: Float, gap: Float) = when (kind) { CIR -> cx + gap; SQ -> cx - gap; else -> cx }
     fun faceY(kind: Int, cy: Float, gap: Float) = when (kind) { TRI -> cy - gap; CROSS -> cy + gap; else -> cy }
 

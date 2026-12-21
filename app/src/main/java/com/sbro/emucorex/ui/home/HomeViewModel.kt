@@ -76,7 +76,6 @@ data class HomeUiState(
     val isRefreshing: Boolean = false,
     val isBootstrapping: Boolean = true,
     val gameFolderSet: Boolean = false,
-    val biosConfigured: Boolean = false,
     val biosValid: Boolean = false,
     val setupComplete: Boolean = false,
     val showRecentGames: Boolean = true,
@@ -309,7 +308,6 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             preferences.biosPath.distinctUntilChanged().collect { path ->
                 val biosValid = hasUsableBiosWithRetry(getApplication(), path)
                 _uiState.value = _uiState.value.copy(
-                    biosConfigured = path != null,
                     biosValid = biosValid
                 )
                 biosInitialized = true
@@ -431,14 +429,6 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                 StorageAccess.releasePersistedPermission(context, previousPath)
             }
         }
-    }
-
-    private fun showStoragePermissionError(application: Application) {
-        android.widget.Toast.makeText(
-            application,
-            com.sbro.emucorex.R.string.error_storage_permission_not_persisted,
-            android.widget.Toast.LENGTH_LONG
-        ).show()
     }
 
     fun refreshGames() {
@@ -582,12 +572,6 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                 HomeLibraryViewMode.SHELF
             }
             preferences.setHomeLibraryViewMode(targetMode.toPreferenceValue())
-        }
-    }
-
-    fun enable3dCoverArt() {
-        viewModelScope.launch {
-            preferences.setCoverArtStyle(AppPreferences.COVER_ART_STYLE_3D)
         }
     }
 

@@ -105,8 +105,6 @@ fun TextureManagerScreen(
     val precache by preferences.textureReplacementsPrecache.collectAsState(initial = false)
     val dumpingEnabled by preferences.textureDumpingEnabled.collectAsState(initial = false)
 
-    val importSuccessMessage = stringResource(R.string.texture_manager_import_success)
-    val importFailureMessage = stringResource(R.string.texture_manager_import_failed)
     val deleteSuccessMessage = stringResource(R.string.texture_manager_delete_success)
     val deleteFailureMessage = stringResource(R.string.texture_manager_delete_failed)
     val clearDumpsSuccessMessage = stringResource(R.string.texture_manager_clear_dumps_success)

@@ -138,7 +138,7 @@ private class OnboardingSceneRenderer(private val scene: OnboardingScene) {
         this.light = light
         when (scene) {
             OnboardingScene.Welcome -> welcome(c, w, h, t, primary, tertiary)
-            OnboardingScene.Emulation -> emulation(c, w, h, t, primary, tertiary)
+            OnboardingScene.Emulation -> emulation(c, w, h, t, primary)
             OnboardingScene.Library -> library(c, w, h, t, primary)
             OnboardingScene.Cloud -> cloud(c, w, h, t, primary)
             OnboardingScene.Account -> account(c, w, h, t, primary, tertiary)
@@ -338,7 +338,7 @@ private class OnboardingSceneRenderer(private val scene: OnboardingScene) {
         floatArrayOf(0.25f, 0.5f, 0.25f, 0.75f, 0.5f, 1f, 0.5f, 1.3f)
     )
 
-    private fun emulation(c: Canvas, w: Float, h: Float, t: Float, accent: Int, second: Int) {
+    private fun emulation(c: Canvas, w: Float, h: Float, t: Float, accent: Int) {
         fill.color = 0xFF000000.toInt()
         fill.shader = if (light) {
             LinearGradient(0f, 0f, 0f, h, 0xFFF1F8F4.toInt(), 0xFFDDEBE4.toInt(), Shader.TileMode.CLAMP)
