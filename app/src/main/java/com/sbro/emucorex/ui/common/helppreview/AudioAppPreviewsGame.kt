@@ -36,7 +36,6 @@ import com.sbro.emucorex.ui.common.helppreview.AudioAppKit.smooth
 import com.sbro.emucorex.ui.common.helppreview.AudioAppKit.window
 import kotlin.math.PI
 import kotlin.math.cos
-import kotlin.math.exp
 import kotlin.math.min
 import kotlin.math.sin
 

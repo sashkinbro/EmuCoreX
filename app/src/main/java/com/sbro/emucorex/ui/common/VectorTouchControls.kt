@@ -5,7 +5,6 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas as AndroidCanvas
 import android.graphics.Rect
-import android.view.MotionEvent
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.Spring
@@ -686,7 +685,6 @@ fun VectorDpadCluster(
 
     val density = LocalDensity.current
     val arrowSize = size * OverlayDpadClusterArrowScale
-    val arrowSizePx = with(density) { arrowSize.toPx() }
     val surfaceOffsetXPx = with(density) { surface.offset.x.toPx() }
     val surfaceOffsetYPx = with(density) { surface.offset.y.toPx() }
     // Direction zones follow the real arrow anchors so arrows moved by the layout

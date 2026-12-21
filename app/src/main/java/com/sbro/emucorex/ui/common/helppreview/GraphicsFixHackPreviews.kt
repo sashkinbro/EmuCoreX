@@ -207,7 +207,7 @@ private var emblemBitmap: Bitmap? = null
 private var emblemCanvas: Canvas? = null
 
 /** A palette-cycling neon emblem: hexagon ring and diamond. */
-private fun drawEmblem(c: Canvas, cx: Float, cy: Float, r: Float, t: Float, wrong: Boolean, d: Float) {
+private fun drawEmblem(c: Canvas, cx: Float, cy: Float, r: Float, t: Float, wrong: Boolean) {
     val p = GfxKit.path
     val st = GfxKit.stroke
     for (ring in 0..1) {
@@ -243,7 +243,7 @@ internal val gfxNativePaletteDraw = PreviewDrawer { c, w, h, t, after, scene, d 
     val cy = h * 0.3f
     val r = h * 0.16f
     if (!after) {
-        drawEmblem(c, cx, cy, r, t, wrong = true, d = d)
+        drawEmblem(c, cx, cy, r, t, wrong = true)
         val frame = floor(t * 20f).toInt()
         for (i in 0 until 60) {
             val a = GfxKit.hash(i * 3 + frame * 7) * 6.283f
@@ -264,7 +264,7 @@ internal val gfxNativePaletteDraw = PreviewDrawer { c, w, h, t, after, scene, d 
     val bc = emblemCanvas!!
     bc.drawColor(0, android.graphics.PorterDuff.Mode.CLEAR)
     GfxKit.stroke.isAntiAlias = false
-    drawEmblem(bc, size / 2f, size / 2f, size * 0.36f, t, wrong = false, d = 1f)
+    drawEmblem(bc, size / 2f, size / 2f, size * 0.36f, t, wrong = false)
     GfxKit.stroke.isAntiAlias = true
     GfxKit.src.set(0, 0, size, size)
     val half = r / 0.36f / 2f

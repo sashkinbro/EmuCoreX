@@ -1,7 +1,6 @@
 package com.sbro.emucorex.ui.common.helppreview
 
 import android.graphics.Canvas
-import android.graphics.Paint
 import android.graphics.RectF
 import com.sbro.emucorex.ui.common.helppreview.AudioAppKit.AMBER
 import com.sbro.emucorex.ui.common.helppreview.AudioAppKit.BLACK
@@ -102,7 +101,7 @@ internal object XaKit {
      * The library home screen of the app drawn in palette [p] inside the phone display [s]: top bar, filter
      * chips, a "continue playing" card and the cover grid. Text is drawn as bars, never words.
      */
-    fun themedHome(c: Canvas, s: RectF, t: Float, p: XaPalette) {
+    fun themedHome(c: Canvas, s: RectF, p: XaPalette) {
         val u = s.width() / 20f
         fill.color = p.bg
         c.drawRect(s, fill)
@@ -289,18 +288,6 @@ internal object XaKit {
         s.strokeWidth = AudioAppKit.dp * 1.4f
         c.drawLine(x0, y0, x1, y1, s)
         s.pathEffect = null
-    }
-
-    /** A value tag aligned [align] at (x, y). */
-    fun tagAt(c: Canvas, s: String, x: Float, y: Float, size: Float, color: Int, align: Paint.Align) {
-        text.textSize = size
-        val tw = text.measureText(s)
-        val cx = when (align) {
-            Paint.Align.LEFT -> x + tw / 2f + size * 0.55f
-            Paint.Align.RIGHT -> x - tw / 2f - size * 0.55f
-            else -> x
-        }
-        Ck.tag(c, s, cx, y, size, color)
     }
 
     /** Ripple-free amber burst lines around (x, y) while [k] goes 0..1. */

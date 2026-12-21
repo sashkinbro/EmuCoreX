@@ -153,13 +153,6 @@ internal data class GpuDriverBrowserState(
     val activeScope: GpuDriverScope
         get() = if (canUseGameScope) scope else GpuDriverScope.Global
 
-    /** The driver the selected scope currently points at (null = system). */
-    val scopePath: String?
-        get() = when (activeScope) {
-            GpuDriverScope.Game -> if (gameOverride) gamePath else globalPath
-            GpuDriverScope.Global -> globalPath
-        }
-
     val busy: Boolean
         get() = applying || importing
 }

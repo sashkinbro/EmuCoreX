@@ -80,7 +80,6 @@ data class SoundPreview(
     val itemId: String? = null,
     val part: String? = null,
     val loading: Boolean = false,
-    val playing: Boolean = false,
     val progress: Float = 0f
 )
 
@@ -364,7 +363,7 @@ class StoreViewModel(application: Application) : AndroidViewModel(application) {
                 post(R.string.store_msg_preview_failed)
                 return@launch
             }
-            _preview.value = SoundPreview(item.id, part, loading = false, playing = true)
+            _preview.value = SoundPreview(item.id, part, loading = false)
             UiSoundManager.setStorePreviewActive(true)
             previewPlayer.play(files, loop = part == "music", volume = if (part == "music") 0.6f else 0.9f)
         }

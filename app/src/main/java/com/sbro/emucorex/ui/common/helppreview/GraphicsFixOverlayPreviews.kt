@@ -11,7 +11,7 @@ import kotlin.math.floor
 /** Show FPS: no overlay before; after, a live FPS counter tucked into the top corner. */
 internal val gfxShowFps = PreviewDrawer { c, w, h, t, after, scene, d ->
     scene.draw(c, w, h, t, PLAIN)
-    if (after) GfxFps.compact(c, w - 12f * d, GfxKit.badgeTop(d), right = true, bottom = false, scale = 1f, t, h, d)
+    if (after) GfxFps.compact(c, w - 12f * d, GfxKit.badgeTop(d), right = true, bottom = false, scale = 1f, t, h)
 }
 
 /** Overlay mode: the compact counter versus the detailed stats panel (fps, frame time, CPU, GPU, graph). */
@@ -20,7 +20,7 @@ internal val gfxFpsMode = PreviewDrawer { c, w, h, t, after, scene, d ->
     if (after) {
         GfxFps.extended(c, 8f * d, 8f * d, right = false, bottom = false, scale = 1f, rows = 5, t, h, d)
     } else {
-        GfxFps.compact(c, 8f * d, 8f * d, right = false, bottom = false, scale = 1.1f, t, h, d)
+        GfxFps.compact(c, 8f * d, 8f * d, right = false, bottom = false, scale = 1.1f, t, h)
     }
 }
 
@@ -32,7 +32,7 @@ internal val gfxFpsPosition = PreviewDrawer { c, w, h, t, after, scene, d ->
     scene.draw(c, w, h, t, PLAIN)
     val m = 8f * d
     if (!after) {
-        GfxFps.compact(c, m + 10f * d, h - m - 6f * d, right = false, bottom = true, scale = 1.25f, t, h, d)
+        GfxFps.compact(c, m + 10f * d, h - m - 6f * d, right = false, bottom = true, scale = 1.25f, t, h)
         drawCornerMarks(c, w, h, d, 2, warn = true)
         return@PreviewDrawer
     }
@@ -50,7 +50,7 @@ internal val gfxFpsPosition = PreviewDrawer { c, w, h, t, after, scene, d ->
     val y = ay + (by - ay) * glide
     val right = (if (glide < 0.5f) from else to) != 0
     val bottom = (if (glide < 0.5f) from else to) == 2
-    GfxFps.compact(c, x, y, right, bottom, scale = 1.25f, t, h, d)
+    GfxFps.compact(c, x, y, right, bottom, scale = 1.25f, t, h)
     drawCornerMarks(c, w, h, d, if (glide < 0.5f) cornerMark(from) else cornerMark(to), warn = false)
 }
 
