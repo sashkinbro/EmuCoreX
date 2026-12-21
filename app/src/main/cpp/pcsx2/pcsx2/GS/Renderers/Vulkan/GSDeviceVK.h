@@ -903,8 +903,9 @@ private:
 
 	VkShaderModule GetTFXVertexShader(GSHWDrawConfig::VSSelector sel);
 	VkShaderModule GetTFXFragmentShader(const GSHWDrawConfig::PSSelector& sel);
+	/// Through the live cache, or a worker's own `pipeline_cache`.
 	VkPipeline CreateTFXPipelineWithCache(const PipelineSelector& p, VkPipelineCache pipeline_cache,
-		bool lock_pipeline_cache);
+		bool use_live_cache);
 	VkPipeline GetTFXPipeline(const PipelineSelector& p);
 
 	VkShaderModule GetUtilityVertexShader(const std::string& source, const char* replace_main);

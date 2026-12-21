@@ -3,6 +3,7 @@
 // The real VK cache SetGame/GetShaderSPV and background writer are the consumers.
 #if __has_include("GS/GSCacheFile.h")
 #include "GS/GSCacheFile.h"
+#include "GS/Renderers/Vulkan/VKLivePipelineCacheTests.inl"
 void VKShaderCache::TestGamePackStorage(void(*check)(bool,const char*),const char* directory)
 {
     const std::string fresh=Path::Combine(directory,fmt::format("fresh_{}",GSCacheFile::Clock::now().time_since_epoch().count()));
@@ -80,40 +81,8 @@ void VKShaderCache::TestWave1CachePolicies(void(*check)(bool,const char*))
             "GS-2 pipeline cache stamp excludes GS build ID");
     }
 
-    // GS-1: shared_mutex permits concurrent shared readers and exclusive reset bumps generation.
-    VKShaderCache cache;
-    const u64 gen0 = cache.m_pipeline_cache_generation.load(std::memory_order_acquire);
-    std::atomic<int> active_readers{0};
-    std::atomic<int> max_readers{0};
-    std::atomic<bool> release_readers{false};
-    std::thread r1([&]() {
-        std::shared_lock lk(cache.GetPipelineCacheMutex());
-        const int n = active_readers.fetch_add(1, std::memory_order_acq_rel) + 1;
-        int prev = max_readers.load(std::memory_order_relaxed);
-        while (n > prev && !max_readers.compare_exchange_weak(prev, n)) {}
-        while (!release_readers.load(std::memory_order_acquire)) std::this_thread::yield();
-        active_readers.fetch_sub(1, std::memory_order_acq_rel);
-    });
-    std::thread r2([&]() {
-        std::shared_lock lk(cache.GetPipelineCacheMutex());
-        const int n = active_readers.fetch_add(1, std::memory_order_acq_rel) + 1;
-        int prev = max_readers.load(std::memory_order_relaxed);
-        while (n > prev && !max_readers.compare_exchange_weak(prev, n)) {}
-        while (!release_readers.load(std::memory_order_acquire)) std::this_thread::yield();
-        active_readers.fetch_sub(1, std::memory_order_acq_rel);
-    });
-    for (int i = 0; i < 10000 && max_readers.load(std::memory_order_acquire) < 2; ++i)
-        std::this_thread::yield();
-    check(max_readers.load(std::memory_order_acquire) == 2, "GS-1 shared_mutex allows concurrent pipeline cache readers");
-    release_readers.store(true, std::memory_order_release);
-    r1.join();
-    r2.join();
-    {
-        std::unique_lock lk(cache.GetPipelineCacheMutex());
-        cache.m_pipeline_cache_generation.fetch_add(1, std::memory_order_acq_rel);
-    }
-    check(cache.m_pipeline_cache_generation.load(std::memory_order_acquire) == gen0 + 1,
-        "GS-1 exclusive reset bumps pipeline cache generation");
+    // GS-1: the cache itself, against a driver that checks the synchronisation Vulkan asks for.
+    VKLivePipelineCacheTests::RunAll(check);
 }
 #else
 void VKShaderCache::TestGamePackStorage(void(*check)(bool,const char*),const char*)

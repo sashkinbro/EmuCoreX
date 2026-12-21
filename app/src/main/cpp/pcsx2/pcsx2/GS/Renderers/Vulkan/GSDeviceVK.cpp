@@ -229,14 +229,13 @@ static constexpr VkClearValue s_present_clear_color = {{{0.0f, 0.0f, 0.0f, 1.0f}
 // We need to synchronize instance creation because of adapter enumeration from the UI thread.
 static std::mutex s_instance_mutex;
 
-// Pipelines built on the live cache: the warmup workers merge their transient caches into it under this
-// mutex, and a merge needs its destination externally synchronised. Held for the create call only
-// (std::mutex is not recursive, so never hold it across several creates).
+// Pipelines built on the live cache, which a precompile worker may replace with a fuller one: held for the
+// create call only.
 template <typename Builder>
 static VkPipeline CreateWithLiveCache(Builder& builder, VkDevice device)
 {
-	std::shared_lock cache_lock(g_vulkan_shader_cache->GetPipelineCacheMutex());
-	return builder.Create(device, g_vulkan_shader_cache->GetPipelineCache(true), false);
+	const VKLivePipelineCache::Use cache(g_vulkan_shader_cache->GetLivePipelineCache());
+	return builder.Create(device, cache.Get(), false);
 }
 
 #if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS) && !defined(NDEBUG)
@@ -7343,7 +7342,7 @@ void GSDeviceVK::ConfigureTFXBlendPipeline(Vulkan::GraphicsPipelineBuilder& gpb,
 }
 
 VkPipeline GSDeviceVK::CreateTFXPipelineWithCache(
-	const PipelineSelector& p, VkPipelineCache pipeline_cache, bool lock_pipeline_cache)
+	const PipelineSelector& p, VkPipelineCache pipeline_cache, bool use_live_cache)
 {
 #if defined(__ANDROID__) && defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
 	static const bool trace_compile = []() {
@@ -7358,13 +7357,13 @@ VkPipeline GSDeviceVK::CreateTFXPipelineWithCache(
 	ScopedGuard compile_trace([&]() {
 		if (!trace_compile) return;
 		static std::atomic<u32> foreground_records{0}, background_records{0};
-		auto& records = lock_pipeline_cache ? foreground_records : background_records;
-		if (records.fetch_add(1, std::memory_order_relaxed) >= (lock_pipeline_cache ? 512u : 128u)) return;
+		auto& records = use_live_cache ? foreground_records : background_records;
+		if (records.fetch_add(1, std::memory_order_relaxed) >= (use_live_cache ? 512u : 128u)) return;
 		const double total_ms = std::chrono::duration<double, std::milli>(CompileClock::now() - compile_start).count();
 		const double shader_ms = std::chrono::duration<double, std::milli>(shaders_end - compile_start).count();
 		EMUCOREX_DIAGNOSTIC_LOG_PRINT(ANDROID_LOG_INFO, "GSCompile",
 			"foreground=%u success=%u total_ms=%.3f shader_ms=%.3f driver_ms=%.3f vs=%08x ps=%016" PRIX64 "_%016" PRIX64 " baked_hits_total=%u",
-			lock_pipeline_cache ? 1u : 0u, compile_success ? 1u : 0u, total_ms, shader_ms, driver_ms, p.vs.key, p.ps.key_hi, p.ps.key_lo,
+			use_live_cache ? 1u : 0u, compile_success ? 1u : 0u, total_ms, shader_ms, driver_ms, p.vs.key, p.ps.key_hi, p.ps.key_lo,
 			GSShaderCompileIndicator::GetBakedHitCount());
 	});
 #endif
@@ -7479,13 +7478,13 @@ VkPipeline GSDeviceVK::CreateTFXPipelineWithCache(
 #endif
 
 	VkPipeline pipeline;
-	if (lock_pipeline_cache)
+	if (use_live_cache)
 	{
-		std::shared_lock cache_lock(g_vulkan_shader_cache->GetPipelineCacheMutex());
+		const VKLivePipelineCache::Use cache(g_vulkan_shader_cache->GetLivePipelineCache());
 #if defined(__ANDROID__) && defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
 		const auto driver_start = trace_compile ? CompileClock::now() : CompileClock::time_point{};
 #endif
-		pipeline = gpb.Create(m_device, pipeline_cache);
+		pipeline = gpb.Create(m_device, cache.Get());
 #if defined(__ANDROID__) && defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
 		if (trace_compile) driver_ms = std::chrono::duration<double, std::milli>(CompileClock::now() - driver_start).count();
 #endif
@@ -7662,7 +7661,7 @@ VkPipeline GSDeviceVK::GetTFXPipeline(const PipelineSelector& p)
 	}
 
 	pipeline =
-		PublishTFXPipeline(p, CreateTFXPipelineWithCache(p, g_vulkan_shader_cache->GetPipelineCache(true), true));
+		PublishTFXPipeline(p, CreateTFXPipelineWithCache(p, VK_NULL_HANDLE, true));
 	if (pipeline != VK_NULL_HANDLE)
 		RecordTFXPipelineKey(p);
 	m_hot_tfx_pipelines.Insert(p, pipeline);

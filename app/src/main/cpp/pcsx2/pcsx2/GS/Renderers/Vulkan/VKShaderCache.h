@@ -4,6 +4,7 @@
 #pragma once
 
 #include "GS/GSCacheFile.h"
+#include "GS/Renderers/Vulkan/VKLivePipelineCache.h"
 #include "GS/Renderers/Vulkan/VKLoader.h"
 
 #include <atomic>
@@ -11,7 +12,6 @@
 #include <cstdio>
 #include <memory>
 #include <mutex>
-#include <shared_mutex>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -26,9 +26,9 @@ public:
 	static void Create();
 	static void Destroy();
 
-	/// Returns a handle to the pipeline cache. Set set_dirty to true if you are planning on writing to it externally.
-	/// Callable from pipeline compile workers: the VkPipelineCache is created internally synchronized.
-	VkPipelineCache GetPipelineCache(bool set_dirty = true);
+	/// The cache on-demand pipelines are created through: hold a VKLivePipelineCache::Use of it for the
+	/// length of the create call.
+	VKLivePipelineCache& GetLivePipelineCache() { return m_live_pipeline_cache; }
 
 	/// Asks the background writer to save the pipeline cache now instead of at its next pass (an app
 	/// about to be killed in the background). Returns at once.
@@ -43,7 +43,6 @@ public:
     static u32 GetTFXPreparationCacheVersion();
     VkPipelineCache CreateTransientPipelineCache();
     bool MergeTransientPipelineCache(VkPipelineCache cache);
-    std::shared_mutex& GetPipelineCacheMutex();
 #if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
     static bool TestPipelineCachePersistence(const char* test_filename);
     static bool TestTFXPreparationReceipt(const char* test_filename);
@@ -90,7 +89,7 @@ private:
 
 	bool CreateNewPipelineCache();
 	bool ReadExistingPipelineCache();
-	void ClosePipelineCache();
+	static VKLivePipelineCache::Driver GetPipelineCacheDriver();
 	/// The writer's part: serialises the pipeline cache and writes it, when it changed, at most once a
 	/// minute unless `asked`. Writer thread.
 	void WritePipelineCache(GSCacheFile::Clock::time_point deadline, bool asked);
@@ -110,18 +109,18 @@ private:
 
 	std::string m_pipeline_cache_filename;
 	GSCacheFile::Stamp m_pipeline_cache_stamp;
-	/// Hash of the pipeline cache data last read or written, so an unchanged cache is not rewritten.
+	/// Hash of the pipeline cache data last read or written and the generation it belongs to, so an
+	/// unchanged cache is not rewritten. Writer thread, once that runs.
 	u64 m_pipeline_cache_file_hash = 0;
+	u64 m_pipeline_cache_file_generation = 0;
 
 	/// The device, for the writer thread: GSDeviceVK::GetInstance() is not safe to call from it.
 	VkDevice m_device = VK_NULL_HANDLE;
 	bool m_pipeline_cache_loaded_from_disk = false;
 	std::unique_ptr<class VKBakedShaderPack> m_baked_pack;
-	/// Held shared while creating/serialising pipelines, exclusive while replacing/merging/destroying it.
-	std::shared_mutex m_pipeline_cache_mutex;
-	std::atomic<u64> m_pipeline_cache_generation{0};
-	VkPipelineCache m_pipeline_cache = VK_NULL_HANDLE;
-	std::atomic<bool> m_pipeline_cache_dirty{false};
+	VKLivePipelineCache m_live_pipeline_cache;
+	/// VKLivePipelineCache::GetChanges as of the last save.
+	std::atomic<u64> m_pipeline_cache_saved_changes{0};
 	/// When the cache was last serialised. Writer thread.
 	std::chrono::steady_clock::time_point m_last_pipeline_cache_flush{};
 };
