@@ -12718,6 +12718,7 @@ extern "C" __attribute__((visibility("default"))) int EmuCoreXReplayVU1Fallback(
 #include "jit_oracle_ee_wave4_selfloop.inl"
 #include "jit_oracle_ee_wave4_retstack.inl"
 #include "jit_oracle_ee_wave4_superblock.inl"
+#include "jit_oracle_ee_slab_limits.inl"
 #include "jit_oracle_sys_wave2_opt.inl"
 #include "jit_oracle_vu_wave2b_opt.inl"
 extern "C" void EmuCoreXOracleGSClutAlpha(void (*check)(bool, const char*));
@@ -13120,6 +13121,8 @@ extern "C" __attribute__((visibility("default"))) int EmuCoreXRunJitOracle(const
         EeWave4RetStackTests();
     else if (std::strcmp(suite, "ee-wave4-superblock") == 0)
         EeWave4SuperblockTests();
+    else if (std::strcmp(suite, "ee-slab-limits") == 0)
+        EeSlabLimitsTests();
     else if (std::strcmp(suite, "sys-wave2-opt") == 0)
         SysWave2OptTests();
     else if (std::strcmp(suite, "vu-wave2b-opt") == 0)

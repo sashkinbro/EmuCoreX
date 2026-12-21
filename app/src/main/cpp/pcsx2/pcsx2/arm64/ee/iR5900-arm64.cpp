@@ -98,7 +98,6 @@ static BASEBLOCK* recROM2 = nullptr; // also here
 
 static BaseBlocks recBlocks;
 static u8* recPtr = nullptr;
-static u8* recPtrEnd = nullptr;
 // SL-10: 1 MiB slabs split into 512 KiB hot + 512 KiB cold zones inside EErecSize (64 MiB).
 // Every hot site in [s_slabBase, s_hotLimit) is guaranteed < 1 MiB from every cold stub in
 // [s_hotLimit, s_coldLimit), so CBZ/CBNZ/B.cond (+/-1 MiB) always reach in a single instruction.
@@ -106,11 +105,24 @@ static constexpr size_t kEeSlabSize = 1024 * 1024;
 static constexpr size_t kEeHotSlabSize = 512 * 1024;
 static constexpr size_t kEeHotBlockReserve = 64 * 1024;
 static constexpr size_t kEeColdBlockReserve = 64 * 1024;
+// Room the compile loop wants before each step. One step emits at most one instruction and
+// its delay slot for both branch directions, each with a full register flush and block exit.
+// That is a few KiB; long blocks are bounded by checking before every step, not by this value.
+static constexpr size_t kEeCompileStepReserve = 16 * 1024;
+static constexpr size_t kEeThunkReserve = _4kb;
+static_assert(kEeHotBlockReserve > kEeCompileStepReserve && kEeHotBlockReserve > kEeThunkReserve);
 static u8* s_slabBase = nullptr;
 static u8* s_hotLimit = nullptr;
 static u8* s_coldPtr = nullptr;
 static u8* s_coldLimit = nullptr;
 static u8* s_eeRecHighWater = nullptr;
+// Tail of the cache behind the last whole slab. Fastmem thunks go here when the last slab is
+// full and the pending reset cannot run yet, because only a block compile can perform it.
+static u8* s_thunkSpillPtr = nullptr;
+static bool s_thunkInSpill = false;
+// A block that did not fit even an empty slab: its next compile stops at s_oversizedBlockEnd.
+static u32 s_oversizedBlockPc = 0;
+static u32 s_oversizedBlockEnd = 0;
 EEINST* s_pInstCache = nullptr;
 static u32 s_nInstCacheSize = 0;
 
@@ -162,6 +174,8 @@ static void recResetSelfLoopState()
 // with out-of-line cold exit stubs emitted at the tail of each host block.
 static constexpr int kMaxSuperblockSideExits = 4;
 static constexpr u32 kMaxSuperblockInsts = 48;
+// Each side exit stub is one compile step at most: a delay slot, a register flush and a block exit.
+static_assert(kMaxSuperblockSideExits * kEeCompileStepReserve <= kEeColdBlockReserve);
 
 struct SuperblockExitStub
 {
@@ -197,6 +211,15 @@ static u64 s_oracleSbConstFallthroughs = 0;
 static u64 s_oracleSbColdBlocks = 0;
 static u64 s_oracleSbColdMinDisp = ~0ull;
 static u64 s_oracleSbColdMaxDisp = 0;
+static u64 s_oracleHotAbandons = 0;
+static u64 s_oracleHotTruncations = 0;
+static u64 s_oracleSlabOverruns = 0;
+static u64 s_oracleThunkSpills = 0;
+static u64 s_oracleMaxStepBytes = 0;
+static u64 s_oracleMaxColdBytes = 0;
+static bool s_oracleLastSlab = false;
+static u32 s_oracleHotRoom = 0;
+static u32 s_oracleHotSlabSize = 0;
 #endif
 
 static void recResetSuperblockState()
@@ -827,44 +850,59 @@ static void recReserveRAM()
 	}
 }
 
+static void recEnterSlab(u8* base)
+{
+	s_slabBase = base;
+	recPtr = base;
+	s_hotLimit = base + kEeHotSlabSize;
+#if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
+	if (s_oracleHotSlabSize != 0)
+		s_hotLimit = base + s_oracleHotSlabSize;
+#endif
+	s_coldPtr = s_hotLimit;
+	s_coldLimit = base + kEeSlabSize;
+}
+
 static void recInitSlabsFrom(u8* after_dispatchers)
 {
 	const uintptr_t aligned = (reinterpret_cast<uintptr_t>(after_dispatchers) + 4095u) & ~uintptr_t{4095u};
-	s_slabBase = reinterpret_cast<u8*>(aligned);
-	pxAssert(s_slabBase + kEeSlabSize <= SysMemory::GetEERecEnd());
-	recPtr = s_slabBase;
-	s_hotLimit = s_slabBase + kEeHotSlabSize;
-	recPtrEnd = s_hotLimit - kEeHotBlockReserve;
-	s_coldPtr = s_hotLimit;
-	s_coldLimit = s_slabBase + kEeSlabSize;
+	u8* const first_slab = reinterpret_cast<u8*>(aligned);
+	const size_t slab_count = static_cast<size_t>(SysMemory::GetEERecEnd() - first_slab) / kEeSlabSize;
+	s_thunkSpillPtr = first_slab + slab_count * kEeSlabSize;
+	s_thunkInSpill = false;
+	pxAssertRel(slab_count > 0 && s_thunkSpillPtr + kEeHotBlockReserve <= SysMemory::GetEERecEnd(),
+		"EE code cache is too small for its dispatchers");
+	recEnterSlab(first_slab);
+#if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
+	// One-shot placement, so a reset under test comes back to a normal empty cache.
+	if (s_oracleLastSlab)
+		recEnterSlab(first_slab + (slab_count - 1) * kEeSlabSize);
+	if (s_oracleHotRoom != 0)
+		recPtr = s_hotLimit - s_oracleHotRoom;
+	s_oracleLastSlab = false;
+	s_oracleHotRoom = 0;
+#endif
 	s_eeRecHighWater = recPtr;
+}
+
+static void recLeaveSlabOrRequestReset()
+{
+	u8* const next_slab = s_slabBase + kEeSlabSize;
+	if (next_slab + kEeSlabSize > SysMemory::GetEERecEnd())
+		eeRecNeedsReset = true;
+	else
+		recEnterSlab(next_slab);
 }
 
 static void recAdvanceSlabOrRequestReset()
 {
 	if (recPtr + kEeHotBlockReserve > s_hotLimit || s_coldPtr + kEeColdBlockReserve > s_coldLimit)
-	{
-		u8* const next_slab = s_slabBase + kEeSlabSize;
-		if (next_slab + kEeSlabSize > SysMemory::GetEERecEnd())
-		{
-			eeRecNeedsReset = true;
-		}
-		else
-		{
-			s_slabBase = next_slab;
-			recPtr = s_slabBase;
-			s_hotLimit = s_slabBase + kEeHotSlabSize;
-			recPtrEnd = s_hotLimit - kEeHotBlockReserve;
-			s_coldPtr = s_hotLimit;
-			s_coldLimit = s_slabBase + kEeSlabSize;
-		}
-	}
+		recLeaveSlabOrRequestReset();
 }
 
 static void recReserve()
 {
 	recPtr = SysMemory::GetEERec();
-	recPtrEnd = SysMemory::GetEERecEnd() - _64kb;
 	s_slabBase = nullptr;
 	s_hotLimit = nullptr;
 	s_coldPtr = nullptr;
@@ -946,12 +984,12 @@ void recShutdown()
 	s_nInstCacheSize = 0;
 
 	recPtr = nullptr;
-	recPtrEnd = nullptr;
 	s_slabBase = nullptr;
 	s_hotLimit = nullptr;
 	s_coldPtr = nullptr;
 	s_coldLimit = nullptr;
 	s_eeRecHighWater = nullptr;
+	s_thunkSpillPtr = nullptr;
 }
 
 void recStep()
@@ -1401,10 +1439,22 @@ void SetBranchReturn()
 
 u8* recBeginThunk()
 {
-	// Advance slab if low; if no slab remains, request reset while still within reserve.
+	// Advance slab if low; if no slab remains, request reset. The reset waits for the next block
+	// compile, and compiled blocks can keep faulting until then, so the last slab may still fill up.
 	recAdvanceSlabOrRequestReset();
+	s_thunkInSpill = recPtr + kEeThunkReserve > s_hotLimit;
+	if (s_thunkInSpill)
+	{
+		if (s_thunkSpillPtr + kEeThunkReserve > SysMemory::GetEERecEnd())
+			pxFailRel("EE code cache has no room left for fastmem thunks");
+		oakSetAsmPtr(s_thunkSpillPtr, kEeThunkReserve);
+#if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
+		s_oracleThunkSpills++;
+#endif
+		return oakStartBlock();
+	}
 
-	oakSetAsmPtr(recPtr, _4kb);
+	oakSetAsmPtr(recPtr, kEeThunkReserve);
 	recPtr = oakStartBlock();
 	return recPtr;
 }
@@ -1413,9 +1463,9 @@ u8* recEndThunk()
 {
 	u8* block_end = oakEndBlock();
 
-	pxAssert(block_end <= s_hotLimit);
-	pxAssert(block_end < SysMemory::GetEERecEnd());
-	recPtr = block_end;
+	pxAssert(s_thunkInSpill || block_end <= s_hotLimit);
+	pxAssert(block_end <= SysMemory::GetEERecEnd());
+	(s_thunkInSpill ? s_thunkSpillPtr : recPtr) = block_end;
 	if (block_end > s_eeRecHighWater)
 		s_eeRecHighWater = block_end;
 	return block_end;
@@ -3248,6 +3298,28 @@ extern "C" void EmuCoreXOracleForceNextRecompileReset()
 {
 	eeRecNeedsReset = true;
 }
+// Places the next (reset) code cache at its last slab and/or with only hot_room bytes left in the
+// slab, and shrinks the hot zone of every slab to hot_size (0 keeps the normal value for each).
+extern "C" void EmuCoreXOracleSetEeSlabLayout(bool last_slab, u32 hot_room, u32 hot_size)
+{
+	s_oracleLastSlab = last_slab;
+	s_oracleHotRoom = hot_room;
+	s_oracleHotSlabSize = hot_size;
+}
+struct EmuCoreXOracleEeSlabStats
+{
+	u64 abandons, truncations, overruns, thunk_spills, max_step_bytes, max_cold_bytes, step_reserve, cold_reserve;
+};
+extern "C" void EmuCoreXOracleGetEeSlabStats(EmuCoreXOracleEeSlabStats* stats, bool reset)
+{
+	*stats = {s_oracleHotAbandons, s_oracleHotTruncations, s_oracleSlabOverruns, s_oracleThunkSpills,
+		s_oracleMaxStepBytes, s_oracleMaxColdBytes, kEeCompileStepReserve, kEeColdBlockReserve};
+	if (reset)
+	{
+		s_oracleHotAbandons = s_oracleHotTruncations = s_oracleSlabOverruns = s_oracleThunkSpills = 0;
+		s_oracleMaxStepBytes = s_oracleMaxColdBytes = 0;
+	}
+}
 extern "C" void EmuCoreXOracleResetEeSuperblockStats()
 {
 	s_oracleSbBlocks = 0;
@@ -3700,6 +3772,39 @@ static bool TryCompileEeIrBlock(const u32 startpc)
 }
 #endif // EMUCOREX_EE_IR_COMPILED
 
+// Drops a block whose hot code ran out of room before any of it became reachable. It has no
+// links yet (only the exits at the end of a block make them) and stale fastmem records are
+// replaced when code is emitted over them, so the block entry is all there is to undo.
+static void recAbandonBlockCompile(const u32 startpc, const u8* hot_start)
+{
+	s_eeRecHighWater = std::max(s_eeRecHighWater, oakEndBlock());
+	const int index = recBlocks.Index(HWADDR(startpc));
+	recBlocks.Remove(index, index);
+	recResetSelfLoopState();
+	recResetSuperblockState();
+	s_pCurBlock = nullptr;
+	s_pCurBlockEx = nullptr;
+
+	if (hot_start == s_slabBase)
+	{
+		// It had the whole slab. Compile it again as two blocks, cut at the instruction reached.
+		s_oversizedBlockPc = startpc;
+		s_oversizedBlockEnd = pc;
+#if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
+		s_oracleHotTruncations++;
+#endif
+	}
+	else
+	{
+		recLeaveSlabOrRequestReset();
+#if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
+		s_oracleHotAbandons++;
+#endif
+	}
+}
+
+static bool recTryCompileBlock(const u32 startpc);
+
 static void recRecompile(const u32 startpc)
 {
 #if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
@@ -3707,10 +3812,20 @@ static void recRecompile(const u32 startpc)
 		s_oracleCompileCallback(startpc);
 #endif
 
+	pxAssert(startpc);
+	while (!recTryCompileBlock(startpc))
+	{
+	}
+}
+
+// Returns false when the block did not fit and has to be compiled again.
+static bool recTryCompileBlock(const u32 startpc)
+{
 	u32 i = 0;
 	u32 willbranch3 = 0;
-
-	pxAssert(startpc);
+#if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
+	const u8* oracle_step_start = nullptr;
+#endif
 
 	// Advance to the next 1 MiB hot/cold slab if needed; reset only when slabs are exhausted.
 	recAdvanceSlabOrRequestReset();
@@ -3855,6 +3970,7 @@ static void recRecompile(const u32 startpc)
 		!sb_contains_thread_stack &&
 		mmap_GetRamPageInfo(HWADDR(startpc)) != ProtMode_Manual;
 	u32 sb_min_forward_target = 0xffffffffu;
+	const u32 oversized_end = (startpc == s_oversizedBlockPc) ? s_oversizedBlockEnd : 0xffffffffu;
 
 	// compile breakpoints as individual blocks
 	const int n1 = isBreakpointNeeded(i);
@@ -3890,7 +4006,7 @@ static void recRecompile(const u32 startpc)
 				break;
 			}
 
-			if (pblock->GetFnptr() != (uptr)JITCompile)
+			if (pblock->GetFnptr() != (uptr)JITCompile || i >= oversized_end)
 			{
 				willbranch3 = 1;
 				s_nEndBlock = i;
@@ -4288,6 +4404,19 @@ StartRecomp:
 
 			while (!g_branch && pc < s_nEndBlock)
 			{
+				u8* const step_start = oakGetCurrentCodePointer();
+				if (s_hotLimit - step_start < static_cast<ptrdiff_t>(kEeCompileStepReserve)) [[unlikely]]
+				{
+					// Cutting the block here is not possible: the analysis passes assumed its full
+					// length (VU0 status may be denormalized until a later instruction).
+					recAbandonBlockCompile(startpc, hot_start);
+					return false;
+				}
+#if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
+				if (oracle_step_start)
+					s_oracleMaxStepBytes = std::max(s_oracleMaxStepBytes, static_cast<u64>(step_start - oracle_step_start));
+				oracle_step_start = step_start;
+#endif
 				recompileNextInstruction(false, false); // For the love of recursion, batman!
 			}
 
@@ -4376,8 +4505,11 @@ StartRecomp:
 		}
 	}
 
-	pxAssert(oakGetCurrentCodePointer() <= s_hotLimit);
 	u8* const hot_end = oakEndBlock();
+#if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
+	if (oracle_step_start) // the last step includes the exits emitted after the loop
+		s_oracleMaxStepBytes = std::max(s_oracleMaxStepBytes, static_cast<u64>(hot_end - oracle_step_start));
+#endif
 	s_pCurBlockEx->x86size = static_cast<u32>(hot_end - hot_start);
 	s_pCurBlockEx->backedge_site = reinterpret_cast<uptr>(s_loopBackedgeSite);
 	s_pCurBlockEx->backedge_stub = reinterpret_cast<uptr>(s_loopBackedgeStub);
@@ -4395,7 +4527,6 @@ StartRecomp:
 		oakSetAsmPtr(s_coldPtr, s_coldLimit - s_coldPtr);
 		u8* const cold_start = oakStartBlock();
 		recEmitSuperblockSideExits();
-		pxAssert(oakGetCurrentCodePointer() <= s_coldLimit);
 		u8* const cold_end = oakEndBlock();
 		HostSys::FlushInstructionCache(hot_start, static_cast<size_t>(hot_end - hot_start));
 		s_pCurBlockEx->cold_fnptr = reinterpret_cast<uptr>(cold_start);
@@ -4405,8 +4536,28 @@ StartRecomp:
 			s_eeRecHighWater = cold_end;
 #if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
 		s_oracleSbColdBlocks++;
+		s_oracleMaxColdBytes = std::max(s_oracleMaxColdBytes, static_cast<u64>(cold_end - cold_start));
 #endif
 	}
+
+	if (hot_end > s_hotLimit || s_coldPtr > s_coldLimit) [[unlikely]]
+	{
+		// The reserves should make this impossible. If they ever do not, other blocks' code may be
+		// overwritten, but nothing has run since: drop the whole cache and compile again.
+		Console.Error("EE: block %08X overran its code slab (hot %u, cold %u bytes)", startpc,
+			s_pCurBlockEx->x86size, s_pCurBlockEx->cold_size);
+		eeRecNeedsReset = true;
+		recResetSelfLoopState();
+		recResetSuperblockState();
+		s_pCurBlock = nullptr;
+		s_pCurBlockEx = nullptr;
+#if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
+		s_oracleSlabOverruns++;
+#endif
+		return false;
+	}
+	if (startpc == s_oversizedBlockPc)
+		s_oversizedBlockPc = 0;
 
 #if 0
 	// Example: Dump both arm64/EE code
@@ -4424,6 +4575,7 @@ StartRecomp:
 	recResetSuperblockState();
 	s_pCurBlock = nullptr;
 	s_pCurBlockEx = nullptr;
+	return true;
 }
 
 void EE_JitGetBlockProfiles(std::vector<JitBlockProfile>& outBlocks)
