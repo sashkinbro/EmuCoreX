@@ -354,6 +354,18 @@ void ApplyOldCoreJitSettings(SettingsInterface& si, const VmLaunchConfig& config
 	for (const auto& [key, value] : config.settings)
 		SetStringSetting(si, key, value);
 
+#if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
+	// Debug-only A/B aids: debug.emucorex.gs_coalesce=0|1 (render pass scheduler) and
+	// debug.emucorex.sw_threads=0..8 (software renderer workers).
+	char gs_override[PROP_VALUE_MAX] = {};
+	if (__system_property_get("debug.emucorex.gs_coalesce", gs_override) == 1 &&
+		(gs_override[0] == '0' || gs_override[0] == '1'))
+		si.SetBoolValue("EmuCore/GS", "CoalesceRenderPasses", gs_override[0] == '1');
+	if (__system_property_get("debug.emucorex.sw_threads", gs_override) == 1 &&
+		gs_override[0] >= '0' && gs_override[0] <= '8')
+		si.SetIntValue("EmuCore/GS", "extrathreads", gs_override[0] - '0');
+#endif
+
 	if (apply_vm_side_effects)
 		ApplyOpcodeFamilyBlocklists(config.settings);
 

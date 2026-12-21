@@ -85,6 +85,7 @@ namespace
 	// Real pipeline caches are kilobytes to tens of megabytes. Cap at 128 MiB so
 	// runaway or corrupt blobs cannot stall startup or exhaust device storage.
 	static constexpr size_t MAX_PIPELINE_CACHE_SIZE = 128 * 1024 * 1024;
+	static constexpr size_t MAX_PIPELINE_CACHE_FILE_SIZE = MAX_PIPELINE_CACHE_SIZE + GSCacheFile::FRAMED_HEADER_SIZE;
 #if defined(EMUCOREX_ENABLE_TFX_PREPARATION)
 	static constexpr std::string_view TFX_PREPARATION_RECEIPT_HEADER = "EMUCOREX-TFX-PREP/1\n";
 	static constexpr size_t TFX_PREPARATION_IDENTITY_LENGTH = 64;
@@ -533,7 +534,7 @@ VKShaderCache::~VKShaderCache()
 	// The last pass writes the packs and the pipeline cache within the close deadline. It needs the
 	// device, which outlives this.
 	m_writer.Stop(GSCacheFile::Clock::now() + GSCacheFile::PackWriter::CLOSE_DEADLINE);
-	ClosePipelineCache();
+	m_live_pipeline_cache.Close();
 }
 
 void VKShaderCache::Create()
@@ -682,44 +683,39 @@ void VKShaderCache::ResetPipelineCache()
 	InvalidateTFXPreparationReceipt();
 #endif
 	m_pipeline_cache_loaded_from_disk = false;
-	// Nothing else may be using the cache but the writer, which the lock keeps out: the caller has
-	// stopped the precompile workers and runs on the GS thread. Pipelines already built do not refer
-	// to it.
-	std::unique_lock lock(m_pipeline_cache_mutex);
-	m_pipeline_cache_generation.fetch_add(1, std::memory_order_acq_rel);
-	ClosePipelineCache();
-	CreateNewPipelineCache();
+	// The caller has stopped the precompile workers and runs on the GS thread, so only the writer can be
+	// using the cache; this waits for it to finish reading. Pipelines already built do not refer to it.
+	if (!m_live_pipeline_cache.Reset())
+		LOG_VULKAN_ERROR(m_live_pipeline_cache.GetLastError(), "vkCreatePipelineCache() failed: ");
 }
 
-VkPipelineCache VKShaderCache::GetPipelineCache(bool set_dirty /*= true*/)
+VKLivePipelineCache::Driver VKShaderCache::GetPipelineCacheDriver()
 {
-	if (m_pipeline_cache == VK_NULL_HANDLE)
-		return VK_NULL_HANDLE;
-
-	if (set_dirty)
-		m_pipeline_cache_dirty.store(true, std::memory_order_relaxed);
-	return m_pipeline_cache;
+	return {vkCreatePipelineCache, vkDestroyPipelineCache, vkMergePipelineCaches, vkGetPipelineCacheData};
 }
 
 bool VKShaderCache::CreateNewPipelineCache()
 {
-	const VkPipelineCacheCreateInfo ci{VK_STRUCTURE_TYPE_PIPELINE_CACHE_CREATE_INFO, nullptr, 0, 0, nullptr};
-	VkResult res = vkCreatePipelineCache(m_device, &ci, nullptr, &m_pipeline_cache);
-	if (res != VK_SUCCESS)
+	if (!m_live_pipeline_cache.Open(m_device, GetPipelineCacheDriver(), nullptr, 0))
 	{
-		LOG_VULKAN_ERROR(res, "vkCreatePipelineCache() failed: ");
+		LOG_VULKAN_ERROR(m_live_pipeline_cache.GetLastError(), "vkCreatePipelineCache() failed: ");
 		return false;
 	}
-
-	m_pipeline_cache_file_hash = 0;
-	m_pipeline_cache_dirty = true;
 	return true;
 }
 
 bool VKShaderCache::ReadExistingPipelineCache()
 {
 	const s64 file_size = FileSystem::GetPathFileSize(m_pipeline_cache_filename.c_str());
-	if (file_size > static_cast<s64>(MAX_PIPELINE_CACHE_SIZE + 56)) return false;
+	if (file_size > static_cast<s64>(MAX_PIPELINE_CACHE_FILE_SIZE))
+	{
+		// Only a build with a higher limit can have written it. Reading it would stall the start and the
+		// first save would drop it anyway, so it goes now rather than taking up storage until then.
+		WARNING_LOG("Vulkan: pipeline cache '{}' is {} bytes, over the limit of {}; starting a new one",
+			m_pipeline_cache_filename, file_size, MAX_PIPELINE_CACHE_FILE_SIZE);
+		FileSystem::DeleteFilePath(m_pipeline_cache_filename.c_str());
+		return false;
+	}
 	std::vector<u8> data;
 	const GSCacheFile::ReadResult res = GSCacheFile::ReadFramedFile(
 		m_pipeline_cache_filename, GSCacheFile::KIND_VK_PIPELINES, m_pipeline_cache_stamp, &data);
@@ -742,24 +738,24 @@ bool VKShaderCache::ReadExistingPipelineCache()
 	if (!ValidatePipelineCacheHeader(header))
 		return false;
 
-	const VkPipelineCacheCreateInfo ci{
-		VK_STRUCTURE_TYPE_PIPELINE_CACHE_CREATE_INFO, nullptr, 0, data.size(), data.data()};
-	VkResult vres = vkCreatePipelineCache(m_device, &ci, nullptr, &m_pipeline_cache);
-	if (vres != VK_SUCCESS)
+	if (!m_live_pipeline_cache.Open(m_device, GetPipelineCacheDriver(), data.data(), data.size()))
 	{
-		LOG_VULKAN_ERROR(vres, "vkCreatePipelineCache() failed: ");
+		LOG_VULKAN_ERROR(m_live_pipeline_cache.GetLastError(), "vkCreatePipelineCache() failed: ");
 		return false;
 	}
 
 	m_pipeline_cache_loaded_from_disk = true;
 	m_pipeline_cache_file_hash = GSCacheFile::Hash64(data.data(), data.size());
+	m_pipeline_cache_file_generation = m_live_pipeline_cache.GetGeneration();
 	INFO_LOG("Vulkan: read {} bytes of pipeline cache", data.size());
 	return true;
 }
 
 void VKShaderCache::WritePipelineCache(GSCacheFile::Clock::time_point deadline, bool asked)
 {
-	if (!m_pipeline_cache_dirty.load(std::memory_order_relaxed) || m_pipeline_cache_filename.empty())
+	// Read before the data is, so a pipeline created while this runs counts as unsaved instead of being lost.
+	const u64 changes = m_live_pipeline_cache.GetChanges();
+	if (changes == m_pipeline_cache_saved_changes.load(std::memory_order_relaxed) || m_pipeline_cache_filename.empty())
 		return;
 
 	// The whole cache is serialised and written each time (it is opaque, so there is nothing to
@@ -773,59 +769,45 @@ void VKShaderCache::WritePipelineCache(GSCacheFile::Clock::time_point deadline, 
 		return;
 	}
 
-	// vkGetPipelineCacheData puts no external-synchronisation requirement on the cache, so hold only
-	// a shared lock while reading the driver blob, allowing pipeline creation to proceed concurrently.
-	// Hashing and disk I/O run after releasing the lock; a generation check prevents a stale flush
-	// from resurrecting a cache cleared by ResetPipelineCache().
-	std::shared_lock lock(m_pipeline_cache_mutex);
-	if (m_pipeline_cache == VK_NULL_HANDLE)
-		return;
-	const u64 generation = m_pipeline_cache_generation.load(std::memory_order_acquire);
+	// Pipelines go on being created while the driver's blob is read, and hashing and the disk come after
+	// that. The generation check keeps a stale flush from resurrecting what ResetPipelineCache() cleared.
+	const u64 generation = m_live_pipeline_cache.GetGeneration();
 	m_last_pipeline_cache_flush = now;
 
 	const GSCompileStats::ScopedTimer stats_timer(GSCompileStats::CacheFlushNs);
 
-	// Cleared before the data is read, so a pipeline created while this runs marks it dirty again
-	// instead of being lost.
-	m_pipeline_cache_dirty.store(false, std::memory_order_relaxed);
+	std::vector<u8> data;
+	switch (m_live_pipeline_cache.Serialize(MAX_PIPELINE_CACHE_SIZE, &data))
+	{
+		case VKLivePipelineCache::SerializeResult::Ok:
+			break;
 
-	size_t data_size = 0;
-	VkResult res = vkGetPipelineCacheData(m_device, m_pipeline_cache, &data_size, nullptr);
-	if (res != VK_SUCCESS)
-	{
-		LOG_VULKAN_ERROR(res, "vkGetPipelineCacheData() failed: ");
-		m_pipeline_cache_dirty.store(true, std::memory_order_relaxed);
-		return;
-	}
-	if (data_size > MAX_PIPELINE_CACHE_SIZE)
-	{
-		WARNING_LOG("Vulkan: pipeline cache size {} exceeds cap {}; skipping write", data_size, MAX_PIPELINE_CACHE_SIZE);
-		return;
-	}
+		case VKLivePipelineCache::SerializeResult::Failed:
+			LOG_VULKAN_ERROR(m_live_pipeline_cache.GetLastError(), "Reading the pipeline cache failed: ");
+			return;
 
-	std::vector<u8> data(data_size);
-	res = vkGetPipelineCacheData(m_device, m_pipeline_cache, &data_size, data.data());
-	if (res != VK_SUCCESS)
-	{
-		LOG_VULKAN_ERROR(res, "vkGetPipelineCacheData() (2) failed: ");
-		m_pipeline_cache_dirty.store(true, std::memory_order_relaxed);
-		return;
-	}
-
-	lock.unlock();
-	data.resize(data_size);
-	if (data.size() > MAX_PIPELINE_CACHE_SIZE)
-	{
-		WARNING_LOG("Vulkan: pipeline cache size {} exceeds cap {}; skipping write", data.size(), MAX_PIPELINE_CACHE_SIZE);
-		return;
+		case VKLivePipelineCache::SerializeResult::Restarted:
+			// The blob is opaque, so there is no telling what to keep of it. The file stays as it is until
+			// the new cache has something to put there.
+			WARNING_LOG("Vulkan: pipeline cache is {} bytes, over the limit of {}; starting a new one",
+				m_live_pipeline_cache.GetOutgrownSize(), MAX_PIPELINE_CACHE_SIZE);
+#if defined(EMUCOREX_ENABLE_TFX_PREPARATION)
+			InvalidateTFXPreparationReceipt();
+#endif
+			m_pipeline_cache_saved_changes.store(changes, std::memory_order_relaxed);
+			m_pipeline_cache_wants_refill.store(true, std::memory_order_relaxed);
+			return;
 	}
 
 	// Compared by content: a blob can change without changing size.
 	const u64 hash = GSCacheFile::Hash64(data.data(), data.size());
-	if (hash == m_pipeline_cache_file_hash)
+	if (hash == m_pipeline_cache_file_hash && generation == m_pipeline_cache_file_generation)
+	{
+		m_pipeline_cache_saved_changes.store(changes, std::memory_order_relaxed);
 		return;
+	}
 
-	if (m_pipeline_cache_generation.load(std::memory_order_acquire) != generation)
+	if (m_live_pipeline_cache.GetGeneration() != generation)
 		return;
 
 	// Framed with a checksum and written to a temporary file that is renamed over the old one: a
@@ -835,27 +817,19 @@ void VKShaderCache::WritePipelineCache(GSCacheFile::Clock::time_point deadline, 
 	{
 		Console.Warning("Vulkan: pipeline cache not written to '%s'%s", m_pipeline_cache_filename.c_str(),
 			(GSCacheFile::Clock::now() >= deadline) ? " before the close deadline" : "");
-		m_pipeline_cache_dirty.store(true, std::memory_order_relaxed);
 		return;
 	}
-	if (m_pipeline_cache_generation.load(std::memory_order_acquire) != generation)
+	if (m_live_pipeline_cache.GetGeneration() != generation)
 	{
 		FileSystem::DeleteFilePath(m_pipeline_cache_filename.c_str());
 		return;
 	}
 #if !defined(EMUCOREX_DISABLE_GS_DIAGNOSTICS) && !defined(NDEBUG)
-	DevCon.WriteLn("Vulkan: wrote %zu bytes of pipeline cache", data_size);
+	DevCon.WriteLn("Vulkan: wrote %zu bytes of pipeline cache", data.size());
 #endif
 	m_pipeline_cache_file_hash = hash;
-}
-
-void VKShaderCache::ClosePipelineCache()
-{
-	if (m_pipeline_cache == VK_NULL_HANDLE)
-		return;
-
-	vkDestroyPipelineCache(m_device, m_pipeline_cache, nullptr);
-	m_pipeline_cache = VK_NULL_HANDLE;
+	m_pipeline_cache_file_generation = generation;
+	m_pipeline_cache_saved_changes.store(changes, std::memory_order_relaxed);
 }
 
 std::optional<VKShaderCache::SPIRVCodeVector> VKShaderCache::GetShaderSPV(u32 type, std::string_view shader_code)
@@ -1216,63 +1190,22 @@ bool VKShaderCache::TestTFXPreparationReceipt(const char* test_filename)
 
 VkPipelineCache VKShaderCache::CreateTransientPipelineCache()
 {
-	VkDevice device = m_device;
-	const VkPipelineCacheCreateInfo ci{VK_STRUCTURE_TYPE_PIPELINE_CACHE_CREATE_INFO, nullptr, 0, 0, nullptr};
-
-	VkPipelineCache cache = VK_NULL_HANDLE;
-	VkResult res = vkCreatePipelineCache(device, &ci, nullptr, &cache);
-	if (res != VK_SUCCESS)
-	{
-		LOG_VULKAN_ERROR(res, "vkCreatePipelineCache() failed: ");
-		return VK_NULL_HANDLE;
-	}
-
-	if (m_pipeline_cache != VK_NULL_HANDLE)
-	{
-		std::shared_lock lock(m_pipeline_cache_mutex);
-		res = vkMergePipelineCaches(device, cache, 1, &m_pipeline_cache);
-		if (res != VK_SUCCESS)
-			LOG_VULKAN_ERROR(res, "vkMergePipelineCaches() (seed) failed: ");
-	}
-
+	const VkPipelineCache cache = m_live_pipeline_cache.CreateWorkerCache();
+	if (cache == VK_NULL_HANDLE)
+		LOG_VULKAN_ERROR(m_live_pipeline_cache.GetLastError(), "Creating a worker's pipeline cache failed: ");
 	return cache;
 }
 
 bool VKShaderCache::MergeTransientPipelineCache(VkPipelineCache cache)
 {
-	if (cache == VK_NULL_HANDLE)
-		return false;
-
-	VkDevice device = m_device;
-	bool merged = false;
-	if (m_pipeline_cache != VK_NULL_HANDLE)
-	{
-		std::unique_lock lock(m_pipeline_cache_mutex);
-		const VkResult res = vkMergePipelineCaches(device, m_pipeline_cache, 1, &cache);
-		if (res == VK_SUCCESS)
-		{
-			m_pipeline_cache_dirty.store(true, std::memory_order_relaxed);
-			merged = true;
-		}
-		else
-			LOG_VULKAN_ERROR(res, "vkMergePipelineCaches() (merge) failed: ");
-	}
-
-	vkDestroyPipelineCache(device, cache, nullptr);
-	return merged;
+	return m_live_pipeline_cache.AbsorbWorkerCache(cache);
 }
-
-std::shared_mutex& VKShaderCache::GetPipelineCacheMutex()
-{
-	return m_pipeline_cache_mutex;
-}
-
 
 bool VKShaderCache::FlushPipelineCache(bool force)
 {
     if (m_pipeline_cache_filename.empty() || !m_writer.IsRunning()) return false;
     m_writer.Flush(force);
-    return !force || (!m_pipeline_cache_dirty.load(std::memory_order_relaxed) &&
+    return !force || (m_pipeline_cache_saved_changes.load(std::memory_order_relaxed) == m_live_pipeline_cache.GetChanges() &&
         FileSystem::FileExists(m_pipeline_cache_filename.c_str()));
 }
 #ifdef EMUCOREX_ENABLE_NATIVE_SELF_TESTS

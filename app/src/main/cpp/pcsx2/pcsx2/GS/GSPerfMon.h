@@ -26,7 +26,8 @@ public:
 		TextureCopiesROV, // Overlaps with regular texture copies.
 		DrawCallsROV, // Overlaps with regular draw calls.
 		BarriersROV, // Overlaps with regular barriers.
-		SwPaletteBlockCopies, // CPU sprite copy draws, kept last to preserve existing IDs.
+		SwPaletteBlockCopies, // CPU sprite copy draws, kept after the others to preserve existing IDs.
+		UploadPassBreaks, // Render passes ended to update a texture that this frame already uses.
 		CounterLast,
 
 		// Reused counters for HW.

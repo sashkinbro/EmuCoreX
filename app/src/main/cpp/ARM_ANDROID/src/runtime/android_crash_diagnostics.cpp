@@ -448,6 +448,12 @@ extern "C" void EmuCoreXRecordTFXCompileSelector(u32 vs, u64 ps_hi, u64 ps_lo)
 	s_tfx_selector_valid.store(true, std::memory_order_release);
 }
 
+extern "C" void EmuCoreXRecordVulkanStage(const char* stage)
+{
+	WriteToLogFileFmt("VK_CREATE", "%s", stage);
+	__android_log_print(ANDROID_LOG_INFO, LOG_TAG, "VK_CREATE %s", stage);
+}
+
 extern "C" void EmuCoreXClearTFXCompileSelector()
 {
 	s_tfx_selector_valid.store(false, std::memory_order_release);

@@ -3,6 +3,7 @@
 // The real VK cache SetGame/GetShaderSPV and background writer are the consumers.
 #if __has_include("GS/GSCacheFile.h")
 #include "GS/GSCacheFile.h"
+#include "GS/Renderers/Vulkan/VKLivePipelineCacheTests.inl"
 void VKShaderCache::TestGamePackStorage(void(*check)(bool,const char*),const char* directory)
 {
     const std::string fresh=Path::Combine(directory,fmt::format("fresh_{}",GSCacheFile::Clock::now().time_since_epoch().count()));
@@ -54,6 +55,7 @@ void VKShaderCache::TestGamePackStorage(void(*check)(bool,const char*),const cha
     cache.m_writer.Stop(GSCacheFile::Clock::now()+GSCacheFile::PackWriter::CLOSE_DEADLINE);
     check(!cache.m_writer.IsRunning(),"GS actual cache writer shutdown joins within cooperative write deadline lifecycle");
     TestWave1CachePolicies(check);
+    TestPipelineCacheRestart(check,directory);
 }
 void VKShaderCache::TestWave1CachePolicies(void(*check)(bool,const char*))
 {
@@ -80,40 +82,59 @@ void VKShaderCache::TestWave1CachePolicies(void(*check)(bool,const char*))
             "GS-2 pipeline cache stamp excludes GS build ID");
     }
 
-    // GS-1: shared_mutex permits concurrent shared readers and exclusive reset bumps generation.
-    VKShaderCache cache;
-    const u64 gen0 = cache.m_pipeline_cache_generation.load(std::memory_order_acquire);
-    std::atomic<int> active_readers{0};
-    std::atomic<int> max_readers{0};
-    std::atomic<bool> release_readers{false};
-    std::thread r1([&]() {
-        std::shared_lock lk(cache.GetPipelineCacheMutex());
-        const int n = active_readers.fetch_add(1, std::memory_order_acq_rel) + 1;
-        int prev = max_readers.load(std::memory_order_relaxed);
-        while (n > prev && !max_readers.compare_exchange_weak(prev, n)) {}
-        while (!release_readers.load(std::memory_order_acquire)) std::this_thread::yield();
-        active_readers.fetch_sub(1, std::memory_order_acq_rel);
-    });
-    std::thread r2([&]() {
-        std::shared_lock lk(cache.GetPipelineCacheMutex());
-        const int n = active_readers.fetch_add(1, std::memory_order_acq_rel) + 1;
-        int prev = max_readers.load(std::memory_order_relaxed);
-        while (n > prev && !max_readers.compare_exchange_weak(prev, n)) {}
-        while (!release_readers.load(std::memory_order_acquire)) std::this_thread::yield();
-        active_readers.fetch_sub(1, std::memory_order_acq_rel);
-    });
-    for (int i = 0; i < 10000 && max_readers.load(std::memory_order_acquire) < 2; ++i)
-        std::this_thread::yield();
-    check(max_readers.load(std::memory_order_acquire) == 2, "GS-1 shared_mutex allows concurrent pipeline cache readers");
-    release_readers.store(true, std::memory_order_release);
-    r1.join();
-    r2.join();
+    // GS-1: the cache itself, against a driver that checks the synchronisation Vulkan asks for.
+    VKLivePipelineCacheTests::RunAll(check);
+}
+void VKShaderCache::TestPipelineCacheRestart(void(*check)(bool,const char*),const char* directory)
+{
+    using namespace VKLivePipelineCacheTests;
+    const auto never=GSCacheFile::Clock::time_point::max();
+    const std::string path=Path::Combine(directory,"vulkan_pipelines_restart.bin");
+    const auto saved=[&](VKShaderCache& cache){
+        std::vector<u8> data;std::set<u32> ids;
+        if(GSCacheFile::ReadFramedFile(path,GSCacheFile::KIND_VK_PIPELINES,cache.m_pipeline_cache_stamp,&data)!=GSCacheFile::ReadResult::Ok)
+            return ids;
+        for(size_t i=0;i+sizeof(u32)<=data.size();i+=sizeof(u32)){u32 id;std::memcpy(&id,data.data()+i,sizeof(id));ids.insert(id);}
+        return ids;
+    };
     {
-        std::unique_lock lk(cache.GetPipelineCacheMutex());
-        cache.m_pipeline_cache_generation.fetch_add(1, std::memory_order_acq_rel);
+        VKShaderCache cache;
+        cache.m_pipeline_cache_filename=path;cache.m_pipeline_cache_stamp.Add("oracle",1);
+        cache.m_live_pipeline_cache.Open(VK_NULL_HANDLE,DRIVER,nullptr,0);
+        CompileLive(cache.m_live_pipeline_cache,1);
+        cache.WritePipelineCache(never,true);
+        check(saved(cache)==std::set<u32>{1},"GS pipeline cache under its limit is saved");
+
+        // The app dies, or closes with no time left, in the middle of a write.
+        CompileLive(cache.m_live_pipeline_cache,2);
+        cache.WritePipelineCache(GSCacheFile::Clock::now()-std::chrono::seconds(1),true);
+        check(saved(cache)==std::set<u32>{1},"GS pipeline cache write cut short leaves the previous file whole");
+        cache.WritePipelineCache(never,true);
+        check(saved(cache)==std::set<u32>{1,2},"GS pipeline cache write cut short is made up for by the next one");
+
+        CompileLive(cache.m_live_pipeline_cache,3);
+        s_fake.entry_size=MAX_PIPELINE_CACHE_SIZE;
+        cache.WritePipelineCache(never,true);
+        s_fake.entry_size=sizeof(u32);
+        check(cache.WantsPipelineCacheRefill()&&saved(cache)==std::set<u32>{1,2},
+            "GS pipeline cache over its limit starts over, asks for a refill and keeps the file until then");
+        CompileLive(cache.m_live_pipeline_cache,4);
+        cache.WritePipelineCache(never,false);
+        check(saved(cache)==std::set<u32>{1,2},"GS pipeline cache that started over is given a minute before it replaces the file");
+        cache.WritePipelineCache(never,true);
+        check(saved(cache)==std::set<u32>{4},"GS pipeline cache is saved again after it started over");
     }
-    check(cache.m_pipeline_cache_generation.load(std::memory_order_acquire) == gen0 + 1,
-        "GS-1 exclusive reset bumps pipeline cache generation");
+    {
+        // Sparse: only its size counts.
+        if(std::FILE* fp=FileSystem::OpenCFile(path.c_str(),"wb")){
+            FileSystem::FSeek64(fp,static_cast<s64>(MAX_PIPELINE_CACHE_FILE_SIZE),SEEK_SET);std::fputc(0,fp);std::fclose(fp);}
+        VKShaderCache cache;
+        cache.m_pipeline_cache_filename=path;
+        const bool made=FileSystem::GetPathFileSize(path.c_str())>static_cast<s64>(MAX_PIPELINE_CACHE_FILE_SIZE);
+        check(made&&!cache.ReadExistingPipelineCache()&&!FileSystem::FileExists(path.c_str()),
+            "GS pipeline cache file over the limit is not read and does not stay behind");
+    }
+    check(s_fake.live==0&&s_fake.violations==0,"GS pipeline cache restart leaks nothing and keeps to the rules");
 }
 #else
 void VKShaderCache::TestGamePackStorage(void(*check)(bool,const char*),const char*)
@@ -123,6 +144,10 @@ void VKShaderCache::TestGamePackStorage(void(*check)(bool,const char*),const cha
 void VKShaderCache::TestWave1CachePolicies(void(*check)(bool,const char*))
 {
     check(false,"GS Wave 1 cache policy test unavailable");
+}
+void VKShaderCache::TestPipelineCacheRestart(void(*check)(bool,const char*),const char*)
+{
+    check(false,"GS pipeline cache restart test unavailable");
 }
 #endif
 extern "C" void EmuCoreXOracleGamePackStorage(void(*check)(bool,const char*),const char* directory)

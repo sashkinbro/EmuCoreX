@@ -1,6 +1,9 @@
 #include "common/AndroidLatencyTrace.h"
 #include "common/AndroidLogging.h"
 #include "emucorex/android_runtime.h"
+#if defined(EMUCOREX_PGO_GENERATE)
+#include "emucorex/pgo_profile.h"
+#endif
 #include "emucorex/upstream_vm_bridge.h"
 #include "pcsx2/GS/Renderers/Vulkan/VKShaderCache.h"
 
@@ -517,6 +520,9 @@ void AndroidRuntime::Initialize(std::string data_root, int api_version)
 		ApplyAndroidEmuFolders(paths_.data_root);
 		emucorex::android::InitializeSettingsLayer();
 	}
+#if defined(EMUCOREX_PGO_GENERATE)
+	emucorex::android::SetPgoProfileDirectory(paths_.data_root);
+#endif
 	api_version_ = api_version;
 	initialized_ = true;
 	EMUCOREX_DIAGNOSTIC_LOG_WRITE(ANDROID_LOG_INFO, LOG_TAG, "Android runtime initialized for PCSX2 v2.8.0 adapter");

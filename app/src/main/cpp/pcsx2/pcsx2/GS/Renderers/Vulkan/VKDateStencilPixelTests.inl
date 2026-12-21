@@ -128,7 +128,7 @@ void GSDeviceVK::TestDateStencilPixels(void(*check)(bool,const char*))
         pipeline.SetDepthState(false,false,VK_COMPARE_OP_ALWAYS);
         const VkStencilOpState stencil{VK_STENCIL_OP_KEEP,VK_STENCIL_OP_REPLACE,VK_STENCIL_OP_KEEP,VK_COMPARE_OP_ALWAYS,1u,1u,1u};
         pipeline.SetStencilState(true,stencil,stencil);pipeline.SetColorWriteMask(0,shader.Mask());pipeline.SetRenderPass(m_date_setup_render_pass,0);
-        m_convert[shader.Index()]=pipeline.Create(m_device,g_vulkan_shader_cache->GetPipelineCache(true),false);
+        m_convert[shader.Index()]=CreateWithLiveCache(pipeline,m_device);
         conversions&=m_convert[shader.Index()]!=VK_NULL_HANDLE;
     }
     check(conversions,"GS DATE GPU fixture builds only four physical canonical DATM setup pipelines");

@@ -74,6 +74,7 @@
 // Implemented by android_crash_diagnostics.cpp. Weak so other platforms and the
 // standalone native tools do not need to link the Android runtime.
 extern "C" void EmuCoreXRecordTFXCompileSelector(u32 vs, u64 ps_hi, u64 ps_lo) __attribute__((weak));
+extern "C" void EmuCoreXRecordVulkanStage(const char* stage) __attribute__((weak));
 extern "C" void EmuCoreXClearTFXCompileSelector() __attribute__((weak));
 #endif
 
@@ -229,14 +230,25 @@ static constexpr VkClearValue s_present_clear_color = {{{0.0f, 0.0f, 0.0f, 1.0f}
 // We need to synchronize instance creation because of adapter enumeration from the UI thread.
 static std::mutex s_instance_mutex;
 
-// Pipelines built on the live cache: the warmup workers merge their transient caches into it under this
-// mutex, and a merge needs its destination externally synchronised. Held for the create call only
-// (std::mutex is not recursive, so never hold it across several creates).
+// How far device creation got. A driver that crashes takes the process with it, so release builds write
+// these lines too, straight to the app's crash.log.
+static void LogCreateStage(const char* stage)
+{
+#if defined(__ANDROID__)
+	if (EmuCoreXRecordVulkanStage)
+		EmuCoreXRecordVulkanStage(stage);
+#else
+	DEV_LOG("VK_CREATE {}", stage);
+#endif
+}
+
+// Pipelines built on the live cache, which a precompile worker may replace with a fuller one: held for the
+// create call only.
 template <typename Builder>
 static VkPipeline CreateWithLiveCache(Builder& builder, VkDevice device)
 {
-	std::shared_lock cache_lock(g_vulkan_shader_cache->GetPipelineCacheMutex());
-	return builder.Create(device, g_vulkan_shader_cache->GetPipelineCache(true), false);
+	const VKLivePipelineCache::Use cache(g_vulkan_shader_cache->GetLivePipelineCache());
+	return builder.Create(device, cache.Get(), false);
 }
 
 #if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS) && !defined(NDEBUG)
@@ -1072,7 +1084,7 @@ bool GSDeviceVK::CreateDevice(VkSurfaceKHR surface, bool enable_validation_layer
 	// Enable debug layer on debug builds
 	if (enable_validation_layer)
 	{
-		static const char* layer_names[] = {"VK_LAYER_LUNARG_standard_validation"};
+		static const char* layer_names[] = {"VK_LAYER_KHRONOS_validation"};
 		device_info.enabledLayerCount = 1;
 		device_info.ppEnabledLayerNames = layer_names;
 	}
@@ -1190,6 +1202,18 @@ bool GSDeviceVK::CreateDevice(VkSurfaceKHR surface, bool enable_validation_layer
 		Vulkan::AddPointerToChain(&device_info, &fragment_shader_interlock_ext_feature);
 	}
 
+	std::string extension_names;
+	for (const char* name : enabled_extensions)
+		extension_names.append(extension_names.empty() ? "" : ",").append(name);
+	LogCreateStage(fmt::format("device vendor=0x{:04x} device=0x{:08x} name='{}' api={}.{}.{} driver_id={} driver=0x{:08x} "
+							   "info='{}' families={} graphics={} present={} spin={}",
+		m_device_properties.vendorID, m_device_properties.deviceID, m_name,
+		VK_API_VERSION_MAJOR(m_device_properties.apiVersion), VK_API_VERSION_MINOR(m_device_properties.apiVersion),
+		VK_API_VERSION_PATCH(m_device_properties.apiVersion), static_cast<u32>(m_device_driver_properties.driverID),
+		m_device_properties.driverVersion, m_device_driver_properties.driverInfo, queue_family_count,
+		m_graphics_queue_family_index, m_present_queue_family_index, m_spin_queue_family_index)
+					   .c_str());
+	LogCreateStage(fmt::format("extensions {}", extension_names).c_str());
 	VkResult res = vkCreateDevice(m_physical_device, &device_info, nullptr, &m_device);
 	if (res != VK_SUCCESS)
 	{
@@ -1204,6 +1228,8 @@ bool GSDeviceVK::CreateDevice(VkSurfaceKHR surface, bool enable_validation_layer
 		m_optional_extensions.vk_ext_attachment_feedback_loop_dynamic_state = false;
 	if (!vkCmdPushDescriptorSetKHR)
 		m_use_push_descriptors = false;
+	if (!vkGetCalibratedTimestampsEXT)
+		m_optional_extensions.vk_ext_calibrated_timestamps = false;
 
 	// Grab the graphics and present queues.
 	vkGetDeviceQueue(m_device, m_graphics_queue_family_index, 0, &m_graphics_queue);
@@ -1215,15 +1241,14 @@ bool GSDeviceVK::CreateDevice(VkSurfaceKHR surface, bool enable_validation_layer
 	}
 	if (async_present_queue_index != UINT32_MAX)
 		vkGetDeviceQueue(m_device, m_graphics_queue_family_index, async_present_queue_index, &m_async_present_queue);
-	m_spinning_supported = m_spin_queue_family_index != queue_family_count &&
-	                       queue_family_properties[m_graphics_queue_family_index].timestampValidBits > 0 &&
-	                       m_device_properties.limits.timestampPeriod > 0;
 	m_spin_queue_is_graphics_queue =
 		m_spin_queue_family_index == m_graphics_queue_family_index && spin_queue_index == 0;
 
 	m_gpu_timing_supported = (m_device_properties.limits.timestampComputeAndGraphics != 0 &&
 							  queue_family_properties[m_graphics_queue_family_index].timestampValidBits > 0 &&
 							  m_device_properties.limits.timestampPeriod > 0);
+	// Spinning writes to the timestamp pool, which is only made when GPU timing is supported.
+	m_spinning_supported = m_gpu_timing_supported && m_spin_queue_family_index != queue_family_count;
 	FinalizeDriverCapabilities(false);
 	DevCon.WriteLn("GPU timing is %s (TS=%u TS valid bits=%u, TS period=%f)",
 		m_gpu_timing_supported ? "supported" : "not supported",
@@ -1374,7 +1399,9 @@ bool GSDeviceVK::ProcessDeviceExtensions()
 		m_optional_extensions.vk_ext_line_rasterization = false;
 	}
 
-	// VK_EXT_calibrated_timestamps checking
+	// VK_EXT_calibrated_timestamps checking. The entry point is the instance's, which a driver may leave out
+	// while its device advertises the extension.
+	m_optional_extensions.vk_ext_calibrated_timestamps &= (vkGetPhysicalDeviceCalibrateableTimeDomainsEXT != nullptr);
 	if (m_optional_extensions.vk_ext_calibrated_timestamps)
 	{
 		u32 count = 0;
@@ -3114,6 +3141,7 @@ bool GSDeviceVK::Create(GSVSyncMode vsync_mode, bool allow_present_throttle)
 	if (!CreateDeviceAndSwapChain())
 		return false;
 
+	LogCreateStage("features");
 	if (!CheckFeatures())
 	{
 		Host::ReportErrorAsync("GS", TRANSLATE_SV("GSDeviceVK", "Your GPU does not support the required Vulkan features."));
@@ -3143,6 +3171,12 @@ bool GSDeviceVK::Create(GSVSyncMode vsync_mode, bool allow_present_throttle)
 		m_tfx_source = std::move(*shader);
 	}
 
+	LogCreateStage(fmt::format("pipelines fetch={} barrier={} loop_layout={} loop_per_draw={} roaa={} push={} depth={} "
+							   "dual_source={} primitive_id={} rov={}",
+		bool(m_features.framebuffer_fetch), bool(m_features.texture_barrier), UseFeedbackLoopLayout(), m_declare_loop_per_draw,
+		bool(m_optional_extensions.vk_ext_rasterization_order_attachment_access), m_use_push_descriptors,
+		static_cast<u32>(m_depth_format), bool(m_features.dual_source_blend), bool(m_features.primitive_id), bool(m_features.rov))
+					   .c_str());
 	if (!CreatePipelineLayouts())
 	{
 		Host::ReportErrorAsync("GS", "Failed to create pipeline layouts");
@@ -3159,10 +3193,18 @@ bool GSDeviceVK::Create(GSVSyncMode vsync_mode, bool allow_present_throttle)
 		return false;
 
 	if (!CompileConvertPipelines() || !CompilePresentPipelines() || !CompileInterlacePipelines() ||
-		!CompileMergePipelines() || !CompilePostProcessingPipelines() || !InitSpinResources())
+		!CompileMergePipelines() || !CompilePostProcessingPipelines())
 	{
 		Host::ReportErrorAsync("GS", "Failed to compile utility pipelines");
 		return false;
+	}
+
+	if (!InitSpinResources())
+	{
+		// Only the option to spin the GPU for readbacks needs them.
+		Console.Warning("VK: GPU spinning is not available on this driver.");
+		DestroySpinResources();
+		m_spinning_supported = false;
 	}
 
 	if (!CreatePersistentDescriptorSets())
@@ -3187,6 +3229,7 @@ bool GSDeviceVK::Create(GSVSyncMode vsync_mode, bool allow_present_throttle)
 #endif
 
 	InitializeState();
+	LogCreateStage("ready");
 	return true;
 }
 
@@ -3632,6 +3675,9 @@ void GSDeviceVK::EndPresent()
 	MoveToNextCommandBuffer();
 
 	InvalidateCachedState();
+
+	if (g_vulkan_shader_cache->WantsPipelineCacheRefill()) [[unlikely]]
+		RefillPipelineCache();
 }
 
 bool GSDeviceVK::IsPresenting() const
@@ -3758,6 +3804,7 @@ bool GSDeviceVK::CreateVulkanInstanceAndDevice(bool force_surfaceless, VkSurface
 #endif
 		return CreateVulkanInstance(m_window_info, &m_optional_extensions, enable_debug_utils, enable_validation_layer);
 	};
+	LogCreateStage("instance");
 	m_instance = create_instance();
 	if (m_instance == VK_NULL_HANDLE && (enable_debug_utils || enable_validation_layer))
 	{
@@ -3876,6 +3923,7 @@ bool GSDeviceVK::CreateDeviceAndSwapChain()
 
 	VKShaderCache::Create();
 
+	LogCreateStage((surface != VK_NULL_HANDLE) ? "swapchain" : "surfaceless");
 	if (surface != VK_NULL_HANDLE)
 	{
 		VkPresentModeKHR present_mode;
@@ -7343,7 +7391,7 @@ void GSDeviceVK::ConfigureTFXBlendPipeline(Vulkan::GraphicsPipelineBuilder& gpb,
 }
 
 VkPipeline GSDeviceVK::CreateTFXPipelineWithCache(
-	const PipelineSelector& p, VkPipelineCache pipeline_cache, bool lock_pipeline_cache)
+	const PipelineSelector& p, VkPipelineCache pipeline_cache, bool use_live_cache)
 {
 #if defined(__ANDROID__) && defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
 	static const bool trace_compile = []() {
@@ -7358,13 +7406,13 @@ VkPipeline GSDeviceVK::CreateTFXPipelineWithCache(
 	ScopedGuard compile_trace([&]() {
 		if (!trace_compile) return;
 		static std::atomic<u32> foreground_records{0}, background_records{0};
-		auto& records = lock_pipeline_cache ? foreground_records : background_records;
-		if (records.fetch_add(1, std::memory_order_relaxed) >= (lock_pipeline_cache ? 512u : 128u)) return;
+		auto& records = use_live_cache ? foreground_records : background_records;
+		if (records.fetch_add(1, std::memory_order_relaxed) >= (use_live_cache ? 512u : 128u)) return;
 		const double total_ms = std::chrono::duration<double, std::milli>(CompileClock::now() - compile_start).count();
 		const double shader_ms = std::chrono::duration<double, std::milli>(shaders_end - compile_start).count();
 		EMUCOREX_DIAGNOSTIC_LOG_PRINT(ANDROID_LOG_INFO, "GSCompile",
 			"foreground=%u success=%u total_ms=%.3f shader_ms=%.3f driver_ms=%.3f vs=%08x ps=%016" PRIX64 "_%016" PRIX64 " baked_hits_total=%u",
-			lock_pipeline_cache ? 1u : 0u, compile_success ? 1u : 0u, total_ms, shader_ms, driver_ms, p.vs.key, p.ps.key_hi, p.ps.key_lo,
+			use_live_cache ? 1u : 0u, compile_success ? 1u : 0u, total_ms, shader_ms, driver_ms, p.vs.key, p.ps.key_hi, p.ps.key_lo,
 			GSShaderCompileIndicator::GetBakedHitCount());
 	});
 #endif
@@ -7479,13 +7527,13 @@ VkPipeline GSDeviceVK::CreateTFXPipelineWithCache(
 #endif
 
 	VkPipeline pipeline;
-	if (lock_pipeline_cache)
+	if (use_live_cache)
 	{
-		std::shared_lock cache_lock(g_vulkan_shader_cache->GetPipelineCacheMutex());
+		const VKLivePipelineCache::Use cache(g_vulkan_shader_cache->GetLivePipelineCache());
 #if defined(__ANDROID__) && defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
 		const auto driver_start = trace_compile ? CompileClock::now() : CompileClock::time_point{};
 #endif
-		pipeline = gpb.Create(m_device, pipeline_cache);
+		pipeline = gpb.Create(m_device, cache.Get());
 #if defined(__ANDROID__) && defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
 		if (trace_compile) driver_ms = std::chrono::duration<double, std::milli>(CompileClock::now() - driver_start).count();
 #endif
@@ -7662,7 +7710,7 @@ VkPipeline GSDeviceVK::GetTFXPipeline(const PipelineSelector& p)
 	}
 
 	pipeline =
-		PublishTFXPipeline(p, CreateTFXPipelineWithCache(p, g_vulkan_shader_cache->GetPipelineCache(true), true));
+		PublishTFXPipeline(p, CreateTFXPipelineWithCache(p, VK_NULL_HANDLE, true));
 	if (pipeline != VK_NULL_HANDLE)
 		RecordTFXPipelineKey(p);
 	m_hot_tfx_pipelines.Insert(p, pipeline);
@@ -12517,6 +12565,42 @@ void GSDeviceVK::StartPipelinePrecompile(std::vector<PipelineSelector> selectors
 		return;
 	const u32 hw_threads = std::max(1u, std::thread::hardware_concurrency());
 	const u32 worker_count = std::min({2u, WarmupWorkerLimit(), std::max(1u, hw_threads / 2)});
+	if (StartPipelineBatch(m_pipeline_compile_queue, selectors, worker_count, true))
+	{
+#if defined(__ANDROID__)
+		__android_log_print(ANDROID_LOG_INFO, "EmuCoreX", "VK_PRECOMPILE start keys=%zu workers=%u", selectors.size(), worker_count);
+#endif
+		Console.WriteLn("VK_PRECOMPILE start keys=%zu workers=%u", selectors.size(), worker_count);
+	}
+}
+
+void GSDeviceVK::RefillPipelineCache()
+{
+	// WarmupWorkerLimit is about how many compiles a driver and the device put up with at once.
+	if (m_pipeline_compile_queue.GetStats().active_workers != 0)
+		return;
+	g_vulkan_shader_cache->ClearPipelineCacheRefill();
+	// A game whose own pipelines are over the limit would start this over every time the cache is saved.
+	if (std::exchange(m_pipeline_cache_refilled, true))
+		return;
+	if (GSConfig.DisableShaderCache || !GSConfig.PrecompilePipelines || GSConfig.DisableAsyncTFXCompile ||
+		m_tfx_session_seen.empty() || IsWarmupBlocklisted())
+	{
+		return;
+	}
+	const std::vector<PipelineSelector> selectors(m_tfx_session_seen.begin(), m_tfx_session_seen.end());
+	if (StartPipelineBatch(m_pipeline_refill_queue, selectors, 1, false))
+	{
+#if defined(__ANDROID__)
+		__android_log_print(ANDROID_LOG_INFO, "EmuCoreX", "VK_CACHE_REFILL start keys=%zu", selectors.size());
+#endif
+		Console.WriteLn("VK_CACHE_REFILL start keys=%zu", selectors.size());
+	}
+}
+
+bool GSDeviceVK::StartPipelineBatch(GSCompileQueue& queue, const std::vector<PipelineSelector>& selectors,
+	u32 worker_count, bool keep_pipelines)
+{
 	const s64 deadline_ns = std::chrono::duration_cast<std::chrono::nanoseconds>(
 		(std::chrono::steady_clock::now() + std::chrono::seconds(60)).time_since_epoch())
 		.count();
@@ -12550,9 +12634,10 @@ void GSDeviceVK::StartPipelinePrecompile(std::vector<PipelineSelector> selectors
 		return reinterpret_cast<void*>(static_cast<uintptr_t>(transient));
 #endif
 	};
-	const auto compile_fn = [this](const GSCompileQueue::Key& k, void* thread_ctx) -> u64 {
+	const auto compile_fn = [this, keep_pipelines](const GSCompileQueue::Key& k, void* thread_ctx) -> u64 {
 		PipelineSelector p;
 		std::memcpy(&p, k.bytes.data(), sizeof(p));
+		if (keep_pipelines)
 		{
 			std::lock_guard lock(m_tfx_pipelines_mutex);
 			const auto it = m_tfx_pipelines.find(p);
@@ -12565,6 +12650,12 @@ void GSDeviceVK::StartPipelinePrecompile(std::vector<PipelineSelector> selectors
 		const VkPipelineCache cache = static_cast<VkPipelineCache>(reinterpret_cast<uintptr_t>(thread_ctx));
 #endif
 		const VkPipeline pipe = CreateTFXPipelineWithCache(p, cache, false);
+		if (!keep_pipelines)
+		{
+			if (pipe != VK_NULL_HANDLE)
+				vkDestroyPipeline(m_device, pipe, nullptr);
+			return 0;
+		}
 #if VK_USE_64_BIT_PTR_DEFINES == 1
 		return static_cast<u64>(reinterpret_cast<uintptr_t>(pipe));
 #else
@@ -12586,13 +12677,7 @@ void GSDeviceVK::StartPipelinePrecompile(std::vector<PipelineSelector> selectors
 		}
 		WarmupMarkerRelease(warmup_id);
 	};
-	if (m_pipeline_compile_queue.StartBatch(worker_count, std::move(keys), compile_fn, destroy_fn, on_start, on_exit, deadline_ns))
-	{
-#if defined(__ANDROID__)
-		__android_log_print(ANDROID_LOG_INFO, "EmuCoreX", "VK_PRECOMPILE start keys=%zu workers=%u", selectors.size(), worker_count);
-#endif
-		Console.WriteLn("VK_PRECOMPILE start keys=%zu workers=%u", selectors.size(), worker_count);
-	}
+	return queue.StartBatch(worker_count, std::move(keys), compile_fn, destroy_fn, on_start, on_exit, deadline_ns);
 }
 
 void GSDeviceVK::StopPipelinePrecompile(bool wait)
@@ -12607,9 +12692,15 @@ void GSDeviceVK::StopPipelinePrecompile(bool wait)
 #endif
 	};
 	if (wait)
+	{
+		m_pipeline_refill_queue.Stop(destroy_fn);
 		m_pipeline_compile_queue.Stop(destroy_fn);
+	}
 	else
+	{
+		m_pipeline_refill_queue.CancelBatch(destroy_fn);
 		m_pipeline_compile_queue.CancelBatch(destroy_fn);
+	}
 }
 
 void GSDeviceVK::SetGameIdentity(const std::string& serial, u32 crc)

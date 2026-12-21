@@ -395,6 +395,51 @@ if(NOT CMAKE_BUILD_TYPE STREQUAL "Debug")
 	target_compile_options(emucore PRIVATE -flto=thin)
 	target_link_options(emucore PRIVATE -flto=thin "LINKER:--lto-O3")
 endif()
+
+# Profile-guided optimisation of the core and the JNI glue. OFF adds nothing to any command line.
+#   1. ./gradlew :app:assembleDebug -Pemucorex.releaseNative=true -Pemucorex.pgo=generate
+#      and play. The core is slow; use several games and both hardware renderers, since what is
+#      not played is treated as cold. The profile is written when the VM pauses and when it stops,
+#      to <data folder>/pgo/emucore-<pid>.profraw.
+#   2. Pull the files and merge them with the NDK that compiled the core:
+#      <ndk>/toolchains/llvm/prebuilt/<host>/bin/llvm-profdata merge -o emucore.profdata *.profraw
+#   3. Add -Pemucorex.pgo=use -Pemucorex.pgoProfile=<path to emucore.profdata> to the build.
+# Functions changed after the profile was taken are compiled as if there were none.
+set(EMUCOREX_PGO "OFF" CACHE STRING "Profile-guided optimisation: OFF, generate or use")
+set(EMUCOREX_PGO_PROFILE "" CACHE FILEPATH "Merged .profdata for EMUCOREX_PGO=use")
+if(NOT EMUCOREX_PGO MATCHES "^(OFF|generate|use)$")
+	message(FATAL_ERROR "EMUCOREX_PGO must be OFF, generate or use")
+endif()
+if(NOT EMUCOREX_PGO STREQUAL "OFF")
+	if(NOT CMAKE_BUILD_TYPE STREQUAL "Release")
+		message(FATAL_ERROR "EMUCOREX_PGO needs CMAKE_BUILD_TYPE=Release: a profile only fits the code it was taken from")
+	endif()
+	if(EMUCOREX_PGO STREQUAL "generate")
+		# Atomic, because the emulation threads run the same functions at the same time.
+		set(_emucorex_pgo_flags -fprofile-generate -fprofile-update=atomic)
+		target_sources(emucore PRIVATE src/runtime/pgo_profile.cpp)
+		target_compile_definitions(emucore PRIVATE EMUCOREX_PGO_GENERATE=1)
+		target_link_options(emucore PRIVATE -fprofile-generate)
+	else()
+		if(NOT EXISTS "${EMUCOREX_PGO_PROFILE}")
+			message(FATAL_ERROR "EMUCOREX_PGO=use needs EMUCOREX_PGO_PROFILE, a file made by llvm-profdata merge")
+		endif()
+		# The compiler does not report the profile as a dependency. A copy named after its contents
+		# makes a new profile a new command line, which rebuilds the objects.
+		set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${EMUCOREX_PGO_PROFILE}")
+		file(SHA256 "${EMUCOREX_PGO_PROFILE}" _emucorex_pgo_hash)
+		set(_emucorex_pgo_file "${CMAKE_BINARY_DIR}/pgo/${_emucorex_pgo_hash}.profdata")
+		configure_file("${EMUCOREX_PGO_PROFILE}" "${_emucorex_pgo_file}" COPYONLY)
+		set(_emucorex_pgo_flags "-fprofile-use=${_emucorex_pgo_file}"
+			-Wno-profile-instr-out-of-date -Wno-profile-instr-unprofiled -Wno-backend-plugin)
+	endif()
+	foreach(_emucorex_pgo_target PCSX2 PCSX2_LTO common emucore)
+		if(TARGET ${_emucorex_pgo_target})
+			target_compile_options(${_emucorex_pgo_target} PRIVATE ${_emucorex_pgo_flags})
+		endif()
+	endforeach()
+endif()
+
 target_include_directories(emucore
 	PRIVATE
 		"${CMAKE_CURRENT_LIST_DIR}/include"
