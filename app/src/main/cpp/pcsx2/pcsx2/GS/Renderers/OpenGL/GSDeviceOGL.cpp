@@ -1268,7 +1268,9 @@ bool GSDeviceOGL::CheckFeatures()
 	GLint minor_gl = 0;
 	glGetIntegerv(GL_MAJOR_VERSION, &major_gl);
 	glGetIntegerv(GL_MINOR_VERSION, &minor_gl);
-	if (!m_is_gles && !GLAD_GL_VERSION_3_3)
+	// GLContext falls back to an ES 2.0 context when nothing newer can be created. That has no entry
+	// points for vertex arrays, samplers or fences, so calling them would jump to a null pointer.
+	if (m_is_gles ? !GLAD_GL_ES_VERSION_3_0 : !GLAD_GL_VERSION_3_3)
 	{
 		Host::ReportErrorAsync(
 			"GS", fmt::format(TRANSLATE_FS("GSDeviceOGL", "OpenGL renderer is not supported. Only OpenGL {}.{}\n was found"), major_gl, minor_gl));
