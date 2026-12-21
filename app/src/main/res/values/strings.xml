@@ -213,10 +213,10 @@
     <string name="settings_advanced_tab">More</string>
     <string name="settings_achievements_tab">Achievements</string>
     <string name="settings_search">Search settings</string>
-    <string name="settings_search_subtitle">Find a setting by name</string>
     <string name="settings_search_placeholder">Search settings</string>
     <string name="settings_search_results_title">Search Results</string>
     <string name="settings_search_no_results">No matching settings found.</string>
+    <string name="settings_search_no_results_hint">Try a shorter word or another name for the option.</string>
     <string name="settings_appearance">Appearance</string>
     <string name="settings_theme">Theme</string>
     <string name="settings_theme_system">System</string>
@@ -977,6 +977,7 @@
     <string name="shell_memory_cards">Memory Cards</string>
     <string name="shell_texture_manager">Texture Manager</string>
     <string name="shell_launch_bios">Launch BIOS</string>
+    <string name="shell_ps2_mode">PS2 mode</string>
 
     <!-- Texture Manager -->
     <string name="texture_manager_title">Texture Manager</string>
@@ -1109,8 +1110,6 @@
     <string name="settings_touch_controls">Touch Controls</string>
     <string name="settings_gamepad_section">Gamepad</string>
     <string name="settings_speed_hacks">Speed Hacks</string>
-    <string name="settings_gpu_chipset">Chipset</string>
-    <string name="settings_gpu_accelerator">Video Accelerator</string>
     <string name="settings_rendering_section">Rendering</string>
     <string name="settings_cheats_tab">Cheats</string>
     <string name="settings_enable_cheats">Enable Cheats</string>
@@ -1679,7 +1678,6 @@
     <string name="settings_tv_shader_lottes_crt">Lottes CRT</string>
     <string name="settings_tv_shader_4x_rgss">4xRGSS</string>
     <string name="settings_tv_shader_nx_agss">NxAGSS</string>
-    <string name="settings_shadeboost">Screen color boost</string>
     <string name="settings_shadeboost_desc">Adjust the final image colors after rendering.</string>
     <string name="settings_shadeboost_brightness">Brightness</string>
     <string name="settings_shadeboost_contrast">Contrast</string>
@@ -2073,7 +2071,6 @@
     <string name="settings_game_menu_summary">Choose which tabs and Session sections appear while playing. The close action and Session safety controls always remain available.</string>
     <string name="settings_game_menu_content_summary">Choose the tabs, content blocks, and order shown in the in-game menu. New blocks added by future updates are included automatically.</string>
     <string name="settings_game_menu_tabs_section">Tabs and order</string>
-    <string name="settings_game_menu_session_sections">Session content</string>
     <string name="settings_game_menu_tab_content_format">%1$s content</string>
     <string name="settings_game_menu_required">Required</string>
     <string name="settings_game_menu_session_safety_note">Pause / Resume and Exit cannot be removed, so the game menu always has a safe recovery path.</string>
@@ -2729,16 +2726,10 @@
     <string name="emulation_local_multiplayer_crop_swapped">Crop split (swapped)</string>
     <string name="emulation_local_multiplayer_help">Duplicates the final rendered frame for two touch players. Crop modes enlarge a game’s existing top/bottom split; they do not add multiplayer to a single-player game.</string>
     <string name="network_hub_title">Multiplayer and network</string>
-    <string name="network_hub_entry_desc">Choose online, local network, Internet Link, or Remote Play</string>
-    <string name="network_hub_entry_help">Opens a separate screen where every connection mode has its own instructions and settings.</string>
-    <string name="network_tab_overview">Overview</string>
     <string name="network_tab_online">PS2 Online</string>
     <string name="network_tab_local">Local network</string>
-    <string name="network_tab_internet">Internet Link</string>
-    <string name="network_tab_guides">Guides</string>
     <string name="network_tab_advanced">Advanced</string>
-    <string name="network_overview_choose_mode">Choose how you want to play</string>
-    <string name="network_overview_desc">Each mode solves a different task. Open a card to see only the steps and settings needed for that mode.</string>
+    <string name="network_overview_desc">Each mode solves a different task. Every section below holds only the settings needed for that mode.</string>
     <string name="network_online_title">PS2 Online</string>
     <string name="network_online_desc">Connect a game to revived public PS2 servers.</string>
     <string name="network_online_beginner_hint">Use this for games with an Online option. Enable Ethernet, choose a server DNS preset if the community requires one, then configure the network inside the PS2 game.</string>

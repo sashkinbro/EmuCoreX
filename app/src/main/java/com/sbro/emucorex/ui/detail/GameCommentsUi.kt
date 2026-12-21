@@ -76,6 +76,7 @@ import com.sbro.emucorex.data.GameComment
 import com.sbro.emucorex.ui.common.BitmapPathImage
 import com.sbro.emucorex.ui.common.SettingsStyledDialog
 import com.sbro.emucorex.ui.common.SyncedOutlinedSecureTextField
+import com.sbro.emucorex.ui.common.focusFrame
 import com.sbro.emucorex.ui.theme.neon.neonButtonShape
 import com.sbro.emucorex.ui.theme.neon.neonShape
 import com.sbro.emucorex.ui.theme.style.Button
@@ -385,6 +386,7 @@ private fun RatingPicker(rating: Int, onRatingChange: (Int) -> Unit) {
             Box(
                 modifier = Modifier
                     .size(44.dp)
+                    .focusFrame(CircleShape)
                     .clip(CircleShape)
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },

@@ -3,7 +3,6 @@ package com.sbro.emucorex.ui.onboarding
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.net.Uri
-import android.os.Build
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -46,19 +45,15 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
-import androidx.compose.material.icons.automirrored.rounded.LibraryBooks
 import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Cloud
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.Gamepad
-import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Leaderboard
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Memory
@@ -66,15 +61,13 @@ import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.RadioButtonChecked
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material.icons.rounded.Schedule
-import androidx.compose.material.icons.rounded.SmartDisplay
 import androidx.compose.material.icons.rounded.Star
-import com.sbro.emucorex.ui.common.AppAlertDialog as AlertDialog
 import com.sbro.emucorex.ui.theme.style.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import com.sbro.emucorex.ui.theme.style.IconButton
 import com.sbro.emucorex.ui.theme.style.OutlinedButton
 import com.sbro.emucorex.ui.theme.style.Surface
 import androidx.compose.material3.Text
@@ -124,11 +117,9 @@ import com.sbro.emucorex.core.TvUiMetrics
 import com.sbro.emucorex.core.availableProSupportOffers
 
 import com.sbro.emucorex.ui.common.EmulatorDataLocationDialog
-import com.sbro.emucorex.ui.common.GamepadFocusHighlightMode
 import com.sbro.emucorex.ui.common.ProSupportOptionsDialog
 import com.sbro.emucorex.ui.common.TvStoragePickerHost
 import com.sbro.emucorex.ui.common.TvStorageRequest
-import com.sbro.emucorex.ui.common.gamepadFocusableCard
 import com.sbro.emucorex.ui.common.navigationBarsHorizontalPaddingValues
 import com.sbro.emucorex.ui.common.appScreenTopPadding
 import com.sbro.emucorex.ui.common.rememberDebouncedClick
@@ -137,59 +128,9 @@ import com.sbro.emucorex.ui.common.showNoDocumentPickerMessage
 import com.sbro.emucorex.ui.common.fadingVerticalScroll
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import java.util.Locale
 import kotlin.time.Duration.Companion.milliseconds
 import com.sbro.emucorex.ui.theme.neon.neonShape
 import com.sbro.emucorex.ui.theme.neon.neonButtonShape
-
-private enum class DeviceChipsetFamily {
-    Snapdragon, MediaTek, Exynos, Tensor, Unknown
-}
-
-private data class DeviceChipsetInfo(
-    val family: DeviceChipsetFamily,
-    val manufacturer: String,
-    val socModel: String,
-    val hardware: String,
-    val deviceModel: String
-)
-
-@Suppress("unused")
-private fun detectDeviceChipsetInfo(): DeviceChipsetInfo {
-    val socManufacturer = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-        Build.SOC_MANUFACTURER
-    } else {
-        ""
-    }
-    val socModel = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-        Build.SOC_MODEL
-    } else {
-        ""
-    }
-    val hardware = listOf(Build.HARDWARE, Build.BOARD, Build.DEVICE)
-        .filterNot { it.isNullOrBlank() }
-        .joinToString(" / ")
-    val deviceModel = listOf(Build.MANUFACTURER, Build.MODEL)
-        .filterNot { it.isNullOrBlank() }
-        .joinToString(" ")
-    val hints = listOf(socManufacturer, socModel, hardware, deviceModel)
-        .joinToString(" ")
-        .lowercase(Locale.US)
-    val family = when {
-        listOf("qualcomm", "qcom", "snapdragon", "adreno").any(hints::contains) -> DeviceChipsetFamily.Snapdragon
-        listOf("mediatek", "mtk", "mt").any(hints::contains) -> DeviceChipsetFamily.MediaTek
-        listOf("exynos", "samsung").any(hints::contains) -> DeviceChipsetFamily.Exynos
-        listOf("tensor", "gs101", "gs201", "gs301").any(hints::contains) -> DeviceChipsetFamily.Tensor
-        else -> DeviceChipsetFamily.Unknown
-    }
-    return DeviceChipsetInfo(
-        family = family,
-        manufacturer = socManufacturer.ifBlank { Build.MANUFACTURER.orEmpty() },
-        socModel = socModel.ifBlank { Build.BOARD.orEmpty() },
-        hardware = hardware.ifBlank { Build.HARDWARE.orEmpty() },
-        deviceModel = deviceModel
-    )
-}
 
 @OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @SuppressLint("ConfigurationScreenWidthHeight")
@@ -1187,7 +1128,6 @@ private fun OnboardingProContent(
     val tvUiEnabled = LocalTvUiEnvironment.current.enabled
     val fallbackFocusRequester = remember { FocusRequester() }
     val purchaseFocusRequester = contentFocusRequester ?: fallbackFocusRequester
-    val purchaseInteractionSource = remember { MutableInteractionSource() }
     LaunchedEffect(requestInitialFocus, isProUnlocked, isPurchaseInProgress, isProductLoading) {
         if (requestInitialFocus && !isProUnlocked && !isPurchaseInProgress && !isProductLoading) {
             delay(100.milliseconds)
@@ -1244,15 +1184,7 @@ private fun OnboardingProContent(
                     enabled = !isPurchaseInProgress && !isProductLoading,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .focusRequester(purchaseFocusRequester)
-                        .gamepadFocusableCard(
-                            enabled = tvUiEnabled && !isPurchaseInProgress && !isProductLoading,
-                            shape = neonShape(16.dp),
-                            interactionSource = purchaseInteractionSource,
-                            addFocusTarget = false,
-                            focusHighlightMode = GamepadFocusHighlightMode.Always
-                        ),
-                    interactionSource = purchaseInteractionSource
+                        .focusRequester(purchaseFocusRequester),
                 ) {
                     Text(
                         text = if (isPurchaseInProgress) {
@@ -1333,7 +1265,6 @@ private fun OnboardingNavigation(
     val actionShape = neonShape(12.dp)
     val backActionFocusRequester = remember { FocusRequester() }
     val primaryActionFocusRequester = remember { FocusRequester() }
-    val backActionInteractionSource = remember { MutableInteractionSource() }
     val primaryActionInteractionSource = remember { MutableInteractionSource() }
     LaunchedEffect(tvUiEnabled, currentPage, totalPages, canContinue) {
         val primaryActionEnabled = currentPage < totalPages - 1 || canContinue
@@ -1390,16 +1321,8 @@ private fun OnboardingNavigation(
                     onClick = onPrevious,
                     modifier = Modifier
                         .height(44.dp)
-                        .focusRequester(backActionFocusRequester)
-                        .gamepadFocusableCard(
-                            enabled = tvUiEnabled,
-                            shape = actionShape,
-                            interactionSource = backActionInteractionSource,
-                            addFocusTarget = false,
-                            focusHighlightMode = GamepadFocusHighlightMode.Always
-                        ),
-                    shape = actionShape,
-                    interactionSource = backActionInteractionSource,
+                        .focusRequester(backActionFocusRequester),
+                    shape = actionShape,
                     border = androidx.compose.foundation.BorderStroke(
                         1.dp, 
                         MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)
@@ -1431,14 +1354,7 @@ private fun OnboardingNavigation(
                     onClick = onNext,
                     modifier = Modifier
                         .height(52.dp)
-                        .focusRequester(primaryActionFocusRequester)
-                        .gamepadFocusableCard(
-                            enabled = tvUiEnabled,
-                            shape = actionShape,
-                            interactionSource = primaryActionInteractionSource,
-                            addFocusTarget = false,
-                            focusHighlightMode = GamepadFocusHighlightMode.Always
-                        ),
+                        .focusRequester(primaryActionFocusRequester),
                     shape = actionShape,
                     interactionSource = primaryActionInteractionSource,
                     elevation = androidx.compose.material3.ButtonDefaults.buttonElevation(
@@ -1466,14 +1382,7 @@ private fun OnboardingNavigation(
                     enabled = canContinue,
                     modifier = Modifier
                         .height(52.dp)
-                        .focusRequester(primaryActionFocusRequester)
-                        .gamepadFocusableCard(
-                            enabled = tvUiEnabled && canContinue,
-                            shape = actionShape,
-                            interactionSource = primaryActionInteractionSource,
-                            addFocusTarget = false,
-                            focusHighlightMode = GamepadFocusHighlightMode.Always
-                        ),
+                        .focusRequester(primaryActionFocusRequester),
                     shape = actionShape,
                     interactionSource = primaryActionInteractionSource,
                     colors = androidx.compose.material3.ButtonDefaults.buttonColors(
@@ -1945,16 +1854,9 @@ private fun ProfileCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val interactionSource = remember { MutableInteractionSource() }
     Surface(
         modifier = modifier
-            .fillMaxWidth()
-            .gamepadFocusableCard(
-                shape = neonShape(32.dp),
-                interactionSource = interactionSource,
-                addFocusTarget = false,
-                focusHighlightMode = GamepadFocusHighlightMode.Always
-            ),
+            .fillMaxWidth(),
         shape = neonShape(32.dp),
         color = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f),
         tonalElevation = if (selected) 6.dp else 2.dp,
@@ -1962,8 +1864,7 @@ private fun ProfileCard(
             1.dp,
             if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.6f)
             else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
-        ),
-        interactionSource = interactionSource,
+        ),
         onClick = onClick
     ) {
         Row(
@@ -2019,94 +1920,6 @@ private fun OnboardingAccountContent(modifier: Modifier = Modifier) {
     )
 }
 
-@Composable
-@Suppress("unused")
-private fun ChipsetInfoDialog(
-    chipsetInfo: DeviceChipsetInfo,
-    onDismiss: () -> Unit
-) {
-    val familyLabel = when (chipsetInfo.family) {
-        DeviceChipsetFamily.Snapdragon -> stringResource(R.string.gpu_chipset_snapdragon_title)
-        DeviceChipsetFamily.MediaTek -> stringResource(R.string.gpu_chipset_mediatek_title)
-        DeviceChipsetFamily.Exynos -> stringResource(R.string.settings_device_profile_family_exynos)
-        DeviceChipsetFamily.Tensor -> stringResource(R.string.settings_device_profile_family_tensor)
-        DeviceChipsetFamily.Unknown -> stringResource(R.string.settings_device_profile_family_generic)
-    }
-    val recommendedProfile = when (chipsetInfo.family) {
-        DeviceChipsetFamily.Snapdragon -> "${stringResource(R.string.gpu_chipset_snapdragon_title)} / ${stringResource(R.string.gpu_adreno_title)}"
-        DeviceChipsetFamily.MediaTek -> stringResource(
-            R.string.onboarding_chipset_dialog_recommend_mediatek,
-            stringResource(R.string.gpu_chipset_mediatek_title),
-            stringResource(R.string.gpu_mali_title),
-            stringResource(R.string.gpu_powervr_title)
-        )
-        else -> stringResource(R.string.onboarding_chipset_dialog_recommend_manual)
-    }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        icon = {
-            Icon(
-                imageVector = Icons.Rounded.Info,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary
-            )
-        },
-        title = {
-            Text(text = stringResource(R.string.onboarding_chipset_dialog_title))
-        },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                ChipsetInfoRow(
-                    label = stringResource(R.string.onboarding_chipset_dialog_family),
-                    value = familyLabel
-                )
-                ChipsetInfoRow(
-                    label = stringResource(R.string.onboarding_chipset_dialog_recommended),
-                    value = recommendedProfile
-                )
-                ChipsetInfoRow(
-                    label = stringResource(R.string.onboarding_chipset_dialog_soc),
-                    value = chipsetInfo.socModel.ifBlank { stringResource(R.string.settings_not_set) }
-                )
-                ChipsetInfoRow(
-                    label = stringResource(R.string.onboarding_chipset_dialog_hardware),
-                    value = chipsetInfo.hardware.ifBlank { stringResource(R.string.settings_not_set) }
-                )
-                ChipsetInfoRow(
-                    label = stringResource(R.string.onboarding_chipset_dialog_device),
-                    value = chipsetInfo.deviceModel.ifBlank { stringResource(R.string.settings_not_set) }
-                )
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text(text = stringResource(R.string.onboarding_chipset_dialog_ok))
-            }
-        },
-        shape = neonShape(24.dp)
-    )
-}
-
-@Composable
-private fun ChipsetInfoRow(
-    label: String,
-    value: String
-) {
-    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-            color = MaterialTheme.colorScheme.primary
-        )
-        Text(
-            text = value,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurface
-        )
-    }
-}
-
 
 
 
@@ -2123,22 +1936,14 @@ private fun SetupCard(
     modifier: Modifier = Modifier,
     caption: List<String> = emptyList()
 ) {
-    val interactionSource = remember { MutableInteractionSource() }
     Surface(
         modifier = modifier
             .fillMaxWidth()
-            .padding(vertical = 4.dp)
-            .gamepadFocusableCard(
-                shape = neonShape(32.dp),
-                interactionSource = interactionSource,
-                addFocusTarget = false,
-                focusHighlightMode = GamepadFocusHighlightMode.Always
-            ),
+            .padding(vertical = 4.dp),
         shape = neonShape(32.dp),
         color = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f),
         tonalElevation = 2.dp,
-        onClick = onClick,
-        interactionSource = interactionSource,
+        onClick = onClick,
         border = androidx.compose.foundation.BorderStroke(
             1.dp, 
             MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)

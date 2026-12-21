@@ -2,7 +2,6 @@ package com.sbro.emucorex.ui.hub.detail
 
 import com.sbro.emucorex.ui.common.FadingLazyRow
 import android.app.Application
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -11,7 +10,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.aspectRatio
@@ -23,11 +21,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Bookmark
@@ -35,19 +31,19 @@ import androidx.compose.material.icons.rounded.BookmarkBorder
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.FormatQuote
-import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.WarningAmber
+import com.sbro.emucorex.ui.common.focusFrame
 import com.sbro.emucorex.ui.theme.style.Button
 import com.sbro.emucorex.ui.theme.style.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import com.sbro.emucorex.ui.theme.style.IconButton
 import com.sbro.emucorex.ui.theme.style.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -245,6 +241,7 @@ private fun HubArticleContent(
                             .widthIn(max = 760.dp)
                             .fillMaxWidth()
                             .aspectRatio(16f / 9f)
+                            .focusFrame(neonShape(26.dp))
                             .clip(neonShape(26.dp))
                             .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                             .clickable {
@@ -543,6 +540,7 @@ private fun HubArticleBlock(
                         modifier = Modifier
                             .fillMaxWidth()
                             .aspectRatio(16f / 9f)
+                            .focusFrame(neonShape(20.dp))
                             .clickable { onOpenImage(assetId) },
                         shape = neonShape(20.dp),
                         color = MaterialTheme.colorScheme.surfaceContainerHigh
@@ -572,6 +570,7 @@ private fun HubArticleBlock(
                                 modifier = Modifier
                                     .width(300.dp)
                                     .aspectRatio(16f / 9f)
+                                    .focusFrame(neonShape(20.dp))
                                     .clickable { onOpenImage(assetId) },
                                 shape = neonShape(20.dp),
                                 color = MaterialTheme.colorScheme.surfaceContainerHigh

@@ -212,10 +212,10 @@
     <string name="settings_advanced_tab">بیشتر</string>
     <string name="settings_achievements_tab">دست‌آوردها</string>
     <string name="settings_search">جستجوی تنظیمات</string>
-    <string name="settings_search_subtitle">پیدا کردن یک تنظیم با نام</string>
     <string name="settings_search_placeholder">جستجوی تنظیمات</string>
     <string name="settings_search_results_title">نتایج جستجو</string>
     <string name="settings_search_no_results">تنظیمات مطابق یافت نشد.</string>
+    <string name="settings_search_no_results_hint">یک واژهٔ کوتاه‌تر یا نام دیگری برای گزینه امتحان کنید.</string>
     <string name="settings_appearance">ظاهر</string>
     <string name="settings_theme">تم</string>
     <string name="settings_theme_system">سیستم</string>
@@ -866,6 +866,7 @@
     <string name="shell_memory_cards">کارت‌های حافظه</string>
     <string name="shell_texture_manager">مدیریت بافت‌ها</string>
     <string name="shell_launch_bios">اجرای BIOS</string>
+    <string name="shell_ps2_mode">حالت PS2</string>
 
     <!-- Texture Manager -->
     <string name="texture_manager_title">مدیریت بافت‌ها</string>
@@ -998,8 +999,6 @@
     <string name="settings_touch_controls">کنترل‌های لمسی</string>
     <string name="settings_gamepad_section">گیم‌پد</string>
     <string name="settings_speed_hacks">هک‌های سرعت</string>
-    <string name="settings_gpu_chipset">چیپست</string>
-    <string name="settings_gpu_accelerator">شتاب‌دهنده ویدیو</string>
     <string name="settings_rendering_section">رندرینگ</string>
     <string name="settings_cheats_tab">کد تقلب</string>
     <string name="settings_enable_cheats">فعال کردن تقلب‌ها</string>
@@ -1520,7 +1519,6 @@
     <string name="settings_tv_shader_lottes_crt">Lottes CRT</string>
     <string name="settings_tv_shader_4x_rgss">4xRGSS</string>
     <string name="settings_tv_shader_nx_agss">NxAGSS</string>
-    <string name="settings_shadeboost">تقویت رنگ صفحه (Shadeboost)</string>
     <string name="settings_shadeboost_desc">تنظیم رنگ‌های تصویر نهایی پس از رندر.</string>
     <string name="settings_shadeboost_brightness">روشنایی</string>
     <string name="settings_shadeboost_contrast">کنتراست</string>
@@ -1914,7 +1912,6 @@
     <string name="settings_game_menu_preview_section">پیش‌نمایش منو</string>
     <string name="settings_game_menu_summary">انتخاب کنید کدام برگه‌ها و بخش‌های جلسه در حین بازی ظاهر شوند. عمل بستن و کنترل‌های ایمنی جلسه همیشه در دسترس باقی می‌مانند.</string>
     <string name="settings_game_menu_tabs_section">برگه‌ها و ترتیب</string>
-    <string name="settings_game_menu_session_sections">محتوای جلسه</string>
     <string name="settings_game_menu_required">الزامی</string>
     <string name="settings_game_menu_session_safety_note">مکث / ادامه و خروج نمی‌توانند حذف شوند، بنابراین منوی بازی همیشه یک مسیر بازیابی امن دارد.</string>
     <string name="settings_game_menu_section_save_states">پنل اسلات ذخیره</string>
@@ -2667,15 +2664,10 @@
     <string name="save_manager_import_success">ذخیره‌های درون‌ریزی‌شده: %1$d</string>
     <string name="save_manager_import_partial">درون‌ریزی: %1$d. ناموفق: %2$d.</string>
     <string name="network_hub_title">چند نفره و شبکه</string>
-    <string name="network_hub_entry_desc">آنلاین، شبکه محلی، پیوند اینترنتی یا پخش از راه دور را انتخاب کنید</string>
-    <string name="network_hub_entry_help">صفحه جداگانه ای را باز می کند که در آن هر حالت اتصال دستورالعمل ها و تنظیمات خاص خود را دارد.</string>
-    <string name="network_tab_overview">نمای کلی</string>
     <string name="network_tab_online">PS2 آنلاین</string>
     <string name="network_tab_local">شبکه محلی</string>
-    <string name="network_tab_internet">لینک اینترنت</string>
     <string name="network_tab_advanced">پیشرفته</string>
-    <string name="network_overview_choose_mode">نحوه بازی را انتخاب کنید</string>
-    <string name="network_overview_desc">هر حالت یک کار متفاوت را حل می کند. یک کارت را باز کنید تا فقط مراحل و تنظیمات مورد نیاز برای آن حالت را ببینید.</string>
+    <string name="network_overview_desc">هر حالت یک کار متفاوت را حل می‌کند. هر بخش زیر فقط تنظیمات مورد نیاز همان حالت را دارد.</string>
     <string name="network_online_title">PS2 آنلاین</string>
     <string name="network_online_desc">یک بازی را به سرورهای عمومی PS2 وصل کنید.</string>
     <string name="network_online_beginner_hint">از این برای بازی هایی با گزینه آنلاین استفاده کنید. اترنت را فعال کنید، در صورت نیاز جامعه، یک سرور DNS از پیش تعیین شده را انتخاب کنید، سپس شبکه را در داخل بازی PS2 پیکربندی کنید.</string>
@@ -2704,7 +2696,6 @@
     <string name="network_error_room_not_found">اتاق پیدا نشد یا منقضی شده است</string>
     <string name="network_error_room_full">این اتاق از قبل دو بازیکن دارد</string>
     <string name="network_error_connection">اتصال برقرار نشد</string>
-    <string name="network_tab_guides">راهنماها</string>
     <string name="network_guides_title">راهنمای چند نفره</string>
     <string name="network_guides_intro">یک حالت را باز کنید تا ببینید چه کاری انجام می دهد، هر دو بازیکن به چه چیزی نیاز دارند، مراحل تنظیم دقیق و محدودیت های شناخته شده.</string>
     <string name="network_guide_purpose">زمان استفاده از این حالت</string>

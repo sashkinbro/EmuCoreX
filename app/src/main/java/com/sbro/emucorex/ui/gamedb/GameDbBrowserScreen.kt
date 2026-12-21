@@ -34,11 +34,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
@@ -49,11 +47,12 @@ import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.CircularProgressIndicator
+import com.sbro.emucorex.ui.common.focusFrame
 import com.sbro.emucorex.ui.theme.style.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import com.sbro.emucorex.ui.theme.style.IconButton
 import com.sbro.emucorex.ui.theme.style.Surface
 import com.sbro.emucorex.ui.theme.style.Switch
 import androidx.compose.material3.Text
@@ -92,13 +91,11 @@ import com.sbro.emucorex.ui.common.ScreenTopBar
 import com.sbro.emucorex.ui.common.SettingsStyledDialog
 import com.sbro.emucorex.ui.common.appScreenTopPadding
 import com.sbro.emucorex.ui.common.gameCoverShape
-import com.sbro.emucorex.ui.common.gamepadFocusableCard
 import com.sbro.emucorex.ui.common.navigationBarsHorizontalPaddingValues
 import com.sbro.emucorex.ui.common.premiumFilterChipColors
 import com.sbro.emucorex.ui.common.rememberDebouncedClick
 import com.sbro.emucorex.ui.common.skipGamepadTextFieldFocus
 import com.sbro.emucorex.ui.common.tvFocusGroup
-import com.sbro.emucorex.ui.common.tvGamepadFocusableCard
 import com.sbro.emucorex.ui.theme.ScreenHorizontalPadding
 import com.sbro.emucorex.ui.theme.neon.neonShape
 import java.util.Locale
@@ -214,16 +211,9 @@ fun GameDbBrowserScreen(
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     GameDbFilter.entries.forEach { filter ->
-                        val interactionSource = remember { MutableInteractionSource() }
                         FilterChip(
-                            modifier = Modifier.tvGamepadFocusableCard(
-                                shape = neonShape(16.dp),
-                                interactionSource = interactionSource,
-                                addFocusTarget = false
-                            ),
                             selected = uiState.filter == filter,
                             onClick = { viewModel.setFilter(filter) },
-                            interactionSource = interactionSource,
                             colors = premiumFilterChipColors(),
                             label = { Text(filter.label()) },
                             leadingIcon = if (uiState.filter == filter) {
@@ -394,11 +384,7 @@ private fun GameDbEntryCard(
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .gamepadFocusableCard(
-                shape = cardShape,
-                interactionSource = cardInteractionSource,
-                addFocusTarget = false
-            )
+            .focusFrame(cardShape)
             .clickable(
                 interactionSource = cardInteractionSource,
                 indication = null,
@@ -587,6 +573,7 @@ private fun GameDbAddButton(onClick: () -> Unit) {
     Surface(
         modifier = Modifier
             .size(30.dp)
+            .focusFrame(CircleShape)
             .clip(CircleShape)
             .clickable(onClick = onClick),
         shape = CircleShape,
@@ -709,12 +696,7 @@ private fun GameDbSettingRow(
                     Modifier
                 } else {
                     Modifier
-                        .gamepadFocusableCard(
-                            shape = shape,
-                            interactionSource = interactionSource,
-                            addFocusTarget = true,
-                            showIdleBorder = false
-                        )
+                        .focusFrame(shape)
                         .combinedClickable(
                             interactionSource = interactionSource,
                             indication = null,
@@ -821,6 +803,7 @@ private fun GameDbValueBadge(
     }
     val modifier = if (onEditValue != null) {
         Modifier
+            .focusFrame(neonShape(999.dp))
             .clip(neonShape(999.dp))
             .clickable(onClick = onEditValue)
     } else {
@@ -1025,6 +1008,7 @@ private fun GameDbChoiceRow(
     Surface(
         modifier = Modifier
             .fillMaxWidth()
+            .focusFrame(shape)
             .clip(shape)
             .clickable(onClick = onClick),
         shape = shape,

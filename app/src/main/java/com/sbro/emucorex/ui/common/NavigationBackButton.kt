@@ -2,15 +2,8 @@ package com.sbro.emucorex.ui.common
 
 import com.sbro.emucorex.ui.theme.style.HeaderSurface
 import com.sbro.emucorex.data.theme.UiStyle
-import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.draw.clip
-import androidx.compose.foundation.background
 import com.sbro.emucorex.ui.theme.LocalThemeExtras
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Arrangement
@@ -30,8 +23,6 @@ import androidx.compose.material3.MaterialTheme
 import com.sbro.emucorex.ui.theme.style.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -46,7 +37,6 @@ import com.sbro.emucorex.core.LocalTvUiEnvironment
 import com.sbro.emucorex.ui.theme.neon.LocalNeonTheme
 import com.sbro.emucorex.ui.theme.neon.NeonTricolorDivider
 import com.sbro.emucorex.ui.theme.neon.neonShape
-import com.sbro.emucorex.ui.theme.neon.neonShapeRight
 
 @Composable
 private fun defaultBackContainer(): Color =
@@ -82,23 +72,13 @@ fun NavigationBackButton(
     shadowElevation: Dp = 0.dp
 ) {
     val tvUiEnabled = LocalTvUiEnvironment.current.enabled
-    val interactionSource = remember { MutableInteractionSource() }
-    val isFocused by interactionSource.collectIsFocusedAsState()
     Surface(
         modifier = modifier.size(if (tvUiEnabled) 52.dp else 44.dp),
         shape = neonShape(14.dp),
         color = containerColor,
         tonalElevation = tonalElevation,
         shadowElevation = shadowElevation,
-        border = if (tvUiEnabled && isFocused) {
-            BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
-        } else {
-            BorderStroke(
-                1.dp,
-                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.50f)
-            )
-        },
-        interactionSource = interactionSource,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.50f)),
         onClick = rememberDebouncedClick(onClick = onClick)
     ) {
         Box(

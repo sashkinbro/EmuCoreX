@@ -25,7 +25,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Gamepad
@@ -34,8 +33,8 @@ import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Star
 import com.sbro.emucorex.ui.theme.style.Button
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import com.sbro.emucorex.ui.theme.style.IconButton
 import com.sbro.emucorex.ui.theme.style.Surface
 import androidx.compose.material3.Text
 import com.sbro.emucorex.ui.theme.style.TextButton
@@ -106,9 +105,6 @@ object ProReminderPolicy {
 
 /** How long the card's X hides it: same rhythm as the reminder (3 h, 12 h after 5 X in a row). */
 fun promoCardHideMs(dismissStreak: Int): Long = ProReminderPolicy.intervalMs(dismissStreak)
-
-/** AppPreferences.homeLibraryViewMode value of the PS2 shell (3D carousel) home. */
-private const val HOME_VIEW_MODE_SHELL = 2
 
 enum class ProPromoVariant(
     val id: String,
@@ -321,7 +317,7 @@ fun ProPromoCard(
             modifier = Modifier
                 .clip(shape)
                 .then(
-                    if (onLearnMore != null) Modifier.clickable(role = Role.Button) {
+                    if (onLearnMore != null) Modifier.focusFrame(shape).clickable(role = Role.Button) {
                         scope.launch {
                             AppAnalytics.logProPromoAction(
                                 variant.id, "learn_more", preferences.proPromoDismissStreak(variant.id)
@@ -479,7 +475,7 @@ fun ProReminderHost(isHomeVisible: Boolean) {
         delay(1500)
         // The one-time welcome dialog owns the first Pro pitch on the normal home. The PS2 shell
         // home (view mode 2) never shows it, so there the reminder must not wait for it.
-        val shellHome = preferences.homeLibraryViewMode.first() == HOME_VIEW_MODE_SHELL
+        val shellHome = preferences.homeLibraryViewMode.first() == AppPreferences.HOME_LIBRARY_VIEW_MODE_SHELL
         if (!preferences.welcomeDialogShown.first() && !shellHome) return@LaunchedEffect
         val current = manager.state.value
         val now = System.currentTimeMillis()

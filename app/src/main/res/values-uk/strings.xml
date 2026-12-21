@@ -307,6 +307,7 @@
     <string name="shell_manage_folders">Керування папками</string>
     <string name="shell_save_states">Менеджер збережень</string>
     <string name="shell_launch_bios">Запуск BIOS</string>
+    <string name="shell_ps2_mode">Режим PS2</string>
 
     <string name="settings_controls_tab">Керування</string>
     <string name="settings_overlay_scale">Масштаб накладання</string>
@@ -910,10 +911,10 @@
     <string name="settings_cover_download_url_invalid">Введіть дійсну URL-адресу HTTP або HTTPS.</string>
     <string name="settings_covers_tab">Обкладинки</string>
     <string name="settings_search">Пошук налаштувань</string>
-    <string name="settings_search_subtitle">Знайти налаштування за назвою</string>
     <string name="settings_search_placeholder">Пошук налаштувань</string>
     <string name="settings_search_results_title">Результати пошуку</string>
     <string name="settings_search_no_results">Відповідних налаштувань не знайдено.</string>
+    <string name="settings_search_no_results_hint">Спробуйте коротше слово або іншу назву опції.</string>
     <string name="settings_cover_art_style">Стиль обкладинки</string>
     <string name="settings_cover_art_style_off">Вимкнено</string>
     <string name="settings_cover_art_style_flat">Пласка</string>
@@ -1028,7 +1029,6 @@
     <string name="detail_comment_unknown_user">Гравець</string>
     <string name="detail_comments_load_more">Завантажити ще 3</string>
     <string name="emulation_screen_tab">Екран</string>
-    <string name="settings_shadeboost">Покращення кольору екрана</string>
     <string name="settings_shadeboost_brightness">Яскравість</string>
     <string name="settings_shadeboost_contrast">Контрастність</string>
     <string name="settings_shadeboost_saturation">Насиченість</string>
@@ -1291,8 +1291,6 @@
     <string name="settings_pal_framerate">Частота кадрів PAL</string>
     <string name="settings_region_framerate_desc">%1$s</string>
     <string name="settings_help_gpu_hardware_profile">Вибирає гілку мобільного GPU для апаратного рендерингу. Snapdragon зберігає поточний шлях Adreno; MediaTek відкриває виправлення Mali та PowerVR для пристроїв, яким потрібні ці GPU-шляхи.</string>
-    <string name="settings_gpu_chipset">Чипсет</string>
-    <string name="settings_gpu_accelerator">Відеоприскорювач</string>
     <string name="onboarding_gpu_profile_title">Виберіть профіль GPU</string>
     <string name="onboarding_gpu_profile_subtitle">Спочатку виберіть сімейство чипсета, а потім гілку відеоприскорювача, що використовується рендерером.</string>
     <string name="onboarding_detect_chipset_button">Показати виявлений процесор</string>
@@ -1928,7 +1926,6 @@
     <string name="settings_game_menu_preview_section">Попередній перегляд меню</string>
     <string name="settings_game_menu_summary">Виберіть, які вкладки та розділи сесії відображатимуться під час гри. Дія закриття та елементи керування безпекою сесії завжди залишаються доступними.</string>
     <string name="settings_game_menu_tabs_section">Вкладки та порядок</string>
-    <string name="settings_game_menu_session_sections">Вміст сесії</string>
     <string name="settings_game_menu_required">Обов\'язково</string>
     <string name="settings_game_menu_session_safety_note">Пауза / Продовжити та Вихід неможливо видалити, тому ігрове меню завжди має безпечний шлях для відновлення.</string>
     <string name="settings_game_menu_section_save_states">Панель слотів збереження</string>
@@ -2664,16 +2661,10 @@
     <string name="emulation_local_multiplayer_crop_swapped">Обрізати поділ (місцями)</string>
     <string name="emulation_local_multiplayer_help">Дублює фінальний кадр для двох гравців із сенсорним керуванням. Режими обрізання збільшують наявний у грі поділ зверху/знизу, але не додають мультиплеєр до одиночної гри.</string>
     <string name="network_hub_title">Мультиплеєр і мережа</string>
-    <string name="network_hub_entry_desc">Онлайн, локальна мережа, Internet Link і Remote Play</string>
-    <string name="network_hub_entry_help">Відкриває окремий екран, де кожен режим має власні пояснення й налаштування.</string>
-    <string name="network_tab_overview">Огляд</string>
     <string name="network_tab_online">PS2 Online</string>
     <string name="network_tab_local">Локальна мережа</string>
-    <string name="network_tab_internet">Internet Link</string>
-    <string name="network_tab_guides">Посібники</string>
     <string name="network_tab_advanced">Додатково</string>
-    <string name="network_overview_choose_mode">Оберіть, як хочете грати</string>
-    <string name="network_overview_desc">Кожен режим призначений для окремого сценарію. Відкрийте картку — там будуть лише потрібні для нього кроки й параметри.</string>
+    <string name="network_overview_desc">Кожен режим призначений для окремого сценарію. У кожному розділі нижче — лише потрібні для нього параметри.</string>
     <string name="network_online_title">PS2 Online</string>
     <string name="network_online_desc">Підключення гри до відновлених публічних серверів PS2.</string>
     <string name="network_online_beginner_hint">Використовуйте для ігор із пунктом Online. Увімкніть Ethernet, за потреби оберіть DNS сервера, а потім налаштуйте мережу в самій грі PS2.</string>

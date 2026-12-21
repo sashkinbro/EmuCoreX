@@ -212,10 +212,10 @@
     <string name="settings_advanced_tab">Další</string>
     <string name="settings_achievements_tab">Úspěchy</string>
     <string name="settings_search">Hledat v nastavení</string>
-    <string name="settings_search_subtitle">Najít nastavení podle názvu</string>
     <string name="settings_search_placeholder">Hledat v nastavení</string>
     <string name="settings_search_results_title">Výsledky hledání</string>
     <string name="settings_search_no_results">Nebyla nalezena žádná odpovídající nastavení.</string>
+    <string name="settings_search_no_results_hint">Zkuste kratší slovo nebo jiný název volby.</string>
     <string name="settings_appearance">Vzhled</string>
     <string name="settings_theme">Motiv</string>
     <string name="settings_theme_system">Systémový</string>
@@ -927,6 +927,7 @@
     <string name="shell_memory_cards">Paměťové karty</string>
     <string name="shell_texture_manager">Správce textur</string>
     <string name="shell_launch_bios">Spustit BIOS</string>
+    <string name="shell_ps2_mode">Režim PS2</string>
 
     <!-- Texture Manager -->
     <string name="texture_manager_title">Správce textur</string>
@@ -1059,8 +1060,6 @@
     <string name="settings_touch_controls">Dotykové ovládání</string>
     <string name="settings_gamepad_section">Gamepad</string>
     <string name="settings_speed_hacks">Speedhacky (Vylepšení rychlosti)</string>
-    <string name="settings_gpu_chipset">Čipset</string>
-    <string name="settings_gpu_accelerator">Grafický akcelerátor</string>
     <string name="settings_rendering_section">Vykreslování (Rendering)</string>
     <string name="settings_cheats_tab">Cheaty</string>
     <string name="settings_enable_cheats">Povolit cheaty</string>
@@ -1601,7 +1600,6 @@
     <string name="settings_tv_shader_lottes_crt">Lottes CRT</string>
     <string name="settings_tv_shader_4x_rgss">4xRGSS</string>
     <string name="settings_tv_shader_nx_agss">NxAGSS</string>
-    <string name="settings_shadeboost">Zesílení barev obrazovky</string>
     <string name="settings_shadeboost_desc">Upravte barvy finálního obrazu po vykreslení.</string>
     <string name="settings_shadeboost_brightness">Jas</string>
     <string name="settings_shadeboost_contrast">Kontrast</string>
@@ -1994,7 +1992,6 @@
     <string name="settings_game_menu_summary">Vyberte, které karty a sekce relace se zobrazí během hraní. Akce zavření a bezpečnostní ovládací prvky relace zůstávají vždy dostupné.</string>
     <string name="settings_game_menu_content_summary">Vyberte karty, bloky obsahu a pořadí zobrazené v herním menu. Nové bloky přidané budoucími aktualizacemi jsou zahrnuty automaticky.</string>
     <string name="settings_game_menu_tabs_section">Karty a pořadí</string>
-    <string name="settings_game_menu_session_sections">Obsah relace</string>
     <string name="settings_game_menu_tab_content_format">Obsah: %1$s</string>
     <string name="settings_game_menu_required">Vyžadováno</string>
     <string name="settings_game_menu_session_safety_note">Pozastavit / Obnovit a Ukončit nelze odebrat, takže herní menu má vždy bezpečnou cestu k zotavení.</string>
@@ -2672,15 +2669,10 @@
     <string name="save_manager_import_success">Importované pozice: %1$d</string>
     <string name="save_manager_import_partial">Importováno: %1$d. Selhalo: %2$d.</string>
     <string name="network_hub_title">Multiplayer a síť</string>
-    <string name="network_hub_entry_desc">Vyberte online, místní síť, internetový odkaz nebo vzdálené hraní</string>
-    <string name="network_hub_entry_help">Otevře samostatnou obrazovku, kde má každý režim připojení své vlastní pokyny a nastavení.</string>
-    <string name="network_tab_overview">Přehled</string>
     <string name="network_tab_online">PS2 online</string>
     <string name="network_tab_local">Místní síť</string>
-    <string name="network_tab_internet">Internetový odkaz</string>
     <string name="network_tab_advanced">Pokročilé</string>
-    <string name="network_overview_choose_mode">Vyberte si, jak chcete hrát</string>
-    <string name="network_overview_desc">Každý režim řeší jiný úkol. Otevřete kartu a zobrazí se pouze kroky a nastavení potřebné pro daný režim.</string>
+    <string name="network_overview_desc">Každý režim řeší jiný úkol. Každá sekce níže obsahuje pouze nastavení potřebná pro daný režim.</string>
     <string name="network_online_title">PS2 online</string>
     <string name="network_online_desc">Připojte hru k oživeným veřejným serverům PS2.</string>
     <string name="network_online_beginner_hint">Použijte to pro hry s možností online. Povolte Ethernet, vyberte předvolbu DNS serveru, pokud ji komunita vyžaduje, a poté nakonfigurujte síť uvnitř hry PS2.</string>
@@ -2709,7 +2701,6 @@
     <string name="network_error_room_not_found">Místnost nebyla nalezena nebo vypršela její platnost</string>
     <string name="network_error_room_full">Tato místnost již má dva hráče</string>
     <string name="network_error_connection">Připojení se nepodařilo navázat</string>
-    <string name="network_tab_guides">Průvodci</string>
     <string name="network_guides_title">Průvodce pro více hráčů</string>
     <string name="network_guides_intro">Otevřete režim, abyste viděli, co dělá, co oba hráči potřebují, přesné kroky nastavení a známá omezení.</string>
     <string name="network_guide_purpose">Kdy použít tento režim</string>

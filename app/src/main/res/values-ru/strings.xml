@@ -307,6 +307,7 @@
     <string name="shell_manage_folders">Управление папками</string>
     <string name="shell_save_states">Менеджер сохранений</string>
     <string name="shell_launch_bios">Запуск BIOS</string>
+    <string name="shell_ps2_mode">Режим PS2</string>
 
     <string name="settings_controls_tab">Управление</string>
     <string name="settings_overlay_scale">Масштаб наложения</string>
@@ -861,10 +862,10 @@
     <string name="settings_cover_download_url_invalid">Введите действительный URL-адрес HTTP или HTTPS.</string>
     <string name="settings_covers_tab">Обложки</string>
     <string name="settings_search">Поиск настроек</string>
-    <string name="settings_search_subtitle">Найти настройку по имени</string>
     <string name="settings_search_placeholder">Поиск настроек</string>
     <string name="settings_search_results_title">Результаты поиска</string>
     <string name="settings_search_no_results">Подходящих настроек не найдено.</string>
+    <string name="settings_search_no_results_hint">Попробуйте слово покороче или другое название опции.</string>
     <string name="settings_cover_art_style">Стиль обложки</string>
     <string name="settings_cover_art_style_off">Выкл.</string>
     <string name="settings_cover_art_style_flat">Плоская</string>
@@ -987,7 +988,6 @@
     <string name="detail_comment_unknown_user">Игрок</string>
     <string name="detail_comments_load_more">Загрузить еще 3</string>
     <string name="emulation_screen_tab">Экран</string>
-    <string name="settings_shadeboost">Улучшение цвета экрана</string>
     <string name="settings_shadeboost_brightness">Яркость</string>
     <string name="settings_shadeboost_contrast">Контрастность</string>
     <string name="settings_shadeboost_saturation">Насыщенность</string>
@@ -1262,8 +1262,6 @@
     <string name="settings_pal_framerate">Частота кадров PAL</string>
     <string name="settings_region_framerate_desc">%1$s</string>
     <string name="settings_help_gpu_hardware_profile">Выбирает ветку мобильного GPU для аппаратного рендеринга. Snapdragon сохраняет текущий путь Adreno; MediaTek открывает доступ к исправлениям Mali и PowerVR для устройств, которым нужны эти GPU-пути.</string>
-    <string name="settings_gpu_chipset">Чипсет</string>
-    <string name="settings_gpu_accelerator">Видеоускоритель</string>
     <string name="onboarding_gpu_profile_title">Выберите профиль GPU</string>
     <string name="onboarding_gpu_profile_subtitle">Сначала выберите семейство чипсета, а затем ветку видеоускорителя, используемую рендерером.</string>
     <string name="onboarding_detect_chipset_button">Показать обнаруженный процессор</string>
@@ -1902,7 +1900,6 @@
     <string name="settings_game_menu_preview_section">Предварительный просмотр меню</string>
     <string name="settings_game_menu_summary">Выберите, какие вкладки и разделы сессии будут отображаться во время игры. Действие закрытия и элементы управления безопасностью сессии всегда остаются доступными.</string>
     <string name="settings_game_menu_tabs_section">Вкладки и порядок</string>
-    <string name="settings_game_menu_session_sections">Содержимое сессии</string>
     <string name="settings_game_menu_required">Обязательно</string>
     <string name="settings_game_menu_session_safety_note">Пауза / Продолжить и Выход невозможно удалить, поэтому игровое меню всегда имеет безопасный путь для восстановления.</string>
     <string name="settings_game_menu_section_save_states">Панель слотов сохранения</string>
@@ -2657,15 +2654,10 @@
     <string name="save_manager_import_success">Импортировано сохранений: %1$d</string>
     <string name="save_manager_import_partial">Импортировано: %1$d. Ошибок: %2$d.</string>
     <string name="network_hub_title">Мультиплеер и сеть</string>
-    <string name="network_hub_entry_desc">Выберите онлайн, локальную сеть, подключение к Интернету или удаленное воспроизведение.</string>
-    <string name="network_hub_entry_help">Открывает отдельный экран, где для каждого режима подключения имеются свои инструкции и настройки.</string>
-    <string name="network_tab_overview">Обзор</string>
     <string name="network_tab_online">PS2 онлайн</string>
     <string name="network_tab_local">Локальная сеть</string>
-    <string name="network_tab_internet">Интернет-ссылка</string>
     <string name="network_tab_advanced">Передовой</string>
-    <string name="network_overview_choose_mode">Выберите, как вы хотите играть</string>
-    <string name="network_overview_desc">Каждый режим решает свою задачу. Откройте карточку, чтобы увидеть только шаги и настройки, необходимые для этого режима.</string>
+    <string name="network_overview_desc">Каждый режим решает свою задачу. В каждом разделе ниже собраны только настройки, необходимые для этого режима.</string>
     <string name="network_online_title">PS2 онлайн</string>
     <string name="network_online_desc">Подключите игру к восстановленным общедоступным серверам PS2.</string>
     <string name="network_online_beginner_hint">Используйте это для игр с опцией Online. Включите Ethernet, выберите настройку DNS сервера, если она требуется сообществу, а затем настройте сеть внутри игры для PS2.</string>
@@ -2694,7 +2686,6 @@
     <string name="network_error_room_not_found">Комната не найдена или срок ее действия истек</string>
     <string name="network_error_room_full">В этой комнате уже есть два игрока</string>
     <string name="network_error_connection">Не удалось установить соединение</string>
-    <string name="network_tab_guides">Путеводители</string>
     <string name="network_guides_title">Многопользовательские руководства</string>
     <string name="network_guides_intro">Откройте режим, чтобы увидеть, что он делает, что нужно обоим игрокам, точные шаги настройки и известные ограничения.</string>
     <string name="network_guide_purpose">Когда использовать этот режим</string>

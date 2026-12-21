@@ -200,10 +200,10 @@
     <string name="settings_advanced_tab">Daha Fazla</string>
     <string name="settings_achievements_tab">Başarımlar</string>
     <string name="settings_search">Ayar ara</string>
-    <string name="settings_search_subtitle">İsme göre bir ayar bul</string>
     <string name="settings_search_placeholder">Ayarları ara</string>
     <string name="settings_search_results_title">Arama Sonuçları</string>
     <string name="settings_search_no_results">Eşleşen ayar bulunamadı.</string>
+    <string name="settings_search_no_results_hint">Daha kısa bir kelime veya seçeneğin başka bir adını deneyin.</string>
     <string name="settings_appearance">Görünüm</string>
     <string name="settings_theme">Tema</string>
     <string name="settings_theme_system">Sistem</string>
@@ -583,6 +583,7 @@
     <string name="shell_save_states">Kayıt Yöneticisi</string>
     <string name="shell_memory_cards">Hafıza Kartları</string>
     <string name="shell_launch_bios">BIOS\'u Başlat</string>
+    <string name="shell_ps2_mode">PS2 Modu</string>
 
     <string name="settings_controls_tab">Kontroller</string>
     <string name="settings_memory_cards_tab">Hafıza Kartları</string>
@@ -1099,7 +1100,6 @@
     <string name="settings_cas_mode_off">Kapalı</string>
     <string name="settings_cas_mode_sharpen_only">Sadece Keskinleştir</string>
     <string name="settings_cas_mode_sharpen_resize">Keskinleştir + Yeniden Boyutlandır</string>
-    <string name="settings_shadeboost">Ekran renk artırma</string>
     <string name="settings_shadeboost_desc">Oluşturduktan sonra nihai görüntü renklerini ayarlayın.</string>
     <string name="settings_shadeboost_brightness">Parlaklık</string>
     <string name="settings_shadeboost_contrast">Kontrast</string>
@@ -1259,8 +1259,6 @@
     <string name="settings_pal_framerate">PAL Kare Hızı</string>
     <string name="settings_region_framerate_desc">%1$s</string>
     <string name="settings_help_gpu_hardware_profile">Donanım işleme için kullanılan mobil GPU dalını seçer. Snapdragon mevcut Adreno yolunu korur; MediaTek, bu GPU yollarına ihtiyaç duyan cihazlar için Mali ve PowerVR düzeltmelerini açar.</string>
-    <string name="settings_gpu_chipset">Yonga Seti (Chipset)</string>
-    <string name="settings_gpu_accelerator">Video Hızlandırıcı</string>
     <string name="onboarding_gpu_profile_title">GPU profilinizi seçin</string>
     <string name="onboarding_gpu_profile_subtitle">Önce yonga seti ailesini, ardından oluşturucu tarafından kullanılan video hızlandırıcı dalını seçin.</string>
     <string name="onboarding_detect_chipset_button">Algılanan işlemciyi göster</string>
@@ -1899,7 +1897,6 @@
     <string name="settings_game_menu_preview_section">Menü önizlemesi</string>
     <string name="settings_game_menu_summary">Oynarken hangi sekmelerin ve bölümlerin görüneceğini seçin. Oturum güvenlik kontrolleri her zaman mevcut kalır.</string>
     <string name="settings_game_menu_tabs_section">Sekmeler ve sıra</string>
-    <string name="settings_game_menu_session_sections">Oturum içeriği</string>
     <string name="settings_game_menu_required">Gerekli</string>
     <string name="settings_game_menu_session_safety_note">Duraklat / Devam Et ve Çıkış kaldırılamaz.</string>
     <string name="settings_game_menu_section_save_states">Kayıt yuvası paneli</string>
@@ -2652,15 +2649,10 @@
     <string name="save_manager_import_success">İçe aktarılan kayıt: %1$d</string>
     <string name="save_manager_import_partial">İçe aktarıldı: %1$d. Başarısız: %2$d.</string>
     <string name="network_hub_title">Çok oyunculu ve ağ</string>
-    <string name="network_hub_entry_desc">Çevrimiçi, yerel ağ, İnternet Bağlantısı veya Uzaktan Oynatma\'yı seçin</string>
-    <string name="network_hub_entry_help">Her bağlantı modunun kendi talimatlarının ve ayarlarının bulunduğu ayrı bir ekran açar.</string>
-    <string name="network_tab_overview">Genel Bakış</string>
     <string name="network_tab_online">PS2 Çevrimiçi</string>
     <string name="network_tab_local">Yerel ağ</string>
-    <string name="network_tab_internet">İnternet Bağlantısı</string>
     <string name="network_tab_advanced">Gelişmiş</string>
-    <string name="network_overview_choose_mode">Nasıl oynamak istediğinizi seçin</string>
-    <string name="network_overview_desc">Her mod farklı bir görevi çözer. Yalnızca o mod için gereken adımları ve ayarları görmek için bir kart açın.</string>
+    <string name="network_overview_desc">Her mod farklı bir görevi çözer. Aşağıdaki her bölümde yalnızca o mod için gereken ayarlar bulunur.</string>
     <string name="network_online_title">PS2 Çevrimiçi</string>
     <string name="network_online_desc">Bir oyunu yeniden canlandırılmış genel PS2 sunucularına bağlayın.</string>
     <string name="network_online_beginner_hint">Çevrimiçi seçeneği olan oyunlar için bunu kullanın. Ethernet\'i etkinleştirin, topluluk gerektiriyorsa bir sunucu DNS ön ayarı seçin ve ardından ağı PS2 oyunu içinde yapılandırın.</string>
@@ -2689,7 +2681,6 @@
     <string name="network_error_room_not_found">Oda bulunamadı veya süresi dolmuş</string>
     <string name="network_error_room_full">Bu odada zaten iki oyuncu var</string>
     <string name="network_error_connection">Bağlantı kurulamadı</string>
-    <string name="network_tab_guides">Kılavuzlar</string>
     <string name="network_guides_title">Çok oyunculu kılavuzlar</string>
     <string name="network_guides_intro">Modun ne yaptığını, iki oyuncunun neye ihtiyaç duyduğunu, kesin kurulum adımlarını ve bilinen sınırlamaları görmek için bir mod açın.</string>
     <string name="network_guide_purpose">Bu mod ne zaman kullanılır</string>

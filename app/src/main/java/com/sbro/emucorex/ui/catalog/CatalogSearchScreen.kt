@@ -8,8 +8,8 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.focusable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -30,18 +30,18 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridState
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.Search
+import com.sbro.emucorex.ui.common.cardOutline
+import com.sbro.emucorex.ui.common.focusFrame
 import com.sbro.emucorex.ui.theme.style.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import com.sbro.emucorex.ui.theme.style.DropdownMenuItem
 import com.sbro.emucorex.ui.theme.style.Surface
 import androidx.compose.material3.Text
 import com.sbro.emucorex.ui.theme.style.TextButton
@@ -76,12 +76,10 @@ import com.sbro.emucorex.ui.common.PremiumLoadingAnimation
 import com.sbro.emucorex.ui.common.RequestFocusOnResume
 import com.sbro.emucorex.ui.common.ScreenTopBar
 import com.sbro.emucorex.ui.common.appScreenTopPadding
-import com.sbro.emucorex.ui.common.gamepadFocusableCard
 import com.sbro.emucorex.ui.common.navigationBarsHorizontalPaddingValues
 import com.sbro.emucorex.ui.common.rememberDebouncedClick
 import com.sbro.emucorex.ui.common.skipGamepadTextFieldFocus
 import com.sbro.emucorex.ui.common.tvFocusGroup
-import com.sbro.emucorex.ui.common.tvGamepadFocusableCard
 import com.sbro.emucorex.ui.theme.ScreenHorizontalPadding
 import kotlinx.coroutines.launch
 import java.util.Locale
@@ -200,17 +198,10 @@ fun CatalogSearchScreen(
                             },
                             trailingIcon = {
                                 if (uiState.query.isNotBlank()) {
-                                    val interactionSource = remember { MutableInteractionSource() }
                                     val shape = neonShape(999.dp)
                                     Surface(
-                                        modifier = Modifier.tvGamepadFocusableCard(
-                                            shape = shape,
-                                            interactionSource = interactionSource,
-                                            addFocusTarget = false
-                                        ),
                                         shape = shape,
                                         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
-                                        interactionSource = interactionSource,
                                         onClick = { viewModel.updateQuery("") }
                                     ) {
                                         Box(
@@ -329,7 +320,6 @@ fun CatalogSearchScreen(
 
                                 if (hasActiveFilters) {
                                     TextButton(
-                                        modifier = Modifier.focusable(),
                                         onClick = { viewModel.clearFilters() }
                                     ) {
                                         Text(text = stringResource(R.string.catalog_filters_clear))
@@ -408,11 +398,8 @@ private fun ScrollToTopButton(
 
         Box(
             modifier = Modifier
-                .gamepadFocusableCard(
-                    shape = shape,
-                    interactionSource = interactionSource,
-                    addFocusTarget = false
-                )
+                .focusFrame(shape)
+                .border(cardOutline(), shape)
                 .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.78f), shape)
                 .clickable(
                     interactionSource = interactionSource,
@@ -441,20 +428,14 @@ private fun FilterMenuChip(
     onExpandedChange: (Boolean) -> Unit,
     content: @Composable () -> Unit
 ) {
-    val interactionSource = remember { MutableInteractionSource() }
     val shape = neonShape(999.dp)
     Box {
         Surface(
-            modifier = modifier.tvGamepadFocusableCard(
-                shape = shape,
-                interactionSource = interactionSource,
-                addFocusTarget = false
-            ),
+            modifier = modifier,
             shape = shape,
             color = MaterialTheme.colorScheme.surface,
             tonalElevation = 0.dp,
             shadowElevation = 0.dp,
-            interactionSource = interactionSource,
             onClick = { onExpandedChange(true) }
         ) {
             Row(
@@ -489,19 +470,14 @@ private fun CatalogGameCard(
     onClick: () -> Unit,
     compact: Boolean
 ) {
-    val interactionSource = remember { MutableInteractionSource() }
     val shape = neonShape(18.dp)
     Surface(
-        modifier = modifier.gamepadFocusableCard(
-            shape = shape,
-            interactionSource = interactionSource,
-            addFocusTarget = false
-        ),
+        modifier = modifier,
         shape = shape,
+        border = cardOutline(),
         color = MaterialTheme.colorScheme.surface,
         tonalElevation = 0.dp,
         shadowElevation = 0.dp,
-        interactionSource = interactionSource,
         onClick = onClick
     ) {
         Column {

@@ -1,6 +1,8 @@
 package com.sbro.emucorex.ui.theme.style
 
+import androidx.compose.foundation.border
 import com.sbro.emucorex.ui.common.outsideShadow
+import com.sbro.emucorex.ui.common.rememberControlFocus
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -184,6 +186,15 @@ private fun stylePanelLook(
     }
 }
 
+/** How much of a control's border the frame of the theme's style paints over. */
+@Composable
+internal fun styleFrameWidth(): Dp = when (LocalThemeExtras.current.uiStyle) {
+    UiStyle.CLASSIC -> 1.5.dp
+    UiStyle.PIXEL -> 3.dp
+    UiStyle.TERMINAL -> 1.dp
+    else -> 0.dp
+}
+
 /** Draws [overlay] above the content, clipped to [shape] so rounded elements never get square corners. */
 internal fun Modifier.overlayInShape(shape: Shape, overlay: DrawScope.() -> Unit): Modifier = drawWithContent {
     drawContent()
@@ -285,16 +296,17 @@ fun Surface(
     content: @Composable () -> Unit
 ) {
     val look = panelLook(shape, color, border, tonalElevation, shadowElevation)
+    val focus = rememberControlFocus()
     StyledTouchTarget(LocalThemeExtras.current.uiStyle.decorates()) { M3Surface(
         onClick = onClick,
-        modifier = modifier.then(look.modifier),
+        modifier = modifier.then(focus.watch).then(look.modifier),
         enabled = enabled,
         shape = shape,
         color = look.color,
         contentColor = contentColor,
         tonalElevation = look.tonalElevation,
         shadowElevation = look.shadowElevation,
-        border = look.border,
+        border = focus.border(look.border, color, contentColor, styleFrameWidth()),
         interactionSource = interactionSource,
         content = content
     ) }
@@ -317,24 +329,20 @@ fun Surface(
     content: @Composable () -> Unit
 ) {
     val look = panelLook(shape, color, border, tonalElevation, shadowElevation, pressed = selected)
+    val focus = rememberControlFocus()
     StyledTouchTarget(LocalThemeExtras.current.uiStyle.decorates()) { M3Surface(
         selected = selected,
         onClick = onClick,
-        modifier = modifier.then(look.modifier),
+        modifier = modifier.then(focus.watch).then(look.modifier),
         enabled = enabled,
         shape = shape,
         color = look.color,
         contentColor = contentColor,
         tonalElevation = look.tonalElevation,
         shadowElevation = look.shadowElevation,
-        border = look.border,
+        border = focus.border(look.border, color, contentColor, styleFrameWidth()),
         interactionSource = interactionSource,
         content = content
     ) }
 }
 
-/** Shared painters for headers/other files (DrawScope extension helpers are internal). */
-fun drawBevelPublic(scope: DrawScope, sunken: Boolean) =
-    scope.drawBevel(Color.White.copy(alpha = 0.95f), Color(0xFF404040), Color(0xFF808080), sunken)
-
-fun drawPixelFramePublic(scope: DrawScope, color: Color) = scope.drawPixelFrame(color)

@@ -1,5 +1,7 @@
 package com.sbro.emucorex.ui.profile
 
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
 import com.sbro.emucorex.ui.common.fadingHorizontalScroll
 import android.app.Activity
 import android.content.Context
@@ -9,11 +11,8 @@ import android.text.format.DateUtils
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
@@ -28,6 +27,8 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material3.*
 import com.sbro.emucorex.ui.common.AppAlertDialog as AlertDialog
+import com.sbro.emucorex.ui.common.focusFrame
+import com.sbro.emucorex.ui.theme.style.IconButton
 import com.sbro.emucorex.ui.theme.style.Switch
 import com.sbro.emucorex.ui.theme.style.FilterChip
 import com.sbro.emucorex.ui.theme.style.TextButton
@@ -283,8 +284,14 @@ internal fun DriveBackupPanel(viewModel: DriveBackupViewModel = sharedDriveViewM
                         "save-states" to R.string.drive_category_states, "cheat-files" to R.string.drive_category_cheats,
                         "patches" to R.string.drive_category_patches, "customization" to R.string.drive_category_style,
                         "textures" to R.string.drive_category_textures).forEach { (key, label) ->
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Checkbox(key in categories, onCheckedChange = { categories = if (it) categories + key else categories - key })
+                        Row(
+                            Modifier.fillMaxWidth().focusFrame(neonShape(12.dp))
+                                .toggleable(key in categories, role = Role.Checkbox) { categories = if (it) categories + key else categories - key }
+                                .padding(14.dp),
+                            horizontalArrangement = Arrangement.spacedBy(14.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Checkbox(key in categories, onCheckedChange = null)
                             Text(stringResource(label))
                         }
                     }

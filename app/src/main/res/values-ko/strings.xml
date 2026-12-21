@@ -200,10 +200,10 @@
     <string name="settings_advanced_tab">추가 옵션</string>
     <string name="settings_achievements_tab">업적</string>
     <string name="settings_search">설정 검색</string>
-    <string name="settings_search_subtitle">이름으로 설정 찾기</string>
     <string name="settings_search_placeholder">설정 검색</string>
     <string name="settings_search_results_title">검색 결과</string>
     <string name="settings_search_no_results">일치하는 설정을 찾을 수 없습니다.</string>
+    <string name="settings_search_no_results_hint">더 짧은 단어나 옵션의 다른 이름으로 검색해 보세요.</string>
     <string name="settings_appearance">모양</string>
     <string name="settings_theme">테마</string>
     <string name="settings_theme_system">시스템</string>
@@ -583,6 +583,7 @@
     <string name="shell_save_states">저장 데이터 관리자</string>
     <string name="shell_memory_cards">메모리 카드</string>
     <string name="shell_launch_bios">BIOS 실행</string>
+    <string name="shell_ps2_mode">PS2 모드</string>
 
     <string name="settings_controls_tab">컨트롤</string>
     <string name="settings_memory_cards_tab">메모리 카드</string>
@@ -1099,7 +1100,6 @@
     <string name="settings_cas_mode_off">끄기</string>
     <string name="settings_cas_mode_sharpen_only">선명하게만 (Sharpen Only)</string>
     <string name="settings_cas_mode_sharpen_resize">선명하게 + 크기 조절 (Sharpen + Resize)</string>
-    <string name="settings_shadeboost">화면 색상 부스트 (Shadeboost)</string>
     <string name="settings_shadeboost_desc">렌더링 후 최종 이미지 색상을 조정합니다.</string>
     <string name="settings_shadeboost_brightness">밝기 (Brightness)</string>
     <string name="settings_shadeboost_contrast">대비 (Contrast)</string>
@@ -1259,8 +1259,6 @@
     <string name="settings_pal_framerate">PAL 프레임 속도</string>
     <string name="settings_region_framerate_desc">%1$s</string>
     <string name="settings_help_gpu_hardware_profile">하드웨어 렌더링에서 사용하는 모바일 GPU 브랜치를 선택합니다. Snapdragon은 현재 Adreno 경로를 유지하며, MediaTek은 해당 GPU 경로가 필요한 기기를 위해 Mali 및 PowerVR 수정 사항을 제공합니다.</string>
-    <string name="settings_gpu_chipset">칩셋</string>
-    <string name="settings_gpu_accelerator">비디오 가속기</string>
     <string name="onboarding_gpu_profile_title">GPU 프로필 선택</string>
     <string name="onboarding_gpu_profile_subtitle">먼저 칩셋 제품군을 선택한 다음, 렌더러에서 사용할 비디오 가속기 브랜치를 선택하세요.</string>
     <string name="onboarding_detect_chipset_button">감지된 프로세서 표시</string>
@@ -1899,7 +1897,6 @@
     <string name="settings_game_menu_preview_section">메뉴 미리보기</string>
     <string name="settings_game_menu_summary">플레이 중에 표시할 탭과 세션 섹션을 선택하세요. 닫기 동작 및 세션 안전 컨트롤은 항상 유지됩니다.</string>
     <string name="settings_game_menu_tabs_section">탭 및 순서</string>
-    <string name="settings_game_menu_session_sections">세션 콘텐츠</string>
     <string name="settings_game_menu_required">필수 항목</string>
     <string name="settings_game_menu_session_safety_note">일시 정지 / 계속하기 및 종료는 제거할 수 없으므로, 게임 메뉴에는 항상 안전한 복구 경로가 유지됩니다.</string>
     <string name="settings_game_menu_section_save_states">세이브 슬롯 패널</string>
@@ -2651,15 +2648,10 @@
     <string name="save_manager_import_success">가져온 상태 저장: %1$d</string>
     <string name="save_manager_import_partial">가져옴: %1$d. 실패: %2$d.</string>
     <string name="network_hub_title">멀티플레이어 및 네트워크</string>
-    <string name="network_hub_entry_desc">온라인, 로컬 네트워크, 인터넷 링크 또는 원격 재생을 선택하세요.</string>
-    <string name="network_hub_entry_help">모든 연결 모드에 고유한 지침과 설정이 있는 별도의 화면이 열립니다.</string>
-    <string name="network_tab_overview">개요</string>
     <string name="network_tab_online">PS2 온라인</string>
     <string name="network_tab_local">로컬 네트워크</string>
-    <string name="network_tab_internet">인터넷 링크</string>
     <string name="network_tab_advanced">고급의</string>
-    <string name="network_overview_choose_mode">원하는 플레이 방식을 선택하세요.</string>
-    <string name="network_overview_desc">각 모드는 서로 다른 작업을 해결합니다. 해당 모드에 필요한 단계와 설정만 보려면 카드를 엽니다.</string>
+    <string name="network_overview_desc">각 모드는 서로 다른 작업을 해결합니다. 아래 각 섹션에는 해당 모드에 필요한 설정만 있습니다.</string>
     <string name="network_online_title">PS2 온라인</string>
     <string name="network_online_desc">부활한 공개 PS2 서버에 게임을 연결하세요.</string>
     <string name="network_online_beginner_hint">온라인 옵션이 있는 게임에 사용하세요. 이더넷을 활성화하고, 커뮤니티에서 요구하는 경우 서버 DNS 사전 설정을 선택한 다음 PS2 게임 내에서 네트워크를 구성하세요.</string>
@@ -2688,7 +2680,6 @@
     <string name="network_error_room_not_found">회의실을 찾을 수 없거나 만료되었습니다.</string>
     <string name="network_error_room_full">이 방에는 이미 두 명의 플레이어가 있습니다.</string>
     <string name="network_error_connection">연결을 설정할 수 없습니다.</string>
-    <string name="network_tab_guides">가이드</string>
     <string name="network_guides_title">멀티플레이어 가이드</string>
     <string name="network_guides_intro">모드를 열어 기능, 두 플레이어 모두에게 필요한 사항, 정확한 설정 단계 및 알려진 제한 사항을 확인하세요.</string>
     <string name="network_guide_purpose">이 모드를 사용하는 경우</string>

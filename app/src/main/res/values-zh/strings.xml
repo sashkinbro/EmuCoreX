@@ -300,6 +300,7 @@
     <string name="shell_manage_folders">管理文件夹</string>
     <string name="shell_save_states">存档管理器</string>
     <string name="shell_launch_bios">启动 BIOS</string>
+    <string name="shell_ps2_mode">PS2 模式</string>
 
     <string name="settings_controls_tab">控制</string>
     <string name="settings_overlay_scale">面板缩放</string>
@@ -852,10 +853,10 @@
     <string name="settings_cover_download_url_invalid">请输入有效的 HTTP 或 HTTPS URL。</string>
     <string name="settings_covers_tab">封面</string>
     <string name="settings_search">搜索设置</string>
-    <string name="settings_search_subtitle">按名称查找设置</string>
     <string name="settings_search_placeholder">搜索设置</string>
     <string name="settings_search_results_title">搜索结果</string>
     <string name="settings_search_no_results">未找到匹配的设置。</string>
+    <string name="settings_search_no_results_hint">请尝试更短的词或该选项的其他名称。</string>
     <string name="settings_cover_art_style">封面样式</string>
     <string name="settings_cover_art_style_off">关闭</string>
     <string name="settings_cover_art_style_flat">平面</string>
@@ -982,7 +983,6 @@
     <string name="detail_comment_unknown_user">玩家</string>
     <string name="detail_comments_load_more">再加载 3 条</string>
     <string name="emulation_screen_tab">屏幕</string>
-    <string name="settings_shadeboost">屏幕色彩增强</string>
     <string name="settings_shadeboost_brightness">亮度</string>
     <string name="settings_shadeboost_contrast">对比度</string>
     <string name="settings_shadeboost_saturation">饱和度</string>
@@ -1261,8 +1261,6 @@
     <string name="settings_pal_framerate">PAL 帧率</string>
     <string name="settings_region_framerate_desc">%1$s</string>
     <string name="settings_help_gpu_hardware_profile">选择硬件渲染使用的移动 GPU 分支。骁龙 (Snapdragon) 保持当前的 Adreno 路径；联发科 (MediaTek) 为需要这些 GPU 路径的设备提供 Mali 和 PowerVR 修复。</string>
-    <string name="settings_gpu_chipset">芯片组</string>
-    <string name="settings_gpu_accelerator">视频加速器</string>
     <string name="onboarding_gpu_profile_title">选择您的 GPU 配置文件</string>
     <string name="onboarding_gpu_profile_subtitle">首先选择芯片组系列，然后选择渲染器使用的视频加速器分支。</string>
     <string name="onboarding_detect_chipset_button">显示检测到的处理器</string>
@@ -1901,7 +1899,6 @@
     <string name="settings_game_menu_preview_section">菜单预览</string>
     <string name="settings_game_menu_summary">选择游玩时要显示哪些标签页和会话面板。关闭按钮和会话安全控制项将始终保留。</string>
     <string name="settings_game_menu_tabs_section">标签页与排序</string>
-    <string name="settings_game_menu_session_sections">会话内容</string>
     <string name="settings_game_menu_required">必选项</string>
     <string name="settings_game_menu_session_safety_note">“暂停/继续”及“退出”功能无法移除，以确保游戏菜单始终提供安全的恢复路径。</string>
     <string name="settings_game_menu_section_save_states">即时存档槽位</string>
@@ -2653,15 +2650,10 @@
     <string name="save_manager_import_success">已导入存档：%1$d</string>
     <string name="save_manager_import_partial">已导入：%1$d。失败：%2$d。</string>
     <string name="network_hub_title">多人游戏和网络</string>
-    <string name="network_hub_entry_desc">选择在线、本地网络、互联网链接或远程播放</string>
-    <string name="network_hub_entry_help">打开一个单独的屏幕，其中每种连接模式都有自己的说明和设置。</string>
-    <string name="network_tab_overview">概述</string>
     <string name="network_tab_online">PS2在线</string>
     <string name="network_tab_local">本地网络</string>
-    <string name="network_tab_internet">互联网链接</string>
     <string name="network_tab_advanced">先进的</string>
-    <string name="network_overview_choose_mode">选择您想玩的方式</string>
-    <string name="network_overview_desc">每种模式解决不同的任务。打开卡片仅查看该模式所需的步骤和设置。</string>
+    <string name="network_overview_desc">每种模式解决不同的任务。下面的每个部分只包含该模式所需的设置。</string>
     <string name="network_online_title">PS2在线</string>
     <string name="network_online_desc">将游戏连接到恢复的公共 PS2 服务器。</string>
     <string name="network_online_beginner_hint">将此用于具有在线选项的游戏。启用以太网，选择服务器 DNS 预设（如果社区需要），然后在 PS2 游戏内配置网络。</string>
@@ -2690,7 +2682,6 @@
     <string name="network_error_room_not_found">房间未找到或已过期</string>
     <string name="network_error_room_full">该房间已有两名玩家</string>
     <string name="network_error_connection">无法建立连接</string>
-    <string name="network_tab_guides">指南</string>
     <string name="network_guides_title">多人游戏指南</string>
     <string name="network_guides_intro">打开一种模式即可查看其用途、双方所需条件、详细连接步骤和已知限制。</string>
     <string name="network_guide_purpose">适用场景</string>

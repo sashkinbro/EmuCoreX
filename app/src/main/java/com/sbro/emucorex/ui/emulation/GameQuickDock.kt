@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.res.stringResource
 import com.sbro.emucorex.R
 import com.sbro.emucorex.data.QuickDockActionId
+import com.sbro.emucorex.ui.common.focusFrame
 import com.sbro.emucorex.ui.theme.neon.neonShape
 import com.sbro.emucorex.ui.theme.style.Surface
 import com.sbro.emucorex.ui.theme.style.themePattern
@@ -116,6 +117,7 @@ private fun QuickDockButton(action: QuickDockAction, onInteraction: () -> Unit) 
     Column(
         modifier = Modifier
             .width(72.dp)
+            .focusFrame(neonShape(14.dp))
             .clip(neonShape(14.dp))
             .clickable(
                 interactionSource = interaction,

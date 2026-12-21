@@ -212,10 +212,10 @@
     <string name="settings_advanced_tab">Więcej</string>
     <string name="settings_achievements_tab">Osiągnięcia</string>
     <string name="settings_search">Szukaj ustawień</string>
-    <string name="settings_search_subtitle">Znajdź ustawienie po nazwie</string>
     <string name="settings_search_placeholder">Szukaj ustawień</string>
     <string name="settings_search_results_title">Wyniki wyszukiwania</string>
     <string name="settings_search_no_results">Nie znaleziono pasujących ustawień.</string>
+    <string name="settings_search_no_results_hint">Spróbuj krótszego słowa lub innej nazwy opcji.</string>
     <string name="settings_appearance">Wygląd</string>
     <string name="settings_theme">Motyw</string>
     <string name="settings_theme_system">Systemowy</string>
@@ -925,6 +925,7 @@
     <string name="shell_memory_cards">Karty pamięci</string>
     <string name="shell_texture_manager">Menedżer tekstur</string>
     <string name="shell_launch_bios">Uruchom BIOS</string>
+    <string name="shell_ps2_mode">Tryb PS2</string>
 
     <!-- Texture Manager -->
     <string name="texture_manager_title">Menedżer tekstur</string>
@@ -1057,8 +1058,6 @@
     <string name="settings_touch_controls">Sterowanie dotykowe</string>
     <string name="settings_gamepad_section">Gamepad</string>
     <string name="settings_speed_hacks">Hacki prędkości (Speed Hacks)</string>
-    <string name="settings_gpu_chipset">Chipset</string>
-    <string name="settings_gpu_accelerator">Akcelerator wideo (GPU)</string>
     <string name="settings_rendering_section">Renderowanie</string>
     <string name="settings_cheats_tab">Kody (Cheats)</string>
     <string name="settings_enable_cheats">Włącz kody</string>
@@ -1599,7 +1598,6 @@
     <string name="settings_tv_shader_lottes_crt">Lottes CRT</string>
     <string name="settings_tv_shader_4x_rgss">4xRGSS</string>
     <string name="settings_tv_shader_nx_agss">NxAGSS</string>
-    <string name="settings_shadeboost">Wzmocnienie kolorów ekranu</string>
     <string name="settings_shadeboost_desc">Dostosuj końcowe kolory obrazu po renderowaniu.</string>
     <string name="settings_shadeboost_brightness">Jasność</string>
     <string name="settings_shadeboost_contrast">Kontrast</string>
@@ -1995,7 +1993,6 @@
     <string name="settings_game_menu_summary">Wybierz, które zakładki i sekcje Sesji będą widoczne podczas gry. Przycisk zamknięcia oraz kontrolki bezpieczeństwa Sesji zawsze pozostają dostępne.</string>
     <string name="settings_game_menu_content_summary">Wybierz zakładki, bloki zawartości i ich kolejność wyświetlaną w menu gry. Nowe bloki dodawane w przyszłych aktualizacjach są włączane automatycznie.</string>
     <string name="settings_game_menu_tabs_section">Zakładki i kolejność</string>
-    <string name="settings_game_menu_session_sections">Zawartość sesji</string>
     <string name="settings_game_menu_tab_content_format">Zawartość: %1$s</string>
     <string name="settings_game_menu_required">Wymagane</string>
     <string name="settings_game_menu_session_safety_note">Opcje Pauza / Wznów i Wyjście nie mogą zostać usunięte, więc menu gry zawsze zapewnia bezpieczną ścieżkę powrotu.</string>
@@ -2674,15 +2671,10 @@
     <string name="save_manager_import_success">Zaimportowane zapisy: %1$d</string>
     <string name="save_manager_import_partial">Zaimportowano: %1$d. Błędy: %2$d.</string>
     <string name="network_hub_title">Tryb wieloosobowy i sieć</string>
-    <string name="network_hub_entry_desc">Wybierz tryb online, sieć lokalna, łącze internetowe lub grę zdalną</string>
-    <string name="network_hub_entry_help">Otwiera osobny ekran, na którym każdy tryb połączenia ma swoje własne instrukcje i ustawienia.</string>
-    <string name="network_tab_overview">Przegląd</string>
     <string name="network_tab_online">PS2 w Internecie</string>
     <string name="network_tab_local">Sieć lokalna</string>
-    <string name="network_tab_internet">Łącze internetowe</string>
     <string name="network_tab_advanced">Zaawansowany</string>
-    <string name="network_overview_choose_mode">Wybierz sposób, w jaki chcesz grać</string>
-    <string name="network_overview_desc">Każdy tryb rozwiązuje inne zadanie. Otwórz kartę, aby zobaczyć tylko kroki i ustawienia potrzebne w tym trybie.</string>
+    <string name="network_overview_desc">Każdy tryb rozwiązuje inne zadanie. Każda sekcja poniżej zawiera tylko ustawienia potrzebne w tym trybie.</string>
     <string name="network_online_title">PS2 w Internecie</string>
     <string name="network_online_desc">Połącz grę z odnowionymi publicznymi serwerami PS2.</string>
     <string name="network_online_beginner_hint">Użyj tego do gier z opcją Online. Włącz Ethernet, wybierz ustawienie wstępne DNS serwera, jeśli społeczność tego wymaga, a następnie skonfiguruj sieć w grze PS2.</string>
@@ -2711,7 +2703,6 @@
     <string name="network_error_room_not_found">Nie znaleziono pokoju lub wygasł</string>
     <string name="network_error_room_full">W tym pokoju jest już dwóch graczy</string>
     <string name="network_error_connection">Nie można nawiązać połączenia</string>
-    <string name="network_tab_guides">Przewodniki</string>
     <string name="network_guides_title">Poradniki dla wielu graczy</string>
     <string name="network_guides_intro">Otwórz tryb, aby zobaczyć, co robi, czego potrzebują obaj gracze, dokładne kroki konfiguracji i znane ograniczenia.</string>
     <string name="network_guide_purpose">Kiedy używać tego trybu</string>

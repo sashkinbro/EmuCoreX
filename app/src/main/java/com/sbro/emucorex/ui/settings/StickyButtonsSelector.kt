@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
+import com.sbro.emucorex.ui.common.focusText
 import com.sbro.emucorex.ui.theme.style.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -30,7 +31,6 @@ import com.sbro.emucorex.core.LocalTvUiEnvironment
 import com.sbro.emucorex.ui.common.TitleWithHelp
 import com.sbro.emucorex.ui.common.premiumFilterChipColors
 import com.sbro.emucorex.ui.common.tvFocusGroup
-import com.sbro.emucorex.ui.common.tvGamepadFocusableCard
 import com.sbro.emucorex.ui.theme.neon.neonChipShape
 
 /**
@@ -88,6 +88,7 @@ internal fun StickyButtonsSelector(
                         Modifier
                     }
                 )
+                .focusText()
                 .combinedClickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
@@ -129,19 +130,12 @@ internal fun StickyButtonsSelector(
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             items(STICKY_BUTTON_IDS) { id ->
-                val chipInteractionSource = remember { MutableInteractionSource() }
                 FilterChip(
-                    modifier = Modifier.tvGamepadFocusableCard(
-                        shape = neonChipShape(),
-                        interactionSource = chipInteractionSource,
-                        addFocusTarget = false
-                    ),
                     shape = neonChipShape(),
                     selected = id in selected,
                     onClick = {
                         onSelectionChange(if (id in selected) selected - id else selected + id)
                     },
-                    interactionSource = chipInteractionSource,
                     colors = premiumFilterChipColors(),
                     label = { Text(text = stickyButtonLabel(id)) }
                 )

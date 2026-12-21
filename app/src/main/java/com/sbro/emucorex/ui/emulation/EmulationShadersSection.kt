@@ -32,7 +32,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ChevronRight
@@ -45,10 +44,10 @@ import androidx.compose.material.icons.rounded.Search
 import com.sbro.emucorex.ui.theme.style.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import com.sbro.emucorex.ui.theme.style.IconButton
 import com.sbro.emucorex.ui.theme.style.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import com.sbro.emucorex.ui.theme.style.Surface
@@ -79,7 +78,6 @@ import com.sbro.emucorex.data.ShaderPackInstallStage
 import com.sbro.emucorex.data.formatDownloadBytes
 import com.sbro.emucorex.ui.common.TitleWithHelp
 import com.sbro.emucorex.ui.common.tvFocusGroup
-import com.sbro.emucorex.ui.common.tvGamepadFocusableCard
 import com.sbro.emucorex.ui.settings.ShaderPresetDialogGroup
 import com.sbro.emucorex.ui.settings.buildShaderPresetDialogGroups
 import com.sbro.emucorex.ui.settings.shaderPresetCategoryTitle
@@ -852,8 +850,7 @@ private fun ShaderCategoryCard(
     Surface(
         onClick = onClick,
         modifier = Modifier
-            .fillMaxWidth()
-            .tvGamepadFocusableCard(shape = shape, addFocusTarget = false),
+            .fillMaxWidth(),
         shape = shape,
         color = if (selected) {
             MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.34f)
@@ -927,8 +924,7 @@ private fun ShaderOptionRow(
     Surface(
         onClick = { onSelect(path) },
         modifier = Modifier
-            .fillMaxWidth()
-            .tvGamepadFocusableCard(shape = shape, addFocusTarget = false),
+            .fillMaxWidth(),
         shape = shape,
         color = if (selected) {
             MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f)

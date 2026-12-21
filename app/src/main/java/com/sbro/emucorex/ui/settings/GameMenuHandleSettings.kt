@@ -38,6 +38,7 @@ import com.sbro.emucorex.data.AppPreferences
 import com.sbro.emucorex.data.QuickDockActionId
 import com.sbro.emucorex.data.QuickDockConfig
 import com.sbro.emucorex.data.QuickDockEntry
+import com.sbro.emucorex.ui.common.focusFrame
 import com.sbro.emucorex.ui.emulation.quickDockIcon
 import com.sbro.emucorex.ui.emulation.quickDockLabel
 import com.sbro.emucorex.ui.common.FadingLazyRow
@@ -91,7 +92,7 @@ internal fun GameMenuEdgeHandleToggle() {
             text = stringResource(R.string.game_menu_handle_style),
             style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.padding(horizontal = 16.dp)
+            modifier = Modifier.settingsJumpAnchor(stringResource(R.string.game_menu_handle_style)).padding(horizontal = 16.dp)
         )
         FadingLazyRow(
             modifier = Modifier.fillMaxWidth(),
@@ -207,6 +208,7 @@ private fun HandleStylePreview(
         Surface(
             modifier = Modifier
                 .size(width = 76.dp, height = 96.dp)
+                .focusFrame(shape)
                 .selectable(selected = selected, role = Role.RadioButton, onClick = onClick),
             shape = shape,
             color = Color.Transparent,
@@ -249,7 +251,7 @@ private fun QuickDockActionsEditor(
             text = stringResource(R.string.game_dock_actions_title),
             style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.padding(horizontal = 16.dp)
+            modifier = Modifier.settingsJumpAnchor(stringResource(R.string.game_dock_actions_title)).padding(horizontal = 16.dp)
         )
         val enabledCount = entries.count { it.enabled }
         Text(

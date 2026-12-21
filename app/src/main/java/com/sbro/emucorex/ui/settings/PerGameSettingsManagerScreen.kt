@@ -1,11 +1,8 @@
 package com.sbro.emucorex.ui.settings
 
+import androidx.compose.foundation.border
 import com.sbro.emucorex.ui.common.FadingLazyRow
 import android.graphics.Color
-import android.os.Build
-import android.view.Gravity
-import android.view.View
-import android.view.WindowManager
 import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -19,7 +16,6 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.combinedClickable
@@ -28,20 +24,12 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.FolderOpen
@@ -59,17 +47,18 @@ import com.sbro.emucorex.core.GpuHardwareProfiles
 import com.sbro.emucorex.core.RendererDefaults
 import androidx.compose.material.icons.rounded.Tune
 import com.sbro.emucorex.ui.common.AppAlertDialog as AlertDialog
+import com.sbro.emucorex.ui.common.cardOutline
+import com.sbro.emucorex.ui.common.focusFrame
+import com.sbro.emucorex.ui.common.focusText
 import com.sbro.emucorex.ui.theme.style.Button
-import androidx.compose.material3.ButtonDefaults
 import com.sbro.emucorex.ui.theme.style.DropdownMenu
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.material3.DropdownMenuItem
+import com.sbro.emucorex.ui.theme.style.DropdownMenuItem
 import com.sbro.emucorex.ui.theme.style.FilterChip
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import com.sbro.emucorex.ui.common.SyncedSlider
+import com.sbro.emucorex.ui.theme.style.IconButton
 import com.sbro.emucorex.ui.theme.style.Surface
 import com.sbro.emucorex.ui.theme.style.Switch
 import androidx.compose.material3.Text
@@ -77,50 +66,37 @@ import com.sbro.emucorex.ui.theme.style.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
-import androidx.compose.ui.window.DialogWindowProvider
-import androidx.core.graphics.drawable.toDrawable
 import com.sbro.emucorex.R
 import com.sbro.emucorex.core.buildUpscaleOptions
-import com.sbro.emucorex.core.formatUpscaleLabel
 import com.sbro.emucorex.core.upscaleKeyToMultiplier
 import com.sbro.emucorex.core.upscaleMultiplierValue
 import com.sbro.emucorex.data.AppPreferences
 import com.sbro.emucorex.data.GameLibraryCacheRepository
 import com.sbro.emucorex.data.GameItem
 import com.sbro.emucorex.data.GamepadBindingRules
-import com.sbro.emucorex.data.GameRepository
 import com.sbro.emucorex.data.MemoryCardInfo
 import com.sbro.emucorex.data.MemoryCardRepository
 import com.sbro.emucorex.data.PerGameInterfaceSettings
@@ -134,22 +110,16 @@ import com.sbro.emucorex.data.TouchControlPressEffect
 import com.sbro.emucorex.data.TouchControlVisualStyle
 import com.sbro.emucorex.data.toInterfaceSettings
 import com.sbro.emucorex.data.withOnlyOverridesComparedWith
-import com.sbro.emucorex.ui.common.GameCoverArt
 import com.sbro.emucorex.ui.common.ManagerGameSelector
-import com.sbro.emucorex.ui.common.GameCoverAspectRatio
 import com.sbro.emucorex.ui.common.ScreenTopBar
-import com.sbro.emucorex.ui.common.gameCoverContentScale
-import com.sbro.emucorex.ui.common.gameCoverShape
 import com.sbro.emucorex.ui.common.gamepadActionLabel
 import com.sbro.emucorex.ui.common.appScreenTopPadding
 import com.sbro.emucorex.ui.common.TitleWithHelp
 import com.sbro.emucorex.ui.common.SettingsStyledDialog
 import com.sbro.emucorex.ui.common.StickyTabHeader
-import com.sbro.emucorex.ui.common.gamepadFocusableCard
 import com.sbro.emucorex.ui.common.premiumFilterChipColors
 import com.sbro.emucorex.ui.common.rememberStickyTabHeaderPinned
 import com.sbro.emucorex.ui.common.stickyTabTopInset
-import com.sbro.emucorex.ui.common.tvGamepadFocusableCard
 import com.sbro.emucorex.ui.common.tvFocusGroup
 import com.sbro.emucorex.ui.common.navigationBarsHorizontalPaddingValues
 import com.sbro.emucorex.ui.emulation.readInterfaceSettings
@@ -157,7 +127,6 @@ import com.sbro.emucorex.ui.theme.ScreenHorizontalPadding
 import com.sbro.emucorex.ui.theme.neon.LocalNeonTheme
 import com.sbro.emucorex.ui.theme.neon.NeonSystemBanner
 import org.json.JSONObject
-import java.text.DateFormat
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -168,7 +137,8 @@ import kotlinx.coroutines.withContext
 import com.sbro.emucorex.ui.theme.neon.neonChipShape
 import com.sbro.emucorex.ui.theme.neon.neonShape
 import com.sbro.emucorex.ui.common.FadingLazyColumn
-import com.sbro.emucorex.ui.common.fadingVerticalScroll
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 
 private enum class GameSettingsManagerTab {
     Graphics,
@@ -596,7 +566,6 @@ fun PerGameSettingsManagerScreen(
                     }
 
                     GameSettingsManagerEditorPanel(
-                        game = game,
                         draft = draft,
                         defaultProfile = defaultProfile,
                         foreignDedicatedCardNames = foreignDedicatedCardNames,
@@ -778,81 +747,6 @@ fun PerGameSettingsManagerScreen(
 }
 
 @Composable
-private fun GamePickerCard(
-    game: GameItem,
-    selected: Boolean,
-    hasProfile: Boolean,
-    onClick: () -> Unit
-) {
-    Surface(
-        modifier = Modifier
-            .width(280.dp)
-            .height(96.dp),
-        shape = neonShape(22.dp),
-        color = if (selected) {
-            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.62f)
-        } else {
-            MaterialTheme.colorScheme.surface
-        },
-        border = BorderStroke(
-            width = if (selected) 2.dp else 1.dp,
-            color = if (selected) {
-                MaterialTheme.colorScheme.primary.copy(alpha = 0.78f)
-            } else {
-                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)
-            }
-        ),
-        onClick = onClick
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            GameCoverArt(
-                coverPath = game.coverArtPath,
-                fallbackTitle = game.title,
-                modifier = Modifier
-                    .height(72.dp)
-                    .aspectRatio(GameCoverAspectRatio)
-                    .clip(gameCoverShape(game.coverArtPath, neonShape(16.dp))),
-                contentScale = gameCoverContentScale(game.coverArtPath, ContentScale.Crop)
-            )
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                Text(
-                    text = game.title,
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                    color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                game.serial?.takeIf { it.isNotBlank() }?.let { serial ->
-                    Text(
-                        text = serial,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-                if (hasProfile) {
-                    Text(
-                        text = stringResource(R.string.game_settings_manager_profile_active_short),
-                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
 private fun GameSettingsManagerTabRow(
     selectedTab: GameSettingsManagerTab,
     onSelected: (GameSettingsManagerTab) -> Unit
@@ -868,17 +762,10 @@ private fun GameSettingsManagerTabRow(
         )
     ) {
         items(GameSettingsManagerTab.entries.toList(), key = { it.name }) { tab ->
-            val interactionSource = remember { MutableInteractionSource() }
             FilterChip(
-                modifier = Modifier.tvGamepadFocusableCard(
-                    shape = neonShape(16.dp),
-                    interactionSource = interactionSource,
-                    addFocusTarget = false
-                ),
                 shape = neonChipShape(),
                 selected = selectedTab == tab,
-                onClick = { onSelected(tab) },
-                interactionSource = interactionSource,
+                onClick = { onSelected(tab) },
                 colors = premiumFilterChipColors(),
                 label = {
                     Text(
@@ -898,7 +785,6 @@ private fun GameSettingsManagerTabRow(
 
 @Composable
 private fun GameSettingsManagerEditorPanel(
-    game: GameItem,
     draft: PerGameSettings,
     defaultProfile: PerGameSettings,
     foreignDedicatedCardNames: Set<String>,
@@ -1954,1415 +1840,6 @@ private fun GameSettingsTabContent(
 }
 
 @Composable
-@Suppress("unused")
-fun PerGameSettingsQuickEditorDialog(
-    game: GameItem,
-    onDismiss: () -> Unit
-) {
-    val context = LocalContext.current
-    val repository = remember(context) { PerGameSettingsRepository(context) }
-    val preferences = remember(context) { AppPreferences(context) }
-    val settingsSnapshot by preferences.settingsSnapshot.collectAsState(initial = SettingsSnapshot())
-    val autoSaveEnabled by preferences.autoSaveEnabled.collectAsState(initial = false)
-    val autoSaveIntervalMinutes by preferences.autoSaveIntervalMinutes.collectAsState(initial = 1)
-    val frameGenerationForDefault = remember(context, settingsSnapshot) {
-        FrameGenerationManager(context).snapshot()
-    }
-    val initialProfile = remember(
-        game.path,
-        game.title,
-        game.serial,
-        settingsSnapshot,
-        frameGenerationForDefault,
-        autoSaveEnabled,
-        autoSaveIntervalMinutes
-    ) {
-        val base = settingsSnapshot.toPerGameSettings(game)
-        val withLsfg = base.copy(
-            frameGenerationEnabled = frameGenerationForDefault.settings.enabled,
-            frameGenerationMultiplier = frameGenerationForDefault.settings.multiplier,
-            frameGenerationPerformance = frameGenerationForDefault.settings.performanceMode,
-            frameGenerationFlowScale = frameGenerationForDefault.settings.flowScalePercent,
-            frameGenerationTargetRate = frameGenerationForDefault.settings.targetRefreshRate,
-            interfaceSettings = settingsSnapshot.toInterfaceSettings(autoSaveEnabled, autoSaveIntervalMinutes)
-        )
-        repository.get(game.path) ?: withLsfg
-    }
-    var foreignDedicatedCardNames by remember(game.path) { mutableStateOf(emptySet<String>()) }
-    LaunchedEffect(game.path) {
-        foreignDedicatedCardNames = withContext(Dispatchers.IO) {
-            repository.getAll()
-                .asSequence()
-                .filter { it.gameKey != game.path }
-                .flatMap { it.dedicatedMemoryCards.asSequence() }
-                .map { it.lowercase() }
-                .toSet()
-        }
-    }
-
-    GameSettingsEditorDialog(
-        profile = initialProfile,
-        foreignDedicatedCardNames = foreignDedicatedCardNames,
-        onDismiss = onDismiss,
-        onSave = { updated ->
-            repository.save(updated)
-        }
-    )
-}
-
-@Composable
-@Suppress("unused")
-private fun GameSettingsProfileCard(
-    profile: PerGameSettings,
-    onEdit: () -> Unit,
-    onReset: () -> Unit,
-    onDelete: () -> Unit
-) {
-    val context = LocalContext.current
-    val dateText = remember(profile.updatedAt) {
-        DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(profile.updatedAt)
-    }
-    val coverPath = remember(profile.gameKey, profile.gameSerial, profile.gameTitle) {
-        GameRepository().findCoverForGame(
-            path = profile.gameKey,
-            context = context,
-            serial = profile.gameSerial,
-            title = profile.gameTitle
-        )
-    }
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = neonShape(20.dp),
-        tonalElevation = 1.dp,
-        shadowElevation = 3.dp,
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(
-            width = 1.dp,
-            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)
-        )
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.Top,
-                horizontalArrangement = Arrangement.spacedBy(14.dp)
-            ) {
-                GameCoverArt(
-                    coverPath = coverPath,
-                    fallbackTitle = profile.gameTitle,
-                    modifier = Modifier
-                        .width(66.dp)
-                        .height(90.dp)
-                        .clip(gameCoverShape(coverPath, neonShape(16.dp))),
-                    contentScale = gameCoverContentScale(coverPath, ContentScale.Crop)
-                )
-
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(
-                            text = profile.gameTitle,
-                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        val subtitle = buildList {
-                            profile.gameSerial?.takeIf { it.isNotBlank() }?.let(::add)
-                            add(dateText)
-                        }.joinToString("  /  ")
-                        Text(
-                            text = subtitle,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        ProfileBadge(text = stringResource(rendererLabel(profile.renderer)))
-                        ProfileBadge(
-                            text = formatUpscaleLabel(
-                                value = profile.upscaleMultiplier,
-                                nativeLabel = stringResource(R.string.settings_upscale_native)
-                            )
-                        )
-                    }
-                }
-            }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                ProfileActionIconButton(
-                    modifier = Modifier.weight(1f),
-                    icon = Icons.Rounded.Tune,
-                    title = stringResource(R.string.edit),
-                    onClick = onEdit
-                )
-                ProfileActionIconButton(
-                    modifier = Modifier.weight(1f),
-                    icon = Icons.Rounded.Restore,
-                    title = stringResource(R.string.game_settings_manager_reset_game_title),
-                    onClick = onReset
-                )
-                ProfileActionIconButton(
-                    modifier = Modifier.weight(1f),
-                    icon = Icons.Rounded.DeleteOutline,
-                    title = stringResource(R.string.delete),
-                    onClick = onDelete,
-                    destructive = true
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun GameSettingsEditorDialog(
-    profile: PerGameSettings,
-    foreignDedicatedCardNames: Set<String>,
-    onDismiss: () -> Unit,
-    onSave: (PerGameSettings) -> Unit
-) {
-    val context = LocalContext.current
-    val preferences = remember(context) { AppPreferences(context) }
-    val memoryCardRepository = remember(context, preferences) { MemoryCardRepository(context, preferences) }
-    var memoryCards by remember { mutableStateOf(emptyList<MemoryCardInfo>()) }
-    LaunchedEffect(memoryCardRepository) {
-        memoryCards = withContext(Dispatchers.IO) { memoryCardRepository.listCards() }
-    }
-    val scope = rememberCoroutineScope()
-    var isCreatingCard by remember { mutableStateOf(false) }
-    val createCardLabel = stringResource(R.string.per_game_memory_card_create)
-    val createCardFailedMessage = stringResource(R.string.memory_card_create_failed)
-    val settingsSnapshot by preferences.settingsSnapshot.collectAsState(initial = SettingsSnapshot())
-    val autoSaveEnabled by preferences.autoSaveEnabled.collectAsState(initial = false)
-    val autoSaveIntervalMinutes by preferences.autoSaveIntervalMinutes.collectAsState(initial = 1)
-    val frameGenerationForDefault = remember(context, settingsSnapshot) {
-        FrameGenerationManager(context).snapshot()
-    }
-    val nativeUpscaleLabel = stringResource(R.string.settings_upscale_native)
-    val defaultProfile = remember(settingsSnapshot, profile.gameKey, profile.gameTitle, profile.gameSerial, frameGenerationForDefault, autoSaveEnabled, autoSaveIntervalMinutes) {
-        val base = settingsSnapshot.toPerGameSettings(
-            GameItem(
-                path = profile.gameKey,
-                title = profile.gameTitle,
-                fileName = profile.gameTitle,
-                fileSize = 0L,
-                lastModified = profile.updatedAt,
-                serial = profile.gameSerial
-            )
-        )
-        base.copy(
-            frameGenerationEnabled = frameGenerationForDefault.settings.enabled,
-            frameGenerationMultiplier = frameGenerationForDefault.settings.multiplier,
-            frameGenerationPerformance = frameGenerationForDefault.settings.performanceMode,
-            frameGenerationFlowScale = frameGenerationForDefault.settings.flowScalePercent,
-            frameGenerationTargetRate = frameGenerationForDefault.settings.targetRefreshRate,
-            interfaceSettings = settingsSnapshot.toInterfaceSettings(autoSaveEnabled, autoSaveIntervalMinutes)
-        )
-    }
-    val editableProfile = remember(profile, defaultProfile) {
-        profile.resolveAgainst(defaultProfile)
-    }
-    var draft by remember(editableProfile) { mutableStateOf(editableProfile) }
-    var hasUserChange by remember(editableProfile) { mutableStateOf(false) }
-
-    fun createDedicatedCard(assign: (String) -> Unit) {
-        if (isCreatingCard) return
-        scope.launch {
-            isCreatingCard = true
-            val baseName = draft.gameSerial?.takeIf { it.isNotBlank() } ?: draft.gameTitle
-            val created = withContext(Dispatchers.IO) { memoryCardRepository.ensureGameCard(baseName) }
-            if (created != null) {
-                memoryCards = withContext(Dispatchers.IO) { memoryCardRepository.listCards() }
-                assign(created)
-            } else {
-                Toast.makeText(context, createCardFailedMessage, Toast.LENGTH_SHORT).show()
-            }
-            isCreatingCard = false
-        }
-    }
-
-    val canCreateDedicatedCard = remember(draft.dedicatedMemoryCards, memoryCards) {
-        draft.dedicatedMemoryCards.none { dedicated ->
-            memoryCards.any { it.name.equals(dedicated, ignoreCase = true) }
-        }
-    }
-
-    val containerSize = LocalWindowInfo.current.containerSize
-    val density = LocalDensity.current
-    val windowWidth = with(density) { containerSize.width.toDp() }
-    val windowHeight = with(density) { containerSize.height.toDp() }
-    val isLandscape = windowWidth > windowHeight
-    val maxDialogHeight = if (isLandscape) {
-        (windowHeight - 48.dp).coerceAtLeast(300.dp)
-    } else {
-        (windowHeight - 72.dp).coerceAtLeast(440.dp)
-    }
-    val dialogWidthFraction = if (isLandscape) 0.98f else 0.94f
-    val dialogMaxWidth = if (isLandscape) 1600.dp else 720.dp
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(
-            usePlatformDefaultWidth = false,
-            decorFitsSystemWindows = false
-        )
-    ) {
-        LaunchedEffect(draft) {
-            if (hasUserChange) {
-                val preservedDraft = draft.copy(
-                    touchControlsLayout = profile.touchControlsLayout ?: draft.touchControlsLayout,
-                    customTouchControls = profile.customTouchControls ?: draft.customTouchControls
-                )
-                onSave(
-                    preservedDraft.withOnlyOverridesComparedWith(
-                        defaultProfile,
-                        profile.providedKeys?.intersect(setOf("hwDownloadMode", "blendingAccuracy"))
-                            ?: setOf("hwDownloadMode", "blendingAccuracy")
-                    )
-                )
-            } else {
-                hasUserChange = true
-            }
-        }
-        val maxUpscaleMultiplier = remember(draft.renderer) {
-            EmulatorBridge.getMaxUpscaleMultiplier(normalizeManagerRenderer(draft.renderer))
-        }
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(
-                    start = if (isLandscape) 10.dp else 14.dp,
-                    top = if (isLandscape) 10.dp else 14.dp,
-                    end = if (isLandscape) 10.dp else 14.dp,
-                    bottom = if (isLandscape) 4.dp else 8.dp
-                )
-                .imePadding(),
-            contentAlignment = Alignment.Center
-        ) {
-            Surface(
-                modifier = Modifier
-                    .fillMaxWidth(dialogWidthFraction)
-                    .widthIn(max = dialogMaxWidth),
-                shape = neonShape(30.dp),
-                color = MaterialTheme.colorScheme.surface
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(max = maxDialogHeight)
-                        .fadingVerticalScroll(rememberScrollState())
-                        .padding(start = 24.dp, top = 22.dp, end = 24.dp, bottom = 30.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
-                ) {
-                    GameSettingsEditorHeader(
-                        profile = draft
-                    )
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.72f))
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(16.dp)
-                    ) {
-                        Text(
-                            text = stringResource(R.string.game_settings_manager_editor_desc),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        EditorSection(title = stringResource(R.string.game_settings_manager_section_profile)) {
-                            SelectionRow(
-                                title = stringResource(R.string.settings_renderer),
-                                options = listOf(
-                                    12 to stringResource(R.string.settings_renderer_opengl),
-                                    14 to stringResource(R.string.settings_renderer_vulkan),
-                                    13 to stringResource(R.string.settings_renderer_software)
-                                ),
-                                selectedValue = normalizeManagerRenderer(draft.renderer),
-                                onSelected = { draft = draft.copy(renderer = it) },
-                                helpText = stringResource(R.string.settings_help_renderer),
-                                onResetToDefault = { draft = draft.copy(renderer = normalizeManagerRenderer(defaultProfile.renderer)) }
-                            )
-                            GpuBackendProfileControls(
-                                draft = draft,
-                                defaultProfile = defaultProfile,
-                                onDraftChange = { draft = it }
-                            )
-                            SelectionRow(
-                                title = stringResource(R.string.settings_upscale),
-                                options = buildUpscaleOptions(nativeUpscaleLabel, maxUpscaleMultiplier),
-                                selectedValue = upscaleMultiplierValue(draft.upscaleMultiplier),
-                                onSelected = { draft = draft.copy(upscaleMultiplier = upscaleKeyToMultiplier(it)) },
-                                helpText = stringResource(R.string.settings_help_upscale),
-                                onResetToDefault = { draft = draft.copy(upscaleMultiplier = defaultProfile.upscaleMultiplier) }
-                            )
-                            SelectionRow(
-                                title = stringResource(R.string.settings_aspect_ratio),
-                                options = listOf(
-                                    1 to stringResource(R.string.settings_aspect_ratio_auto),
-                                    2 to stringResource(R.string.settings_aspect_ratio_43),
-                                    3 to stringResource(R.string.settings_aspect_ratio_169),
-                                    4 to stringResource(R.string.settings_aspect_ratio_107),
-                                    5 to stringResource(R.string.settings_aspect_ratio_219),
-                                    6 to stringResource(R.string.settings_aspect_ratio_209),
-                                    7 to stringResource(R.string.settings_aspect_ratio_1959),
-                                    0 to stringResource(R.string.emulation_aspect_stretch)
-                                ),
-                                selectedValue = draft.aspectRatio,
-                                onSelected = { draft = draft.copy(aspectRatio = it) },
-                                helpText = stringResource(R.string.settings_help_aspect_ratio),
-                                onResetToDefault = { draft = draft.copy(aspectRatio = defaultProfile.aspectRatio) }
-                            )
-                            SelectionRow(
-                                title = stringResource(R.string.emulation_local_multiplayer_title),
-                                options = localMultiplayerOptions(),
-                                selectedValue = draft.localMultiplayerMode,
-                                onSelected = { draft = draft.copy(localMultiplayerMode = it) },
-                                helpText = stringResource(R.string.emulation_local_multiplayer_help),
-                                onResetToDefault = {
-                                    draft = draft.copy(localMultiplayerMode = defaultProfile.localMultiplayerMode)
-                                }
-                            )
-                        }
-                        EditorSection(title = stringResource(R.string.per_game_memory_cards_title)) {
-                            Text(
-                                text = stringResource(R.string.per_game_memory_cards_desc),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            MemoryCardSlotSelectionRow(
-                                title = stringResource(R.string.memory_card_slot_1),
-                                cards = memoryCards,
-                                selectedCardName = draft.memoryCardSlot1,
-                                excludedCardName = draft.memoryCardSlot2,
-                                hiddenCardNames = foreignDedicatedCardNames,
-                                createCardLabel = createCardLabel,
-                                showCreateCardOption = canCreateDedicatedCard,
-                                helpText = stringResource(R.string.settings_help_per_game_memory_cards),
-                                onCreateDedicatedCard = {
-                                    createDedicatedCard { name ->
-                                        if (name.equals(draft.memoryCardSlot2, ignoreCase = true)) {
-                                            return@createDedicatedCard
-                                        }
-                                        draft = draft.copy(
-                                            memoryCardSlot1 = name,
-                                            dedicatedMemoryCards = (draft.dedicatedMemoryCards + name)
-                                                .distinctBy { it.lowercase() }
-                                        )
-                                    }
-                                },
-                                onSelected = { draft = draft.copy(memoryCardSlot1 = it) }
-                            )
-                            MemoryCardSlotSelectionRow(
-                                title = stringResource(R.string.memory_card_slot_2),
-                                cards = memoryCards,
-                                selectedCardName = draft.memoryCardSlot2,
-                                excludedCardName = draft.memoryCardSlot1,
-                                hiddenCardNames = foreignDedicatedCardNames,
-                                createCardLabel = createCardLabel,
-                                showCreateCardOption = canCreateDedicatedCard,
-                                helpText = stringResource(R.string.settings_help_per_game_memory_cards),
-                                onCreateDedicatedCard = {
-                                    createDedicatedCard { name ->
-                                        if (name.equals(draft.memoryCardSlot1, ignoreCase = true)) {
-                                            return@createDedicatedCard
-                                        }
-                                        draft = draft.copy(
-                                            memoryCardSlot2 = name,
-                                            dedicatedMemoryCards = (draft.dedicatedMemoryCards + name)
-                                                .distinctBy { it.lowercase() }
-                                        )
-                                    }
-                                },
-                                onSelected = { draft = draft.copy(memoryCardSlot2 = it) }
-                            )
-                        }
-                        EditorSection(title = stringResource(R.string.settings_customization_touch_controls_section)) {
-                            PerGameInterfaceSettingsEditor(draft, defaultProfile, controls = true, onDraftChange = { draft = it })
-                            SelectionRow(
-                                title = stringResource(R.string.settings_customization_touch_controls_style),
-                                options = listOf(
-                                    -1 to stringResource(R.string.settings_use_global),
-                                    TouchControlVisualStyle.CLASSIC.preferenceValue to stringResource(R.string.settings_customization_touch_style_classic),
-                                    TouchControlVisualStyle.LEGACY.preferenceValue to stringResource(R.string.settings_customization_touch_style_glass),
-                                    TouchControlVisualStyle.MODERN.preferenceValue to stringResource(R.string.settings_customization_touch_style_neon),
-                                    TouchControlVisualStyle.ARCADE.preferenceValue to stringResource(R.string.settings_customization_touch_style_arcade),
-                                    TouchControlVisualStyle.MINIMAL.preferenceValue to stringResource(R.string.settings_customization_touch_style_minimal)
-                                ),
-                                selectedValue = draft.touchControlVisualStyle?.preferenceValue ?: -1,
-                                onSelected = { value ->
-                                    draft = draft.copy(
-                                        touchControlVisualStyle = value.takeIf { it >= 0 }
-                                            ?.let { TouchControlVisualStyle.fromPreference(it) }
-                                    )
-                                },
-                                helpText = stringResource(R.string.settings_customization_touch_controls_help),
-                                onResetToDefault = { draft = draft.copy(touchControlVisualStyle = null) }
-                            )
-                            SelectionRow(
-                                title = stringResource(R.string.settings_customization_touch_press_effect),
-                                options = listOf(
-                                    -1 to stringResource(R.string.settings_use_global),
-                                    TouchControlPressEffect.GROW.preferenceValue to stringResource(R.string.settings_customization_touch_press_effect_grow),
-                                    TouchControlPressEffect.SHRINK.preferenceValue to stringResource(R.string.settings_customization_touch_press_effect_shrink),
-                                    TouchControlPressEffect.SPRING.preferenceValue to stringResource(R.string.settings_customization_touch_press_effect_spring),
-                                    TouchControlPressEffect.GLOW.preferenceValue to stringResource(R.string.settings_customization_touch_press_effect_glow)
-                                ),
-                                selectedValue = draft.touchControlPressEffect?.preferenceValue ?: -1,
-                                onSelected = { value ->
-                                    draft = draft.copy(
-                                        touchControlPressEffect = value.takeIf { it >= 0 }
-                                            ?.let { TouchControlPressEffect.fromPreference(it) }
-                                    )
-                                },
-                                helpText = stringResource(R.string.settings_customization_touch_press_effect_help),
-                                onResetToDefault = { draft = draft.copy(touchControlPressEffect = null) }
-                            )
-                        }
-                        EditorSection(title = stringResource(R.string.game_settings_manager_section_runtime)) {
-                            PerGameInterfaceSettingsEditor(draft, defaultProfile, controls = false, onDraftChange = { draft = it })
-                            ToggleRow(
-                                title = stringResource(R.string.settings_show_fps),
-                                checked = draft.showFps,
-                                onCheckedChange = { draft = draft.copy(showFps = it) },
-                                helpText = stringResource(R.string.settings_help_show_fps),
-                                onResetToDefault = { draft = draft.copy(showFps = defaultProfile.showFps) }
-                            )
-                            ToggleRow(
-                                title = stringResource(R.string.settings_fast_boot),
-                                checked = draft.enableFastBoot,
-                                onCheckedChange = { draft = draft.copy(enableFastBoot = it) },
-                                helpText = stringResource(R.string.settings_help_fast_boot),
-                                onResetToDefault = { draft = draft.copy(enableFastBoot = defaultProfile.enableFastBoot) }
-                            )
-                            ToggleRow(
-                                title = stringResource(R.string.settings_racing_mode),
-                                checked = draft.racingMode,
-                                onCheckedChange = { draft = draft.copy(racingMode = it) },
-                                helpText = stringResource(R.string.settings_help_racing_mode),
-                                onResetToDefault = { draft = draft.copy(racingMode = defaultProfile.racingMode) }
-                            )
-                            StickyButtonsSelector(
-                                selected = draft.stickyButtons,
-                                onSelectionChange = { draft = draft.copy(stickyButtons = it) },
-                                modifier = Modifier.sectionContentFullBleed(GameSettingsSectionContentPadding),
-                                helpText = stringResource(R.string.settings_help_sticky_buttons),
-                                onResetToDefault = {
-                                    draft = draft.copy(stickyButtons = defaultProfile.stickyButtons)
-                                }
-                            )
-                            SelectionRow(
-                                title = stringResource(R.string.settings_stick_toggle_target),
-                                options = listOf(
-                                    AppPreferences.STICK_TOGGLE_RIGHT to stringResource(R.string.settings_stick_toggle_right),
-                                    AppPreferences.STICK_TOGGLE_LEFT to stringResource(R.string.settings_stick_toggle_left)
-                                ),
-                                selectedValue = draft.stickToggleTarget,
-                                onSelected = { draft = draft.copy(stickToggleTarget = it) },
-                                helpText = stringResource(R.string.settings_help_stick_toggle_target),
-                                onResetToDefault = { draft = draft.copy(stickToggleTarget = defaultProfile.stickToggleTarget) }
-                            )
-                            ToggleRow(
-                                title = stringResource(R.string.settings_touchscreen_left_stick),
-                                checked = draft.touchscreenLeftStick,
-                                onCheckedChange = { draft = draft.copy(touchscreenLeftStick = it) },
-                                helpText = stringResource(R.string.settings_help_touchscreen_left_stick),
-                                onResetToDefault = { draft = draft.copy(touchscreenLeftStick = defaultProfile.touchscreenLeftStick) }
-                            )
-                            if (draft.touchscreenLeftStick) {
-                                SliderRow(
-                                    title = stringResource(R.string.settings_touchscreen_left_stick_sensitivity),
-                                    value = draft.touchscreenLeftStickSensitivity.toFloat(),
-                                    valueLabel = "${draft.touchscreenLeftStickSensitivity}%",
-                                    range = AppPreferences.TOUCHSCREEN_RIGHT_STICK_SENSITIVITY_MIN.toFloat()..
-                                        AppPreferences.TOUCHSCREEN_RIGHT_STICK_SENSITIVITY_MAX.toFloat(),
-                                    steps = AppPreferences.TOUCHSCREEN_RIGHT_STICK_SENSITIVITY_MAX -
-                                        AppPreferences.TOUCHSCREEN_RIGHT_STICK_SENSITIVITY_MIN - 1,
-                                    onValueChange = {
-                                        draft = draft.copy(touchscreenLeftStickSensitivity = it.roundToInt())
-                                    },
-                                    helpText = stringResource(R.string.settings_help_touchscreen_left_stick_sensitivity),
-                                    onResetToDefault = {
-                                        draft = draft.copy(
-                                            touchscreenLeftStickSensitivity = defaultProfile.touchscreenLeftStickSensitivity
-                                        )
-                                    }
-                                )
-                            }
-                            ToggleRow(
-                                title = stringResource(R.string.settings_touchscreen_right_stick),
-                                checked = draft.touchscreenRightStick,
-                                onCheckedChange = { draft = draft.copy(touchscreenRightStick = it) },
-                                helpText = stringResource(R.string.settings_help_touchscreen_right_stick),
-                                onResetToDefault = { draft = draft.copy(touchscreenRightStick = defaultProfile.touchscreenRightStick) }
-                            )
-                            if (draft.touchscreenRightStick) {
-                                SliderRow(
-                                    title = stringResource(R.string.settings_touchscreen_right_stick_sensitivity),
-                                    value = draft.touchscreenRightStickSensitivity.toFloat(),
-                                    valueLabel = "${draft.touchscreenRightStickSensitivity}%",
-                                    range = AppPreferences.TOUCHSCREEN_RIGHT_STICK_SENSITIVITY_MIN.toFloat()..
-                                        AppPreferences.TOUCHSCREEN_RIGHT_STICK_SENSITIVITY_MAX.toFloat(),
-                                    steps = AppPreferences.TOUCHSCREEN_RIGHT_STICK_SENSITIVITY_MAX -
-                                        AppPreferences.TOUCHSCREEN_RIGHT_STICK_SENSITIVITY_MIN - 1,
-                                    onValueChange = {
-                                        draft = draft.copy(touchscreenRightStickSensitivity = it.roundToInt())
-                                    },
-                                    helpText = stringResource(R.string.settings_help_touchscreen_right_stick_sensitivity),
-                                    onResetToDefault = {
-                                        draft = draft.copy(
-                                            touchscreenRightStickSensitivity = defaultProfile.touchscreenRightStickSensitivity
-                                        )
-                                    }
-                                )
-                            }
-                            ToggleRow(
-                                title = stringResource(R.string.settings_touch_haptics),
-                                checked = draft.touchHaptics,
-                                onCheckedChange = { draft = draft.copy(touchHaptics = it) },
-                                helpText = stringResource(R.string.settings_help_touch_haptics),
-                                onResetToDefault = { draft = draft.copy(touchHaptics = defaultProfile.touchHaptics) }
-                            )
-                            SelectionRow(
-                                title = stringResource(R.string.settings_touch_haptics_preset),
-                                options = touchHapticsPresetOptions(),
-                                selectedValue = draft.touchHapticsPreset,
-                                onSelected = { draft = draft.copy(touchHapticsPreset = it) },
-                                helpText = stringResource(R.string.settings_help_touch_haptics_preset),
-                                onResetToDefault = { draft = draft.copy(touchHapticsPreset = defaultProfile.touchHapticsPreset) }
-                            )
-                            SelectionRow(
-                                title = stringResource(R.string.settings_gyro_mode),
-                        options = gyroModeOptions(
-                            draft.gyroStickTarget
-                                ?: defaultProfile.gyroStickTarget
-                                ?: AppPreferences.DEFAULT_GYRO_STICK_TARGET
-                        ),
-                                selectedValue = draft.gyroMode,
-                                onSelected = { draft = draft.copy(gyroMode = it) },
-                                helpText = stringResource(R.string.settings_help_gyro_mode),
-                                onResetToDefault = { draft = draft.copy(gyroMode = defaultProfile.gyroMode) }
-                            )
-                            if (draft.gyroMode == AppPreferences.GYRO_MODE_AIM) {
-                                SelectionRow(
-                                    title = stringResource(R.string.settings_gyro_stick),
-                                    options = gyroStickOptions(),
-                                    selectedValue = draft.gyroStickTarget
-                                        ?: defaultProfile.gyroStickTarget
-                                        ?: AppPreferences.DEFAULT_GYRO_STICK_TARGET,
-                                    onSelected = { draft = draft.copy(gyroStickTarget = it) },
-                                    helpText = stringResource(R.string.help_input_gyro_stick),
-                                    onResetToDefault = {
-                                        draft = draft.copy(gyroStickTarget = defaultProfile.gyroStickTarget)
-                                    }
-                                )
-                            }
-                            SelectionRow(
-                                title = stringResource(R.string.settings_light_gun_aim),
-                                options = lightGunAimOptions(),
-                                selectedValue = draft.lightGunAim
-                                    ?: defaultProfile.lightGunAim
-                                    ?: AppPreferences.DEFAULT_LIGHT_GUN_AIM,
-                                onSelected = { draft = draft.copy(lightGunAim = it) },
-                                helpText = stringResource(R.string.help_input_light_gun_aim),
-                                onResetToDefault = {
-                                    draft = draft.copy(lightGunAim = defaultProfile.lightGunAim)
-                                }
-                            )
-                            ToggleRow(
-                                title = stringResource(R.string.settings_light_gun_cursor),
-                                checked = draft.lightGunCursorEnabled
-                                    ?: defaultProfile.lightGunCursorEnabled
-                                    ?: true,
-                                onCheckedChange = {
-                                    draft = draft.copy(lightGunCursorEnabled = it)
-                                },
-                                helpText = stringResource(R.string.settings_help_light_gun_cursor),
-                                onResetToDefault = {
-                                    draft = draft.copy(
-                                        lightGunCursorEnabled = defaultProfile.lightGunCursorEnabled
-                                    )
-                                }
-                            )
-                            if (draft.gyroMode != AppPreferences.GYRO_MODE_OFF) {
-                                SliderRow(stringResource(R.string.settings_gyro_sensitivity), draft.gyroSensitivity.toFloat(), "${draft.gyroSensitivity}%", 25f..300f, 10, { draft = draft.copy(gyroSensitivity = it.roundToInt()) }, helpText = stringResource(R.string.settings_help_gyro_sensitivity), onResetToDefault = { draft = draft.copy(gyroSensitivity = defaultProfile.gyroSensitivity) })
-                                SliderRow(stringResource(R.string.settings_gyro_smoothing), draft.gyroSmoothing.toFloat(), "${draft.gyroSmoothing}%", 0f..90f, 8, { draft = draft.copy(gyroSmoothing = it.roundToInt()) }, helpText = stringResource(R.string.settings_help_gyro_smoothing), onResetToDefault = { draft = draft.copy(gyroSmoothing = defaultProfile.gyroSmoothing) })
-                                ToggleRow(stringResource(R.string.settings_gyro_invert_x), draft.gyroInvertX, { draft = draft.copy(gyroInvertX = it) }, helpText = stringResource(R.string.help_input_gyro_invert_x), onResetToDefault = { draft = draft.copy(gyroInvertX = defaultProfile.gyroInvertX) })
-                                if (draft.gyroMode == AppPreferences.GYRO_MODE_AIM ||
-                                draft.gyroMode == AppPreferences.GYRO_MODE_LIGHT_GUN
-                            ) {
-                                    ToggleRow(stringResource(R.string.settings_gyro_invert_y), draft.gyroInvertY, { draft = draft.copy(gyroInvertY = it) }, helpText = stringResource(R.string.help_input_gyro_invert_y), onResetToDefault = { draft = draft.copy(gyroInvertY = defaultProfile.gyroInvertY) })
-                                }
-                            }
-                            ToggleRow(
-                                title = stringResource(R.string.settings_gamepad_right_stick_up_to_r2),
-                                checked = draft.gamepadRightStickUpToR2,
-                                onCheckedChange = { draft = draft.copy(gamepadRightStickUpToR2 = it) },
-                                helpText = stringResource(R.string.settings_help_gamepad_right_stick_up_to_r2),
-                                onResetToDefault = { draft = draft.copy(gamepadRightStickUpToR2 = defaultProfile.gamepadRightStickUpToR2) }
-                            )
-                            ToggleRow(
-                                title = stringResource(R.string.settings_gamepad_right_stick_down_to_l2),
-                                checked = draft.gamepadRightStickDownToL2,
-                                onCheckedChange = { draft = draft.copy(gamepadRightStickDownToL2 = it) },
-                                helpText = stringResource(R.string.settings_help_gamepad_right_stick_down_to_l2),
-                                onResetToDefault = { draft = draft.copy(gamepadRightStickDownToL2 = defaultProfile.gamepadRightStickDownToL2) }
-                            )
-                            ToggleRow(
-                                title = stringResource(R.string.settings_gamepad_button_haptics),
-                                checked = draft.gamepadButtonHaptics,
-                                onCheckedChange = { draft = draft.copy(gamepadButtonHaptics = it) },
-                                helpText = stringResource(R.string.settings_help_gamepad_button_haptics),
-                                onResetToDefault = { draft = draft.copy(gamepadButtonHaptics = defaultProfile.gamepadButtonHaptics) }
-                            )
-                            SliderRow(
-                                title = stringResource(R.string.settings_pressure_modifier_amount),
-                                value = draft.pressureModifierAmount.toFloat(),
-                                valueLabel = "${draft.pressureModifierAmount}%",
-                                range = 1f..100f,
-                                steps = 98,
-                                onValueChange = { draft = draft.copy(pressureModifierAmount = it.roundToInt()) },
-                                helpText = stringResource(R.string.settings_help_pressure_modifier_amount),
-                                onResetToDefault = { draft = draft.copy(pressureModifierAmount = defaultProfile.pressureModifierAmount) }
-                            )
-                            SelectionRow(
-                                title = stringResource(R.string.settings_fps_overlay_mode),
-                                options = listOf(
-                                    AppPreferences.FPS_OVERLAY_MODE_SIMPLE to stringResource(R.string.settings_fps_overlay_mode_simple),
-                                    AppPreferences.FPS_OVERLAY_MODE_DETAILED to stringResource(R.string.settings_fps_overlay_mode_detailed)
-                                ),
-                                selectedValue = draft.fpsOverlayMode,
-                                onSelected = { draft = draft.copy(fpsOverlayMode = it) },
-                                helpText = stringResource(R.string.settings_help_fps_overlay_mode),
-                                onResetToDefault = { draft = draft.copy(fpsOverlayMode = defaultProfile.fpsOverlayMode) }
-                            )
-                            HardcoreOverrideRow(draft.achievementsHardcore) { draft = draft.copy(achievementsHardcore = it) }
-                            ToggleRow(
-                                title = stringResource(R.string.settings_frame_limiter),
-                                checked = draft.frameLimitEnabled,
-                                onCheckedChange = { draft = draft.copy(frameLimitEnabled = it) },
-                                helpText = stringResource(R.string.settings_help_frame_limiter),
-                                onResetToDefault = { draft = draft.copy(frameLimitEnabled = defaultProfile.frameLimitEnabled) }
-                            )
-                            SelectionRow(
-                                title = stringResource(R.string.settings_ee_cycle_rate),
-                                options = eeCycleRateOptions(),
-                                selectedValue = draft.eeCycleRate,
-                                onSelected = { draft = draft.copy(eeCycleRate = it) },
-                                helpText = stringResource(R.string.settings_help_ee_cycle_rate),
-                                onResetToDefault = { draft = draft.copy(eeCycleRate = defaultProfile.eeCycleRate) }
-                            )
-                            SelectionRow(
-                                title = stringResource(R.string.settings_ee_cycle_skip),
-                                options = eeCycleSkipOptions(),
-                                selectedValue = draft.eeCycleSkip,
-                                onSelected = { draft = draft.copy(eeCycleSkip = it) },
-                                helpText = stringResource(R.string.settings_help_ee_cycle_skip),
-                                onResetToDefault = { draft = draft.copy(eeCycleSkip = defaultProfile.eeCycleSkip) }
-                            )
-                            SelectionRow(
-                                title = stringResource(R.string.settings_target_fps_mode),
-                                options = listOf(
-                                    0 to stringResource(R.string.settings_target_fps_auto),
-                                    1 to stringResource(R.string.settings_target_fps_manual)
-                                ),
-                                selectedValue = if (draft.targetFps <= 0) 0 else 1,
-                                onSelected = { mode ->
-                                    draft = draft.copy(
-                                        targetFps = if (mode == 0) 0 else resolveManualTargetFps(draft.targetFps, defaultProfile.targetFps)
-                                    )
-                                },
-                                helpText = stringResource(R.string.settings_help_target_fps),
-                                onResetToDefault = { draft = draft.copy(targetFps = defaultProfile.targetFps) }
-                            )
-                            if (draft.targetFps > 0) {
-                                SliderRow(
-                                    title = stringResource(R.string.settings_target_fps),
-                                    value = draft.targetFps.toFloat(),
-                                    valueLabel = draft.targetFps.toString(),
-                                    range = 20f..120f,
-                                    steps = 99,
-                                    onValueChange = { draft = draft.copy(targetFps = it.toInt()) },
-                                    helpText = stringResource(R.string.settings_help_target_fps),
-                                    onResetToDefault = { draft = draft.copy(targetFps = defaultProfile.targetFps) }
-                                )
-                            }
-                            SliderRow(
-                                title = stringResource(R.string.settings_ntsc_framerate),
-                                value = draft.ntscFramerate,
-                                valueLabel = formatFramerateHz(draft.ntscFramerate),
-                                range = 20f..120f,
-                                steps = 199,
-                                onValueChange = { draft = draft.copy(ntscFramerate = it) },
-                                valueLabelForValue = { formatFramerateHz(it) },
-                                helpText = stringResource(R.string.settings_help_ntsc_framerate),
-                                onResetToDefault = { draft = draft.copy(ntscFramerate = defaultProfile.ntscFramerate) }
-                            )
-                            SliderRow(
-                                title = stringResource(R.string.settings_pal_framerate),
-                                value = draft.palFramerate,
-                                valueLabel = formatFramerateHz(draft.palFramerate),
-                                range = 20f..120f,
-                                steps = 199,
-                                onValueChange = { draft = draft.copy(palFramerate = it) },
-                                valueLabelForValue = { formatFramerateHz(it) },
-                                helpText = stringResource(R.string.settings_help_pal_framerate),
-                                onResetToDefault = { draft = draft.copy(palFramerate = defaultProfile.palFramerate) }
-                            )
-                            ToggleRow(
-                                title = stringResource(R.string.settings_instant_vu1),
-                                checked = draft.enableInstantVu1,
-                                onCheckedChange = { draft = draft.copy(enableInstantVu1 = it) },
-                                helpText = stringResource(R.string.settings_help_instant_vu1),
-                                onResetToDefault = { draft = draft.copy(enableInstantVu1 = defaultProfile.enableInstantVu1) }
-                            )
-                            ToggleRow(
-                                title = stringResource(R.string.settings_mtvu),
-                                checked = draft.enableMtvu,
-                                onCheckedChange = { draft = draft.copy(enableMtvu = it) },
-                                helpText = stringResource(R.string.settings_help_mtvu),
-                                onResetToDefault = { draft = draft.copy(enableMtvu = defaultProfile.enableMtvu) }
-                            )
-                            ToggleRow(
-                                title = stringResource(R.string.settings_iop_thread),
-                                checked = draft.enableIopThread,
-                                onCheckedChange = { draft = draft.copy(enableIopThread = it) },
-                                helpText = stringResource(R.string.settings_help_iop_thread),
-                                onResetToDefault = { draft = draft.copy(enableIopThread = defaultProfile.enableIopThread) }
-                            )
-                            ToggleRow(
-                                title = stringResource(R.string.settings_vu_aot),
-                                checked = draft.enableVUAot,
-                                onCheckedChange = { draft = draft.copy(enableVUAot = it) },
-                                helpText = stringResource(R.string.settings_help_vu_aot),
-                                onResetToDefault = { draft = draft.copy(enableVUAot = defaultProfile.enableVUAot) }
-                            )
-                            ToggleRow(
-                                title = stringResource(R.string.settings_gs_back_thread),
-                                checked = draft.enableGsBackThread,
-                                onCheckedChange = { draft = draft.copy(enableGsBackThread = it) },
-                                helpText = stringResource(R.string.settings_help_gs_back_thread),
-                                onResetToDefault = { draft = draft.copy(enableGsBackThread = defaultProfile.enableGsBackThread) },
-                                enabled = draft.renderer != 12 && (draft.renderer == 13 || draft.hwDownloadMode != 3)
-                            )
-                            ToggleRow(
-                                title = stringResource(R.string.settings_fast_cdvd),
-                                checked = draft.enableFastCdvd,
-                                onCheckedChange = { draft = draft.copy(enableFastCdvd = it) },
-                                helpText = stringResource(R.string.settings_help_fast_cdvd),
-                                onResetToDefault = { draft = draft.copy(enableFastCdvd = defaultProfile.enableFastCdvd) }
-                            )
-                            ToggleRow(
-                                title = stringResource(R.string.settings_low_latency_mode),
-                                checked = draft.lowLatencyMode,
-                                onCheckedChange = { draft = draft.copy(lowLatencyMode = it) },
-                                helpText = stringResource(R.string.settings_help_low_latency_mode),
-                                onResetToDefault = { draft = draft.copy(lowLatencyMode = defaultProfile.lowLatencyMode) }
-                            )
-                            ToggleRow(
-                                title = stringResource(R.string.settings_skip_duplicate_frames),
-                                checked = draft.skipDuplicateFrames,
-                                onCheckedChange = { draft = draft.copy(skipDuplicateFrames = it) },
-                                helpText = stringResource(R.string.settings_help_skip_duplicate_frames),
-                                onResetToDefault = { draft = draft.copy(skipDuplicateFrames = defaultProfile.skipDuplicateFrames) }
-                            )
-                            SelectionRow(
-                                title = stringResource(R.string.settings_frame_skip),
-                                options = listOf(
-                                    0 to stringResource(R.string.settings_frame_skip_off),
-                                    1 to "1",
-                                    2 to "2",
-                                    3 to "3",
-                                    4 to "4"
-                                ),
-                                selectedValue = draft.frameSkip,
-                                onSelected = { draft = draft.copy(frameSkip = it) },
-                                helpText = stringResource(R.string.settings_help_frame_skip),
-                                onResetToDefault = { draft = draft.copy(frameSkip = defaultProfile.frameSkip) }
-                            )
-                            ToggleRow(
-                                title = stringResource(R.string.settings_enable_cheats),
-                                checked = draft.enableCheats,
-                                onCheckedChange = { draft = draft.copy(enableCheats = it) },
-                                helpText = stringResource(R.string.settings_help_cheats),
-                                onResetToDefault = { draft = draft.copy(enableCheats = defaultProfile.enableCheats) }
-                            )
-                            ToggleRow(
-                                title = stringResource(R.string.settings_game_fixes),
-                                checked = draft.enableGameFixes,
-                                onCheckedChange = { draft = draft.copy(enableGameFixes = it) },
-                                helpText = stringResource(R.string.settings_help_game_fixes),
-                                onResetToDefault = { draft = draft.copy(enableGameFixes = defaultProfile.enableGameFixes) }
-                            )
-                            ToggleRow(
-                                title = stringResource(R.string.settings_auto_gs_hw_fixes),
-                                checked = draft.autoGsHardwareFixes,
-                                onCheckedChange = { draft = draft.copy(autoGsHardwareFixes = it) },
-                                helpText = stringResource(R.string.settings_help_auto_gs_hw_fixes),
-                                onResetToDefault = { draft = draft.copy(autoGsHardwareFixes = defaultProfile.autoGsHardwareFixes) }
-                            )
-                            ToggleRow(
-                                title = stringResource(R.string.settings_ee_timing_hack),
-                                checked = draft.enableEeTimingHack,
-                                onCheckedChange = { draft = draft.copy(enableEeTimingHack = it) },
-                                helpText = stringResource(R.string.settings_help_ee_timing_hack),
-                                onResetToDefault = {
-                                    draft = draft.copy(enableEeTimingHack = defaultProfile.enableEeTimingHack)
-                                }
-                            )
-                        }
-                        EditorSection(title = stringResource(R.string.game_settings_manager_section_graphics)) {
-                            SelectionRow(
-                                title = stringResource(R.string.settings_bilinear_filtering),
-                                options = bilinearFilteringOptions(),
-                                selectedValue = draft.textureFiltering,
-                                onSelected = { draft = draft.copy(textureFiltering = it) },
-                                helpText = stringResource(R.string.settings_help_bilinear_filtering),
-                                onResetToDefault = { draft = draft.copy(textureFiltering = defaultProfile.textureFiltering) }
-                            )
-                            SelectionRow(
-                                title = stringResource(R.string.settings_trilinear_filtering),
-                                options = trilinearFilteringOptions(),
-                                selectedValue = draft.trilinearFiltering,
-                                onSelected = { draft = draft.copy(trilinearFiltering = it) },
-                                helpText = stringResource(R.string.settings_help_trilinear_filtering),
-                                onResetToDefault = { draft = draft.copy(trilinearFiltering = defaultProfile.trilinearFiltering) }
-                            )
-                            SelectionRow(
-                                title = stringResource(R.string.settings_hw_download_mode),
-                                options = hwDownloadModeOptions(),
-                                selectedValue = draft.hwDownloadMode,
-                                onSelected = { draft = draft.copy(hwDownloadMode = it) },
-                                helpText = stringResource(R.string.settings_help_hw_download_mode),
-                                onResetToDefault = { draft = draft.copy(hwDownloadMode = defaultProfile.hwDownloadMode) }
-                            )
-                            SelectionRow(
-                                title = stringResource(R.string.settings_blending_accuracy),
-                                options = blendingAccuracyOptions(),
-                                selectedValue = draft.blendingAccuracy,
-                                onSelected = { draft = draft.copy(blendingAccuracy = it) },
-                                helpText = stringResource(R.string.settings_help_blending_accuracy),
-                                onResetToDefault = { draft = draft.copy(blendingAccuracy = defaultProfile.blendingAccuracy) }
-                            )
-                            SelectionRow(
-                                title = stringResource(R.string.settings_texture_preloading),
-                                options = texturePreloadingOptions(),
-                                selectedValue = draft.texturePreloading,
-                                onSelected = { draft = draft.copy(texturePreloading = it) },
-                                helpText = stringResource(R.string.settings_help_texture_preloading),
-                                onResetToDefault = { draft = draft.copy(texturePreloading = defaultProfile.texturePreloading) }
-                            )
-                            SelectionRow(
-                                title = stringResource(R.string.settings_anisotropic_filtering),
-                                options = anisotropicFilteringOptions(),
-                                selectedValue = draft.anisotropicFiltering,
-                                onSelected = { draft = draft.copy(anisotropicFiltering = it) },
-                                helpText = stringResource(R.string.settings_help_anisotropic_filtering),
-                                onResetToDefault = { draft = draft.copy(anisotropicFiltering = defaultProfile.anisotropicFiltering) }
-                            )
-                            ToggleRow(
-                                title = stringResource(R.string.settings_fxaa),
-                                checked = draft.enableFxaa,
-                                onCheckedChange = { draft = draft.copy(enableFxaa = it) },
-                                helpText = stringResource(R.string.settings_help_fxaa),
-                                onResetToDefault = { draft = draft.copy(enableFxaa = defaultProfile.enableFxaa) }
-                            )
-                            SelectionRow(
-                                title = stringResource(R.string.settings_sgsr),
-                                options = sgsrModeOptions(),
-                                selectedValue = draft.sgsrMode,
-                                onSelected = { draft = draft.copy(sgsrMode = it) },
-                                helpText = stringResource(R.string.settings_help_sgsr),
-                                onResetToDefault = { draft = draft.copy(sgsrMode = defaultProfile.sgsrMode) }
-                            )
-                            SelectionRow(
-                                title = stringResource(R.string.settings_cas),
-                                options = casModeOptions(),
-                                selectedValue = draft.casMode,
-                                onSelected = { draft = draft.copy(casMode = it) },
-                                helpText = stringResource(R.string.settings_help_cas),
-                                onResetToDefault = { draft = draft.copy(casMode = defaultProfile.casMode) }
-                            )
-                            if (draft.casMode != 0) {
-                                SliderRow(
-                                    title = stringResource(R.string.settings_cas_sharpness),
-                                    value = draft.casSharpness.toFloat(),
-                                    valueLabel = stringResource(
-                                        R.string.settings_cas_sharpness_value,
-                                        draft.casSharpness
-                                    ),
-                                    range = 0f..100f,
-                                    steps = 99,
-                                    onValueChange = { draft = draft.copy(casSharpness = it.toInt()) },
-                                    helpText = stringResource(R.string.settings_help_cas_sharpness),
-                                    onResetToDefault = { draft = draft.copy(casSharpness = defaultProfile.casSharpness) }
-                                )
-                            }
-                            SelectionRow(
-                                title = stringResource(R.string.settings_tv_shader),
-                                options = tvShaderOptions(),
-                                selectedValue = draft.tvShader,
-                                onSelected = { draft = draft.copy(tvShader = it) },
-                                helpText = stringResource(R.string.settings_help_tv_shader),
-                                onResetToDefault = { draft = draft.copy(tvShader = defaultProfile.tvShader) }
-                            )
-                            ToggleRow(
-                                title = stringResource(R.string.settings_hw_mipmapping),
-                                checked = draft.enableHwMipmapping,
-                                onCheckedChange = { draft = draft.copy(enableHwMipmapping = it) },
-                                helpText = stringResource(R.string.settings_help_hw_mipmapping),
-                                onResetToDefault = { draft = draft.copy(enableHwMipmapping = defaultProfile.enableHwMipmapping) }
-                            )
-                        }
-                        EditorSection(title = stringResource(R.string.game_settings_manager_section_screen)) {
-                            SliderRow(
-                                title = stringResource(R.string.settings_shadeboost_brightness),
-                                value = draft.shadeBoostBrightness.toFloat(),
-                                valueLabel = draft.shadeBoostBrightness.toString(),
-                                valueLabelForValue = { it.roundToInt().toString() },
-                                range = 1f..100f,
-                                steps = 98,
-                                onValueChange = {
-                                    val brightness = it.toInt()
-                                    draft = draft.copy(
-                                        shadeBoostEnabled = isShadeBoostActive(
-                                            brightness = brightness,
-                                            contrast = draft.shadeBoostContrast,
-                                            saturation = draft.shadeBoostSaturation,
-                                            gamma = draft.shadeBoostGamma
-                                        ),
-                                        shadeBoostBrightness = brightness
-                                    )
-                                },
-                                helpText = stringResource(R.string.settings_help_shadeboost_brightness),
-                                onResetToDefault = {
-                                    draft = draft.copy(
-                                        shadeBoostEnabled = defaultProfile.shadeBoostEnabled,
-                                        shadeBoostBrightness = defaultProfile.shadeBoostBrightness
-                                    )
-                                }
-                            )
-                            SliderRow(
-                                title = stringResource(R.string.settings_shadeboost_contrast),
-                                value = draft.shadeBoostContrast.toFloat(),
-                                valueLabel = draft.shadeBoostContrast.toString(),
-                                valueLabelForValue = { it.roundToInt().toString() },
-                                range = 1f..100f,
-                                steps = 98,
-                                onValueChange = {
-                                    val contrast = it.toInt()
-                                    draft = draft.copy(
-                                        shadeBoostEnabled = isShadeBoostActive(
-                                            brightness = draft.shadeBoostBrightness,
-                                            contrast = contrast,
-                                            saturation = draft.shadeBoostSaturation,
-                                            gamma = draft.shadeBoostGamma
-                                        ),
-                                        shadeBoostContrast = contrast
-                                    )
-                                },
-                                helpText = stringResource(R.string.settings_help_shadeboost_contrast),
-                                onResetToDefault = {
-                                    draft = draft.copy(
-                                        shadeBoostEnabled = defaultProfile.shadeBoostEnabled,
-                                        shadeBoostContrast = defaultProfile.shadeBoostContrast
-                                    )
-                                }
-                            )
-                            SliderRow(
-                                title = stringResource(R.string.settings_shadeboost_saturation),
-                                value = draft.shadeBoostSaturation.toFloat(),
-                                valueLabel = draft.shadeBoostSaturation.toString(),
-                                valueLabelForValue = { it.roundToInt().toString() },
-                                range = 1f..100f,
-                                steps = 98,
-                                onValueChange = {
-                                    val saturation = it.toInt()
-                                    draft = draft.copy(
-                                        shadeBoostEnabled = isShadeBoostActive(
-                                            brightness = draft.shadeBoostBrightness,
-                                            contrast = draft.shadeBoostContrast,
-                                            saturation = saturation,
-                                            gamma = draft.shadeBoostGamma
-                                        ),
-                                        shadeBoostSaturation = saturation
-                                    )
-                                },
-                                helpText = stringResource(R.string.settings_help_shadeboost_saturation),
-                                onResetToDefault = {
-                                    draft = draft.copy(
-                                        shadeBoostEnabled = defaultProfile.shadeBoostEnabled,
-                                        shadeBoostSaturation = defaultProfile.shadeBoostSaturation
-                                    )
-                                }
-                            )
-                            SliderRow(
-                                title = stringResource(R.string.settings_shadeboost_gamma),
-                                value = draft.shadeBoostGamma.toFloat(),
-                                valueLabel = draft.shadeBoostGamma.toString(),
-                                valueLabelForValue = { it.roundToInt().toString() },
-                                range = 1f..100f,
-                                steps = 98,
-                                onValueChange = {
-                                    val gamma = it.toInt()
-                                    draft = draft.copy(
-                                        shadeBoostEnabled = isShadeBoostActive(
-                                            brightness = draft.shadeBoostBrightness,
-                                            contrast = draft.shadeBoostContrast,
-                                            saturation = draft.shadeBoostSaturation,
-                                            gamma = gamma
-                                        ),
-                                        shadeBoostGamma = gamma
-                                    )
-                                },
-                                helpText = stringResource(R.string.settings_help_shadeboost_gamma),
-                                onResetToDefault = {
-                                    draft = draft.copy(
-                                        shadeBoostEnabled = defaultProfile.shadeBoostEnabled,
-                                        shadeBoostGamma = defaultProfile.shadeBoostGamma
-                                    )
-                                }
-                            )
-                        }
-                        EditorSection(title = stringResource(R.string.settings_image_processing)) {
-                            SelectionRow(
-                                title = stringResource(R.string.settings_deinterlacing),
-                                options = deinterlacingOptions(),
-                                selectedValue = draft.deinterlaceMode,
-                                onSelected = { draft = draft.copy(deinterlaceMode = it) },
-                                helpText = stringResource(R.string.settings_help_deinterlacing),
-                                onResetToDefault = { draft = draft.copy(deinterlaceMode = defaultProfile.deinterlaceMode) }
-                            )
-                            SelectionRow(
-                                title = stringResource(R.string.settings_dithering),
-                                options = ditheringOptions(),
-                                selectedValue = draft.dithering,
-                                onSelected = { draft = draft.copy(dithering = it) },
-                                helpText = stringResource(R.string.settings_help_dithering),
-                                onResetToDefault = { draft = draft.copy(dithering = defaultProfile.dithering) }
-                            )
-                        }
-                        EditorSection(title = stringResource(R.string.settings_patches_section)) {
-                            ToggleRow(
-                                title = stringResource(R.string.settings_widescreen_patches),
-                                checked = draft.enableWidescreenPatches,
-                                onCheckedChange = { draft = draft.copy(enableWidescreenPatches = it) },
-                                helpText = stringResource(R.string.settings_help_widescreen_patches),
-                                onResetToDefault = { draft = draft.copy(enableWidescreenPatches = defaultProfile.enableWidescreenPatches) }
-                            )
-                            ToggleRow(
-                                title = stringResource(R.string.settings_no_interlacing_patches),
-                                checked = draft.enableNoInterlacingPatches,
-                                onCheckedChange = { draft = draft.copy(enableNoInterlacingPatches = it) },
-                                helpText = stringResource(R.string.settings_help_no_interlacing_patches),
-                                onResetToDefault = { draft = draft.copy(enableNoInterlacingPatches = defaultProfile.enableNoInterlacingPatches) }
-                            )
-                            ToggleRow(
-                                title = stringResource(R.string.settings_anti_blur),
-                                checked = draft.antiBlur,
-                                onCheckedChange = { draft = draft.copy(antiBlur = it) },
-                                helpText = stringResource(R.string.settings_help_anti_blur),
-                                onResetToDefault = { draft = draft.copy(antiBlur = defaultProfile.antiBlur) }
-                            )
-                        }
-                        EditorSection(title = stringResource(R.string.settings_hardware_fixes)) {
-                            SelectionRow(
-                                title = stringResource(R.string.settings_cpu_sprite_render_size),
-                                options = cpuSpriteRenderSizeOptions(),
-                                selectedValue = draft.cpuSpriteRenderSize,
-                                onSelected = { draft = draft.copy(cpuSpriteRenderSize = it) },
-                                helpText = stringResource(R.string.settings_help_cpu_sprite_render_size),
-                                onResetToDefault = { draft = draft.copy(cpuSpriteRenderSize = defaultProfile.cpuSpriteRenderSize) }
-                            )
-                            SelectionRow(
-                                title = stringResource(R.string.settings_cpu_sprite_render_level),
-                                options = cpuSpriteRenderLevelOptions(),
-                                selectedValue = draft.cpuSpriteRenderLevel,
-                                onSelected = { draft = draft.copy(cpuSpriteRenderLevel = it) },
-                                helpText = stringResource(R.string.settings_help_cpu_sprite_render_level),
-                                onResetToDefault = { draft = draft.copy(cpuSpriteRenderLevel = defaultProfile.cpuSpriteRenderLevel) }
-                            )
-                            SelectionRow(
-                                title = stringResource(R.string.settings_software_clut_render),
-                                options = softwareClutRenderOptions(),
-                                selectedValue = draft.softwareClutRender,
-                                onSelected = { draft = draft.copy(softwareClutRender = it) },
-                                helpText = stringResource(R.string.settings_help_software_clut_render),
-                                onResetToDefault = { draft = draft.copy(softwareClutRender = defaultProfile.softwareClutRender) }
-                            )
-                            SelectionRow(
-                                title = stringResource(R.string.settings_gpu_target_clut),
-                                options = gpuTargetClutOptions(),
-                                selectedValue = draft.gpuTargetClutMode,
-                                onSelected = { draft = draft.copy(gpuTargetClutMode = it) },
-                                helpText = stringResource(R.string.settings_help_gpu_target_clut),
-                                onResetToDefault = { draft = draft.copy(gpuTargetClutMode = defaultProfile.gpuTargetClutMode) }
-                            )
-                            SelectionRow(
-                                title = stringResource(R.string.settings_auto_flush_hardware),
-                                options = autoFlushHardwareOptions(),
-                                selectedValue = draft.autoFlushHardware,
-                                onSelected = { draft = draft.copy(autoFlushHardware = it) },
-                                helpText = stringResource(R.string.settings_help_auto_flush_hardware),
-                                onResetToDefault = { draft = draft.copy(autoFlushHardware = defaultProfile.autoFlushHardware) }
-                            )
-                            SliderRow(
-                                title = stringResource(R.string.settings_skip_draw_start),
-                                value = draft.skipDrawStart.toFloat(),
-                                valueLabel = draft.skipDrawStart.toString(),
-                                range = 0f..100f,
-                                steps = 99,
-                                onValueChange = { draft = draft.copy(skipDrawStart = it.toInt()) },
-                                helpText = stringResource(R.string.settings_help_skip_draw_start),
-                                onResetToDefault = { draft = draft.copy(skipDrawStart = defaultProfile.skipDrawStart) }
-                            )
-                            SliderRow(
-                                title = stringResource(R.string.settings_skip_draw_end),
-                                value = draft.skipDrawEnd.toFloat(),
-                                valueLabel = draft.skipDrawEnd.toString(),
-                                range = 0f..100f,
-                                steps = 99,
-                                onValueChange = { draft = draft.copy(skipDrawEnd = it.toInt()) },
-                                helpText = stringResource(R.string.settings_help_skip_draw_end),
-                                onResetToDefault = { draft = draft.copy(skipDrawEnd = defaultProfile.skipDrawEnd) }
-                            )
-                            ToggleRow(
-                                title = stringResource(R.string.settings_cpu_framebuffer_conversion),
-                                checked = draft.cpuFramebufferConversion,
-                                onCheckedChange = { draft = draft.copy(cpuFramebufferConversion = it) },
-                                helpText = stringResource(R.string.settings_help_cpu_framebuffer_conversion),
-                                onResetToDefault = { draft = draft.copy(cpuFramebufferConversion = defaultProfile.cpuFramebufferConversion) }
-                            )
-                            ToggleRow(
-                                title = stringResource(R.string.settings_disable_depth_conversion),
-                                checked = draft.disableDepthConversion,
-                                onCheckedChange = { draft = draft.copy(disableDepthConversion = it) },
-                                helpText = stringResource(R.string.settings_help_disable_depth_conversion),
-                                onResetToDefault = { draft = draft.copy(disableDepthConversion = defaultProfile.disableDepthConversion) }
-                            )
-                            ToggleRow(
-                                title = stringResource(R.string.settings_disable_safe_features),
-                                checked = draft.disableSafeFeatures,
-                                onCheckedChange = { draft = draft.copy(disableSafeFeatures = it) },
-                                helpText = stringResource(R.string.settings_help_disable_safe_features),
-                                onResetToDefault = { draft = draft.copy(disableSafeFeatures = defaultProfile.disableSafeFeatures) }
-                            )
-                            ToggleRow(
-                                title = stringResource(R.string.settings_disable_render_fixes),
-                                checked = draft.disableRenderFixes,
-                                onCheckedChange = { draft = draft.copy(disableRenderFixes = it) },
-                                helpText = stringResource(R.string.settings_help_disable_render_fixes),
-                                onResetToDefault = { draft = draft.copy(disableRenderFixes = defaultProfile.disableRenderFixes) }
-                            )
-                            ToggleRow(
-                                title = stringResource(R.string.settings_preload_frame_data),
-                                checked = draft.preloadFrameData,
-                                onCheckedChange = { draft = draft.copy(preloadFrameData = it) },
-                                helpText = stringResource(R.string.settings_help_preload_frame_data),
-                                onResetToDefault = { draft = draft.copy(preloadFrameData = defaultProfile.preloadFrameData) }
-                            )
-                            ToggleRow(
-                                title = stringResource(R.string.settings_disable_partial_invalidation),
-                                checked = draft.disablePartialInvalidation,
-                                onCheckedChange = { draft = draft.copy(disablePartialInvalidation = it) },
-                                helpText = stringResource(R.string.settings_help_disable_partial_invalidation),
-                                onResetToDefault = { draft = draft.copy(disablePartialInvalidation = defaultProfile.disablePartialInvalidation) }
-                            )
-                            SelectionRow(
-                                title = stringResource(R.string.settings_texture_inside_rt),
-                                options = textureInsideRtOptions(),
-                                selectedValue = draft.textureInsideRt,
-                                onSelected = { draft = draft.copy(textureInsideRt = it) },
-                                helpText = stringResource(R.string.settings_help_texture_inside_rt),
-                                onResetToDefault = { draft = draft.copy(textureInsideRt = defaultProfile.textureInsideRt) },
-                                alwaysScroll = true
-                            )
-                            ToggleRow(
-                                title = stringResource(R.string.settings_read_targets_on_close),
-                                checked = draft.readTargetsOnClose,
-                                onCheckedChange = { draft = draft.copy(readTargetsOnClose = it) },
-                                helpText = stringResource(R.string.settings_help_read_targets_on_close),
-                                onResetToDefault = { draft = draft.copy(readTargetsOnClose = defaultProfile.readTargetsOnClose) }
-                            )
-                            ToggleRow(
-                                title = stringResource(R.string.settings_estimate_texture_region),
-                                checked = draft.estimateTextureRegion,
-                                onCheckedChange = { draft = draft.copy(estimateTextureRegion = it) },
-                                helpText = stringResource(R.string.settings_help_estimate_texture_region),
-                                onResetToDefault = { draft = draft.copy(estimateTextureRegion = defaultProfile.estimateTextureRegion) }
-                            )
-                            ToggleRow(
-                                title = stringResource(R.string.settings_gpu_palette_conversion),
-                                checked = draft.gpuPaletteConversion,
-                                onCheckedChange = { draft = draft.copy(gpuPaletteConversion = it) },
-                                helpText = stringResource(R.string.settings_help_gpu_palette_conversion),
-                                onResetToDefault = { draft = draft.copy(gpuPaletteConversion = defaultProfile.gpuPaletteConversion) }
-                            )
-                        }
-                        EditorSection(title = stringResource(R.string.settings_upscaling_fixes)) {
-                            SelectionRow(
-                                title = stringResource(R.string.settings_half_pixel_offset),
-                                options = halfPixelOffsetOptions(),
-                                selectedValue = draft.halfPixelOffset,
-                                onSelected = { draft = draft.copy(halfPixelOffset = it) },
-                                helpText = stringResource(R.string.settings_help_half_pixel_offset),
-                                onResetToDefault = { draft = draft.copy(halfPixelOffset = defaultProfile.halfPixelOffset) }
-                            )
-                            SelectionRow(
-                                title = stringResource(R.string.settings_native_scaling),
-                                options = nativeScalingOptions(),
-                                selectedValue = draft.nativeScaling,
-                                onSelected = { draft = draft.copy(nativeScaling = it) },
-                                helpText = stringResource(R.string.settings_help_native_scaling),
-                                onResetToDefault = { draft = draft.copy(nativeScaling = defaultProfile.nativeScaling) }
-                            )
-                            SelectionRow(
-                                title = stringResource(R.string.settings_round_sprite),
-                                options = roundSpriteOptions(),
-                                selectedValue = draft.roundSprite,
-                                onSelected = { draft = draft.copy(roundSprite = it) },
-                                helpText = stringResource(R.string.settings_help_round_sprite),
-                                onResetToDefault = { draft = draft.copy(roundSprite = defaultProfile.roundSprite) }
-                            )
-                            SelectionRow(
-                                title = stringResource(R.string.settings_bilinear_upscale),
-                                options = bilinearUpscaleOptions(),
-                                selectedValue = draft.bilinearUpscale,
-                                onSelected = { draft = draft.copy(bilinearUpscale = it) },
-                                helpText = stringResource(R.string.settings_help_bilinear_upscale),
-                                onResetToDefault = { draft = draft.copy(bilinearUpscale = defaultProfile.bilinearUpscale) }
-                            )
-                            SliderRow(
-                                title = stringResource(R.string.settings_texture_offset_x),
-                                value = draft.textureOffsetX.toFloat(),
-                                valueLabel = draft.textureOffsetX.toString(),
-                                range = -512f..512f,
-                                steps = 1023,
-                                onValueChange = { draft = draft.copy(textureOffsetX = it.toInt()) },
-                                helpText = stringResource(R.string.settings_help_texture_offset_x),
-                                onResetToDefault = { draft = draft.copy(textureOffsetX = defaultProfile.textureOffsetX) }
-                            )
-                            SliderRow(
-                                title = stringResource(R.string.settings_texture_offset_y),
-                                value = draft.textureOffsetY.toFloat(),
-                                valueLabel = draft.textureOffsetY.toString(),
-                                range = -512f..512f,
-                                steps = 1023,
-                                onValueChange = { draft = draft.copy(textureOffsetY = it.toInt()) },
-                                helpText = stringResource(R.string.settings_help_texture_offset_y),
-                                onResetToDefault = { draft = draft.copy(textureOffsetY = defaultProfile.textureOffsetY) }
-                            )
-                            ToggleRow(
-                                title = stringResource(R.string.settings_align_sprite),
-                                checked = draft.alignSprite,
-                                onCheckedChange = { draft = draft.copy(alignSprite = it) },
-                                helpText = stringResource(R.string.settings_help_align_sprite),
-                                onResetToDefault = { draft = draft.copy(alignSprite = defaultProfile.alignSprite) }
-                            )
-                            ToggleRow(
-                                title = stringResource(R.string.settings_merge_sprite),
-                                checked = draft.mergeSprite,
-                                onCheckedChange = { draft = draft.copy(mergeSprite = it) },
-                                helpText = stringResource(R.string.settings_help_merge_sprite),
-                                onResetToDefault = { draft = draft.copy(mergeSprite = defaultProfile.mergeSprite) }
-                            )
-                            ToggleRow(
-                                title = stringResource(R.string.settings_force_even_sprite_position),
-                                checked = draft.forceEvenSpritePosition,
-                                onCheckedChange = { draft = draft.copy(forceEvenSpritePosition = it) },
-                                helpText = stringResource(R.string.settings_help_force_even_sprite_position),
-                                onResetToDefault = { draft = draft.copy(forceEvenSpritePosition = defaultProfile.forceEvenSpritePosition) }
-                            )
-                            ToggleRow(
-                                title = stringResource(R.string.settings_native_palette_draw),
-                                checked = draft.nativePaletteDraw,
-                                onCheckedChange = { draft = draft.copy(nativePaletteDraw = it) },
-                                helpText = stringResource(R.string.settings_help_native_palette_draw),
-                                onResetToDefault = { draft = draft.copy(nativePaletteDraw = defaultProfile.nativePaletteDraw) }
-                            )
-                        }
-                    }
-                    HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
-                    Button(
-                        onClick = onDismiss,
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = neonShape(18.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.primary,
-                            contentColor = MaterialTheme.colorScheme.onPrimary
-                        )
-                    ) {
-                        Text(
-                            text = stringResource(R.string.cancel),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.padding(vertical = 6.dp)
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun GameSettingsEditorHeader(
-    profile: PerGameSettings,
-    modifier: Modifier = Modifier
-) {
-    Row(
-        modifier = modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Surface(
-            modifier = Modifier.size(58.dp),
-            shape = neonShape(18.dp),
-            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.78f)
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(
-                    imageVector = Icons.Rounded.Tune,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(30.dp)
-                )
-            }
-        }
-        Spacer(modifier = Modifier.width(14.dp))
-
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(2.dp)
-        ) {
-            Text(
-                text = stringResource(R.string.game_settings_manager_editor_eyebrow),
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.primary
-            )
-            Text(
-                text = profile.gameTitle,
-                style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            profile.gameSerial?.takeIf { it.isNotBlank() }?.let { serial ->
-                Text(
-                    text = serial,
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
-    }
-}
-
-@Composable
 private fun EditorSection(
     title: String,
     content: @Composable () -> Unit
@@ -3574,7 +2051,7 @@ private fun SelectionRow(
     val resetToast = stringResource(R.string.settings_reset_to_default_toast)
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(
-            modifier = Modifier.combinedClickable(
+            modifier = Modifier.focusText().combinedClickable(
                 interactionSource = interactionSource,
                 indication = null,
                 onClick = {},
@@ -3606,17 +2083,10 @@ private fun SelectionRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 items(options, key = { it.first }) { (value, label) ->
-                    val optionInteractionSource = remember { MutableInteractionSource() }
                     FilterChip(
-                        modifier = Modifier.tvGamepadFocusableCard(
-                            shape = neonShape(16.dp),
-                            interactionSource = optionInteractionSource,
-                            addFocusTarget = false
-                        ),
                         shape = neonChipShape(),
                         selected = selectedValue == value,
-                        onClick = { onSelected(value) },
-                        interactionSource = optionInteractionSource,
+                        onClick = { onSelected(value) },
                         colors = premiumFilterChipColors(),
                         label = { Text(label) }
                     )
@@ -3629,17 +2099,10 @@ private fun SelectionRow(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 options.forEach { (value, label) ->
-                    val optionInteractionSource = remember { MutableInteractionSource() }
                     FilterChip(
-                        modifier = Modifier.tvGamepadFocusableCard(
-                            shape = neonShape(16.dp),
-                            interactionSource = optionInteractionSource,
-                            addFocusTarget = false
-                        ),
                         shape = neonChipShape(),
                         selected = selectedValue == value,
-                        onClick = { onSelected(value) },
-                        interactionSource = optionInteractionSource,
+                        onClick = { onSelected(value) },
                         colors = premiumFilterChipColors(),
                         label = { Text(label) }
                     )
@@ -3663,7 +2126,7 @@ private fun BitmaskChoiceRow(
     val resetToast = stringResource(R.string.settings_reset_to_default_toast)
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(
-            modifier = Modifier.combinedClickable(
+            modifier = Modifier.focusText().combinedClickable(
                 interactionSource = interactionSource,
                 indication = null,
                 onClick = {},
@@ -3694,17 +2157,10 @@ private fun BitmaskChoiceRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             items(options, key = { it.first }) { (metric, label) ->
-                val optionInteractionSource = remember { MutableInteractionSource() }
                 FilterChip(
-                    modifier = Modifier.tvGamepadFocusableCard(
-                        shape = neonShape(16.dp),
-                        interactionSource = optionInteractionSource,
-                        addFocusTarget = false
-                    ),
                     shape = neonChipShape(),
                     selected = PerformanceOverlayMetrics.isEnabled(selectedMask, metric),
-                    onClick = { onToggle(metric) },
-                    interactionSource = optionInteractionSource,
+                    onClick = { onToggle(metric) },
                     colors = premiumFilterChipColors(),
                     label = { Text(label) }
                 )
@@ -3730,6 +2186,8 @@ private fun ToggleRow(
         modifier = Modifier
             .fillMaxWidth()
             .graphicsLayer { alpha = if (enabled) 1f else 0.45f }
+            .focusFrame(shape)
+            .border(cardOutline(), shape)
             .combinedClickable(
                 enabled = enabled,
                 interactionSource = interactionSource,
@@ -3741,11 +2199,6 @@ private fun ToggleRow(
                         Toast.makeText(context, resetToast, Toast.LENGTH_SHORT).show()
                     }
                 }
-            )
-            .gamepadFocusableCard(
-                shape = shape,
-                interactionSource = interactionSource,
-                addFocusTarget = false
             )
             .padding(horizontal = 10.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -3797,6 +2250,7 @@ private fun SliderRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .focusText()
                 .combinedClickable(
                     interactionSource = interactionSource,
                     indication = null,
@@ -4156,70 +2610,6 @@ private fun ManagerGamepadBindingRow(
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun gamepadPlayerLabel(padIndex: Int): String {
-    return stringResource(
-        if (padIndex == 0) R.string.settings_gamepad_player_1 else R.string.settings_gamepad_player_2
-    )
-}
-
-@Composable
-private fun ProfileActionIconButton(
-    modifier: Modifier = Modifier,
-    icon: ImageVector,
-    title: String,
-    onClick: () -> Unit,
-    destructive: Boolean = false
-) {
-    Surface(
-        modifier = modifier,
-        shape = neonShape(18.dp),
-        color = if (destructive) {
-            MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.22f)
-        } else {
-            MaterialTheme.colorScheme.primary.copy(alpha = 0.08f)
-        },
-        border = BorderStroke(
-            width = 1.dp,
-            color = if (destructive) {
-                MaterialTheme.colorScheme.error.copy(alpha = 0.12f)
-            } else {
-                MaterialTheme.colorScheme.primary.copy(alpha = 0.10f)
-            }
-        ),
-        onClick = onClick
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(46.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = title,
-                tint = if (destructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(22.dp)
-            )
-        }
-    }
-}
-
-@Composable
-private fun ProfileBadge(text: String) {
-    Surface(
-        shape = neonShape(999.dp),
-        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
-    ) {
-        Text(
-            text = text,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-            color = MaterialTheme.colorScheme.primary
-        )
     }
 }
 
@@ -4653,47 +3043,6 @@ private fun eeCycleSkipOptions(): List<Pair<Int, String>> = listOf(
 )
 
 @Composable
-private fun floatRoundModeOptions(): List<Pair<Int, String>> = listOf(
-    AppPreferences.FLOAT_ROUND_NEAREST to stringResource(R.string.settings_float_round_nearest),
-    AppPreferences.FLOAT_ROUND_NEGATIVE to stringResource(R.string.settings_float_round_negative),
-    AppPreferences.FLOAT_ROUND_POSITIVE to stringResource(R.string.settings_float_round_positive),
-    AppPreferences.FLOAT_ROUND_CHOP to stringResource(R.string.settings_float_round_chop)
-)
-
-@Composable
-private fun eeFpuClampingModeOptions(): List<Pair<Int, String>> = listOf(
-    AppPreferences.CLAMPING_NONE to stringResource(R.string.settings_clamping_none),
-    AppPreferences.CLAMPING_NORMAL to stringResource(R.string.settings_clamping_normal),
-    AppPreferences.CLAMPING_EXTRA to stringResource(R.string.settings_clamping_extra),
-    AppPreferences.CLAMPING_FULL to stringResource(R.string.settings_clamping_full)
-)
-
-@Composable
-private fun vuClampingModeOptions(): List<Pair<Int, String>> = listOf(
-    AppPreferences.CLAMPING_NONE to stringResource(R.string.settings_clamping_none),
-    AppPreferences.CLAMPING_NORMAL to stringResource(R.string.settings_clamping_normal),
-    AppPreferences.CLAMPING_EXTRA to stringResource(R.string.settings_clamping_extra),
-    AppPreferences.CLAMPING_FULL to stringResource(R.string.settings_clamping_extra_sign)
-)
-
-@Composable
-private fun blendingAccuracyOptions(): List<Pair<Int, String>> = listOf(
-    0 to stringResource(R.string.settings_blending_accuracy_minimum),
-    1 to stringResource(R.string.settings_blending_accuracy_basic),
-    2 to stringResource(R.string.settings_blending_accuracy_medium),
-    3 to stringResource(R.string.settings_blending_accuracy_high),
-    4 to stringResource(R.string.settings_blending_accuracy_full),
-    5 to stringResource(R.string.settings_blending_accuracy_maximum)
-)
-
-@Composable
-private fun texturePreloadingOptions(): List<Pair<Int, String>> = listOf(
-    0 to stringResource(R.string.settings_texture_preloading_none),
-    1 to stringResource(R.string.settings_texture_preloading_partial),
-    2 to stringResource(R.string.settings_texture_preloading_full)
-)
-
-@Composable
 private fun anisotropicFilteringOptions(): List<Pair<Int, String>> = listOf(
     0 to stringResource(R.string.settings_aniso_off),
     2 to "2x",
@@ -4701,253 +3050,6 @@ private fun anisotropicFilteringOptions(): List<Pair<Int, String>> = listOf(
     8 to "8x",
     16 to "16x"
 )
-
-@Composable
-private fun bilinearFilteringOptions(): List<Pair<Int, String>> = listOf(
-    0 to stringResource(R.string.settings_bilinear_filtering_nearest),
-    1 to stringResource(R.string.settings_bilinear_filtering_forced),
-    2 to stringResource(R.string.settings_bilinear_filtering_ps2),
-    3 to stringResource(R.string.settings_bilinear_filtering_no_sprite)
-)
-
-@Composable
-private fun trilinearFilteringOptions(): List<Pair<Int, String>> = listOf(
-    -1 to stringResource(R.string.settings_trilinear_filtering_auto),
-    0 to stringResource(R.string.settings_trilinear_filtering_off),
-    1 to stringResource(R.string.settings_trilinear_filtering_ps2),
-    2 to stringResource(R.string.settings_trilinear_filtering_forced)
-)
-
-@Composable
-private fun hwDownloadModeOptions(): List<Pair<Int, String>> = listOf(
-    0 to stringResource(R.string.settings_hw_download_mode_accurate),
-    1 to stringResource(R.string.settings_hw_download_mode_force_full),
-    2 to stringResource(R.string.settings_hw_download_mode_no_readbacks),
-    3 to stringResource(R.string.settings_hw_download_mode_unsynchronized),
-    4 to stringResource(R.string.settings_hw_download_mode_disabled)
-)
-
-@Composable
-private fun touchHapticsPresetOptions(): List<Pair<Int, String>> = listOf(
-    AppPreferences.TOUCH_HAPTICS_PRESET_SOFT to stringResource(R.string.settings_touch_haptics_preset_soft),
-    AppPreferences.TOUCH_HAPTICS_PRESET_BALANCED to stringResource(R.string.settings_touch_haptics_preset_balanced),
-    AppPreferences.TOUCH_HAPTICS_PRESET_CRISP to stringResource(R.string.settings_touch_haptics_preset_crisp),
-    AppPreferences.TOUCH_HAPTICS_PRESET_STRONG to stringResource(R.string.settings_touch_haptics_preset_strong)
-)
-
-@Composable
-private fun gyroStickOptions(): List<Pair<Int, String>> = listOf(
-    AppPreferences.GYRO_STICK_RIGHT to stringResource(R.string.settings_stick_toggle_right),
-    AppPreferences.GYRO_STICK_LEFT to stringResource(R.string.settings_stick_toggle_left)
-)
-
-@Composable
-private fun lightGunAimOptions(): List<Pair<Int, String>> = listOf(
-    AppPreferences.LIGHT_GUN_AIM_GYRO to stringResource(R.string.settings_light_gun_aim_gyro),
-    AppPreferences.LIGHT_GUN_AIM_LEFT_STICK to stringResource(R.string.settings_stick_toggle_left),
-    AppPreferences.LIGHT_GUN_AIM_RIGHT_STICK to stringResource(R.string.settings_stick_toggle_right)
-)
-
-@Composable
-private fun gyroModeOptions(
-    stickTarget: Int = AppPreferences.DEFAULT_GYRO_STICK_TARGET
-): List<Pair<Int, String>> = listOf(
-    AppPreferences.GYRO_MODE_OFF to stringResource(R.string.settings_gyro_off),
-    AppPreferences.GYRO_MODE_AIM to stringResource(
-        if (stickTarget == AppPreferences.GYRO_STICK_LEFT) {
-            R.string.settings_gyro_aim_left
-        } else {
-            R.string.settings_gyro_aim
-        }
-    ),
-    AppPreferences.GYRO_MODE_STEERING to stringResource(R.string.settings_gyro_steering),
-    AppPreferences.GYRO_MODE_LIGHT_GUN to stringResource(R.string.settings_gyro_mode_light_gun)
-)
-
-@Composable
-private fun casModeOptions(): List<Pair<Int, String>> = listOf(
-    0 to stringResource(R.string.settings_cas_mode_off),
-    1 to stringResource(R.string.settings_cas_mode_sharpen_only),
-    2 to stringResource(R.string.settings_cas_mode_sharpen_resize)
-)
-
-@Composable
-private fun sgsrModeOptions(): List<Pair<Int, String>> = listOf(
-    0 to stringResource(R.string.settings_sgsr_off),
-    1 to stringResource(R.string.settings_sgsr_quality),
-    2 to stringResource(R.string.settings_sgsr_balanced),
-    3 to stringResource(R.string.settings_sgsr_performance)
-)
-
-@Composable
-private fun tvShaderOptions(): List<Pair<Int, String>> = listOf(
-    0 to stringResource(R.string.settings_tv_shader_none),
-    1 to stringResource(R.string.settings_tv_shader_scanline),
-    2 to stringResource(R.string.settings_tv_shader_diagonal),
-    3 to stringResource(R.string.settings_tv_shader_triangular),
-    4 to stringResource(R.string.settings_tv_shader_wave),
-    5 to stringResource(R.string.settings_tv_shader_lottes_crt),
-    6 to stringResource(R.string.settings_tv_shader_4x_rgss),
-    7 to stringResource(R.string.settings_tv_shader_nx_agss)
-)
-
-@Composable
-private fun deinterlacingOptions(): List<Pair<Int, String>> = listOf(
-    0 to stringResource(R.string.settings_deinterlacing_automatic),
-    1 to stringResource(R.string.settings_deinterlacing_off),
-    2 to stringResource(R.string.settings_deinterlacing_weave_tff),
-    3 to stringResource(R.string.settings_deinterlacing_weave_bff),
-    4 to stringResource(R.string.settings_deinterlacing_bob_tff),
-    5 to stringResource(R.string.settings_deinterlacing_bob_bff),
-    6 to stringResource(R.string.settings_deinterlacing_blend_tff),
-    7 to stringResource(R.string.settings_deinterlacing_blend_bff),
-    8 to stringResource(R.string.settings_deinterlacing_adaptive_tff),
-    9 to stringResource(R.string.settings_deinterlacing_adaptive_bff)
-)
-
-@Composable
-private fun ditheringOptions(): List<Pair<Int, String>> = listOf(
-    0 to stringResource(R.string.settings_dithering_off),
-    1 to stringResource(R.string.settings_dithering_scaled),
-    2 to stringResource(R.string.settings_dithering_unscaled),
-    3 to stringResource(R.string.settings_dithering_force_32bit)
-)
-
-@Composable
-private fun cpuSpriteRenderSizeOptions(): List<Pair<Int, String>> = (0..10).map { value ->
-    value to if (value == 0) stringResource(R.string.settings_disabled_short) else value.toString()
-}
-
-@Composable
-private fun cpuSpriteRenderLevelOptions(): List<Pair<Int, String>> = listOf(
-    0 to stringResource(R.string.settings_cpu_sprite_render_level_sprites),
-    1 to stringResource(R.string.settings_cpu_sprite_render_level_triangles),
-    2 to stringResource(R.string.settings_cpu_sprite_render_level_blended)
-)
-
-@Composable
-private fun softwareClutRenderOptions(): List<Pair<Int, String>> = listOf(
-    0 to stringResource(R.string.settings_disabled_short),
-    1 to stringResource(R.string.settings_normal_short),
-    2 to stringResource(R.string.settings_aggressive_short)
-)
-
-@Composable
-private fun gpuTargetClutOptions(): List<Pair<Int, String>> = listOf(
-    0 to stringResource(R.string.settings_hw_download_mode_disabled),
-    1 to stringResource(R.string.settings_gpu_target_clut_exact),
-    2 to stringResource(R.string.settings_gpu_target_clut_inside)
-)
-
-@Composable
-private fun autoFlushHardwareOptions(): List<Pair<Int, String>> = listOf(
-    0 to stringResource(R.string.settings_hw_download_mode_disabled),
-    1 to stringResource(R.string.settings_auto_flush_sprites),
-    2 to stringResource(R.string.settings_auto_flush_all)
-)
-
-@Composable
-private fun textureInsideRtOptions(): List<Pair<Int, String>> = listOf(
-    0 to stringResource(R.string.settings_hw_download_mode_disabled),
-    1 to stringResource(R.string.settings_texture_inside_rt_inside),
-    2 to stringResource(R.string.settings_texture_inside_rt_merge)
-)
-
-@Composable
-private fun halfPixelOffsetOptions(): List<Pair<Int, String>> = listOf(
-    0 to stringResource(R.string.settings_half_pixel_off),
-    1 to stringResource(R.string.settings_half_pixel_normal),
-    2 to stringResource(R.string.settings_half_pixel_special),
-    3 to stringResource(R.string.settings_half_pixel_special_aggressive),
-    4 to stringResource(R.string.settings_half_pixel_native),
-    5 to stringResource(R.string.settings_half_pixel_native_tex)
-)
-
-@Composable
-private fun nativeScalingOptions(): List<Pair<Int, String>> = listOf(
-    0 to stringResource(R.string.settings_native_scaling_off),
-    1 to stringResource(R.string.settings_native_scaling_normal),
-    2 to stringResource(R.string.settings_native_scaling_aggressive),
-    3 to stringResource(R.string.settings_native_scaling_normal_maintain_upscale),
-    4 to stringResource(R.string.settings_native_scaling_aggressive_maintain_upscale)
-)
-
-@Composable
-private fun roundSpriteOptions(): List<Pair<Int, String>> = listOf(
-    0 to stringResource(R.string.settings_half_pixel_off),
-    1 to stringResource(R.string.settings_round_sprite_half),
-    2 to stringResource(R.string.settings_round_sprite_full)
-)
-
-@Composable
-private fun bilinearUpscaleOptions(): List<Pair<Int, String>> = listOf(
-    0 to stringResource(R.string.settings_trilinear_filtering_auto),
-    1 to stringResource(R.string.settings_bilinear_upscale_force_bilinear),
-    2 to stringResource(R.string.settings_bilinear_upscale_force_nearest)
-)
-
-@Composable
-@Suppress("unused")
-private fun DialogWindowWidth(
-    enabled: Boolean,
-    widthFraction: Float,
-    maxWidthDp: Int
-) {
-    val view = LocalView.current
-    val density = LocalDensity.current
-    val containerSize = LocalWindowInfo.current.containerSize
-    val windowWidth = with(density) { containerSize.width.toDp() }
-    val isLandscape = containerSize.width > containerSize.height
-
-    SideEffect {
-        val window = (view.parent as? DialogWindowProvider)?.window ?: return@SideEffect
-        window.setGravity(Gravity.CENTER)
-        window.setBackgroundDrawable(Color.TRANSPARENT.toDrawable())
-        window.decorView.setPadding(0, 0, 0, 0)
-        if (!enabled) {
-            val attributes = window.attributes
-            attributes.x = 0
-            window.attributes = attributes
-            window.setLayout(
-                WindowManager.LayoutParams.WRAP_CONTENT,
-                WindowManager.LayoutParams.WRAP_CONTENT
-            )
-            return@SideEffect
-        }
-
-        val requestedWidthPx = with(density) {
-            (windowWidth * widthFraction)
-                .coerceAtMost(maxWidthDp.dp)
-                .roundToPx()
-        }
-        val attributes = window.attributes
-        attributes.x = landscapeCenterOffsetPx(view, isLandscape)
-        window.attributes = attributes
-        window.setLayout(requestedWidthPx, WindowManager.LayoutParams.WRAP_CONTENT)
-    }
-}
-
-private fun landscapeCenterOffsetPx(view: View, isLandscape: Boolean): Int {
-    if (!isLandscape) return 0
-    val insets = view.rootWindowInsets ?: return 0
-    val leftRight = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-        val bars = insets.getInsets(
-            android.view.WindowInsets.Type.systemBars() or
-                android.view.WindowInsets.Type.displayCutout()
-        )
-        bars.left to bars.right
-    } else {
-        @Suppress("DEPRECATION")
-        insets.systemWindowInsetLeft to insets.systemWindowInsetRight
-    }
-    return (leftRight.first - leftRight.second) / 2
-}
-
-private fun rendererLabel(renderer: Int): Int = when (normalizeManagerRenderer(renderer)) {
-    12 -> R.string.settings_renderer_opengl
-    13 -> R.string.settings_renderer_software
-    else -> R.string.settings_renderer_vulkan
-}
 
 private fun normalizeManagerRenderer(renderer: Int): Int {
     return RendererDefaults.normalizeAndroidRenderer(renderer)
@@ -4960,24 +3062,6 @@ private fun isShadeBoostActive(
     gamma: Int
 ): Boolean {
     return brightness != 50 || contrast != 50 || saturation != 50 || gamma != 50
-}
-
-private fun resolveManualTargetFps(currentTargetFps: Int, defaultTargetFps: Int): Int {
-    return when {
-        currentTargetFps > 0 -> currentTargetFps
-        defaultTargetFps > 0 -> defaultTargetFps
-        else -> 60
-    }
-}
-
-private fun formatFramerateHz(value: Float): String {
-    val rounded = kotlin.math.round(value * 100f) / 100f
-    val whole = rounded.toInt()
-    return if (rounded == whole.toFloat()) {
-        "$whole Hz"
-    } else {
-        "$rounded Hz"
-    }
 }
 
 private fun SettingsSnapshot.toPerGameSettings(game: GameItem): PerGameSettings {

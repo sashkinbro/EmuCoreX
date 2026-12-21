@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
@@ -32,10 +31,10 @@ import androidx.compose.material.icons.rounded.SportsEsports
 import com.sbro.emucorex.ui.theme.style.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import com.sbro.emucorex.ui.theme.style.IconButton
 import com.sbro.emucorex.ui.theme.style.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -95,7 +94,6 @@ fun GamePickerSheet(
                 onSelected(game)
                 onDismiss()
             },
-            onDismiss = onDismiss,
             extraBadge = extraBadge
         )
     }
@@ -106,7 +104,6 @@ private fun GamePickerSheetContent(
     games: List<GameItem>,
     selectedPath: String?,
     onSelected: (GameItem) -> Unit,
-    onDismiss: () -> Unit,
     extraBadge: ((GameItem) -> String?)?
 ) {
     var searchQuery by rememberSaveable { mutableStateOf("") }
@@ -328,11 +325,7 @@ private fun LetterFilterChip(
             }
         ),
         modifier = Modifier
-            .tvGamepadFocusableCard(
-                shape = shape,
-                interactionSource = interactionSource,
-                addFocusTarget = false
-            )
+            .focusFrame(shape)
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
@@ -369,11 +362,7 @@ private fun GamePickerItem(
             .fillMaxWidth()
             .padding(horizontal = ScreenHorizontalPadding)
             .padding(vertical = 2.dp)
-            .tvGamepadFocusableCard(
-                shape = shape,
-                interactionSource = interactionSource,
-                addFocusTarget = false
-            )
+            .focusFrame(shape)
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,

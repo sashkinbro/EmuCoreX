@@ -42,20 +42,17 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Inventory2
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
@@ -71,9 +68,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.sbro.emucorex.R
 import com.sbro.emucorex.ui.common.fadingVerticalScroll
-import com.sbro.emucorex.ui.common.gamepadFocusableCard
+import com.sbro.emucorex.ui.common.focusFrame
 import com.sbro.emucorex.ui.theme.neon.neonShape
+import com.sbro.emucorex.ui.theme.style.FilterChip
+import com.sbro.emucorex.ui.theme.style.IconButton
 import com.sbro.emucorex.ui.theme.style.Surface
+import com.sbro.emucorex.ui.theme.style.Switch
+import com.sbro.emucorex.ui.theme.style.TextButton
 import kotlinx.coroutines.android.awaitFrame
 
 /** What the Hub's ⋮ panel offers: places to go, a refresh, and (on news lists) sorting and filters. */
@@ -219,7 +220,8 @@ internal fun BoxScope.HubActionsPanel(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = stagger(8)
                             .fillMaxWidth()
-                            .gamepadFocusableCard(shape = neonShape(16.dp), interactionSource = featuredInteraction, addFocusTarget = false, showIdleBorder = false)
+                            .focusFrame(neonShape(16.dp))
+                            .clip(neonShape(16.dp))
                             .clickable(interactionSource = featuredInteraction, indication = ripple()) { actions.onFeaturedOnlyChanged(!actions.featuredOnly) }
                             .padding(horizontal = 10.dp, vertical = 4.dp)
                     ) {
@@ -271,7 +273,8 @@ private fun PanelRow(
         modifier = modifier
             .fillMaxWidth()
             // One focus stop per row: the click is the focus target, the card only draws the highlight.
-            .gamepadFocusableCard(shape = shape, interactionSource = interaction, addFocusTarget = false, showIdleBorder = false)
+            .focusFrame(shape)
+            .clip(shape)
             .background(if (active) scheme.primary.copy(alpha = 0.12f) else Color.Transparent, shape)
             .clickable(interactionSource = interaction, indication = ripple(), onClick = onClick)
             .padding(horizontal = 8.dp, vertical = 6.dp)

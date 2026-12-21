@@ -200,10 +200,10 @@
     <string name="settings_advanced_tab">詳細</string>
     <string name="settings_achievements_tab">実績</string>
     <string name="settings_search">設定を検索</string>
-    <string name="settings_search_subtitle">名前で設定を見つける</string>
     <string name="settings_search_placeholder">設定を検索</string>
     <string name="settings_search_results_title">検索結果</string>
     <string name="settings_search_no_results">一致する設定が見つかりません。</string>
+    <string name="settings_search_no_results_hint">短い言葉や別の名前で試してみてください。</string>
     <string name="settings_appearance">外観</string>
     <string name="settings_theme">テーマ</string>
     <string name="settings_theme_system">システム</string>
@@ -583,6 +583,7 @@
     <string name="shell_save_states">セーブマネージャー</string>
     <string name="shell_memory_cards">メモリーカード</string>
     <string name="shell_launch_bios">BIOSを起動</string>
+    <string name="shell_ps2_mode">PS2モード</string>
 
     <string name="settings_controls_tab">操作</string>
     <string name="settings_memory_cards_tab">メモリーカード</string>
@@ -1099,7 +1100,6 @@
     <string name="settings_cas_mode_off">オフ</string>
     <string name="settings_cas_mode_sharpen_only">シャープのみ</string>
     <string name="settings_cas_mode_sharpen_resize">シャープ + リサイズ</string>
-    <string name="settings_shadeboost">画面カラーブースト</string>
     <string name="settings_shadeboost_desc">レンダリング後に最終的な画像の色を調整します。</string>
     <string name="settings_shadeboost_brightness">明るさ</string>
     <string name="settings_shadeboost_contrast">コントラスト</string>
@@ -1259,8 +1259,6 @@
     <string name="settings_pal_framerate">PALフレームレート</string>
     <string name="settings_region_framerate_desc">%1$s</string>
     <string name="settings_help_gpu_hardware_profile">ハードウェアレンダリングで使用するモバイルGPUブランチを選択します。Snapdragonは現在のAdrenoパスを維持します。MediaTekは、これらのGPUパスを必要とするデバイス向けにMaliおよびPowerVRの修正を提供します。</string>
-    <string name="settings_gpu_chipset">チップセット</string>
-    <string name="settings_gpu_accelerator">ビデオアクセラレータ</string>
     <string name="onboarding_gpu_profile_title">GPUプロファイルを選択</string>
     <string name="onboarding_gpu_profile_subtitle">まずチップセットファミリーを選択し、次にレンダラーが使用するビデオアクセラレータブランチを選択します。</string>
     <string name="onboarding_detect_chipset_button">検出されたプロセッサを表示</string>
@@ -1899,7 +1897,6 @@
     <string name="settings_game_menu_preview_section">メニューのプレビュー</string>
     <string name="settings_game_menu_summary">プレイ中に表示するタブとセッションセクションを選択します。閉じるアクションとセッションの安全コントロールは常に利用可能です。</string>
     <string name="settings_game_menu_tabs_section">タブと順序</string>
-    <string name="settings_game_menu_session_sections">セッションコンテンツ</string>
     <string name="settings_game_menu_required">必須</string>
     <string name="settings_game_menu_session_safety_note">一時停止/再開と終了は削除できないため、ゲームメニューには常に安全な復旧パスがあります。</string>
     <string name="settings_game_menu_section_save_states">セーブスロットパネル</string>
@@ -2651,15 +2648,10 @@
     <string name="save_manager_import_success">インポートしたステート: %1$d</string>
     <string name="save_manager_import_partial">インポート: %1$d、失敗: %2$d。</string>
     <string name="network_hub_title">マルチプレイヤーとネットワーク</string>
-    <string name="network_hub_entry_desc">オンライン、ローカル ネットワーク、インターネット リンク、またはリモート プレイを選択します</string>
-    <string name="network_hub_entry_help">各接続モードに独自の指示と設定が含まれる別の画面が開きます。</string>
-    <string name="network_tab_overview">概要</string>
     <string name="network_tab_online">PS2オンライン</string>
     <string name="network_tab_local">ローカルネットワーク</string>
-    <string name="network_tab_internet">インターネットリンク</string>
     <string name="network_tab_advanced">高度な</string>
-    <string name="network_overview_choose_mode">遊び方を選択してください</string>
-    <string name="network_overview_desc">各モードは異なるタスクを解決します。カードを開くと、そのモードに必要な手順と設定のみが表示されます。</string>
+    <string name="network_overview_desc">各モードは異なるタスクを解決します。以下の各セクションには、そのモードに必要な設定のみがあります。</string>
     <string name="network_online_title">PS2オンライン</string>
     <string name="network_online_desc">復活したパブリック PS2 サーバーにゲームを接続します。</string>
     <string name="network_online_beginner_hint">これは、オンライン オプションのあるゲームに使用します。イーサネットを有効にし、コミュニティで必要な場合はサーバー DNS プリセットを選択し、PS2 ゲーム内でネットワークを構成します。</string>
@@ -2688,7 +2680,6 @@
     <string name="network_error_room_not_found">ルームが見つからないか期限切れです</string>
     <string name="network_error_room_full">この部屋にはすでに 2 人のプレイヤーがいます</string>
     <string name="network_error_connection">接続を確立できませんでした</string>
-    <string name="network_tab_guides">ガイド</string>
     <string name="network_guides_title">マルチプレイヤーガイド</string>
     <string name="network_guides_intro">モードを開いて、その機能、両方のプレーヤーに必要なもの、正確なセットアップ手順、既知の制限事項を確認します。</string>
     <string name="network_guide_purpose">このモードを使用する場合</string>

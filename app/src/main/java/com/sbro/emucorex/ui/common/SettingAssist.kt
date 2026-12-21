@@ -1,5 +1,6 @@
 package com.sbro.emucorex.ui.common
 
+import androidx.compose.foundation.border
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.BorderStroke
@@ -25,8 +26,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Restore
@@ -154,11 +153,8 @@ fun SettingHelpButton(
                 }
             )
             .size(if (tvUiEnabled) 32.dp else 18.dp)
-            .tvGamepadFocusableCard(
-                shape = focusShape,
-                interactionSource = interactionSource,
-                addFocusTarget = false
-            )
+            .focusFrame(focusShape)
+            .border(cardOutline(), focusShape)
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
@@ -389,38 +385,6 @@ fun DestructiveConfirmDialog(
                 colors = ButtonDefaults.buttonColors(containerColor = scheme.error, contentColor = scheme.onError)
             ) { Text(confirmLabel) }
         },
-        compact = true
-    )
-}
-
-/** Compact adaptive variant for short confirmations, with the same branded dialog styling. */
-@Composable
-fun CompactAppAlertDialog(
-    onDismissRequest: () -> Unit,
-    confirmButton: @Composable () -> Unit,
-    modifier: Modifier = Modifier,
-    dismissButton: (@Composable () -> Unit)? = null,
-    icon: (@Composable () -> Unit)? = null,
-    title: (@Composable () -> Unit)? = null,
-    text: (@Composable () -> Unit)? = null,
-    shape: Shape = neonShape(30.dp),
-    containerColor: Color = MaterialTheme.colorScheme.surface,
-    properties: DialogProperties = DialogProperties(
-        usePlatformDefaultWidth = false,
-        decorFitsSystemWindows = false
-    )
-) {
-    AppAlertDialog(
-        onDismissRequest = onDismissRequest,
-        confirmButton = confirmButton,
-        modifier = modifier,
-        dismissButton = dismissButton,
-        icon = icon,
-        title = title,
-        text = text,
-        shape = shape,
-        containerColor = containerColor,
-        properties = properties,
         compact = true
     )
 }

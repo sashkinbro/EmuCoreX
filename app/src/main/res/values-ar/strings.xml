@@ -200,10 +200,10 @@
     <string name="settings_advanced_tab">المزيد</string>
     <string name="settings_achievements_tab">الإنجازات</string>
     <string name="settings_search">البحث في الإعدادات</string>
-    <string name="settings_search_subtitle">ابحث عن إعداد بالاسم</string>
     <string name="settings_search_placeholder">البحث في الإعدادات</string>
     <string name="settings_search_results_title">نتائج البحث</string>
     <string name="settings_search_no_results">لم يتم العثور على إعدادات مطابقة.</string>
+    <string name="settings_search_no_results_hint">جرّب كلمة أقصر أو اسمًا آخر للخيار.</string>
     <string name="settings_appearance">المظهر</string>
     <string name="settings_theme">السمة</string>
     <string name="settings_theme_system">النظام</string>
@@ -583,6 +583,7 @@
     <string name="shell_save_states">مدير الحفظ</string>
     <string name="shell_memory_cards">بطاقات الذاكرة</string>
     <string name="shell_launch_bios">تشغيل BIOS</string>
+    <string name="shell_ps2_mode">وضع PS2</string>
 
     <string name="settings_controls_tab">التحكم</string>
     <string name="settings_memory_cards_tab">بطاقات الذاكرة</string>
@@ -1099,7 +1100,6 @@
     <string name="settings_cas_mode_off">إيقاف</string>
     <string name="settings_cas_mode_sharpen_only">شحذ فقط</string>
     <string name="settings_cas_mode_sharpen_resize">شحذ + تغيير الحجم</string>
-    <string name="settings_shadeboost">تعزيز لون الشاشة</string>
     <string name="settings_shadeboost_desc">ضبط ألوان الصورة النهائية بعد العرض.</string>
     <string name="settings_shadeboost_brightness">السطوع</string>
     <string name="settings_shadeboost_contrast">التباين</string>
@@ -1259,8 +1259,6 @@
     <string name="settings_pal_framerate">معدل إطارات PAL</string>
     <string name="settings_region_framerate_desc">%1$s</string>
     <string name="settings_help_gpu_hardware_profile">يحدد فرع وحدة GPU المحمولة المستخدم في التصيير العتادي. يحتفظ Snapdragon بمسار Adreno الحالي؛ بينما يتيح MediaTek إصلاحات Mali وPowerVR للأجهزة التي تحتاج إلى مسارات GPU هذه.</string>
-    <string name="settings_gpu_chipset">مجموعة الشرائح (Chipset)</string>
-    <string name="settings_gpu_accelerator">مسرّع الفيديو</string>
     <string name="onboarding_gpu_profile_title">اختر ملف تعريف وحدة معالجة الرسومات (GPU) الخاص بك</string>
     <string name="onboarding_gpu_profile_subtitle">اختر عائلة مجموعة الشرائح أولاً، ثم فرع مسرّع الفيديو الذي يستخدمه العارض.</string>
     <string name="onboarding_detect_chipset_button">عرض المعالج المكتشف</string>
@@ -1899,7 +1897,6 @@
     <string name="settings_game_menu_preview_section">معاينة القائمة</string>
     <string name="settings_game_menu_summary">اختر علامات التبويب وأقسام الجلسة التي تظهر أثناء اللعب. تظل أداة الإغلاق وعناصر تحكم أمان الجلسة متوفرة دائمًا.</string>
     <string name="settings_game_menu_tabs_section">علامات التبويب والترتيب</string>
-    <string name="settings_game_menu_session_sections">محتوى الجلسة</string>
     <string name="settings_game_menu_required">مطلوب</string>
     <string name="settings_game_menu_session_safety_note">لا يمكن إزالة الإيقاف المؤقت / الاستئناف والخروج، لذا تحتوي قائمة اللعبة دائمًا على مسار استرداد آمن.</string>
     <string name="settings_game_menu_section_save_states">لوحة خانات الحفظ</string>
@@ -2656,15 +2653,10 @@
     <string name="save_manager_import_success">حالات الحفظ المستوردة: %1$d</string>
     <string name="save_manager_import_partial">تم الاستيراد: %1$d. فشل: %2$d.</string>
     <string name="network_hub_title">متعددة اللاعبين والشبكة</string>
-    <string name="network_hub_entry_desc">اختر عبر الإنترنت أو الشبكة المحلية أو Internet Link أو اللعب عن بعد</string>
-    <string name="network_hub_entry_help">يفتح شاشة منفصلة حيث يكون لكل وضع اتصال تعليماته وإعداداته الخاصة.</string>
-    <string name="network_tab_overview">نظرة عامة</string>
     <string name="network_tab_online">PS2 اون لاين</string>
     <string name="network_tab_local">الشبكة المحلية</string>
-    <string name="network_tab_internet">رابط الانترنت</string>
     <string name="network_tab_advanced">متقدم</string>
-    <string name="network_overview_choose_mode">اختر الطريقة التي تريد اللعب بها</string>
-    <string name="network_overview_desc">كل وضع يحل مهمة مختلفة. افتح البطاقة للاطلاع فقط على الخطوات والإعدادات اللازمة لهذا الوضع.</string>
+    <string name="network_overview_desc">كل وضع يحل مهمة مختلفة. يحتوي كل قسم أدناه فقط على الإعدادات اللازمة لهذا الوضع.</string>
     <string name="network_online_title">PS2 اون لاين</string>
     <string name="network_online_desc">قم بتوصيل إحدى الألعاب بخوادم PS2 العامة التي تم إحياؤها.</string>
     <string name="network_online_beginner_hint">استخدم هذا للألعاب التي بها خيار عبر الإنترنت. قم بتمكين Ethernet، واختر إعداد DNS للخادم مسبقًا إذا كان المجتمع يتطلب واحدًا، ثم قم بتكوين الشبكة داخل لعبة PS2.</string>
@@ -2693,7 +2685,6 @@
     <string name="network_error_room_not_found">لم يتم العثور على الغرفة أو منتهية الصلاحية</string>
     <string name="network_error_room_full">تحتوي هذه الغرفة بالفعل على لاعبين</string>
     <string name="network_error_connection">تعذر تأسيس الاتصال</string>
-    <string name="network_tab_guides">أدلة</string>
     <string name="network_guides_title">أدلة متعددة اللاعبين</string>
     <string name="network_guides_intro">افتح الوضع لترى ما يفعله وما يحتاجه كلا اللاعبين وخطوات الإعداد الدقيقة والقيود المعروفة.</string>
     <string name="network_guide_purpose">متى تستخدم هذا الوضع</string>

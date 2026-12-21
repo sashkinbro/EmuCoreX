@@ -191,10 +191,10 @@
     <string name="settings_advanced_tab">Altro</string>
     <string name="settings_achievements_tab">Obiettivi</string>
     <string name="settings_search">Cerca impostazioni</string>
-    <string name="settings_search_subtitle">Trova un\'impostazione per nome</string>
     <string name="settings_search_placeholder">Cerca impostazioni</string>
     <string name="settings_search_results_title">Risultati ricerca</string>
     <string name="settings_search_no_results">Nessuna impostazione corrispondente trovata.</string>
+    <string name="settings_search_no_results_hint">Prova una parola più breve o un altro nome dell’opzione.</string>
     <string name="settings_appearance">Aspetto</string>
     <string name="settings_theme">Tema</string>
     <string name="settings_theme_system">Sistema</string>
@@ -504,6 +504,7 @@
     <string name="shell_save_states">Gestore salvataggi</string>
     <string name="shell_memory_cards">Memory Card</string>
     <string name="shell_launch_bios">Avvia BIOS</string>
+    <string name="shell_ps2_mode">Modalità PS2</string>
 
     <string name="settings_controls_tab">Controlli</string>
     <string name="settings_memory_cards_tab">Memory Card</string>
@@ -1009,7 +1010,6 @@
     <string name="settings_cas_mode_off">Disattivato</string>
     <string name="settings_cas_mode_sharpen_only">Solo nitidezza</string>
     <string name="settings_cas_mode_sharpen_resize">Nitidezza + Ridimensionamento</string>
-    <string name="settings_shadeboost">Boost dei colori dello schermo</string>
     <string name="settings_shadeboost_desc">Regola i colori dell\'immagine finale dopo il rendering.</string>
     <string name="settings_shadeboost_brightness">Luminosità</string>
     <string name="settings_shadeboost_contrast">Contrasto</string>
@@ -1259,8 +1259,6 @@
     <string name="settings_pal_framerate">Framerate PAL</string>
     <string name="settings_region_framerate_desc">%1$s</string>
     <string name="settings_help_gpu_hardware_profile">Seleziona il ramo della GPU mobile usato dal rendering hardware. Snapdragon mantiene il percorso Adreno corrente; MediaTek espone le correzioni Mali e PowerVR per i dispositivi che richiedono quei percorsi GPU.</string>
-    <string name="settings_gpu_chipset">Chipset</string>
-    <string name="settings_gpu_accelerator">Acceleratore video</string>
     <string name="onboarding_gpu_profile_title">Scegli il tuo profilo GPU</string>
     <string name="onboarding_gpu_profile_subtitle">Scegli prima la famiglia di chipset, poi il ramo dell\'acceleratore video utilizzato dal renderer.</string>
     <string name="onboarding_detect_chipset_button">Mostra processore rilevato</string>
@@ -1899,7 +1897,6 @@
     <string name="settings_game_menu_preview_section">Anteprima menu</string>
     <string name="settings_game_menu_summary">Scegli quali schede e sezioni appaiono durante il gioco. I controlli di sicurezza della Sessione restano sempre disponibili.</string>
     <string name="settings_game_menu_tabs_section">Schede e ordine</string>
-    <string name="settings_game_menu_session_sections">Contenuto sessione</string>
     <string name="settings_game_menu_required">Richiesto</string>
     <string name="settings_game_menu_session_safety_note">Pausa / Riprendi ed Esci non possono essere rimossi.</string>
     <string name="settings_game_menu_section_save_states">Pannello slot di salvataggio</string>
@@ -2652,15 +2649,10 @@
     <string name="save_manager_import_success">Salvataggi importati: %1$d</string>
     <string name="save_manager_import_partial">Importati: %1$d. Non riusciti: %2$d.</string>
     <string name="network_hub_title">Multigiocatore e rete</string>
-    <string name="network_hub_entry_desc">Scegli online, rete locale, collegamento Internet o riproduzione remota</string>
-    <string name="network_hub_entry_help">Apre una schermata separata in cui ogni modalità di connessione ha le proprie istruzioni e impostazioni.</string>
-    <string name="network_tab_overview">Panoramica</string>
     <string name="network_tab_online">PS2 in linea</string>
     <string name="network_tab_local">Rete locale</string>
-    <string name="network_tab_internet">Collegamento Internet</string>
     <string name="network_tab_advanced">Avanzato</string>
-    <string name="network_overview_choose_mode">Scegli come vuoi giocare</string>
-    <string name="network_overview_desc">Ciascuna modalità risolve un compito diverso. Apri una scheda per visualizzare solo i passaggi e le impostazioni necessari per quella modalità.</string>
+    <string name="network_overview_desc">Ciascuna modalità risolve un compito diverso. Ogni sezione qui sotto contiene solo le impostazioni necessarie per quella modalità.</string>
     <string name="network_online_title">PS2 in linea</string>
     <string name="network_online_desc">Collega un gioco ai server PS2 pubblici ripristinati.</string>
     <string name="network_online_beginner_hint">Usalo per i giochi con un\'opzione online. Abilita Ethernet, scegli un server DNS preimpostato se la comunità ne richiede uno, quindi configura la rete all\'interno del gioco PS2.</string>
@@ -2689,7 +2681,6 @@
     <string name="network_error_room_not_found">Camera non trovata o scaduta</string>
     <string name="network_error_room_full">Questa stanza ha già due giocatori</string>
     <string name="network_error_connection">Impossibile stabilire la connessione</string>
-    <string name="network_tab_guides">Guide</string>
     <string name="network_guides_title">Guide multigiocatore</string>
     <string name="network_guides_intro">Apri una modalità per vedere cosa fa, di cosa hanno bisogno entrambi i giocatori, i passaggi esatti di configurazione e le limitazioni note.</string>
     <string name="network_guide_purpose">Quando utilizzare questa modalità</string>

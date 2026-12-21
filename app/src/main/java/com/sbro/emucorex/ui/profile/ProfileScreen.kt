@@ -49,15 +49,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.material.icons.rounded.CheckCircle
@@ -86,14 +82,14 @@ import androidx.compose.material.icons.rounded.WorkspacePremium
 import com.sbro.emucorex.ui.theme.style.Button
 import androidx.compose.material3.CircularProgressIndicator
 import com.sbro.emucorex.ui.theme.style.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
+import com.sbro.emucorex.ui.theme.style.DropdownMenuItem
 import com.sbro.emucorex.ui.theme.style.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import com.sbro.emucorex.ui.theme.style.IconButton
 import com.sbro.emucorex.ui.theme.style.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import com.sbro.emucorex.ui.theme.style.Surface
@@ -131,11 +127,9 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sbro.emucorex.R
-import com.sbro.emucorex.data.GameTopPeriod
 import com.sbro.emucorex.data.PlayerActivityDay
 import com.sbro.emucorex.data.PlayerGamePlayStat
 import com.sbro.emucorex.data.PlayerLeaderboardEntry
-import com.sbro.emucorex.data.TopGameStat
 import com.sbro.emucorex.data.PlayerProfile
 import com.sbro.emucorex.data.PlayerRankInsights
 import com.sbro.emucorex.data.CloudEmulatorProfile
@@ -154,7 +148,6 @@ import com.sbro.emucorex.ui.common.ScreenTopBar
 import com.sbro.emucorex.ui.common.appScreenTopPadding
 import com.sbro.emucorex.ui.common.premiumFilterChipColors
 import com.sbro.emucorex.ui.common.shimmer
-import com.sbro.emucorex.ui.common.tvGamepadFocusableCard
 import com.sbro.emucorex.ui.common.ProPromoCard
 import com.sbro.emucorex.ui.common.ProPromoVariant
 import com.sbro.emucorex.ui.theme.ScreenHorizontalPadding
@@ -652,12 +645,7 @@ private fun ProfileBottomNav(
                     onClick = { onSelect(index) },
                     modifier = Modifier
                         .width(60.dp)
-                        .height(56.dp)
-                        .tvGamepadFocusableCard(
-                            shape = neonShape(22.dp),
-                            interactionSource = interactionSource,
-                            addFocusTarget = false
-                        ),
+                        .height(56.dp),
                     shape = neonShape(22.dp),
                     interactionSource = interactionSource,
                     color = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f) else Color.Transparent

@@ -212,10 +212,10 @@
     <string name="settings_advanced_tab">Lainnya</string>
     <string name="settings_achievements_tab">Pencapaian</string>
     <string name="settings_search">Cari pengaturan</string>
-    <string name="settings_search_subtitle">Temukan pengaturan berdasarkan nama</string>
     <string name="settings_search_placeholder">Cari pengaturan</string>
     <string name="settings_search_results_title">Hasil Pencarian</string>
     <string name="settings_search_no_results">Tidak ada pengaturan yang cocok ditemukan.</string>
+    <string name="settings_search_no_results_hint">Coba kata yang lebih pendek atau nama lain untuk opsi tersebut.</string>
     <string name="settings_appearance">Tampilan</string>
     <string name="settings_theme">Tema</string>
     <string name="settings_theme_system">Sistem</string>
@@ -866,6 +866,7 @@
     <string name="shell_memory_cards">Kartu Memori</string>
     <string name="shell_texture_manager">Pengelola Tekstur</string>
     <string name="shell_launch_bios">Luncurkan BIOS</string>
+    <string name="shell_ps2_mode">Mode PS2</string>
 
     <!-- Texture Manager -->
     <string name="texture_manager_title">Pengelola Tekstur</string>
@@ -998,8 +999,6 @@
     <string name="settings_touch_controls">Kontrol Sentuh</string>
     <string name="settings_gamepad_section">Gamepad</string>
     <string name="settings_speed_hacks">Speedhack</string>
-    <string name="settings_gpu_chipset">Chipset</string>
-    <string name="settings_gpu_accelerator">Akselerator Video</string>
     <string name="settings_rendering_section">Perenderan</string>
     <string name="settings_cheats_tab">Cheat</string>
     <string name="settings_enable_cheats">Aktifkan Cheat</string>
@@ -1520,7 +1519,6 @@
     <string name="settings_tv_shader_lottes_crt">Lottes CRT</string>
     <string name="settings_tv_shader_4x_rgss">4xRGSS</string>
     <string name="settings_tv_shader_nx_agss">NxAGSS</string>
-    <string name="settings_shadeboost">Peningkatan warna layar</string>
     <string name="settings_shadeboost_desc">Sesuaikan warna gambar akhir setelah perenderan.</string>
     <string name="settings_shadeboost_brightness">Kecerahan</string>
     <string name="settings_shadeboost_contrast">Kontras</string>
@@ -1914,7 +1912,6 @@
     <string name="settings_game_menu_preview_section">Pratinjau menu</string>
     <string name="settings_game_menu_summary">Pilih tab dan bagian Sesi mana yang muncul saat bermain. Tindakan tutup dan kontrol keamanan Sesi selalu tersedia.</string>
     <string name="settings_game_menu_tabs_section">Tab dan urutan</string>
-    <string name="settings_game_menu_session_sections">Konten sesi</string>
     <string name="settings_game_menu_required">Wajib</string>
     <string name="settings_game_menu_session_safety_note">Jeda / Lanjutkan dan Keluar tidak dapat dihapus, sehingga menu game selalu memiliki jalur pemulihan yang aman.</string>
     <string name="settings_game_menu_section_save_states">Panel slot simpanan</string>
@@ -2666,15 +2663,10 @@
     <string name="save_manager_import_success">Save state diimpor: %1$d</string>
     <string name="save_manager_import_partial">Diimpor: %1$d. Gagal: %2$d.</string>
     <string name="network_hub_title">Multipemain dan jaringan</string>
-    <string name="network_hub_entry_desc">Pilih online, jaringan lokal, Tautan Internet, atau Putar Jarak Jauh</string>
-    <string name="network_hub_entry_help">Membuka layar terpisah di mana setiap mode koneksi memiliki instruksi dan pengaturannya sendiri.</string>
-    <string name="network_tab_overview">Ringkasan</string>
     <string name="network_tab_online">PS2 Daring</string>
     <string name="network_tab_local">Jaringan lokal</string>
-    <string name="network_tab_internet">Tautan Internet</string>
     <string name="network_tab_advanced">Canggih</string>
-    <string name="network_overview_choose_mode">Pilih bagaimana Anda ingin bermain</string>
-    <string name="network_overview_desc">Setiap mode menyelesaikan tugas yang berbeda. Buka kartu untuk melihat hanya langkah dan pengaturan yang diperlukan untuk mode tersebut.</string>
+    <string name="network_overview_desc">Setiap mode menyelesaikan tugas yang berbeda. Setiap bagian di bawah hanya berisi pengaturan yang diperlukan untuk mode tersebut.</string>
     <string name="network_online_title">PS2 Daring</string>
     <string name="network_online_desc">Hubungkan game ke server PS2 publik yang dihidupkan kembali.</string>
     <string name="network_online_beginner_hint">Gunakan ini untuk game dengan opsi Online. Aktifkan Ethernet, pilih preset DNS server jika komunitas memerlukannya, lalu konfigurasikan jaringan di dalam game PS2.</string>
@@ -2703,7 +2695,6 @@
     <string name="network_error_room_not_found">Kamar tidak ditemukan atau kedaluwarsa</string>
     <string name="network_error_room_full">Ruangan ini sudah memiliki dua pemain</string>
     <string name="network_error_connection">Tidak dapat membuat sambungan</string>
-    <string name="network_tab_guides">Panduan</string>
     <string name="network_guides_title">Panduan multipemain</string>
     <string name="network_guides_intro">Buka mode untuk melihat fungsinya, apa yang dibutuhkan kedua pemain, langkah pengaturan yang tepat, dan batasan yang diketahui.</string>
     <string name="network_guide_purpose">Kapan menggunakan mode ini</string>

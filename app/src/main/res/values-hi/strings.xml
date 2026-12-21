@@ -191,10 +191,10 @@
     <string name="settings_advanced_tab">अधिक</string>
     <string name="settings_achievements_tab">उपलब्धियां</string>
     <string name="settings_search">सेटिंग्स खोजें</string>
-    <string name="settings_search_subtitle">नाम से कोई सेटिंग खोजें</string>
     <string name="settings_search_placeholder">सेटिंग्स खोजें</string>
     <string name="settings_search_results_title">खोज परिणाम</string>
     <string name="settings_search_no_results">कोई मेल खाने वाली सेटिंग्स नहीं मिलीं।</string>
+    <string name="settings_search_no_results_hint">कोई छोटा शब्द या विकल्प का दूसरा नाम आज़माएँ।</string>
     <string name="settings_appearance">दिखावट (Appearance)</string>
     <string name="settings_theme">थीम</string>
     <string name="settings_theme_system">सिस्टम</string>
@@ -504,6 +504,7 @@
     <string name="shell_save_states">सेव मैनेजर</string>
     <string name="shell_memory_cards">मेमोरी कार्ड्स</string>
     <string name="shell_launch_bios">BIOS लॉन्च करें</string>
+    <string name="shell_ps2_mode">PS2 मोड</string>
 
     <string name="settings_controls_tab">कंट्रोल्स</string>
     <string name="settings_memory_cards_tab">मेमोरी कार्ड्स</string>
@@ -1009,7 +1010,6 @@
     <string name="settings_cas_mode_off">बंद</string>
     <string name="settings_cas_mode_sharpen_only">केवल शार्पन</string>
     <string name="settings_cas_mode_sharpen_resize">शार्पन + आकार बदलें</string>
-    <string name="settings_shadeboost">स्क्रीन कलर बूस्ट</string>
     <string name="settings_shadeboost_desc">रेंडरिंग के बाद अंतिम छवि रंगों को समायोजित करें।</string>
     <string name="settings_shadeboost_brightness">चमक (Brightness)</string>
     <string name="settings_shadeboost_contrast">कंट्रास्ट</string>
@@ -1259,8 +1259,6 @@
     <string name="settings_pal_framerate">PAL फ़्रेमरेट</string>
     <string name="settings_region_framerate_desc">%1$s</string>
     <string name="settings_help_gpu_hardware_profile">हार्डवेयर रेंडरिंग में उपयोग की जाने वाली मोबाइल GPU शाखा चुनता है। Snapdragon मौजूदा Adreno पथ रखता है; MediaTek उन उपकरणों के लिए Mali और PowerVR सुधार देता है जिन्हें उन GPU पथों की जरूरत होती है।</string>
-    <string name="settings_gpu_chipset">चिपसेट</string>
-    <string name="settings_gpu_accelerator">वीडियो एक्सेलेरेटर</string>
     <string name="onboarding_gpu_profile_title">अपना GPU प्रोफ़ाइल चुनें</string>
     <string name="onboarding_gpu_profile_subtitle">पहले चिपसेट परिवार चुनें, फिर रेंडरर द्वारा उपयोग की जाने वाली वीडियो एक्सेलेरेटर शाखा चुनें。</string>
     <string name="onboarding_detect_chipset_button">पहचाने गए प्रोसेसर को दिखाएं</string>
@@ -1899,7 +1897,6 @@
     <string name="settings_game_menu_preview_section">मेनू प्रीव्यू</string>
     <string name="settings_game_menu_summary">चुनें कि गेम खेलते समय कौन से टैब्स और सेशन सेक्शंस दिखाई दें। क्लोज़ एक्शन और सेशन सेफ़्टी कंट्रोल्स हमेशा अवेलेबल रहते हैं।</string>
     <string name="settings_game_menu_tabs_section">टैब्स और ऑर्डर</string>
-    <string name="settings_game_menu_session_sections">सेशन कंटेंट</string>
     <string name="settings_game_menu_required">ज़रूरी (Required)</string>
     <string name="settings_game_menu_session_safety_note">पॉज़ / रिज़्यूम और एक्ज़िट को रिमूव नहीं किया जा सकता, ताकि गेम मेनू में हमेशा एक सेफ़ रिकवरी पाथ रहे।</string>
     <string name="settings_game_menu_section_save_states">सेव स्लॉट पैनल</string>
@@ -2652,15 +2649,10 @@
     <string name="save_manager_import_success">आयातित सेव स्टेट: %1$d</string>
     <string name="save_manager_import_partial">आयातित: %1$d। विफल: %2$d।</string>
     <string name="network_hub_title">मल्टीप्लेयर और नेटवर्क</string>
-    <string name="network_hub_entry_desc">ऑनलाइन, स्थानीय नेटवर्क, इंटरनेट लिंक या रिमोट प्ले चुनें</string>
-    <string name="network_hub_entry_help">एक अलग स्क्रीन खोलता है जहां प्रत्येक कनेक्शन मोड के अपने निर्देश और सेटिंग्स होती हैं।</string>
-    <string name="network_tab_overview">सिंहावलोकन</string>
     <string name="network_tab_online">PS2 ऑनलाइन</string>
     <string name="network_tab_local">स्थानीय नेटवर्क</string>
-    <string name="network_tab_internet">इंटरनेट लिंक</string>
     <string name="network_tab_advanced">विकसित</string>
-    <string name="network_overview_choose_mode">चुनें कि आप कैसे खेलना चाहते हैं</string>
-    <string name="network_overview_desc">प्रत्येक मोड एक अलग कार्य हल करता है। केवल उस मोड के लिए आवश्यक चरण और सेटिंग्स देखने के लिए एक कार्ड खोलें।</string>
+    <string name="network_overview_desc">प्रत्येक मोड एक अलग कार्य हल करता है। नीचे के हर अनुभाग में केवल उस मोड के लिए आवश्यक सेटिंग्स हैं।</string>
     <string name="network_online_title">PS2 ऑनलाइन</string>
     <string name="network_online_desc">किसी गेम को पुनर्जीवित सार्वजनिक PS2 सर्वर से कनेक्ट करें।</string>
     <string name="network_online_beginner_hint">ऑनलाइन विकल्प वाले खेलों के लिए इसका उपयोग करें। ईथरनेट सक्षम करें, यदि समुदाय को इसकी आवश्यकता है तो सर्वर DNS प्रीसेट चुनें, फिर PS2 गेम के अंदर नेटवर्क को कॉन्फ़िगर करें।</string>
@@ -2689,7 +2681,6 @@
     <string name="network_error_room_not_found">कमरा नहीं मिला या समाप्त हो गया</string>
     <string name="network_error_room_full">इस कमरे में पहले से ही दो खिलाड़ी हैं</string>
     <string name="network_error_connection">कनेक्शन स्थापित नहीं किया जा सका</string>
-    <string name="network_tab_guides">गाइड</string>
     <string name="network_guides_title">मल्टीप्लेयर गाइड</string>
     <string name="network_guides_intro">यह क्या करता है, दोनों खिलाड़ियों को क्या चाहिए, सटीक सेटअप चरण और ज्ञात सीमाएँ देखने के लिए एक मोड खोलें।</string>
     <string name="network_guide_purpose">इस मोड का उपयोग कब करें</string>

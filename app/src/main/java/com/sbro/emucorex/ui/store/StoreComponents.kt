@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -53,7 +52,7 @@ import com.sbro.emucorex.data.hub.HubRepository
 import com.sbro.emucorex.data.store.StoreFile
 import com.sbro.emucorex.data.store.StoreItem
 import com.sbro.emucorex.data.store.StoreSnapshot
-import com.sbro.emucorex.ui.common.gamepadFocusableCard
+import com.sbro.emucorex.ui.common.cardOutline
 import com.sbro.emucorex.ui.common.rememberDebouncedClick
 import com.sbro.emucorex.ui.hub.HubImageSpec
 import com.sbro.emucorex.ui.hub.pressScale
@@ -211,9 +210,9 @@ internal fun StoreItemCard(
     Surface(
         modifier = modifier
             .fillMaxWidth()
-            .pressScale(interactionSource)
-            .gamepadFocusableCard(shape = shape, interactionSource = interactionSource, addFocusTarget = false),
+            .pressScale(interactionSource),
         shape = shape,
+        border = cardOutline(),
         color = MaterialTheme.colorScheme.surface,
         contentColor = MaterialTheme.colorScheme.onSurface,
         tonalElevation = 1.dp,
@@ -302,9 +301,9 @@ internal fun StoreShelfCard(
     val open = rememberDebouncedClick(onClick = onClick)
     Surface(
         modifier = modifier
-            .pressScale(interactionSource)
-            .gamepadFocusableCard(shape = shape, interactionSource = interactionSource, addFocusTarget = false),
+            .pressScale(interactionSource),
         shape = shape,
+        border = cardOutline(),
         color = MaterialTheme.colorScheme.surface,
         contentColor = MaterialTheme.colorScheme.onSurface,
         tonalElevation = 1.dp,
