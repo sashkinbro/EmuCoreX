@@ -31,9 +31,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Redo
@@ -53,15 +51,15 @@ import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material.icons.rounded.Refresh
-import com.sbro.emucorex.ui.common.AppAlertDialog as AlertDialog
+import com.sbro.emucorex.ui.common.focusSilhouette
 import com.sbro.emucorex.ui.theme.style.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ColorScheme
 import com.sbro.emucorex.ui.theme.style.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import com.sbro.emucorex.ui.theme.style.DropdownMenuItem
+import com.sbro.emucorex.ui.theme.style.IconButton
 import com.sbro.emucorex.ui.theme.style.OutlinedButton
 import com.sbro.emucorex.ui.theme.style.Surface
 import androidx.compose.material3.Text
@@ -683,7 +681,6 @@ private fun ControlsEditorScreenContent(
     val selectedCustomControl = selectedCustomControlId?.let { id ->
         editorCustomControls.controls.firstOrNull { it.id == id }
     }
-    val selectedIsCustom = selectedCustomControl != null
     val selectedIsGroup = selectedControlId?.let { it in ControlGroupIds } == true
     val selectedIsStick = selectedControlId == "left_stick" || selectedControlId == "right_stick"
     val selectedStickSurfaceMode = selectedIsStick && (selectedLayout?.surfaceOnly == true)
@@ -2774,6 +2771,7 @@ private fun DraggableControl(
     Box(
         modifier = modifier
             .zIndex(baseZIndex + if (selected) selectedZBoost else 0f)
+            .focusSilhouette()
             .clickable(
                 interactionSource = interactionSource,
                 indication = null

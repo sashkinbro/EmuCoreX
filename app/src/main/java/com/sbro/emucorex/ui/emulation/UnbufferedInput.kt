@@ -17,7 +17,7 @@ internal const val UNBUFFERED_INPUT_SOURCES = InputDevice.SOURCE_CLASS_POINTER o
  * 4 ms sooner (p50 5.0 -> 0.8 ms above the minimum). The cost is one main-thread dispatch per
  * input sample instead of one per frame while a finger or stick moves.
  *
- * Buttons and keys are never batched, so they are not affected. Applies while this composable
+ * Keys are never batched, so buttons are not affected; triggers and a d-pad that are axes are. Applies while this composable
  * is in the composition; leaving the game or turning the option off restores batching.
  */
 @Composable

@@ -47,6 +47,17 @@ val emucorexCmakeVersion = "3.22.1"
 val emucorexNdkVersion = "29.0.14206865"
 val nativeTuneEnabled = providers.gradleProperty("emucorex.nativeTune").orNull != "false"
 val releaseNativeEnabled = providers.gradleProperty("emucorex.releaseNative").orNull == "true"
+// Profile-guided optimisation, off unless asked for: the steps are at EMUCOREX_PGO in
+// src/main/cpp/ARM_ANDROID/CMakeLists.txt.
+val pgoMode = providers.gradleProperty("emucorex.pgo").orNull ?: "OFF"
+val pgoArguments = if (pgoMode == "OFF") emptyList() else listOf(
+    "-DEMUCOREX_PGO=$pgoMode",
+    "-DEMUCOREX_PGO_PROFILE=" + providers.gradleProperty("emucorex.pgoProfile").orNull
+        ?.let { rootProject.file(it).invariantSeparatorsPath }.orEmpty()
+)
+check(pgoMode != "generate" || releaseNativeEnabled) {
+    "emucorex.pgo=generate needs emucorex.releaseNative=true: the profile has to come from the release core."
+}
 
 val releaseStoreFilePath = localProperty("emucorex.release.storeFile")
 val releaseStorePassword = localProperty("emucorex.release.storePassword")
@@ -134,6 +145,7 @@ android {
                         if (nativeTuneEnabled) {
                             arguments("-DEMUCOREX_NATIVE_TUNE=ON")
                         }
+                        arguments.addAll(pgoArguments)
                         arguments(
                             "-DCMAKE_BUILD_TYPE=Release",
                             "-DCMAKE_C_FLAGS=-g1",
@@ -164,6 +176,7 @@ android {
                     if (nativeTuneEnabled) {
                         arguments("-DEMUCOREX_NATIVE_TUNE=ON")
                     }
+                    arguments.addAll(pgoArguments)
                     arguments("-DCMAKE_BUILD_TYPE=Release", "-DEMUCOREX_ENABLE_NATIVE_SELF_TESTS=OFF",
                         "-DEMUCOREX_ENABLE_GS_ORACLE=OFF", "-DEMUCOREX_ENABLE_EXPERIMENTAL_IR=OFF")
                 }
@@ -307,6 +320,7 @@ val configureEmucore16k by tasks.registering(Exec::class) {
     inputs.property("androidSdkPath", androidSdkDirectory.absolutePath)
     inputs.property("releaseNative", releaseNativeEnabled)
     inputs.property("nativeTune", nativeTuneEnabled)
+    inputs.property("pgo", pgoArguments)
     outputs.file(secondary16kBuildDirectory.map { it.file("CMakeCache.txt") })
 
     doFirst {
@@ -350,6 +364,8 @@ val configureEmucore16k by tasks.registering(Exec::class) {
         cmakeArgs.add("-DCMAKE_C_FLAGS=-g1")
         cmakeArgs.add("-DCMAKE_CXX_FLAGS=-g1")
     }
+    // This build folder is shared by every variant, so OFF has to replace what an earlier build cached.
+    cmakeArgs.addAll(pgoArguments.ifEmpty { listOf("-DEMUCOREX_PGO=OFF") })
     commandLine(cmakeArgs)
 }
 
@@ -386,6 +402,13 @@ tasks.matching {
         it.name == "mergeBenchmarkJniLibFolders"
 }.configureEach {
     dependsOn(stageEmucore16k)
+}
+
+// A core that collects a profile is slow and writes files: it never goes into a release package.
+if (pgoMode == "generate") {
+    tasks.matching { it.name == "mergeReleaseJniLibFolders" || it.name == "mergeBenchmarkJniLibFolders" }.configureEach {
+        doFirst { error("emucorex.pgo=generate is only for debug builds.") }
+    }
 }
 
 // Compose compiler reports (plan E3): which composables can skip and which parameters are

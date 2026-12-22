@@ -21,7 +21,6 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -43,7 +42,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import com.sbro.emucorex.ui.common.gamepadFocusableCard
+import com.sbro.emucorex.ui.common.focusFrame
 import com.sbro.emucorex.ui.theme.neon.neonShape
 import com.sbro.emucorex.ui.theme.style.Surface
 import kotlinx.coroutines.delay
@@ -186,7 +185,7 @@ internal fun SegmentedSwitch(
                             .width(segmentWidth)
                             .height(segmentHeight)
                             .then(if (selected && selectedFocusRequester != null) Modifier.focusRequester(selectedFocusRequester) else Modifier)
-                            .gamepadFocusableCard(shape = shape, interactionSource = interactionSource, addFocusTarget = false, showIdleBorder = false)
+                            .focusFrame(shape, outlined = selected)
                             .clip(shape)
                             .clickable(interactionSource = interactionSource, indication = androidx.compose.material3.ripple(), role = androidx.compose.ui.semantics.Role.Tab, onClick = { onSelected(index) }),
                         contentAlignment = Alignment.Center

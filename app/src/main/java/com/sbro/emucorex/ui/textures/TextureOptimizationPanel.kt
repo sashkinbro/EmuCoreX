@@ -3,12 +3,11 @@ package com.sbro.emucorex.ui.textures
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
+import com.sbro.emucorex.ui.common.focusFrame
+import com.sbro.emucorex.ui.theme.style.IconButton
 import com.sbro.emucorex.ui.theme.style.TextButton
 import com.sbro.emucorex.ui.theme.style.OutlinedButton
 import com.sbro.emucorex.ui.theme.style.FilledTonalButton
@@ -129,7 +128,7 @@ internal fun TextureOptimizationPanel(
                     color = if (requestedBlock == choice) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.24f) else MaterialTheme.colorScheme.surfaceContainerLow,
                     border = BorderStroke(if (requestedBlock == choice) 2.dp else 1.dp,
                         if (requestedBlock == choice) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant)) {
-                Row(Modifier.fillMaxWidth().clickable(enabled = choice < 0 || supportsAstc == true) {
+                Row(Modifier.fillMaxWidth().focusFrame(neonShape(16.dp), outlined = requestedBlock == choice).clickable(enabled = choice < 0 || supportsAstc == true) {
                         requestedBlock = choice
                     }
                     .padding(horizontal = 14.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {

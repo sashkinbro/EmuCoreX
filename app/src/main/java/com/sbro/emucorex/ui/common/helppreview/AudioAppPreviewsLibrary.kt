@@ -870,80 +870,12 @@ private val aaTvInterface = PreviewDrawer { c, w, h, t, after, _, d ->
 
 // ---- Network hub and profile ----------------------------------------------------------------------
 
-private fun aaGlobe(c: Canvas, x: Float, y: Float, s: Float, color: Int) {
-    ring(c, x, y, s * 0.42f, color, s * 0.08f)
-    aaRect2.set(x - s * 0.18f, y - s * 0.42f, x + s * 0.18f, y + s * 0.42f)
-    stroke.color = color
-    stroke.strokeWidth = s * 0.07f
-    c.drawOval(aaRect2, stroke)
-    line(c, x - s * 0.42f, y, x + s * 0.42f, y, color, s * 0.07f)
-}
-
-private fun aaWifi(c: Canvas, x: Float, y: Float, s: Float, color: Int) {
-    stroke.color = color
-    stroke.strokeWidth = s * 0.09f
-    for (i in 1..3) {
-        val r = s * 0.15f * i
-        aaRect2.set(x - r, y + s * 0.25f - r, x + r, y + s * 0.25f + r)
-        c.drawArc(aaRect2, 225f, 90f, false, stroke)
-    }
-    dot(c, x, y + s * 0.22f, s * 0.07f, color)
-}
-
 private fun aaChain(c: Canvas, x: Float, y: Float, s: Float, color: Int) {
     c.save()
     c.rotate(-40f, x, y)
     rrStroke(c, x - s * 0.45f, y - s * 0.14f, x + s * 0.05f, y + s * 0.14f, s * 0.14f, color, s * 0.08f)
     rrStroke(c, x - s * 0.05f, y - s * 0.14f, x + s * 0.45f, y + s * 0.14f, s * 0.14f, color, s * 0.08f)
     c.restore()
-}
-
-/** Network hub: instead of one long list, a separate screen with a card per connection mode. */
-private val aaNetworkHub = PreviewDrawer { c, w, h, t, after, _, d ->
-    aaPortraitPhone(c, w, h, d)
-    AudioAppKit.beginScreen(c)
-    val s = screen
-    val u = s.width() / 20f
-    AudioAppKit.statusBar(c, s)
-    bar(c, s.left + u * 1.5f, s.top + u * 3.2f, u * 7f, u * 0.8f, INK)
-    if (after) {
-        val open = (t / 1.6f).toInt() % 3
-        val k = ease(smooth(0f, 0.3f, frac(t / 1.6f)))
-        var y = s.top + u * 5f
-        for (i in 0 until 3) {
-            val ext = if (i == open) k else 0f
-            val ch = u * (4.2f + 4.4f * ext)
-            val col = when (i) { 0 -> TEAL; 1 -> BLUE; else -> AMBER }
-            rr(c, s.left + u, y, s.right - u, y + ch, u * 1.2f, if (i == open) 0xFF1D2836.toInt() else PANEL)
-            if (i == open) rrStroke(c, s.left + u, y, s.right - u, y + ch, u * 1.2f, alpha(col, 0.6f * ext), d)
-            dot(c, s.left + u * 3.2f, y + u * 2.1f, u * 1.4f, alpha(col, 0.2f))
-            when (i) {
-                0 -> aaGlobe(c, s.left + u * 3.2f, y + u * 2.1f, u * 2f, col)
-                1 -> aaWifi(c, s.left + u * 3.2f, y + u * 1.8f, u * 2.2f, col)
-                else -> aaChain(c, s.left + u * 3.2f, y + u * 2.1f, u * 2f, col)
-            }
-            bar(c, s.left + u * 5.6f, y + u * 1.6f, u * 7f, u * 0.7f, INK)
-            bar(c, s.left + u * 5.6f, y + u * 2.8f, u * 9f, u * 0.5f, alpha(MUTED, 0.8f))
-            if (ext > 0.05f) {
-                for (r in 0 until 2) {
-                    val ry = y + u * (5.3f + r * 1.7f)
-                    bar(c, s.left + u * 2.5f, ry, u * 8f, u * 0.55f, alpha(INK, 0.7f * ext))
-                    rr(c, s.right - u * 4.5f, ry - u * 0.6f, s.right - u * 2.5f, ry + u * 0.6f, u * 0.6f, alpha(col, ext))
-                }
-            }
-            y += ch + u * 0.8f
-        }
-    } else {
-        // One long settings list with everything in it.
-        for (i in 0 until 12) {
-            val y = s.top + u * (5.5f + i * 2.2f)
-            dot(c, s.left + u * 2f, y, u * 0.6f, FAINT)
-            bar(c, s.left + u * 3.4f, y - u * 0.3f, u * (6f + (i * 37 % 5)), u * 0.5f, alpha(INK, 0.7f))
-            bar(c, s.left + u * 3.4f, y + u * 0.5f, u * (8f + (i * 13 % 4)), u * 0.35f, alpha(MUTED, 0.6f))
-            if (i % 3 != 1) rr(c, s.right - u * 3.8f, y - u * 0.55f, s.right - u * 1.8f, y + u * 0.55f, u * 0.55f, if (i % 2 == 0) TEAL else FAINT)
-        }
-    }
-    AudioAppKit.endScreen(c, false)
 }
 
 private val aaACCENTS = intArrayOf(TEAL, AMBER, ORANGE, BLUE, GREEN)
@@ -1054,7 +986,6 @@ internal val audioAppLibraryEntries: List<Pair<Int, CustomPreview>> by lazy {
         R.string.settings_customization_music_help to CustomPreview(aaMenuMusic, labels = offOn),
         R.string.settings_customization_click_sound_help to CustomPreview(aaClickSound, labels = offOn),
         R.string.settings_customization_sound_file_help to CustomPreview(aaSoundFile, labels = R.string.ui_sound_preset_default to R.string.ui_sound_preset_custom),
-        R.string.network_hub_entry_help to CustomPreview(aaNetworkHub),
         R.string.profile_customize_pro_accent_help to CustomPreview(aaProAccent),
         R.string.profile_customize_pro_games_help to CustomPreview(aaProGames)
     )

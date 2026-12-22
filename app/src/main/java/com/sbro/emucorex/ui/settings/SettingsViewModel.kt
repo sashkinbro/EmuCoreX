@@ -26,7 +26,6 @@ import com.sbro.emucorex.core.ProProductOffer
 import com.sbro.emucorex.core.ProPurchaseManager
 import com.sbro.emucorex.core.ProPurchaseTier
 import com.sbro.emucorex.core.NativeApp
-import com.sbro.emucorex.core.SetupValidator
 import com.sbro.emucorex.core.StorageAccess
 import com.sbro.emucorex.core.TvInterfaceMode
 import com.sbro.emucorex.core.normalizeUpscale
@@ -86,6 +85,7 @@ import com.sbro.emucorex.core.InstalledGpuDriver
 import com.sbro.emucorex.core.RemoteGpuDriver
 import com.sbro.emucorex.core.vendor
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.launch
 
 private const val GS_SETTING_OVERRIDE_HW_DOWNLOAD_MODE = 1
@@ -424,7 +424,8 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         refreshShaderPresets()
         viewModelScope.launch {
             preferences.cleanupLegacyClampingPreferencesIfNeeded()
-            preferences.settingsSnapshot.collect { snapshot ->
+            // Built off the main thread (about half a millisecond per change); applied on it.
+            preferences.settingsSnapshot.flowOn(Dispatchers.Default).collect { snapshot ->
                 applySettingsSnapshot(snapshot)
             }
         }
@@ -728,10 +729,6 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         preferences.applyThemePackage(id, requiresPro)
     }
 
-    fun saveCustomTheme(config: CustomThemeConfig, activate: Boolean) = viewModelScope.launch {
-        if (!_uiState.value.isProUnlocked) return@launch
-        if (activate) preferences.applyCustomTheme(config) else preferences.setCustomTheme(config)
-    }
     fun saveCustomThemeLibrary(library: CustomThemeLibrary, activate: Boolean) {
         if (!_uiState.value.isProUnlocked) return
 
@@ -816,14 +813,6 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
             } else {
                 com.sbro.emucorex.R.string.settings_customization_sound_failed
             }
-        ) }
-    }
-
-    fun clearUiSoundCustom(kind: UiSoundKind) = viewModelScope.launch(Dispatchers.IO) {
-        uiSoundRepository.clear(kind)
-        preferences.clearUiSoundCustom(kind)
-        _uiState.update { it.copy(
-            customizationMessageResId = com.sbro.emucorex.R.string.settings_customization_sound_removed
         ) }
     }
 

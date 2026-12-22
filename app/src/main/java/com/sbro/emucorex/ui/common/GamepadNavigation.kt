@@ -4,6 +4,9 @@ import android.os.SystemClock
 import android.view.KeyEvent
 import android.view.MotionEvent
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.input.InputModeManager
+import androidx.compose.ui.platform.LocalInputModeManager
 import com.sbro.emucorex.core.GamepadManager
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -49,6 +52,11 @@ private data class GamepadShoulderRegistration(
     val onNext: () -> Unit
 )
 
+private data class GamepadFirstFocusRegistration(
+    val token: Any,
+    val requester: FocusRequester
+)
+
 object GamepadUiInputRouter {
     private const val AXIS_PRESS_THRESHOLD = 0.62f
     private const val AXIS_RELEASE_THRESHOLD = 0.34f
@@ -58,6 +66,8 @@ object GamepadUiInputRouter {
     private val navigationRegistrations = mutableListOf<GamepadNavigationRegistration>()
     private val menuRegistrations = mutableListOf<GamepadMenuRegistration>()
     private val shoulderRegistrations = mutableListOf<GamepadShoulderRegistration>()
+    private var focusedSlider: Pair<Any, (Boolean) -> Unit>? = null
+    private val firstFocusRegistrations = mutableListOf<GamepadFirstFocusRegistration>()
     private var lastAxisDirection: GamepadUiDirection? = null
     private var lastAxisEventTimeMs: Long = 0L
 
@@ -109,11 +119,48 @@ object GamepadUiInputRouter {
         }
     }
 
+    fun registerFirstFocus(token: Any, requester: FocusRequester) {
+        synchronized(lock) {
+            firstFocusRegistrations.removeAll { it.token === token }
+            firstFocusRegistrations += GamepadFirstFocusRegistration(token, requester)
+        }
+    }
+
+    fun unregisterFirstFocus(token: Any) {
+        synchronized(lock) {
+            firstFocusRegistrations.removeAll { it.token === token }
+        }
+    }
+
+    /** While a slider has the focus, left and right change its value instead of moving the focus. */
+    fun registerSlider(token: Any, onStep: (forward: Boolean) -> Unit) {
+        synchronized(lock) { focusedSlider = token to onStep }
+    }
+
+    fun unregisterSlider(token: Any) {
+        synchronized(lock) { if (focusedSlider?.first === token) focusedSlider = null }
+    }
+
+    private fun move(direction: GamepadUiDirection): Boolean {
+        val slider = synchronized(lock) { focusedSlider?.second }
+        if (slider != null && (direction == GamepadUiDirection.Left || direction == GamepadUiDirection.Right)) {
+            slider(direction == GamepadUiDirection.Right)
+            return true
+        }
+        return activeNavigation()?.onMove?.invoke(direction) == true
+    }
+
+    /** Gives the focus to what the newest screen or panel starts from; false if there is nothing. */
+    internal fun requestFirstFocus(): Boolean {
+        val requester = synchronized(lock) { firstFocusRegistrations.lastOrNull()?.requester } ?: return false
+        return runCatching { requester.requestFocus() }.getOrDefault(false)
+    }
+
     fun handleKeyEvent(event: KeyEvent): Boolean {
         if (event.action != KeyEvent.ACTION_DOWN) return false
 
         keyDirection(event.keyCode)?.let { direction ->
-            return activeNavigation()?.onMove?.invoke(direction) == true
+            return move(direction)
         }
 
         if (event.repeatCount > 0) return false
@@ -167,7 +214,7 @@ object GamepadUiInputRouter {
         }
         if (!shouldTrigger) return true
 
-        return activeNavigation()?.onMove?.invoke(direction) == true
+        return move(direction)
     }
 
     fun shouldMapToPrimaryClick(event: KeyEvent): Boolean {
@@ -240,20 +287,30 @@ fun ProvideGamepadUiNavigation(
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
     val view = LocalView.current
+    val inputModeManager = LocalInputModeManager.current
     val token = remember { Any() }
 
-    DisposableEffect(enabled, focusManager, keyboardController, view, onBack) {
+    DisposableEffect(enabled, focusManager, keyboardController, view, inputModeManager, onBack) {
         if (enabled) {
             GamepadUiInputRouter.registerNavigation(
                 token = token,
                 onMove = { direction ->
                     keyboardController?.hide()
-                    val moved = focusManager.moveFocus(direction.toFocusDirection())
-                    if (view.onCheckIsTextEditor()) {
+                    // After a touch nothing has the focus: the first press only shows where it starts.
+                    if (inputModeManager.leaveTouchMode() && GamepadUiInputRouter.requestFirstFocus()) {
+                        return@registerNavigation true
+                    }
+                    val wasTyping = view.onCheckIsTextEditor()
+                    var moved = focusManager.moveFocus(direction.toFocusDirection())
+                    // Leaving a text field looks the same for a moment: its session ends later.
+                    if (!wasTyping && view.onCheckIsTextEditor()) {
                         // A focused text field keeps the system input session alive, and Android
-                        // then forwards every gamepad event to the IME (InputEventSender). End the
-                        // session so sticks stop flooding logcat and wasting CPU while navigating.
-                        focusManager.clearFocus(force = true)
+                        // then forwards every gamepad event to the IME (InputEventSender). Step over
+                        // the field so sticks stop flooding logcat and wasting CPU while navigating.
+                        moved = focusManager.moveFocus(direction.toFocusDirection())
+                        if (!moved && !focusManager.moveFocus(direction.opposite().toFocusDirection())) {
+                            focusManager.clearFocus(force = true)
+                        }
                         keyboardController?.hide()
                     }
                     moved
@@ -267,15 +324,36 @@ fun ProvideGamepadUiNavigation(
     }
 }
 
+/**
+ * A press the app handles itself is not a key to Android: after a touch it would stay in touch
+ * mode, where buttons and rows refuse the focus. True if it was in touch mode.
+ */
+private fun InputModeManager.leaveTouchMode(): Boolean =
+    inputMode == InputMode.Touch && requestInputMode(InputMode.Keyboard)
+
+/** While [enabled], the first gamepad press after a touch puts the focus on [requester]. */
+@Composable
+fun ProvideGamepadFirstFocus(requester: FocusRequester, enabled: Boolean = true) {
+    val token = remember { Any() }
+    DisposableEffect(requester, enabled) {
+        if (enabled) GamepadUiInputRouter.registerFirstFocus(token, requester)
+        onDispose { GamepadUiInputRouter.unregisterFirstFocus(token) }
+    }
+}
+
 @Composable
 fun ProvideGamepadMenuAction(
     enabled: Boolean = true,
     onMenu: () -> Unit
 ) {
     val token = remember { Any() }
-    DisposableEffect(enabled, onMenu) {
+    val inputModeManager = LocalInputModeManager.current
+    DisposableEffect(enabled, inputModeManager, onMenu) {
         if (enabled) {
-            GamepadUiInputRouter.registerMenuAction(token, onMenu)
+            GamepadUiInputRouter.registerMenuAction(token) {
+                inputModeManager.leaveTouchMode()
+                onMenu()
+            }
         }
         onDispose {
             GamepadUiInputRouter.unregisterMenuAction(token)
@@ -290,9 +368,20 @@ fun ProvideGamepadShoulderActions(
     onNext: () -> Unit
 ) {
     val token = remember { Any() }
-    DisposableEffect(enabled, onPrevious, onNext) {
+    val inputModeManager = LocalInputModeManager.current
+    DisposableEffect(enabled, inputModeManager, onPrevious, onNext) {
         if (enabled) {
-            GamepadUiInputRouter.registerShoulderActions(token, onPrevious, onNext)
+            GamepadUiInputRouter.registerShoulderActions(
+                token = token,
+                onPrevious = {
+                    inputModeManager.leaveTouchMode()
+                    onPrevious()
+                },
+                onNext = {
+                    inputModeManager.leaveTouchMode()
+                    onNext()
+                }
+            )
         }
         onDispose {
             GamepadUiInputRouter.unregisterShoulderActions(token)
@@ -328,6 +417,13 @@ fun Modifier.skipGamepadTextFieldFocus(): Modifier = composed {
         .focusProperties {
             canFocus = touchFocusAllowed
         }
+}
+
+private fun GamepadUiDirection.opposite(): GamepadUiDirection = when (this) {
+    GamepadUiDirection.Up -> GamepadUiDirection.Down
+    GamepadUiDirection.Down -> GamepadUiDirection.Up
+    GamepadUiDirection.Left -> GamepadUiDirection.Right
+    GamepadUiDirection.Right -> GamepadUiDirection.Left
 }
 
 private fun GamepadUiDirection.toFocusDirection(): FocusDirection {

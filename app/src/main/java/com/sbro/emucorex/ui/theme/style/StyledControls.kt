@@ -13,6 +13,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButtonColors
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SelectableChipColors
 import androidx.compose.material3.SelectableChipElevation
@@ -30,13 +32,17 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import com.sbro.emucorex.data.theme.ChipVariant
 import com.sbro.emucorex.data.theme.SwitchVariant
 import com.sbro.emucorex.data.theme.UiStyle
+import com.sbro.emucorex.ui.common.focusFrame
+import com.sbro.emucorex.ui.common.rememberControlFocus
 import com.sbro.emucorex.ui.theme.LocalThemeExtras
 import androidx.compose.material3.FilterChip as M3FilterChip
 import androidx.compose.material3.Switch as M3Switch
+import androidx.compose.material3.IconButton as M3IconButton
 
 /** Style decoration drawn over a chip; keeps Material's colors/semantics untouched. */
 @Composable
@@ -82,21 +88,49 @@ fun FilterChip(
     }
     val effectiveShape = variantShape ?: shape
     val decorated = style in setOf(UiStyle.CLASSIC, UiStyle.LUNA, UiStyle.S60, UiStyle.AERO, UiStyle.BUBBLE, UiStyle.PIXEL)
+    val focus = rememberControlFocus()
     StyledTouchTarget(decorated || variant != ChipVariant.DEFAULT) { M3FilterChip(
         selected = selected,
         onClick = onClick,
         label = label,
-        modifier = modifier.then(chipDecoration(selected, effectiveShape)),
+        modifier = modifier.then(focus.watch).then(chipDecoration(selected, effectiveShape)),
         enabled = enabled,
         leadingIcon = leadingIcon,
         trailingIcon = trailingIcon,
         shape = effectiveShape,
         colors = colors,
         elevation = elevation,
-        border = if (style == UiStyle.CLASSIC || style == UiStyle.PIXEL) null else border,
+        border = focus.border(
+            own = if (style == UiStyle.CLASSIC || style == UiStyle.PIXEL) null else border,
+            container = if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
+            content = MaterialTheme.colorScheme.onPrimaryContainer,
+            covered = styleFrameWidth()
+        ),
         interactionSource = interactionSource
     ) }
 }
+
+/** An icon button whose round body lights up with the focus. */
+@Composable
+fun IconButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    colors: IconButtonColors = IconButtonDefaults.iconButtonColors(),
+    interactionSource: MutableInteractionSource? = null,
+    content: @Composable () -> Unit
+) = M3IconButton(
+    onClick = onClick,
+    modifier = modifier.focusFrame(CircleShape, visibleSize = IconButtonBody),
+    enabled = enabled,
+    colors = colors,
+    interactionSource = interactionSource,
+    content = content
+)
+
+/** What Material draws of an icon button and a switch; their touch areas are larger. */
+private val IconButtonBody = DpSize(40.dp, 40.dp)
+private val SwitchBody = DpSize(52.dp, 32.dp)
 
 @Composable
 fun Switch(
@@ -117,13 +151,13 @@ fun Switch(
     // components.switch overrides the style's own switch drawing.
     when (extras.switch) {
         SwitchVariant.TRACK -> {
-            M3Switch(checked, onCheckedChange, modifier, thumbContent, enabled, colors, interactionSource)
+            M3Switch(checked, onCheckedChange, modifier.focusFrame(CircleShape, SwitchBody), thumbContent, enabled, colors, interactionSource)
             return
         }
         SwitchVariant.CHECKBOX -> {
             val shape = RoundedCornerShape(5.dp)
             Box(
-                modifier = modifier.then(toggle).size(24.dp)
+                modifier = modifier.focusFrame(shape).then(toggle).size(24.dp)
                     .background(if (checked) scheme.primary else Color.Transparent, shape)
                     .border((extras.borderWidthDp?.takeIf { it > 0f } ?: 2f).dp, if (checked) scheme.primary else scheme.outline, shape),
                 contentAlignment = Alignment.Center
@@ -134,7 +168,7 @@ fun Switch(
         }
         SwitchVariant.LED -> {
             // A lit dot: filled with a soft halo when on, a hollow ring when off.
-            Box(modifier = modifier.then(toggle).size(32.dp), contentAlignment = Alignment.Center) {
+            Box(modifier = modifier.focusFrame(CircleShape).then(toggle).size(32.dp), contentAlignment = Alignment.Center) {
                 if (checked) {
                     Box(Modifier.size(26.dp).background(scheme.primary.copy(alpha = 0.22f), CircleShape))
                     Box(Modifier.size(14.dp).background(scheme.primary, CircleShape))
@@ -149,7 +183,7 @@ fun Switch(
     when (style) {
         // Classic desktops used check boxes: a sunken white well with a tick.
         UiStyle.CLASSIC -> Box(
-            modifier = modifier.then(toggle).size(26.dp)
+            modifier = modifier.focusFrame(RectangleShape).then(toggle).size(26.dp)
                 .background(if (enabled) Color.White else Color(0xFFD4D0C8))
                 .drawWithContent {
                     drawContent()
@@ -159,7 +193,7 @@ fun Switch(
         ) {
             if (checked) Icon(Icons.Rounded.Check, contentDescription = null, tint = Color.Black, modifier = Modifier.size(20.dp))
         }
-        UiStyle.TERMINAL -> Box(modifier = modifier.then(toggle), contentAlignment = Alignment.Center) {
+        UiStyle.TERMINAL -> Box(modifier = modifier.focusFrame(RectangleShape).then(toggle), contentAlignment = Alignment.Center) {
             Text(
                 text = if (checked) "[x]" else "[ ]",
                 color = if (checked) scheme.primary else scheme.onSurfaceVariant,
@@ -168,13 +202,13 @@ fun Switch(
             )
         }
         UiStyle.PIXEL -> Box(
-            modifier = modifier.then(toggle).size(width = 48.dp, height = 24.dp)
+            modifier = modifier.focusFrame(RectangleShape).then(toggle).size(width = 48.dp, height = 24.dp)
                 .background(if (checked) scheme.primary else scheme.surfaceVariant)
                 .border(2.dp, scheme.outline, RectangleShape),
             contentAlignment = if (checked) Alignment.CenterEnd else Alignment.CenterStart
         ) {
             Box(Modifier.size(20.dp).background(if (checked) scheme.onPrimary else scheme.outline))
         }
-        else -> M3Switch(checked, onCheckedChange, modifier, thumbContent, enabled, colors, interactionSource)
+        else -> M3Switch(checked, onCheckedChange, modifier.focusFrame(CircleShape, SwitchBody), thumbContent, enabled, colors, interactionSource)
     }
 }

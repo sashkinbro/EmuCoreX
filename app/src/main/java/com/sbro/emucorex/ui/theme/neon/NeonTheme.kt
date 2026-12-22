@@ -161,19 +161,6 @@ fun neonShape(size: Dp): Shape {
     }
 }
 
-// Cuts on the right side only (topEnd + bottomEnd) — used by top app bars.
-@Composable
-fun neonShapeRight(size: Dp): Shape {
-    val extras = LocalThemeExtras.current
-    val scaled = size * extras.shapeScale
-    return when (extras.shapeStyle) {
-        ThemeShapeStyle.ROUNDED -> RoundedCornerShape(scaled)
-        ThemeShapeStyle.CUT -> CutCornerShape(scaled)
-        ThemeShapeStyle.CUT_DIAGONAL -> CutCornerShape(topEnd = scaled, bottomEnd = scaled)
-        ThemeShapeStyle.SQUARE -> RectangleShape
-    }
-}
-
 // Chip shape: the theme's corner style, stock M3 chip shape for the default rounded style.
 @Composable
 fun neonChipShape(): Shape = themedControlShape(FilterChipDefaults.shape)

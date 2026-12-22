@@ -84,7 +84,7 @@ private val xuTheme = PreviewDrawer { c, w, h, t, second, _, d ->
         val p = frac(t / 5.6f)
         val night = smooth(0.32f, 0.46f, p) * (1f - smooth(0.82f, 0.96f, p))
         AudioAppKit.beginScreen(c)
-        XaKit.themedHome(c, screen, t, xuPal.set(XA_LIGHT, XA_DARK, night))
+        XaKit.themedHome(c, screen, xuPal.set(XA_LIGHT, XA_DARK, night))
         AudioAppKit.endScreen(c, false)
         val bx = (side + w) / 2f
         xuDayNight(c, bx, h * 0.34f, h * 0.13f, night)
@@ -97,7 +97,7 @@ private val xuTheme = PreviewDrawer { c, w, h, t, second, _, d ->
         val next = (i + 1) % xuThemes.size
         val blend = smooth(0.78f, 1f, frac(k))
         AudioAppKit.beginScreen(c)
-        XaKit.themedHome(c, screen, t, xuPal.set(xuThemes[i], xuThemes[next], blend))
+        XaKit.themedHome(c, screen, xuPal.set(xuThemes[i], xuThemes[next], blend))
         AudioAppKit.endScreen(c, false)
         val active = if (blend > 0.5f) next else i
         val sx = (side + w) / 2f
@@ -127,7 +127,7 @@ private val xuThemeManager = PreviewDrawer { c, w, h, t, second, _, d ->
     if (!second) {
         XaKit.closePhone(c, h, w / 2f)
         AudioAppKit.beginScreen(c)
-        XaKit.themedHome(c, screen, t, XA_DARK)
+        XaKit.themedHome(c, screen, XA_DARK)
         AudioAppKit.endScreen(c, false)
         return@PreviewDrawer
     }
@@ -140,7 +140,7 @@ private val xuThemeManager = PreviewDrawer { c, w, h, t, second, _, d ->
     val blend = smooth(0.62f, 0.9f, f)
     val pal = xuPal.set(xuPresets[i], xuPresets[next], blend)
     AudioAppKit.beginScreen(c)
-    XaKit.themedHome(c, screen, t, pal)
+    XaKit.themedHome(c, screen, pal)
     AudioAppKit.endScreen(c, false)
 
     // The editor card.

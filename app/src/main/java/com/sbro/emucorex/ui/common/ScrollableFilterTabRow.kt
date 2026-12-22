@@ -1,6 +1,5 @@
 package com.sbro.emucorex.ui.common
 
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
@@ -11,14 +10,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import com.sbro.emucorex.ui.theme.style.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
@@ -34,7 +31,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.sbro.emucorex.ui.theme.ScreenHorizontalPadding
 import kotlin.math.abs
-import com.sbro.emucorex.ui.theme.neon.neonShape
 
 /** Shared top-level tab presentation used by settings and feature hubs. */
 @Composable
@@ -84,7 +80,6 @@ fun <T> ScrollableFilterTabRow(
         horizontalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 8.dp)
     ) {
         items(items = tabs, key = key) { tab ->
-            val interactionSource = remember { MutableInteractionSource() }
             val focusModifier = if (tab == selectedTab && selectedTabFocusRequester != null) {
                 Modifier.focusRequester(selectedTabFocusRequester)
             } else {
@@ -92,15 +87,9 @@ fun <T> ScrollableFilterTabRow(
             }
             FilterChip(
                 modifier = focusModifier
-                    .then(if (compact) Modifier.heightIn(min = 34.dp) else Modifier)
-                    .tvGamepadFocusableCard(
-                        shape = neonShape(16.dp),
-                        interactionSource = interactionSource,
-                        addFocusTarget = false
-                    ),
+                    .then(if (compact) Modifier.heightIn(min = 34.dp) else Modifier),
                 selected = selectedTab == tab,
                 onClick = { onSelected(tab) },
-                interactionSource = interactionSource,
                 colors = premiumFilterChipColors(),
                 label = {
                     Text(

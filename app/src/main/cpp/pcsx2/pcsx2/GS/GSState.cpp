@@ -4351,6 +4351,8 @@ static void GrowBuffer(T** pbuff, size_t old_count, size_t new_count)
 	GrowBuffer(reinterpret_cast<void**>(pbuff), old_count * sizeof(T), new_count * sizeof(T), std::is_same_v<T, GSVertex>);
 }
 
+// The draw staging arrays are not grown here: EnsureDrawStaging owns their size. They are shared by all
+// draw buffers, so their capacity has no relation to this buffer's counts.
 void GSState::GrowVertexBuffer()
 {
 	const u32 maxcount = std::max<u32>(m_vertex.maxcount * 3 / 2, 10000);
@@ -4358,9 +4360,7 @@ void GSState::GrowVertexBuffer()
 
 	GrowBuffer(&m_vertex.buff, m_vertex.tail, maxcount);
 	GrowBuffer(&m_vertex.buff_copy, 0, maxcount);
-	GrowBuffer(&m_draw_vertex.buff, m_vertex.tail, maxcount);
 	GrowBuffer(&m_index.buff, m_index.tail, new_index_count);
-	GrowBuffer(&m_draw_index.buff, m_index.tail, new_index_count);
 
 	m_vertex.maxcount = maxcount - 3; // -3 to have some space at the end of the buffer before DrawingKick can grow it
 }

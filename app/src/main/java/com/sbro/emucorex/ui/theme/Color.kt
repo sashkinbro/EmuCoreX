@@ -39,9 +39,6 @@ val DarkOutline = Color(0xFF2A2A35)
 val LightOutline = Color(0xFFD5D5DE)
 val DarkScrim = Color(0x99000000)
 
-val GradientStart = Color(0xFF2F66BE)
-val GradientEnd = Color(0xFFA07BFF)
-
 val ProBackground = Color(0xFF050506)
 val ProSurface = Color(0xFF101014)
 val ProSurfaceVariant = Color(0xFF1A1518)

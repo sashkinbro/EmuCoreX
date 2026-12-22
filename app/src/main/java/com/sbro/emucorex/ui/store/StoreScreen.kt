@@ -1,15 +1,10 @@
 package com.sbro.emucorex.ui.store
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,24 +12,16 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridScope
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PageSize
@@ -46,7 +33,6 @@ import androidx.compose.material.icons.automirrored.rounded.Sort
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.SportsEsports
 import androidx.compose.material.icons.rounded.Category
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.FilterList
 import androidx.compose.material.icons.rounded.Gamepad
@@ -54,18 +40,13 @@ import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Redeem
-import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SearchOff
-import androidx.compose.material.icons.rounded.Storefront
 import androidx.compose.material.icons.rounded.TextFields
 import androidx.compose.material.icons.rounded.Wallpaper
 import androidx.compose.material.icons.rounded.WorkspacePremium
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -96,13 +77,8 @@ import com.sbro.emucorex.data.store.StoreCategory
 import com.sbro.emucorex.data.store.StoreItem
 import com.sbro.emucorex.data.store.StoreSnapshot
 import com.sbro.emucorex.ui.common.FadingLazyRow
-import com.sbro.emucorex.ui.common.ProvideGamepadShoulderActions
-import com.sbro.emucorex.ui.common.ScreenTopBar
-import com.sbro.emucorex.ui.common.appScreenTopPadding
-import com.sbro.emucorex.ui.common.gamepadFocusableCard
-import com.sbro.emucorex.ui.common.navigationBarsHorizontalPaddingValues
+import com.sbro.emucorex.ui.common.cardOutline
 import com.sbro.emucorex.ui.common.rememberDebouncedClick
-import com.sbro.emucorex.ui.common.tvFocusGroup
 import com.sbro.emucorex.ui.hub.SegmentedSwitch
 import com.sbro.emucorex.ui.hub.ShelfHeader
 import com.sbro.emucorex.ui.hub.enterRise
@@ -112,6 +88,7 @@ import com.sbro.emucorex.ui.hub.rememberMotionEnabled
 import com.sbro.emucorex.ui.theme.neon.neonButtonShape
 import com.sbro.emucorex.ui.theme.neon.neonShape
 import com.sbro.emucorex.ui.theme.style.DropdownMenu
+import com.sbro.emucorex.ui.theme.style.DropdownMenuItem
 import com.sbro.emucorex.ui.theme.style.FilledTonalButton
 import com.sbro.emucorex.ui.theme.style.Surface
 import com.sbro.emucorex.ui.theme.style.TextButton
@@ -692,9 +669,9 @@ private fun StoreFeaturedCarousel(
                     modifier = Modifier
                         .fillMaxWidth()
                         .aspectRatio(16f / 8f)
-                        .pressScale(interactionSource)
-                        .gamepadFocusableCard(shape = shape, interactionSource = interactionSource, addFocusTarget = false),
+                        .pressScale(interactionSource),
                     shape = shape,
+                    border = cardOutline(),
                     color = MaterialTheme.colorScheme.surfaceContainerLow
                 ) {
                     Box(Modifier.fillMaxSize()) {

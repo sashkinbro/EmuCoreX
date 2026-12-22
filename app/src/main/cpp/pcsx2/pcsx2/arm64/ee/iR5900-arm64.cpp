@@ -57,6 +57,11 @@ alignas(16) static u32 hwLUT[_64kb];
 
 static __fi u32 HWADDR(u32 mem) { return hwLUT[mem >> 16] + mem; }
 
+void* recGuestCode(u32 guest_pc) { return vtlb_GetPhyPtr(HWADDR(guest_pc) & 0x1fffffff); }
+// Every PSM() in this file reads the code being compiled.
+#undef PSM
+#define PSM(mem) recGuestCode(mem)
+
 u32 s_nBlockCycles = 0; // cycles of current block recompiling
 bool s_nBlockInterlocked = false; // Block is VU0 interlocked
 u32 pc; // recompiler pc
@@ -4511,8 +4516,9 @@ StartRecomp:
 
 	s_pCurBlock->SetFnptr((uptr)recPtr);
 
-	if (!(pc & 0x10000000))
-		maxrecmem = std::max((pc & ~0xa0000000), maxrecmem);
+	const u32 physical_end = HWADDR(pc - 4) + 4;
+	if (!(physical_end & 0x10000000))
+		maxrecmem = std::max(physical_end, maxrecmem);
 
 	if (g_branch == 2)
 	{

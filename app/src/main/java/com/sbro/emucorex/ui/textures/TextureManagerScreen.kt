@@ -21,9 +21,7 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CloudDownload
 import androidx.compose.material.icons.rounded.DeleteOutline
@@ -105,8 +103,6 @@ fun TextureManagerScreen(
     val precache by preferences.textureReplacementsPrecache.collectAsState(initial = false)
     val dumpingEnabled by preferences.textureDumpingEnabled.collectAsState(initial = false)
 
-    val importSuccessMessage = stringResource(R.string.texture_manager_import_success)
-    val importFailureMessage = stringResource(R.string.texture_manager_import_failed)
     val deleteSuccessMessage = stringResource(R.string.texture_manager_delete_success)
     val deleteFailureMessage = stringResource(R.string.texture_manager_delete_failed)
     val clearDumpsSuccessMessage = stringResource(R.string.texture_manager_clear_dumps_success)

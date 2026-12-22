@@ -10,7 +10,6 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.os.Build
 import android.provider.MediaStore
-import android.text.format.DateFormat
 import android.view.ViewGroup
 import android.widget.Toast
 import androidx.compose.animation.animateContentSize
@@ -46,8 +45,6 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CalendarToday
 import androidx.compose.material.icons.rounded.Close
@@ -56,14 +53,13 @@ import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material.icons.rounded.SmartDisplay
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.VideoLibrary
-import com.sbro.emucorex.ui.theme.style.Button
+import com.sbro.emucorex.ui.common.cardOutline
+import com.sbro.emucorex.ui.common.focusFrame
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
+import com.sbro.emucorex.ui.theme.style.IconButton
 import com.sbro.emucorex.ui.theme.style.Surface
 import androidx.compose.material3.Text
-import com.sbro.emucorex.ui.theme.style.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -89,7 +85,6 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -109,14 +104,11 @@ import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.views.YouTube
 import com.sbro.emucorex.R
 import com.sbro.emucorex.core.GamepadManager
 import com.sbro.emucorex.core.LocalTvUiEnvironment
-import com.sbro.emucorex.data.GameComment
 import com.sbro.emucorex.data.pcsx2.Pcsx2CompatibilityEntry
 import com.sbro.emucorex.data.pcsx2.Pcsx2CompatibilityStatus
-import com.sbro.emucorex.ui.common.BitmapPathImage
 import com.sbro.emucorex.ui.common.GameCoverArt
 import com.sbro.emucorex.ui.common.ScreenTopBar
 import com.sbro.emucorex.ui.common.RequestFocusOnResume
-import com.sbro.emucorex.ui.common.gamepadFocusableCard
 import com.sbro.emucorex.ui.common.navigationBarsHorizontalPaddingValues
 import com.sbro.emucorex.ui.common.rememberDebouncedClick
 import com.sbro.emucorex.ui.common.shimmer
@@ -130,10 +122,8 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
-import java.util.Date
 import java.util.Locale
 import com.sbro.emucorex.ui.theme.neon.neonShape
-import com.sbro.emucorex.ui.theme.neon.neonButtonShape
 import com.sbro.emucorex.ui.common.fadingVerticalScroll
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -769,11 +759,7 @@ private fun ExpandableInfoSection(
             .then(
                 if (canExpand) {
                     Modifier
-                        .gamepadFocusableCard(
-                            shape = shape,
-                            interactionSource = interactionSource,
-                            addFocusTarget = false
-                        )
+                        .focusFrame(shape)
                         .clickable(
                             interactionSource = interactionSource,
                             indication = null,
@@ -871,19 +857,13 @@ private fun ScreenshotCard(
     title: String,
     onClick: () -> Unit
 ) {
-    val interactionSource = remember { MutableInteractionSource() }
     val shape = neonShape(18.dp)
     Surface(
         modifier = Modifier
-            .width(220.dp)
-            .gamepadFocusableCard(
-                shape = shape,
-                interactionSource = interactionSource,
-                addFocusTarget = false
-            ),
+            .width(220.dp),
         shape = shape,
+        border = cardOutline(),
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.28f),
-        interactionSource = interactionSource,
         onClick = onClick
     ) {
         Box(
@@ -908,19 +888,13 @@ private fun VideoCard(
     title: String,
     onClick: () -> Unit
 ) {
-    val interactionSource = remember { MutableInteractionSource() }
     val shape = neonShape(18.dp)
     Surface(
         modifier = Modifier
-            .width(232.dp)
-            .gamepadFocusableCard(
-                shape = shape,
-                interactionSource = interactionSource,
-                addFocusTarget = false
-            ),
+            .width(232.dp),
         shape = shape,
+        border = cardOutline(),
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.28f),
-        interactionSource = interactionSource,
         onClick = onClick
     ) {
         Box(

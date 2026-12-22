@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.PhoneAndroid
@@ -70,18 +69,11 @@ fun EmulatorDataLocationDialog(
             enabled = sdCardAvailable,
             onClick = { onSelect(EmulatorDataLocation.SD_CARD) }
         )
-        val cancelInteractionSource = remember { MutableInteractionSource() }
         val cancelShape = neonShape(18.dp)
         TextButton(
             onClick = onDismiss,
             modifier = Modifier
-                .fillMaxWidth()
-                .tvGamepadFocusableCard(
-                    shape = cancelShape,
-                    interactionSource = cancelInteractionSource,
-                    addFocusTarget = false
-                ),
-            interactionSource = cancelInteractionSource,
+                .fillMaxWidth(),
             shape = cancelShape
         ) {
             Text(stringResource(R.string.cancel))
@@ -111,11 +103,7 @@ private fun EmulatorDataLocationOption(
     Surface(
         modifier = modifier
             .fillMaxWidth()
-            .tvGamepadFocusableCard(
-                shape = shape,
-                interactionSource = interactionSource,
-                addFocusTarget = false
-            )
+            .focusFrame(shape, outlined = selected)
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,

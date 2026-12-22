@@ -9,7 +9,8 @@ project(linkernsbypass LANGUAGES CXX)
 set(SOURCES android_linker_ns.cpp
             android_linker_ns.h
             elf_soname_patcher.cpp
-            elf_soname_patcher.h)
+            elf_soname_patcher.h
+            loader_call.h)
 
 add_library(linkernsbypass STATIC ${SOURCES})
 

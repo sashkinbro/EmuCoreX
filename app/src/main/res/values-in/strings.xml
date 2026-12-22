@@ -2,17 +2,13 @@
     <string name="app_name">EmuCoreX</string>
 
     <!-- Navigation -->
-    <string name="nav_home">Beranda</string>
-    <string name="nav_settings">Pengaturan</string>
     <string name="shell_library">Pustaka</string>
     <string name="shell_catalog_search">Pencarian PS2</string>
     <string name="shell_supported_formats">Format yang Didukung</string>
 
     <!-- Home Screen -->
-    <string name="home_title">Pustaka</string>
     <string name="home_empty_title">Tidak ada game ditemukan</string>
     <string name="home_empty_subtitle">Pilih folder game Anda untuk membangun pustaka.</string>
-    <string name="home_add_folder">Pilih Folder Game</string>
     <string name="home_refresh">Segarkan</string>
     <string name="home_library_options">Opsi pustaka</string>
     <string name="home_sort_platform">Berdasarkan platform</string>
@@ -21,20 +17,9 @@
     <string name="home_view_list">Tampilkan sebagai daftar</string>
     <string name="home_view_grid">Tampilkan sebagai kisi</string>
     <string name="home_view_shelf">Tampilkan rak sampul</string>
-    <string name="home_exit_shelf">Keluar dari rak sampul</string>
     <string name="home_search">Cari game</string>
     <string name="home_game_count">Total game: %d</string>
-    <string name="home_library_desc">Pustaka, penyiapan, dan tindakan cepat Anda di satu tempat.</string>
     <string name="home_recent_title">Baru dibuka</string>
-    <string name="home_recent_label">Lanjutkan</string>
-    <string name="home_shelf_hint">Geser untuk menelusuri. Ketuk game di tengah untuk meluncurkan. Tekan lama untuk tindakan lebih lanjut.</string>
-    <string name="home_shelf_games_counter">%1$d dari %2$d</string>
-    <string name="home_shelf_enable_3d_title">Gunakan sampul 3D di korsel</string>
-    <string name="home_shelf_enable_3d_desc">Sampul 3D menggantikan kartu rak yang kosong.</string>
-    <string name="home_shelf_enable_3d_action">Aktifkan</string>
-    <string name="home_setup_title">Selesaikan penyiapan</string>
-    <string name="home_setup_subtitle">Pilih file BIOS dan folder game Anda untuk memulai.</string>
-    <string name="home_finish_setup">Buka Penyiapan</string>
     <string name="home_choose_bios">Pilih BIOS</string>
     <string name="home_sort_title_asc">Judul A-Z</string>
     <string name="home_sort_title_desc">Judul Z-A</string>
@@ -44,28 +29,17 @@
     <string name="home_sort_size_asc">Terkecil</string>
     <string name="home_empty_search_title">Tidak ada hasil</string>
     <string name="home_empty_search_subtitle">Coba nama lain atau ubah penyortiran.</string>
-    <string name="home_stat_games">Game</string>
-    <string name="home_stat_games_desc">Game yang saat ini ditampilkan di pustaka.</string>
-    <string name="home_stat_bios">File BIOS</string>
-    <string name="home_stat_bios_desc">Menunjukkan apakah file BIOS sudah siap.</string>
-    <string name="home_stat_library">Folder Game</string>
-    <string name="home_stat_library_desc">Menunjukkan apakah folder game telah dipilih.</string>
     <string name="home_status_ready">Siap</string>
     <string name="home_status_missing">Hilang</string>
 
     <!-- Game Detail Screen -->
-    <string name="detail_play">Mainkan</string>
     <string name="detail_resume">Lanjutkan</string>
-    <string name="detail_serial">Serial</string>
-    <string name="detail_file_path">File</string>
-    <string name="detail_file_size">Ukuran File</string>
     <string name="detail_save_states">Simpanan</string>
     <string name="detail_overview">Ikhtisar</string>
     <string name="detail_igdb_source_note">Deskripsi game dan metadata di layar ini disediakan melalui API IGDB.</string>
     <string name="detail_screenshots">Tangkapan Layar</string>
     <string name="detail_videos">Video</string>
     <string name="detail_comments">Komentar komunitas</string>
-    <string name="detail_comments_loading">Memuat komentar…</string>
     <string name="detail_comments_empty">Belum ada komentar untuk game ini.</string>
     <string name="detail_comments_players_rating">Rating pemain</string>
     <string name="detail_comments_rating_count">Penilaian: %1$d</string>
@@ -84,16 +58,10 @@
     <string name="detail_comment_post">Kirim komentar</string>
     <string name="detail_show_more">Tampilkan lebih banyak</string>
     <string name="detail_show_less">Tampilkan lebih sedikit</string>
-    <string name="detail_previous">Sebelumnya</string>
-    <string name="detail_next">Berikutnya</string>
-    <string name="detail_catalog_preview_only">Entri ini ditampilkan dari basis data lokal PS2. Tambahkan file game ke pustaka Anda jika ingin meluncurkannya.</string>
     <string name="detail_no_data_title">Tidak ada detail tersedia</string>
     <string name="detail_no_data_body">Kami belum dapat mencocokkan game ini dengan katalog lokal PS2.</string>
     <string name="detail_catalog_missing_body">Detail katalog PS2 untuk sementara tidak tersedia.</string>
     <string name="detail_slot">Slot %d</string>
-    <string name="detail_slot_empty">Kosong</string>
-    <string name="detail_delete">Hapus</string>
-    <string name="detail_load">Muat</string>
     <string name="detail_save_screenshot">Simpan tangkapan layar</string>
     <string name="detail_screenshot_saved">Tangkapan layar disimpan</string>
     <string name="detail_screenshot_save_failed">Tidak dapat menyimpan tangkapan layar</string>
@@ -113,7 +81,6 @@
     <string name="emulation_save_slot_empty">Slot ini kosong.</string>
     <string name="emulation_auto_save_title">Simpan Otomatis</string>
     <string name="emulation_auto_save_empty">Belum ada simpanan otomatis.</string>
-    <string name="emulation_auto_save_last_saved">Simpan otomatis terakhir: %1$s</string>
     <string name="emulation_auto_save_restore_title">Pulihkan simpanan otomatis</string>
     <string name="emulation_auto_save_interval_label">Setiap</string>
     <string name="emulation_auto_save_interval_suffix">mnt</string>
@@ -132,7 +99,6 @@
     <string name="emulation_loaded">Dimuat</string>
     <string name="emulation_load_failed">Gagal memuat status simpanan.</string>
     <string name="emulation_hardcore_action_blocked">Tindakan ini dinonaktifkan saat Mode Hardcore RetroAchievements aktif.</string>
-    <string name="emulation_fps">FPS: %s</string>
     <string name="emulation_bios_missing">Tambahkan file BIOS terlebih dahulu.</string>
     <string name="emulation_patches_title">Patch aktif</string>
     <string name="emulation_patches_widescreen">Patch layar lebar</string>
@@ -144,7 +110,6 @@
     <string name="emulation_session_restored_unavailable">Sesi emulasi sebelumnya ditutup di latar belakang. Luncurkan game lagi dari pustaka Anda.</string>
     <string name="emulation_show_controls">Tampilkan kontrol</string>
     <string name="emulation_hide_controls">Sembunyikan kontrol</string>
-    <string name="emulation_show_quick_actions">Tampilkan tindakan</string>
     <string name="emulation_status_preparing">Mempersiapkan…</string>
     <string name="emulation_status_checking_bios">Memeriksa file BIOS…</string>
     <string name="emulation_status_loading_game">Memuat game…</string>
@@ -154,7 +119,6 @@
     <string name="emulation_status_applying_config">Menerapkan pengaturan…</string>
     <string name="emulation_status_saving">Menyimpan status cepat…</string>
     <string name="emulation_status_loading_state">Memuat status cepat…</string>
-    <string name="emulation_controls_toggle_desc">Beralih hamparan kontrol di layar.</string>
     <string name="emulation_control_l1">L1</string>
     <string name="emulation_control_l2">L2</string>
     <string name="emulation_control_r1">R1</string>
@@ -163,13 +127,8 @@
     <string name="emulation_control_r3">R3</string>
     <string name="emulation_control_select">Select</string>
     <string name="emulation_control_start">Start</string>
-    <string name="emulation_control_left_stick">L</string>
-    <string name="emulation_control_right_stick">R</string>
     <string name="emulation_sidebar_title">Menu Game</string>
     <string name="emulation_performance_stats">Hamparan Status</string>
-    <string name="emulation_live_settings">Pengaturan Langsung</string>
-    <string name="emulation_basic_settings">Dasar</string>
-    <string name="emulation_advanced_settings">Lanjutan</string>
     <string name="emulation_achievements_tab">Pencapaian</string>
     <string name="achievements_empty_login_title">Masuk ke RetroAchievements</string>
     <string name="achievements_empty_login_desc">Masuk untuk melacak dan meraih pencapaian di game ini.</string>
@@ -178,7 +137,6 @@
     <string name="achievements_empty_disabled_button">Aktifkan RetroAchievements</string>
     <string name="achievements_empty_none_title">Tidak ada pencapaian untuk game ini</string>
     <string name="emulation_session_tab">Sesi</string>
-    <string name="emulation_overlay_tab">Hamparan</string>
     <string name="emulation_screen_tab">Layar</string>
     <string name="emulation_stick_scale">Skala stik</string>
     <string name="emulation_close_menu">Tutup menu</string>
@@ -188,13 +146,8 @@
     <string name="emulation_achievements_more">%1$d pencapaian lagi di daftar game lengkap.</string>
     <string name="emulation_achievements_show_all">Tampilkan semua</string>
     <string name="emulation_achievements_show_less">Tampilkan lebih sedikit</string>
-    <string name="emulation_section_performance">Peretasan Performa</string>
-    <string name="emulation_section_video">Video Lanjutan</string>
     <string name="emulation_aspect_auto">Otomatis</string>
     <string name="emulation_aspect_stretch">Isi</string>
-    <string name="emulation_filter_near">Near</string>
-    <string name="emulation_filter_bil">Bil</string>
-    <string name="emulation_filter_tri">Tri</string>
 
     <!-- Settings Screen -->
     <string name="settings_title">Pengaturan</string>
@@ -204,19 +157,13 @@
     <string name="settings_fixes_tab">Perbaikan</string>
     <string name="settings_library_tab">Pustaka</string>
     <string name="settings_patches_section">Patch</string>
-    <string name="settings_paths_tab">File</string>
     <string name="settings_covers_tab">Sampul</string>
-    <string name="settings_data_transfer_tab">Transfer</string>
-    <string name="settings_jit_tab">JIT</string>
-    <string name="settings_speedhacks_tab">Speedhack</string>
-    <string name="settings_advanced_tab">Lainnya</string>
     <string name="settings_achievements_tab">Pencapaian</string>
     <string name="settings_search">Cari pengaturan</string>
-    <string name="settings_search_subtitle">Temukan pengaturan berdasarkan nama</string>
     <string name="settings_search_placeholder">Cari pengaturan</string>
     <string name="settings_search_results_title">Hasil Pencarian</string>
     <string name="settings_search_no_results">Tidak ada pengaturan yang cocok ditemukan.</string>
-    <string name="settings_appearance">Tampilan</string>
+    <string name="settings_search_no_results_hint">Coba kata yang lebih pendek atau nama lain untuk opsi tersebut.</string>
     <string name="settings_theme">Tema</string>
     <string name="settings_theme_system">Sistem</string>
     <string name="settings_theme_light">Terang</string>
@@ -226,7 +173,6 @@
     <string name="settings_theme_pro_locked">Buka dengan Pro</string>
     <string name="settings_pro_tab">Pro</string>
     <string name="settings_pro_title">EmuCoreX Pro</string>
-    <string name="settings_pro_desc">Buka kunci tema khusus, Crimson, ikon aplikasi emas, profil Pro, statistik lanjutan, dan Kartu Pemain.</string>
     <string name="settings_pro_active">Aktif</string>
     <string name="settings_pro_buy">Dapatkan Pro</string>
     <string name="settings_pro_restore">Pulihkan pembelian</string>
@@ -266,7 +212,6 @@
     <string name="pro_promo_controls_body">Tombol dengan aksi, bentuk, dan warna sendiri.</string>
     <string name="pro_promo_profile_title">Statistik lanjutan dan Kartu Pemain</string>
     <string name="pro_promo_profile_body">Statistik mingguan dan bulanan, streak, peringkat, dan Kartu Pemain.</string>
-    <string name="pro_promo_learn_more">Selengkapnya</string>
     <string name="pro_promo_hide">Sembunyikan dulu</string>
     <string name="pro_reminder_title">Buka EmuCoreX Pro</string>
     <string name="pro_reminder_later">Nanti</string>
@@ -281,21 +226,17 @@
     <string name="hardware_warning_gpu">GPU: %1$s</string>
     <string name="hardware_warning_recommended">Sebelum memberi rating rendah atau ulasan negatif, coba EmuCoreX di perangkat lain dengan setidaknya Snapdragon 855, Dimensity 1000, Exynos 2200, atau Tensor G2.</string>
     <string name="hardware_warning_continue">Mengerti</string>
-    <string name="pro_title">EmuCoreX Pro</string>
     <string name="pro_theme_name">Tema Crimson</string>
     <string name="pro_price_loading">Memuat harga</string>
     <string name="pro_price_unavailable">Pro belum tersedia</string>
     <string name="pro_status_active">Pro aktif</string>
     <string name="pro_purchase_busy">Membuka Play Store</string>
-    <string name="pro_restore">Pulihkan pembelian</string>
     <string name="pro_feature_theme">Ganti seluruh aplikasi ke tema Crimson yang lebih gelap.</string>
     <string name="pro_feature_support">Tambahkan ikon peluncur emas dan dukung pengembangan berkelanjutan.</string>
-    <string name="pro_feature_future">Bantu teruskan peningkatan di masa mendatang.</string>
     <string name="onboarding_pro_title">Dukung proyek</string>
     <string name="onboarding_pro_subtitle">Crimson memberikan EmuCoreX tampilan yang lebih gelap, sementara Pro membantu pengembangan terus berjalan.</string>
     <string name="pro_message_already_active">Pro sudah aktif.</string>
     <string name="pro_message_unavailable">Pro sedang tidak tersedia saat ini.</string>
-    <string name="pro_message_loading">Pro masih dimuat. Coba lagi sebentar.</string>
     <string name="pro_message_purchase_open_failed">Tidak dapat membuka pembelian Pro.</string>
     <string name="pro_message_active">Pro aktif.</string>
     <string name="pro_message_restore_missing">Tidak ada pembelian Pro aktif yang ditemukan.</string>
@@ -320,7 +261,6 @@
     <string name="tv_storage_picker_install_retry">Coba lagi</string>
     <string name="tv_storage_picker_store_unavailable">Tidak dapat membuka toko aplikasi. Instal pengelola file secara manual, lalu coba lagi.</string>
     <string name="settings_language_system">Default sistem</string>
-    <string name="settings_language_sheet_subtitle">Pilih bahasa aplikasi.</string>
     <string name="settings_language_screen_subtitle">Pilih bahasa antarmuka untuk EmuCoreX.</string>
     <string name="settings_language_system_subtitle">Ikuti bahasa perangkat Anda.</string>
     <string name="settings_language_english">Inggris</string>
@@ -403,8 +343,6 @@
     <string name="gamedb_browser_category_speedhack">Penimpaan peretasan kecepatan</string>
     <string name="gamedb_browser_category_graphics">Perbaikan kompatibilitas grafis</string>
     <string name="gamedb_browser_enabled">Diaktifkan</string>
-    <string name="gamedb_browser_controlled_by_toggle">Dikendalikan oleh tombol GameDB Fixes</string>
-    <string name="gamedb_browser_graphics_always_applied">Aturan grafis GameDB. Tombol GameDB Fixes hanya mengontrol perbaikan inti.</string>
     <string name="gamedb_browser_fix_off">Nonaktif</string>
     <string name="gamedb_browser_fix_added">Ditambahkan</string>
     <string name="gamedb_browser_fix_count">%1$d dari %2$d aktif</string>
@@ -482,18 +420,12 @@
     <string name="settings_help_vu0_clamping">Mengontrol penjepitan (clamping) luapan untuk Vector Unit 0. None menonaktifkan penjepitan luapan VU0, Normal mengaktifkan penjepit standar dan cocok dengan default VU0 saat ini, Extra menambahkan penanganan luapan yang lebih ketat, dan Extra+Sign juga menjepit perilaku luapan terkait tanda. Naikkan ini hanya untuk game yang secara khusus membutuhkan matematika VU0 yang lebih ketat; menurunkannya terutama berguna untuk menguji regresi kompatibilitas atau performa. Mulai ulang game untuk menerapkan.</string>
     <string name="settings_help_vu1_clamping">Mengontrol penjepitan (clamping) luapan untuk Vector Unit 1. Normal adalah default Android di inti ini, None menonaktifkan penjepitan luapan VU1, Extra menambahkan penanganan luapan yang lebih ketat, dan Extra+Sign juga menjepit perilaku luapan terkait tanda. Mode yang lebih tinggi dapat membantu game dengan geometri, efek, atau matematika vektor VU1 yang rusak, tetapi dapat mengurangi kecepatan atau memengaruhi kompatibilitas dalam game yang tidak memerlukannya. Mulai ulang game untuk menerapkan.</string>
     <string name="settings_renderer">Mode Grafis</string>
-    <string name="settings_renderer_auto">Otomatis</string>
     <string name="settings_renderer_vulkan">Vulkan</string>
     <string name="settings_renderer_opengl">OpenGL</string>
     <string name="settings_renderer_software">Perangkat Lunak</string>
-    <string name="settings_renderer_d3d11">Direct3D 11</string>
-    <string name="settings_renderer_d3d12">Direct3D 12</string>
     <string name="settings_gpu_driver">Driver GPU</string>
     <string name="settings_gpu_driver_system">Sistem</string>
     <string name="settings_gpu_driver_custom">Kustom</string>
-    <string name="settings_gpu_driver_path">Jalur Driver</string>
-    <string name="settings_gpu_driver_choose">Instal Driver</string>
-    <string name="settings_gpu_driver_path_note">Memilih file driver di sini akan secara otomatis mengalihkan driver GPU ke Kustom.</string>
     <string name="settings_gpu_driver_manager_title">Driver GPU</string>
     <string name="settings_gpu_driver_manage">Kelola driver GPU</string>
     <string name="settings_gpu_driver_active_title">Driver aktif</string>
@@ -546,7 +478,6 @@
     <string name="settings_updates_parallel_unavailable">APK terpisah tidak tersedia untuk rilis ini.</string>
     <string name="common_close">Tutup</string>
     <string name="settings_ra_overview">RetroAchievements</string>
-    <string name="settings_ra_overview_desc">Masuk untuk melacak pencapaian, mode hardcore, dan rich presence (status kehadiran kaya) saat Anda memainkan game yang didukung.</string>
     <string name="settings_ra_enabled">Aktifkan RetroAchievements</string>
     <string name="settings_ra_enabled_desc">Nyalakan integrasi RetroAchievements untuk game yang didukung.</string>
     <string name="settings_ra_hardcore">Mode Hardcore</string>
@@ -556,30 +487,21 @@
     <string name="settings_ra_softcore_active">SOFTCORE</string>
     <string name="settings_ra_hardcore_pending_desc">Hardcore diaktifkan di pengaturan, tetapi akan menjadi aktif setelah game diatur ulang atau dimulai ulang.</string>
     <string name="settings_ra_profile">Akun</string>
-    <string name="settings_ra_current_game">Game Saat Ini</string>
     <string name="settings_ra_username">Nama pengguna</string>
     <string name="settings_ra_password">Kata sandi</string>
     <string name="settings_ra_remember_password">Ingat kata sandi</string>
     <string name="settings_ra_login">Masuk</string>
     <string name="settings_ra_logout">Keluar</string>
     <string name="settings_ra_refresh">Segarkan</string>
-    <string name="settings_ra_not_logged_in">Anda belum masuk ke RetroAchievements.</string>
-    <string name="settings_ra_launch_to_sync">Luncurkan game yang didukung untuk memuat pencapaian dan rich presence.</string>
     <string name="settings_ra_empty_disabled">Aktifkan RetroAchievements untuk mulai melacak game yang didukung.</string>
     <string name="settings_ra_login_reason_user">RetroAchievements meminta Anda masuk.</string>
     <string name="settings_ra_login_reason_token">Sesi RetroAchievements tersimpan Anda kedaluwarsa. Silakan masuk lagi.</string>
     <string name="settings_ra_points_label">Poin</string>
     <string name="settings_ra_softcore_points_label">Softcore</string>
-    <string name="settings_ra_unread_label">Belum Dibaca</string>
     <string name="settings_ra_achievements_label">Pencapaian</string>
-    <string name="settings_ra_rich_presence_label">Rich Presence</string>
-    <string name="settings_ra_hardcore_badge">HC</string>
-    <string name="settings_ra_leaderboards_badge">LB</string>
-    <string name="settings_ra_loading">Memuat data RetroAchievements…</string>
     <string name="achievements_title">Pencapaian</string>
     <string name="achievements_earned_total">Terbuka</string>
     <string name="achievements_games_with_unlocks">Game</string>
-    <string name="achievements_unlocked_section">Terbuka di pustaka Anda</string>
     <string name="achievements_library_games_section">Game dengan pencapaian</string>
     <string name="achievements_library_games_empty">Belum ada game yang didukung pencapaian tersedia di pustaka yang dipindai.</string>
     <string name="achievements_login_to_sync">Masuk ke RetroAchievements untuk memuat pencapaian Anda yang terbuka di seluruh pustaka.</string>
@@ -601,11 +523,6 @@
     <string name="achievements_status_locked">Terkunci</string>
     <string name="settings_upscale">Kualitas Gambar</string>
     <string name="settings_upscale_native">Native</string>
-    <string name="settings_upscale_2x">2x</string>
-    <string name="settings_upscale_3x">3x</string>
-    <string name="settings_upscale_4x">4x</string>
-    <string name="settings_upscale_5x">5x</string>
-    <string name="settings_upscale_6x">6x</string>
     <string name="settings_aspect_ratio">Rasio Aspek</string>
     <string name="settings_aspect_ratio_auto">Otomatis</string>
     <string name="settings_aspect_ratio_43">4:3</string>
@@ -613,18 +530,12 @@
     <string name="settings_aspect_ratio_107">10:7</string>
     <string name="settings_paths">File</string>
     <string name="settings_bios_path">File BIOS</string>
-    <string name="settings_bios_path_desc">Pilih file gambar BIOS PS2 yang diperlukan untuk memulai game.</string>
     <string name="settings_bios_picker_title">Pilih Folder BIOS</string>
     <string name="settings_bios_picker_desc">Pilih folder BIOS. EmuCoreX akan memilih BIOS PS2 biasa untuk game konsol dan r27v1602f.7d/.8g untuk Namco System 246/256.</string>
     <string name="settings_bios_picker_current">File BIOS saat ini</string>
     <string name="settings_bios_picker_action">Pilih Folder</string>
     <string name="settings_game_path">Folder Game</string>
-    <string name="settings_game_path_desc">Pilih folder yang berisi game Anda.</string>
     <string name="settings_emulator_data_path">Folder Emulator</string>
-    <string name="settings_emulator_data_path_desc">Pilih tempat penyimpanan file emulator.</string>
-    <string name="settings_emulator_data_path_default">Folder default</string>
-    <string name="settings_emulator_data_path_use_default">Gunakan folder emulator default</string>
-    <string name="settings_emulator_data_path_use_default_desc">Kembalikan kartu memori, status simpanan, cheat, patch, dan log ke folder default aplikasi.</string>
     <string name="settings_cover_download_url">URL Unduhan Sampul</string>
     <string name="settings_cover_art_style">Gaya Sampul</string>
     <string name="settings_cover_art_style_off">Mati</string>
@@ -675,10 +586,6 @@
     <string name="settings_about_more_apps_desc">Buka halaman penulis di Google Play untuk melihat aplikasi lain dari Sashkin Apps.</string>
     <string name="settings_about_more_apps_link">Buka Halaman Pengembang</string>
     <string name="settings_about_more_apps_url">https://play.google.com/store/apps/dev?id=7136622298887775989</string>
-    <string name="settings_setup_ready">Penyiapan selesai</string>
-    <string name="settings_setup_incomplete">Penyiapan diperlukan</string>
-    <string name="settings_setup_summary">File BIOS: %1$d/1 • Folder game: %2$d/1</string>
-    <string name="settings_open_setup">Buka Penyiapan</string>
     <string name="settings_pad_vibration">Getaran pad</string>
     <string name="settings_pad_vibration_desc">Aktifkan getaran di game yang didukung dan di perangkat yang didukung.</string>
     <string name="settings_pad_vibration_strength">Kekuatan getaran</string>
@@ -842,7 +749,6 @@
     <string name="settings_help_force_even_sprite_position">Jepit dan Paku lokasi koordinat penempatan layar ke bilangan GENAP (Even Position snap) biar ngurangi sekecil kecilnya cela ganjil ato efek kerlap kerlip aneh yang bergentayangan (shimmering pixels) di output akhir layar kelipatan besar-besar mulus (upscaled). Guna maksimal cuman di kategori per-2D-an saza.. Cuman musti sadar dikit kalo kadang kadang bakal narik nge-shift / geser pergerakan sepersekian titik-pixel layar posisi semestinya yaa.</string>
     <string name="settings_help_native_palette_draw">Jalur ngambar tekstur yang modelnya basis Palet dipaksa direkayasa diakuratkan seketat / sehampir mungkint nya ke resolusi dan ke-presisian konsol native. Cocoknya emang dipake mengobati pewarnaan rupa rupa palet model CLUT lama (color-indexed effect), dan manipulasi bayang palet yang pada modar rusak kala di upscaled Resolusi besar. Sisi koin dibaliknya bisa bisa merusak lukisan mulusnya High-Res output Anda menjadi kasar-kusut ga licin gitu (Look less clean).</string>
     <string name="settings_compact_controls">Kontrol sentuh rapat</string>
-    <string name="settings_compact_controls_desc">Gunakan tata letak yang lebih ketat untuk kontrol di layar.</string>
     <string name="settings_keep_screen_on">Tetap aktifkan layar</string>
     <string name="settings_keep_screen_on_desc">Cegah layar meredup saat bermain.</string>
     <string name="settings_fps_overlay_position">Posisi stat</string>
@@ -850,9 +756,6 @@
     <string name="settings_fps_overlay_corner_top_right">Kanan atas</string>
     <string name="settings_fps_overlay_corner_bottom_left">Kiri bawah</string>
     <string name="settings_fps_overlay_corner_bottom_right">Kanan bawah</string>
-    <string name="emulation_show_fps">Tampilkan FPS</string>
-    <string name="emulation_hide_fps">Sembunyikan FPS</string>
-    <string name="shell_setup">Penyiapan</string>
     <string name="shell_quick_actions">Tindakan cepat</string>
     <string name="shell_executables_section">File yang Dapat Dieksekusi</string>
     <string name="shell_launch_game">Luncurkan Game</string>
@@ -861,17 +764,15 @@
     <string name="shell_app_settings">Pengaturan Aplikasi</string>
     <string name="shell_data_transfer">Transfer Data</string>
     <string name="shell_launch_game_unsupported">Format gambar game tidak didukung.</string>
-    <string name="shell_manage_folders">Kelola Folder</string>
     <string name="shell_save_states">Pengelola Simpanan</string>
     <string name="shell_memory_cards">Kartu Memori</string>
     <string name="shell_texture_manager">Pengelola Tekstur</string>
     <string name="shell_launch_bios">Luncurkan BIOS</string>
+    <string name="shell_ps2_mode">Mode PS2</string>
 
     <!-- Texture Manager -->
     <string name="texture_manager_title">Pengelola Tekstur</string>
     <string name="texture_manager_import_zip">Impor ZIP</string>
-    <string name="texture_manager_import_success">Telah mengimpor %d file tekstur.</string>
-    <string name="texture_manager_import_failed">Impor paket tekstur gagal.</string>
     <string name="texture_manager_delete_success">Paket tekstur dihapus.</string>
     <string name="texture_manager_delete_failed">Tidak dapat menghapus paket tekstur.</string>
     <string name="texture_manager_clear_dumps_success">Dump tekstur dibersihkan.</string>
@@ -956,11 +857,9 @@
     <string name="settings_gamepad_assignment_note">Tips: sebagian perangkat genggam menampilkan kontrol bawaan sebagai beberapa perangkat input. Jika game tidak merespons Pemain 1, tetapkan di sini kontroler yang benar-benar mengirim input ke Pemain 1.</string>
     <string name="settings_gamepad_assignment_reset">Atur ulang ke otomatis</string>
     <string name="settings_help_gamepad_external_player_one">Biarkan aktif saat menghubungkan perangkat genggam ke TV: kontroler Bluetooth atau USB eksternal otomatis menjadi Pemain 1, sedangkan kontrol bawaan berpindah ke Pemain 2. Nonaktifkan jika kontrol bawaan harus tetap menjadi Pemain 1 untuk multipemain lokal.</string>
-    <string name="settings_gamepad_auto">Deteksi Otomatis Gamepad</string>
     <string name="settings_gamepad_hide_overlay">Sembunyikan Hamparan pada Gamepad</string>
 
     <!-- Performance Settings -->
-    <string name="settings_performance_tab">Performa</string>
     <string name="settings_ee_cycle_rate">Kecepatan Siklus EE</string>
     <string name="settings_ee_cycle_skip">Lewati Siklus EE</string>
     <string name="settings_mtvu">MTVU (Multi-Threaded VU1)</string>
@@ -973,64 +872,19 @@
     <string name="settings_instant_vu1">VU1 Instan</string>
     <string name="settings_hw_download_mode">Mode Unduhan Perangkat Keras</string>
     <string name="settings_frame_skip">Lewati Frame</string>
-    <string name="settings_texture_filtering">Pemfilteran Tekstur</string>
     <string name="settings_anisotropic_filtering">Pemfilteran Anisotropik</string>
     <string name="settings_widescreen_patches">Patch Layar Lebar</string>
-    <string name="settings_skip_draw">Lewati Gambar</string>
     <string name="settings_half_pixel_offset">Offset Setengah-Piksel</string>
     <string name="settings_performance_preset">Prasetel Performa</string>
     <string name="settings_performance_preset_custom">Kustom</string>
-    <string name="settings_performance_preset_battery">Baterai</string>
-    <string name="settings_performance_preset_balanced">Seimbang</string>
-    <string name="settings_performance_preset_performance">Performa</string>
-    <string name="settings_performance_preset_aggressive">Agresif</string>
-    <string name="settings_performance_preset_custom_desc">Menyimpan setelan manual Anda. Prasetel kembali ke Kustom bila Anda mengubah opsi yang disetel.</string>
-    <string name="settings_performance_preset_battery_desc">Panas dan tarikan daya lebih rendah. Terbaik untuk sesi panjang pada perangkat MediaTek yang lebih lemah.</string>
-    <string name="settings_performance_preset_balanced_desc">Titik awal yang disarankan untuk sebagian besar perangkat MediaTek. Kualitas gambar bagus tanpa peretasan kecepatan (speedhack) yang berat.</string>
-    <string name="settings_performance_preset_performance_desc">Menambahkan peretasan kecepatan sedang dan menjaga kualitas gambar tetap solid. Bagus ketika Seimbang terasa dekat tetapi kurang cukup stabil.</string>
-    <string name="settings_performance_preset_aggressive_desc">Mendorong peretasan kecepatan lebih keras untuk game-game yang sulit dijalankan. Lebih cepat, tetapi lebih rentan menyebabkan gangguan atau timing yang tidak stabil.</string>
 
     <!-- Settings - additional localized labels -->
-    <string name="settings_texture_filtering_nearest">Nearest (Terdekat)</string>
-    <string name="settings_texture_filtering_bilinear">Bilinear</string>
-    <string name="settings_texture_filtering_trilinear">Trilinear</string>
     <string name="settings_aniso_off">Mati</string>
     <string name="settings_touch_controls">Kontrol Sentuh</string>
     <string name="settings_gamepad_section">Gamepad</string>
     <string name="settings_speed_hacks">Speedhack</string>
-    <string name="settings_gpu_chipset">Chipset</string>
-    <string name="settings_gpu_accelerator">Akselerator Video</string>
     <string name="settings_rendering_section">Perenderan</string>
-    <string name="settings_cheats_tab">Cheat</string>
     <string name="settings_enable_cheats">Aktifkan Cheat</string>
-    <string name="settings_enable_cheats_desc">Memungkinkan inti emulasi memuat cheat aktif dari file pnach.</string>
-    <string name="settings_cheats_import_title">Impor file cheat</string>
-    <string name="settings_cheats_import_desc">Tambahkan file .pnach dan kelola secara langsung di dalam aplikasi.</string>
-    <string name="settings_cheats_note">Tip: gunakan file .pnach yang dinamai berdasarkan CRC, serial + CRC, serial, atau judul game. Cheat yang diimpor diaktifkan secara otomatis dan dapat dialihkan/toggle di menu dalam game.</string>
-    <string name="settings_cheats_files_title">File Cheat yang Diimpor</string>
-    <string name="settings_cheats_empty_title">Belum ada file cheat</string>
-    <string name="settings_cheats_empty">Belum ada file cheat yang diimpor.</string>
-    <string name="settings_cheats_file_summary">%1$s • %2$d cheat</string>
-    <string name="settings_cheats_editor_title">Editor File Cheat</string>
-    <string name="settings_cheats_editor_field">Isi PNACH</string>
-    <string name="settings_cheats_save">Simpan</string>
-    <string name="settings_cheats_delete">Hapus</string>
-    <string name="settings_cheats_saved">File cheat disimpan.</string>
-    <string name="settings_cheats_deleted">File cheat dihapus.</string>
-    <string name="settings_cheats_import_success">File cheat diimpor.</string>
-    <string name="settings_cheats_import_failed">Gagal mengimpor file cheat.</string>
-    <string name="settings_device_profile_title">Kompatibilitas Perangkat</string>
-    <string name="settings_device_profile_chipset">Chipset yang terdeteksi</string>
-    <string name="settings_device_profile_apply">Terapkan profil yang disarankan</string>
-    <string name="settings_device_profile_note">Opsi ini menyesuaikan perender dan speedhack aman untuk keluarga perangkat saat ini tanpa menyematkan peretasan per-game (hardcoding).</string>
-    <string name="settings_device_profile_family_mediatek">MediaTek</string>
-    <string name="settings_device_profile_family_snapdragon">Snapdragon</string>
-    <string name="settings_device_profile_family_exynos">Exynos</string>
-    <string name="settings_device_profile_family_tensor">Tensor</string>
-    <string name="settings_device_profile_family_generic">Android Generik</string>
-    <string name="settings_device_profile_desc_mediatek">Disarankan untuk MediaTek: beralih ke OpenGL, mempertahankan resolusi asli, menurunkan beban pemfilteran, dan menggunakan speedhack yang lebih aman untuk mengurangi kerusakan (crash) dan meningkatkan frame pacing.</string>
-    <string name="settings_device_profile_desc_snapdragon">Disarankan untuk Snapdragon: mempertahankan rute default cepat dan menerapkan ulang prasetel yang seimbang untuk performa stabil.</string>
-    <string name="settings_device_profile_desc_generic">Menerapkan prasetel kompatibilitas yang seimbang untuk perangkat yang belum memiliki profil khusus chipset-nya secara langsung.</string>
     <string name="settings_ee_cycle_disabled">Dinonaktifkan</string>
     <string name="settings_ee_cycle_mild">Ringan</string>
     <string name="settings_ee_cycle_moderate">Sedang</string>
@@ -1050,7 +904,6 @@
     <string name="settings_hw_download_mode_unsynchronized">Tidak Disinkronkan</string>
     <string name="settings_hw_download_mode_disabled">Dinonaktifkan</string>
     <string name="settings_hw_download_mode_asynchronous">Asinkron (Eksperimental)</string>
-    <string name="settings_frame_control">Kontrol Frame</string>
     <string name="settings_frame_skip_off">Mati</string>
     <string name="settings_frame_limiter">Pembatas frame</string>
     <string name="settings_frame_limiter_desc">Menjaga game tetap mendekati target kecepatan yang dipilih alih-alih berjalan tanpa batas sepenuhnya.</string>
@@ -1130,9 +983,7 @@
     <string name="settings_force_even_sprite_position_desc">Menurunkan presisi untuk menghindari celah/renggang di antara piksel pada output yang di-upscale.</string>
     <string name="settings_native_palette_draw">Gambaran Tekstur Palet Tanpa Skala</string>
     <string name="settings_native_palette_draw_desc">Dapat memperbaiki efek yang bergantung pada kepresisian/ketepatan tinggi palet piksel.</string>
-    <string name="settings_skip_draw_off">Mati</string>
     <string name="emulation_cheats_title">Cheat</string>
-    <string name="emulation_cheats_open_button">Cheat</string>
     <string name="emulation_cheats_empty">Belum ada cheat yang terinstal untuk game ini.</string>
     <string name="emulation_cheats_group_enable">Aktifkan semua di grup</string>
     <string name="emulation_cheats_enable_all">Aktifkan Semua</string>
@@ -1142,7 +993,6 @@
     <string name="emulation_cheat_packs_hint">Instal pak untuk game ini, lalu aktifkan cheat yang diinginkan di bawah.</string>
     <string name="emulation_cheat_packs_import">Impor file PNACH</string>
     <string name="emulation_cheat_packs_installing">Menginstal…</string>
-    <string name="emulation_cheat_packs_installed">Terinstal</string>
     <string name="emulation_cheat_packs_show">Tampilkan pak cheat</string>
     <string name="emulation_cheat_packs_hide">Sembunyikan pak cheat</string>
     <string name="settings_bilinear_filtering_nearest">Terdekat (Nearest)</string>
@@ -1185,11 +1035,8 @@
     <string name="settings_reset_all_title">Reset semua pengaturan</string>
     <string name="settings_reset_all_action">Reset semua pengaturan</string>
     <string name="settings_reset_all_confirm">Anda yakin ingin mengatur ulang semua pengaturan? Ini akan memulihkan konfigurasi aplikasi default.</string>
-    <string name="settings_gamepad_auto_desc">Memetakan tombol secara otomatis bila gamepad tersambung</string>
     <string name="settings_gamepad_hide_overlay_desc">Sembunyikan kontrol sentuh saat gamepad fisik tersambung</string>
     <string name="settings_gamepad_mapping_title">Pemetaan Tombol Gamepad</string>
-    <string name="settings_gamepad_mapping_connected">Pengontrol terhubung: %1$s</string>
-    <string name="settings_gamepad_mapping_disconnected">Sambungkan gamepad fisik untuk menguji dan memetakan ulang tombol.</string>
     <string name="settings_gamepad_player_1">Pemain 1</string>
     <string name="settings_gamepad_player_2">Pemain 2</string>
     <string name="settings_gamepad_mapping_player_connected">Pengontrol %1$s: %2$s</string>
@@ -1216,7 +1063,6 @@
     <string name="settings_gamepad_action_r3">R3</string>
     <string name="settings_gamepad_action_select">Select</string>
     <string name="settings_gamepad_action_start">Start</string>
-    <string name="settings_gamepad_action_left_input_toggle">Beralih Input Kiri</string>
     <string name="settings_gamepad_action_dpad_up">D-Pad Atas</string>
     <string name="settings_gamepad_action_dpad_down">D-Pad Bawah</string>
     <string name="settings_gamepad_action_dpad_left">D-Pad Kiri</string>
@@ -1232,29 +1078,18 @@
 
     <!-- Gamepad -->
     <string name="gamepad_connected">Pengontrol terhubung</string>
-    <string name="emulation_target_fps_badge">BATAS %1$d</string>
     <string name="emulation_hud_fps_label">FPS</string>
-    <string name="emulation_hud_speed_label">SPD</string>
-    <string name="emulation_hud_cpu_label">CPU</string>
-    <string name="emulation_hud_gpu_label">GPU</string>
-    <string name="emulation_hud_frame_time_label">FT</string>
     <string name="settings_fps_overlay_mode">Mode Hamparan FPS</string>
     <string name="settings_fps_overlay_mode_simple">FPS Sederhana</string>
     <string name="settings_fps_overlay_mode_detailed">Statistik</string>
 
     <!-- Onboarding -->
-    <string name="onboarding_badge">Penyiapan cepat</string>
     <string name="onboarding_page_1_title">Selamat datang di EmuCoreX</string>
-    <string name="onboarding_page_1_subtitle">Pustaka dan peluncur PlayStation 2 Anda, dirancang untuk penyiapan cepat, navigasi yang jelas, dan pengalaman mulus di layar apa pun.</string>
     <string name="onboarding_page_2_title">Emulasi Kuat</string>
-    <string name="onboarding_page_2_subtitle">Rasakan pengalaman game PS2 favorit Anda dengan opsi grafis canggih, kontrol yang dapat disesuaikan, dan pengoptimalan performa.</string>
     <string name="onboarding_page_3_title">Pustaka Game Anda</string>
-    <string name="onboarding_page_3_subtitle">Bangun pustaka game pribadi Anda dengan sampul indah, informasi mendetail, dan akses cepat ke game favorit Anda.</string>
     <string name="onboarding_page_1_short">Perpustakaan dan peluncur PS2 Anda, siap di layar apa pun.</string>
     <string name="onboarding_page_2_short">Grafis HD tajam, kontrol sendiri, permainan lancar.</string>
     <string name="onboarding_page_3_short">Sampul, detail, dan favorit, semuanya di satu tempat.</string>
-    <string name="onboarding_page_4_title">Siap Bermain</string>
-    <string name="onboarding_page_4_subtitle">Tambahkan file BIOS dan pilih folder game Anda untuk memulai.</string>
     <string name="onboarding_profile_title">Pilih profil awal Anda</string>
     <string name="onboarding_profile_subtitle">Optimal direkomendasikan untuk sebagian besar perangkat dan game. Cepat dan Ultra mengorbankan kompatibilitas dan stabilitas demi kecepatan pada ponsel yang lebih lemah. Anda dapat mengubahnya nanti di Pengaturan.</string>
     <string name="onboarding_profile_safe_title">Optimal / Stabil</string>
@@ -1263,28 +1098,6 @@
     <string name="onboarding_profile_fast_desc">Untuk perangkat yang lebih lemah dan membutuhkan kecepatan ekstra. Beberapa game mungkin menampilkan lebih banyak glitch atau kurang stabil.</string>
     <string name="onboarding_profile_ultra_title">Ultra — perangkat sangat lemah</string>
     <string name="onboarding_profile_ultra_desc">Kecepatan maksimum untuk perangkat yang sangat lemah. Memaksa resolusi asli 1x dan speed hack terkuat. Harapkan glitch dan ketidakstabilan di banyak game.</string>
-    <string name="onboarding_gpu_profile_title">Pilih profil GPU Anda</string>
-    <string name="onboarding_gpu_profile_subtitle">Pilih kelompok chipset (chipset family) terlebih dahulu, lalu pilih cabang akselerator video yang digunakan oleh perender.</string>
-    <string name="onboarding_detect_chipset_button">Tampilkan prosesor yang terdeteksi</string>
-    <string name="onboarding_chipset_dialog_title">Prosesor yang terdeteksi</string>
-    <string name="onboarding_chipset_dialog_family">Keluarga</string>
-    <string name="onboarding_chipset_dialog_recommended">Pilihan yang disarankan</string>
-    <string name="onboarding_chipset_dialog_soc">SoC</string>
-    <string name="onboarding_chipset_dialog_hardware">Perangkat Keras</string>
-    <string name="onboarding_chipset_dialog_device">Perangkat</string>
-    <string name="onboarding_chipset_dialog_recommend_mediatek">%1$s / %2$s atau %3$s</string>
-    <string name="onboarding_chipset_dialog_recommend_manual">Pilih opsi terdekat secara manual</string>
-    <string name="onboarding_chipset_dialog_ok">OK</string>
-    <string name="gpu_chipset_snapdragon_title">Snapdragon</string>
-    <string name="gpu_chipset_snapdragon_desc">Menggunakan rute Adreno yang stabil saat ini.</string>
-    <string name="gpu_chipset_mediatek_title">MediaTek</string>
-    <string name="gpu_chipset_mediatek_desc">Mengaktifkan cabang perender Mali dan PowerVR untuk perangkat MediaTek.</string>
-    <string name="gpu_adreno_title">Adreno</string>
-    <string name="gpu_adreno_desc">Rute default GPU Snapdragon. Sangat disarankan untuk perangkat Qualcomm.</string>
-    <string name="gpu_mali_title">Mali</string>
-    <string name="gpu_mali_desc">Menggunakan cabang perenderan grafis Mali dengan fasilitas ARM framebuffer-fetch handling.</string>
-    <string name="gpu_powervr_title">PowerVR</string>
-    <string name="gpu_powervr_desc">Menggunakan cabang rute grafis PowerVR untuk perangkat dengan unit GPU dari Imagination.</string>
     <string name="settings_mediatek_angle_opengl">ANGLE untuk OpenGL</string>
     <string name="settings_mediatek_angle_opengl_desc">Gunakan pustaka ANGLE bawaan untuk perender OpenGL (tersedia di Mali dan PowerVR).</string>
     <string name="settings_mediatek_notice_title">Kompatibilitas MediaTek</string>
@@ -1295,17 +1108,13 @@
     <string name="onboarding_bios_desc">Pilih satu folder BIOS berisi BIOS PS2 biasa dan ROM Namco System 246/256.</string>
     <string name="onboarding_games_title">Pilih folder game</string>
     <string name="onboarding_games_desc">Pilih folder yang berisi game Anda.</string>
-    <string name="onboarding_emulator_folder_title">Pilih folder emulator</string>
-    <string name="onboarding_emulator_folder_desc">Pilih lokasi penyimpanan memori card (kartu memori), status simpanan (save states), cheat, patch, dan log.</string>
     <string name="onboarding_status_required">Wajib</string>
     <string name="onboarding_status_ready">Siap</string>
-    <string name="onboarding_status_default_folder">Folder default dipilih</string>
     <string name="onboarding_status_custom_folder">Folder kustom dipilih</string>
     <string name="onboarding_status_invalid_bios">File tidak ditemukan</string>
     <string name="onboarding_status_invalid_folder">Folder tidak ditemukan</string>
     <string name="onboarding_hint_title">Langkah selanjutnya</string>
     <string name="onboarding_hint_body">%1$d dari %2$d langkah penyiapan telah selesai. Setelah penyiapan selesai, game Anda akan muncul di pustaka.</string>
-    <string name="onboarding_continue">Buka Pustaka</string>
     <string name="onboarding_finishing">Mempersiapkan pustaka Anda</string>
     <string name="onboarding_next">Berikutnya</string>
     <string name="onboarding_back">Kembali</string>
@@ -1318,19 +1127,11 @@
     <string name="close">Tutup</string>
     <string name="yes">Ya</string>
     <string name="no">Tidak</string>
-    <string name="error">Kesalahan</string>
     <string name="loading">Memuat…</string>
-    <string name="loading_cover">Memuat sampul…</string>
     <string name="back">Kembali</string>
-    <string name="select_folder">Pilih Folder</string>
-    <string name="permission_storage_title">Akses penyimpanan diperlukan</string>
-    <string name="permission_storage_desc">Berikan akses penyimpanan sehingga EmuCoreX dapat membaca serial game dengan benar, mencocokkan sampul GitHub, dan meluncurkan game dari folder pustaka mentah tanpa kesalahan perizinan (permission error).</string>
-    <string name="grant_permission">Berikan Akses</string>
 
     <!-- Catalog Search -->
     <string name="catalog_search_title">Katalog PS2</string>
-    <string name="catalog_search_subtitle">%d hasil siap untuk penjelajahan cepat.</string>
-    <string name="catalog_search_hint">Cari basis data PS2 lokal</string>
     <string name="catalog_filters_title">Filter</string>
     <string name="catalog_filter_genre">Genre</string>
     <string name="catalog_filter_year">Tahun</string>
@@ -1344,7 +1145,6 @@
     <string name="catalog_empty_title">Tidak ada kecocokan ditemukan</string>
     <string name="catalog_empty_body">Coba nama game lain atau frasa penelusuran yang lebih pendek.</string>
     <string name="formats_title">Format yang Didukung</string>
-    <string name="formats_subtitle">Format gambar game yang didukung.</string>
     <string name="formats_overview_title">Format Game</string>
     <string name="formats_overview_body">EmuCoreX mendukung format gambar utama yang digunakan untuk game PlayStation 2.</string>
     <string name="formats_detected_title">Format Pustaka</string>
@@ -1353,7 +1153,6 @@
     <string name="formats_recommended_body">Untuk pengalaman terbaik, gunakan ISO atau CHD. BIN juga berfungsi untuk beberapa dump (salinan) disk.</string>
     <string name="formats_converter_title">ISO · CHD · BIN</string>
     <string name="formats_converter_body">Konversi image disk antara ISO, CHD, dan BIN. Konversi ke CHD tanpa kehilangan data dan mudah dibatalkan.</string>
-    <string name="formats_converter_action">Konversi ISO ke CHD</string>
     <string name="formats_converter_action_iso_to_chd">ISO → CHD</string>
     <string name="formats_converter_action_chd_to_iso">CHD → ISO</string>
     <string name="formats_converter_action_bin_to_iso">BIN → ISO</string>
@@ -1375,24 +1174,17 @@
     <string name="formats_converter_status_saving">Menyimpan image hasil konversi:</string>
     <string name="formats_converter_status_done">Image hasil konversi berhasil disimpan.</string>
     <string name="formats_converter_status_failed">Konversi tidak selesai.</string>
-    <string name="formats_converter_success_title">Konversi Selesai</string>
-    <string name="formats_converter_failed_title">Konversi gagal</string>
     <string name="formats_converter_invalid_iso_body">Pilihlah file `.iso` untuk memulai proses konversi.</string>
     <string name="formats_converter_failed_body">Image ini tidak dapat dikonversi saat ini. Coba file lain atau coba lagi nanti.</string>
-    <string name="formats_converter_save_success">File ekstensi CHD ini sukses dan aman tersimpan.</string>
     <string name="formats_converter_save_failed">File hasil konversi tidak dapat disimpan ke lokasi yang dipilih.</string>
 
     <!-- Controls Layout Editor -->
     <string name="settings_edit_controls">Edit Tata Letak Sentuh</string>
     <string name="settings_edit_controls_action">Edit</string>
-    <string name="settings_edit_controls_desc">Pindahkan tombol dan ubah ukuran stik analog.</string>
     <string name="controls_editor_title">Edit Tata Letak</string>
     <string name="controls_editor_done">Selesai</string>
-    <string name="controls_editor_save">Simpan</string>
     <string name="controls_editor_reset">Reset</string>
-    <string name="controls_editor_stick_size">Ukuran Stik</string>
     <string name="controls_editor_opacity_value">Opasitas %1$d%%</string>
-    <string name="controls_editor_drag_hint">Tarik tombol untuk bergerak • Penggeser untuk mengubah ukuran stik</string>
     <string name="pcsx2_compatibility_title">Kompatibilitas PCSX2</string>
     <string name="pcsx2_compatibility_status">Status</string>
     <string name="pcsx2_compatibility_region">Wilayah</string>
@@ -1412,18 +1204,11 @@
     <string name="settings_backup_export_failed">Gagal mengekspor cadangan pengaturan.</string>
     <string name="settings_backup_restore_success">Cadangan pengaturan berhasil dipulihkan.</string>
     <string name="settings_backup_restore_failed">Gagal memulihkan cadangan pengaturan.</string>
-    <string name="save_manager_open">Buka pengelola simpanan</string>
-    <string name="detail_achievements_open">Pencapaian</string>
-    <string name="detail_achievements_hint">Buka daftar lengkap pencapaian untuk game ini.</string>
-    <string name="detail_achievements_hint_disabled">Buka daftar lengkap pencapaian untuk game ini. Masuk nanti jika Anda ingin tanda/badge yang diperoleh (earned marks) disinkronkan.</string>
-    <string name="detail_achievements_available">Pencapaian tersedia untuk game ini</string>
-    <string name="detail_achievements_account_synced">Unlocks akun disinkronkan untuk game ini</string>
     <string name="save_manager_title">Pengelola Simpanan</string>
     <string name="save_manager_backup_action">Cadangkan</string>
     <string name="save_manager_restore_action">Pulihkan</string>
     <string name="save_manager_backup_success">Simpanan berhasil dicadangkan.</string>
     <string name="save_manager_backup_failed">Gagal mencadangkan simpanan (save files).</string>
-    <string name="save_manager_restore_success">Simpanan berhasil dipulihkan.</string>
     <string name="save_manager_restore_failed">Gagal memulihkan simpanan.</string>
     <string name="save_manager_empty_title">Belum ada simpanan</string>
     <string name="save_manager_empty_body_all">Buat simpanan di dalam game terlebih dahulu, maka simpanan itu akan muncul di sini.</string>
@@ -1432,7 +1217,6 @@
     <string name="save_manager_entry_meta">%1$s • Slot %2$d</string>
     <string name="save_manager_entry_meta_auto">%1$s • %2$s</string>
     <string name="save_manager_auto_save_label">Simpan Otomatis</string>
-    <string name="save_manager_entry_date">Diperbarui: %1$s</string>
     <string name="save_manager_entry_size">Ukuran: %1$s</string>
     <string name="save_manager_load_action">Muat</string>
     <string name="save_manager_delete_action">Hapus</string>
@@ -1443,10 +1227,6 @@
     <string name="save_manager_delete_confirm_body_named">%1$s, %2$s akan dihapus permanen.</string>
     <string name="save_manager_load_unavailable">File game tidak ditemukan di pustaka</string>
     <string name="memory_card_manager_title">Pengelola Kartu Memori</string>
-    <string name="memory_card_manager_subtitle">Kelola kartu memori PS2, slot, pencadangan, pemulihan, dan penyimpanan.</string>
-    <string name="memory_card_entries_count">Ditemukan %1$d kartu memori</string>
-    <string name="memory_card_entries_hint">Tetapkan kartu ke dua slot standar dan kelola cadangan dari satu tempat.</string>
-    <string name="memory_card_slot_summary">Slot 1: %1$s\nSlot 2: %2$s</string>
     <string name="memory_card_slot_empty">Tidak ditetapkan</string>
     <string name="memory_card_slot_1">Slot 1</string>
     <string name="memory_card_slot_2">Slot 2</string>
@@ -1520,8 +1300,6 @@
     <string name="settings_tv_shader_lottes_crt">Lottes CRT</string>
     <string name="settings_tv_shader_4x_rgss">4xRGSS</string>
     <string name="settings_tv_shader_nx_agss">NxAGSS</string>
-    <string name="settings_shadeboost">Peningkatan warna layar</string>
-    <string name="settings_shadeboost_desc">Sesuaikan warna gambar akhir setelah perenderan.</string>
     <string name="settings_shadeboost_brightness">Kecerahan</string>
     <string name="settings_shadeboost_contrast">Kontras</string>
     <string name="settings_shadeboost_saturation">Saturasi</string>
@@ -1532,10 +1310,7 @@
     <string name="settings_help_shadeboost_saturation">Nyetel (Adjust) tingkat kekentalan alias kadar kerenggangan seberapa tajam (intense) pancaran zat pewarna di game tersebut. Tambahin (increase) pabila dirasa judul itu pucat pasi suram abis (look dull), namun dimohon kurangin aja jika hasil pengolahannya ternyata membuat wujud gamenya ngaco, kepanasan over-color atopun noisy kemerah-merahan (Too vivid).</string>
     <string name="settings_help_shadeboost_gamma">Memindahkan paksa/nge-shift intensitas nada-menengah (mid-tones) yang tentu tidak memukulin keseluruhan gambar sekeras parameter Brightness. Ia lumayan ampuh untuk kasus (kondisi) saat layar pilihan antarmuka (Menu) entah emang layar pas ngegamenya rada rada tertutup nuansa kelabu/abu-abu melulu ataupun berkesan warna agak remuk hancur tak berimbang (Crushed). </string>
     <string name="screen_settings_menu_desc">Perhalus rupa (Tune the final image) hasil gambaran layar (final) minus harus merecoki/ngubah inti pakem prosesor engine perender-nya (renderer path). Setelan (Controls) macam ginian patut Anda mainkan saat lagi gatel pingin ngerapihin adegan butek kusam (dull), nyentrong kasar menyengat/terang (harsh), apalagi hasil tangkapan super duper gelap secara kasus-demi-kasus terpisah tiap game-nya lho.</string>
-    <string name="screen_settings_reset_hint_title">Kiat pengaturan</string>
-    <string name="screen_settings_reset_hint_body">Ketuk dan tekan sedikiiitt agak lama (Long-press) pada teks judul menu apa saja lalu secara ajaib bakal balikin dia kembali seting standar bawaanya (Default value). Hebatnya ini bukan cuma jalan di laman Setting, ia bisa lo pake di menu Game Manager, atau di tengah-tengah In-Game Menu.. Jadinya ente cepet bgt bisa bongkar-pasang balik pas uji coba.</string>
     <string name="settings_reset_to_default_toast">Nilai default dikembalikan.</string>
-    <string name="got_it">Mengerti</string>
     <string name="shell_game_settings_manager">Manajer Game</string>
     <string name="profile_title">Profil</string>
     <string name="profile_auth_title">Akun EmuCoreX Anda</string>
@@ -1553,7 +1328,6 @@
     <string name="profile_sign_out">Keluar</string>
     <string name="profile_player">Pemain</string>
     <string name="profile_player_not_found">Pemain tidak ditemukan</string>
-    <string name="profile_loading">Memuat profil…</string>
     <string name="profile_tab_overview">Ikhtisar</string>
     <string name="profile_tab_games">Game</string>
     <string name="profile_tab_leaderboard">Top 1000</string>
@@ -1592,12 +1366,10 @@
     <string name="profile_top_games_sort_recent">Terbaru</string>
     <string name="profile_total_time">Total waktu</string>
     <string name="profile_games_played">Game dimainkan</string>
-    <string name="profile_last_played_format">Terakhir dimainkan: %1$s</string>
     <string name="profile_recently_played">Baru dimainkan</string>
     <string name="profile_games_empty">Belum ada game</string>
     <string name="profile_game_sessions_format">%1$d sesi</string>
     <string name="profile_game_last_played_format">Terakhir dimainkan %1$s</string>
-    <string name="profile_leaderboard_loading">Memuat papan peringkat…</string>
     <string name="profile_leaderboard_empty">Belum ada pemain</string>
     <string name="profile_leaderboard_games_format">%1$d game</string>
     <string name="profile_signed_in">Berhasil masuk.</string>
@@ -1625,9 +1397,6 @@
     <string name="game_settings_manager_delete_title">Hapus profil game?</string>
     <string name="game_settings_manager_delete_desc">%1$s akan kembali ke default global Anda.</string>
     <string name="game_settings_manager_reset_game_title">Reset ke global</string>
-    <string name="game_settings_manager_upscale_badge">%1$dx upscale</string>
-    <string name="game_settings_manager_fps_badge">%1$d FPS</string>
-    <string name="game_settings_manager_editor_eyebrow">Pengaturan game</string>
     <string name="game_settings_manager_editor_desc">Nilai-nilai ini menimpa default global Anda untuk game ini saja.</string>
     <string name="game_settings_manager_section_profile">Profil</string>
     <string name="game_settings_manager_section_runtime">Waktu Proses</string>
@@ -1637,7 +1406,6 @@
     <string name="game_settings_overlay_profile_active">Game ini menggunakan profil pengaturannya sendiri yang tersimpan.</string>
     <string name="game_settings_overlay_profile_inactive">Game ini sedang menggunakan pengaturan default global Anda saat ini.</string>
     <string name="game_settings_overlay_profile_note">Perubahan yang dibuat di menu dalam game disimpan untuk game ini tanpa mengubah pengaturan setiap judul lain.</string>
-    <string name="game_settings_overlay_save">Simpan profil</string>
     <string name="game_settings_overlay_reset">Reset ke global</string>
     <string name="home_game_menu_start">Mulai game</string>
     <string name="home_game_menu_continue">Lanjutkan game</string>
@@ -1650,10 +1418,7 @@
     <string name="home_game_menu_custom_cover_applied">Sampul kustom diterapkan.</string>
     <string name="home_game_menu_custom_cover_failed">Gagal menerapkan sampul kustom.</string>
     <string name="save">Simpan</string>
-    <string name="edit">Edit</string>
     <string name="delete">Hapus</string>
-    <string name="error_otg_read_only">Folder ini bersifat read-only (hanya-baca) karena batasan Android. Silakan pilih folder di penyimpanan internal atau kartu SD yang didukung.</string>
-    <string name="error_storage_permission_not_persisted">Android tidak memberikan akses permanen ke lokasi ini. Silakan pilih lagi melalui pemilih sistem.</string>
     <string name="settings_touch_haptics_strength">Kekuatan haptik sentuh</string>
     <string name="settings_touch_haptics_test">Uji haptik sentuh</string>
     <string name="settings_touch_haptics_test_desc">Menjalankan kedipan (tick) pendek menggunakan kekuatan haptik sentuh saat ini.</string>
@@ -1741,7 +1506,6 @@
     <string name="settings_pressure_modifier_amount">Jumlah Pengubah Tekanan</string>
     <string name="settings_help_pressure_modifier_amount">Mengatur tekanan yang dikirim oleh tombol DualShock 2 yang sensitif terhadap tekanan saat Pengubah Tekanan ditahan. Penekanan tombol normal tetap menggunakan 100%.</string>
     <string name="settings_network_tab">Jaringan</string>
-    <string name="settings_network_summary">Mainkan game PS2 yang didukung secara online melalui DEV9 Ethernet. Konfigurasikan profil jaringan di dalam game atau BIOS PS2 dan gunakan patch bypass DNAS saat server pribadi membutuhkannya.</string>
     <string name="settings_network_enable">Aktifkan DEV9 Ethernet</string>
     <string name="settings_network_enable_desc">Menghubungkan adaptor jaringan PS2 yang diemulasi ke internet.</string>
     <string name="settings_network_enable_help">Menggunakan jaringan soket PCSX2, yang berfungsi di Android bawaan tanpa root atau pengambilan paket mentah. Mulai ulang game setelah mengganti adaptor.</string>
@@ -1781,13 +1545,10 @@
     <string name="settings_pro_feature_card_desc">Hasilkan kartu profil EmuCoreX yang menarik dengan ID Pemain, waktu bermain, game, dan peringkat Anda.</string>
     <string name="achievements_measured_progress">Progres: %1$s</string>
     <string name="achievements_status_primed">Siap</string>
-    <string name="shell_discord_server">Server Discord</string>
     <string name="profile_leaderboard_search_hint">Nama atau ID</string>
     <string name="profile_leaderboard_search_help">Masukkan minimal 2 karakter, atau ID lengkap seperti EX-A7K4P2.</string>
     <string name="profile_leaderboard_no_results">Pemain yang cocok tidak ditemukan.</string>
-    <string name="profile_leaderboard_loading_more">Memuat lebih banyak pemain…</string>
     <string name="profile_leaderboard_refresh">Segarkan peringkat</string>
-    <string name="profile_player_id">ID Pemain</string>
     <string name="profile_player_id_format">ID Pemain: %1$s</string>
     <string name="profile_rank">Peringkat</string>
     <string name="profile_total_players">Pemain diurutkan</string>
@@ -1812,7 +1573,6 @@
     <string name="profile_player_card_footer">Kenangan PlayStation 2, dilacak oleh EmuCoreX</string>
     <string name="profile_stats_locked_title">Statistik Lanjutan termasuk dalam Pro</string>
     <string name="profile_stats_locked_body">Buka riwayat aktivitas, rentetan, grafik mingguan/bulanan, dan Kartu Pemain di Pengaturan &gt; Pro.</string>
-    <string name="profile_stats_loading">Memuat aktivitas…</string>
     <string name="profile_stats_empty">Riwayat aktivitas dimulai dengan sesi bermain yang direkam oleh versi ini.</string>
     <string name="profile_stats_lifetime_title">Ikhtisar seumur hidup</string>
     <string name="profile_stats_lifetime_body">Total seumur hidup, sesi, dan posisi global Anda selalu tersedia di sini.</string>
@@ -1827,7 +1587,6 @@
     <string name="profile_stats_days_format">%1$d hari</string>
     <string name="profile_stats_activity">Aktivitas</string>
     <string name="profile_stats_weekly_chart">Waktu bermain baru-baru ini</string>
-    <string name="profile_stats_sessions_format">%1$d sesi</string>
     <string name="profile_pro_updated">Profil Pro diperbarui.</string>
     <string name="profile_edit_name_description">Pilih nama yang akan dilihat pemain lain dalam pencarian dan papan peringkat.</string>
     <string name="profile_name_character_count">%1$d/32 karakter</string>
@@ -1878,14 +1637,10 @@
     <string name="settings_customization_menu_sound_desc">Putar suara di menu dalam game</string>
     <string name="settings_customization_menu_sound_help">Memutar suara saat Anda membuka, menutup, dan menggunakan menu yang tampil di atas game yang sedang berjalan.</string>
     <string name="settings_customization_sound_file">File suara</string>
-    <string name="settings_customization_sound_default">Suara bawaan default</string>
     <string name="settings_customization_sound_file_help">Pilih file audio Anda sendiri. Salinannya disimpan secara privat di dalam aplikasi, sehingga tetap berfungsi setelah restart meskipun file asli dipindahkan atau dihapus. Efek pendek sebaiknya kurang dari 5 detik dan 2 MB.</string>
-    <string name="settings_customization_sound_use_default">Gunakan suara default</string>
-    <string name="settings_customization_sound_use_default_desc">Hapus file audio kustom</string>
     <string name="settings_customization_sound_volume">Volume</string>
     <string name="settings_customization_sound_applied">Suara kustom diterapkan</string>
     <string name="settings_customization_sound_failed">File audio ini tidak dapat digunakan</string>
-    <string name="settings_customization_sound_removed">Suara default dipulihkan</string>
     <string name="settings_customization_sound_custom_unnamed">Suara kustom</string>
     <string name="ui_sound_preset_default">Bawaan</string>
     <string name="ui_sound_preset_classic">Klasik</string>
@@ -1912,9 +1667,7 @@
     <string name="settings_customization_touch_style_neon">Modern</string>
     <string name="settings_game_menu_tab">Menu game</string>
     <string name="settings_game_menu_preview_section">Pratinjau menu</string>
-    <string name="settings_game_menu_summary">Pilih tab dan bagian Sesi mana yang muncul saat bermain. Tindakan tutup dan kontrol keamanan Sesi selalu tersedia.</string>
     <string name="settings_game_menu_tabs_section">Tab dan urutan</string>
-    <string name="settings_game_menu_session_sections">Konten sesi</string>
     <string name="settings_game_menu_required">Wajib</string>
     <string name="settings_game_menu_session_safety_note">Jeda / Lanjutkan dan Keluar tidak dapat dihapus, sehingga menu game selalu memiliki jalur pemulihan yang aman.</string>
     <string name="settings_game_menu_section_save_states">Panel slot simpanan</string>
@@ -1924,7 +1677,6 @@
     <string name="settings_game_menu_section_game_profile">Profil per game</string>
     <string name="settings_game_menu_reset_section">Pulihkan tata letak</string>
     <string name="settings_game_menu_reset">Atur ulang menu game</string>
-    <string name="settings_game_menu_reset_desc">Tampilkan setiap tab dan bagian Sesi dalam urutan aslinya</string>
     <plurals name="settings_customization_games_per_row">
         <item quantity="other">%d game per baris</item>
     </plurals>
@@ -2018,7 +1770,6 @@
     <string name="feedback_category_feature">Permintaan fitur</string>
     <string name="feedback_category_ui">Antarmuka atau kegunaan</string>
     <string name="feedback_category_other">Lainnya</string>
-    <string name="feedback_details_title">Detail</string>
     <string name="feedback_game_label">Game dari pustaka Anda (opsional)</string>
     <string name="feedback_game_placeholder">Cari berdasarkan judul atau serial, atau ketik game secara manual</string>
     <string name="feedback_game_loading">Memuat pustaka game Anda…</string>
@@ -2028,9 +1779,6 @@
     <string name="feedback_message_label">Masukan Anda</string>
     <string name="feedback_message_placeholder">Beri tahu kami apa yang terjadi, apa yang Anda harapkan, dan bagaimana kami dapat mereproduksinya.</string>
     <string name="feedback_character_counter">%1$d / %2$d</string>
-    <string name="feedback_attachments_title">Lampiran</string>
-    <string name="feedback_attachments_help">Tambahkan hingga %1$d foto, video, log, file simpanan, atau file lainnya. Maksimum %2$d MB per file dan total %3$d MB.</string>
-    <string name="feedback_attachments_compact_help">Hingga %1$d file · Masing-masing %2$d MB · Total %3$d MB</string>
     <string name="feedback_add_attachment">Tambahkan lampiran</string>
     <string name="feedback_attachment_source_title">Pilih jenis lampiran</string>
     <string name="feedback_add_media">Foto atau video</string>
@@ -2111,7 +1859,6 @@
     <string name="settings_touchscreen_left_stick_sensitivity">Sensitivitas stik kiri layar sentuh</string>
     <string name="settings_help_touchscreen_left_stick_sensitivity">Mengatur seberapa kuat jarak geser di layar mengendalikan stik kiri virtual. Ini tidak mengubah sensitivitas stik kiri yang terlihat.</string>
     <string name="shell_cheat_manager">Pengelola cheat</string>
-    <string name="content_select_game">Pilih game dari pustaka Anda</string>
     <string name="content_library_empty">Tidak ada game yang kompatibel di pustaka.</string>
     <string name="content_serial_unknown">Nomor seri tidak diketahui</string>
     <string name="content_catalog_loading">Memuat katalog daring…</string>
@@ -2128,8 +1875,6 @@
     <string name="texture_catalog_title">Paket tekstur untuk game Anda</string>
     <string name="texture_catalog_description">Pilih game untuk melihat paket tekstur komunitas yang kompatibel.</string>
     <string name="texture_catalog_no_packs">Belum ada paket tekstur terverifikasi untuk game ini.</string>
-    <string name="texture_catalog_install_success">Paket tekstur terpasang. Penggantian tekstur telah diaktifkan.</string>
-    <string name="texture_catalog_install_failed">Paket tekstur tidak dapat diunduh atau dipasang dengan aman.</string>
     <string name="texture_catalog_pack_meta">Versi %1$s • %2$s • %3$d file</string>
     <string name="texture_download_channel_name">Unduhan tekstur</string>
     <string name="texture_download_channel_description">Unduh dan pasang paket tekstur di latar belakang</string>
@@ -2187,7 +1932,6 @@
     <string name="cheat_manager_category_stats">Statistik &amp; rekor</string>
     <string name="cheat_manager_category_hotkeys">Kombinasi tombol</string>
     <string name="cheat_manager_category_other">Lainnya</string>
-    <string name="content_select_game_named">Game terpilih: %1$s</string>
     <string name="settings_network_mode">Mode jaringan</string>
     <string name="settings_network_mode_online">Online (Sockets)</string>
     <string name="settings_network_mode_local_host">Host game lokal</string>
@@ -2210,7 +1954,6 @@
     <string name="settings_enable_fastmem_desc">Menggunakan akses memori virtual langsung untuk JIT EE. Nonaktifkan hanya untuk mendiagnosis crash atau masalah rekompiler.</string>
     <string name="settings_help_enable_fastmem">Memetakan alamat PS2 ke rentang sistem yang dicadangkan agar operasi memori hasil rekompilasi melewati penangan yang lebih lambat. Biarkan aktif untuk bermain normal. Menonaktifkannya sangat mengurangi performa, tetapi dapat membantu mengisolasi kesalahan Fastmem atau masalah pemetaan memori khusus perangkat. Mulai ulang game untuk menerapkan.</string>
     <string name="settings_theme_custom">Kustom</string>
-    <string name="settings_theme_custom_locked">Kustom (PRO)</string>
     <string name="settings_theme_manager">Manajer Tema</string>
     <string name="settings_theme_manager_desc">Buat dan pratinjau tema antarmuka kustom lengkap</string>
     <string name="settings_theme_manager_locked">Tersedia dengan PRO</string>
@@ -2239,16 +1982,12 @@
     <string name="theme_manager_preset_sunset">Senja</string>
     <string name="theme_manager_preset_monochrome">Monokrom</string>
     <string name="theme_manager_live_preview">Pratinjau antarmuka langsung</string>
-    <string name="theme_manager_preview_title">Game Anda</string>
-    <string name="theme_manager_preview_body">Permukaan, teks, aksen, dan bentuk langsung diperbarui.</string>
     <string name="theme_manager_preview_library">Pustaka game</string>
     <string name="theme_manager_preview_continue">Lanjutkan bermain</string>
     <string name="theme_manager_preview_game_one">Game terbaru</string>
     <string name="theme_manager_preview_game_two">Koleksi game</string>
     <string name="theme_manager_preview_appearance">Penampilan</string>
     <string name="theme_manager_preview_appearance_desc">Preferensi tema dan antarmuka</string>
-    <string name="theme_manager_preview_toggle">Opsi antarmuka</string>
-    <string name="theme_manager_preview_toggle_desc">Kontrol mempertahankan gaya tema yang dipilih.</string>
     <string name="theme_manager_preview_button">Tindakan utama</string>
     <string name="theme_manager_preview_secondary_button">Sekunder</string>
     <string name="theme_manager_preview_selected">Dipilih</string>
@@ -2262,7 +2001,6 @@
     <string name="theme_manager_preview_caption">Deskripsi sekunder dan teks pendukung</string>
     <string name="theme_manager_preview_outlined_card">Kartu bergaris bentuk</string>
     <string name="theme_manager_preview_divider">Pemisah halus antar pengaturan</string>
-    <string name="theme_manager_colors">Palet warna</string>
     <string name="theme_manager_studio">Studio tema</string>
     <string name="theme_manager_category_actions">Tindakan</string>
     <string name="theme_manager_category_accents">Aksen</string>
@@ -2277,8 +2015,6 @@
     <string name="theme_manager_group_text">Judul, teks isi, dan keterangan</string>
     <string name="theme_manager_group_outlines">Batas dan pemisah</string>
     <string name="theme_manager_group_errors">Kesalahan dan peringatan</string>
-    <string name="theme_manager_expand_group">Tampilkan kontrol mendetail</string>
-    <string name="theme_manager_collapse_group">Sembunyikan kontrol mendetail</string>
     <string name="theme_manager_hex_color">Warna Hex</string>
     <string name="theme_manager_hex_hint">Gunakan #RRGGBB</string>
     <string name="theme_manager_color_primary">Aksen utama</string>
@@ -2329,7 +2065,6 @@
     <string name="theme_manager_usage_on_error">Konten ditempatkan langsung pada warna kesalahan</string>
     <string name="theme_manager_usage_error_container">Latar belakang untuk pesan peringatan dan kesalahan</string>
     <string name="theme_manager_usage_on_error_container">Teks di dalam pesan peringatan dan kesalahan</string>
-    <string name="theme_manager_rounding">Pembulatan komponen</string>
     <string name="theme_manager_rounding_small">Kecil</string>
     <string name="theme_manager_rounding_medium">Sedang</string>
     <string name="theme_manager_rounding_large">Besar</string>
@@ -2349,8 +2084,6 @@
     <string name="touch_control_creator_delete">Hapus</string>
     <string name="touch_control_creator_empty">Belum ada kontrol kustom</string>
     <string name="touch_control_creator_empty_desc">Buat tombol tambahan di sini. Kontrol standar gratis dan editor tata letaknya tidak berubah.</string>
-    <string name="touch_control_creator_live_canvas">Kanvas game langsung</string>
-    <string name="touch_control_creator_drag_hint">Tarik kontrol yang dipilih atau gunakan penggeser posisi presisi.</string>
     <string name="touch_control_creator_identity">Identitas dan tindakan</string>
     <string name="touch_control_creator_name">Nama kontrol</string>
     <string name="touch_control_creator_action">Tindakan pengontrol</string>
@@ -2367,8 +2100,6 @@
     <string name="touch_control_creator_width">Lebar</string>
     <string name="touch_control_creator_height">Tinggi</string>
     <string name="touch_control_creator_corner">Radius sudut</string>
-    <string name="touch_control_creator_position_x">Posisi horizontal</string>
-    <string name="touch_control_creator_position_y">Posisi vertikal</string>
     <string name="touch_control_creator_appearance">Warna dan batas</string>
     <string name="touch_control_creator_fill">Isi tombol</string>
     <string name="touch_control_creator_foreground">Simbol atau teks</string>
@@ -2413,7 +2144,6 @@
     <string name="touch_control_creator_local_preview">Pratinjau tombol langsung</string>
     <string name="touch_control_creator_normal_state">Normal</string>
     <string name="touch_control_creator_pressed_state">Ditekan</string>
-    <string name="touch_control_creator_canvas_label">Overlay permainan</string>
     <string name="touch_control_creator_presets">Gaya awal</string>
     <string name="touch_control_creator_preset_classic">Klasik</string>
     <string name="touch_control_creator_preset_glass">Kaca</string>
@@ -2437,19 +2167,14 @@
     <string name="hub_tab_videos">Video</string>
     <string name="hub_tab_history">Sejarah PS2</string>
     <string name="hub_tab_manuals">Manual</string>
-    <string name="hub_tab_themes">Tema</string>
-    <string name="hub_empty_themes">Belum ada tema yang dapat diunduh.</string>
     <string name="hub_theme_filter_all">Semua</string>
     <string name="hub_theme_filter_free">Gratis</string>
     <string name="hub_theme_filter_pro">Pro</string>
-    <string name="hub_theme_filter_dark">Gelap</string>
-    <string name="hub_theme_filter_light">Terang</string>
     <string name="hub_theme_installed">Terpasang</string>
     <string name="hub_theme_applied">Diterapkan</string>
     <string name="hub_theme_update_available">Pembaruan tersedia</string>
     <string name="hub_theme_requires_newer_app">Memerlukan versi aplikasi yang lebih baru</string>
     <string name="hub_theme_action_install">Pasang</string>
-    <string name="hub_theme_action_install_apply">Pasang dan terapkan</string>
     <string name="hub_theme_action_update">Perbarui</string>
     <string name="hub_theme_action_apply">Terapkan</string>
     <string name="store_try_on">Coba</string>
@@ -2457,9 +2182,6 @@
     <string name="store_try_on_hint">Tema tetap aktif selama kamu melihat-lihat; keluar dari halaman ini mengembalikan temamu.</string>
     <string name="store_update_all">Perbarui semua (%1$d)</string>
     <string name="hub_theme_action_remove">Hapus</string>
-    <string name="hub_theme_install_failed">Gagal memasang tema</string>
-    <string name="hub_theme_installed_message">Tema terpasang</string>
-    <string name="hub_theme_requires_pro">Tema ini memerlukan Pro</string>
     <string name="hub_related_materials">Materi terkait</string>
     <string name="hub_tab_favorites">Tersimpan</string>
     <string name="hub_mode_discover">Jelajahi</string>
@@ -2472,7 +2194,6 @@
     <string name="hub_close">Tutup</string>
     <string name="hub_save">Simpan</string>
     <string name="hub_remove_saved">Hapus dari tersimpan</string>
-    <string name="hub_share">Bagikan</string>
     <string name="hub_open_source">Buka sumber</string>
     <string name="hub_sources">Sumber</string>
     <string name="hub_watch_video">Tonton video</string>
@@ -2486,26 +2207,12 @@
     <string name="hub_article_load_failed">Artikel ini tidak dapat dimuat.</string>
     <string name="hub_offline_cached">Mode offline · menampilkan konten tersimpan</string>
     <string name="hub_language_fallback">Konten ini ditampilkan dalam bahasa Inggris.</string>
-    <string name="hub_updated">Konten Hub sudah yang terbaru.</string>
-    <string name="hub_read_article">Baca artikel</string>
     <string name="hub_featured">Unggulan</string>
-    <string name="hub_image">Gambar artikel</string>
-    <string name="hub_open_image">Buka gambar</string>
     <string name="hub_save_image">Simpan gambar</string>
     <string name="hub_image_saved">Gambar disimpan ke Pictures/EmuCore.</string>
     <string name="hub_image_save_failed">Gambar tidak dapat disimpan.</string>
-    <string name="hub_image_rights_restricted">Penyimpanan tidak tersedia untuk gambar ini.</string>
-    <string name="hub_content_unavailable">Konten ini tidak lagi tersedia.</string>
-    <string name="hub_video_unavailable">Video ini tidak tersedia.</string>
-    <string name="hub_date_updated">Diperbarui %1$s</string>
-    <string name="hub_history_year">Tahun %1$d</string>
     <string name="hub_source_count">%1$d sumber</string>
-    <string name="hub_item_saved">Tersimpan</string>
-    <string name="hub_item_removed">Dihapus dari tersimpan</string>
     <string name="hub_image_counter">%1$d dari %2$d</string>
-    <string name="hub_callout_info">Informasi</string>
-    <string name="hub_callout_warning">Penting</string>
-    <string name="hub_sort_and_filter">Urutkan dan filter</string>
     <string name="hub_sort_by">Urutkan berdasarkan</string>
     <string name="hub_filter_by">Filter berdasarkan</string>
     <string name="hub_featured_only">Hanya unggulan</string>
@@ -2599,7 +2306,6 @@
     <string name="settings_display_crop_pixels_unit">px</string>
     <string name="settings_help_display_crop">Menghapus overscan tidak stabil atau piksel rusak dari tiap sisi pada sumber perender. Biarkan semua sisi 0 kecuali diperlukan gim; pemangkasan diterapkan sebelum penskalaan rasio aspek.</string>
     <string name="discord_title">Discord</string>
-    <string name="discord_subtitle">Akun dan aktivitas game</string>
     <string name="discord_rich_presence_title">Discord Rich Presence</string>
     <string name="discord_intro">Hubungkan Discord untuk menunjukkan bahwa Anda bermain di EmuCoreX. Anda menentukan sendiri detail game yang dibagikan.</string>
     <string name="discord_connected_account">Akun terhubung</string>
@@ -2666,15 +2372,10 @@
     <string name="save_manager_import_success">Save state diimpor: %1$d</string>
     <string name="save_manager_import_partial">Diimpor: %1$d. Gagal: %2$d.</string>
     <string name="network_hub_title">Multipemain dan jaringan</string>
-    <string name="network_hub_entry_desc">Pilih online, jaringan lokal, Tautan Internet, atau Putar Jarak Jauh</string>
-    <string name="network_hub_entry_help">Membuka layar terpisah di mana setiap mode koneksi memiliki instruksi dan pengaturannya sendiri.</string>
-    <string name="network_tab_overview">Ringkasan</string>
     <string name="network_tab_online">PS2 Daring</string>
     <string name="network_tab_local">Jaringan lokal</string>
-    <string name="network_tab_internet">Tautan Internet</string>
     <string name="network_tab_advanced">Canggih</string>
-    <string name="network_overview_choose_mode">Pilih bagaimana Anda ingin bermain</string>
-    <string name="network_overview_desc">Setiap mode menyelesaikan tugas yang berbeda. Buka kartu untuk melihat hanya langkah dan pengaturan yang diperlukan untuk mode tersebut.</string>
+    <string name="network_overview_desc">Setiap mode menyelesaikan tugas yang berbeda. Setiap bagian di bawah hanya berisi pengaturan yang diperlukan untuk mode tersebut.</string>
     <string name="network_online_title">PS2 Daring</string>
     <string name="network_online_desc">Hubungkan game ke server PS2 publik yang dihidupkan kembali.</string>
     <string name="network_online_beginner_hint">Gunakan ini untuk game dengan opsi Online. Aktifkan Ethernet, pilih preset DNS server jika komunitas memerlukannya, lalu konfigurasikan jaringan di dalam game PS2.</string>
@@ -2682,7 +2383,6 @@
     <string name="network_local_link_desc">Hubungkan dua perangkat di Wi-Fi atau hotspot ponsel yang sama.</string>
     <string name="network_internet_link_title">Tautan Internet</string>
     <string name="network_internet_link_desc">Mainkan game PS2 LAN dengan perangkat lain melalui internet menggunakan kode ruangan.</string>
-    <string name="network_internet_link_preparing">Transportasi ruang aman sedang diinisialisasi. Pembuatan dan penggabungan ruangan akan muncul di sini.</string>
     <string name="network_remote_play_title">Putar Jarak Jauh</string>
     <string name="network_remote_play_notification">Layar permainan Anda sedang dibagikan</string>
     <string name="network_advanced_desc">Opsi DEV9 dan DNS ini dibagikan oleh jaringan PS2. Ubah hanya jika panduan server atau langkah pemecahan masalah meminta Anda melakukannya.</string>
@@ -2703,7 +2403,6 @@
     <string name="network_error_room_not_found">Kamar tidak ditemukan atau kedaluwarsa</string>
     <string name="network_error_room_full">Ruangan ini sudah memiliki dua pemain</string>
     <string name="network_error_connection">Tidak dapat membuat sambungan</string>
-    <string name="network_tab_guides">Panduan</string>
     <string name="network_guides_title">Panduan multipemain</string>
     <string name="network_guides_intro">Buka mode untuk melihat fungsinya, apa yang dibutuhkan kedua pemain, langkah pengaturan yang tepat, dan batasan yang diketahui.</string>
     <string name="network_guide_purpose">Kapan menggunakan mode ini</string>
@@ -2806,7 +2505,6 @@
     <string name="achievement_points_format">%1$d pts</string>
     <string name="achievement_progress_format">%1$d / %2$d</string>
     <string name="achievement_summary_format">%1$d of %2$d unlocked · %3$d pts</string>
-    <string name="achievement_empty">Your achievements will appear here after you start playing.</string>
     <string name="achievement_first_game_title">First launch</string>
     <string name="achievement_first_game_description">Play your first game.</string>
     <string name="achievement_five_games_title">Explorer</string>
@@ -2835,7 +2533,6 @@
     <string name="profile_features_title">Profile features</string>
     <string name="profile_devices_count">Devices · %1$d</string>
     <string name="profile_cloud_count">Cloud · %1$d</string>
-    <string name="profile_friends_count">Friends: %1$d</string>
     <string name="profile_devices_title">Your devices</string>
     <string name="profile_devices_description">Device details use a random app identifier, never a hardware ID. You choose whether one device is visible in your public profile.</string>
     <string name="profile_devices_empty">No registered devices yet.</string>
@@ -2872,7 +2569,6 @@
     <string name="profile_friend_removed">Friendship removed.</string>
     <string name="profile_player_blocked">Player blocked.</string>
     <string name="profile_player_unblocked">Player unblocked.</string>
-    <string name="profile_social_center_summary">Requests %1$d · blocked %2$d</string>
     <string name="profile_social_center_title">Friends and notifications</string>
     <string name="profile_friend_requests">Friend requests</string>
     <string name="profile_friend_requests_empty">No incoming requests.</string>
@@ -2888,7 +2584,6 @@
     <string name="profile_device_deleted">Perangkat dihapus</string>
     <string name="profile_friend_remove_title">Hapus teman?</string>
     <string name="profile_friend_remove_confirm">Hapus %1$s dari daftar teman?</string>
-    <string name="profile_achievements_empty">Belum ada pencapaian yang terbuka</string>
     <string name="drive_title">Google Drive</string>
     <string name="drive_settings_tab">Pengaturan</string>
     <string name="drive_description">Cadangkan pengaturan, kartu memori, status simpan, cheat, dan tampilan ke Drive Anda. Game, BIOS, cache, dan data login tidak disertakan.</string>
@@ -2953,7 +2648,6 @@
     <string name="home_hidden_show_all">Tampilkan semua</string>
     <string name="home_hidden_update_failed">Tidak dapat mengubah visibilitas item. Silakan coba lagi.</string>
     <string name="texture_opt_title">Kompresi tekstur</string>
-    <string name="texture_opt_description">Pilih format untuk impor dan unduhan baru. Paket terpasang tidak berubah.</string>
     <string name="texture_opt_none">Tanpa konversi</string>
     <string name="texture_opt_quality_help">Blok ASTC yang lebih besar memakai lebih sedikit memori GPU tetapi dapat kehilangan detail. 4×4 mengutamakan kualitas; 6×6 menyeimbangkan ukuran dan detail; 8×8 ke atas lebih agresif. Pengodean membutuhkan waktu dan baterai. Untuk mengubah kualitas, impor ulang berkas asli.</string>
     <string name="texture_opt_original_quality">Simpan PNG/DDS asli tanpa penurunan kualitas tambahan.</string>
@@ -2969,7 +2663,6 @@
     <string name="texture_opt_running">Mengoptimalkan tekstur</string>
     <string name="texture_opt_waiting">Menunggu game ditutup</string>
     <string name="texture_opt_optimize">Optimalkan paket</string>
-    <string name="texture_opt_choose_quality">Pilih kualitas ASTC di pengaturan kompresi terlebih dahulu.</string>
     <string name="texture_opt_busy">Operasi tekstur lain sedang berjalan atau dijeda.</string>
     <string name="texture_opt_unsupported">Perangkat ini tidak mendukung ASTC. Pilih tanpa konversi.</string>
     <string name="texture_opt_paused_hint">Progres disimpan. Lanjutkan saat Anda siap.</string>
@@ -3049,40 +2742,6 @@
     <string name="game_serial_dialog_cancel">Batal</string>
     <string name="game_serial_dialog_saved">Nomor seri game diperbarui</string>
 
-    <string name="shader_prep_offer_title">Siapkan shader Vulkan umum?</string>
-    <string name="shader_prep_offer_body">Siapkan shader Vulkan umum pada perangkat grafis saat ini sebelum memulai. Game mungkin memerlukan varian shader tambahan. Proses ini mungkin memerlukan waktu.</string>
-    <string name="shader_prep_prepare">Siapkan</string>
-    <string name="shader_prep_skip">Lewati</string>
-    <string name="shader_prep_progress">%1$d dari %2$d shader umum siap</string>
-    <string name="shader_prep_cached">Sudah tersedia: %1$d</string>
-    <string name="shader_prep_in_flight">Sedang dikompilasi: %1$d</string>
-    <string name="shader_prep_failures">Gagal: %1$d</string>
-    <string name="shader_prep_cancelled">Dibatalkan: %1$d</string>
-    <string name="shader_prep_adapter">Perangkat grafis: %1$s</string>
-    <string name="shader_prep_cancel">Batalkan persiapan</string>
-    <string name="shader_prep_resume">Lanjutkan persiapan</string>
-    <string name="shader_prep_continue_game">Lanjut ke game</string>
-    <string name="shader_prep_complete">Persiapan shader umum selesai</string>
-    <string name="shader_prep_checkpoint_saved">Cache shader disimpan</string>
-    <string name="shader_prep_error_unsupported">Persiapan shader tidak tersedia untuk konfigurasi ini.</string>
-    <string name="shader_prep_error_generic">Persiapan shader tidak dapat diselesaikan.</string>
-    <string name="shader_prep_state_idle">Siap untuk persiapan</string>
-    <string name="shader_prep_state_waiting_for_lifecycle">Menunggu emulator</string>
-    <string name="shader_prep_state_starting">Memulai persiapan</string>
-    <string name="shader_prep_state_running">Menyiapkan shader</string>
-    <string name="shader_prep_state_cancelling">Membatalkan persiapan</string>
-    <string name="shader_prep_state_completed">Persiapan selesai</string>
-    <string name="shader_prep_state_cancelled">Persiapan dibatalkan</string>
-    <string name="shader_prep_state_failed">Persiapan gagal</string>
-    <string name="shader_prep_state_unsupported">Persiapan tidak tersedia</string>
-    <string name="shader_prep_error_lifecycle_busy">Emulator sedang sibuk. Coba lagi setelah menutup game.</string>
-    <string name="shader_prep_error_unsupported_renderer">Persiapan shader memerlukan Vulkan.</string>
-    <string name="shader_prep_error_cache_disabled">Aktifkan cache shader untuk menyiapkan shader.</string>
-    <string name="shader_prep_error_missing_source">Kode sumber shader tidak tersedia.</string>
-    <string name="shader_prep_error_device_creation_failed">Perangkat grafis tidak dapat diinisialisasi.</string>
-    <string name="shader_prep_error_pipeline_failures">Beberapa shader tidak dapat disiapkan.</string>
-    <string name="shader_prep_error_checkpoint_failed">Cache shader tidak dapat disimpan.</string>
-    <string name="shader_prep_error_internal_error">Terjadi kesalahan saat menyiapkan shader.</string>
     <string name="gamedb_setting_coalesce_render_passes">Gabungkan tahap render</string>
     <string name="gamedb_setting_copy_road_maximum_blending">Level blending maksimum saat menyalin target render</string>
 
@@ -3120,7 +2779,6 @@
     <string name="settings_mouse_aim_left_stick">Stik kiri</string>
     <string name="settings_mouse_aim_mode_desc">Gerakkan stik analog dengan mouse.</string>
     <string name="settings_mouse_sensitivity">Sensitivitas mouse</string>
-    <string name="settings_mouse_sensitivity_desc">Atur seberapa jauh mouse menggerakkan stik yang diemulasi.</string>
     <string name="settings_mouse_invert_y">Balikkan Y mouse</string>
     <string name="settings_mouse_invert_y_desc">Membalikkan bidikan vertikal mouse.</string>
     <string name="settings_mouse_capture">Tangkap kursor mouse</string>
@@ -3135,7 +2793,6 @@
     <string name="settings_keyboard_mouse_use_global">Gunakan pengaturan keyboard/mouse global</string>
     <string name="settings_keyboard_mouse_use_global_desc">Hapus penimpaan keyboard dan mouse khusus game ini.</string>
     <string name="settings_mouse_smoothing">Penghalusan mouse</string>
-    <string name="settings_mouse_smoothing_desc">Haluskan gerakan mouse kecil agar bidikan lebih stabil.</string>
     <string name="settings_mouse_invert_x">Balikkan X mouse</string>
     <string name="settings_mouse_invert_x_desc">Membalikkan bidikan horizontal mouse.</string>
     <string name="settings_mouse_left_handed">Mouse kidal</string>
@@ -3388,7 +3045,6 @@
     <string name="ps2ui_mc_no_data">Tidak ada data.</string>
     <string name="ps2ui_games_tab_recent">Terbaru</string>
     <string name="projects_title">Proyek kami lainnya</string>
-    <string name="projects_subtitle">Lebih banyak emulator dan aplikasi dari keluarga EmuCore.</string>
     <string name="projects_badge_on_play">Di Google Play</string>
     <string name="projects_badge_coming_to_play">Segera hadir di Google Play</string>
     <string name="projects_badge_open_source">Sumber terbuka</string>
@@ -3407,7 +3063,6 @@
     <string name="projects_desc_r">Emulator dan pustaka PlayStation 1 dengan inti ECR, JIT ARM64, dan shell BIOS native.</string>
     <string name="projects_desc_v">Emulator PlayStation Vita dengan inti ECV, pustaka, katalog, dan instalasi VPK/PKG.</string>
     <string name="store_title">Toko</string>
-    <string name="store_subtitle">Tema, wallpaper, suara, dan kontrol</string>
     <string name="store_tab_themes">Tema</string>
     <string name="store_tab_wallpapers">Wallpaper</string>
     <string name="store_tab_sounds">Suara</string>
@@ -3432,8 +3087,6 @@
     <string name="store_preview_stop">Berhenti</string>
     <string name="store_msg_preview_failed">Pratinjau gagal. Periksa koneksi Anda.</string>
     <string name="store_font_sample">Sampel teks: rubah cokelat yang cepat melompati anjing yang malas. 0123456789</string>
-    <string name="store_search">Cari di Toko</string>
-    <string name="store_search_hint">Nama atau tag</string>
     <string name="store_featured">Unggulan</string>
     <string name="store_sort">Urutkan</string>
     <string name="store_similar">Serupa</string>
@@ -3659,7 +3312,6 @@
     <string name="play_time_no_sessions_body">Jalankan game dan sesi bermain Anda akan muncul di sini.</string>
     <string name="play_time_no_game_sessions_body">Game ini belum pernah dimainkan. Jalankan dan sesi bermainnya akan muncul di sini.</string>
     <string name="play_time_today">Hari ini</string>
-    <string name="play_time_yesterday">Kemarin</string>
     <string name="play_time_source_profile">Disinkronkan dengan profil Anda</string>
     <string name="play_time_source_device">Disimpan di perangkat ini</string>
     <string name="play_time_source_fallback">Profil tidak tersedia, menampilkan data perangkat ini</string>

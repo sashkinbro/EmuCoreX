@@ -27,10 +27,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.InsertDriveFile
 import androidx.compose.material.icons.rounded.Add
@@ -46,6 +43,7 @@ import androidx.compose.material.icons.rounded.Save
 import com.sbro.emucorex.ui.common.AppAlertDialog as AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import com.sbro.emucorex.ui.common.focusFrame
 import com.sbro.emucorex.ui.theme.style.FilterChip
 import com.sbro.emucorex.ui.theme.style.FilledTonalButton
 import androidx.compose.material3.Icon
@@ -859,6 +857,7 @@ private fun MemoryCardCreateTypeRow(
     Surface(
         modifier = Modifier
             .fillMaxWidth()
+            .focusFrame(neonShape(16.dp), outlined = selected)
             .clip(neonShape(16.dp))
             .clickable(onClick = onClick),
         shape = neonShape(16.dp),

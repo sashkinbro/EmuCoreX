@@ -1,5 +1,10 @@
 package com.sbro.emucorex.ui.emulation
 
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.platform.LocalInputModeManager
+import com.sbro.emucorex.ui.common.ProvideGamepadFirstFocus
+import com.sbro.emucorex.ui.common.clickableBackdrop
 import com.sbro.emucorex.ui.common.fadingHorizontalScroll
 import com.sbro.emucorex.ui.common.FadingLazyRow
 import com.sbro.emucorex.ui.common.fadingVerticalScroll
@@ -19,7 +24,6 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
@@ -37,7 +41,6 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -45,7 +48,6 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -58,7 +60,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -74,12 +75,9 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ExitToApp
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
@@ -94,11 +92,9 @@ import androidx.compose.material.icons.rounded.Keyboard
 import androidx.compose.material.icons.rounded.Mouse
 import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material.icons.rounded.FastForward
-import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Restore
@@ -109,6 +105,8 @@ import androidx.compose.material.icons.rounded.TouchApp
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
 import com.sbro.emucorex.ui.common.AppAlertDialog as AlertDialog
+import com.sbro.emucorex.ui.common.focusFrame
+import com.sbro.emucorex.ui.common.focusText
 import com.sbro.emucorex.ui.theme.style.Button
 import androidx.compose.material3.CircularProgressIndicator
 import com.sbro.emucorex.ui.theme.style.FilterChip
@@ -118,6 +116,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import com.sbro.emucorex.ui.common.SyncedSlider
 import androidx.compose.material3.SliderDefaults
+import com.sbro.emucorex.ui.theme.style.IconButton
 import com.sbro.emucorex.ui.theme.style.Surface
 import com.sbro.emucorex.ui.theme.style.themePattern
 import com.sbro.emucorex.ui.theme.style.Switch
@@ -195,9 +194,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.zIndex
-import androidx.compose.ui.window.Dialog
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -230,7 +227,6 @@ import com.sbro.emucorex.core.utils.RetroAchievementsHardcorePolicy
 import com.sbro.emucorex.core.utils.RetroAchievementsIndicatorKind
 import com.sbro.emucorex.core.utils.RetroAchievementsLoginRequestReason
 import com.sbro.emucorex.core.utils.RetroAchievementsSessionStatus
-import com.sbro.emucorex.data.ActivePatchNotice
 import com.sbro.emucorex.data.CompanionDisplaySettings
 import com.sbro.emucorex.data.AppPreferences
 import com.sbro.emucorex.data.AppPreferences.Companion.FPS_OVERLAY_MODE_DETAILED
@@ -239,7 +235,6 @@ import com.sbro.emucorex.data.DisplayCrop
 import com.sbro.emucorex.data.OverlayControlLayout
 import com.sbro.emucorex.data.OverlayLayoutSnapshot
 import com.sbro.emucorex.data.PerformanceOverlayMetrics
-import com.sbro.emucorex.data.RemoteCheatPack
 import com.sbro.emucorex.data.RetroAchievementEntry
 import com.sbro.emucorex.data.RetroAchievementGameData
 import com.sbro.emucorex.data.RetroAchievementsRepository
@@ -272,7 +267,6 @@ import com.sbro.emucorex.ui.common.VectorDpadCluster
 import com.sbro.emucorex.ui.common.VectorOverlayButton
 import com.sbro.emucorex.ui.common.buildOverlayCanvasLayout
 import com.sbro.emucorex.ui.common.gamepadActionLabel
-import com.sbro.emucorex.ui.common.gamepadFocusableCard
 import com.sbro.emucorex.ui.common.premiumFilterChipColors
 import com.sbro.emucorex.ui.common.rememberDebouncedClick
 import com.sbro.emucorex.ui.common.tvFocusGroup
@@ -639,111 +633,6 @@ private fun resolveManualTargetFps(currentTargetFps: Int, defaultTargetFps: Int)
     }
 }
 
-@Composable
-@OptIn(ExperimentalLayoutApi::class)
-private fun ShaderPreparationDialog(
-    state: ShaderPreparationUiSnapshot,
-    onPrepare: () -> Unit,
-    onSkip: () -> Unit,
-    onCancel: () -> Unit,
-    onResume: () -> Unit,
-    onContinue: () -> Unit
-) {
-    val actions = ShaderPreparationUiPolicy.actions(state)
-    val progress = ShaderPreparationUiPolicy.progress(state)
-    val title = when (state.phase) {
-        ShaderPreparationUiPhase.Offer -> stringResource(R.string.shader_prep_offer_title)
-        ShaderPreparationUiPhase.Completed -> stringResource(R.string.shader_prep_complete)
-        else -> shaderPreparationPhaseLabel(state.phase)
-    }
-
-    AlertDialog(
-        onDismissRequest = {
-            if (state.phase == ShaderPreparationUiPhase.Offer) onSkip()
-        },
-        title = { Text(title, style = MaterialTheme.typography.titleLarge) },
-        text = {
-            Column(
-                modifier = Modifier
-                    .heightIn(max = (LocalConfiguration.current.screenHeightDp * 0.40f).dp)
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                if (state.phase == ShaderPreparationUiPhase.Offer) {
-                    Text(stringResource(R.string.shader_prep_offer_body))
-                } else {
-                    if (progress.total > 0) {
-                        Text(stringResource(R.string.shader_prep_progress, progress.ready, progress.total))
-                    }
-                    Text(stringResource(R.string.shader_prep_cached, state.alreadyAvailable))
-                    Text(stringResource(R.string.shader_prep_in_flight, state.inFlight))
-                    Text(stringResource(R.string.shader_prep_failures, state.failed))
-                    Text(stringResource(R.string.shader_prep_cancelled, state.cancelled))
-                    state.adapterName?.takeIf(String::isNotBlank)?.let { adapter ->
-                        Text(stringResource(R.string.shader_prep_adapter, adapter))
-                    }
-                    state.error?.let { error ->
-                        Text(shaderPreparationErrorMessage(error), color = MaterialTheme.colorScheme.error)
-                    }
-                    if (ShaderPreparationUiPolicy.isDurablyReady(state)) {
-                        Text(stringResource(R.string.shader_prep_checkpoint_saved))
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                verticalArrangement = Arrangement.spacedBy(0.dp)
-            ) {
-                if (ShaderPreparationUiAction.Prepare in actions) {
-                    TextButton(onClick = onPrepare) { Text(stringResource(R.string.shader_prep_prepare)) }
-                }
-                if (ShaderPreparationUiAction.Skip in actions) {
-                    TextButton(onClick = onSkip) { Text(stringResource(R.string.shader_prep_skip)) }
-                }
-                if (ShaderPreparationUiAction.Cancel in actions) {
-                    TextButton(onClick = onCancel) { Text(stringResource(R.string.shader_prep_cancel)) }
-                }
-                if (ShaderPreparationUiAction.Resume in actions) {
-                    TextButton(onClick = onResume) { Text(stringResource(R.string.shader_prep_resume)) }
-                }
-                if (ShaderPreparationUiAction.ContinueToGame in actions) {
-                    TextButton(onClick = onContinue) {
-                        Text(stringResource(R.string.shader_prep_continue_game))
-                    }
-                }
-            }
-        }
-    )
-}
-
-@Composable
-private fun shaderPreparationPhaseLabel(phase: ShaderPreparationUiPhase): String = when (phase) {
-    ShaderPreparationUiPhase.Hidden,
-    ShaderPreparationUiPhase.Offer -> stringResource(R.string.shader_prep_state_idle)
-    ShaderPreparationUiPhase.WaitingForLifecycle -> stringResource(R.string.shader_prep_state_waiting_for_lifecycle)
-    ShaderPreparationUiPhase.Starting -> stringResource(R.string.shader_prep_state_starting)
-    ShaderPreparationUiPhase.Running -> stringResource(R.string.shader_prep_state_running)
-    ShaderPreparationUiPhase.Cancelling -> stringResource(R.string.shader_prep_state_cancelling)
-    ShaderPreparationUiPhase.Completed -> stringResource(R.string.shader_prep_state_completed)
-    ShaderPreparationUiPhase.Cancelled -> stringResource(R.string.shader_prep_state_cancelled)
-    ShaderPreparationUiPhase.Failed -> stringResource(R.string.shader_prep_state_failed)
-    ShaderPreparationUiPhase.Unsupported -> stringResource(R.string.shader_prep_state_unsupported)
-}
-
-@Composable
-private fun shaderPreparationErrorMessage(error: ShaderPreparationUiError): String = when (error) {
-    ShaderPreparationUiError.LifecycleBusy -> stringResource(R.string.shader_prep_error_lifecycle_busy)
-    ShaderPreparationUiError.UnsupportedRenderer -> stringResource(R.string.shader_prep_error_unsupported_renderer)
-    ShaderPreparationUiError.CacheDisabled -> stringResource(R.string.shader_prep_error_cache_disabled)
-    ShaderPreparationUiError.MissingSource -> stringResource(R.string.shader_prep_error_missing_source)
-    ShaderPreparationUiError.DeviceCreationFailed -> stringResource(R.string.shader_prep_error_device_creation_failed)
-    ShaderPreparationUiError.PipelineFailures -> stringResource(R.string.shader_prep_error_pipeline_failures)
-    ShaderPreparationUiError.CheckpointFailed -> stringResource(R.string.shader_prep_error_checkpoint_failed)
-    ShaderPreparationUiError.InternalError -> stringResource(R.string.shader_prep_error_internal_error)
-}
-
 @SuppressLint("ConfigurationScreenWidthHeight")
 @Composable
 fun EmulationScreen(
@@ -789,7 +678,6 @@ fun EmulationScreen(
     val driverBrowser = viewModel.gpuDriverBrowser.collectAsState()
     val maxUpscaleMultiplier = viewModel.maxUpscaleMultiplier.collectAsState()
     val saveSlotMetadataState = viewModel.saveSlotMetadata.collectAsState()
-    val shaderPreparationState by viewModel.shaderPreparationUiState.collectAsState()
     val activePatchNotice by viewModel.activePatchNotice.collectAsState()
     val retroAchievementsState by RetroAchievementsLiveStateManager.state.collectAsState()
     val retroAchievementsNotification = retroAchievementsState.notification
@@ -1343,25 +1231,6 @@ fun EmulationScreen(
         RetroAchievementsLiveStateManager.refreshFromNative()
     }
 
-    DisposableEffect(viewModel, activity, restoredAfterProcessDeath) {
-        onDispose {
-            if (!restoredAfterProcessDeath && activity?.isChangingConfigurations != true) {
-                viewModel.abortPendingShaderPreparation()
-            }
-        }
-    }
-
-    if (shaderPreparationState.phase != ShaderPreparationUiPhase.Hidden) {
-        ShaderPreparationDialog(
-            state = shaderPreparationState,
-            onPrepare = viewModel::prepareShaders,
-            onSkip = viewModel::skipShaderPreparation,
-            onCancel = viewModel::cancelShaderPreparation,
-            onResume = viewModel::resumeShaderPreparation,
-            onContinue = viewModel::continueLaunchWithoutShaderPreparation
-        )
-    }
-
     LaunchedEffect(
         uiState.isRunning,
         gamePath,
@@ -1517,7 +1386,7 @@ fun EmulationScreen(
     DisposableEffect(Unit) {
         onDispose {
             GamepadManager.setEmulationInputEnabled(false)
-            if (ShaderPreparationRouteExitPolicy.shouldStopEmulation(activity?.isChangingConfigurations == true)) {
+            if (EmulationRouteExitPolicy.shouldStopEmulation(activity?.isChangingConfigurations == true)) {
                 viewModel.stopEmulation()
             }
         }
@@ -2022,11 +1891,7 @@ fun EmulationScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(Color.Black.copy(alpha = 0.85f))
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClick = {} 
-                    ),
+                    .clickableBackdrop {},
                 contentAlignment = Alignment.Center
             ) {
                 Column(
@@ -2527,11 +2392,7 @@ fun EmulationScreen(
                 Box(
                     modifier = Modifier
                         .matchParentSize()
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            onClick = toggleMenuClick
-                        )
+                        .clickableBackdrop(toggleMenuClick)
                 )
 
                 EmulationSidebarMenu(
@@ -2748,10 +2609,6 @@ fun EmulationScreen(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                         gamepadActions.forEach { action ->
-                            val assignedKeyCode = GamepadManager.resolveBindingForAction(
-                                actionId = action.id,
-                                customBindings = selectedBindings
-                            )
                             val isMappedBinding = selectedBindings.containsKey(action.id)
                             val isCustomBinding = if (uiState.gameSettingsProfileActive) {
                                 uiState.gamepadBindingsByPad[selectedGamepadPadIndex]
@@ -2759,7 +2616,7 @@ fun EmulationScreen(
                             } else isMappedBinding
                             EmulationGamepadBindingRow(
                                 title = gamepadActionLabel(action.id),
-                                value = assignedKeyCode?.let(GamepadManager::keyCodeLabel)
+                                value = GamepadManager.bindingLabel(selectedGamepadPadIndex, action.id, selectedBindings)
                                     ?: stringResource(R.string.settings_not_set),
                                 autoLabel = if (isMappedBinding || action.defaultKeyCodes.isEmpty()) {
                                     null
@@ -4470,9 +4327,15 @@ internal fun EmulationSidebarMenu(
         EmulationMenuTab.Fixes -> fixesListState
         EmulationMenuTab.Achievements -> achievementsListState
     }
+    val inputModeManager = LocalInputModeManager.current
+    LaunchedEffect(Unit) {
+        // The press that opened the menu went to the emulator, so Android may still be in touch mode.
+        if (GamepadManager.isGamepadConnected()) inputModeManager.requestInputMode(InputMode.Keyboard)
+    }
     LaunchedEffect(selectedMenuTab) {
         railFocusRequesters[selectedMenuTab]?.requestFocus()
     }
+    ProvideGamepadFirstFocus(railFocusRequesters.getValue(selectedMenuTab))
     // Installed cheats, shader presets and drivers are loaded when the menu opens, and re-read only
     // when their files changed (plan B4): switching tabs reads nothing from disk. Only the online
     // catalogs are fetched on demand, the first time their tab is shown (both are cached).
@@ -4662,7 +4525,7 @@ internal fun EmulationSidebarMenu(
                                         color = MaterialTheme.colorScheme.onSurface,
                                         modifier = Modifier.weight(1f)
                                     )
-                                    androidx.compose.material3.IconButton(
+                                    IconButton(
                                         onClick = actions::prevSlot,
                                         enabled = uiState.currentSlot > 1,
                                         colors = androidx.compose.material3.IconButtonDefaults.iconButtonColors(
@@ -4677,7 +4540,7 @@ internal fun EmulationSidebarMenu(
                                         color = MaterialTheme.colorScheme.primary,
                                         modifier = Modifier.padding(horizontal = 4.dp)
                                     )
-                                    androidx.compose.material3.IconButton(
+                                    IconButton(
                                         onClick = actions::nextSlot,
                                         enabled = uiState.currentSlot < 10,
                                         colors = androidx.compose.material3.IconButtonDefaults.iconButtonColors(
@@ -7304,12 +7167,11 @@ private fun GameMenuNavigationTile(
     val resolvedLabel = label ?: tab?.let { gameMenuTabLabel(it) }.orEmpty()
             val shape = neonShape(if (iconOnly) 14.dp else 16.dp)
     val interactionSource = remember { MutableInteractionSource() }
-    val isFocused by interactionSource.collectIsFocusedAsState()
     Surface(
         modifier = modifier
             .then(if (fillWidth) Modifier.fillMaxWidth() else Modifier)
-            .clickable(interactionSource = interactionSource, indication = null, onClick = onClick)
-            .focusable(interactionSource = interactionSource),
+            .focusFrame(shape)
+            .clickable(interactionSource = interactionSource, indication = null, onClick = onClick),
         shape = shape,
         color = when {
             destructive -> MaterialTheme.colorScheme.error.copy(alpha = 0.12f)
@@ -7317,9 +7179,8 @@ private fun GameMenuNavigationTile(
             else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.26f)
         },
         border = BorderStroke(
-            if (isFocused) 2.dp else 1.dp,
+            1.dp,
             when {
-                isFocused -> MaterialTheme.colorScheme.primary
                 destructive -> MaterialTheme.colorScheme.error.copy(alpha = 0.24f)
                 selected -> MaterialTheme.colorScheme.primary.copy(alpha = 0.30f)
                 else -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
@@ -8062,16 +7923,14 @@ private fun EmulationMenuRailButton(
 ) {
     val shape = neonShape(18.dp)
     val interactionSource = remember { MutableInteractionSource() }
-    val isFocused by interactionSource.collectIsFocusedAsState()
     val iconScale by animateFloatAsState(
         targetValue = if (selected && !isDestructive) 1.08f else 1f,
         animationSpec = tween(durationMillis = 220),
         label = "emulation_menu_rail_icon_scale"
     )
     val border = BorderStroke(
-        if (isFocused) 2.dp else 1.dp,
+        1.dp,
         when {
-            isFocused -> MaterialTheme.colorScheme.primary.copy(alpha = 0.95f)
             isDestructive -> MaterialTheme.colorScheme.error.copy(alpha = 0.22f)
             selected -> MaterialTheme.colorScheme.primary.copy(alpha = 0.30f)
             else -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.52f)
@@ -8079,6 +7938,7 @@ private fun EmulationMenuRailButton(
     )
     Surface(
         modifier = modifier
+            .focusFrame(shape)
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
@@ -8086,8 +7946,7 @@ private fun EmulationMenuRailButton(
                     UiSoundManager.onUiInteraction()
                     onClick()
                 }
-            )
-            .focusable(interactionSource = interactionSource),
+            ),
         shape = shape,
         color = when {
             isDestructive -> MaterialTheme.colorScheme.error.copy(alpha = 0.12f)
@@ -8238,6 +8097,7 @@ internal fun SettingsToggle(
     Surface(
         modifier = Modifier
             .fillMaxWidth()
+            .focusFrame(shape)
             .combinedClickable(
                 interactionSource = interactionSource,
                 indication = null,
@@ -8255,11 +8115,7 @@ internal fun SettingsToggle(
                 role = Role.Switch
                 toggleableState = ToggleableState(checked)
             }
-            .gamepadFocusableCard(
-                shape = shape,
-                interactionSource = interactionSource,
-                addFocusTarget = false
-            ),
+            .focusFrame(shape),
         shape = shape,
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f))
@@ -8335,6 +8191,7 @@ private fun LiveSelectionRow(
         Row(
             modifier = Modifier
                 .padding(horizontal = 4.dp)
+                .focusText()
                 .combinedClickable(
                     interactionSource = interactionSource,
                     indication = null,
@@ -8734,6 +8591,7 @@ private fun LiveChipsSelectionRow(
         Row(
             modifier = Modifier
                 .padding(horizontal = 4.dp)
+                .focusText()
                 .combinedClickable(
                     interactionSource = interactionSource,
                     indication = null,
@@ -8786,6 +8644,7 @@ private fun LiveBitmaskChoiceRow(
         Row(
             modifier = Modifier
                 .padding(horizontal = 4.dp)
+                .focusText()
                 .combinedClickable(
                     interactionSource = interactionSource,
                     indication = null,
@@ -8891,7 +8750,7 @@ private fun LiveSliderRow(
     // Long-pressing the row or the slider itself restores the default value, so the
     // reset gesture also works on the controls users actually drag.
     val resetModifier = if (enabled && onResetToDefault != null) {
-        Modifier.combinedClickable(
+        Modifier.focusText().combinedClickable(
             interactionSource = interactionSource,
             indication = null,
             onClick = {},
@@ -8940,7 +8799,8 @@ private fun LiveSliderRow(
                 }
             )
         }
-        Box(modifier = Modifier.then(resetModifier)) {
+        // The title above is the stop for a gamepad; here the focus belongs to the slider.
+        Box(modifier = Modifier.focusProperties { canFocus = false }.then(resetModifier)) {
             SyncedSlider(
                 value = sliderValue,
                 onValueChange = { sliderValue = it },
@@ -8978,17 +8838,12 @@ private fun MenuButton(
     Surface(
         modifier = modifier
             .fillMaxWidth()
+            .focusFrame(shape)
             .clickable(
                 enabled = enabled,
                 interactionSource = interactionSource,
                 indication = null,
                 onClick = onClick
-            )
-            .gamepadFocusableCard(
-                enabled = enabled,
-                shape = shape,
-                interactionSource = interactionSource,
-                addFocusTarget = false
             ),
         shape = shape,
         color = when {
@@ -9213,17 +9068,12 @@ private fun QuickIconActionButton(
     Surface(
         modifier = Modifier
             .fillMaxWidth()
+            .focusFrame(shape)
             .clickable(
                 enabled = enabled,
                 interactionSource = interactionSource,
                 indication = null,
                 onClick = onClick
-            )
-            .gamepadFocusableCard(
-                enabled = enabled,
-                shape = shape,
-                interactionSource = interactionSource,
-                addFocusTarget = false
             ),
         shape = shape,
         color = if (enabled || showProgress) containerColor else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
@@ -9347,6 +9197,7 @@ private fun FloatingQuickActionButton(
                 )
             }
             .size(FLOATING_QUICK_ACTION_SIZE_DP.dp)
+            .focusFrame(shape)
             .clickable(
                 enabled = enabled,
                 interactionSource = interactionSource,
@@ -9414,17 +9265,12 @@ private fun CompactIconActionButton(
     Surface(
         modifier = Modifier
             .size(52.dp)
+            .focusFrame(shape)
             .clickable(
                 enabled = enabled,
                 interactionSource = interactionSource,
                 indication = null,
                 onClick = onClick
-            )
-            .gamepadFocusableCard(
-                enabled = enabled,
-                shape = shape,
-                interactionSource = interactionSource,
-                addFocusTarget = false
             ),
         shape = shape,
         color = if (enabled) {

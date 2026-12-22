@@ -115,6 +115,9 @@ namespace GSCacheFile
 	/// first '.'), except `current_stem` and the `keep - 1` other stems used most recently.
 	u32 PruneOtherIdentities(const std::string& dir, std::string_view prefix, std::string_view current_stem, u32 keep);
 
+	/// What a framed file is larger than its payload by.
+	static constexpr size_t FRAMED_HEADER_SIZE = 56;
+
 	/// A whole file: header, then one payload covered by one checksum.
 	bool WriteFramedFile(const std::string& path, Kind kind, const Stamp& stamp, const void* data, size_t size,
 		Clock::time_point deadline = Clock::time_point::max());

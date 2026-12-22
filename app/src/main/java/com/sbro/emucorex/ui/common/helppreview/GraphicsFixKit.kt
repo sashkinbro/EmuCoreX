@@ -789,7 +789,7 @@ internal object GfxFps {
     private fun idx(t: Float) = ((t * 2f).toInt() % 6 + 6) % 6
 
     /** The compact counter; ([x],[y]) is the corner it hugs. */
-    fun compact(c: Canvas, x: Float, y: Float, right: Boolean, bottom: Boolean, scale: Float, t: Float, h: Float, d: Float) {
+    fun compact(c: Canvas, x: Float, y: Float, right: Boolean, bottom: Boolean, scale: Float, t: Float, h: Float) {
         val tp = GfxKit.text
         val ts = h * 0.075f * scale
         tp.textSize = ts

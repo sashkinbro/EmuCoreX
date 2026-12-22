@@ -137,6 +137,7 @@ enum class DrawerItemId(val required: Boolean = false) {
     PLAY_TIME,
     LAUNCH_GAME,
     LAUNCH_BIOS,
+    PS2_MODE,
     GAME_SETTINGS,
     DATA_TRANSFER,
     RESET_SETTINGS,

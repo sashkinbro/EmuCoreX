@@ -1026,42 +1026,6 @@ private fun lock(c: Canvas, cx: Float, cy: Float, s: Float, color: Int) {
     MiscKit.dot(c, cx, cy + s * 0.14f, s * 0.08f, 0xFF0E151F.toInt())
 }
 
-// ---- Theme manager --------------------------------------------------------------------------------------
-
-private val THEME_ACCENTS = intArrayOf(Ck.AMBER, 0xFFFF6C82.toInt(), Ck.GREEN, Ck.BLUE, Ck.TEAL)
-
-/** The app screen in a phone, tinted by [accent]. */
-private fun themedApp(c: Canvas, cx: Float, cy: Float, ph: Float, accent: Int, t: Float) {
-    MiscKit.phone(c, cx, cy, ph)
-    val s = Ck.screen
-    val u = ph / 100f
-    MiscKit.rr(c, s.left, s.top, s.right, s.bottom, u * 4f, Ck.mixColor(Ck.SCREEN, accent, 0.14f))
-    // Top bar.
-    MiscKit.dot(c, s.left + u * 7f, s.top + u * 8f, u * 3f, accent)
-    MiscKit.rr(c, s.left + u * 13f, s.top + u * 6.5f, s.right - u * 12f, s.top + u * 9.5f, u * 1.5f, 0x66FFFFFF)
-    // Covers.
-    val gl = s.left + u * 4f
-    val gw = (s.width() - u * 12f) / 2f
-    val gh = gw * 1.25f
-    for (i in 0 until 4) {
-        val x = gl + (i % 2) * (gw + u * 4f)
-        val y = s.top + u * 16f + (i / 2) * (gh + u * 4f)
-        MiscKit.rr(c, x, y, x + gw, y + gh, u * 3f, Ck.mixColor(0xFF243042.toInt(), accent, 0.18f + 0.1f * (i % 3)))
-        MiscKit.rr(c, x, y + gh - u * 5f, x + gw, y + gh, u * 1.5f, Ck.alpha(accent, 0.85f))
-    }
-    // Bottom navigation with the selected item in the accent colour.
-    val ny = s.bottom - u * 7f
-    MiscKit.rr(c, s.left + u * 3f, ny - u * 4.5f, s.right - u * 3f, ny + u * 4.5f, u * 4.5f, 0xCC0E151F.toInt())
-    for (i in 0 until 3) {
-        val x = s.left + s.width() * (0.25f + i * 0.25f)
-        if (i == 1) {
-            MiscKit.rr(c, x - u * 6f, ny - u * 3f, x + u * 6f, ny + u * 3f, u * 3f, Ck.alpha(accent, 0.35f))
-            MiscKit.dot(c, x, ny, u * 2f, accent)
-        } else {
-            MiscKit.dot(c, x, ny, u * 1.8f, 0x88FFFFFF.toInt())
-        }
-    }
-}
 // ---- Per-game hardcore override -------------------------------------------------------------------------
 
 /**

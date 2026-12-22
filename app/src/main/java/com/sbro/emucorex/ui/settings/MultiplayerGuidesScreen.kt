@@ -5,156 +5,79 @@ package com.sbro.emucorex.ui.settings
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.sbro.emucorex.R
-import com.sbro.emucorex.ui.common.ScreenTopBar
-import com.sbro.emucorex.ui.common.appScreenTopPadding
-import com.sbro.emucorex.ui.common.navigationBarsHorizontalPaddingValues
-import com.sbro.emucorex.ui.theme.ScreenHorizontalPadding
 import com.sbro.emucorex.ui.theme.neon.neonShape
-import com.sbro.emucorex.ui.common.FadingLazyColumn
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.animation.AnimatedVisibility
 
 internal enum class MultiplayerGuideId { Online, LocalLink, InternetLink }
 
+/**
+ * A multiplayer guide in the Network tab: its name and summary; a tap opens the guide (what it
+ * is for, what it needs, the steps, the limits) in place.
+ */
 @Composable
-internal fun MultiplayerGuidesPanel(onOpenGuide: (MultiplayerGuideId) -> Unit) {
-    SettingsSection(title = stringResource(R.string.network_guides_title)) {
-        SettingsInlineNote(stringResource(R.string.network_guides_intro))
-        MultiplayerGuideId.entries.forEach { guide ->
-            SettingsItem(
-                icon = multiplayerGuideIcon(guide),
-                label = stringResource(multiplayerGuideTitle(guide)),
-                value = stringResource(multiplayerGuideSummary(guide)),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.68f)),
-                onClick = { onOpenGuide(guide) }
-            )
-        }
-    }
-}
-
-@Composable
-internal fun MultiplayerGuideDetailScreen(
-    guide: MultiplayerGuideId,
-    onBackClick: () -> Unit
-) {
-    val topInset = appScreenTopPadding()
-    val bottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    FadingLazyColumn(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .padding(navigationBarsHorizontalPaddingValues()),
-        contentPadding = PaddingValues(
-            start = ScreenHorizontalPadding,
-            top = topInset,
-            end = ScreenHorizontalPadding,
-            bottom = bottomInset + 24.dp
-        ),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
-        item(key = "guide-top-bar") {
-            ScreenTopBar(
-                title = stringResource(multiplayerGuideTitle(guide)),
-                onBackClick = onBackClick,
-                modifier = Modifier.widthIn(max = 920.dp).fillMaxWidth()
-            )
-        }
-        item(key = "guide-intro") {
-            Card(
-                modifier = Modifier.widthIn(max = 820.dp).fillMaxWidth(),
-                shape = neonShape(26.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.72f))
-            ) {
-                Column(
-                    modifier = Modifier.padding(22.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Icon(
-                        imageVector = multiplayerGuideIcon(guide),
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary
-                    )
-                    Text(
-                        text = stringResource(multiplayerGuideSummary(guide)),
-                        style = MaterialTheme.typography.titleMedium
-                    )
-                }
-            }
-        }
-        guideSection(
-            key = "purpose",
-            title = R.string.network_guide_purpose,
-            body = multiplayerGuidePurpose(guide)
+internal fun MultiplayerGuideItem(guide: MultiplayerGuideId) {
+    var expanded by rememberSaveable(guide) { mutableStateOf(false) }
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        SettingsItem(
+            icon = multiplayerGuideIcon(guide),
+            label = stringResource(multiplayerGuideTitle(guide)),
+            value = stringResource(multiplayerGuideSummary(guide)),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.68f)),
+            onClick = { expanded = !expanded }
         )
-        guideSection(
-            key = "requirements",
-            title = R.string.network_guide_requirements,
-            body = multiplayerGuideRequirements(guide)
-        )
-        guideSection(
-            key = "steps",
-            title = R.string.network_guide_steps,
-            body = multiplayerGuideSteps(guide)
-        )
-        guideSection(
-            key = "limits",
-            title = R.string.network_guide_limits,
-            body = multiplayerGuideLimits(guide)
-        )
-    }
-}
-
-private fun androidx.compose.foundation.lazy.LazyListScope.guideSection(
-    key: String,
-    @StringRes title: Int,
-    @StringRes body: Int
-) {
-    item(key = key) {
-        Card(
-            modifier = Modifier.widthIn(max = 820.dp).fillMaxWidth(),
-            shape = neonShape(22.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.68f))
-        ) {
+        AnimatedVisibility(visible = expanded) {
             Column(
-                modifier = Modifier.padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                modifier = Modifier.padding(horizontal = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Text(stringResource(title), style = MaterialTheme.typography.titleLarge)
-                Text(
-                    text = stringResource(body),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                GuidePart(R.string.network_guide_purpose, multiplayerGuidePurpose(guide))
+                GuidePart(R.string.network_guide_requirements, multiplayerGuideRequirements(guide))
+                GuidePart(R.string.network_guide_steps, multiplayerGuideSteps(guide))
+                GuidePart(R.string.network_guide_limits, multiplayerGuideLimits(guide))
             }
+        }
+    }
+}
+
+@Composable
+private fun GuidePart(@StringRes title: Int, @StringRes body: Int) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = neonShape(22.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.68f))
+    ) {
+        Column(
+            modifier = Modifier.padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Text(stringResource(title), style = MaterialTheme.typography.titleLarge)
+            Text(
+                text = stringResource(body),
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
     }
 }
@@ -164,6 +87,11 @@ private fun multiplayerGuideIcon(guide: MultiplayerGuideId): ImageVector = when 
     MultiplayerGuideId.LocalLink -> Icons.Rounded.Link
     MultiplayerGuideId.InternetLink -> Icons.Rounded.Public
 }
+
+/** What the settings search finds a guide by. */
+internal fun multiplayerGuideTerms(guide: MultiplayerGuideId) = searchAs(
+    multiplayerGuideTitle(guide), R.string.network_guides_title, multiplayerGuideSummary(guide), multiplayerGuidePurpose(guide)
+)
 
 @StringRes
 private fun multiplayerGuideTitle(guide: MultiplayerGuideId): Int = when (guide) {

@@ -16,13 +16,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
-import androidx.compose.material3.IconButton
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.draw.rotate
 import com.sbro.emucorex.core.DeviceGpuInfoProvider
+import com.sbro.emucorex.ui.common.focusText
 import java.util.Locale
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -48,6 +48,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import com.sbro.emucorex.ui.theme.style.IconButton
 import com.sbro.emucorex.ui.theme.style.OutlinedButton
 import com.sbro.emucorex.ui.theme.style.Surface
 import androidx.compose.material3.Text
@@ -743,7 +744,7 @@ private fun DriverCatalogCard(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .then(if (models.isNotEmpty()) Modifier.clickable { expanded = !expanded } else Modifier),
+                        .then(if (models.isNotEmpty()) Modifier.focusText().clickable { expanded = !expanded } else Modifier),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {

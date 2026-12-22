@@ -767,12 +767,10 @@ internal object AudioAppKit {
         check(c, rx, by, bh * 0.6f, alpha(0xFF08201D.toInt(), appear))
         buttonY = by
         confirmX = rx
-        cancelX = lx
     }
 
     var buttonY = 0f
     var confirmX = 0f
-    var cancelX = 0f
 
     /** Draws a TV set on a stand centred at (cx, cy); sets [screen] to its picture area. */
     fun tv(c: Canvas, cx: Float, cy: Float, width: Float) {

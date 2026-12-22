@@ -239,7 +239,7 @@ static bool recResolveTakenBeqDelayChain(u32 delay_pc, u32* branchTo)
 
 	for (int depth = 0; depth < 8; depth++)
 	{
-		const u32 code = *reinterpret_cast<u32*>(PSM(cursor));
+		const u32 code = *reinterpret_cast<u32*>(recGuestCode(cursor));
 		const u32 opcode = code >> 26;
 		const u32 rs = (code >> 21) & 0x1f;
 		const u32 rt = (code >> 16) & 0x1f;
@@ -251,7 +251,7 @@ static bool recResolveTakenBeqDelayChain(u32 delay_pc, u32* branchTo)
 		resolved = true;
 	}
 
-	return resolved && (*reinterpret_cast<u32*>(PSM(cursor)) == 0);
+	return resolved && (*reinterpret_cast<u32*>(recGuestCode(cursor)) == 0);
 }
 
 static void recSuperblockZeroCompare_emit_oaknut(int rs)

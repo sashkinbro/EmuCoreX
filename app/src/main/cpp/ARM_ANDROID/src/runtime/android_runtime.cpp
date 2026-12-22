@@ -1,6 +1,9 @@
 #include "common/AndroidLatencyTrace.h"
 #include "common/AndroidLogging.h"
 #include "emucorex/android_runtime.h"
+#if defined(EMUCOREX_PGO_GENERATE)
+#include "emucorex/pgo_profile.h"
+#endif
 #include "emucorex/upstream_vm_bridge.h"
 #include "pcsx2/GS/Renderers/Vulkan/VKShaderCache.h"
 
@@ -517,6 +520,9 @@ void AndroidRuntime::Initialize(std::string data_root, int api_version)
 		ApplyAndroidEmuFolders(paths_.data_root);
 		emucorex::android::InitializeSettingsLayer();
 	}
+#if defined(EMUCOREX_PGO_GENERATE)
+	emucorex::android::SetPgoProfileDirectory(paths_.data_root);
+#endif
 	api_version_ = api_version;
 	initialized_ = true;
 	EMUCOREX_DIAGNOSTIC_LOG_WRITE(ANDROID_LOG_INFO, LOG_TAG, "Android runtime initialized for PCSX2 v2.8.0 adapter");
@@ -1047,7 +1053,8 @@ bool AndroidRuntime::CheckTFXPreparationReadiness()
 	// excludes VM/start/shutdown while the probe owns restored upstream globals;
 	// the runtime mutex remains free for status and deferred settings updates.
 	std::unique_lock disc_access_lock(s_disc_access_mutex);
-	std::thread old_vm_thread, old_preparation_thread;
+	EmuThread old_vm_thread;
+	std::thread old_preparation_thread;
 	{
 		std::lock_guard lock(mutex_);
 		if (!initialized_ || settings_batch_ || vm_active_ || startup_state_ == VmStartupState::Pending ||
@@ -1088,7 +1095,7 @@ bool AndroidRuntime::StartTFXPreparation()
 	// Serialize only admission with VM start/stop. The worker owns the bridge lock;
 	// this disc lock is released before any Vulkan preparation begins.
 	std::unique_lock disc_access_lock(s_disc_access_mutex);
-	std::thread finished_vm_thread;
+	EmuThread finished_vm_thread;
 	std::thread finished_preparation_thread;
 	{
 		std::lock_guard lock(mutex_);
@@ -1142,7 +1149,7 @@ bool AndroidRuntime::CancelTFXPreparation(uint64_t job_id)
 bool AndroidRuntime::ResumeTFXPreparation(uint64_t job_id)
 {
 	std::unique_lock disc_access_lock(s_disc_access_mutex);
-	std::thread finished_vm_thread;
+	EmuThread finished_vm_thread;
 	std::thread finished_preparation_thread;
 	std::shared_ptr<TFXPreparationJob> original_job;
 	uint32_t attempt = 0;
@@ -1289,7 +1296,7 @@ bool AndroidRuntime::StartVm(std::string path, bool boot_elf, int probe_steps, b
 		}
 	}
 
-	std::thread finished_thread;
+	EmuThread finished_thread;
 	{
 		std::lock_guard lock(mutex_);
 		if (!vm_active_ && vm_thread_.joinable())
@@ -1339,7 +1346,16 @@ bool AndroidRuntime::StartVm(std::string path, bool boot_elf, int probe_steps, b
 		paused_ = false;
 		surface_suspended_ = false;
 		startup_state_ = VmStartupState::Pending;
-		vm_thread_ = std::thread(&AndroidRuntime::VmThreadMain, this, std::move(config));
+		// This thread recompiles VU code when MTVU is off, and that recursion needs the deep stack.
+		if (!vm_thread_.Start(VMManager::EMU_THREAD_STACK_SIZE,
+				[this, config = std::move(config)]() mutable { VmThreadMain(std::move(config)); }))
+		{
+			__android_log_write(ANDROID_LOG_ERROR, LOG_TAG, "VM start refused: the VM thread could not be created");
+			startup_state_ = VmStartupState::Failed;
+			vm_active_ = false;
+			current_path_.clear();
+			return false;
+		}
 
 		const bool startup_reported = startup_cv_.wait_for(lock, std::chrono::seconds(45), [this]() {
 			return startup_state_ != VmStartupState::Pending;
@@ -1447,7 +1463,7 @@ void AndroidRuntime::Shutdown()
 {
 	std::lock_guard disc_access_lock(s_disc_access_mutex);
 
-	std::thread thread_to_join;
+	EmuThread thread_to_join;
 	std::thread preparation_thread_to_join;
 	{
 		std::lock_guard lock(mutex_);
@@ -1461,7 +1477,7 @@ void AndroidRuntime::Shutdown()
 			startup_cv_.notify_all();
 		}
 		current_path_.clear();
-		if (vm_thread_.joinable() && vm_thread_.get_id() != std::this_thread::get_id())
+		if (vm_thread_.joinable() && !vm_thread_.IsCurrent())
 			thread_to_join = std::move(vm_thread_);
 #if defined(EMUCOREX_ENABLE_TFX_PREPARATION)
 		if (tfx_preparation_job_ && TFXPreparationJob::IsActiveState(tfx_preparation_job_->Snapshot().state))

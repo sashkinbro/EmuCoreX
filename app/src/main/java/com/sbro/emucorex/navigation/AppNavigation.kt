@@ -91,7 +91,6 @@ import com.sbro.emucorex.ui.settings.PerGameSettingsManagerScreen
 import com.sbro.emucorex.ui.settings.SettingsScreen
 import com.sbro.emucorex.ui.settings.SettingsViewModel
 import com.sbro.emucorex.ui.settings.FrameGenerationScreen
-import com.sbro.emucorex.ui.settings.NetworkModesScreen
 import com.sbro.emucorex.ui.settings.EeOpcodeScreen
 import com.sbro.emucorex.ui.settings.IopOpcodeScreen
 import com.sbro.emucorex.ui.settings.Vu0OpcodeScreen
@@ -152,8 +151,6 @@ internal fun EmulationRoute.isMeaningfulReviewSession(): Boolean =
 @Serializable
 data class SettingsRoute(val tab: String = "general")
 
-@Serializable
-object NetworkModesRoute
 
 @Serializable
 object EeOpcodeFamiliesRoute
@@ -184,9 +181,6 @@ object CatalogSearchRoute
 
 @Serializable
 data class HubRoute(val tab: String? = null, val storeTab: String? = null)
-
-@Serializable
-data class HubDetailRoute(val contentId: String)
 
 @Serializable
 object SupportedFormatsRoute
@@ -454,6 +448,14 @@ fun AppNavigation(
             launchSingleTop = true
         }
     }
+    // The drawer\'s PS2 mode: the library as the 3D cover carousel, shown at once.
+    val openPs2Mode: () -> Unit = {
+        scope.launch { preferences.setHomeLibraryViewMode(AppPreferences.HOME_LIBRARY_VIEW_MODE_SHELL) }
+        navController.navigate(HomeRoute) {
+            launchSingleTop = true
+            popUpTo(HomeRoute) { inclusive = false }
+        }
+    }
     val launchGamePickerAction: () -> Unit = {
         launchGamePicker.launch(arrayOf("*/*"))
     }
@@ -556,7 +558,8 @@ fun AppNavigation(
                         navController.navigate(EmulationRoute(bootBios = true)) {
                             launchSingleTop = true
                         }
-                    }
+                    },
+                    onOpenPs2Mode = openPs2Mode
                 ) { openDrawer ->
                     HomeScreen(
                         onGameClick = { game ->
@@ -767,7 +770,8 @@ fun AppNavigation(
                             navController.navigate(EmulationRoute(bootBios = true)) {
                                 launchSingleTop = true
                             }
-                        }
+                        },
+                        onOpenPs2Mode = openPs2Mode
                     ) {
                         HubScreen(
                             onBackClick = { navController.popBackStack() },
@@ -1037,11 +1041,6 @@ fun AppNavigation(
                                 launchSingleTop = true
                             }
                         },
-                        onOpenNetworkModes = {
-                            navController.navigate(NetworkModesRoute) {
-                                launchSingleTop = true
-                            }
-                        },
                         onOpenEeOpcodeFamilies = {
                             navController.navigate(EeOpcodeFamiliesRoute) {
                                 launchSingleTop = true
@@ -1091,13 +1090,6 @@ fun AppNavigation(
 
             composable<Vu1OpcodeFamiliesRoute> {
                 Vu1OpcodeScreen(
-                    onBackClick = { navController.popBackStack() },
-                    viewModel = settingsViewModel
-                )
-            }
-
-            composable<NetworkModesRoute> {
-                NetworkModesScreen(
                     onBackClick = { navController.popBackStack() },
                     viewModel = settingsViewModel
                 )

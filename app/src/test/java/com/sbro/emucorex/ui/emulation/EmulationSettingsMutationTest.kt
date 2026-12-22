@@ -6,6 +6,8 @@ import com.google.firebase.FirebaseApp
 import com.google.firebase.FirebaseOptions
 import com.sbro.emucorex.data.AppPreferences
 import com.sbro.emucorex.data.PerGameSettingsRepository
+import java.util.concurrent.CountDownLatch
+import kotlin.concurrent.thread
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.GlobalScope
@@ -223,8 +225,15 @@ class EmulationSettingsMutationTest {
 
     @Test fun anInterfaceChangeUndoneBeforeItIsSavedLeavesNoProfile() {
         vm.attachPerGameKeyForTest(gameKey)
+        // The disk is busy, so nothing can be saved between the two clicks however slow this machine is.
+        val busy = CountDownLatch(1)
+        val free = CountDownLatch(1)
+        val disk = thread { runBlocking { PerGameSettingsRepository(app).transaction { busy.countDown(); free.await() } } }
+        busy.await()
         vm.toggleControlsVisibility()
         vm.toggleControlsVisibility()
+        free.countDown()
+        disk.join()
 
         awaitSettingsWork()
         assertFalse(vm.uiState.value.gameSettingsProfileActive)

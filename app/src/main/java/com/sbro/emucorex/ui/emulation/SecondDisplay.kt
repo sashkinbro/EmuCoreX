@@ -34,10 +34,8 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -75,12 +73,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.DesktopAccessDisabled
 import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.mutableFloatStateOf
+import com.sbro.emucorex.ui.common.SyncedSlider
 import com.sbro.emucorex.ui.common.TitleWithHelp
+import com.sbro.emucorex.ui.common.focusFrame
+import com.sbro.emucorex.ui.settings.settingsJumpAnchor
 import com.sbro.emucorex.ui.theme.neon.neonShape
 import com.sbro.emucorex.BuildConfig
 import com.sbro.emucorex.R
@@ -88,6 +87,9 @@ import com.sbro.emucorex.data.AppPreferences
 import com.sbro.emucorex.data.CompanionDisplayMode
 import com.sbro.emucorex.data.CompanionDisplaySettings
 import coil3.compose.AsyncImage
+import com.sbro.emucorex.ui.theme.style.Button
+import com.sbro.emucorex.ui.theme.style.FilterChip
+import com.sbro.emucorex.ui.theme.style.Switch
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -233,7 +235,7 @@ internal fun SecondaryDisplaySettingsRows(
                     shape = neonShape(16.dp),
                     color = if (selected) scheme.primaryContainer else scheme.surfaceVariant.copy(alpha = 0.6f),
                     border = BorderStroke(if (selected) 2.dp else 1.dp, if (selected) scheme.primary else scheme.outline.copy(alpha = 0.3f)),
-                    modifier = Modifier.widthIn(min = 132.dp).selectable(
+                    modifier = Modifier.widthIn(min = 132.dp).focusFrame(neonShape(16.dp), outlined = selected).selectable(
                         selected = selected,
                         role = Role.RadioButton,
                         onClick = { scope.launch { preferences.setCompanionDisplayMode(option) } }
@@ -282,7 +284,7 @@ internal fun SecondaryDisplaySettingsRows(
         var sensitivity by remember(settings.touchpadSensitivity) { mutableFloatStateOf(settings.touchpadSensitivity.toFloat()) }
         // Deprecated overload kept: the SliderState replacement is not a verified drop-in for these value updates.
         @Suppress("DEPRECATION")
-        Slider(
+        SyncedSlider(
             value = sensitivity,
             onValueChange = { sensitivity = it },
             onValueChangeFinished = { scope.launch { preferences.setCompanionTouchpadSensitivity(sensitivity.roundToInt()) } },
@@ -312,7 +314,7 @@ internal fun SecondaryDisplaySettingsRows(
 @Composable
 private fun SettingTitle(title: String, help: String) {
     Row(
-        Modifier.fillMaxWidth().padding(top = 8.dp),
+        Modifier.fillMaxWidth().settingsJumpAnchor(title.substringBefore("  ·  ")).padding(top = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -324,6 +326,8 @@ private fun SettingTitle(title: String, help: String) {
 private fun DisplayToggle(title: String, help: String?, checked: Boolean, enabled: Boolean, onChange: (Boolean) -> Unit) {
     Row(
         Modifier.fillMaxWidth()
+            .settingsJumpAnchor(title)
+            .focusFrame(neonShape(12.dp))
             .toggleable(checked, enabled = enabled, role = Role.Switch, onValueChange = onChange)
             .padding(vertical = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),

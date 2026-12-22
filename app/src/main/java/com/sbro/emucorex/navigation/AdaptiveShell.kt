@@ -3,13 +3,10 @@ package com.sbro.emucorex.navigation
 import android.annotation.SuppressLint
 import android.view.KeyEvent as AndroidKeyEvent
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.focusable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,8 +24,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.gestures.BringIntoViewSpec
@@ -49,13 +44,13 @@ import androidx.compose.material.icons.rounded.Newspaper
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Timer
+import androidx.compose.material.icons.rounded.ViewCarousel
 import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material.icons.rounded.Tune
-import com.sbro.emucorex.ui.common.AppAlertDialog as AlertDialog
 import androidx.compose.material3.DrawerState
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.HorizontalDivider
@@ -63,9 +58,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
+import com.sbro.emucorex.ui.common.ProvideGamepadFirstFocus
+import com.sbro.emucorex.ui.common.cardOutline
+import com.sbro.emucorex.ui.common.focusFrame
 import com.sbro.emucorex.ui.theme.style.Surface
 import androidx.compose.material3.Text
-import com.sbro.emucorex.ui.theme.style.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -167,6 +164,7 @@ fun AdaptiveShell(
     onBackClick: (() -> Unit)? = null,
     onLaunchGame: (() -> Unit)? = null,
     onLaunchBios: (() -> Unit)? = null,
+    onOpenPs2Mode: (() -> Unit)? = null,
     content: @Composable ((() -> Unit)?) -> Unit
 ) {
     val context = LocalContext.current
@@ -207,6 +205,7 @@ fun AdaptiveShell(
             onNavigateCheatManager = onNavigateCheatManager,
             onLaunchGame = onLaunchGame,
             onLaunchBios = onLaunchBios,
+            onOpenPs2Mode = onOpenPs2Mode,
             selectedItemFocusRequester = if (tvUiEnabled) tvNavigationFocusRequester else null,
             topInset = if (tvUiEnabled) 0.dp else appStatusBarTopPadding(),
             onCloseDrawer = { }
@@ -299,6 +298,7 @@ fun AdaptiveShell(
             onBackClick = onBackClick,
             onLaunchGame = onLaunchGame,
             onLaunchBios = onLaunchBios,
+            onOpenPs2Mode = onOpenPs2Mode,
             content = movableContent
         )
     }
@@ -334,6 +334,7 @@ private fun CompactAdaptiveShell(
     onBackClick: (() -> Unit)?,
     onLaunchGame: (() -> Unit)?,
     onLaunchBios: (() -> Unit)?,
+    onOpenPs2Mode: (() -> Unit)?,
     content: @Composable ((() -> Unit)?) -> Unit
 ) {
     val configuration = LocalConfiguration.current
@@ -430,6 +431,10 @@ private fun CompactAdaptiveShell(
             }
         }
     }
+    ProvideGamepadFirstFocus(
+        requester = selectedDrawerItemFocusRequester,
+        enabled = drawerState.isOpen && mobileLeadingAction == MobileLeadingAction.Drawer
+    )
     ProvideGamepadMenuAction(
         enabled = mobileLeadingAction == MobileLeadingAction.Drawer && drawerInteractionEnabled,
         onMenu = {
@@ -542,6 +547,7 @@ private fun CompactAdaptiveShell(
                     onNavigateCheatManager = onNavigateCheatManager,
                     onLaunchGame = onLaunchGame,
                     onLaunchBios = onLaunchBios,
+                    onOpenPs2Mode = onOpenPs2Mode,
                     selectedItemFocusRequester = selectedDrawerItemFocusRequester,
                     wrapInSurface = false,
                     topInset = statusPadding,
@@ -580,6 +586,7 @@ private fun SideNavigation(
     onNavigateCheatManager: (() -> Unit)?,
     onLaunchGame: (() -> Unit)?,
     onLaunchBios: (() -> Unit)?,
+    onOpenPs2Mode: (() -> Unit)?,
     selectedItemFocusRequester: FocusRequester? = null,
     wrapInSurface: Boolean = true,
     topInset: androidx.compose.ui.unit.Dp = appStatusBarTopPadding(),
@@ -689,6 +696,11 @@ private fun SideNavigation(
             closeDrawerThen(it)
         }
     }
+    val openPs2Mode = onOpenPs2Mode?.let {
+        rememberDebouncedClick {
+            closeDrawerThen(it)
+        }
+    }
     val navigateDiscord = onNavigateDiscord?.let {
         rememberDebouncedClick {
             closeDrawerThen(it)
@@ -696,7 +708,8 @@ private fun SideNavigation(
     }
     val showExecutables =
         (launchGame != null && DrawerItemId.LAUNCH_GAME !in hiddenDrawerItems) ||
-            (launchBios != null && DrawerItemId.LAUNCH_BIOS !in hiddenDrawerItems)
+            (launchBios != null && DrawerItemId.LAUNCH_BIOS !in hiddenDrawerItems) ||
+            (openPs2Mode != null && DrawerItemId.PS2_MODE !in hiddenDrawerItems)
     val showTools =
         (navigateMemoryCardManager != null && DrawerItemId.MEMORY_CARDS !in hiddenDrawerItems) ||
             (navigateGameSettingsManager != null && DrawerItemId.GAME_SETTINGS !in hiddenDrawerItems) ||
@@ -845,6 +858,13 @@ private fun SideNavigation(
                         icon = Icons.Rounded.DeveloperBoard,
                         label = stringResource(R.string.shell_launch_bios),
                         onClick = launchBios
+                    )
+                }
+                if (openPs2Mode != null && DrawerItemId.PS2_MODE !in hiddenDrawerItems) {
+                    ShellAction(
+                        icon = Icons.Rounded.ViewCarousel,
+                        label = stringResource(R.string.shell_ps2_mode),
+                        onClick = openPs2Mode
                     )
                 }
             }
@@ -1044,22 +1064,16 @@ private fun ShellItem(
         DrawerVisualStyle.CLASSIC -> neonShape(18.dp)
     }
     val interactionSource = remember { MutableInteractionSource() }
-    val isFocused by interactionSource.collectIsFocusedAsState()
-    val border = if (isFocused) {
-        BorderStroke(2.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.95f))
-    } else {
-        BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f))
-    }
     Surface(
         modifier = modifier
             .fillMaxWidth()
             .activateDrawerItemOnGamepad(onClick)
+            .focusFrame(shape)
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
                 onClick = onClick
-            )
-            .focusable(interactionSource = interactionSource),
+            ),
         shape = shape,
         color = when {
             selected && style == DrawerVisualStyle.CONSOLE -> MaterialTheme.colorScheme.primaryContainer
@@ -1069,7 +1083,7 @@ private fun ShellItem(
             style == DrawerVisualStyle.CONSOLE -> MaterialTheme.colorScheme.surfaceContainerHigh
             else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.18f)
         },
-        border = border
+        border = cardOutline()
     ) {
         Row(
             modifier = Modifier

@@ -214,6 +214,10 @@ void eeRecompileCodeRC2(R5900FNPTR constcode, R5900FNPTR_INFO noconstcode, int x
 int eeRecompileCodeXMM(int xmminfo);
 void eeFPURecompileCode(R5900FNPTR_INFO xmmcode, R5900FNPTR fpucode, int xmminfo);
 
+// Host pointer to the guest instruction at a PC. PSM() only drops the top three address bits, which
+// turns the RAM mirror at 0x30000000 (a valid PC for recLUT) into hardware registers and returns null.
+void* recGuestCode(u32 guest_pc);
+
 #if defined(ARCH_ARM64) && defined(__ANDROID__)
 struct FusedUnalignedPairInfo
 {

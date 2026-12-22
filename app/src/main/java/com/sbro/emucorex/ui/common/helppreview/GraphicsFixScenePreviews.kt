@@ -130,7 +130,7 @@ private fun drawCrtPreset(c: Canvas, scene: MiniScene, w: Float, h: Float, t: Fl
 }
 
 /** A handheld LCD preset: chunky pixels with a visible pixel grid and a cool, flat tint. */
-private fun drawLcdPreset(c: Canvas, scene: MiniScene, w: Float, h: Float, t: Float, d: Float) {
+private fun drawLcdPreset(c: Canvas, scene: MiniScene, w: Float, h: Float, t: Float) {
     GfxKit.nearest.colorFilter = lcdTint
     GfxShots.small.draw(c, scene, w, h, t, PLAIN, GfxKit.nearest)
     GfxKit.nearest.colorFilter = null
@@ -198,7 +198,7 @@ internal val gfxRetroArch = PreviewDrawer { c, w, h, t, after, scene, d ->
 
 private fun drawPreset(c: Canvas, scene: MiniScene, w: Float, h: Float, t: Float, d: Float, idx: Int) = when (idx) {
     0 -> drawCrtPreset(c, scene, w, h, t, d)
-    1 -> drawLcdPreset(c, scene, w, h, t, d)
+    1 -> drawLcdPreset(c, scene, w, h, t)
     else -> drawVhsPreset(c, scene, w, h, t, d)
 }
 

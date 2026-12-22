@@ -550,7 +550,7 @@ static bool recBC1TDelayChainTarget(u32* branch_to)
 
 	for (int depth = 0; depth < SCAN_LIMIT; depth++)
 	{
-		const u32 code = *reinterpret_cast<u32*>(PSM(scan_pc));
+		const u32 code = *reinterpret_cast<u32*>(recGuestCode(scan_pc));
 		if (!recBC1IsBranch(code, 1))
 			break;
 
@@ -559,7 +559,7 @@ static bool recBC1TDelayChainTarget(u32* branch_to)
 		found = true;
 	}
 
-	if (recBC1IsBranch(*reinterpret_cast<u32*>(PSM(scan_pc)), 1))
+	if (recBC1IsBranch(*reinterpret_cast<u32*>(recGuestCode(scan_pc)), 1))
 		return false;
 
 	if (found)
@@ -577,7 +577,7 @@ static bool recBC1TLDelayChainTarget(u32* branch_to)
 
 	for (int depth = 0; depth < SCAN_LIMIT; depth++)
 	{
-		const u32 code = *reinterpret_cast<u32*>(PSM(scan_pc));
+		const u32 code = *reinterpret_cast<u32*>(recGuestCode(scan_pc));
 		if (!recBC1IsBranch(code, 3))
 			break;
 
@@ -586,7 +586,7 @@ static bool recBC1TLDelayChainTarget(u32* branch_to)
 		found = true;
 	}
 
-	if (recBC1IsBranch(*reinterpret_cast<u32*>(PSM(scan_pc)), 3))
+	if (recBC1IsBranch(*reinterpret_cast<u32*>(recGuestCode(scan_pc)), 3))
 		return false;
 
 	if (found)

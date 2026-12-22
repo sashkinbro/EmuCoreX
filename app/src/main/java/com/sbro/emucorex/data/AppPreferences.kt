@@ -369,7 +369,11 @@ private val LEGACY_CLAMPING_PREF_KEYS = listOf(
     booleanPreferencesKey("enable_vu1_clamping")
 )
 
-private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "settings")
+private val Context.settingsFile: DataStore<Preferences> by preferencesDataStore(name = "settings")
+
+// Changes are visible at once and written to the file right after (ImmediatePreferencesStore).
+private val Context.dataStore: DataStore<Preferences>
+    get() = SettingsStore.of { applicationContext.settingsFile }
 
 internal enum class CompanionDisplayMode(val storageValue: Int) {
     Dashboard(0), Info(1), Off(2), Gamepad(3), Touchpad(4), Saves(5), Monitor(6), Ambient(7);
@@ -967,6 +971,8 @@ class AppPreferences(private val context: Context) {
         private val GAME_SERIAL_OVERRIDES = stringPreferencesKey("game_serial_overrides")
         private val RECENT_GAMES = stringPreferencesKey("recent_games")
         private val HOME_LIBRARY_VIEW_MODE = intPreferencesKey("home_library_view_mode")
+        /** The library as the 3D cover carousel ("PS2 mode" in the drawer). */
+        const val HOME_LIBRARY_VIEW_MODE_SHELL = 2
         private val HOME_LIBRARY_SORT_OPTION = stringPreferencesKey("home_library_sort_option")
         private val HIDDEN_GAME_PATHS = stringSetPreferencesKey("hidden_game_paths")
         private const val MAX_RECENT_GAMES = 8
@@ -2486,7 +2492,8 @@ class AppPreferences(private val context: Context) {
     }
 
     val settingsSnapshot: Flow<SettingsSnapshot> = context.dataStore.data
-        .map { prefs ->
+        .map { prefs -> com.sbro.emucorex.core.UiTrace.section("ui.settingsSnapshot") {
+            if (com.sbro.emucorex.core.UiTrace.ENABLED) com.sbro.emucorex.core.UiTrace.settingsSnapshotBuilt()
             val biosPath = prefs[BIOS_PATH]
             val performanceProfile = resolveEffectiveProfile(prefs)
             val profileConfig = resolvePerformanceProfileConfig(prefs)
@@ -2836,7 +2843,7 @@ class AppPreferences(private val context: Context) {
                 achievementsUnlockSoundName = prefs[ACHIEVEMENTS_UNLOCK_SOUND_NAME],
                 achievementsUsername = prefs[ACHIEVEMENTS_USERNAME]
             )
-        }
+        } }
         .distinctUntilChanged()
 
     suspend fun setDev9EthernetEnabled(enabled: Boolean) = context.dataStore.edit { it[DEV9_ETHERNET_ENABLED] = enabled }
