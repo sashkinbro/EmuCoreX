@@ -67,7 +67,18 @@ void COP2FlagHackPass::Run(u32 start, u32 end, EEINST* inst_cache)
 			CommitAllFlags();
 			return true;
 		}
-		else if (_Opcode_ != 022)
+
+		// The delay slot of a likely branch is skipped when the branch is not taken, so nothing before the branch may rely
+		// on a flag instruction in there.
+		if ((_Opcode_ >= 024 && _Opcode_ <= 027) || // BEQL, BNEL, BLEZL, BGTZL
+			(_Opcode_ == 001 && (_Rt_ & 0xe) == 2) || // BLTZL, BGEZL and their linking forms
+			((_Opcode_ == 020 || _Opcode_ == 021 || _Opcode_ == 022) && _Rs_ == 010 && (_Rt_ & 2))) // BC0xL, BC1xL, BC2xL
+		{
+			CommitAllFlags();
+			return true;
+		}
+
+		if (_Opcode_ != 022)
 		{
 			// not COP2
 			return true;
@@ -78,6 +89,7 @@ void COP2FlagHackPass::Run(u32 start, u32 end, EEINST* inst_cache)
 		if (_Rs_ == 6 && _Rd_ == REG_STATUS_FLAG)
 		{
 			// Read ahead, looking for cfc2.
+			const u32 code = cpuRegs.code;
 			m_cfc2_pc = apc;
 			ForEachInstruction(apc, end, inst, [this](u32 capc, EEINST*) {
 				if (_Opcode_ == 022 && _Rs_ == 2 && _Rd_ == REG_STATUS_FLAG)
@@ -87,6 +99,7 @@ void COP2FlagHackPass::Run(u32 start, u32 end, EEINST* inst_cache)
 				}
 				return true;
 			});
+			cpuRegs.code = code; // what follows is about the ctc2, not about where the search ended
 		}
 
 		// CFC2/CTC2

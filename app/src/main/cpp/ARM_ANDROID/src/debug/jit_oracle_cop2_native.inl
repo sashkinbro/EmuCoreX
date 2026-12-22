@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2026 EmuCoreX Team
 // SPDX-License-Identifier: GPL-3.0+
-// Suites cop2-native-ops, cop2-native-q and cop2-native-flags: random EE blocks of COP2 macro instructions, compiled by
+// Suites cop2-native-ops, cop2-native-q, cop2-native-flags and cop2-native-flow (the same across branches and loops): random EE blocks of COP2 macro instructions, compiled by
 // the native COP2 compiler with its VU0 wait and by the microVU path, must leave the same machine state bit for bit. Operands include
 // infinities, both kinds of NaN, denormals and signed zeros. Every combination of clamping on/off, both rounding modes and
 // vuFlagHack on/off is run. At the end one rule of the compiler is broken on purpose, which the suite has to notice.
@@ -18,8 +18,8 @@ using cop2pool::macro;
 using cop2pool::transfer;
 using x86p::Rng;
 
-enum Kind { K_OPS = 0, K_QREG, K_FLAGS };
-static const char* const kKindName[] = {"ops", "q", "flags"};
+enum Kind { K_OPS = 0, K_QREG, K_FLAGS, K_FLOW };
+static const char* const kKindName[] = {"ops", "q", "flags", "flow"};
 
 static u32 special2(u32 idx, u32 mask, u32 ft, u32 fs)
 {
@@ -129,6 +129,36 @@ static std::vector<u32> makeProgram(Rng& r, Kind kind, u32 length)
     return p;
 }
 
+// Cuts a program into pieces that forward branches skip, all inside a loop of a few rounds counted by GPR 5. Values cached
+// in one block, and what the compiler proved about them, must be right in whichever block comes next.
+static std::vector<u32> addFlow(Rng& r, const std::vector<u32>& body)
+{
+    std::vector<u32> p{MipsI(0x09, 0, 5, 2 + r.below(3))}; // ADDIU: rounds
+    for (size_t at = 0; at < body.size();)
+    {
+        const size_t left = body.size() - at, run = std::min<size_t>(left, 1 + r.below(12));
+        p.insert(p.end(), body.begin() + at, body.begin() + at + run);
+        at += run;
+        const u32 skip = std::min<u32>(static_cast<u32>(body.size() - at), r.below(8));
+        if (skip < 2)
+            continue;
+        const u32 rs = r.below(3) ? 16 + r.below(8) : 5, rt = r.below(2) ? 0 : 16 + r.below(8);
+        switch (r.below(5))
+        {
+            case 0: p.push_back(MipsI(0x04, rs, rt, skip)); break; // BEQ
+            case 1: p.push_back(MipsI(0x05, rs, rt, skip)); break; // BNE
+            case 2: p.push_back(MipsI(0x01, rs, r.below(2), skip)); break; // BLTZ, BGEZ
+            case 3: p.push_back(MipsI(0x14 + r.below(2), rs, rt, skip)); break; // BEQL, BNEL
+            default: p.push_back((0x12u << 26) | (8u << 21) | (r.below(2) << 16) | skip); break; // BC2F, BC2T
+        }
+        // The delay slot is the first instruction of the skipped piece.
+    }
+    p.push_back(MipsI(0x09, 5, 5, 0xffff));
+    p.push_back(MipsI(0x05, 5, 0, static_cast<u32>(-static_cast<s32>(p.size())) & 0xffff)); // BNE to the second instruction
+    p.push_back(0);
+    return p;
+}
+
 static void loadMicro()
 {
     u32* const mem = reinterpret_cast<u32*>(VU0.Micro);
@@ -153,6 +183,7 @@ struct Input
 {
     GPR_reg gpr[32]{};
     u32 fpr[32]{}, vf[128]{};
+    bool flow = false;
     std::vector<u32> code;
 };
 
@@ -172,7 +203,10 @@ static Input makeInput(Kind kind, u32 seed)
     for (u32 v = 4; v < 128; ++v)
         in.vf[v] = value(r);
     in.vf[3] = 0x3f800000u;
-    in.code = makeProgram(r, kind, 12 + r.below(90));
+    in.code = makeProgram(r, kind == K_FLOW ? static_cast<Kind>(r.below(3)) : kind, 12 + r.below(90));
+    in.flow = kind == K_FLOW;
+    if (in.flow)
+        in.code = addFlow(r, in.code);
     return in;
 }
 
@@ -190,7 +224,7 @@ static void run(const Input& in, bool native, State& out)
     std::memset(VU0.micro_macflags, 0, sizeof(VU0.micro_macflags));
     std::memset(VU0.micro_clipflags, 0, sizeof(VU0.micro_clipflags));
     std::memset(VU0.micro_statusflags, 0, sizeof(VU0.micro_statusflags));
-    out.ee = RunEEProgram(true, in.code, false, nullptr, nullptr, in.gpr, in.fpr, nullptr, in.vf);
+    out.ee = RunEEProgram(true, in.code, in.flow, nullptr, nullptr, in.gpr, in.fpr, nullptr, in.vf);
     std::memcpy(out.vu_mem, VU0.Mem, sizeof(out.vu_mem));
     EmuCoreXOracleSetCop2Native(true);
 }
@@ -214,11 +248,16 @@ static void explain(const char* what, u32 n, const Input& in, const State& nativ
     words("cycle", &native.ee.cycle, &old.ee.cycle, 1);
     words("scratch", native.ee.scratch, old.ee.scratch, EE_SCRATCH_SIZE / 4);
     words("vu_mem", native.vu_mem, old.vu_mem, sizeof(native.vu_mem) / 4);
-    std::printf("  code %s\n", x86p::eeProgHex(in.code).c_str());
+    std::printf("  code of %zu:", in.code.size());
+    for (size_t i = 0; i < in.code.size(); ++i)
+        if (in.code[i])
+            std::printf(" %zu:%08x", i, in.code[i]);
+    std::printf("\n");
 }
 
 // Drops every instruction the difference does not need, so that the report shows the few that matter.
-static void shrink(Input& in, State& native, State& old)
+template <class Differs>
+static void shrink(Input& in, const Differs& differs)
 {
     for (bool again = true; again;)
     {
@@ -226,17 +265,19 @@ static void shrink(Input& in, State& native, State& old)
         for (size_t at = in.code.size(); at-- > 0;)
         {
             Input fewer = in;
-            fewer.code.erase(fewer.code.begin() + at);
-            run(fewer, false, old);
-            run(fewer, true, native);
-            if (std::memcmp(&native, &old, sizeof(State)) == 0)
+            if (!fewer.flow) // branches keep their distance
+                fewer.code.erase(fewer.code.begin() + at);
+            else if (fewer.code[at] != 0 && at + 3 < fewer.code.size() && at > 0)
+                fewer.code[at] = 0;
+            else
+                continue;
+            if (!differs(fewer))
                 continue;
             in = std::move(fewer);
             again = true;
         }
     }
-    run(in, false, old);
-    run(in, true, native);
+    differs(in);
 }
 
 static void run(Kind kind)
@@ -251,6 +292,12 @@ static void run(Kind kind)
         EmuConfig.Speedhacks.vuFlagHack = saved_flag_hack;
         g_cpuRegistersPack.Cpu = EmuConfig.Cpu;
     });
+    static State native, old;
+    const auto differs = [](const Input& in) {
+        run(in, true, native);
+        run(in, false, old);
+        return std::memcmp(&native, &old, sizeof(State)) != 0;
+    };
     const auto setup = [](int clamp, int rounding, bool flag_hack) {
         x86p::configure(clamp, rounding);
         EmuConfig.Speedhacks.vuFlagHack = flag_hack;
@@ -259,7 +306,6 @@ static void run(Kind kind)
         CpuVU0->Reset();
     };
 
-    static State native, old;
     char label[160];
     const u32 programs = x86p::envKnob("COP2_NATIVE_N", 150);
     for (int clamp = 1; clamp >= 0; --clamp)
@@ -272,14 +318,12 @@ static void run(Kind kind)
                 for (u32 n = 0; n < programs; ++n)
                 {
                     const Input in = makeInput(kind, n + 1000u * (clamp * 4 + rounding * 2 + flag_hack));
-                    run(in, false, old);
-                    run(in, true, native);
-                    if (std::memcmp(&native, &old, sizeof(State)) == 0)
+                    if (!differs(in))
                         continue;
                     if (++bad <= 2)
                     {
                         Input small = in;
-                        shrink(small, native, old);
+                        shrink(small, differs);
                         explain(kKindName[kind], n, small, native, old);
                     }
                 }
@@ -292,7 +336,7 @@ static void run(Kind kind)
     // The suite is only worth something if it sees a wrong rule.
     static const char* const broken[] = {"", "no clamping", "sticky bits dropped", "I and D swapped", "Q not reloaded after CTC2",
         "clamped copies outlive their VF"};
-    const u32 rules[3][3] = {{1, 5, 0}, {3, 4, 0}, {2, 3, 0}};
+    const u32 rules[4][3] = {{1, 5, 0}, {3, 4, 0}, {2, 3, 0}, {1, 2, 0}};
     setup(1, 0, false);
     for (const u32 rule : rules[kind])
     {

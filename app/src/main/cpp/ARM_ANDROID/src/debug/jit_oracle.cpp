@@ -13139,6 +13139,8 @@ extern "C" __attribute__((visibility("default"))) int EmuCoreXRunJitOracle(const
         cop2native::run(cop2native::K_QREG);
     else if (std::strcmp(suite, "cop2-native-flags") == 0)
         cop2native::run(cop2native::K_FLAGS);
+    else if (std::strcmp(suite, "cop2-native-flow") == 0)
+        cop2native::run(cop2native::K_FLOW);
     else if (std::strcmp(suite, "cop2-bench") == 0)
         Cop2BenchTests();
     else if (std::strcmp(suite, "iop-cache-end") == 0)
