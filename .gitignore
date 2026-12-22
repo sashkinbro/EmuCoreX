@@ -38,6 +38,7 @@ app/.cxx/
 .angle-build/
 scripts/
 /scripts/gs-oracle/
+/baselineprofile/
 /build-support/
 captures/
 out/
