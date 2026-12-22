@@ -477,7 +477,7 @@ static void Run()
 static void QueueTests()
 {
     auto queue = std::make_unique<ringbuffer_base<u64, 8>>();
-    std::mt19937 rng(20261222);
+    std::mt19937 rng(20261222u + static_cast<u32>(StressSalt() >> 32));
     std::deque<u64> model;
     u64 value = 0;
     u32 full = 0, wrong = 0;
@@ -540,7 +540,7 @@ static void QueueTests()
 // StreamCopy writes every byte of its range and nothing else, whatever the size and alignment.
 static void StreamCopyTests()
 {
-    std::mt19937 rng(20261222);
+    std::mt19937 rng(20261222u + static_cast<u32>(StressSalt() >> 32));
     std::vector<u8> source(1024), dest(1024), expected(1024);
     for (u8& byte : source)
         byte = static_cast<u8>(rng());
@@ -565,7 +565,7 @@ static void StreamCopyTests()
 static void RingUnpackTests()
 {
     using namespace GapVif;
-    std::mt19937 rng(20261222);
+    std::mt19937 rng(20261222u + static_cast<u32>(StressSalt() >> 32));
     std::vector<u8> source(64 * 1024);
     for (u8& byte : source)
         byte = static_cast<u8>(rng());

@@ -116,7 +116,19 @@ extern "C" void EmuCoreXOracleHWSoftwareCopies(void (*check)(bool, const char*),
 #include <ucontext.h>
 
 #if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS) && !defined(NDEBUG)
-extern "C" bool EmuCoreXOracleCaptureMaddRange = false;
+extern "C" bool EmuCoreXOracleCaptureMaddRange = false;
+// GAP_SEED=n (n > 1) gives every random suite other programs. The stress run (plan step 13) counts it up; without it, or with 1,
+// each suite keeps its usual ones.
+static unsigned long long StressSalt()
+{
+    static const unsigned long long seed = [] {
+        const char* const text = std::getenv("GAP_SEED");
+        const unsigned long long n = text ? std::strtoull(text, nullptr, 0) : 0;
+        return n > 1 ? n * 0xd6e8feb86659fd93ull : 0ull;
+    }();
+    return seed;
+}
+
 namespace
 {
 constexpr size_t EMUCOREX_MADD_CAPTURE_MAX_WORDS = 64;

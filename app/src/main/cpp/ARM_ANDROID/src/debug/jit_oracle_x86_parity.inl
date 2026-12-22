@@ -973,7 +973,7 @@ namespace x86p
 struct Rng
 {
 	u64 s;
-	explicit Rng(u64 seed) : s(seed * 0x9e3779b97f4a7c15ull + 0x1234567ull) { next(); next(); }
+	explicit Rng(u64 seed) : s((seed + StressSalt()) * 0x9e3779b97f4a7c15ull + 0x1234567ull) { next(); next(); }
 	u32 next() { s ^= s << 13; s ^= s >> 7; s ^= s << 17; return static_cast<u32>(s >> 16); }
 	u32 below(u32 n) { return next() % n; }
 };

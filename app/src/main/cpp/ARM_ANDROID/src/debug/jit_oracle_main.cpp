@@ -92,6 +92,11 @@ int main(int argc, char** argv)
         auto& arguments = *static_cast<Arguments*>(value);
         return RunOraclePayload(arguments.argc, arguments.argv);
     };
-    const OracleGuard::Limits limits = OracleGuard::LimitsForGSSuite(argv[2]);
+    OracleGuard::Limits limits = OracleGuard::LimitsForGSSuite(argv[2]);
+    if (std::getenv("GAP_SEED")) // the stress run keeps every core busy
+    {
+        limits.milliseconds *= 20;
+        limits.cpu_seconds *= 20;
+    }
     return OracleGuard::Run(run, &arguments, limits).code;
 }

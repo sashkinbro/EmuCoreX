@@ -88,7 +88,7 @@ static void GSFillPagesTests()
 void GSMaskedFillTests()
 {
     GSFillPagesTests();
-    u32 random = 0x76543210;
+    u32 random = 0x76543210 ^ static_cast<u32>(StressSalt() >> 33);
     const auto next = [&]() { random ^= random << 13; random ^= random >> 17; random ^= random << 5; return random; };
     bool exact = true, guards = true;
     for (u32 test = 0; test < 4096; ++test)

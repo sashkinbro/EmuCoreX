@@ -66,7 +66,7 @@ std::vector<GIFPackedReg> GSVertexPacket(u32 vertices, bool fog, bool skips)
     std::vector<GIFPackedReg> packet(1 + vertices * 3);
     packet[0].U64[0] = vertices | (1ull << 15) | (3ull << 60);
     packet[0].U64[1] = fog ? 0x412 : 0x512; // STQ, RGBA, XYZF2/XYZ2.
-    u32 random = 0xd4398a75;
+    u32 random = 0xd4398a75 ^ static_cast<u32>(StressSalt() >> 33);
     const auto next = [&]() { random ^= random << 13; random ^= random >> 17; random ^= random << 5; return random; };
     for (u32 i = 0; i < vertices; ++i)
     {

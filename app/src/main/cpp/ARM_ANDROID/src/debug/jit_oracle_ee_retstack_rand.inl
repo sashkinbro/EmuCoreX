@@ -63,7 +63,7 @@ static u32 Function(u32 i) { return kFirst + i * kFuncSize; }
 
 static Program Build(u32 seed)
 {
-    std::mt19937 rng(seed);
+    std::mt19937 rng(seed + static_cast<u32>(StressSalt() >> 32));
     const auto rnd = [&](u32 n) { return static_cast<u32>(rng() % n); };
     Program p;
     u32 tag = 1;
@@ -360,6 +360,8 @@ static void Run()
         covered &= count > 100;
     Check(covered, "ee-retstack-rand reaches every way through the return stack");
 
+    if (StressSalt()) // a program with a broken rule may end in a crash: the usual ones do not, others can
+        return;
     // The suite must notice a frame taken without looking at its address, and an interrupt lost at a call.
     for (int rule = 1; rule <= 2; ++rule)
     {

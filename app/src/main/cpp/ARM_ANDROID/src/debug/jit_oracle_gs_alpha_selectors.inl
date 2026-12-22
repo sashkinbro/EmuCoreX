@@ -3,7 +3,7 @@ extern "C" u64 EmuCoreXOracleNormalizeGSAlpha(u64 value, bool reference);
 
 void GSAlphaSelectorTests()
 {
-    u32 random = 0x753198ab;
+    u32 random = 0x753198ab ^ static_cast<u32>(StressSalt() >> 33);
     const auto next = [&]() { random ^= random << 13; random ^= random >> 17; random ^= random << 5; return random; };
     constexpr u64 edges[] = {0, ~0ull, 0x8000000000000000ull, 0x000000ff00000000ull,
         0xffffff00ffffff00ull, 0xaaaaaaaaaaaaaaaaull, 0x5555555555555555ull};

@@ -3,7 +3,7 @@ extern "C" void EmuCoreXOraclePackSTQRGBA(const GIFPackedReg* input, GSVector4i*
 
 void GSSTQPackTests()
 {
-    u32 random = 0x576098ab;
+    u32 random = 0x576098ab ^ static_cast<u32>(StressSalt() >> 33);
     const auto next = [&]() { random ^= random << 13; random ^= random >> 17; random ^= random << 5; return random; };
     constexpr u32 edges[] = {0, 0x80000000u, 1, 0x80000001u, 0x007fffff, 0x807fffffu,
         0x00800000, 0x80800000u, 0x3f800000, 0x7f800000, 0xff800000u, 0x7f800001, 0xff800001u, 0x7fffffffu, 0xffffffffu};
