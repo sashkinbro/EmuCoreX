@@ -7,7 +7,7 @@ extern "C" void EmuCoreXOracleVULocalFlagRings(u32 index,u32* words,bool seed);
 
 void RunVULocalIdentityRewriteTests()
 {
-    cpuinfo_initialize(); EmuConfig=Pcsx2Config();
+    cpuinfo_initialize(); EmuConfig=EcxConfig();
     EmuConfig.Speedhacks.vuThread=false; EmuConfig.Speedhacks.vuFlagHack=false;
     if (!SysMemory::Allocate()) { Check(false,"allocate local identity oracle memory"); return; }
     CpuVU0=&CpuMicroVU0; CpuVU1=&CpuMicroVU1; CpuMicroVU0.Reserve(); CpuMicroVU1.Reserve();

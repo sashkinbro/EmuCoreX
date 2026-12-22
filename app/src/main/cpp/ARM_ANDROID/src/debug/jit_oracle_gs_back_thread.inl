@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 EmuCoreX Team
 // SPDX-License-Identifier: GPL-3.0+
 // Wave 3D GS-5 oracle: GSDecideBackThread policy matrix, GSPlaceBackThread core selection,
-// GSBackThreadReasonText coverage, and Pcsx2Config::GSOptions GSBackThreadMode int round-trip.
+// GSBackThreadReasonText coverage, and EcxConfig::GSOptions GSBackThreadMode int round-trip.
 // Included from jit_oracle.cpp's anonymous namespace.
 #if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS) && !defined(NDEBUG)
 
@@ -111,29 +111,29 @@ static void RunGsBackThreadTests()
         Check(ok, "gs-back-thread reason text non-empty");
     }
 
-    // 7. Pcsx2Config::GSOptions INI GSBackThreadMode integer round-trip (default false)
+    // 7. EcxConfig::GSOptions INI GSBackThreadMode integer round-trip (default false)
     {
-        Pcsx2Config::GSOptions def;
+        EcxConfig::GSOptions def;
         Check(!def.BackThread && !def.BackThreadResolved,
             "gs-back-thread default BackThread is false");
 
         MemorySettingsInterface si;
         si.SetIntValue("EmuCore/GS", "GSBackThreadMode", 0);
-        Pcsx2Config::GSOptions loaded0;
+        EcxConfig::GSOptions loaded0;
         loaded0.BackThread = true;
         SettingsLoadWrapper load0(si);
         loaded0.LoadSave(load0);
         Check(!loaded0.BackThread, "gs-back-thread INI int 0 -> BackThread=false");
 
         si.SetIntValue("EmuCore/GS", "GSBackThreadMode", 1);
-        Pcsx2Config::GSOptions loaded1;
+        EcxConfig::GSOptions loaded1;
         loaded1.BackThread = false;
         SettingsLoadWrapper load1(si);
         loaded1.LoadSave(load1);
         Check(loaded1.BackThread, "gs-back-thread INI int 1 -> BackThread=true");
 
         MemorySettingsInterface saved_si;
-        Pcsx2Config::GSOptions src;
+        EcxConfig::GSOptions src;
         src.BackThread = true;
         SettingsSaveWrapper saver(saved_si);
         src.LoadSave(saver);

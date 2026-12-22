@@ -14,7 +14,7 @@ class CoreMaintenanceTest {
         val root = Files.createTempDirectory("core-maintenance").toFile()
         try {
             val inis = File(root, "inis").apply { mkdirs() }
-            File(inis, "PCSX2.ini").writeText("old settings")
+            File(inis, "ECX.ini").writeText("old settings")
             val cache = File(root, "cache").apply { mkdirs() }
             File(cache, "baked_shaders.bin").writeText("shaders")
             File(File(cache, "achievement_images").apply { mkdirs() }, "badge.png").writeText("badge")
@@ -30,7 +30,7 @@ class CoreMaintenanceTest {
 
             assertEquals(3, deletedFiles)
             assertTrue(inis.isDirectory)
-            assertFalse(File(inis, "PCSX2.ini").exists())
+            assertFalse(File(inis, "ECX.ini").exists())
             assertTrue(cache.isDirectory)
             assertFalse(File(cache, "baked_shaders.bin").exists())
             assertFalse(File(cache, "achievement_images").exists())

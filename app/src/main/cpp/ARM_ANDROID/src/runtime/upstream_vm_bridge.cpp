@@ -4,28 +4,28 @@
 #include "emucorex/android_crash_diagnostics.h"
 #include "emucorex/android_runtime.h"
 
-#include "pcsx2/CDVD/CDVDcommon.h"
-#include "pcsx2/Common.h"
-#include "pcsx2/Config.h"
-#include "pcsx2/Host.h"
-#include "pcsx2/ImGui/ImGuiManager.h"
-#include "pcsx2/OpcodeFamilies.h"
-#include "pcsx2/GS/GSUtil.h"
-#include "pcsx2/GS/GS.h"
-#include "pcsx2/GS/GSXXH.h"
-#include "pcsx2/GS/Renderers/Common/GSDevice.h"
-#include "pcsx2/GS/Renderers/Vulkan/GSDeviceVK.h"
-#include "pcsx2/GS/Renderers/Vulkan/VKLoader.h"
-#include "pcsx2/GS/Renderers/Vulkan/VKShaderCache.h"
-#include "pcsx2/MTGS.h"
-#include "pcsx2/MTVU.h"
-#include "pcsx2/VUmicro.h"
-#include "pcsx2/PerformanceMetrics.h"
-#include "pcsx2/JitProfiler.h"
-#include "pcsx2/HangTrace.h"
-#include "pcsx2/R3000A.h"
-#include "pcsx2/R5900.h"
-#include "pcsx2/VMManager.h"
+#include "ecx/CDVD/CDVDcommon.h"
+#include "ecx/Common.h"
+#include "ecx/Config.h"
+#include "ecx/Host.h"
+#include "ecx/ImGui/ImGuiManager.h"
+#include "ecx/OpcodeFamilies.h"
+#include "ecx/GS/GSUtil.h"
+#include "ecx/GS/GS.h"
+#include "ecx/GS/GSXXH.h"
+#include "ecx/GS/Renderers/Common/GSDevice.h"
+#include "ecx/GS/Renderers/Vulkan/GSDeviceVK.h"
+#include "ecx/GS/Renderers/Vulkan/VKLoader.h"
+#include "ecx/GS/Renderers/Vulkan/VKShaderCache.h"
+#include "ecx/MTGS.h"
+#include "ecx/MTVU.h"
+#include "ecx/VUmicro.h"
+#include "ecx/PerformanceMetrics.h"
+#include "ecx/JitProfiler.h"
+#include "ecx/HangTrace.h"
+#include "ecx/R3000A.h"
+#include "ecx/R5900.h"
+#include "ecx/VMManager.h"
 
 #include "common/Error.h"
 #include "common/FileSystem.h"
@@ -535,7 +535,7 @@ void ConfigureImGuiFonts()
 		fonts.push_back({s_imgui_emoji_font_data, {}, nullptr, true});
 
 	if (fonts.empty())
-		__android_log_write(ANDROID_LOG_ERROR, LOG_TAG, "ImGui font setup failed: no PCSX2 font resources loaded");
+		__android_log_write(ANDROID_LOG_ERROR, LOG_TAG, "ImGui font setup failed: no ECX font resources loaded");
 	else
 		ImGuiManager::SetFonts(std::move(fonts));
 }
@@ -739,7 +739,7 @@ public:
 	ScopedTFXPreparationGlobals& operator=(const ScopedTFXPreparationGlobals&) = delete;
 
 private:
-	Pcsx2Config::GSOptions m_gs_config;
+	EcxConfig::GSOptions m_gs_config;
 	TFXPreparationFolderSnapshot m_folders;
 	std::optional<std::string> m_custom_driver_path;
 	std::optional<std::string> m_native_library_dir;
@@ -922,7 +922,7 @@ TFXPreparationBridgeResult RunTFXPreparation(const VmLaunchConfig& config, TFXPr
 			if (job.CancellationRequested())
 				return {TFXPreparationState::Cancelled, TFXPreparationError::None};
 
-			Pcsx2Config::GSOptions effective_gs_config;
+			EcxConfig::GSOptions effective_gs_config;
 			{
 				std::unique_lock settings_lock = Host::GetSettingsLock();
 				SettingsInterface* settings = Host::GetSettingsInterface();

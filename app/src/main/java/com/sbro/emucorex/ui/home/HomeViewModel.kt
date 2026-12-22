@@ -33,7 +33,7 @@ import com.sbro.emucorex.data.GameRepository
 import com.sbro.emucorex.data.GameSerialFormat
 import com.sbro.emucorex.data.RecentGameEntry
 import com.sbro.emucorex.data.decideCoreUpdateResetAction
-import com.sbro.emucorex.data.pcsx2.Pcsx2CompatibilityRepository
+import com.sbro.emucorex.data.compat.CompatibilityRepository
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.Dispatchers
@@ -506,14 +506,14 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
 
                 val effectiveSerial = override ?: detectedSerial
                 val cleanTitle = EmulatorBridge.cleanGameDisplayTitle(detected.title, game.fileName)
-                val compatibility = Pcsx2CompatibilityRepository(context).findBest(effectiveSerial, cleanTitle)
+                val compatibility = CompatibilityRepository(context).findBest(effectiveSerial, cleanTitle)
                 val resolvedSerial = effectiveSerial ?: compatibility?.serial
                 val coverRepository = CoverArtRepository(context)
                 val customCoverRepository = CustomGameCoverRepository(context)
                 game.copy(
                     title = compatibility?.title ?: cleanTitle,
                     serial = resolvedSerial,
-                    pcsx2Compatibility = compatibility,
+                    compatibility = compatibility,
                     coverArtPath = customCoverRepository.findCustomCoverPath(game.path)
                         ?: coverRepository.findCachedCoverPath(resolvedSerial)
                         ?: game.coverArtPath?.takeIf {

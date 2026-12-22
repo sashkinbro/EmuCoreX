@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2026 EmuCoreX Team
 // SPDX-License-Identifier: GPL-3.0+
-// x86-parity oracle, interpreter-referenced micro-mode suites for behaviour where the PCSX2 interpreter and the x86 microVU agree
+// x86-parity oracle, interpreter-referenced micro-mode suites for behaviour where the ECX interpreter and the x86 microVU agree
 // (hardware pipeline semantics): flag pipeline timing, integer ops, branches/delay slots, VU memory ops, flag-register ops,
 // Q/P latency, E/M/D/T/I bits. The arm64 JIT is compared with CpuIntVU0/1 over randomised programs; operand data is kept
 // finite/normal-range so the O/U/NaN differences between the interpreter and the x86 JIT (modelled in the other suites) do not

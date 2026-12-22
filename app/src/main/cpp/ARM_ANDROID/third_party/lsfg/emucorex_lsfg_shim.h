@@ -9,7 +9,7 @@
 // WHY A SEPARATE .so, AND WHY C
 //
 // LSFG's framegen links volk, which DEFINES 759 globals named vkCreateImage, vkQueueSubmit,
-// and so on — exactly the names PCSX2's own VKLoader.cpp defines. Linking them into one
+// and so on — exactly the names ECX's own VKLoader.cpp defines. Linking them into one
 // library is a duplicate-symbol error at best. At worst the linker merges them and
 // framegen's volkLoadDevice() call, which it makes against ITS OWN VkDevice, silently
 // repoints every entry point the GS renderer uses. Every subsequent vkCmdDraw would go to

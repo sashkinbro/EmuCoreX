@@ -6,7 +6,7 @@ void RunVuAotSpanDumpTests()
 {
     using namespace vuaot::spandump;
     cpuinfo_initialize();
-    EmuConfig = Pcsx2Config();
+    EmuConfig = EcxConfig();
     EmuConfig.Speedhacks.vuThread = false;
     EmuConfig.Speedhacks.vuFlagHack = false;
     EmuConfig.Cpu.Recompiler.EnableVUAot = false;

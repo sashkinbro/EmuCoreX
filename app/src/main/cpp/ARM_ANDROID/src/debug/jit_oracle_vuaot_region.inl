@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0+
 void RunVuAotRegionTests() {
   cpuinfo_initialize();
-  EmuConfig = Pcsx2Config();
+  EmuConfig = EcxConfig();
   EmuConfig.Speedhacks.vuThread = false;
   EmuConfig.Speedhacks.vuFlagHack = false;
   if (!SysMemory::Allocate()) {

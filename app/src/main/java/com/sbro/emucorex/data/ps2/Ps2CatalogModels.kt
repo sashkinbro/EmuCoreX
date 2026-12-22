@@ -1,6 +1,6 @@
 package com.sbro.emucorex.data.ps2
 
-import com.sbro.emucorex.data.pcsx2.Pcsx2CompatibilityEntry
+import com.sbro.emucorex.data.compat.CompatibilityEntry
 
 data class Ps2CatalogSummary(
     val igdbId: Long,
@@ -14,7 +14,7 @@ data class Ps2CatalogSummary(
     val heroUrl: String?,
     val genres: List<String> = emptyList(),
     val primarySerial: String? = null,
-    val pcsx2Compatibility: Pcsx2CompatibilityEntry? = null
+    val compatibility: CompatibilityEntry? = null
 )
 
 data class Ps2CatalogDetails(
@@ -31,5 +31,5 @@ data class Ps2CatalogDetails(
     val coverUrl: String?,
     val heroUrl: String?,
     val primarySerial: String? = null,
-    val pcsx2Compatibility: Pcsx2CompatibilityEntry? = null
+    val compatibility: CompatibilityEntry? = null
 )

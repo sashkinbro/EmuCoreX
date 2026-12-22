@@ -10,7 +10,7 @@ void RunVuAotExistingChildColdTests(bool writer)
     cpuinfo_initialize();
     const auto savedConfig = EmuConfig;
     const auto savedCache = EmuFolders::Cache;
-    EmuConfig = Pcsx2Config();
+    EmuConfig = EcxConfig();
     EmuConfig.Speedhacks.vuThread = false; EmuConfig.Speedhacks.vuFlagHack = false;
     EmuConfig.Cpu.Recompiler.EnableVUAot = true;
     EmuConfig.Cpu.Recompiler.EnableVUProgramCache = true;

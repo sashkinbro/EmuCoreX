@@ -5,8 +5,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import android.content.Context
 import com.sbro.emucorex.data.gamedb.GameDbCatalogRepository
 import com.sbro.emucorex.data.gamedb.GameDbSettingCategory
-import com.sbro.emucorex.data.pcsx2.GameIndexOverlay
-import com.sbro.emucorex.data.pcsx2.Pcsx2CompatibilityRepository
+import com.sbro.emucorex.data.compat.GameIndexOverlay
+import com.sbro.emucorex.data.compat.CompatibilityRepository
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -32,7 +32,7 @@ class GameDbOverlayInstrumentedTest {
         assertEquals("5", graphics["hwDownloadMode"])
         assertFalse("The overlay's GS block replaces upstream as a whole", "preloadFrameData" in graphics)
 
-        val arcadeCompatibility = Pcsx2CompatibilityRepository(context).findBySerial("NM00020")
+        val arcadeCompatibility = CompatibilityRepository(context).findBySerial("NM00020")
         assertNotNull("Overlay-only arcade serials must survive the preferred JSON-index path", arcadeCompatibility)
         assertEquals("Dragon Chronicle Online - Great Sky Battle", arcadeCompatibility?.title)
         assertEquals("System246", arcadeCompatibility?.region)

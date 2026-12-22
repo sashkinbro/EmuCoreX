@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0+
-"""Bake the EmuCoreX Vulkan shader pack from PCSX2's runtime shader cache.
+"""Bake the EmuCoreX Vulkan shader pack from ECX's runtime shader cache.
 
-PCSX2 compiles shaders lazily while a title runs and appends the resulting
+ECX compiles shaders lazily while a title runs and appends the resulting
 SPIR-V to <cache>/vulkan_shaders.idx + .bin. This tool repacks selected entries
 into the read-only baked_shaders.idx + .bin pair consumed by VKBakedShaderPack.
 Entries keep the exact same source hash key as VKShaderCache, so the runtime can
@@ -15,7 +15,7 @@ Typical workflow:
   2. Pull <data>/cache/vulkan_shaders.idx and .bin.
   3. Run: python bake_vulkan_shaders.py harvest --cache-dir <dir> --output <dir>
   4. Copy baked_shaders.idx/.bin into
-     app/src/main/cpp/pcsx2/bin/resources/shaders/vulkan/ and commit.
+     app/src/main/cpp/ecx/bin/resources/shaders/vulkan/ and commit.
 
 The pack format is device independent: it stores SPIR-V only, so one pack works
 on every Vulkan device. The shader cache version is checked at runtime and a
@@ -96,7 +96,7 @@ def find_repo_root(start: Path) -> Path:
 
 
 def read_shader_cache_version(repo_root: Path) -> int:
-    version_header = repo_root / "app" / "src" / "main" / "cpp" / "pcsx2" / "pcsx2" / "ShaderCacheVersion.h"
+    version_header = repo_root / "app" / "src" / "main" / "cpp" / "ecx" / "ecx" / "ShaderCacheVersion.h"
     if not version_header.is_file():
         raise BakeError(f"ShaderCacheVersion.h not found at {version_header}")
     match = SHADER_CACHE_VERSION_RE.search(version_header.read_text(encoding="utf-8"))

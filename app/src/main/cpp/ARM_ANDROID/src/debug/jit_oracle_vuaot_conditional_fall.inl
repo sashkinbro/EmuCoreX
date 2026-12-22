@@ -4,7 +4,7 @@
 // published. The old near B.cond19 bypasses the static B26 inbound registry.
 void RunVuAotConditionalFallTests()
 {
-    cpuinfo_initialize();EmuConfig=Pcsx2Config();
+    cpuinfo_initialize();EmuConfig=EcxConfig();
     EmuConfig.Speedhacks.vuThread=false;EmuConfig.Speedhacks.vuFlagHack=false;
     if(!SysMemory::Allocate()) { Check(false,"allocate preexisting conditional-fall VU fixture");return; }
     CpuVU0=&CpuMicroVU0;CpuVU1=&CpuMicroVU1;CpuMicroVU0.Reserve();CpuMicroVU1.Reserve();

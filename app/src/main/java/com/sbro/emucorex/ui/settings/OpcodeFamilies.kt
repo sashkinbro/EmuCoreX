@@ -7,7 +7,7 @@ import com.sbro.emucorex.R
  * Shared model for the per-core opcode-family interpreter fallback screens.
  *
  * IMPORTANT: family bit indices and opcode ids must stay in sync with the
- * native side (see pcsx2/OpcodeFamilies.h). Opcode id layout:
+ * native side (see ecx/OpcodeFamilies.h). Opcode id layout:
  *   (primary << 11) | sub, where sub is:
  *     SPECIAL  -> funct (6 bits)
  *     REGIMM   -> rt    (5 bits)

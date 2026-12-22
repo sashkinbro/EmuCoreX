@@ -169,7 +169,7 @@ struct GapEnv
         EmuCoreXOracleSetVUIR(1, 0);
         EmuCoreXOracleSetSkipEvents(1);
         cpuinfo_initialize();
-        EmuConfig = Pcsx2Config();
+        EmuConfig = EcxConfig();
         EmuConfig.Speedhacks.vuThread = vuThread;
         EmuConfig.Speedhacks.vuFlagHack = false;
         if (!SysMemory::Allocate())

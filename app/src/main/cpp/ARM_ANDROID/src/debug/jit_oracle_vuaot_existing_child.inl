@@ -6,7 +6,7 @@ void RunVuAotExistingChildTests(u64 (*regionEntriesAt)(u32))
 {
     using namespace VuCompileBranchOracle;
     cpuinfo_initialize();
-    EmuConfig = Pcsx2Config();
+    EmuConfig = EcxConfig();
     EmuConfig.Speedhacks.vuThread = false; EmuConfig.Speedhacks.vuFlagHack = false;
     if (!SysMemory::Allocate()) { Check(false, "allocate unchanged-key cold child fixture"); return; }
     CpuVU0 = &CpuMicroVU0; CpuVU1 = &CpuMicroVU1;

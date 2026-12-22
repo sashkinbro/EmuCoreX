@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0+
 
-#include "pcsx2/CDVD/CDVDdiscReader.h"
+#include "ecx/CDVD/CDVDdiscReader.h"
 
 #include "common/Error.h"
 

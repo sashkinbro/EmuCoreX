@@ -7,9 +7,9 @@
 void RunVuWave2cDispatchTests()
 {
     cpuinfo_initialize();
-    const Pcsx2Config savedCfg = EmuConfig;
+    const EcxConfig savedCfg = EmuConfig;
     const auto savedCache = EmuFolders::Cache;
-    EmuConfig = Pcsx2Config();
+    EmuConfig = EcxConfig();
     EmuConfig.Speedhacks.vuThread = false;
     EmuConfig.Speedhacks.vuFlagHack = false;
     EmuFolders::Cache.clear();

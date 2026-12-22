@@ -5,7 +5,7 @@
 void RunVuAotCompileRootsTests()
 {
     cpuinfo_initialize();
-    EmuConfig = Pcsx2Config();
+    EmuConfig = EcxConfig();
     EmuConfig.Speedhacks.vuThread = false;
     EmuConfig.Speedhacks.vuFlagHack = false;
     if (!SysMemory::Allocate()) { Check(false, "allocate compile-root coverage memory"); return; }
@@ -93,14 +93,14 @@ void RunVuAotCompileRootsColdTests(bool writer)
     cpuinfo_initialize();
     const auto savedConfig = EmuConfig;
     const auto savedCache = EmuFolders::Cache;
-    EmuConfig = Pcsx2Config();
+    EmuConfig = EcxConfig();
     EmuConfig.Speedhacks.vuThread = false; EmuConfig.Speedhacks.vuFlagHack = false;
     EmuConfig.Cpu.Recompiler.EnableVUAot = true;
     EmuConfig.Cpu.Recompiler.EnableVUProgramCache = true;
     EmuFolders::Cache = "/data/local/tmp/emucorex-vu-cold-cache/compile-roots";
     struct Restore
     {
-        const Pcsx2Config& config; const std::string& cache;
+        const EcxConfig& config; const std::string& cache;
         ~Restore() { EmuConfig = config; EmuFolders::Cache = cache; }
     } restore{savedConfig, savedCache};
     if (!FileSystem::EnsureDirectoryExists(EmuFolders::Cache.c_str(), true) || !SysMemory::Allocate())

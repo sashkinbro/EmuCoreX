@@ -37,7 +37,7 @@ static void Trace(const vuaot::MvuBlockTrace& actual, void* user)
 void RunVuAotTraceTests()
 {
     cpuinfo_initialize();
-    EmuConfig = Pcsx2Config();
+    EmuConfig = EcxConfig();
     EmuConfig.Speedhacks.vuThread = false;
     if (!SysMemory::Allocate())
     {

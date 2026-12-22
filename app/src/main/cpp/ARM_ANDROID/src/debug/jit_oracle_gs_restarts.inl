@@ -22,7 +22,7 @@ void GSRestartTests()
     }
     const auto saved = GSConfig;
     const auto saved_cache = EmuFolders::Cache;
-    GSConfig = Pcsx2Config::GSOptions();
+    GSConfig = EcxConfig::GSOptions();
     GSConfig.Renderer = GSRendererType::VK;
     EmuFolders::Cache = "artifacts/gs-restart-cache";
     FileSystem::EnsureDirectoryExists(EmuFolders::Cache.c_str(), true);

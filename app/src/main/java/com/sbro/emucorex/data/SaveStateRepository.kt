@@ -7,7 +7,7 @@ import com.sbro.emucorex.core.DocumentPathResolver
 import com.sbro.emucorex.core.EmulatorBridge
 import com.sbro.emucorex.core.EmulatorStorage
 import com.sbro.emucorex.core.NativeApp
-import com.sbro.emucorex.data.pcsx2.Pcsx2CompatibilityRepository
+import com.sbro.emucorex.data.compat.CompatibilityRepository
 import kotlinx.coroutines.flow.first
 import org.json.JSONArray
 import org.json.JSONObject
@@ -174,7 +174,7 @@ class SaveStateRepository(private val context: Context) {
     private val gameLibraryCacheRepository = GameLibraryCacheRepository(context)
     private val coverArtRepository = CoverArtRepository(context)
     private val preferences = AppPreferences(context)
-    private val compatibilityRepository = Pcsx2CompatibilityRepository(context)
+    private val compatibilityRepository = CompatibilityRepository(context)
 
     fun listSlots(gamePath: String, gameSerial: String? = null): List<SaveStateSlotInfo> {
         val saveStateFiles = saveStatesDir().listFiles().orEmpty()
@@ -640,7 +640,7 @@ class SaveStateRepository(private val context: Context) {
                 lastModified = recent.lastPlayedAt,
                 coverArtPath = null,
                 serial = recent.serial,
-                pcsx2Compatibility = null
+                compatibility = null
             )
         }
         val libraryGames = (recentGames + cachedLibraryGames)

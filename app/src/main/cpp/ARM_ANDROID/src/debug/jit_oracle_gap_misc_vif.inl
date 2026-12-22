@@ -338,7 +338,7 @@ void GapVifUnpackRandTests()
     using namespace GapVif;
     cpuinfo_initialize();
     const auto savedConfig = EmuConfig;
-    EmuConfig = Pcsx2Config();
+    EmuConfig = EcxConfig();
     EmuConfig.Speedhacks.vuThread = false;
     if (!SysMemory::Allocate())
     {

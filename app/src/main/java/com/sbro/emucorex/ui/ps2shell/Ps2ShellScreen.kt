@@ -59,7 +59,7 @@ import com.sbro.emucorex.data.MemoryCardInfo
 import com.sbro.emucorex.data.MemoryCardRepository
 import com.sbro.emucorex.data.SaveStateEntryInfo
 import com.sbro.emucorex.data.SaveStateRepository
-import com.sbro.emucorex.data.pcsx2.Pcsx2CompatibilityStatus
+import com.sbro.emucorex.data.compat.CompatibilityStatus
 import com.sbro.emucorex.ps2ui.Ps2McContents
 import com.sbro.emucorex.ps2ui.Ps2MemoryCardParser
 import com.sbro.emucorex.ps2ui.Ps2ShellAudio
@@ -303,12 +303,12 @@ private fun formatTimestamp(ms: Long): String = if (ms > 0L) {
     ""
 }
 
-private fun formatCompatLabel(status: Pcsx2CompatibilityStatus?): String = when (status) {
-    Pcsx2CompatibilityStatus.PERFECT -> "Perfect"
-    Pcsx2CompatibilityStatus.PLAYABLE -> "Playable"
-    Pcsx2CompatibilityStatus.IN_GAME -> "In-Game"
-    Pcsx2CompatibilityStatus.INTRO -> "Intro"
-    Pcsx2CompatibilityStatus.NOTHING -> "Menu"
+private fun formatCompatLabel(status: CompatibilityStatus?): String = when (status) {
+    CompatibilityStatus.PERFECT -> "Perfect"
+    CompatibilityStatus.PLAYABLE -> "Playable"
+    CompatibilityStatus.IN_GAME -> "In-Game"
+    CompatibilityStatus.INTRO -> "Intro"
+    CompatibilityStatus.NOTHING -> "Menu"
     else -> ""
 }
 
@@ -608,7 +608,7 @@ fun Ps2ShellScreen(
                     fileSizeBytes = game.fileSize,
                     saveCount = matchingSaves.size,
                     latestSaveSlot = latestSlot,
-                    compatStatus = formatCompatLabel(game.pcsx2Compatibility?.status),
+                    compatStatus = formatCompatLabel(game.compatibility?.status),
                 )
             }
         }

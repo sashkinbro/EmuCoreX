@@ -6,7 +6,7 @@ extern "C" const void* EmuCoreXOracleGetVUQuick(u32, u32);
 void VifMpgTests()
 {
     cpuinfo_initialize();
-    EmuConfig = Pcsx2Config();
+    EmuConfig = EcxConfig();
     EmuConfig.Speedhacks.vuThread = false;
     EmuConfig.Speedhacks.vuFlagHack = false;
     if (!SysMemory::Allocate())

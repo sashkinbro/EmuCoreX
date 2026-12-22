@@ -61,7 +61,7 @@ namespace
 
 	struct EECop1MemRestore
 	{
-		Pcsx2Config::RecompilerOptions config = EmuConfig.Cpu.Recompiler;
+		EcxConfig::RecompilerOptions config = EmuConfig.Cpu.Recompiler;
 		R5900cpu* cpu = Cpu;
 		vtlb_private::VTLBPhysical physical = vtlb_private::vtlbdata.pmap[EECop1MemMmio >> 12];
 		const bool zero_alias_is_identity =

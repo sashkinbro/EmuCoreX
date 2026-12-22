@@ -20,7 +20,7 @@ namespace
     // the corresponding mapping API; tests never manufacture vmap entries.
     struct EEFastmemRestore
     {
-        Pcsx2Config::RecompilerOptions config;
+        EcxConfig::RecompilerOptions config;
         R5900cpu* cpu;
         vtlb_private::VTLBPhysical physical;
 

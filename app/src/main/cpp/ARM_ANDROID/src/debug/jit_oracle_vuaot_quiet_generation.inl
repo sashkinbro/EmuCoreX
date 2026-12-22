@@ -6,7 +6,7 @@ void RunVuAotQuietGenerationTests(bool coldWriter=false)
 {
     using namespace VuCompileBranchOracle;
     namespace wire=vuaot::persist;
-    cpuinfo_initialize(); EmuConfig=Pcsx2Config();
+    cpuinfo_initialize(); EmuConfig=EcxConfig();
     EmuConfig.Speedhacks.vuThread=false; EmuConfig.Speedhacks.vuFlagHack=false;
     EmuConfig.Cpu.Recompiler.EnableVUAot=true; EmuConfig.Cpu.Recompiler.EnableVUProgramCache=true;
     const auto previousCache=EmuFolders::Cache;

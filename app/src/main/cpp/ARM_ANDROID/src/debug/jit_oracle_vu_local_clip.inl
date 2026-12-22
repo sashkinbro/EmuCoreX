@@ -6,7 +6,7 @@ extern "C" u64 EmuCoreXOracleVULocalReadonlyClipEmits();
 void RunVULocalClipRewriteTests()
 {
     cpuinfo_initialize();
-    EmuConfig = Pcsx2Config();
+    EmuConfig = EcxConfig();
     EmuConfig.Speedhacks.vuThread = false;
     EmuConfig.Speedhacks.vuFlagHack = false;
     if (!SysMemory::Allocate()) { Check(false, "allocate local CLIP oracle memory"); return; }

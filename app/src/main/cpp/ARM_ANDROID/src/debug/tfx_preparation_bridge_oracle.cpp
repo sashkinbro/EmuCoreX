@@ -3,15 +3,15 @@
 
 #include "emucorex/upstream_vm_bridge.h"
 
-#include "pcsx2/Config.h"
-#include "pcsx2/GS/GS.h"
-#include "pcsx2/Host.h"
+#include "ecx/Config.h"
+#include "ecx/GS/GS.h"
+#include "ecx/Host.h"
 #include "common/SettingsInterface.h"
-#include "pcsx2/GS/Renderers/Common/GSDevice.h"
-#include "pcsx2/GS/Renderers/Vulkan/GSDeviceVK.h"
-#include "pcsx2/GS/Renderers/Vulkan/VKShaderCache.h"
-#include "pcsx2/VMManager.h"
-#include "pcsx2/GS/Renderers/Vulkan/VKLoader.h"
+#include "ecx/GS/Renderers/Common/GSDevice.h"
+#include "ecx/GS/Renderers/Vulkan/GSDeviceVK.h"
+#include "ecx/GS/Renderers/Vulkan/VKShaderCache.h"
+#include "ecx/VMManager.h"
+#include "ecx/GS/Renderers/Vulkan/VKLoader.h"
 
 #include <array>
 #include <cstdio>
@@ -67,7 +67,7 @@ std::array<std::string, 20> SnapshotFolders()
 		EmuFolders::DebuggerSettings}};
 }
 
-bool RuntimeGlobalsRestored(const Pcsx2Config::GSOptions& old_gs_config,
+bool RuntimeGlobalsRestored(const EcxConfig::GSOptions& old_gs_config,
 	const std::array<std::string, 20>& old_folders, const HostSettingsSnapshot& old_settings)
 {
 	bool settings_restored;
@@ -101,7 +101,7 @@ extern "C" __attribute__((visibility("default"))) int EmuCoreXRunTFXPreparationB
 {
 	s_checks = s_failures = 0;
 	InitializeSettingsLayer();
-	const Pcsx2Config::GSOptions old_gs_config = GSConfig;
+	const EcxConfig::GSOptions old_gs_config = GSConfig;
 	const std::array<std::string, 20> old_folders = SnapshotFolders();
 	HostSettingsSnapshot old_settings;
 	std::optional<std::string> original_base_sentinel;

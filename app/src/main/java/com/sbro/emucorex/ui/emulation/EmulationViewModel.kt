@@ -96,7 +96,7 @@ import com.sbro.emucorex.data.RetroArchShaderRepository
 import com.sbro.emucorex.data.SaveStateRepository
 import com.sbro.emucorex.data.ShaderPackInstallProgress
 import com.sbro.emucorex.data.ShaderPackInstallStage
-import com.sbro.emucorex.data.pcsx2.Pcsx2CompatibilityRepository
+import com.sbro.emucorex.data.compat.CompatibilityRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -694,7 +694,7 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
     private val memoryCardRepository = MemoryCardRepository(application, preferences)
     private val perGameSettingsRepository = PerGameSettingsRepository(application)
     private val frameGenerationManager = FrameGenerationManager(application)
-    private val compatibilityRepository = Pcsx2CompatibilityRepository(application)
+    private val compatibilityRepository = CompatibilityRepository(application)
     private val gameRepository = GameRepository()
     private val saveStateRepository = SaveStateRepository(application)
     // Firebase Auth is only needed when play time is recorded, not to open a game.

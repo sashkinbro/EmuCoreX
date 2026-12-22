@@ -646,7 +646,7 @@ void GapIopRandBlockTests()
     using namespace GapIop;
     EmuCoreXOracleSetSkipEvents(1);
     cpuinfo_initialize();
-    EmuConfig = Pcsx2Config();
+    EmuConfig = EcxConfig();
     EmuConfig.Speedhacks.vuThread = false;
     EmuConfig.Speedhacks.WaitLoop = false;
     if (!SysMemory::Allocate())

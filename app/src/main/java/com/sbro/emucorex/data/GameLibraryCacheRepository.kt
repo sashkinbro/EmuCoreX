@@ -4,7 +4,7 @@ import android.content.Context
 import com.sbro.emucorex.core.BiosValidator
 import com.sbro.emucorex.core.DocumentPathResolver
 import com.sbro.emucorex.core.EmulatorBridge
-import com.sbro.emucorex.data.pcsx2.Pcsx2CompatibilityRepository
+import com.sbro.emucorex.data.compat.CompatibilityRepository
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -23,7 +23,7 @@ class GameLibraryCacheRepository(context: Context) {
     }
 
     private val appContext = context.applicationContext
-    private val compatibilityRepository = Pcsx2CompatibilityRepository(appContext)
+    private val compatibilityRepository = CompatibilityRepository(appContext)
     private val preferences = AppPreferences(appContext)
     private val customCovers = CustomGameCoverRepository(appContext)
     private val cacheFile = File(appContext.filesDir, "library/game_library_cache.json")
@@ -79,7 +79,7 @@ class GameLibraryCacheRepository(context: Context) {
                                 coverArtPath = game.optString("cover_art_path").takeIf { it.isNotBlank() }
                                     ?.takeUnless(customCovers::isMissingCustomCover),
                                 serial = serial,
-                                pcsx2Compatibility = compatibilityRepository.findBySerial(serial)
+                                compatibility = compatibilityRepository.findBySerial(serial)
                             )
                         )
                     }

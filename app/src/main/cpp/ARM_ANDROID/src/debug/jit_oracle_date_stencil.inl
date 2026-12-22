@@ -9,7 +9,7 @@ void GSDateStencilTests()
         if(g_gs_device){static_cast<GSDeviceVK*>(g_gs_device.get())->DestroyTFXPreparationDevice();g_gs_device.reset();}
         GSConfig=saved;EmuFolders::Resources=resources;EmuFolders::Cache=cache;
     });
-    GSConfig=Pcsx2Config::GSOptions();GSConfig.Renderer=GSRendererType::VK;
+    GSConfig=EcxConfig::GSOptions();GSConfig.Renderer=GSRendererType::VK;
     GSConfig.UpscaleMultiplier=1;GSConfig.HWSpinCPUForReadbacks=false;GSConfig.HWSpinGPUForReadbacks=false;
     EmuFolders::Resources="resources";EmuFolders::Cache="artifacts/gs-date-stencil-cache";
     FileSystem::EnsureDirectoryExists(EmuFolders::Cache.c_str(),true);

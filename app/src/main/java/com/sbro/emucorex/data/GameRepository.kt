@@ -10,8 +10,8 @@ import com.sbro.emucorex.core.BiosValidator
 import com.sbro.emucorex.core.DocumentPathResolver
 import com.sbro.emucorex.core.EmulatorBridge
 import com.sbro.emucorex.core.SetupValidator
-import com.sbro.emucorex.data.pcsx2.Pcsx2CompatibilityEntry
-import com.sbro.emucorex.data.pcsx2.Pcsx2CompatibilityRepository
+import com.sbro.emucorex.data.compat.CompatibilityEntry
+import com.sbro.emucorex.data.compat.CompatibilityRepository
 import java.io.File
 
 data class GameItem(
@@ -22,7 +22,7 @@ data class GameItem(
     val lastModified: Long,
     val coverArtPath: String? = null,
     val serial: String? = null,
-    val pcsx2Compatibility: Pcsx2CompatibilityEntry? = null
+    val compatibility: CompatibilityEntry? = null
 )
 
 class GameRepository {
@@ -209,7 +209,7 @@ class GameRepository {
         val coverCandidates = buildLocalCoverCandidates(children)
         val coverRepository = CoverArtRepository(context)
         val customCoverRepository = CustomGameCoverRepository(context)
-        val compatibilityRepository = Pcsx2CompatibilityRepository(context)
+        val compatibilityRepository = CompatibilityRepository(context)
         val containsArcadeManifest = children.any {
             it.isFile && it.extension.equals("acgame", ignoreCase = true)
         }
@@ -260,7 +260,7 @@ class GameRepository {
                             ?: coverCandidates[normalizeBaseName(file.nameWithoutExtension)]?.absolutePath
                             ?: coverCandidates[normalizeBaseName(cleanGameName(title))]?.absolutePath,
                         serial = serial,
-                        pcsx2Compatibility = compatibility
+                        compatibility = compatibility
                     )
                 }
             }
@@ -339,7 +339,7 @@ class GameRepository {
         val coverCandidates = buildDocumentCoverCandidates(context, treeUri, children)
         val coverRepository = CoverArtRepository(context)
         val customCoverRepository = CustomGameCoverRepository(context)
-        val compatibilityRepository = Pcsx2CompatibilityRepository(context)
+        val compatibilityRepository = CompatibilityRepository(context)
         val containsArcadeManifest = children.any { child ->
             child.name.substringAfterLast('.', "").equals("acgame", ignoreCase = true)
         }
@@ -413,7 +413,7 @@ class GameRepository {
                             ?: coverCandidates[normalizeBaseName(name.substringBeforeLast('.'))]?.uri?.toString()
                             ?: coverCandidates[normalizeBaseName(cleanGameName(title))]?.uri?.toString(),
                         serial = serial,
-                        pcsx2Compatibility = compatibility
+                        compatibility = compatibility
                     )
                 }
                 SetupValidator.DocumentEntryKind.OTHER -> Unit

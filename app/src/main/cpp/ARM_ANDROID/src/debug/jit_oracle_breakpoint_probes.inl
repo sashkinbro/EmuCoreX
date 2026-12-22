@@ -90,7 +90,7 @@ static void BreakpointProbeTests()
     }
     EmuCoreXOracleSetSkipEvents(1);
     cpuinfo_initialize();
-    EmuConfig = Pcsx2Config();
+    EmuConfig = EcxConfig();
     EmuConfig.Speedhacks.vuThread = false;
     Cpu = &recCpu;
     Cpu->Reserve();

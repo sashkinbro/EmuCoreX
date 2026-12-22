@@ -34,7 +34,7 @@ static __attribute__((noinline)) void OracleReferenceEventVUs()
 
 static void EeVUSyncTests()
 {
-    EmuConfig = Pcsx2Config();
+    EmuConfig = EcxConfig();
     if (!SysMemory::Allocate())
     {
         Check(false, "allocate event sync oracle memory");

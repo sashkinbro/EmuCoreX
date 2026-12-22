@@ -23,7 +23,7 @@ import com.sbro.emucorex.core.PerformancePresets
 import com.sbro.emucorex.core.RendererDefaults
 import com.sbro.emucorex.core.TvInterfaceMode
 import com.sbro.emucorex.core.normalizeUpscale
-import com.sbro.emucorex.data.pcsx2.Pcsx2CompatibilityRepository
+import com.sbro.emucorex.data.compat.CompatibilityRepository
 import com.sbro.emucorex.ui.theme.ThemeMode
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -3435,7 +3435,7 @@ class AppPreferences(private val context: Context) {
     }
 
     private fun sanitizeRecentTitle(path: String, rawTitle: String, serial: String?): String {
-        return Pcsx2CompatibilityRepository(context).findBySerial(serial)?.title
+        return CompatibilityRepository(context).findBySerial(serial)?.title
             ?: EmulatorBridge.cleanGameDisplayTitle(rawTitle, path)
     }
 

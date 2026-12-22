@@ -69,7 +69,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sbro.emucorex.R
 import com.sbro.emucorex.core.GamepadManager
 import com.sbro.emucorex.core.LocalTvUiEnvironment
-import com.sbro.emucorex.data.pcsx2.Pcsx2CompatibilityStatus
+import com.sbro.emucorex.data.compat.CompatibilityStatus
 import com.sbro.emucorex.data.ps2.Ps2CatalogSummary
 import com.sbro.emucorex.ui.common.GameCoverArt
 import com.sbro.emucorex.ui.common.PremiumLoadingAnimation
@@ -492,7 +492,7 @@ private fun CatalogGameCard(
                     modifier = Modifier.fillMaxSize(),
                     contentScale = ContentScale.FillHeight
                 )
-                game.pcsx2Compatibility?.let { compatibility ->
+                game.compatibility?.let { compatibility ->
                     Surface(
                         modifier = Modifier
                             .padding(8.dp)
@@ -552,25 +552,25 @@ private fun CatalogGameCard(
     }
 }
 
-private fun catalogCompatibilityStatusRes(status: Pcsx2CompatibilityStatus): Int {
+private fun catalogCompatibilityStatusRes(status: CompatibilityStatus): Int {
     return when (status) {
-        Pcsx2CompatibilityStatus.UNKNOWN -> R.string.pcsx2_compatibility_unknown
-        Pcsx2CompatibilityStatus.NOTHING -> R.string.pcsx2_compatibility_nothing
-        Pcsx2CompatibilityStatus.INTRO -> R.string.pcsx2_compatibility_intro
-        Pcsx2CompatibilityStatus.IN_GAME -> R.string.pcsx2_compatibility_in_game
-        Pcsx2CompatibilityStatus.PLAYABLE -> R.string.pcsx2_compatibility_playable
-        Pcsx2CompatibilityStatus.PERFECT -> R.string.pcsx2_compatibility_perfect
+        CompatibilityStatus.UNKNOWN -> R.string.core_compatibility_unknown
+        CompatibilityStatus.NOTHING -> R.string.core_compatibility_nothing
+        CompatibilityStatus.INTRO -> R.string.core_compatibility_intro
+        CompatibilityStatus.IN_GAME -> R.string.core_compatibility_in_game
+        CompatibilityStatus.PLAYABLE -> R.string.core_compatibility_playable
+        CompatibilityStatus.PERFECT -> R.string.core_compatibility_perfect
     }
 }
 
-private fun catalogCompatibilityColor(status: Pcsx2CompatibilityStatus): androidx.compose.ui.graphics.Color {
+private fun catalogCompatibilityColor(status: CompatibilityStatus): androidx.compose.ui.graphics.Color {
     return when (status) {
-        Pcsx2CompatibilityStatus.PERFECT -> androidx.compose.ui.graphics.Color(0xFF2E7D32)
-        Pcsx2CompatibilityStatus.PLAYABLE -> androidx.compose.ui.graphics.Color(0xFF1B5E20)
-        Pcsx2CompatibilityStatus.IN_GAME -> androidx.compose.ui.graphics.Color(0xFFEF6C00)
-        Pcsx2CompatibilityStatus.INTRO -> androidx.compose.ui.graphics.Color(0xFF8E24AA)
-        Pcsx2CompatibilityStatus.NOTHING -> androidx.compose.ui.graphics.Color(0xFFC62828)
-        Pcsx2CompatibilityStatus.UNKNOWN -> androidx.compose.ui.graphics.Color(0xFF546E7A)
+        CompatibilityStatus.PERFECT -> androidx.compose.ui.graphics.Color(0xFF2E7D32)
+        CompatibilityStatus.PLAYABLE -> androidx.compose.ui.graphics.Color(0xFF1B5E20)
+        CompatibilityStatus.IN_GAME -> androidx.compose.ui.graphics.Color(0xFFEF6C00)
+        CompatibilityStatus.INTRO -> androidx.compose.ui.graphics.Color(0xFF8E24AA)
+        CompatibilityStatus.NOTHING -> androidx.compose.ui.graphics.Color(0xFFC62828)
+        CompatibilityStatus.UNKNOWN -> androidx.compose.ui.graphics.Color(0xFF546E7A)
     }
 }
 

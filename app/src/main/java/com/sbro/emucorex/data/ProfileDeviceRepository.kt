@@ -55,7 +55,10 @@ data class PublicPlayerDevice(
 object ProfileDeviceInfoProvider {
     private const val PREFS = "profile_device"
     private const val DEVICE_ID = "device_id"
-    const val CORE_VERSION = "2.8.0"
+    const val CORE_VERSION = "0.4"
+
+    // ECX 0.4 is the core that called itself 2.8.0 before: their files are the same.
+    fun isSameCore(version: String): Boolean = version == CORE_VERSION || version == "2.8.0"
 
     fun current(context: Context, isPublic: Boolean = false): PlayerDevice {
         val appContext = context.applicationContext

@@ -357,7 +357,7 @@ void GSPreparationDeviceTests()
         EmuFolders::Resources = previous_resources;
         EmuFolders::Logs = previous_logs;
     });
-    GSConfig = Pcsx2Config::GSOptions();
+    GSConfig = EcxConfig::GSOptions();
     GSConfig.Renderer = GSRendererType::VK;
     GSConfig.DisableShaderCache = false;
     GSConfig.UseDebugDevice = false;
@@ -2513,7 +2513,7 @@ void VUTests(bool itof_codegen_only = false, bool ftoi_only = false, bool maxmin
         ~VUOverrideReset() { EmuCoreXOracleSetVUIR(0, -1); EmuCoreXOracleSetVUIR(1, -1); }
     } override_reset;
     cpuinfo_initialize();
-    EmuConfig = Pcsx2Config();
+    EmuConfig = EcxConfig();
     EmuConfig.Speedhacks.vuThread = false;
     EmuConfig.Speedhacks.vuFlagHack = false;
     EmuConfig.Speedhacks.EECycleRate = 0;
@@ -2985,7 +2985,7 @@ void VectorsTests()
     };
 
     cpuinfo_initialize();
-    EmuConfig = Pcsx2Config();
+    EmuConfig = EcxConfig();
     EmuConfig.Speedhacks.vuThread = false;
     EmuConfig.Speedhacks.vuFlagHack = false;
     EmuConfig.Speedhacks.EECycleRate = 0;
@@ -2999,7 +2999,7 @@ void VectorsTests()
     CpuVU1 = &CpuMicroVU1;
     CpuMicroVU0.Reserve();
     CpuMicroVU1.Reserve();
-    // Default mirrors Pcsx2Config: VU0 operand clamping on, VU1 off. The other
+    // Default mirrors EcxConfig: VU0 operand clamping on, VU1 off. The other
     // profiles are diagnostics, not shipping configurations.
     struct ClampProfile
     {
@@ -4687,7 +4687,7 @@ void SqrtFlagTests()
 {
     EmuCoreXOracleSetSkipEvents(1);
     cpuinfo_initialize();
-    EmuConfig = Pcsx2Config();
+    EmuConfig = EcxConfig();
     EmuConfig.Speedhacks.vuThread = false;
     EmuConfig.Speedhacks.vuFlagHack = false;
     if (!SysMemory::Allocate())
@@ -10295,7 +10295,7 @@ void EETests(bool cop1_mov_only = false, bool vu_abs_only = false, bool scalar_s
     }
     EmuCoreXOracleSetSkipEvents(1);
     cpuinfo_initialize();
-    EmuConfig = Pcsx2Config();
+    EmuConfig = EcxConfig();
     EmuConfig.Speedhacks.vuThread = false;
     EmuConfig.Speedhacks.vuFlagHack = false;
     if (!SysMemory::Allocate())
@@ -12293,7 +12293,7 @@ void IOPTests(bool cop2_only = false, bool cop2_memory_only = false, bool nclip_
     if (direct_only) EmuCoreXOracleSetIOPIR(0);
     EmuCoreXOracleSetSkipEvents(1);
     cpuinfo_initialize();
-    EmuConfig = Pcsx2Config();
+    EmuConfig = EcxConfig();
     EmuConfig.Speedhacks.vuThread = false;
     EmuConfig.Speedhacks.WaitLoop = false;
     if (!SysMemory::Allocate())
@@ -12628,7 +12628,7 @@ static int ReplayVU1(const char* path, bool fallback)
         return 2;
     }
     cpuinfo_initialize();
-    EmuConfig = Pcsx2Config();
+    EmuConfig = EcxConfig();
     EmuConfig.Speedhacks.vuThread = false;
     EmuConfig.Speedhacks.vuFlagHack = input.speed & 1;
     EmuConfig.Speedhacks.vu1Instant = input.speed & 2;

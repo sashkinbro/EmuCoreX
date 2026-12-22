@@ -10,22 +10,22 @@
 #endif
 #include "emucorex/retro_achievements_android.h"
 
-#include "pcsx2/Achievements.h"
-#include "pcsx2/Counters.h"
-#include "pcsx2/GS/GS.h"
-#include "pcsx2/GS/GSPerfMon.h"
-#include "pcsx2/GS/Renderers/Common/GSDevice.h"
-#include "pcsx2/GS/Renderers/Vulkan/GSLsfg.h"
-#include "pcsx2/Host.h"
-#include "pcsx2/Input/InputManager.h"
-#include "pcsx2/MTGS.h"
-#include "pcsx2/PerformanceMetrics.h"
-#include "pcsx2/R5900.h"
-#include "pcsx2/SPU2/spu2.h"
-#include "pcsx2/VMManager.h"
+#include "ecx/Achievements.h"
+#include "ecx/Counters.h"
+#include "ecx/GS/GS.h"
+#include "ecx/GS/GSPerfMon.h"
+#include "ecx/GS/Renderers/Common/GSDevice.h"
+#include "ecx/GS/Renderers/Vulkan/GSLsfg.h"
+#include "ecx/Host.h"
+#include "ecx/Input/InputManager.h"
+#include "ecx/MTGS.h"
+#include "ecx/PerformanceMetrics.h"
+#include "ecx/R5900.h"
+#include "ecx/SPU2/spu2.h"
+#include "ecx/VMManager.h"
 #if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
-#include "pcsx2/VUmicro.h"
-#include "pcsx2/OpcodeFamilies.h"
+#include "ecx/VUmicro.h"
+#include "ecx/OpcodeFamilies.h"
 #endif
 
 #include "common/ProgressCallback.h"
@@ -317,7 +317,7 @@ void Host::LoadSettings(SettingsInterface&, std::unique_lock<std::mutex>&)
 {
 }
 
-void Host::CheckForSettingsChanges(const Pcsx2Config&)
+void Host::CheckForSettingsChanges(const EcxConfig&)
 {
 }
 

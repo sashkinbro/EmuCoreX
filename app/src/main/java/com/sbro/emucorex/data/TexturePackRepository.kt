@@ -5,7 +5,7 @@ import android.net.Uri
 import android.provider.OpenableColumns
 import com.sbro.emucorex.core.EmulatorStorage
 import com.sbro.emucorex.core.NativeApp
-import com.sbro.emucorex.data.pcsx2.Pcsx2CompatibilityRepository
+import com.sbro.emucorex.data.compat.CompatibilityRepository
 import java.io.File
 import java.io.InputStream
 import java.util.Locale
@@ -55,7 +55,7 @@ class TexturePackRepository(
 ) {
     private val textureExtensions = setOf("png", "dds", "ktx2", "astc", "ktx")
     private val serialPattern = Regex("[A-Z]{4}[-_ ]?\\d{5}", RegexOption.IGNORE_CASE)
-    private val compatibilityRepository = Pcsx2CompatibilityRepository(context.applicationContext)
+    private val compatibilityRepository = CompatibilityRepository(context.applicationContext)
     private val libraryCacheRepository = GameLibraryCacheRepository(context.applicationContext)
 
     suspend fun listPacks(): TexturePackSummary {

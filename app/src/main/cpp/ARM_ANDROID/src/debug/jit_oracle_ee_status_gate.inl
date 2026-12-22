@@ -4,7 +4,7 @@
 static void EeStatusGateTests()
 {
     namespace Cop0 = R5900::Interpreter::OpcodeImpl::COP0;
-    EmuConfig = Pcsx2Config();
+    EmuConfig = EcxConfig();
     EmuConfig.Speedhacks.vuThread = false;
     EmuConfig.Speedhacks.WaitLoop = false;
     if (!SysMemory::Allocate())

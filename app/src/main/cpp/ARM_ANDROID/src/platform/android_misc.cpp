@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0+
 
-#include "common/Pcsx2Types.h"
+#include "common/EcxTypes.h"
 #include "common/HostSys.h"
 #include "common/Threading.h"
 #include "emucorex/android_runtime.h"

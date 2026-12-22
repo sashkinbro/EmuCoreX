@@ -70,11 +70,11 @@ autotests/
 /test/
 /tests/
 **/tests/
-!app/src/main/cpp/pcsx2/tests/
-!app/src/main/cpp/pcsx2/tests/ctest/
-!app/src/main/cpp/pcsx2/tests/ctest/core/
-!app/src/main/cpp/pcsx2/tests/ctest/core/GS/
-!app/src/main/cpp/pcsx2/tests/ctest/core/GS/gpu_profile_tests.cpp
+!app/src/main/cpp/ecx/tests/
+!app/src/main/cpp/ecx/tests/ctest/
+!app/src/main/cpp/ecx/tests/ctest/core/
+!app/src/main/cpp/ecx/tests/ctest/core/GS/
+!app/src/main/cpp/ecx/tests/ctest/core/GS/gpu_profile_tests.cpp
 
 # Nested repositories and local vendor metadata
 **/.git/
@@ -121,9 +121,9 @@ app/src/main/cpp/ARM_ANDROID/include/emucorex/vu_conformance.h
 
 # Third-party and upstream docs (not needed in repo)
 **/third_party/**/docs/
-app/src/main/cpp/PCSX2/**/docs/
-app/src/main/cpp/PCSX2/**/Docs/
-app/src/main/cpp/PCSX2/bin/docs/
+app/src/main/cpp/ecx/**/docs/
+app/src/main/cpp/ecx/**/Docs/
+app/src/main/cpp/ecx/bin/docs/
 
 # Temporary / backup directories
 /tmp/

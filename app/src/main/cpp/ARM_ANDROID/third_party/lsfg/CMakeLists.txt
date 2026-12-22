@@ -168,7 +168,7 @@ endforeach()
 #
 # framegen goes into its OWN shared object, never into libemucore. volk (which framegen links)
 # defines 759 globals named vkCreateImage, vkQueueSubmit and so on — precisely the names
-# PCSX2's VKLoader.cpp defines. In one library that is a duplicate-symbol error at best; at
+# ECX's VKLoader.cpp defines. In one library that is a duplicate-symbol error at best; at
 # worst the linker merges them and framegen's volkLoadDevice() call, made against ITS OWN
 # VkDevice, silently repoints every entry point the GS renderer uses. A separate .so gives
 # volk its own copies and is the only arrangement where the two loaders can coexist.

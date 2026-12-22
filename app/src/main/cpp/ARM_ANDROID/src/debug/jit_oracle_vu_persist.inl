@@ -158,7 +158,7 @@ void RunVuPersistTests()
     const auto savedCache = EmuFolders::Cache;
     const bool savedRecording = mVUPersist::IsRecordingEnabled();
     const bool savedDisable = mVUPersist::IsProcessDisabled();
-    EmuConfig = Pcsx2Config();
+    EmuConfig = EcxConfig();
     EmuConfig.Speedhacks.vuThread = false;
     EmuConfig.Speedhacks.vuFlagHack = false;
     EmuConfig.Cpu.Recompiler.EnableVUAot = false;

@@ -5,7 +5,7 @@ extern "C" u64 EmuCoreXOracleVUWaitMTVUCalls();
 
 void RunVUOutsideStatusReadTests()
 {
-    cpuinfo_initialize();EmuConfig=Pcsx2Config();
+    cpuinfo_initialize();EmuConfig=EcxConfig();
     EmuConfig.Speedhacks.vuThread=false;EmuConfig.Speedhacks.vuFlagHack=false;
     EmuConfig.Cpu.Recompiler.EnableVUProgramCache=false;
     if(!SysMemory::Allocate()){Check(false,"allocate outside STATUS read test memory");return;}

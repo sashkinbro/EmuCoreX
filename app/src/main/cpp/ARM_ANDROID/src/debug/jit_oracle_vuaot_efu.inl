@@ -4,7 +4,7 @@
 void RunVuAotEfuTests()
 {
     cpuinfo_initialize();
-    EmuConfig = Pcsx2Config();
+    EmuConfig = EcxConfig();
     EmuConfig.Speedhacks.vuThread = false;
     EmuConfig.Speedhacks.vuFlagHack = false;
     if (!SysMemory::Allocate()) { Check(false, "allocate native EFU memory"); return; }

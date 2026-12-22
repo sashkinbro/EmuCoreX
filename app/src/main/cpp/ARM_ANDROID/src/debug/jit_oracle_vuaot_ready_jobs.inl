@@ -7,7 +7,7 @@ void RunVuAotReadyBodyExitTests();
 void RunVuAotReadyJobsTests()
 {
     cpuinfo_initialize();
-    EmuConfig = Pcsx2Config();
+    EmuConfig = EcxConfig();
     EmuConfig.Speedhacks.vuThread = false; EmuConfig.Speedhacks.vuFlagHack = false;
     if (!SysMemory::Allocate()) { Check(false, "allocate deferred-ready VU memory"); return; }
     CpuVU0 = &CpuMicroVU0; CpuVU1 = &CpuMicroVU1;

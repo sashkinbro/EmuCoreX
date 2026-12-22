@@ -5,13 +5,13 @@
 [![Support EmuCoreX on Patreon](https://img.shields.io/badge/Patreon-Support%20EmuCoreX-ff424d?logo=patreon&logoColor=white)](https://www.patreon.com/c/emucore/membership)
 [![Join the EmuCoreX Discord](https://img.shields.io/badge/Discord-Join%20our%20server-5865F2?logo=discord&logoColor=white)](https://discord.gg/c5EBeNRpz2)
 
-EmuCoreX is a PlayStation 2 library, launcher, and emulator frontend for Android. It pairs a purpose-built interface with a PCSX2-derived emulation core adapted for Android devices.
+EmuCoreX is a PlayStation 2 library, launcher, and emulator frontend for Android. It pairs a purpose-built interface with ECX 0.4, the EmuCoreX emulation core made for Android devices.
 
 Official website: https://emucorex.web.app/
 
 ## Highlights
 
-- PCSX2-based emulation core adapted by EmuCoreX for Android
+- ECX 0.4 emulation core: ARM64 recompilers, Vulkan and OpenGL renderers, Android only
 - Home screen with cover art, game metadata, recent games, and search
 - BIOS and game folder setup, with recovery when folders become invalid
 - In-game overlay for renderer, aspect ratio, resolution, speedhacks, cheats, FPS, and quick actions
@@ -51,7 +51,7 @@ This repository contains the Android app, including its UI, settings, bridge cod
 - Kotlin + Jetpack Compose
 - Android DataStore
 - JNI bridge to native C++
-- Emulation core derived from PCSX2 and integrated into EmuCoreX's native Android stack
+- ECX, the native C++ emulation core of EmuCoreX
 - Firebase services used by the Android app
 
 ## Current App Scope
@@ -87,7 +87,8 @@ EmuCoreX version `0.6.1` currently targets Android with:
 
 - `app/` Android application module
 - `app/src/main/java/com/sbro/emucorex` Kotlin app code
-- `app/src/main/cpp` Native bridge and core sources
+- `app/src/main/cpp/ecx` ECX emulation core
+- `app/src/main/cpp/ARM_ANDROID` Native bridge between the app and the core
 - `app/src/main/res` Android resources and translations
 
 ## Notes
@@ -99,9 +100,7 @@ EmuCoreX version `0.6.1` currently targets Android with:
 
 ## Credits
 
-EmuCoreX builds on the open-source PCSX2 project together with its own Android interface, library system, runtime controls, and handheld-focused UX. The Android bridge has also been rewritten in Kotlin, and the core has been adapted by EmuCoreX for Android. Further work on stability, integration, and core improvements is planned.
-
-- PCSX2: https://github.com/PCSX2/pcsx2
+The ECX core is based on the open-source [PCSX2](https://github.com/PCSX2/pcsx2) project. Thanks to its developers.
 
 ## Support
 
@@ -115,6 +114,6 @@ If you want to support ongoing development:
 
 ## License
 
-This project includes and derives from GPL-licensed PCSX2 code, so the repository is distributed under the GNU General Public License v3.0 or later.
+ECX contains GPL-licensed code from PCSX2, so this repository is distributed under the GNU General Public License v3.0 or later.
 
 See [LICENSE](LICENSE) for details.

@@ -4350,20 +4350,6 @@ private fun SettingsListBuilder<SettingsTabEnv>.aboutTab() {
                 )
             }
             row(
-                "about-core-source",
-                searchAs(
-                    R.string.settings_about_core_source, R.string.settings_about_core_source_desc,
-                    R.string.settings_about_core_source_link, R.string.settings_about_core_source_url
-                )
-            ) {
-                AboutNote(
-                    title = stringResource(R.string.settings_about_core_source),
-                    body = stringResource(R.string.settings_about_core_source_desc),
-                    linkLabel = stringResource(R.string.settings_about_core_source_link),
-                    linkUrl = stringResource(R.string.settings_about_core_source_url)
-                )
-            }
-            row(
                 "about-support-project",
                 searchAs(
                     R.string.settings_about_support_project, R.string.settings_about_support_project_desc,

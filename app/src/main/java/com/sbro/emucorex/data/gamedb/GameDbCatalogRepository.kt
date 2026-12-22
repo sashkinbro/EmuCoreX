@@ -3,8 +3,8 @@ package com.sbro.emucorex.data.gamedb
 import android.content.Context
 import com.sbro.emucorex.data.AppPreferences
 import com.sbro.emucorex.data.CoverArtRepository
-import com.sbro.emucorex.data.pcsx2.GameIndexOverlay
-import com.sbro.emucorex.data.pcsx2.GameIndexOverlayEntry
+import com.sbro.emucorex.data.compat.GameIndexOverlay
+import com.sbro.emucorex.data.compat.GameIndexOverlayEntry
 import java.util.Locale
 
 enum class GameDbSettingCategory {

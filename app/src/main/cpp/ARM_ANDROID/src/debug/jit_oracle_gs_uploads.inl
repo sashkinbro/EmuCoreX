@@ -27,7 +27,7 @@ void GSUploadTests()
     const auto saved = GSConfig;
     const auto savedCache = EmuFolders::Cache;
     const auto savedResources = EmuFolders::Resources;
-    GSConfig = Pcsx2Config::GSOptions();
+    GSConfig = EcxConfig::GSOptions();
     GSConfig.Renderer = GSRendererType::VK;
     GSConfig.UseDebugDevice = false;
     EmuFolders::Cache = "artifacts/gs-upload-cache";

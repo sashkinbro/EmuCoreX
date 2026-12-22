@@ -2,10 +2,10 @@
 #include "common/HostSys.h"
 #include "emucorex/android_runtime.h"
 #include "emucorex/retro_achievements_android.h"
-#include "pcsx2/Achievements.h"
-#include "pcsx2/Config.h"
-#include "pcsx2/Host.h"
-#include "pcsx2/VMManager.h"
+#include "ecx/Achievements.h"
+#include "ecx/Config.h"
+#include "ecx/Host.h"
+#include "ecx/VMManager.h"
 
 #include "fmt/format.h"
 
@@ -562,5 +562,5 @@ std::string emucorex::android::GetRetroAchievementsUserAgent()
 	};
 
 	const std::string app_version = numeric_version(std::getenv("EMUCOREX_APP_VERSION"));
-	return fmt::format("EmuCoreX/{} ({}) pcsx2/{}", app_version, GetOSVersionString(), numeric_version(EMUCOREX_PCSX2_TAG));
+	return fmt::format("EmuCoreX/{} ({}) pcsx2/{}", app_version, GetOSVersionString(), numeric_version(EMUCOREX_UPSTREAM_TAG));
 }

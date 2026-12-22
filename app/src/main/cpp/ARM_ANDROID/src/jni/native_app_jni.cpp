@@ -14,21 +14,21 @@
 #include "common/StringUtil.h"
 #include "arm64/OaknutHelpers-arm64.h"
 #include "emucorex/retro_achievements_android.h"
-#include "pcsx2/Achievements.h"
-#include "pcsx2/BuildVersion.h"
-#include "pcsx2/HangTrace.h"
-#include "pcsx2/Host.h"
-#include "pcsx2/JitProfiler.h"
-#include "pcsx2/VMManager.h"
-#include "pcsx2/DEV9/ACJV.h"
-#include "pcsx2/DEV9/InternetLinkAdapter.h"
-#include "pcsx2/ps2/BiosTools.h"
+#include "ecx/Achievements.h"
+#include "ecx/BuildVersion.h"
+#include "ecx/HangTrace.h"
+#include "ecx/Host.h"
+#include "ecx/JitProfiler.h"
+#include "ecx/VMManager.h"
+#include "ecx/DEV9/ACJV.h"
+#include "ecx/DEV9/InternetLinkAdapter.h"
+#include "ecx/ps2/BiosTools.h"
 
 #if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
 #include "common/FPControl.h"
-#include "pcsx2/Common.h"
-#include "pcsx2/Config.h"
-#include "pcsx2/R5900OpcodeTables.h"
+#include "ecx/Common.h"
+#include "ecx/Config.h"
+#include "ecx/R5900OpcodeTables.h"
 #endif
 
 #include "libchdr/chd.h"
@@ -989,7 +989,7 @@ extern "C" JNIEXPORT void JNICALL Java_com_sbro_emucorex_core_NativeApp_resetPad
 extern "C" JNIEXPORT void JNICALL Java_com_sbro_emucorex_core_NativeApp_setAspectRatio(JNIEnv*, jclass, jint type)
 {
 	const int normalized=(type>=0&&type<static_cast<int>(AspectRatioType::MaxCount))?type:1;
-	const char* value=Pcsx2Config::GSOptions::AspectRatioNames[normalized];
+	const char* value=EcxConfig::GSOptions::AspectRatioNames[normalized];
 	AndroidRuntime::Instance().SetSetting("EmuCore/GS", "AspectRatio", "string", value);
 }
 extern "C" JNIEXPORT void JNICALL Java_com_sbro_emucorex_core_NativeApp_renderUpscalemultiplier(JNIEnv*, jclass, jfloat value) { AndroidRuntime::Instance().SetSetting("EmuCore/GS", "upscale_multiplier", "float", std::to_string(value)); }

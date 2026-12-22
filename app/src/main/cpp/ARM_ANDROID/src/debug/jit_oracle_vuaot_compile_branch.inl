@@ -5,7 +5,7 @@
 void RunVuAotCompileBranchTests()
 {
     cpuinfo_initialize();
-    EmuConfig = Pcsx2Config();
+    EmuConfig = EcxConfig();
     EmuConfig.Speedhacks.vuThread = false; EmuConfig.Speedhacks.vuFlagHack = false;
     if (!SysMemory::Allocate()) { Check(false, "allocate late branch-body VU memory"); return; }
     CpuVU0 = &CpuMicroVU0; CpuVU1 = &CpuMicroVU1;
@@ -144,7 +144,7 @@ void RunVuAotCompileBranchBoundaryTests(u64 (*inlineEntries)(u32), bool actualPQ
 {
     using namespace VuCompileBranchOracle;
     cpuinfo_initialize();
-    EmuConfig = Pcsx2Config();
+    EmuConfig = EcxConfig();
     EmuConfig.Speedhacks.vuThread = false; EmuConfig.Speedhacks.vuFlagHack = false;
     if (!SysMemory::Allocate()) { Check(false, "allocate branch-tail boundary oracle memory"); return; }
     CpuVU0 = &CpuMicroVU0; CpuVU1 = &CpuMicroVU1;

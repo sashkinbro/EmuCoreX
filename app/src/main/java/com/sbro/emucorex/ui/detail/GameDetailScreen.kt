@@ -104,8 +104,8 @@ import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.views.YouTube
 import com.sbro.emucorex.R
 import com.sbro.emucorex.core.GamepadManager
 import com.sbro.emucorex.core.LocalTvUiEnvironment
-import com.sbro.emucorex.data.pcsx2.Pcsx2CompatibilityEntry
-import com.sbro.emucorex.data.pcsx2.Pcsx2CompatibilityStatus
+import com.sbro.emucorex.data.compat.CompatibilityEntry
+import com.sbro.emucorex.data.compat.CompatibilityStatus
 import com.sbro.emucorex.ui.common.GameCoverArt
 import com.sbro.emucorex.ui.common.ScreenTopBar
 import com.sbro.emucorex.ui.common.RequestFocusOnResume
@@ -251,7 +251,7 @@ fun GameDetailScreen(
                     )
                 }
 
-                catalog.pcsx2Compatibility?.let { compatibility ->
+                catalog.compatibility?.let { compatibility ->
                     Box(
                         modifier = Modifier
                             .then(if (isLandscape) Modifier.align(Alignment.CenterHorizontally) else Modifier)
@@ -650,7 +650,7 @@ private fun GenreChip(text: String) {
 
 @Composable
 private fun CompatibilitySection(
-    compatibility: Pcsx2CompatibilityEntry
+    compatibility: CompatibilityEntry
 ) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
@@ -663,18 +663,18 @@ private fun CompatibilitySection(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Text(
-                text = stringResource(R.string.pcsx2_compatibility_title),
+                text = stringResource(R.string.core_compatibility_title),
                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
                 color = MaterialTheme.colorScheme.onSurface
             )
             CompatibilityInfoRow(
-                label = stringResource(R.string.pcsx2_compatibility_status),
+                label = stringResource(R.string.core_compatibility_status),
                 value = stringResource(detailCompatibilityStatusRes(compatibility.status)),
                 accent = compatibilityStatusColor(compatibility.status)
             )
             compatibility.region?.takeIf { it.isNotBlank() }?.let { region ->
                 CompatibilityInfoRow(
-                    label = stringResource(R.string.pcsx2_compatibility_region),
+                    label = stringResource(R.string.core_compatibility_region),
                     value = region
                 )
             }
@@ -715,25 +715,25 @@ private fun CompatibilityInfoRow(
 }
 
 @Composable
-private fun compatibilityStatusColor(status: Pcsx2CompatibilityStatus): Color {
+private fun compatibilityStatusColor(status: CompatibilityStatus): Color {
     return when (status) {
-        Pcsx2CompatibilityStatus.PERFECT -> Color(0xFF2E7D32)
-        Pcsx2CompatibilityStatus.PLAYABLE -> Color(0xFF1B5E20)
-        Pcsx2CompatibilityStatus.IN_GAME -> Color(0xFFEF6C00)
-        Pcsx2CompatibilityStatus.INTRO -> Color(0xFF8E24AA)
-        Pcsx2CompatibilityStatus.NOTHING -> Color(0xFFC62828)
-        Pcsx2CompatibilityStatus.UNKNOWN -> MaterialTheme.colorScheme.primary
+        CompatibilityStatus.PERFECT -> Color(0xFF2E7D32)
+        CompatibilityStatus.PLAYABLE -> Color(0xFF1B5E20)
+        CompatibilityStatus.IN_GAME -> Color(0xFFEF6C00)
+        CompatibilityStatus.INTRO -> Color(0xFF8E24AA)
+        CompatibilityStatus.NOTHING -> Color(0xFFC62828)
+        CompatibilityStatus.UNKNOWN -> MaterialTheme.colorScheme.primary
     }
 }
 
-private fun detailCompatibilityStatusRes(status: Pcsx2CompatibilityStatus): Int {
+private fun detailCompatibilityStatusRes(status: CompatibilityStatus): Int {
     return when (status) {
-        Pcsx2CompatibilityStatus.UNKNOWN -> R.string.pcsx2_compatibility_unknown
-        Pcsx2CompatibilityStatus.NOTHING -> R.string.pcsx2_compatibility_nothing
-        Pcsx2CompatibilityStatus.INTRO -> R.string.pcsx2_compatibility_intro
-        Pcsx2CompatibilityStatus.IN_GAME -> R.string.pcsx2_compatibility_in_game
-        Pcsx2CompatibilityStatus.PLAYABLE -> R.string.pcsx2_compatibility_playable
-        Pcsx2CompatibilityStatus.PERFECT -> R.string.pcsx2_compatibility_perfect
+        CompatibilityStatus.UNKNOWN -> R.string.core_compatibility_unknown
+        CompatibilityStatus.NOTHING -> R.string.core_compatibility_nothing
+        CompatibilityStatus.INTRO -> R.string.core_compatibility_intro
+        CompatibilityStatus.IN_GAME -> R.string.core_compatibility_in_game
+        CompatibilityStatus.PLAYABLE -> R.string.core_compatibility_playable
+        CompatibilityStatus.PERFECT -> R.string.core_compatibility_perfect
     }
 }
 

@@ -3,7 +3,7 @@ package com.sbro.emucorex.data.ps2
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.util.Log
-import com.sbro.emucorex.data.pcsx2.Pcsx2CompatibilityRepository
+import com.sbro.emucorex.data.compat.CompatibilityRepository
 import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
@@ -26,7 +26,7 @@ class Ps2CatalogRepository(private val context: Context) {
 
     private val dbFile: File by lazy { File(context.noBackupFilesDir, DB_NAME) }
     private var database: SQLiteDatabase? = null
-    private val compatibilityRepository = Pcsx2CompatibilityRepository(context)
+    private val compatibilityRepository = CompatibilityRepository(context)
 
     private val defaultSortOrder = """
         CASE WHEN rating IS NULL THEN 1 ELSE 0 END,
@@ -546,7 +546,7 @@ class Ps2CatalogRepository(private val context: Context) {
             coverUrl = toHighResImageUrl(summary.coverUrl),
             heroUrl = toHighResImageUrl(summary.heroUrl),
             primarySerial = summary.primarySerial,
-            pcsx2Compatibility = summary.pcsx2Compatibility
+            compatibility = summary.compatibility
         )
     }
 
@@ -566,7 +566,7 @@ class Ps2CatalogRepository(private val context: Context) {
             heroUrl = cursor.getStringOrNull(8),
             genres = loadGenresPreview(db, igdbId),
             primarySerial = compatibility?.serial,
-            pcsx2Compatibility = compatibility
+            compatibility = compatibility
         )
     }
 

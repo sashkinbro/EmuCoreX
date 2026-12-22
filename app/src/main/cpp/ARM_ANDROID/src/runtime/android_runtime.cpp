@@ -5,32 +5,32 @@
 #include "emucorex/pgo_profile.h"
 #endif
 #include "emucorex/upstream_vm_bridge.h"
-#include "pcsx2/GS/Renderers/Vulkan/VKShaderCache.h"
+#include "ecx/GS/Renderers/Vulkan/VKShaderCache.h"
 
 #include "common/Error.h"
 #include "common/Console.h"
 #include "common/FileSystem.h"
 #include "common/Path.h"
-#include "pcsx2/Input/InputManager.h"
-#include "pcsx2/MTGS.h"
-#include "pcsx2/Achievements.h"
-#include "pcsx2/CDVD/CDVDcommon.h"
-#include "pcsx2/Config.h"
-#include "pcsx2/GameList.h"
-#include "pcsx2/R5900.h"
-#include "pcsx2/SIO/Memcard/MemoryCardFile.h"
-#include "pcsx2/SIO/Pad/Pad.h"
+#include "ecx/Input/InputManager.h"
+#include "ecx/MTGS.h"
+#include "ecx/Achievements.h"
+#include "ecx/CDVD/CDVDcommon.h"
+#include "ecx/Config.h"
+#include "ecx/GameList.h"
+#include "ecx/R5900.h"
+#include "ecx/SIO/Memcard/MemoryCardFile.h"
+#include "ecx/SIO/Pad/Pad.h"
 #include "emucorex/retro_achievements_android.h"
-#include "pcsx2/SIO/Pad/PadDualshock2.h"
-#include "pcsx2/DEV9/ACJV.h"
-#include "pcsx2/USB/USB.h"
-#include "pcsx2/Host.h"
-#include "pcsx2/VMManager.h"
+#include "ecx/SIO/Pad/PadDualshock2.h"
+#include "ecx/DEV9/ACJV.h"
+#include "ecx/USB/USB.h"
+#include "ecx/Host.h"
+#include "ecx/VMManager.h"
 #if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
-#include "pcsx2/GS/GS.h"
-#include "pcsx2/GS/Renderers/Vulkan/GSDeviceVK.h"
-#include "pcsx2/GS/Renderers/Vulkan/VKLoader.h"
-#include "pcsx2/GS/Renderers/Vulkan/VKShaderCache.h"
+#include "ecx/GS/GS.h"
+#include "ecx/GS/Renderers/Vulkan/GSDeviceVK.h"
+#include "ecx/GS/Renderers/Vulkan/VKLoader.h"
+#include "ecx/GS/Renderers/Vulkan/VKShaderCache.h"
 #endif
 
 #include <SDL3/SDL_main.h>
@@ -58,12 +58,12 @@ namespace emucorex::android
 namespace
 {
 constexpr const char* LOG_TAG = "EmuCoreX";
-// PCSX2 game metadata probing and VM lifecycle operations share the global CDVD/ISO
+// ECX game metadata probing and VM lifecycle operations share the global CDVD/ISO
 // reader. Keep them mutually exclusive so a library scan cannot close or replace the
 // reader while another thread is detecting a disc or while the VM is starting/stopping.
 std::mutex s_disc_access_mutex;
 
-// PCSX2 core diagnostics (GS/Vulkan/OpenGL errors, warnings and status lines) are
+// ECX core diagnostics (GS/Vulkan/OpenGL errors, warnings and status lines) are
 // written to stdout, which Android discards for app processes. Without this bridge a
 // black-screen bug on a specific device leaves no evidence anywhere, so route the
 // core log to logcat. INFO keeps dev/trace spam out while keeping every error and
@@ -188,7 +188,7 @@ std::array<std::atomic<u32>, Pad::NUM_CONTROLLER_PORTS> s_pending_service_edges{
 // Owned by the CPU thread; only touched from the pending-input poll.
 std::array<u32, Pad::NUM_CONTROLLER_PORTS> s_applied_arcade_buttons{};
 
-// GunCon2 bind indices, kept in sync with pcsx2/USB/usb-lightgun/guncon2.cpp.
+// GunCon2 bind indices, kept in sync with ecx/USB/usb-lightgun/guncon2.cpp.
 constexpr u32 GUNCON2_BIND_PEDAL = 3;            // BID_A
 constexpr u32 GUNCON2_BIND_TRIGGER = 13;         // BID_TRIGGER
 constexpr u32 GUNCON2_BIND_SHOOT_OFFSCREEN = 16; // BID_SHOOT_OFFSCREEN
@@ -525,7 +525,7 @@ void AndroidRuntime::Initialize(std::string data_root, int api_version)
 #endif
 	api_version_ = api_version;
 	initialized_ = true;
-	EMUCOREX_DIAGNOSTIC_LOG_WRITE(ANDROID_LOG_INFO, LOG_TAG, "Android runtime initialized for PCSX2 v2.8.0 adapter");
+	EMUCOREX_DIAGNOSTIC_LOG_WRITE(ANDROID_LOG_INFO, LOG_TAG, "Android runtime initialized for the ECX 0.4 core");
 }
 
 void AndroidRuntime::ReloadDataRoot(std::string data_root)
@@ -988,7 +988,7 @@ int AndroidRuntime::RunTFXPreparationRuntimeTests()
 
 	SetSetting("EmuCore/GS", "Renderer", "int",
 		std::to_string(static_cast<int>(GSRendererType::VK)));
-	const Pcsx2Config::GSOptions previous_gs_config = GSConfig;
+	const EcxConfig::GSOptions previous_gs_config = GSConfig;
 	const bool start_real_job = StartTFXPreparation();
 	check(start_real_job, "runtime starts the real asynchronous Vulkan bridge job");
 	if (start_real_job)

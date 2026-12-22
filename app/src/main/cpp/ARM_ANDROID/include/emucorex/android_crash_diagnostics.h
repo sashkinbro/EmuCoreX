@@ -3,7 +3,7 @@
 #include <string>
 #include <string_view>
 
-#include "common/Pcsx2Defs.h"
+#include "common/EcxDefs.h"
 
 namespace emucorex::android
 {

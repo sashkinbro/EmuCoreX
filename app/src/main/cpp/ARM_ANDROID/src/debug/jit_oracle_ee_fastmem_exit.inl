@@ -45,7 +45,7 @@ namespace
 
     struct EEFastmemExitRestore
     {
-        Pcsx2Config::RecompilerOptions config = EmuConfig.Cpu.Recompiler;
+        EcxConfig::RecompilerOptions config = EmuConfig.Cpu.Recompiler;
         R5900cpu* cpu = Cpu;
         vtlb_private::VTLBPhysical physical =
             vtlb_private::vtlbdata.pmap[EEFastmemExitHandlerPaddr >> 12];

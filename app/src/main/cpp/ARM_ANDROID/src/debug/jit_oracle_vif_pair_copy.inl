@@ -72,13 +72,13 @@ void RunVifPairCopyTests()
     using namespace VifPairCopyOracle;
     cpuinfo_initialize();
     const auto savedConfig=EmuConfig;
-    EmuConfig=Pcsx2Config();EmuConfig.Speedhacks.vuThread=false;
+    EmuConfig=EcxConfig();EmuConfig.Speedhacks.vuThread=false;
     if(!SysMemory::Allocate()) {EmuConfig=savedConfig;Check(false,"allocate native VIF pair-copy memory");return;}
     const auto savedVif0=vif0,savedVif1=vif1;
     const auto savedRegs0=vif0Regs,savedRegs1=vif1Regs;
     struct Restore
     {
-        const Pcsx2Config& config;const vifStruct& v0;const vifStruct& v1;
+        const EcxConfig& config;const vifStruct& v0;const vifStruct& v1;
         const VIFregisters& r0;const VIFregisters& r1;
         ~Restore(){EmuConfig=config;vif0=v0;vif1=v1;vif0Regs=r0;vif1Regs=r1;}
     } restore{savedConfig,savedVif0,savedVif1,savedRegs0,savedRegs1};

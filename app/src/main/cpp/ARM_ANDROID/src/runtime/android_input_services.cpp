@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0+
 
-#include "pcsx2/Input/InputManager.h"
+#include "ecx/Input/InputManager.h"
 
 #include "common/StringUtil.h"
 

@@ -770,10 +770,10 @@ object NativeApp {
                 }
             }
             require(patchCount > 0) { "Bundled patches.zip contains no PNACH files" }
-            if (BuildConfig.DEBUG) Log.i(TAG, "Bundled PCSX2 patch archive ready: $patchCount patches, ${archive.length()} bytes")
+            if (BuildConfig.DEBUG) Log.i(TAG, "Bundled ECX patch archive ready: $patchCount patches, ${archive.length()} bytes")
         }.onFailure { error ->
-            Log.e(TAG, "Bundled PCSX2 patch archive is unavailable", error)
-            CrashLogger.logError(TAG, "Bundled PCSX2 patch archive unavailable", error)
+            Log.e(TAG, "Bundled ECX patch archive is unavailable", error)
+            CrashLogger.logError(TAG, "Bundled ECX patch archive unavailable", error)
         }
     }
 

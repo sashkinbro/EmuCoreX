@@ -100,7 +100,7 @@ namespace VifNarrowLoadOracle
 void RunVifNarrowLoadTests()
 {
     using namespace VifNarrowLoadOracle;
-    cpuinfo_initialize();const auto config=EmuConfig;EmuConfig=Pcsx2Config();EmuConfig.Speedhacks.vuThread=false;
+    cpuinfo_initialize();const auto config=EmuConfig;EmuConfig=EcxConfig();EmuConfig.Speedhacks.vuThread=false;
     if(!SysMemory::Allocate()){EmuConfig=config;Check(false,"allocate narrow VIF memory");return;}
     const auto v0=vif0,v1=vif1;const auto r0=vif0Regs,r1=vif1Regs;
     const ScopedGuard restore([&]{EmuConfig=config;vif0=v0;vif1=v1;vif0Regs=r0;vif1Regs=r1;});

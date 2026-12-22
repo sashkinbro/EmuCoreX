@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0+
 static void EeIRQEventTests()
 {
-    EmuConfig = Pcsx2Config();
+    EmuConfig = EcxConfig();
     EmuConfig.Speedhacks.vuThread = false;
     if (!SysMemory::Allocate())
     {

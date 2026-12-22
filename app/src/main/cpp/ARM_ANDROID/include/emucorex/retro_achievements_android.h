@@ -1,12 +1,12 @@
 #pragma once
 
-#include "common/Pcsx2Types.h"
+#include "common/EcxTypes.h"
 
 #include <string>
 
 namespace Achievements
 {
-	// Android-facing data exported by the PCSX2 achievements overlay.
+	// Android-facing data exported by the ECX achievements overlay.
 	std::string GetActiveGameDataJSON();
 	std::string GetAccountProgressJSON();
 

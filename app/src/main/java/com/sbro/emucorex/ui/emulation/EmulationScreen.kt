@@ -1664,7 +1664,7 @@ fun EmulationScreen(
             }
         }
 
-        // Native PCSX2 OSD will handle drawing performance stats natively
+        // Native ECX OSD will handle drawing performance stats natively
         // Toast notifications: read in the HUD host's own scope (plan B1).
         EmulationHudHost(hudState) { hud ->
         AnimatedVisibility(

@@ -279,7 +279,7 @@ internal fun DriveBackupPanel(viewModel: DriveBackupViewModel = sharedDriveViewM
             text = {
                 Column(Modifier.fadingVerticalScroll(rememberScrollState())) {
                     Text(stringResource(R.string.drive_restore_warning))
-                    if (copy.coreVersion != ProfileDeviceInfoProvider.CORE_VERSION) Text(stringResource(R.string.drive_core_warning), color = MaterialTheme.colorScheme.error)
+                    if (!ProfileDeviceInfoProvider.isSameCore(copy.coreVersion)) Text(stringResource(R.string.drive_core_warning), color = MaterialTheme.colorScheme.error)
                     listOf("settings" to R.string.drive_category_settings, "memory-cards" to R.string.drive_category_cards,
                         "save-states" to R.string.drive_category_states, "cheat-files" to R.string.drive_category_cheats,
                         "patches" to R.string.drive_category_patches, "customization" to R.string.drive_category_style,

@@ -935,7 +935,7 @@ extern "C" __attribute__((visibility("default"))) int EmuCoreXRunGSOracle(int ar
         const bool sequence = !dump && sequence_env && std::strcmp(sequence_env, "1") == 0;
         if (sequence)
             settings += ";sequence=1";
-        Pcsx2Config::GSOptions config;
+        EcxConfig::GSOptions config;
         config.Renderer = backend == "sw" ? GSRendererType::SW : backend == "vk" ? GSRendererType::VK : GSRendererType::OGL;
         config.UpscaleMultiplier = 1;
         config.AccurateBlendingUnit = AccBlendLevel::Maximum;

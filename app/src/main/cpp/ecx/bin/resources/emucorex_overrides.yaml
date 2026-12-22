@@ -1,0 +1,1321 @@
+# Imported from ARMSX2/ARMSX2 at bed5204ace14a5d7494db9b6bef7b1e42f87cd72.
+# SPDX-License-Identifier: GPL-3.0+
+# Original entry provenance below is retained; runtime support is adapted for EmuCoreX.
+# ARMSX2 mobile GameDB overlay.
+#
+# Applied on tiler-GPU tiers (Android, iOS and ARM64 Linux) on top of
+# bin/resources/GameIndex.yaml, through the GameDatabase override path.
+#
+# gsHWFixes is always replaced wholesale. gameFixes and speedHacks are replaced wholesale
+# whenever the entry names them, and an empty list or map there clears the upstream one.
+# patches, memcardFilters and dynaPatches are replaced wholesale whenever the entry lists at
+# least one item. So an entry that names one of those fields must restate every upstream key
+# it wants to keep. clampModes and roundModes merge one key at a time; a negative value there
+# clears the upstream mode, which is what the in-app GameDB editor writes when a mode is off.
+#
+# REQUIRED: every entry, and every later edit to one, carries a comment directly above it
+# recording its provenance:
+#   - who made the change, and the date;
+#   - where it came from: the commit, PR, or bug report;
+#   - the symptom it fixes or the cost it saves, described so a tester can check it;
+#   - what it was verified on: the build or commit, the renderer, and the device or GPU.
+# A commit message alone is not enough. The 2026-07-22 regeneration of this file dropped
+# every comment, and the entries it left could not be traced back to a reason.
+
+# NASCAR Thunder 2002 through NASCAR 06 — count DISPFB blits instead of
+# privileged register writes when working out the internal frame rate. Reported
+# by yuasasa on Android handhelds.
+#
+# The register-write detector reads these engines as producing a new image every
+# vblank. SkipDuplicateFrames (default on) trusts that answer, so no duplicate is
+# ever dropped and every repeated frame still pays for a full present. Counting
+# blits into the displayed framebuffer gives the real render rate and lets the
+# skip fire again.
+#
+# Scope is the five titles the reporter named; every serial each was released
+# under is listed, since the fix is a property of the engine and not the region.
+# The rest of the series is out on his word that it does not need this. NASCAR 07
+# is a separate case — upstream GameIndex.yaml already sets the fix on both its
+# serials, and restating it here would put its gameFixes list under this overlay's
+# clear-then-replace rule, so anything upstream added later would be dropped on
+# mobile.
+#
+# gameFixes only, for that same rule: upstream carries roundSprite on the Thunder
+# entries and deinterlace on Total Team Control, and naming gsHWFixes here would
+# delete them.
+SLES-53635:            # NASCAR 06 - Total Team Control (PAL-E)
+  gameFixes:
+    - BlitInternalFPSHack
+SLUS-20266:            # NASCAR Thunder 2002
+  gameFixes:
+    - BlitInternalFPSHack
+SLUS-20535:            # NASCAR Thunder 2003
+  gameFixes:
+    - BlitInternalFPSHack
+SLUS-20754:            # NASCAR Thunder 2004
+  gameFixes:
+    - BlitInternalFPSHack
+SLUS-20824:            # NASCAR Thunder 2004
+  gameFixes:
+    - BlitInternalFPSHack
+SLUS-21003:            # NASCAR 2005 - Chase for the Cup
+  gameFixes:
+    - BlitInternalFPSHack
+SLUS-21266:            # NASCAR 06 - Total Team Control (NTSC-U)
+  gameFixes:
+    - BlitInternalFPSHack
+SCAJ-20162:
+  gsHWFixes:
+    autoFlush: 0
+    disablePartialInvalidation: 1
+    halfPixelOffset: 2
+    hwDownloadMode: 5
+    nativeScaling: 2
+    recommendedBlendingLevel: 4
+    roundSprite: 1
+SCAJ-20169:
+  gsHWFixes:
+    autoFlush: 1
+    coalesceRenderPasses: 1
+    halfPixelOffset: 5
+    nativeScaling: 2
+    recommendedBlendingLevel: 4
+SCES-54552:
+  gsHWFixes:
+    autoFlush: 0
+    disablePartialInvalidation: 1
+    halfPixelOffset: 2
+    hwDownloadMode: 5
+    nativeScaling: 2
+    recommendedBlendingLevel: 4
+    roundSprite: 1
+SCPS-15102:
+  gsHWFixes:
+    autoFlush: 0
+    disablePartialInvalidation: 1
+    halfPixelOffset: 2
+    hwDownloadMode: 5
+    nativeScaling: 2
+    recommendedBlendingLevel: 4
+    roundSprite: 1
+SCPS-17013:
+  gsHWFixes:
+    autoFlush: 0
+    disablePartialInvalidation: 1
+    halfPixelOffset: 2
+    hwDownloadMode: 5
+    nativeScaling: 2
+    recommendedBlendingLevel: 4
+    roundSprite: 1
+SCPS-19254:
+  gsHWFixes:
+    autoFlush: 0
+    disablePartialInvalidation: 1
+    halfPixelOffset: 2
+    hwDownloadMode: 5
+    nativeScaling: 2
+    recommendedBlendingLevel: 4
+    roundSprite: 1
+SCUS-97490:
+  gsHWFixes:
+    autoFlush: 0
+    disablePartialInvalidation: 1
+    halfPixelOffset: 2
+    hwDownloadMode: 5
+    nativeScaling: 2
+    recommendedBlendingLevel: 4
+    roundSprite: 1
+SCUS-97572:
+  gsHWFixes:
+    autoFlush: 0
+    disablePartialInvalidation: 1
+    halfPixelOffset: 2
+    hwDownloadMode: 5
+    nativeScaling: 2
+    recommendedBlendingLevel: 4
+    roundSprite: 1
+SLES-54185:
+  gsHWFixes:
+    autoFlush: 1
+    coalesceRenderPasses: 1
+    halfPixelOffset: 5
+    nativeScaling: 2
+    recommendedBlendingLevel: 4
+# Guitar Hero II (PAL) — the note-highway readback is pure cost on a tiler; the
+# game never samples the downloaded target back. Also covers GH2 Deluxe, which
+# keeps the retail serial.
+SLES-54442:
+  gsHWFixes:
+    hwDownloadMode: 2 # NoReadbacks. Large perf win, no visual regression.
+# Guitar Hero III — NoReadbacks. Same rationale as the GH2 entries: the note-highway target is
+# never sampled back, so the readback is pure cost on a tiler. gsHWFixes is a clear-then-replace
+# map in this overlay, so every upstream key is restated here — dropping one would silently undo
+# the crowd-texture / bloom / post-processing fixes.
+SLES-54962:
+  gsHWFixes:
+    autoFlush: 1 # Fixes bloom intensity.
+    halfPixelOffset: 4 # Mostly aligns post-processing.
+    hwDownloadMode: 2 # NoReadbacks. Large perf win, no visual regression.
+    nativeScaling: 1 # Fixes post-processing smoothness and position.
+    textureInsideRT: 1 # Crowd textures.
+    getSkipCount: "GSC_GuitarHero"
+SLES-54974:
+  gsHWFixes:
+    autoFlush: 1 # Fixes bloom intensity.
+    halfPixelOffset: 4 # Mostly aligns post-processing.
+    hwDownloadMode: 2 # NoReadbacks. Large perf win, no visual regression.
+    nativeScaling: 1 # Fixes post-processing smoothness and position.
+    textureInsideRT: 1 # Crowd textures.
+    getSkipCount: "GSC_GuitarHero"
+# Guitar Hero III (NTSC-K) — see the SLES-549xx note above.
+SLKA-25363:
+  gsHWFixes:
+    autoFlush: 1 # Fixes bloom intensity.
+    halfPixelOffset: 4 # Mostly aligns post-processing.
+    hwDownloadMode: 2 # NoReadbacks. Large perf win, no visual regression.
+    nativeScaling: 1 # Fixes post-processing smoothness and position.
+    textureInsideRT: 1 # Crowd textures.
+SLKA-25414:
+  gsHWFixes:
+    autoFlush: 1 # Fixes bloom intensity.
+    halfPixelOffset: 4 # Mostly aligns post-processing.
+    hwDownloadMode: 2 # NoReadbacks. Large perf win, no visual regression.
+    nativeScaling: 1 # Fixes post-processing smoothness and position.
+    textureInsideRT: 1 # Crowd textures.
+    getSkipCount: "GSC_GuitarHero"
+SLPM-66271:
+  gsHWFixes:
+    autoFlush: 1
+    coalesceRenderPasses: 1
+    halfPixelOffset: 5
+    nativeScaling: 2
+    recommendedBlendingLevel: 4
+SLPM-66629:
+  gsHWFixes:
+    autoFlush: 1
+    coalesceRenderPasses: 1
+    halfPixelOffset: 5
+    nativeScaling: 2
+    recommendedBlendingLevel: 4
+SLPM-68016:
+  gsHWFixes:
+    autoFlush: 1
+    coalesceRenderPasses: 1
+    halfPixelOffset: 5
+    nativeScaling: 2
+    recommendedBlendingLevel: 4
+SLUS-20811:
+  gsHWFixes:
+    drawBuffering: 1
+    halfPixelOffset: 2
+    hwDownloadMode: 2 # No Readbacks — NFS Underground perf (community request)
+    recommendedBlendingLevel: 3
+SLUS-21065:
+  gsHWFixes:
+    drawBuffering: 1
+    halfPixelOffset: 5
+    hwDownloadMode: 2 # No Readbacks — NFS Underground 2 perf (community request)
+    nativeScaling: 1
+# Need for Speed - Most Wanted (all retail serials incl. Black Edition, same engine) -
+# coalesce render passes. 2026-11-12, performance push session 5. The race scene
+# is ~160 render passes per frame, ~65 of them 64x64 C16 targets ping-ponging between
+# a handful of framebuffers; the scheduler (GSPassScheduler, MAX_RUNS 8) merges draws
+# per target. Lenovo GS oracle (nfsmw race dump, MAX_RUNS 8): passes 1223 -> 773, GPU
+# ~80 -> ~70 ms per replay, display hashes identical. gsHWFixes is replaced wholesale, so the upstream GameIndex values
+# (bilinearUpscale, halfPixelOffset, nativeScaling, cpuCLUTRender, gpuTargetCLUT,
+# drawBuffering) are restated unchanged. Serials: SLUS-21257, SLUS-21267, SLUS-21351, SLES-53557, SLES-53558, SLES-53559, SLES-53857, SLAJ-25075, SLKA-25334, SLPM-66232, SLPM-66562, SLPM-55003
+SLUS-21257: # NTSC-U
+  gsHWFixes:
+    bilinearUpscale: 2
+    coalesceRenderPasses: 1
+    cpuCLUTRender: 1
+    drawBuffering: 1
+    gpuTargetCLUT: 1
+    halfPixelOffset: 5
+    nativeScaling: 2
+SLUS-21267: # NTSC-U
+  gsHWFixes:
+    bilinearUpscale: 2
+    coalesceRenderPasses: 1
+    cpuCLUTRender: 1
+    drawBuffering: 1
+    gpuTargetCLUT: 1
+    halfPixelOffset: 5
+    nativeScaling: 2
+SLUS-21351: # NTSC-U Black Edition
+  gsHWFixes:
+    bilinearUpscale: 2
+    coalesceRenderPasses: 1
+    cpuCLUTRender: 1
+    drawBuffering: 1
+    gpuTargetCLUT: 1
+    halfPixelOffset: 5
+    nativeScaling: 2
+SLES-53557: # PAL-E
+  gsHWFixes:
+    bilinearUpscale: 2
+    coalesceRenderPasses: 1
+    cpuCLUTRender: 1
+    drawBuffering: 1
+    gpuTargetCLUT: 1
+    halfPixelOffset: 5
+    nativeScaling: 2
+SLES-53558: # PAL-M8
+  gsHWFixes:
+    bilinearUpscale: 2
+    coalesceRenderPasses: 1
+    cpuCLUTRender: 1
+    drawBuffering: 1
+    gpuTargetCLUT: 1
+    halfPixelOffset: 5
+    nativeScaling: 2
+SLES-53559: # PAL-M7
+  gsHWFixes:
+    bilinearUpscale: 2
+    coalesceRenderPasses: 1
+    cpuCLUTRender: 1
+    drawBuffering: 1
+    gpuTargetCLUT: 1
+    halfPixelOffset: 5
+    nativeScaling: 2
+SLES-53857: # PAL-M3 Black Edition
+  gsHWFixes:
+    bilinearUpscale: 2
+    coalesceRenderPasses: 1
+    cpuCLUTRender: 1
+    drawBuffering: 1
+    gpuTargetCLUT: 1
+    halfPixelOffset: 5
+    nativeScaling: 2
+SLAJ-25075: # NTSC-Unk Black Edition
+  gsHWFixes:
+    bilinearUpscale: 2
+    coalesceRenderPasses: 1
+    cpuCLUTRender: 1
+    drawBuffering: 1
+    gpuTargetCLUT: 1
+    halfPixelOffset: 5
+    nativeScaling: 2
+SLKA-25334: # NTSC-K
+  gsHWFixes:
+    bilinearUpscale: 2
+    coalesceRenderPasses: 1
+    cpuCLUTRender: 1
+    drawBuffering: 1
+    gpuTargetCLUT: 1
+    halfPixelOffset: 5
+    nativeScaling: 2
+SLPM-66232: # NTSC-J
+  gsHWFixes:
+    bilinearUpscale: 2
+    coalesceRenderPasses: 1
+    cpuCLUTRender: 1
+    drawBuffering: 1
+    gpuTargetCLUT: 1
+    halfPixelOffset: 5
+    nativeScaling: 2
+SLPM-66562: # NTSC-J EA Best Hits
+  gsHWFixes:
+    bilinearUpscale: 2
+    coalesceRenderPasses: 1
+    cpuCLUTRender: 1
+    drawBuffering: 1
+    gpuTargetCLUT: 1
+    halfPixelOffset: 5
+    nativeScaling: 2
+SLPM-55003: # NTSC-J EA:SY! 1980
+  gsHWFixes:
+    bilinearUpscale: 2
+    coalesceRenderPasses: 1
+    cpuCLUTRender: 1
+    drawBuffering: 1
+    gpuTargetCLUT: 1
+    halfPixelOffset: 5
+    nativeScaling: 2
+SLUS-21419:
+  gsHWFixes:
+    autoFlush: 1
+    coalesceRenderPasses: 1
+    halfPixelOffset: 5
+    nativeScaling: 2
+    recommendedBlendingLevel: 4
+# Guitar Hero II (NTSC-U) — see the PAL entry above. This is also the serial the
+# GH2 Deluxe mod ships under, so Deluxe inherits the fix.
+SLUS-21447:
+  gsHWFixes:
+    hwDownloadMode: 2 # NoReadbacks. Large perf win, no visual regression.
+SLUS-21672:
+  gsHWFixes:
+    autoFlush: 1 # Fixes bloom intensity.
+    halfPixelOffset: 4 # Mostly aligns post-processing.
+    hwDownloadMode: 2 # NoReadbacks. Large perf win, no visual regression.
+    nativeScaling: 1 # Fixes post-processing smoothness and position.
+    textureInsideRT: 1 # Crowd textures.
+    getSkipCount: "GSC_GuitarHero"
+
+# Hot Shots Golf Fore! / Everybody's Golf 4 / Minna no Golf 4, all 14 serials -- No Readbacks.
+# Source: the NTSC-U serials came from the pre-transplant Android GameDB ("the per-frame GS
+# downloads aren't used visually but stall the GS thread"); the other regions from PR #421
+# (XDarkFallenX), landed in jpolo1224's 069f8a44f3 on 2026-07-25.
+# Symptom: the game runs slowly at the default readback mode.
+# Verified: bmdhacks, 2026-09-14, Hot Shots Golf Fore! on a Retroid Pocket Nova (Snapdragon 8
+# Gen 2, Adreno 740, PurpleVK Turnip), Vulkan at 2x, gamedb-test-apk f1b11ab692 release build:
+# slow without this, fine with it.
+# gsHWFixes replaces upstream's block, so upstream's keys are restated beside it.
+SCUS-97401:
+  gsHWFixes:
+    accurateAlphaTest: 1
+    hwDownloadMode: 2
+SCUS-97515:
+  gsHWFixes:
+    accurateAlphaTest: 1
+    hwDownloadMode: 2
+SCUS-97427:
+  gsHWFixes:
+    accurateAlphaTest: 1
+    hwDownloadMode: 2
+SCUS-97430:
+  gsHWFixes:
+    accurateAlphaTest: 1
+    hwDownloadMode: 2
+# Everybody's Golf 4 -- see the note above.
+SCES-52582:
+  gsHWFixes:
+    accurateAlphaTest: 1
+    hwDownloadMode: 2
+TCES-52582:
+  gsHWFixes:
+    accurateAlphaTest: 1
+    hwDownloadMode: 2
+# Minna no Golf 4 -- see the note above.
+SCAJ-20059:
+  gsHWFixes:
+    accurateAlphaTest: 1
+    hwDownloadMode: 2
+SCAJ-20094:
+  gsHWFixes:
+    accurateAlphaTest: 1
+    hwDownloadMode: 2
+SCAJ-20194:
+  gsHWFixes:
+    accurateAlphaTest: 1
+    hwDownloadMode: 2
+SCPS-15059:
+  gsHWFixes:
+    accurateAlphaTest: 1
+    hwDownloadMode: 2
+SCPS-19301:
+  gsHWFixes:
+    accurateAlphaTest: 1
+    hwDownloadMode: 2
+SCPS-19319:
+  gsHWFixes:
+    accurateAlphaTest: 1
+    hwDownloadMode: 2
+SCKA-20057:
+  gsHWFixes:
+    accurateAlphaTest: 1
+    hwDownloadMode: 2
+SCKA-20105:
+  gsHWFixes:
+    hwDownloadMode: 2
+
+# Black, Mortal Kombat: Shaolin Monks, Driv3r, God Hand, Jak 3 and Downhill Domination --
+# Unsynchronized readbacks (3).
+# Source: XForYouX's 5445399db1, cf8dafdcde and 651be5b46f, and jpolo1224's adeab9c430, all
+# 2026-07-19, before the JIT merge. The commits say "No Readback", but the value they set is 3,
+# which is Unsynchronized.
+# Symptom claimed: "Fixes Sun Effect" (Driv3r, God Hand, Downhill Domination) and "Fixes Some
+# Effect" (Black, Shaolin Monks, Jak 3). Neither says what the effect is.
+# Verified: NOT on the current build. Removed on 2026-09-13 with the other pre-merge entries,
+# then restored on 2026-09-14 at bmdhacks' request, after Hot Shots Golf Fore! showed readbacks
+# can cost real speed. Re-test before relying on it. Jak 3 was checked playable without it.
+# gsHWFixes replaces upstream's block, so upstream's keys are restated beside it.
+SLUS-21376:
+  gsHWFixes:
+    recommendedBlendingLevel: 4
+    autoFlush: 2
+    halfPixelOffset: 5
+    nativeScaling: 2
+    getSkipCount: "GSC_BlackAndBurnoutSky"
+    beforeDraw: "OI_BurnoutGames"
+    hwDownloadMode: 3
+SLES-53886:
+  gsHWFixes:
+    recommendedBlendingLevel: 4
+    autoFlush: 2
+    halfPixelOffset: 5
+    nativeScaling: 2
+    getSkipCount: "GSC_BlackAndBurnoutSky"
+    beforeDraw: "OI_BurnoutGames"
+    hwDownloadMode: 3
+SLES-54030:
+  gsHWFixes:
+    recommendedBlendingLevel: 4
+    autoFlush: 2
+    halfPixelOffset: 5
+    nativeScaling: 2
+    getSkipCount: "GSC_BlackAndBurnoutSky"
+    beforeDraw: "OI_BurnoutGames"
+    hwDownloadMode: 3
+SLAJ-25078:
+  gsHWFixes:
+    recommendedBlendingLevel: 4
+    autoFlush: 2
+    halfPixelOffset: 5
+    nativeScaling: 2
+    getSkipCount: "GSC_BlackAndBurnoutSky"
+    beforeDraw: "OI_BurnoutGames"
+    hwDownloadMode: 3
+SLPM-66354:
+  gsHWFixes:
+    recommendedBlendingLevel: 4
+    autoFlush: 2
+    halfPixelOffset: 5
+    nativeScaling: 2
+    getSkipCount: "GSC_BlackAndBurnoutSky"
+    beforeDraw: "OI_BurnoutGames"
+    hwDownloadMode: 3
+SLKA-25372:
+  gsHWFixes:
+    recommendedBlendingLevel: 4
+    autoFlush: 2
+    roundSprite: 1
+    halfPixelOffset: 2
+    nativeScaling: 2
+    getSkipCount: "GSC_BlackAndBurnoutSky"
+    beforeDraw: "OI_BurnoutGames"
+    hwDownloadMode: 3
+# Mortal Kombat: Shaolin Monks -- see the note above.
+SLUS-21087:
+  gsHWFixes:
+    halfPixelOffset: 5
+    autoFlush: 2
+    hwDownloadMode: 3
+SLES-53524:
+  gsHWFixes:
+    halfPixelOffset: 5
+    autoFlush: 2
+    hwDownloadMode: 3
+SLES-53525:
+  gsHWFixes:
+    halfPixelOffset: 5
+    autoFlush: 2
+    hwDownloadMode: 3
+# Driv3r -- see the note above.
+SLUS-20587:
+  gsHWFixes:
+    minimumBlendingLevel: 2
+    autoFlush: 1
+    halfPixelOffset: 5
+    textureInsideRT: 1
+    cpuSpriteRenderBW: 4
+    cpuSpriteRenderLevel: 2
+    nativePaletteDraw: 1
+    nativeScaling: 2
+    hwDownloadMode: 3
+SLES-50876:
+  gsHWFixes:
+    minimumBlendingLevel: 2
+    autoFlush: 1
+    halfPixelOffset: 5
+    textureInsideRT: 1
+    cpuSpriteRenderBW: 4
+    cpuSpriteRenderLevel: 2
+    nativePaletteDraw: 1
+    nativeScaling: 2
+    hwDownloadMode: 3
+SLES-52153:
+  gsHWFixes:
+    minimumBlendingLevel: 2
+    autoFlush: 1
+    halfPixelOffset: 5
+    textureInsideRT: 1
+    cpuSpriteRenderBW: 4
+    cpuSpriteRenderLevel: 2
+    nativePaletteDraw: 1
+    nativeScaling: 2
+    hwDownloadMode: 3
+SLPM-65741:
+  gsHWFixes:
+    minimumBlendingLevel: 2
+    autoFlush: 1
+    halfPixelOffset: 5
+    textureInsideRT: 1
+    cpuSpriteRenderBW: 4
+    cpuSpriteRenderLevel: 2
+    nativePaletteDraw: 1
+    nativeScaling: 2
+    hwDownloadMode: 3
+SLKA-25196:
+  gsHWFixes:
+    minimumBlendingLevel: 2
+    autoFlush: 1
+    halfPixelOffset: 5
+    textureInsideRT: 1
+    cpuSpriteRenderBW: 4
+    cpuSpriteRenderLevel: 2
+    nativePaletteDraw: 1
+    nativeScaling: 2
+    hwDownloadMode: 3
+# God Hand -- see the note above.
+SLUS-21503:
+  gsHWFixes:
+    halfPixelOffset: 2
+    nativeScaling: 2
+    hwDownloadMode: 3
+SLES-54490:
+  gsHWFixes:
+    halfPixelOffset: 2
+    nativeScaling: 2
+    hwDownloadMode: 3
+SLPM-66550:
+  gsHWFixes:
+    halfPixelOffset: 2
+    nativeScaling: 2
+    hwDownloadMode: 3
+SLPM-74241:
+  gsHWFixes:
+    halfPixelOffset: 2
+    nativeScaling: 2
+    hwDownloadMode: 3
+SCKA-20090:
+  gsHWFixes:
+    halfPixelOffset: 2
+    nativeScaling: 2
+    hwDownloadMode: 3
+# Jak 3 -- see the note above.
+SCUS-97330:
+  gsHWFixes:
+    recommendedBlendingLevel: 3
+    cpuSpriteRenderBW: 4
+    cpuSpriteRenderLevel: 2
+    autoFlush: 2
+    halfPixelOffset: 5
+    nativeScaling: 2
+    hwDownloadMode: 3
+SCUS-97516:
+  gsHWFixes:
+    recommendedBlendingLevel: 3
+    cpuSpriteRenderBW: 4
+    cpuSpriteRenderLevel: 2
+    autoFlush: 2
+    halfPixelOffset: 5
+    nativeScaling: 2
+    hwDownloadMode: 3
+SCES-52460:
+  gsHWFixes:
+    recommendedBlendingLevel: 3
+    cpuSpriteRenderBW: 4
+    cpuSpriteRenderLevel: 2
+    autoFlush: 2
+    halfPixelOffset: 5
+    nativeScaling: 2
+    hwDownloadMode: 3
+SCKA-20040:
+  gsHWFixes:
+    recommendedBlendingLevel: 3
+    cpuSpriteRenderBW: 4
+    cpuSpriteRenderLevel: 2
+    autoFlush: 2
+    halfPixelOffset: 5
+    nativeScaling: 2
+    hwDownloadMode: 3
+SCUS-97412:
+  gsHWFixes:
+    recommendedBlendingLevel: 3
+    cpuSpriteRenderBW: 4
+    cpuSpriteRenderLevel: 2
+    autoFlush: 2
+    halfPixelOffset: 5
+    nativeScaling: 2
+    hwDownloadMode: 3
+SCED-52952:
+  gsHWFixes:
+    recommendedBlendingLevel: 3
+    cpuSpriteRenderBW: 4
+    cpuSpriteRenderLevel: 2
+    autoFlush: 2
+    halfPixelOffset: 5
+    nativeScaling: 2
+    hwDownloadMode: 3
+# Downhill Domination -- see the note above.
+SCUS-97177:
+  gsHWFixes:
+    autoFlush: 2
+    minimumBlendingLevel: 2
+    hwDownloadMode: 3
+SLES-52202:
+  gsHWFixes:
+    autoFlush: 2
+    minimumBlendingLevel: 2
+    hwDownloadMode: 3
+SCUS-97329:
+  gsHWFixes:
+    autoFlush: 2
+    minimumBlendingLevel: 2
+    hwDownloadMode: 3
+SLED-52325:
+  gsHWFixes:
+    autoFlush: 2
+    minimumBlendingLevel: 2
+    hwDownloadMode: 3
+
+# Delta Force: Black Hawk Down -- Unsynchronized readbacks (3).
+# Source: PR #401 (XDarkFallenX), landed in jpolo1224's 8e23439b26 on 2026-07-24. No symptom was
+# stated.
+# Verified: NOT on the current build. Restored 2026-09-14 at bmdhacks' request; see the note on
+# Hot Shots Golf Fore!.
+# gsHWFixes replaces upstream's block, so upstream's keys are restated beside it.
+SLUS-21124:
+  gsHWFixes:
+    autoFlush: 1
+    halfPixelOffset: 4
+    textureInsideRT: 1
+    nativeScaling: 2
+    hwDownloadMode: 3
+SLES-53299:
+  gsHWFixes:
+    autoFlush: 1
+    halfPixelOffset: 4
+    textureInsideRT: 1
+    nativeScaling: 2
+    hwDownloadMode: 3
+
+# Rumble Racing -- readbacks Disabled (4).
+# Source: XForYouX's 6cdb8fd90c, 2026-07-24. Symptom claimed: "Fixes Sun Effect".
+# Verified: NOT on the current build. Restored 2026-09-14 at bmdhacks' request; see the note on
+# Hot Shots Golf Fore!. Upstream sets no gsHWFixes for this game.
+SLUS-20174:
+  gsHWFixes:
+    hwDownloadMode: 4
+SLES-50120:
+  gsHWFixes:
+    hwDownloadMode: 4
+SLES-50121:
+  gsHWFixes:
+    hwDownloadMode: 4
+
+# Splashdown: Rides Gone Wild -- blending accuracy held at Minimum (0) on any device that pays for
+# its destination read on every draw that takes one: a copy of the render target, or a barrier.
+# Source: bmdhacks. The Minimum picture was compared against the full-accuracy one
+# and the difference judged acceptable.
+# The cost it saves: on an SD865 under Turnip at native scale, 1,169 of Splashdown's 2,690 draws a
+# frame read the render target, which on that driver's RT-copy workaround (ARMSX2 #442) is 1,192
+# render passes and 1,177 target copies a frame and a 32.18 ms p95 against a 16.67 ms budget. At
+# Minimum that is 24 passes, 8 copies and 23.70 ms -- 8.48 ms, 26% of the frame. At 2x it is worth
+# 1.20 ms, because the frame is fill-bound by then.
+# What it costs: about 30% of the frame moves, by up to 40 levels out of 255, across the water
+# spray behind the boat. A tester should compare the wake against a barrier-capable device.
+# Verified on: ARMSX2 ee3bc443c9 + this change, Classic Vulkan. Cap taken on the SD865/Turnip road
+# and reproduced on an Apple M2 (Honeykrisp) with OverrideTextureBarriers=0.
+# Widened 2026-09-22 to every road that charges for the
+# destination read, which is the barrier road as well as the copy road. On an Adreno 740 the
+# barrier road turns these same draws into software blends and emits 59,023 barriers a run, +40%
+# on the frame; with the cap it is 1.01x the copy road with zero barriers. The M2's default road
+# is a barrier road too, so a development build that loads this overlay now takes the cap there --
+# measured there, the result is byte-identical to the copy road the picture was judged on. Only
+# those two drivers (Turnip, Honeykrisp) count their barrier road as costly; a desktop GPU on a
+# barrier road keeps its blending level even with this overlay loaded.
+# copyRoadMaximumBlendingLevel is deliberately NOT maximumBlendingLevel: the cost exists only where
+# we pay for the read per draw, so on a Mali with in-tile fetch, and on the Adreno declared-loop
+# road the driver orders for us, the entry is inert and the picture is the one it always was.
+# gsHWFixes replaces upstream's block, so upstream's autoFlush is restated beside it.
+SLUS-20686:
+  gsHWFixes:
+    autoFlush: 1
+    copyRoadMaximumBlendingLevel: 0
+
+# Gran Turismo 4 -- asynchronous GS download mode (5).
+# Source: PR #797 by Richpol99 (2026-10-04), which asked for Unsynchronized (3); changed to 5 and
+# the serial list corrected by bmdhacks, 2026-10-08.
+# The cost it saves: once a frame the game sums a 64x64 image into one row of a 64x8 target at
+# block 0x35e0 with additive sprites, then reads that row back to the CPU. Probably a brightness
+# measurement for auto-exposure. At the default mode every such read makes the EE wait for the GPU
+# to finish the frame so far. The PR reports frame drops on Mali and Adreno at night and in
+# bumper/cockpit view.
+# Why 5 and not 3: Unsynchronized never downloads, so the game would read stale memory every frame
+# and whatever the value drives would stop changing. Asynchronous downloads the real data and serves
+# it a frame or two late, without waiting; an exposure loop that eases over many frames should not
+# notice. To check in play: entering and leaving a tunnel, brightness should still adapt as it does
+# at the default mode.
+# Verified: the PR's dump (SCUS-97328, Mali-G615, a race in a tunnel) replayed with ecx-gsrunner
+# on master e717185597, Vulkan on an Apple M2 at 1x: GPU blocking waits 6 -> 2 over the dump and all
+# frames byte-identical to the default mode. A replay cannot show the game's reaction to the value,
+# and the speed on a Mali or Adreno device is not measured.
+# Retail GT4 serials only. Prologue, the demos, Tourist Trophy and the Nike editions are left out:
+# nobody has checked they make the same readback.
+# gsHWFixes replaces upstream's block, so upstream's GT4 fixes are restated beside it.
+SCUS-97328:            # Gran Turismo 4 (NTSC-U)
+  gsHWFixes:
+    autoFlush: 1
+    getSkipCount: "GSC_PolyphonyDigitalGames"
+    halfPixelOffset: 4
+    hwDownloadMode: 5
+    recommendedBlendingLevel: 3
+SCUS-97563:            # Gran Turismo 4 (NTSC-U, later release)
+  gsHWFixes:
+    autoFlush: 1
+    getSkipCount: "GSC_PolyphonyDigitalGames"
+    halfPixelOffset: 4
+    hwDownloadMode: 5
+    recommendedBlendingLevel: 3
+SCUS-90682:            # Gran Turismo 4 (NTSC-U)
+  gsHWFixes:
+    autoFlush: 1
+    getSkipCount: "GSC_PolyphonyDigitalGames"
+    halfPixelOffset: 4
+    hwDownloadMode: 5
+    recommendedBlendingLevel: 3
+SCUS-97436:            # Gran Turismo 4 (NTSC-U, Online Public Beta)
+  gsHWFixes:
+    autoFlush: 1
+    getSkipCount: "GSC_PolyphonyDigitalGames"
+    halfPixelOffset: 4
+    hwDownloadMode: 5
+    recommendedBlendingLevel: 3
+SCES-51719:            # Gran Turismo 4 (PAL)
+  gsHWFixes:
+    autoFlush: 1
+    getSkipCount: "GSC_PolyphonyDigitalGames"
+    halfPixelOffset: 4
+    hwDownloadMode: 5
+    recommendedBlendingLevel: 3
+SCPS-17001:            # Gran Turismo 4 (NTSC-J)
+  gsHWFixes:
+    autoFlush: 1
+    getSkipCount: "GSC_PolyphonyDigitalGames"
+    halfPixelOffset: 4
+    hwDownloadMode: 5
+    recommendedBlendingLevel: 3
+SCPS-19252:            # Gran Turismo 4 (NTSC-J, PlayStation2 the Best)
+  gsHWFixes:
+    autoFlush: 1
+    getSkipCount: "GSC_PolyphonyDigitalGames"
+    halfPixelOffset: 4
+    hwDownloadMode: 5
+    recommendedBlendingLevel: 3
+SCAJ-30006:            # Gran Turismo 4 (NTSC-C)
+  gsHWFixes:
+    autoFlush: 1
+    getSkipCount: "GSC_PolyphonyDigitalGames"
+    halfPixelOffset: 4
+    hwDownloadMode: 5
+    recommendedBlendingLevel: 3
+SCAJ-30007:            # Gran Turismo 4 (NTSC-C)
+  gsHWFixes:
+    autoFlush: 1
+    getSkipCount: "GSC_PolyphonyDigitalGames"
+    halfPixelOffset: 4
+    hwDownloadMode: 5
+    recommendedBlendingLevel: 3
+SCAJ-30008:            # Gran Turismo 4 (NTSC-C, PlayStation2 the Best)
+  gsHWFixes:
+    autoFlush: 1
+    getSkipCount: "GSC_PolyphonyDigitalGames"
+    halfPixelOffset: 4
+    hwDownloadMode: 5
+    recommendedBlendingLevel: 3
+SCCS-60002:            # Gran Turismo 4 (NTSC-C, Chinese)
+  gsHWFixes:
+    autoFlush: 1
+    getSkipCount: "GSC_PolyphonyDigitalGames"
+    halfPixelOffset: 4
+    hwDownloadMode: 5
+    recommendedBlendingLevel: 3
+SCKA-30001:            # Gran Turismo 4 (NTSC-K)
+  gsHWFixes:
+    autoFlush: 1
+    getSkipCount: "GSC_PolyphonyDigitalGames"
+    halfPixelOffset: 4
+    hwDownloadMode: 5
+    recommendedBlendingLevel: 3
+SCKA-30004:            # Gran Turismo 4 (NTSC-K, BigHit Series)
+  gsHWFixes:
+    autoFlush: 1
+    getSkipCount: "GSC_PolyphonyDigitalGames"
+    halfPixelOffset: 4
+    hwDownloadMode: 5
+    recommendedBlendingLevel: 3
+PBPX-95601:            # Gran Turismo 4 (NTSC-J, console bundle)
+  gsHWFixes:
+    autoFlush: 1
+    getSkipCount: "GSC_PolyphonyDigitalGames"
+    halfPixelOffset: 4
+    hwDownloadMode: 5
+    recommendedBlendingLevel: 3
+
+# ---------------------------------------------------------------------------------------------
+# Namco System 246/256 arcade games. Added 2026-10-01 by jpolo1224 with the arcade port (branch
+# namco-arcade), copied verbatim from PCSX2x6's GameIndex.yaml at 583f0e9090 (2026-09-09,
+# https://github.com/PS2Homebrew-arcade/pcsx2x6). They give an .acgame's gameid its title, its
+# board (region: System246 / System256 / System SUPER256), its media and JVS input kind, and the
+# GS fixes PCSX2x6 found. Arcade-only serials (NMxxxxx): no retail game is affected.
+# Verified: not yet on Android hardware; PCSX2x6 reports 89% of these playable on PC.
+# ---------------------------------------------------------------------------------------------
+# NM00001 Ridge Racer V - Arcade Battle: PCSX2x6 GameIndex (583f0e9090), with the arcade port; not yet tested on Android.
+NM00001:
+  name: Ridge Racer V - Arcade Battle
+  region: System246
+  bootprog: START
+  media: CD
+  input: driving
+  clampModes:
+    vuClampMode: 2
+  gsHWFixes:
+    alignSprite: 1
+    textureInsideRT: 1
+    halfPixelOffset: 2
+    roundSprite: 1
+    gpuPaletteConversion: 2
+    cpuSpriteRenderBW: 1
+    cpuSpriteRenderLevel: 1
+# NM00002 Bloody Roar 3: PCSX2x6 GameIndex (583f0e9090), with the arcade port; not yet tested on Android.
+NM00002:
+  name: Bloody Roar 3
+  region: System246
+  bootprog: BDRGAME
+  media: CD
+  input: button
+# NM00003 Vampire Night: PCSX2x6 GameIndex (583f0e9090), with the arcade port; not yet tested on Android.
+NM00003:
+  name: Vampire Night
+  region: System246
+  bootprog: VPNGAME
+  media: CD
+  input: lightgun
+# NM10003 Technic Beat: PCSX2x6 GameIndex (583f0e9090), with the arcade port; not yet tested on Android.
+NM10003:
+  name: Technic Beat
+  region: System246
+  bootprog: VPNGAME
+  media: DVD
+  input: button
+# NM00004 Tekken 4: PCSX2x6 GameIndex (583f0e9090), with the arcade port; not yet tested on Android.
+NM00004:
+  name: Tekken 4
+  region: System246
+  bootprog: TK4LOAD
+  media: DVD
+  input: button
+  gsHWFixes:
+    alignSprite: 1
+# NM00005 Wangan Midnight R: PCSX2x6 GameIndex (583f0e9090), with the arcade port; not yet tested on Android.
+NM00005:
+  name: Wangan Midnight R
+  region: System246
+  bootprog: AL3LOAD
+  media: CD
+  input: driving
+# NM00006 Smash Court Pro Tournament: PCSX2x6 GameIndex (583f0e9090), with the arcade port; not yet tested on Android.
+NM00006:
+  name: Smash Court Pro Tournament
+  region: System246
+  bootprog: SCPTLOAD
+  media: CD
+  input: button
+# NM00007 Soul Calibur II: PCSX2x6 GameIndex (583f0e9090), with the arcade port; not yet tested on Android.
+NM00007:
+  name: Soul Calibur II
+  region: System246
+  bootprog: SCSLOAD
+  media: DVD
+  input: button
+  clampModes:
+    vuClampMode: 2 # Respawn issues, Fixes SPS, avoids teleporting characters.
+  gameFixes:
+    - EETimingHack # Fixes bad colours on character select when in Progressive Scan.
+    - SoftwareRendererFMVHack # Horizontal bottom line in FMV.
+  gsHWFixes:
+    alignSprite: 1 # Fixes vertical lines.
+    nativeScaling: 2 # Fixes misaligned bloom
+# NM00008 Wangan Midnight: PCSX2x6 GameIndex (583f0e9090), with the arcade port; not yet tested on Android.
+NM00008:
+  name: Wangan Midnight
+  region: System246
+  bootprog: WGNLOAD
+  media: CD
+  input: driving
+# NM00009 Netchuu! Pro Baseball 2002: PCSX2x6 GameIndex (583f0e9090), with the arcade port; not yet tested on Android.
+NM00009:
+  name: Netchuu! Pro Baseball 2002
+  region: System246
+  bootprog: NPBLOAD
+  media: CD
+  input: button
+# NM00010 Battle Gear 3: PCSX2x6 GameIndex (583f0e9090), with the arcade port; not yet tested on Android.
+NM00010:
+  name: Battle Gear 3
+  region: System246
+  bootprog: BGRLOAD
+  media: HDD
+  input: driving
+  clampModes:
+    eeClampMode: 3
+    vuClampMode: 3
+# NM00011 Pride GP 2003: PCSX2x6 GameIndex (583f0e9090), with the arcade port; not yet tested on Android.
+NM00011:
+  name: Pride GP 2003
+  region: System246
+  bootprog: FGTLOAD
+  media: DVD
+  input: button
+# NM00012 Time Crisis 3: PCSX2x6 GameIndex (583f0e9090), with the arcade port; not yet tested on Android.
+NM00012:
+  name: Time Crisis 3
+  region: System246
+  bootprog: TC3LOAD
+  media: DVD
+  input: lightgun
+# NM00013 Mobile Suit Gundam Zeta - A.E.U.G. vs. Titans: PCSX2x6 GameIndex (583f0e9090), with the arcade port; not yet tested on Android.
+NM00013:
+  name: Mobile Suit Gundam Zeta - A.E.U.G. vs. Titans
+  region: System246
+  bootprog: GDMLOAD
+  media: DVD
+  input: button
+# NM00014 Dragon Chronicle - Legendary Master Ark: PCSX2x6 GameIndex (583f0e9090), with the arcade port; not yet tested on Android.
+NM00014:
+  name: Dragon Chronicle - Legendary Master Ark
+  region: System246
+  bootprog: DGNLOAD
+  media: CD
+  input: touchscreen
+# NM00015 Battle Gear 3 Tuned: PCSX2x6 GameIndex (583f0e9090), with the arcade port; not yet tested on Android.
+NM00015:
+  name: Battle Gear 3 Tuned
+  region: System246
+  bootprog: BGTLOAD
+  media: HDD
+  input: driving
+  clampModes:
+    eeClampMode: 3
+    vuClampMode: 3
+# NM00016 Zoids Infinity: PCSX2x6 GameIndex (583f0e9090), with the arcade port; not yet tested on Android.
+NM00016:
+  name: Zoids Infinity
+  region: System246
+  bootprog: ZOILOAD
+  media: HDD
+  input: twinstick
+# NM00017 Mobile Suit Gundam Zeta - A.E.U.G. vs. Titans DX: PCSX2x6 GameIndex (583f0e9090), with the arcade port; not yet tested on Android.
+NM00017:
+  name: Mobile Suit Gundam Zeta - A.E.U.G. vs. Titans DX
+  region: System246
+  bootprog: GDXLOAD
+  media: DVD
+  input: button
+# NM00018 Capcom Fighting Jam: PCSX2x6 GameIndex (583f0e9090), with the arcade port; not yet tested on Android.
+NM00018:
+  name: Capcom Fighting Jam
+  region: System246
+  bootprog: FJMLOAD
+  media: DVD
+  input: button
+# NM00019 Tekken 5: PCSX2x6 GameIndex (583f0e9090), with the arcade port; not yet tested on Android.
+NM00019:
+  name: Tekken 5
+  region: System256
+  bootprog: TK5LOAD
+  media: DVD
+  input: button
+  clampModes:
+    eeClampMode: 2 # Fixes camera and stops constant coin noises on Pirates Cove.
+  gsHWFixes:
+    recommendedBlendingLevel: 3 # Improves effect rendering on various levels.
+    halfPixelOffset: 2 # Align post.
+    alignSprite: 1 # Fixes vertical lines.
+    nativeScaling: 1 # Fixes depth of field effect.
+    textureInsideRT: 1 # Fixes heat haze half screen problem.
+    cpuSpriteRenderBW: 1
+    getSkipCount: "GSC_NamcoGames"
+    bilinearDirtyUpscale: 1 # Fixed the issue where a sphere would appear as a cube when backlit.
+    autoFlush: 1
+# NM00020 Dragon Chronicle Online - Great Sky Battle: PCSX2x6 GameIndex (583f0e9090), with the arcade port; not yet tested on Android.
+NM00020:
+  name: Dragon Chronicle Online - Great Sky Battle
+  region: System246
+  bootprog: DCOLOAD
+  media: CD
+  input: touchscreen
+# NM00021 Cobra - The Arcade: PCSX2x6 GameIndex (583f0e9090), with the arcade port; not yet tested on Android.
+NM00021:
+  name: Cobra - The Arcade
+  region: System256
+  bootprog: CBRLOAD
+  media: HDD
+  input: lightgun
+# NM00022 The IDOLM@STER: PCSX2x6 GameIndex (583f0e9090), with the arcade port; not yet tested on Android.
+NM00022:
+  name: The IDOLM@STER
+  region: System256
+  bootprog: IDLLOAD
+  media: HDD
+  input: touchscreen
+# NM00023 Taiko Drum Master 7: PCSX2x6 GameIndex (583f0e9090), with the arcade port; not yet tested on Android.
+NM00023:
+  name: Taiko Drum Master 7
+  region: System256
+  bootprog: TA7LOAD
+  media: DVD
+  input: drum
+  gsHWFixes:
+    alignSprite: 1 # Fixes vertical lines.
+# NM00024 Mobile Suit Gundam SEED - Federation vs. Z.A.F.T.: PCSX2x6 GameIndex (583f0e9090), with the arcade port; not yet tested on Android.
+NM00024:
+  name: Mobile Suit Gundam SEED - Federation vs. Z.A.F.T.
+  region: System246
+  bootprog: SEDLOAD
+  media: DVD
+  input: button
+# NM00025 Zoids Infinity - EX: PCSX2x6 GameIndex (583f0e9090), with the arcade port; not yet tested on Android.
+NM00025:
+  name: Zoids Infinity - EX
+  region: System246
+  bootprog: ZO2LOAD
+  media: HDD
+  input: twinstick
+# NM00026 Tekken 5 - Dark Resurrection: PCSX2x6 GameIndex (583f0e9090), with the arcade port; not yet tested on Android.
+NM00026:
+  name: Tekken 5 - Dark Resurrection
+  region: System256
+  bootprog: T55LOAD
+  media: DVD
+  input: button
+  clampModes:
+    eeClampMode: 2 # Fixes camera and stops constant coin noises on Pirates Cove.
+  gsHWFixes:
+    recommendedBlendingLevel: 3 # Improves effect rendering on various levels.
+    halfPixelOffset: 2 # Align post.
+    alignSprite: 1 # Fixes vertical lines.
+    nativeScaling: 1 # Fixes depth of field effect.
+    textureInsideRT: 1 # Fixes heat haze half screen problem.
+    cpuSpriteRenderBW: 1
+    getSkipCount: "GSC_NamcoGames"
+    bilinearDirtyUpscale: 1 # Fixes the issue where a sphere would appear as a cube when backlit.
+    autoFlush: 1
+# NM00027 Super Dragon Ball Z: PCSX2x6 GameIndex (583f0e9090), with the arcade port; not yet tested on Android.
+NM00027:
+  name: Super Dragon Ball Z
+  region: System256
+  bootprog: DBALOAD
+  media: DVD
+  input: button
+# NM00028 Druaga Online - The Story of Aon: PCSX2x6 GameIndex (583f0e9090), with the arcade port; not yet tested on Android.
+NM00028:
+  name: Druaga Online - The Story of Aon
+  region: System256
+  bootprog: DRULOAD
+  media: DVD
+  input: touchscreen
+# NM00029 Kinnikuman Muscle Grand Prix: PCSX2x6 GameIndex (583f0e9090), with the arcade port; not yet tested on Android.
+NM00029:
+  name: Kinnikuman Muscle Grand Prix
+  region: System256
+  bootprog: KINLOAD
+  media: DVD
+  input: button
+# NM00030 Mobile Suit Gundam Quiz Warrior: PCSX2x6 GameIndex (583f0e9090), with the arcade port; not yet tested on Android.
+NM00030:
+  name: Mobile Suit Gundam Quiz Warrior
+  region: System246
+  bootprog: GQZLOAD
+  media: DVD
+  input: button
+# NM00031 Soul Calibur III - Arcade Edition: PCSX2x6 GameIndex (583f0e9090), with the arcade port; not yet tested on Android.
+NM00031:
+  name: Soul Calibur III - Arcade Edition
+  region: System246
+  bootprog: SC3LOAD
+  media: DVD
+  input: button
+  clampModes:
+    vuClampMode: 2 # Respawn issues, Fixes SPS, avoids teleporting characters.
+  gameFixes:
+    - EETimingHack # Fixes bad colours on character select when in Progressive Scan.
+  gsHWFixes:
+    alignSprite: 1 # Fixes vertical lines.
+    nativeScaling: 2 # Fixes misaligned bloom.
+# NM00032 Time Crisis 4: PCSX2x6 GameIndex (583f0e9090), with the arcade port; not yet tested on Android.
+NM00032:
+  name: Time Crisis 4
+  region: System SUPER256
+  bootprog: TC4LOAD
+  media: HDD
+  input: lightgun
+# NM00033 Taiko Drum Master 8: PCSX2x6 GameIndex (583f0e9090), with the arcade port; not yet tested on Android.
+NM00033:
+  name: Taiko Drum Master 8
+  region: System256
+  bootprog: TA8LOAD
+  media: DVD
+  input: drum
+  gsHWFixes:
+    alignSprite: 1 # Fixes vertical lines.
+# NM00034 Mobile Suit Gundam SEED Destiny - Federation vs. Z.A.F.T. II: PCSX2x6 GameIndex (583f0e9090), with the arcade port; not yet tested on Android.
+NM00034:
+  name: Mobile Suit Gundam SEED Destiny - Federation vs. Z.A.F.T. II
+  region: System246
+  bootprog: SE2LOAD
+  media: DVD
+  input: button
+# NM00035 The Battle of YuYu Hakusho - Deathmatch! Dark Martial Arts Association: PCSX2x6 GameIndex (583f0e9090), with the arcade port; not yet tested on Android.
+NM00035:
+  name: The Battle of YuYu Hakusho - Deathmatch! Dark Martial Arts Association
+  region: System256
+  bootprog: YUULOAD
+  media: DVD
+  input: button
+# NM00036 Whole Brain Training With Everybody: PCSX2x6 GameIndex (583f0e9090), with the arcade port; not yet tested on Android.
+NM00036:
+  name: Whole Brain Training With Everybody
+  region: System256
+  bootprog: NTRLOAD
+  media: DVD
+  input: touchscreen
+# NM00037 Quiz & Variety Suku Suku Inufuku 2 - More Suku Suku: PCSX2x6 GameIndex (583f0e9090), with the arcade port; not yet tested on Android.
+NM00037:
+  name: Quiz & Variety Suku Suku Inufuku 2 - More Suku Suku
+  region: System246
+  bootprog: DR2LOAD
+  media: CD
+  input: button
+# NM00038 Taiko Drum Master 9: PCSX2x6 GameIndex (583f0e9090), with the arcade port; not yet tested on Android.
+NM00038:
+  name: Taiko Drum Master 9
+  region: System256
+  bootprog: TA9LOAD
+  media: DVD
+  input: drum
+  gsHWFixes:
+    alignSprite: 1 # Fixes vertical lines.
+# NM00039 MotoGP: PCSX2x6 GameIndex (583f0e9090), with the arcade port; not yet tested on Android.
+NM00039:
+  name: MotoGP
+  region: System256
+  bootprog: MGPLOAD
+  media: HDD
+  input: driving
+# NM00040 Kinnikuman Muscle Grand Prix 2: PCSX2x6 GameIndex (583f0e9090), with the arcade port; not yet tested on Android.
+NM00040:
+  name: Kinnikuman Muscle Grand Prix 2
+  region: System246
+  bootprog: KI2LOAD
+  media: DVD
+  input: button
+# NM00041 Taiko Drum Master 10: PCSX2x6 GameIndex (583f0e9090), with the arcade port; not yet tested on Android.
+NM00041:
+  name: Taiko Drum Master 10
+  region: System256
+  bootprog: T10LOAD
+  media: DVD
+  input: drum
+  gsHWFixes:
+    alignSprite: 1 # Fixes vertical lines.
+# NM00042 Sengoku Basara X: PCSX2x6 GameIndex (583f0e9090), with the arcade port; not yet tested on Android.
+NM00042:
+  name: Sengoku Basara X
+  region: System246
+  bootprog: BASLOAD
+  media: DVD
+  input: button
+# NM00043 Mobile Suit Gundam - Gundam vs. Gundam: PCSX2x6 GameIndex (583f0e9090), with the arcade port; not yet tested on Android.
+NM00043:
+  name: Mobile Suit Gundam - Gundam vs. Gundam
+  region: System256
+  bootprog: GDNLOAD
+  media: DVD
+  input: button
+# NM00044 Taiko Drum Master 11: PCSX2x6 GameIndex (583f0e9090), with the arcade port; not yet tested on Android.
+NM00044:
+  name: Taiko Drum Master 11
+  region: System256
+  bootprog: T11LOAD
+  media: DVD
+  input: drum
+  gsHWFixes:
+    alignSprite: 1 # Fixes vertical lines.
+# NM00045 Taiko Drum Master 11 Asian Edition Taiwan: PCSX2x6 GameIndex (583f0e9090), with the arcade port; not yet tested on Android.
+NM00045:
+  name: Taiko Drum Master 11 Asian Edition Taiwan
+  region: System256
+  bootprog: TEALOAD
+  media: DVD
+  input: drum
+  gsHWFixes:
+    alignSprite: 1
+# NM00046 Taiko Drum Master 11 - Asian Edition: PCSX2x6 GameIndex (583f0e9090), with the arcade port; not yet tested on Android.
+NM00046:
+  name: Taiko Drum Master 11 - Asian Edition
+  region: System256
+  bootprog: TEBLOAD
+  media: DVD
+  input: drum
+  gsHWFixes:
+    alignSprite: 1
+# NM00047 Ace Driver 3 - Final Turn: PCSX2x6 GameIndex (583f0e9090), with the arcade port; not yet tested on Android.
+NM00047:
+  name: Ace Driver 3 - Final Turn
+  region: System256
+  bootprog: NRALOAD
+  media: HDD
+  input: driving
+# NM00048 Fate - Unlimited Codes: PCSX2x6 GameIndex (583f0e9090), with the arcade port; not yet tested on Android.
+NM00048:
+  name: Fate - Unlimited Codes
+  region: System246
+  bootprog: FTELOAD
+  media: HDD
+  input: button
+# NM00051 Taiko Drum Master 12: PCSX2x6 GameIndex (583f0e9090), with the arcade port; not yet tested on Android.
+NM00051:
+  name: Taiko Drum Master 12
+  region: System256
+  bootprog: T12LOAD
+  media: HDD
+  input: drum
+  gsHWFixes:
+    alignSprite: 1 # Fixes vertical lines.
+# NM00052 Mobile Suit Gundam - Gundam vs. Gundam NEXT: PCSX2x6 GameIndex (583f0e9090), with the arcade port; not yet tested on Android.
+NM00052:
+  name: Mobile Suit Gundam - Gundam vs. Gundam NEXT
+  region: System256
+  bootprog: GNXLOAD
+  media: HDD
+  input: button
+# NM00053 Taiko Drum Master 12 - Asian Edition Taiwan: PCSX2x6 GameIndex (583f0e9090), with the arcade port; not yet tested on Android.
+NM00053:
+  name: Taiko Drum Master 12 - Asian Edition Taiwan
+  region: System256
+  bootprog: TECLOAD
+  media: HDD
+  input: drum
+  gsHWFixes:
+    alignSprite: 1
+# NM00054 Taiko Drum Master 12 - Asian Edition: PCSX2x6 GameIndex (583f0e9090), with the arcade port; not yet tested on Android.
+NM00054:
+  name: Taiko Drum Master 12 - Asian Edition
+  region: System256
+  bootprog: TEDLOAD
+  media: HDD
+  input: drum
+  gsHWFixes:
+    alignSprite: 1
+# NM00056 Taiko Drum Master 13: PCSX2x6 GameIndex (583f0e9090), with the arcade port; not yet tested on Android.
+NM00056:
+  name: Taiko Drum Master 13
+  region: System256
+  bootprog: T13LOAD
+  media: HDD
+  input: drum
+  gsHWFixes:
+    alignSprite: 1 # Fixes vertical lines.
+# NM00057 Taiko Drum Master 14: PCSX2x6 GameIndex (583f0e9090), with the arcade port; not yet tested on Android.
+NM00057:
+  name: Taiko Drum Master 14
+  region: System256
+  bootprog: T14LOAD
+  media: HDD
+  input: drum
+  gsHWFixes:
+    alignSprite: 1 # Fixes vertical lines.

@@ -10,7 +10,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
 /**
- * A PNACH `[section]` is one cheat, as in PCSX2: `//` lines inside it are
+ * A PNACH `[section]` is one cheat, as in ECX: `//` lines inside it are
  * comments, so per-slot cheats never collapse into a toggle that writes both
  * teams' addresses.
  */
