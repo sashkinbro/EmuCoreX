@@ -27,14 +27,15 @@ enum class Form : u8 { X, Y, Z, W, I, Q, Vec };
 #if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
 static bool s_disabled = false;
 static u64 s_emits = 0;
+static bool ReferencePath() { return s_disabled; } // the oracles want the code this replaces
+#else
+static constexpr bool ReferencePath() { return false; }
 #endif
 
 static bool Enabled()
 {
-#if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
-	if (s_disabled)
+	if (ReferencePath())
 		return false;
-#endif
 	const FPControlRegister fpu = EmuConfig.Cpu.FPUFPCR;
 	return !CHECK_VU_EXTRA_OVERFLOW(0) && !CHECK_VU_SIGN_OVERFLOW(0) && !CHECK_VUOVERFLOWHACK &&
 		fpu.GetDenormalsAreZero() && fpu.GetFlushToZero() && EmuConfig.Cpu.VU0FPCR.GetDenormalsAreZero();

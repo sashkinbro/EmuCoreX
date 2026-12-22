@@ -1305,8 +1305,53 @@ static void COP2_Interlock(bool mBitSync)
 	}
 }
 
+extern const void* g_eeVu0FinishThunk;
+extern const void* g_eeVu0SyncThunk[2];
+
+static void mVUCallThunkIfVu0Runs(const void* thunk)
+{
+	// The micro program works on the registers in memory. Constants of the native COP2 compiler stay.
+	for (u32 i = 0; i < iREGCNT_GPR; ++i)
+	{
+		if (x86regs[i].inuse && x86regs[i].type == X86TYPE_VIREG)
+			_freeX86reg(i);
+	}
+	for (u32 i = 0; i < EE_XMM_COUNT; ++i)
+	{
+		if (xmmregs[i].inuse && xmmregs[i].type == XMMTYPE_VFREG &&
+			(xmmregs[i].reg < COP2_CONST_MAX || xmmregs[i].reg >= COP2_CLAMPED_VF))
+			_freeXMMreg(i);
+	}
+
+	recBeginOaknutEmit();
+	oak::Label idle;
+	oakLoad32(OAK_WSCRATCH, mVUOakCpuMemVu0VpuStat());
+	oakAsm->TBZ(OAK_WSCRATCH, 0, idle);
+	oakEmitCall(thunk);
+	oakAsm->l(idle);
+	recEndOaknutEmit();
+}
+
 static void mVUSyncVU0()
 {
+	if (!EmuConfig.Gamefixes.VUSyncHack && !EmuConfig.Gamefixes.FullVU0SyncHack && !cop2n::ReferencePath())
+	{
+		// The cycles the block has used so far count from here on, whether VU0 runs or not. W24 is cpuRegs.cycle relative to
+		// the next event; whoever reads the cycle in memory flushes W24 first.
+		const u32 cycles = scaleblockcycles_clear();
+		recBeginOaknutEmit();
+		if (cycles < 4096)
+			oakAsm->ADD(oak::util::W24, oak::util::W24, cycles);
+		else
+		{
+			oakAsm->MOV(OAK_WSCRATCH, cycles);
+			oakAsm->ADD(oak::util::W24, oak::util::W24, OAK_WSCRATCH);
+		}
+		recEndOaknutEmit();
+		mVUCallThunkIfVu0Runs(g_eeVu0SyncThunk[s_nBlockInterlocked ? 1 : 0]);
+		return;
+	}
+
 	iFlushCall(FLUSH_FOR_POSSIBLE_MICRO_EXEC);
 	_freeX86reg(VU_HOST_T1);
 	mVUAddBlockCyclesToCpuCycle_emit_oaknut(oakWRegister(VU_HOST_T1));
@@ -1337,17 +1382,22 @@ static void mVUSyncVU0()
 
 static void mVUFinishVU0()
 {
-	iFlushCall(FLUSH_FOR_POSSIBLE_MICRO_EXEC);
-	mVUTestVu0Running_emit_oaknut(0x1);
-	recBeginOaknutEmit();
-	oak::Label skipvuidle;
-	oakAsm->B(oak::Cond::EQ, skipvuidle);
-	recFlushReccycle(); // memory cpuRegs.cycle may lag the pinned W24
-	oakEmitCall(reinterpret_cast<void*>(_vu0FinishMicro));
-	recReloadReccycle();
-//	skipvuidle.SetTarget();
-	oakAsm->l(skipvuidle);
-	recEndOaknutEmit();
+#if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
+	if (cop2n::ReferencePath())
+	{
+		// What the oracles compare the thunk with.
+		iFlushCall(FLUSH_FOR_POSSIBLE_MICRO_EXEC);
+		mVUTestVu0Running_emit_oaknut(0x1);
+		oak::Label idle;
+		oakAsm->B(oak::Cond::EQ, idle);
+		recFlushReccycle();
+		oakEmitCall(reinterpret_cast<void*>(_vu0FinishMicro));
+		recReloadReccycle();
+		oakAsm->l(idle);
+		return;
+	}
+#endif
+	mVUCallThunkIfVu0Runs(g_eeVu0FinishThunk);
 }
 
 static void TEST_FBRST_RESET(int flagreg, void(*resetFunct)(), int vuIndex)
@@ -1985,6 +2035,16 @@ static void recMoveGPRtoOakWForMacroVU(oak::WReg to, int fromgpr)
 	oakLoad32(to, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, cpuRegs.GPR.r[fromgpr].UL[0]))});
 }
 
+// The register with the base address of LQC2/SQC2: the cached guest register itself, or scratch after loading it there.
+static oak::WReg recMacroVUBaseRegister(oak::WReg scratch)
+{
+	const int host = _Rs_ && !GPR_IS_CONST1(_Rs_) ? _checkX86reg(X86TYPE_GPR, _Rs_, MODE_READ) : -1;
+	if (host >= 0)
+		return oakWRegister(host);
+	recMoveGPRtoOakWForMacroVU(scratch, _Rs_);
+	return scratch;
+}
+
 static void recLQC2AddressToECX_emit_oaknut()
 {
 	_freeX86reg(VU_HOST_T2);
@@ -1992,10 +2052,10 @@ static void recLQC2AddressToECX_emit_oaknut()
 	recBeginOaknutEmit();
 
 	const oak::WReg addr = oakWRegister(VU_HOST_T2);
-	recMoveGPRtoOakWForMacroVU(addr, _Rs_);
+	const oak::WReg base = recMacroVUBaseRegister(addr);
 	if (_Imm_ != 0)
-		oakAddSignedImm(addr, addr, _Imm_, oak::util::W4);
-	oakAsm->AND(addr, addr, oak::BitImm32(~0x0fu));
+		oakAddSignedImm(addr, base, _Imm_, oak::util::W4);
+	oakAsm->AND(addr, _Imm_ != 0 ? addr : base, oak::BitImm32(~0x0fu));
 
 	recEndOaknutEmit();
 }
@@ -2007,17 +2067,10 @@ static void recSQC2AddressToECX_emit_oaknut()
 	recBeginOaknutEmit();
 
 	const oak::WReg addr = oakWRegister(VU_HOST_T2);
-	if (_Rs_ != 0)
-	{
-		recMoveGPRtoOakWForMacroVU(addr, _Rs_);
-		if (_Imm_ != 0)
-			oakAddSignedImm(addr, addr, _Imm_, oak::util::W4);
-	}
-	else
-	{
-		oakAsm->MOV(addr, static_cast<u32>(_Imm_));
-	}
-	oakAsm->AND(addr, addr, oak::BitImm32(~0x0fu));
+	const oak::WReg base = recMacroVUBaseRegister(addr);
+	if (_Imm_ != 0)
+		oakAddSignedImm(addr, base, _Imm_, oak::util::W4);
+	oakAsm->AND(addr, _Imm_ != 0 ? addr : base, oak::BitImm32(~0x0fu));
 
 	recEndOaknutEmit();
 }

@@ -778,6 +778,78 @@ static const void* _DynGen_ReturnMissJrOaknut()
 	return retval;
 }
 
+const void* g_eeVu0FinishThunk = nullptr;
+const void* g_eeVu0SyncThunk[2] = {};
+
+// COP2 instructions have to wait for a VU0 micro program, but there is hardly ever one running. Blocks therefore only test
+// the flag and call here when it is set. Every register the block allocator hands out survives the call, so a block keeps
+// its cached values; it only has to write back the VU0 registers itself.
+static void _DynGen_Vu0ThunkCall(void (*emit_call)())
+{
+	using namespace oak::util;
+	constexpr u32 kGprArea = 14 * 8;
+	constexpr u32 kFrame = kGprArea + 28 * 16;
+	static_assert(kFrame % 16 == 0);
+	// Q8 and Q9 hold their constants in the half that C code preserves.
+	static constexpr u8 kVectors[28] = {0, 1, 2, 3, 4, 5, 6, 7, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29};
+	const auto each_pair = [](bool save) {
+		for (u32 i = 0; i < 14; i += 2)
+		{
+			const oak::XReg a = oakXRegister(3 + i), b = i == 12 ? X30 : oakXRegister(4 + i);
+			if (save)
+				oakAsm->STP(a, b, SP, oak::SOffset<10, 3>(i * 8));
+			else
+				oakAsm->LDP(a, b, SP, oak::SOffset<10, 3>(i * 8));
+		}
+		for (u32 i = 0; i < 28; i += 2)
+		{
+			const oak::QReg a = oakQRegister(kVectors[i]), b = oakQRegister(kVectors[i + 1]);
+			if (save)
+				oakAsm->STP(a, b, SP, oak::SOffset<11, 4>(kGprArea + i * 16));
+			else
+				oakAsm->LDP(a, b, SP, oak::SOffset<11, 4>(kGprArea + i * 16));
+		}
+	};
+	oakAsm->SUB(SP, SP, kFrame);
+	each_pair(true);
+	emit_call();
+	recReloadReccycle(); // the call moves cpuRegs.cycle and nextEventCycle
+	each_pair(false);
+	oakAsm->ADD(SP, SP, kFrame);
+	oakAsm->RET();
+}
+
+static void _DynGen_Vu0ThunksOaknut()
+{
+	using namespace oak::util;
+	oakAlignAsmPtr();
+	g_eeVu0FinishThunk = oakGetCurrentCodePointer();
+	recFlushReccycle();
+	_DynGen_Vu0ThunkCall([]() { oakEmitCall(reinterpret_cast<const void*>(_vu0FinishMicro)); });
+
+	static bool s_interlocked;
+	for (const bool interlocked : {false, true})
+	{
+		s_interlocked = interlocked;
+		oakAlignAsmPtr();
+		g_eeVu0SyncThunk[interlocked] = oakGetCurrentCodePointer();
+		oak::Label run;
+		recFlushReccycle(); // leaves cpuRegs.cycle in W17
+		oakLoad32(OAK_WSCRATCH, {X27, static_cast<s64>(offsetof(cpuRegistersPack, vuRegs[0].cycle))});
+		oakAsm->SUB(OAK_WSCRATCH, OAK_WSCRATCH2, OAK_WSCRATCH);
+		oakAsm->CMP(OAK_WSCRATCH, 4);
+		oakAsm->B(oak::Cond::GE, run);
+		oakAsm->RET();
+		oakAsm->l(run);
+		_DynGen_Vu0ThunkCall([]() {
+			oakMoveAddressToReg(X0, &CpuVU0);
+			oakAsm->LDR(X0, X0);
+			oakAsm->MOV(W1, s_interlocked ? 1 : 0);
+			oakEmitCall(reinterpret_cast<const void*>(BaseVUmicroCPU::ExecuteBlockJIT));
+		});
+	}
+}
+
 static void _DynGen_DispatchersOaknut()
 {
 	const u8* start = oakGetCurrentCodePointer();
@@ -790,6 +862,7 @@ static void _DynGen_DispatchersOaknut()
 	DispatchBlockDiscard = _DynGen_DispatchBlockDiscardOaknut();
 	DispatchPageReset = _DynGen_DispatchPageResetOaknut();
 	ReturnMissJr = _DynGen_ReturnMissJrOaknut();
+	_DynGen_Vu0ThunksOaknut();
 
 	recBlocks.SetJITCompile(JITCompile);
 	recBlocks.SetDispatcherReg(DispatcherReg);

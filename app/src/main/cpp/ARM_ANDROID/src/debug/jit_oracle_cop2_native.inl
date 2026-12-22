@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 EmuCoreX Team
 // SPDX-License-Identifier: GPL-3.0+
 // Suites cop2-native-ops, cop2-native-q and cop2-native-flags: random EE blocks of COP2 macro instructions, compiled by
-// the native COP2 compiler and by the microVU path, must leave the same machine state bit for bit. Operands include
+// the native COP2 compiler with its VU0 wait and by the microVU path, must leave the same machine state bit for bit. Operands include
 // infinities, both kinds of NaN, denormals and signed zeros. Every combination of clamping on/off, both rounding modes and
 // vuFlagHack on/off is run. At the end one rule of the compiler is broken on purpose, which the suite has to notice.
 // Results against the interpreter are the business of cop2-pool, against the x86 model of x86-parity-vu-macro and -cop2.
@@ -119,7 +119,7 @@ static std::vector<u32> makeProgram(Rng& r, Kind kind, u32 length)
             p.push_back(fpu(r.below(16), r.below(16), 16 + r.below(16), r.below(2) ? 0x00 : 0x02)); // ADD.S, MUL.S
         else if (what < 96)
             p.push_back(Mmi(0x08, 0, 16 + r.below(8), 16 + r.below(8), 16 + r.below(8))); // PADDW
-        else if (what < 98)
+        else if (what < 97)
             p.push_back(MipsI(0x2b, 4, 16 + r.below(8), 0x80 + r.below(8) * 4)); // SW: flags are committed before it
         else
             p.push_back(macro(((r.below(2) ? 0x100u / 8 : 0u) << 6) | 0x38u)); // VCALLMS
@@ -217,6 +217,28 @@ static void explain(const char* what, u32 n, const Input& in, const State& nativ
     std::printf("  code %s\n", x86p::eeProgHex(in.code).c_str());
 }
 
+// Drops every instruction the difference does not need, so that the report shows the few that matter.
+static void shrink(Input& in, State& native, State& old)
+{
+    for (bool again = true; again;)
+    {
+        again = false;
+        for (size_t at = in.code.size(); at-- > 0;)
+        {
+            Input fewer = in;
+            fewer.code.erase(fewer.code.begin() + at);
+            run(fewer, false, old);
+            run(fewer, true, native);
+            if (std::memcmp(&native, &old, sizeof(State)) == 0)
+                continue;
+            in = std::move(fewer);
+            again = true;
+        }
+    }
+    run(in, false, old);
+    run(in, true, native);
+}
+
 static void run(Kind kind)
 {
     GapEnv env(false);
@@ -255,7 +277,11 @@ static void run(Kind kind)
                     if (std::memcmp(&native, &old, sizeof(State)) == 0)
                         continue;
                     if (++bad <= 2)
-                        explain(kKindName[kind], n, in, native, old);
+                    {
+                        Input small = in;
+                        shrink(small, native, old);
+                        explain(kKindName[kind], n, small, native, old);
+                    }
                 }
                 std::snprintf(label, sizeof(label), "cop2-native-%s %u programs, clamp=%d rounding=%s vuFlagHack=%d (%u differ)",
                     kKindName[kind], programs, clamp, rounding ? "nearest" : "zero", flag_hack ? 1 : 0, bad);
