@@ -465,8 +465,9 @@ static void runBranchSuite(int index, u32 count)
 			for (u32 b = 0; b < blocks; ++b)
 			{
 				u32 a = 1 + r.below(4);
-				const u32 c = 1 + r.below(4);
+				u32 c = 1 + r.below(4);
 				if (a == delayVi && bk != 2 && bk != 3) a = 1 + (a % 4);
+				if (c == delayVi && (bk == 4 || bk == 5)) c = 1 + (c % 4); // IBEQ/IBNE compare this one too (stress run, seed 1001)
 				const bool writePrev = r.below(2) != 0;
 				if (r.below(2)) p.lower(enc::IADDI(1 + r.below(4), 1 + r.below(4), static_cast<int>(r.below(32)) - 16));
 				const u32 fill = r.below(3);
