@@ -926,7 +926,8 @@ bool FileSystem::WriteBinaryFile(const char* filename, const void* data, size_t 
 	if (data_length > 0 && std::fwrite(data, 1u, data_length, fp.get()) != data_length)
 		return false;
 
-	return true;
+	// Data still in the buffer may not fit on the disk.
+	return std::fflush(fp.get()) == 0;
 }
 
 bool FileSystem::WriteStringToFile(const char* filename, const std::string_view sv)
@@ -938,7 +939,8 @@ bool FileSystem::WriteStringToFile(const char* filename, const std::string_view 
 	if (sv.length() > 0 && std::fwrite(sv.data(), 1u, sv.length(), fp.get()) != sv.length())
 		return false;
 
-	return true;
+	// Data still in the buffer may not fit on the disk.
+	return std::fflush(fp.get()) == 0;
 }
 
 size_t FileSystem::ReadFileWithProgress(std::FILE* fp, void* dst, size_t length,
@@ -1655,5 +1657,5 @@ FileSystem::POSIXLock::POSIXLock(std::FILE* fp)
 FileSystem::POSIXLock::~POSIXLock()
 {
 	if (m_fd >= 0)
-		lockf(m_fd, F_ULOCK, m_fd);
+		lockf(m_fd, F_ULOCK, 0);
 }
