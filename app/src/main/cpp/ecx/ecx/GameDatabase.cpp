@@ -562,12 +562,12 @@ void GameDatabaseSchema::GameEntry::applyGameFixes(EcxConfig& config, bool apply
 	{
 		if (applyAuto)
 		{
-			Console.WriteLn("GameDB: Changing EE/FPU divison roundmode to %d [%s]", eeRoundMode, s_round_modes[static_cast<u8>(eeDivRoundMode)]);
+			Console.WriteLn("GameDB: Changing EE/FPU division roundmode to %d [%s]", eeDivRoundMode, s_round_modes[static_cast<u8>(eeDivRoundMode)]);
 			config.Cpu.FPUDivFPCR.SetRoundMode(eeDivRoundMode);
 		}
 		else
 		{
-			Console.Warning("GameDB: Skipping changing EE/FPU roundmode to %d [%s]", eeRoundMode, s_round_modes[static_cast<u8>(eeRoundMode)]);
+			Console.Warning("GameDB: Skipping changing EE/FPU division roundmode to %d [%s]", eeDivRoundMode, s_round_modes[static_cast<u8>(eeDivRoundMode)]);
 		}
 	}
 
