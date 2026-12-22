@@ -137,6 +137,7 @@ enum : int
 	COP2_CONST_MAX = 35, // the largest finite value in every lane
 	COP2_CONST_MIN = 36, // its negative
 	COP2_CONST_CLIP = 37, // bit weights of VCLIP
+	COP2_VF_STICKY = 38, // sign and zero of the FMAC results whose flags are still to be committed, see COP2LazyFlagPass
 	COP2_CLAMPED_VF = 40, // + VF number: a copy of that VF without Inf and NaN
 };
 
@@ -235,6 +236,7 @@ void _flushXMMregs();
 #define EEINST_COP2_DENORMALIZE_STATUS_FLAG 0x100
 #define EEINST_COP2_NORMALIZE_STATUS_FLAG 0x200
 #define EEINST_COP2_STATUS_FLAG 0x400
+#define EEINST_COP2_STICKY_PENDING 0x100 // without vuFlagHack: COP2_VF_STICKY holds results from before this instruction
 #define EEINST_COP2_MAC_FLAG 0x800
 #define EEINST_COP2_CLIP_FLAG 0x1000
 #define EEINST_COP2_SYNC_VU0 0x2000

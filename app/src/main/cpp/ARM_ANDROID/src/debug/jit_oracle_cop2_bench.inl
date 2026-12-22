@@ -4,7 +4,9 @@
 // run it on two builds to compare them. Included from jit_oracle.cpp's anonymous namespace after jit_oracle_cop2_pool.inl.
 #if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS) && !defined(NDEBUG)
 
-static void Cop2BenchTests()
+// mode 0: vuFlagHack, the app's default. 1: exact flags, as the game database asks for God of War. 2: exact flags computed after
+// every instruction, for comparison.
+static void Cop2BenchTests(int mode)
 {
     using cop2pool::macro;
     using cop2pool::transfer;
@@ -13,9 +15,11 @@ static void Cop2BenchTests()
         return;
     x86p::configure(1, 0);
     const bool saved_flag_hack = EmuConfig.Speedhacks.vuFlagHack;
-    EmuConfig.Speedhacks.vuFlagHack = true; // as in the app
+    EmuConfig.Speedhacks.vuFlagHack = mode == 0;
+    cop2native::EmuCoreXOracleSetCop2Break(mode == 2 ? 7 : 0);
+    static const char* const suffix[] = {"", "/exact", "/eager"};
     g_cpuRegistersPack.Cpu = EmuConfig.Cpu;
-    ScopedGuard restore([&]() { EmuConfig.Speedhacks.vuFlagHack = saved_flag_hack; });
+    ScopedGuard restore([&]() { cop2native::EmuCoreXOracleSetCop2Break(0); EmuConfig.Speedhacks.vuFlagHack = saved_flag_hack; });
 
     const auto op = [](const char* name, u32 mask, u32 fd, u32 fs, u32 ft) {
         const x86p::UOp* found = nullptr;
@@ -119,8 +123,10 @@ static void Cop2BenchTests()
         kernels.emplace_back("gpr+store", p);
     }
 
-    for (const auto& [name, body] : kernels)
+    for (const auto& [kernel, body] : kernels)
     {
+        const std::string full_name = std::string(kernel) + suffix[mode];
+        const char* const name = full_name.c_str();
         // loop: body; addiu t1, 1; b loop; nop
         std::vector<u32> code = body;
         code.push_back(MipsI(0x09, 9, 9, 1));

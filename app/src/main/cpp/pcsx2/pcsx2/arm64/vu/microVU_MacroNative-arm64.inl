@@ -15,6 +15,8 @@
 //  - Each cached VF knows which lanes cannot be Inf or NaN (_xmmregs::finite). Such an operand needs no clamp: with
 //    round-to-zero, finite operands give finite results, so most clamps disappear.
 //  - A clamped copy of a VF that is used again stays cached beside it until the VF changes.
+//  - Without vuFlagHack the flags are computed where something can read them. Until then the results only leave their sign
+//    and zero bits in a register (COP2_VF_STICKY, COP2LazyFlagPass), so the sticky bits lose nothing.
 //  - The status flag stays in its architectural format in memory; nothing is converted at block boundaries.
 //
 // The microVU path stays for the settings that need it: extra/full clamping, the overflow gamefix, denormals enabled.
@@ -281,17 +283,66 @@ private:
 // Flags
 //------------------------------------------------------------------
 
-static bool WantsStatus() { return !CHECK_VU_FLAGHACK || (g_pCurInstInfo->info & EEINST_COP2_STATUS_FLAG); }
-static bool WantsMac() { return !CHECK_VU_FLAGHACK || (g_pCurInstInfo->info & EEINST_COP2_MAC_FLAG); }
+static bool WantsStatus() { return g_pCurInstInfo->info & EEINST_COP2_STATUS_FLAG; }
+static bool WantsMac() { return g_pCurInstInfo->info & EEINST_COP2_MAC_FLAG; }
+static bool WantsSticky() { return !CHECK_VU_FLAGHACK && !WantsStatus(); }
+static bool WantsFlags() { return WantsStatus() || WantsMac() || WantsSticky(); }
+static bool StickyPending() { return !CHECK_VU_FLAGHACK && (g_pCurInstInfo->info & EEINST_COP2_STICKY_PENDING); }
 static bool WantsClip() { return !CHECK_VU_FLAGHACK || (g_pCurInstInfo->info & EEINST_COP2_CLIP_FLAG); }
+
+// Adds the sign (bit 31) and zero (all bits below) of every written lane to COP2_VF_STICKY.
+static void EmitCollectSticky(int result, u32 mask, bool finite)
+{
+	const bool pending = StickyPending();
+	if (mask == 0)
+	{
+		if (!pending)
+		{
+			const int sticky = _allocVFtoXMMreg(COP2_VF_STICKY, MODE_WRITE);
+			oakAsm->MOVI(Q(sticky).D2(), oak::RepImm{0});
+		}
+		return;
+	}
+	const int sticky = pending ? _allocVFtoXMMreg(COP2_VF_STICKY, MODE_READ | MODE_WRITE) :
+								 _allocVFtoXMMreg(COP2_VF_STICKY, MODE_WRITE);
+	const int bits = pending ? kTmp2 : sticky;
+	oakAsm->FCMEQ(Q(kTmp1).S4(), Q(result).S4(), 0.0);
+	oakAsm->MOV(Q(bits).B16(), Q(result).B16());
+	oakAsm->SRI(Q(bits).S4(), Q(kTmp1).S4(), 1);
+	if (!finite)
+	{
+		// The NaN that x86 makes negative, see EmitFmacFlags.
+		oakLoad128(Q(kTmp1), mVUOakCpuMem(static_cast<s64>(offsetof(cpuRegistersPack, mVUglob)) +
+			static_cast<s64>(offsetof(mVU_Globals, defNaN))));
+		oakAsm->CMEQ(Q(kTmp1).S4(), Q(result).S4(), Q(kTmp1).S4());
+		oakAsm->SHL(Q(kTmp1).S4(), Q(kTmp1).S4(), 31);
+		oakAsm->ORR(Q(bits).B16(), Q(bits).B16(), Q(kTmp1).B16());
+	}
+	if (mask == 0xe)
+		oakAsm->MOV(Q(bits).Selem()[3], oak::util::WZR);
+	else if (mask != 0xf)
+	{
+		oakLoad128(Q(kTmp1), mVUmacWeightVecMem_oaknut(mask, true, 0));
+		oakAsm->CMTST(Q(kTmp1).S4(), Q(kTmp1).S4(), Q(kTmp1).S4());
+		oakAsm->AND(Q(bits).B16(), Q(bits).B16(), Q(kTmp1).B16());
+	}
+	if (pending)
+		oakAsm->ORR(Q(sticky).B16(), Q(sticky).B16(), Q(bits).B16());
+}
 
 // MAC: Z in bits 0-3 and S in bits 4-7, W first. Status: Z and S of this instruction, their sticky bits are only ever set;
 // U and O are never raised; I and D belong to the divide unit. mask is the instruction's (X in bit 3).
 static void EmitFmacFlags(int result, u32 mask, bool finite)
 {
+	if (WantsSticky())
+	{
+		EmitCollectSticky(result, mask, finite);
+		return;
+	}
 	const bool status = WantsStatus(), mac = WantsMac();
 	if (!status && !mac)
 		return;
+	const int sticky = StickyPending() ? Hold(COP2_VF_STICKY) : -1;
 
 	const oak::WReg mac_w = oak::util::W0, status_w = oak::util::W1, bits_w = oak::util::W2;
 	if (mask == 0)
@@ -330,6 +381,20 @@ static void EmitFmacFlags(int result, u32 mask, bool finite)
 		oakAsm->CSEL(OAK_WSCRATCH, bits_w, oak::util::WZR, oak::Cond::NE);
 		oakAsm->ORR(status_w, status_w, OAK_WSCRATCH, oak::util::LSL, 1);
 	}
+	if (sticky >= 0)
+	{
+		// All lanes together: bit 31 is the sign, bit 30 zero, in the order of the sticky bits 7 and 6.
+		if (!COP2_ORACLE_BREAK(6))
+		{
+			oakAsm->EXT(Q(kTmp1).B16(), Q(sticky).B16(), Q(sticky).B16(), 8);
+			oakAsm->ORR(Q(kTmp1).B16(), Q(kTmp1).B16(), Q(sticky).B16());
+			oakAsm->FMOV(oak::util::X2, oakDRegister(kTmp1));
+			oakAsm->ORR(oak::util::X2, oak::util::X2, oak::util::X2, oak::util::LSR, 32);
+			oakAsm->LSR(bits_w, bits_w, 30);
+			oakAsm->ORR(status_w, status_w, bits_w, oak::util::LSL, 6);
+		}
+		_freeXMMregWithoutWriteback(sticky);
+	}
 	oakStore32(status_w, Vi(REG_STATUS_FLAG));
 }
 
@@ -366,7 +431,7 @@ static void EmitFmac(Fam fam, Form form, bool to_acc)
 	const u32 mask = _cX_Y_Z_W;
 	const u8 lanes = kLanes[mask];
 	const int fd = to_acc ? COP2_VF_ACC : static_cast<int>(_Sa_);
-	const bool flags = WantsStatus() || WantsMac();
+	const bool flags = WantsFlags();
 	if (mask == 0 || (fd == 0 && !flags))
 	{
 		EmitFmacFlags(-1, 0, true);
@@ -457,7 +522,7 @@ static void EmitOuterProduct(bool subtract)
 	constexpr u32 mask = 0xe;
 	const u8 lanes = kLanes[mask];
 	const int fd = subtract ? static_cast<int>(_Sa_) : COP2_VF_ACC;
-	if (fd == 0 && !WantsStatus() && !WantsMac())
+	if (fd == 0 && !WantsFlags())
 		return;
 	const Src s = Vector(_Rd_), t = Vector(_Rt_);
 	u8 finite = ((s.finite & 7) == 7 && (t.finite & 7) == 7) ? 0xf : 0;
@@ -830,6 +895,8 @@ static bool TryEmit()
 	return emitted;
 }
 } // namespace cop2n
+
+bool recCop2IsNative() { return cop2n::Enabled(); }
 
 #if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
 extern "C" void EmuCoreXOracleSetCop2Native(bool enabled) { cop2n::s_disabled = !enabled; }

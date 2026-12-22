@@ -4466,12 +4466,17 @@ StartRecomp:
 	// eventually we'll want to have a vector of passes or something.
 	if (has_cop2_instructions)
 	{
+		const auto run_flag_pass = [](u32 start, u32 end, EEINST* insts) {
+			if (EmuConfig.Speedhacks.vuFlagHack)
+				COP2FlagHackPass().Run(start, end, insts);
+			else if (recCop2IsNative())
+				COP2LazyFlagPass().Run(start, end, insts);
+		};
 		if (s_sbGuardCount == 0)
 		{
 			COP2MicroFinishPass().Run(startpc, s_nEndBlock, s_pInstCache + 1);
 
-			if (EmuConfig.Speedhacks.vuFlagHack)
-				COP2FlagHackPass().Run(startpc, s_nEndBlock, s_pInstCache + 1);
+			run_flag_pass(startpc, s_nEndBlock, s_pInstCache + 1);
 		}
 		else
 		{
@@ -4483,8 +4488,7 @@ StartRecomp:
 				{
 					EEINST* const seg_insts = s_pInstCache + 1 + ((seg_start - startpc) >> 2);
 					COP2MicroFinishPass().Run(seg_start, seg_end, seg_insts);
-					if (EmuConfig.Speedhacks.vuFlagHack)
-						COP2FlagHackPass().Run(seg_start, seg_end, seg_insts);
+					run_flag_pass(seg_start, seg_end, seg_insts);
 				}
 				seg_start = seg_end;
 			}

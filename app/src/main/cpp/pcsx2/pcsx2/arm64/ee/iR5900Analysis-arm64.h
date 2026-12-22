@@ -27,6 +27,15 @@ namespace R5900
 		void DumpAnnotatedBlock(u32 start, u32 end, EEINST* inst_cache, const F& func);
 	};
 
+	/// Without vuFlagHack every status and MAC flag has to be right wherever it can be read, which is at few places. Marks
+	/// the FMAC before each of them (EEINST_COP2_STATUS_FLAG, _MAC_FLAG); the others only collect their sticky bits in a
+	/// register (EEINST_COP2_STICKY_PENDING on whoever adds to it). For the native COP2 compiler only.
+	class COP2LazyFlagPass final : public AnalysisPass
+	{
+	public:
+		void Run(u32 start, u32 end, EEINST* inst_cache) override;
+	};
+
 	class COP2FlagHackPass final : public AnalysisPass
 	{
 	public:

@@ -3,6 +3,8 @@
 
 #pragma once
 
+bool recCop2IsNative(); // COP2 arithmetic is compiled by microVU_MacroNative-arm64.inl with the current settings
+
 #include "Config.h"
 #include "R5900.h"
 #include "R5900_Profiler-arm64.h"

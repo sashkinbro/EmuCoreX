@@ -44,6 +44,56 @@ void __fi R5900::AnalysisPass::DumpAnnotatedBlock(u32 start, u32 end, EEINST* in
 	}
 }
 
+// The delay slot of a likely branch is skipped when the branch is not taken, so nothing before the branch may rely on a
+// flag instruction in there.
+static bool isLikelyBranch()
+{
+	return (_Opcode_ >= 024 && _Opcode_ <= 027) || // BEQL, BNEL, BLEZL, BGTZL
+		(_Opcode_ == 001 && (_Rt_ & 0xe) == 2) || // BLTZL, BGEZL and their linking forms
+		((_Opcode_ == 020 || _Opcode_ == 021 || _Opcode_ == 022) && _Rs_ == 010 && (_Rt_ & 2)); // BC0xL, BC1xL, BC2xL
+}
+
+void COP2LazyFlagPass::Run(u32 start, u32 end, EEINST* inst_cache)
+{
+	EEINST* last = nullptr;
+	const auto commit = [&last]() {
+		if (last)
+			last->info |= EEINST_COP2_STATUS_FLAG | EEINST_COP2_MAC_FLAG;
+		last = nullptr;
+	};
+
+	ForEachInstruction(start, end, inst_cache, [&](u32, EEINST* inst) {
+		if (_Opcode_ != 022)
+		{
+			// A store may reach VIF0 and start a micro program, which begins with these flags.
+			const bool store = _Opcode_ == 050 || _Opcode_ == 051 || _Opcode_ == 053 || _Opcode_ == 077 || _Opcode_ == 037;
+			if (store || isLikelyBranch())
+				commit();
+			return true;
+		}
+		if (_Rs_ < 020)
+		{
+			// CFC2 and CTC2 of STATUS, MAC, or of a register that controls the VUs.
+			const bool control = (_Rs_ == 2 || _Rs_ == 6) && (_Rd_ == REG_STATUS_FLAG || _Rd_ == REG_MAC_FLAG || _Rd_ >= REG_TPC);
+			if (control || isLikelyBranch())
+				commit();
+			return true;
+		}
+		if ((_Funct_ & ~1) == 070) // VCALLMS, VCALLMSR
+			commit();
+		if (cop2flags(cpuRegs.code) & 2)
+		{
+			if (last)
+				inst->info |= EEINST_COP2_STICKY_PENDING;
+			last = inst;
+			if (COP2_ORACLE_BREAK(7)) // cop2-bench: what computing every flag at once costs
+				commit();
+		}
+		return true;
+	});
+	commit();
+}
+
 COP2FlagHackPass::COP2FlagHackPass()
 	: AnalysisPass()
 {
@@ -68,11 +118,7 @@ void COP2FlagHackPass::Run(u32 start, u32 end, EEINST* inst_cache)
 			return true;
 		}
 
-		// The delay slot of a likely branch is skipped when the branch is not taken, so nothing before the branch may rely
-		// on a flag instruction in there.
-		if ((_Opcode_ >= 024 && _Opcode_ <= 027) || // BEQL, BNEL, BLEZL, BGTZL
-			(_Opcode_ == 001 && (_Rt_ & 0xe) == 2) || // BLTZL, BGEZL and their linking forms
-			((_Opcode_ == 020 || _Opcode_ == 021 || _Opcode_ == 022) && _Rs_ == 010 && (_Rt_ & 2))) // BC0xL, BC1xL, BC2xL
+		if (isLikelyBranch())
 		{
 			CommitAllFlags();
 			return true;

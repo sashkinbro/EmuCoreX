@@ -153,6 +153,17 @@ static void eeSharedStoreVu0QFromXmm_emit_oaknut(int xmmreg)
 	recEndOaknutEmit();
 }
 
+// Where COP2_VF_STICKY goes when its register is needed for something else. Never live across blocks.
+alignas(16) static u32 s_cop2_sticky[4];
+
+static void eeSharedStoreCop2Sticky_emit_oaknut(int xmmreg)
+{
+	recBeginOaknutEmit();
+	oakMoveAddressToReg(OAK_XSCRATCH2, s_cop2_sticky);
+	oakAsm->STR(oakQRegister(xmmreg), OAK_XSCRATCH2);
+	recEndOaknutEmit();
+}
+
 static void eeSharedLoadCop2Special_emit_oaknut(int special, int xmmreg)
 {
 	alignas(16) static constexpr u16 clip_weights[8] = {1, 4, 16, 0, 2, 8, 32, 0};
@@ -170,6 +181,10 @@ static void eeSharedLoadCop2Special_emit_oaknut(int special, int xmmreg)
 			break;
 		case COP2_CONST_CLIP:
 			oakMoveAddressToReg(OAK_XSCRATCH2, clip_weights);
+			oakAsm->LDR(oakQRegister(xmmreg), OAK_XSCRATCH2);
+			break;
+		case COP2_VF_STICKY:
+			oakMoveAddressToReg(OAK_XSCRATCH2, s_cop2_sticky);
 			oakAsm->LDR(oakQRegister(xmmreg), OAK_XSCRATCH2);
 			break;
 		default:
@@ -950,6 +965,9 @@ void _writebackXMMreg(int xmmreg)
             }
 			else if (xmmregs[xmmreg].reg == COP2_VF_Q) {
 				eeSharedStoreVu0QFromXmm_emit_oaknut(xmmreg);
+            }
+			else if (xmmregs[xmmreg].reg == COP2_VF_STICKY) {
+				eeSharedStoreCop2Sticky_emit_oaknut(xmmreg);
             }
 			else if (xmmregs[xmmreg].reg > 0) {
 				pxAssert(xmmregs[xmmreg].reg < 32);
