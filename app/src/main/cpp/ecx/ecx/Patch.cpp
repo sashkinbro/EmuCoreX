@@ -4,6 +4,7 @@
 #define _PC_ // disables MIPS opcode macros.
 
 #include "IopThread/IopBridge.h"
+#include "IopThread/IopThreadVm.h"
 #include "common/Assertions.h"
 #include "common/ByteSwap.h"
 #include "common/FileSystem.h"
@@ -187,7 +188,11 @@ void Patch::TrimPatchLine(std::string& buffer)
 	// check for comments at the end of a line
 	const std::string::size_type pos = buffer.find("//");
 	if (pos != std::string::npos)
+	{
 		buffer.erase(pos);
+		// "[Name] // comment" has to end with the bracket
+		StringUtil::StripWhitespace(&buffer);
+	}
 }
 
 bool Patch::ContainsPatchName(const std::vector<PatchGroup>& patch_list, const std::string_view patch_name)
@@ -740,6 +745,7 @@ u32 Patch::EnablePatches(const std::vector<PatchGroup>* patches, const std::vect
 		// Don't pass pointers to patch objects themselves here just in case the
 		// patches are reloaded twice in a row before this event makes it.
 		Host::RunOnCPUThread([patches, enable_immediately_list]() {
+			IopThread::VmHold iop_hold;
 			for (const PatchGroup& group : *patches)
 			{
 				const bool apply_immediately = std::find(
@@ -776,12 +782,16 @@ u32 Patch::EnablePatches(const std::vector<PatchGroup>* patches, const std::vect
 void Patch::ReloadPatches(const std::string& serial, u32 crc, bool reload_files, bool reload_enabled_list, bool verbose,
 	bool verbose_if_changed)
 {
+	// The IOP thread applies its own patches from these lists once a frame.
+	IopThread::VmHold iop_hold;
+
 	reload_files |= (s_patches_crc != crc);
 	s_patches_crc = crc;
 
 	if (reload_files)
 	{
 		s_gamedb_patches.clear();
+		s_active_gamedb_dynamic_patches.clear(); // reloaded below, they must not pile up
 
 		const GameDatabaseSchema::GameEntry* game = GameDatabase::findGame(serial);
 		if (game)
@@ -819,6 +829,8 @@ void Patch::ReloadPatches(const std::string& serial, u32 crc, bool reload_files,
 
 void Patch::UpdateActivePatches(bool reload_enabled_list, bool verbose, bool verbose_if_changed, bool apply_new_patches)
 {
+	IopThread::VmHold iop_hold;
+
 	if (reload_enabled_list)
 		ReloadEnabledLists();
 
