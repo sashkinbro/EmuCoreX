@@ -1469,6 +1469,8 @@ void Achievements::HandleAchievementProgressIndicatorUpdateEvent(const rc_client
 {
 	DevCon.WriteLn("Achievements: Updating progress indicator: %u (%s): %s", event->achievement->id, event->achievement->title,
 		event->achievement->measured_progress);
+	if (!s_active_progress_indicator.has_value())
+		return;
 	s_active_progress_indicator->achievement = event->achievement;
 	s_active_progress_indicator->active = true;
 }
@@ -1486,11 +1488,11 @@ void Achievements::HandleServerDisconnectedEvent(const rc_client_event_t* event)
 {
 	Console.Warning("Achievements: Server disconnected.");
 
-	MTGS::RunOnGSThread([]() {
+	MTGS::RunOnGSThread([icon = s_game_icon]() {
 		if (ImGuiManager::InitializeFullscreenUI())
 		{
 			ImGuiFullscreen::AddNotification("achievements_disconnect", Host::OSD_ERROR_DURATION, TRANSLATE_STR("Achievements", "Achievements Disconnected"),
-				TRANSLATE_STR("Achievements", "An unlock request could not be completed. We will keep retrying to submit this request."), s_game_icon);
+				TRANSLATE_STR("Achievements", "An unlock request could not be completed. We will keep retrying to submit this request."), icon);
 		}
 	});
 }
@@ -1499,11 +1501,11 @@ void Achievements::HandleServerReconnectedEvent(const rc_client_event_t* event)
 {
 	Console.Warning("Achievements: Server reconnected.");
 
-	MTGS::RunOnGSThread([]() {
+	MTGS::RunOnGSThread([icon = s_game_icon]() {
 		if (ImGuiManager::InitializeFullscreenUI())
 		{
 			ImGuiFullscreen::AddNotification("achievements_reconnect", Host::OSD_INFO_DURATION, TRANSLATE_STR("Achievements", "Achievements Reconnected"),
-				TRANSLATE_STR("Achievements", "All pending unlock requests have completed."), s_game_icon);
+				TRANSLATE_STR("Achievements", "All pending unlock requests have completed."), icon);
 		}
 	});
 }
@@ -1521,6 +1523,9 @@ void Achievements::ResetClient()
 
 	if (!IsActive())
 		return;
+
+	// The reset hides indicators, which the GS thread draws under this lock.
+	const auto lock = GetLock();
 
 	Console.WriteLn("Achievements: Reset client");
 	rc_client_reset(s_client);
