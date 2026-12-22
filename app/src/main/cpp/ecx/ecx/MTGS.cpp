@@ -263,7 +263,8 @@ void MTGS::PostVsyncStart(bool registers_written)
 	remainder[0] = GSCSRr;
 	remainder[1] = GSIMR._u32;
 	(GSRegSIGBLID&)remainder[2] = GSSIGLBLID;
-	remainder[4] = static_cast<u32>(registers_written);
+	// The second quadword can lie on the other side of the ring's end.
+	*(u32*)&RingBuffer[(s_packet_writepos + 1) & RingBufferMask] = static_cast<u32>(registers_written);
 	s_packet_writepos = (s_packet_writepos + 2) & RingBufferMask;
 
 	SendDataPacket();
@@ -605,7 +606,8 @@ void MTGS::MainLoop()
 							((GSRegSIGBLID&)RingBuffer.Regs[0x1080]) = (GSRegSIGBLID&)remainder[2];
 
 							// CSR & 0x2000; is the pageflip id.
-							GSvsync((((u32&)RingBuffer.Regs[0x1000]) & 0x2000) ? 0 : 1, remainder[4] != 0);
+							GSvsync((((u32&)RingBuffer.Regs[0x1000]) & 0x2000) ? 0 : 1,
+								*(u32*)&RingBuffer[(datapos + 1) & RingBufferMask] != 0);
 
 							s_QueuedFrameCount.fetch_sub(1);
 							if (s_VsyncSignalListener.exchange(false))
@@ -1167,8 +1169,12 @@ void MTGS::SetSoftwareRendering(bool software, GSInterlaceMode interlace, bool d
 	});
 
 	// See note in ApplySettings() for reasoning here.
-	if (EmuConfig.GS.HWDownloadMode == GSHardwareDownloadMode::Unsynchronized)
+	// In both modes the EE thread reads the memory of the renderer which is being replaced.
+	if (EmuConfig.GS.HWDownloadMode == GSHardwareDownloadMode::Unsynchronized ||
+		EmuConfig.GS.HWDownloadMode == GSHardwareDownloadMode::Asynchronous)
+	{
 		WaitGS(false, false, false);
+	}
 }
 
 void MTGS::ToggleSoftwareRendering()
