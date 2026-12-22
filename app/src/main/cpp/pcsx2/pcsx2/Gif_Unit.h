@@ -13,6 +13,7 @@
 // FIXME common path ?
 #include "common/boost_spsc_queue.hpp"
 #include "common/Console.h"
+#include "common/StreamCopy.h"
 
 struct GS_Packet;
 #ifdef EMUCOREX_ENABLE_NATIVE_SELF_TESTS
@@ -417,7 +418,7 @@ struct Gif_Path
 			}
 		}
 		pxAssertMsg(curSize + size <= buffSize, "Gif Path Buffer Overflow!");
-		memcpy(&buffer[curSize], pMem, size);
+		StreamCopy(&buffer[curSize], pMem, size);
 		curSize += size;
 	}
 

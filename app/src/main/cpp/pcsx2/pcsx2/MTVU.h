@@ -19,8 +19,11 @@
 // - ring-buffer has no complete pending packets when read_pos==write_pos
 class VU_Thread final {
 	static const s32 buffer_size = (_1mb * 16) / sizeof(s32);
+	// Data of a packet starts at a multiple of 16 bytes: see StreamCopy()
+	static constexpr s32 DATA_ALIGN = 16 / sizeof(u32);
+	static constexpr s32 AlignData(s32 pos) { return (pos + DATA_ALIGN - 1) & ~(DATA_ALIGN - 1); }
 
-	u32 buffer[buffer_size];
+	alignas(__cachelinesize) u32 buffer[buffer_size];
 	// Note: keep atomic on separate cache line to avoid CPU conflict
 	alignas(__cachelinesize) std::atomic<int> m_ato_write_pos;    // Only modified by EE thread
 	alignas(__cachelinesize) std::atomic<u64> m_ato_read_sequence; // Monotonic consumer progress
@@ -188,6 +191,7 @@ private:
 
 	void Write(u32 val);
 	void Write(const void* src, u32 size);
+	void WriteAligned(const void* src, u32 size);
 	void WriteRegs(VIFregisters* src);
 
 	u64 AllocPacketOrder();

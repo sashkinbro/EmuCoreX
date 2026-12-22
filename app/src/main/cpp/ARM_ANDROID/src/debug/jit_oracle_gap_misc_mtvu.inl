@@ -536,14 +536,152 @@ static void QueueTests()
     consumer.join();
     Check(received == kItems && wrongOrder == 0, "mtvu-xgkick packet queue keeps every item and the order between two threads");
 }
+
+// StreamCopy writes every byte of its range and nothing else, whatever the size and alignment.
+static void StreamCopyTests()
+{
+    std::mt19937 rng(20261222);
+    std::vector<u8> source(1024), dest(1024), expected(1024);
+    for (u8& byte : source)
+        byte = static_cast<u8>(rng());
+    u32 wrong = 0;
+    for (u32 size = 0; size <= 330; ++size)
+    {
+        for (u32 k = 0; k < 64; ++k)
+        {
+            const u32 to = 64 + k % 16, from = (k * 7) % 64;
+            std::fill(dest.begin(), dest.end(), static_cast<u8>(k));
+            expected = dest;
+            std::copy_n(source.begin() + from, size, expected.begin() + to);
+            StreamCopy(dest.data() + to, source.data() + from, size);
+            wrong += dest != expected;
+        }
+    }
+    Check(wrong == 0, "mtvu-xgkick packet copy writes its bytes and no others at every size and alignment");
+}
+
+// UNPACKs and data writes of random sizes through the ring to the VU thread, several times round it, against the same
+// UNPACKs run directly. The data that follows each packet's words must arrive whole at every alignment and at the wrap.
+static void RingUnpackTests()
+{
+    using namespace GapVif;
+    std::mt19937 rng(20261222);
+    std::vector<u8> source(64 * 1024);
+    for (u8& byte : source)
+        byte = static_cast<u8>(rng());
+    // Without V2 and V3: their W lane differs between the direct unpacker and the recompiled one (see IgnoreUndefinedW).
+    static constexpr u32 formats[] = {0, 1, 2, 12, 13, 14};
+    struct Packet
+    {
+        Cfg cfg;
+        u32 from, size; // in bytes; cfg.num 0 with writeData: a plain data write
+        bool writeData;
+    };
+
+    EmuConfig.Cpu.Recompiler.EnableVU1 = true;
+    std::memset(VU1.Mem, 0, 0x4000);
+    VifUnpackSSE_Init();
+    resetNewVif(1);
+    u32 wrong = 0, chunks = 0;
+    u64 sent = 0;
+    std::vector<u8> before(0x4000), expected(0x4000);
+    EmuConfig.Speedhacks.vuThread = true;
+    vu1Thread.Open();
+    for (; chunks < 1000; ++chunks)
+    {
+        std::vector<Packet> packets(200);
+        for (Packet& p : packets)
+        {
+            p.writeData = rng() % 8 == 0;
+            p.from = (rng() % 4096) * 4;
+            Cfg& c = p.cfg;
+            c.idx = 1;
+            if (p.writeData)
+            {
+                p.size = (1 + rng() % 64) * 4;
+                c.addr = (rng() % 0xf00) * 4;
+                continue;
+            }
+            c.fmt = formats[rng() % std::size(formats)];
+            c.usn = rng() & 1;
+            c.maskBit = rng() % 4 == 0;
+            c.mask = rng();
+            c.mode = rng() % 3;
+            c.wl = 1 + rng() % 4;
+            c.cl = c.wl + rng() % 3;
+            c.num = rng() % 4 ? 1 + rng() % 32 : 1 + rng() % 255;
+            c.addr = (rng() % 0x400) * 16;
+            for (u32 i = 0; i < 4; ++i)
+                c.row[i] = rng(), c.col[i] = rng();
+            p.size = (Consumed(c) + 4) & ~3u;
+        }
+        const auto prepare = [&](const Cfg& c) {
+            std::memcpy(&vif1.MaskRow, c.row, 16);
+            std::memcpy(&vif1.MaskCol, c.col, 16);
+            vif1.cmd = static_cast<int>(c.fmt | (c.maskBit ? 0x10u : 0u) | 0x60u);
+            vif1.usn = static_cast<u8>(c.usn);
+            vif1.cl = 0;
+            vif1.tag.addr = c.addr;
+            vif1.start_aligned = 1;
+            vif1Regs.num = c.num;
+            vif1Regs.mode = c.mode;
+            vif1Regs.mask = c.mask;
+            vif1Regs.cycle.cl = static_cast<u8>(c.cl);
+            vif1Regs.cycle.wl = static_cast<u8>(c.wl);
+        };
+
+        EmuConfig.Speedhacks.vuThread = false;
+        std::memcpy(before.data(), VU1.Mem, 0x4000);
+        for (const Packet& p : packets)
+        {
+            if (p.writeData)
+            {
+                std::memcpy(VU1.Mem + p.cfg.addr, source.data() + p.from, p.size);
+                continue;
+            }
+            prepare(p.cfg);
+            _nVifUnpack(1, source.data() + p.from, p.cfg.mode, false);
+        }
+        std::memcpy(expected.data(), VU1.Mem, 0x4000);
+        std::memcpy(VU1.Mem, before.data(), 0x4000);
+
+        EmuConfig.Speedhacks.vuThread = true;
+        for (const Packet& p : packets)
+        {
+            sent += p.size;
+            if (p.writeData)
+            {
+                vu1Thread.WriteDataMem(p.cfg.addr, source.data() + p.from, p.size);
+                continue;
+            }
+            prepare(p.cfg);
+            vu1Thread.WriteCol(vif1);
+            vu1Thread.WriteRow(vif1);
+            vu1Thread.VifUnpack(vif1, vif1Regs, source.data() + p.from, p.size);
+        }
+        vu1Thread.WaitVU(SYNCPROF_CALLER(Internal));
+        wrong += std::memcmp(expected.data(), VU1.Mem, 0x4000) != 0;
+        std::memcpy(VU1.Mem, expected.data(), 0x4000);
+    }
+    vu1Thread.Close();
+    EmuConfig.Speedhacks.vuThread = false;
+    resetNewVif(1);
+    std::printf("GAP mtvu-xgkick: %llu MB through the ring to the VU thread, %u of %u chunks wrong\n",
+        static_cast<unsigned long long>(sent >> 20), wrong, chunks);
+    Check(wrong == 0 && sent > (40u << 20), "mtvu-xgkick UNPACKs through the ring leave the same memory as direct ones");
+}
 } // namespace GapMtvu
 
 void GapMtvuXgkickTests()
 {
     GapMtvu::QueueTests();
+    GapMtvu::StreamCopyTests();
     GapEnv env;
     if (env.ok)
+    {
+        GapMtvu::RingUnpackTests();
         GapMtvu::Run();
+    }
 }
 #else
 void GapMtvuXgkickTests() { Check(false, "mtvu-xgkick needs a debug oracle build (EMUCOREX_ENABLE_NATIVE_SELF_TESTS, !NDEBUG)"); }

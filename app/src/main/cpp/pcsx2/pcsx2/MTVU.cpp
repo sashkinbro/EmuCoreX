@@ -251,6 +251,7 @@ void VU_Thread::ExecuteRingBuffer()
 					Read(&vif.tag, vif_copy_size);
 					ReadRegs(&vifRegs);
 					u32 size = Read();
+					m_read_pos = AlignData(m_read_pos);
 					MTVU_Unpack(&buffer[m_read_pos], vifRegs);
 					m_read_pos += size_u32(size);
 					break;
@@ -442,6 +443,13 @@ __fi void VU_Thread::Write(const void* src, u32 size)
 	m_write_pos += size_u32(size);
 }
 
+__fi void VU_Thread::WriteAligned(const void* src, u32 size)
+{
+	m_write_pos = AlignData(m_write_pos);
+	StreamCopy(GetWritePtr(), src, size);
+	m_write_pos += size_u32(size);
+}
+
 __fi void VU_Thread::WriteRegs(VIFregisters* src)
 {
 	VIFregistersMTVU* dest = (VIFregistersMTVU*)GetWritePtr();
@@ -607,12 +615,12 @@ void VU_Thread::VifUnpack(vifStruct& _vif, VIFregisters& _vifRegs, const u8* dat
 {
 	MTVU_LOG("MTVU - VifUnpack!");
 	u32 vif_copy_size = (u32)((uptr)&_vif.StructEnd - (uptr)&_vif.tag);
-	ReserveSpace(1 + size_u32(vif_copy_size) + size_u32(sizeof(VIFregistersMTVU)) + 1 + size_u32(size));
+	ReserveSpace(1 + size_u32(vif_copy_size) + size_u32(sizeof(VIFregistersMTVU)) + 1 + DATA_ALIGN + size_u32(size));
 	Write(MTVU_VIF_UNPACK);
 	Write(&_vif.tag, vif_copy_size);
 	WriteRegs(&_vifRegs);
 	Write(size);
-	Write(data, size);
+	WriteAligned(data, size);
 	CommitOrDefer();
 }
 
