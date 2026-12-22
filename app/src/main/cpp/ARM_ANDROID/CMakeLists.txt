@@ -235,7 +235,6 @@ if(EMUCOREX_LINK_UPSTREAM_PCSX2)
 	add_subdirectory("${PCSX2_UPSTREAM_DIR}/3rdparty/cubeb" "${CMAKE_CURRENT_BINARY_DIR}/upstream/cubeb" EXCLUDE_FROM_ALL)
 
 	add_subdirectory("${PCSX2_UPSTREAM_DIR}/common" "${CMAKE_CURRENT_BINARY_DIR}/upstream/common")
-	emucorex_remove_target_sources(common "DynamicLibrary.cpp" "Linux/LnxHostSys.cpp" "Linux/LnxMisc.cpp")
 	target_sources(common PRIVATE
 		"${CMAKE_CURRENT_LIST_DIR}/src/platform/android_dynamic_library.cpp"
 		"${CMAKE_CURRENT_LIST_DIR}/src/platform/android_hostsys.cpp"
@@ -267,8 +266,6 @@ if(EMUCOREX_LINK_UPSTREAM_PCSX2)
 	)
 	emucorex_remove_target_sources(PCSX2
 		"Achievements.cpp"
-		"Host/SDLAudioStream.cpp"
-		"Input/SDLInputSource.cpp"
 	)
 	target_sources(PCSX2 PRIVATE
 		"${CMAKE_CURRENT_LIST_DIR}/src/integration/pcsx2_achievements_android.cpp"

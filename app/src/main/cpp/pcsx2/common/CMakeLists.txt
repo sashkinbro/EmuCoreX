@@ -12,7 +12,6 @@ target_sources(common PRIVATE
 	Assertions.cpp
 	Console.cpp
 	CrashHandler.cpp
-	DynamicLibrary.cpp
 	Error.cpp
 	FastJmp.cpp
 	FileSystem.cpp
@@ -22,7 +21,6 @@ target_sources(common PRIVATE
 	MemoryInterface.cpp
 	MemorySettingsInterface.cpp
 	MD5Digest.cpp
-	PrecompiledHeader.cpp
 	Perf.cpp
 	ProgressCallback.cpp
 	ReadbackSpinManager.cpp
@@ -62,7 +60,6 @@ target_sources(common PRIVATE
 	MemoryInterface.h
 	MemorySettingsInterface.h
 	MD5Digest.h
-	MRCHelpers.h
 	Path.h
 	PrecompiledHeader.h
 	ProgressCallback.h
@@ -165,9 +162,7 @@ elseif(APPLE)
 	)
 else()
 	target_sources(common PRIVATE
-		Linux/LnxHostSys.cpp
 		Linux/LnxThreads.cpp
-		Linux/LnxMisc.cpp
 	)
 	target_include_directories(common PRIVATE
 		${DBUS_INCLUDE_DIRS}
@@ -184,7 +179,6 @@ else()
 	endif()
 endif()
 
-set_source_files_properties(PrecompiledHeader.cpp PROPERTIES HEADER_FILE_ONLY TRUE)
 
 if(USE_VTUNE)
 	target_link_libraries(common PUBLIC Vtune::Vtune)

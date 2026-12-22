@@ -97,7 +97,6 @@ set(pcsx2Sources
 	Patch.cpp
 	Pcsx2Config.cpp
 	PerformanceMetrics.cpp
-	PrecompiledHeader.cpp
 	R3000A.cpp
 	R3000AInterpreter.cpp
 	R3000AOpcodeTables.cpp
@@ -590,13 +589,10 @@ set(pcsx2GSHeaders
 	GS/Renderers/HW/GSTextureCache.h
 	GS/Renderers/HW/GSTextureReplacements.h
 	GS/Renderers/HW/GSVertexHW.h
-	GS/Renderers/SW/GSDrawScanlineCodeGenerator.all.h
 	GS/Renderers/SW/GSDrawScanline.h
-	GS/Renderers/SW/GSNewCodeGenerator.h
 	GS/Renderers/SW/GSRasterizer.h
 	GS/Renderers/SW/GSRendererSW.h
 	GS/Renderers/SW/GSScanlineEnvironment.h
-	GS/Renderers/SW/GSSetupPrimCodeGenerator.all.h
 	GS/Renderers/SW/GSTextureCacheSW.h
 	GS/Renderers/SW/GSVertexSW.h
 	)
@@ -910,8 +906,7 @@ set(pcsx2DebugToolsHeaders
 
 set(pcsx2HostSources
 	Host/AudioStream.cpp
-	Host/CubebAudioStream.cpp
-	Host/SDLAudioStream.cpp)
+	Host/CubebAudioStream.cpp)
 
 set(pcsx2HostHeaders
 	Host/AudioStream.h
@@ -937,7 +932,6 @@ set(pcsx2ImGuiHeaders
 set(pcsx2InputSources
 	Input/InputManager.cpp
 	Input/InputSource.cpp
-	Input/SDLInputSource.cpp
 )
 set(pcsx2InputHeaders
 	Input/InputManager.h
@@ -1012,26 +1006,6 @@ set(pcsx2ps2Headers
 	ps2/pgif.h
 	ps2/HwInternal.h
 	ps2/Iop/IopHw_Internal.h)
-
-# RDebug sources
-set(pcsx2RDebugSources
-	RDebug/deci2.cpp
-	RDebug/deci2_dbgp.cpp
-	RDebug/deci2_dcmp.cpp
-	RDebug/deci2_drfp.cpp
-	RDebug/deci2_iloadp.cpp
-	RDebug/deci2_netmp.cpp
-	RDebug/deci2_ttyp.cpp)
-
-# RDebug headers
-set(pcsx2RDebugHeaders
-	RDebug/deci2_dbgp.h
-	RDebug/deci2_dcmp.h
-	RDebug/deci2_drfp.h
-	RDebug/deci2.h
-	RDebug/deci2_iloadp.h
-	RDebug/deci2_netmp.h
-	RDebug/deci2_ttyp.h)
 
 # Recording sources
 set(rec_src "Recording")
@@ -1321,7 +1295,6 @@ target_include_directories(PCSX2_FLAGS INTERFACE
 	"${FFMPEG_INCLUDE_DIRS}"
 )
 
-set_source_files_properties(PrecompiledHeader.cpp PROPERTIES HEADER_FILE_ONLY TRUE)
 if(COMMAND target_precompile_headers)
 	message("Using precompiled headers.")
 	target_precompile_headers(PCSX2_FLAGS INTERFACE PrecompiledHeader.h)
