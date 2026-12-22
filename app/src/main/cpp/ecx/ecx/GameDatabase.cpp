@@ -1598,7 +1598,7 @@ const GameDatabase::HashDatabaseEntry* GameDatabase::lookupHash(
 	for (size_t track = 1; track < num_tracks; track++)
 	{
 		const auto audio_iter = s_track_hash_to_entry_map.find(tracks[track]);
-		if (audio_iter != s_track_hash_to_entry_map.end())
+		if (audio_iter == s_track_hash_to_entry_map.end())
 		{
 			fmt::format_to(std::back_inserter(*match_error),
 				TRANSLATE_FS("GameDatabase", "Track {0} with hash {1} is not found in database.\n"), track + 1,
