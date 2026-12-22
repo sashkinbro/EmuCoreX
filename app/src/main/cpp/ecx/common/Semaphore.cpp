@@ -5,6 +5,7 @@
 #include "common/Assertions.h"
 #include "common/HostSys.h"
 
+#include <cerrno>
 #include <limits>
 
 // --------------------------------------------------------------------------------------
@@ -201,7 +202,9 @@ void Threading::KernelSemaphore::Post()
 
 void Threading::KernelSemaphore::Wait()
 {
-	sem_wait(&m_sema);
+	// A signal handler can end the wait early. Nobody has posted then.
+	while (sem_wait(&m_sema) != 0 && errno == EINTR)
+		;
 }
 
 bool Threading::KernelSemaphore::TimedWait(u32 microseconds)
