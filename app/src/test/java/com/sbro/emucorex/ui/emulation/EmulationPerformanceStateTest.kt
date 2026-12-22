@@ -28,6 +28,42 @@ class EmulationPerformanceStateTest {
         assertEquals("%.1f".format(44f), waiting.fps)
     }
 
+    private fun levels(vararg vps: Float, fullRate: Float = 60f): List<EmulationSpeedLevel> {
+        var level = EmulationSpeedLevel.Full
+        return vps.map { rate ->
+            val raw = "$rate\n${rate * 100f / fullRate}\nFPS: $rate | VPS: $rate"
+            level = requireNotNull(
+                parseEmulationPerformanceSnapshot(raw, FPS_OVERLAY_MODE_DETAILED, "Unknown", level)
+            ).speedLevel
+            level
+        }
+    }
+
+    @Test
+    fun speedLevelCountsLostFramesAtBothRates() {
+        for (rate in listOf(50f, 60f)) {
+            assertEquals(EmulationSpeedLevel.Full, levels(rate - 1f, fullRate = rate).last())
+            assertEquals(EmulationSpeedLevel.Full, levels(rate - 2.8f, fullRate = rate).last())
+            assertEquals(EmulationSpeedLevel.Reduced, levels(rate - 3.2f, fullRate = rate).last())
+            assertEquals(EmulationSpeedLevel.Reduced, levels(rate - 4.8f, fullRate = rate).last())
+            assertEquals(EmulationSpeedLevel.Low, levels(rate - 5.2f, fullRate = rate).last())
+            assertEquals(EmulationSpeedLevel.Full, levels(rate + 1f, fullRate = rate).last())
+            assertEquals(EmulationSpeedLevel.Turbo, levels(rate * 2f, fullRate = rate).last())
+        }
+    }
+
+    @Test
+    fun speedLevelDoesNotFlickerAroundALimit() {
+        assertEquals(
+            listOf(EmulationSpeedLevel.Reduced, EmulationSpeedLevel.Reduced, EmulationSpeedLevel.Reduced, EmulationSpeedLevel.Full),
+            levels(56.8f, 57.2f, 57.8f, 58.2f)
+        )
+        assertEquals(
+            listOf(EmulationSpeedLevel.Low, EmulationSpeedLevel.Low, EmulationSpeedLevel.Reduced, EmulationSpeedLevel.Reduced),
+            levels(54.8f, 55.8f, 56.2f, 55.2f)
+        )
+    }
+
     @Test
     fun incompleteSnapshotsDoNotReplaceLiveMonitoring() {
         for (raw in listOf("", "44.0", "44.0\n88.0", "invalid\n88.0\nFPS", "44.0\ninvalid\nFPS")) {

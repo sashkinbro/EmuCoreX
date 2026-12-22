@@ -1874,7 +1874,12 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
         val raw = NativeApp.getPerformanceMetricsSnapshot().orEmpty()
         if (raw.isBlank()) return
 
-        _performanceState.value = parseEmulationPerformanceSnapshot(raw, state.fpsOverlayMode, performanceCpuName) ?: return
+        _performanceState.value = parseEmulationPerformanceSnapshot(
+            raw,
+            state.fpsOverlayMode,
+            performanceCpuName,
+            _performanceState.value.speedLevel
+        ) ?: return
     }
 
     fun startEmulation(

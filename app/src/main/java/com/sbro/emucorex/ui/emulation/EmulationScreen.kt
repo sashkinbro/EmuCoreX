@@ -2769,11 +2769,12 @@ private fun BoxScope.EmulationPerformanceOverlay(
         if (uiState.fpsOverlayMode == FPS_OVERLAY_MODE_SIMPLE) {
             SimpleFpsCounter(
                 fps = performance.fps,
+                speedLevel = performance.speedLevel,
                 fontScale = uiState.fpsOverlayScale / 100f
             )
         } else {
             SystemPerformanceHud(
-                speedPercent = performance.speedPercent,
+                speedLevel = performance.speedLevel,
                 text = performance.overlayText,
                 fixedHeaderLine = uiState.performanceOverlayHeader,
                 isRightCorner = uiState.fpsOverlayCorner.isRightOverlayCorner(),
@@ -8339,6 +8340,7 @@ private fun LiveSelectionChip(
 @Composable
 private fun SimpleFpsCounter(
     fps: String,
+    speedLevel: EmulationSpeedLevel,
     fontScale: Float
 ) {
     val safeScale = fontScale.coerceIn(0.75f, 2f)
@@ -8375,10 +8377,10 @@ private fun SimpleFpsCounter(
                     fontSize = 14.sp * safeScale,
                     lineHeight = 18.sp * safeScale
                 ),
-                color = if (fps.replace(',', '.').toFloatOrNull()?.let { it >= 55f } == true) {
-                    Color(0xFF50D9A0)
-                } else {
-                    Color(0xFFFFB85C)
+                color = when (speedLevel) {
+                    EmulationSpeedLevel.Low -> Color(0xFFFF5A5A)
+                    EmulationSpeedLevel.Reduced -> Color(0xFFFFB85C)
+                    else -> Color(0xFF50D9A0)
                 }
             )
         }
@@ -8452,7 +8454,7 @@ private val PerformanceHighlightLabels = listOf(
 
 @Composable
 private fun SystemPerformanceHud(
-    speedPercent: Float,
+    speedLevel: EmulationSpeedLevel,
     text: String,
     fixedHeaderLine: String,
     isRightCorner: Boolean = false,
@@ -8465,11 +8467,12 @@ private fun SystemPerformanceHud(
     }
     val mainLines = lines.mainLines
     val bottomLines = lines.bottomLines
-    val mainText = remember(mainLines) {
-        if (mainLines.isEmpty()) "" else mainLines.joinToString("\n")
+    // Kept while nothing in them changes, so that neither is laid out again for a change in the other
+    val mainText = remember(mainLines, speedLevel) {
+        buildPerformanceAnnotatedText(mainLines.joinToString("\n"), speedLevel)
     }
     val bottomText = remember(bottomLines) {
-        if (bottomLines.isEmpty()) "" else bottomLines.joinToString("\n")
+        buildPerformanceAnnotatedText(bottomLines.joinToString("\n"), EmulationSpeedLevel.Full)
     }
     val baseLabelStyle = MaterialTheme.typography.labelMedium
     val mainStyle = remember(baseLabelStyle, safeScale) {
@@ -8501,7 +8504,7 @@ private fun SystemPerformanceHud(
     ) {
         if (mainText.isNotEmpty()) {
             Text(
-                text = buildPerformanceAnnotatedText(mainText, speedPercent),
+                text = mainText,
                 modifier = Modifier.fillMaxWidth(),
                 style = mainStyle,
                 color = Color.White.copy(alpha = 0.97f),
@@ -8514,7 +8517,7 @@ private fun SystemPerformanceHud(
                 Spacer(modifier = Modifier.height(4.dp * safeScale))
             }
             Text(
-                text = buildPerformanceAnnotatedText(bottomText, speedPercent),
+                text = bottomText,
                 modifier = Modifier.fillMaxWidth(),
                 style = bottomStyle,
                 color = Color.White.copy(alpha = 0.97f),
@@ -8525,13 +8528,13 @@ private fun SystemPerformanceHud(
     }
 }
 
-private fun buildPerformanceAnnotatedText(text: String, speedPercent: Float): AnnotatedString {
-    val speedColor = when {
-        speedPercent < 90f -> Color(0xFFFF5A5A)
-        speedPercent < 99f -> Color(0xFFFFC04D)
-        speedPercent <= 101f -> Color(0xFF7CFF7C)
-        speedPercent <= 110f -> Color(0xFF9BE870)
-        else -> Color(0xFF59D2FF)
+private fun buildPerformanceAnnotatedText(text: String, speedLevel: EmulationSpeedLevel): AnnotatedString {
+    val speedColor = when (speedLevel) {
+        EmulationSpeedLevel.Low -> Color(0xFFFF5A5A)
+        EmulationSpeedLevel.Reduced -> Color(0xFFFFC04D)
+        EmulationSpeedLevel.Full -> Color(0xFF7CFF7C)
+        EmulationSpeedLevel.Fast -> Color(0xFF9BE870)
+        EmulationSpeedLevel.Turbo -> Color(0xFF59D2FF)
     }
     return buildAnnotatedString {
         append(text)
