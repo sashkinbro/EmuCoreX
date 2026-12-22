@@ -1321,7 +1321,9 @@ extern "C" JNIEXPORT jint JNICALL Java_com_sbro_emucorex_core_NativeApp_convertC
 			env->ExceptionClear();
 	}
 
-	std::fclose(output);
+	// The last buffered bytes are written here, and the storage can be full.
+	if (std::fclose(output) != 0 && result == 0)
+		result = -7;
 	chd_close(chd);
 	if (result != 0)
 		std::remove(target.c_str());
