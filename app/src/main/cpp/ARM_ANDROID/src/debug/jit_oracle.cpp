@@ -3315,6 +3315,8 @@ void CompareIOP(const IOPSnapshot& expected, const IOPSnapshot& actual, const ch
     Check(same, name);
 }
 
+static bool s_same_code_page = false; // for tests that compare the code of two programs: always the rewritten page
+
 EESnapshot RunEEProgram(bool jit, const std::vector<u32>& program, bool multiBlock = false,
     const u64* initial_gpr = nullptr, const u32* initial_cp0 = nullptr,
     const GPR_reg* initial_gpr_full = nullptr, const u32* initial_fpr = nullptr, const u32* initial_fcr = nullptr,
@@ -3352,7 +3354,7 @@ EESnapshot RunEEProgram(bool jit, const std::vector<u32>& program, bool multiBlo
         u32 hash = 2166136261u;
         for (const u32 word : code)
             hash = (hash ^ word) * 16777619u;
-        if ((hash >> 16) & 1)
+        if (((hash >> 16) & 1) && !s_same_code_page)
             mmap_ResetBlockTracking();
         else
             for (u32 at = 0; at < code.size() * 4 + __pagesize; at += __pagesize)

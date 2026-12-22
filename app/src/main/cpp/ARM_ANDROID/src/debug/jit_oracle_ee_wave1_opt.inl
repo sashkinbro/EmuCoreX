@@ -63,12 +63,14 @@ static void EeWave1OptTests()
 
         // Measure emitted code bytes: with_cache must match with_nops exactly when EnableEECache == false.
         std::vector<JitBlockProfile> prof_without, prof_nops, prof_with;
+        s_same_code_page = true;
         RunEEProgram(true, without_cache, false, gpr);
         EE_JitGetBlockProfiles(prof_without);
         RunEEProgram(true, with_nops, false, gpr);
         EE_JitGetBlockProfiles(prof_nops);
         RunEEProgram(true, with_cache, false, gpr);
         EE_JitGetBlockProfiles(prof_with);
+        s_same_code_page = false;
         u32 bytes_without = 0, bytes_with_nops = 0, bytes_with = 0;
         for (const auto& p : prof_without) if (p.startpc == 0x00100000u) bytes_without = p.host_size;
         for (const auto& p : prof_nops) if (p.startpc == 0x00100000u) bytes_with_nops = p.host_size;
