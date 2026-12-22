@@ -12408,62 +12408,38 @@ void GSRendererHW::ClearGSLocalMemory(const GSOffset& off, const GSVector4i& r, 
 	const GSVector2i& pgs = GSLocalMemory::m_psm[psm].pgs;
 	if (left == 0 && top >= 0 && (top & (pgs.y - 1)) == 0 && (right & (pgs.x - 1)) == 0 && pages_wide <= fbw)
 	{
-		const u32 pixels_per_page = pgs.x * pgs.y;
 		const int page_aligned_bottom = (bottom & ~(pgs.y - 1));
-		const u32 start_page = (off.bp() >> 5) + (static_cast<u32>(top) / static_cast<u32>(pgs.y)) * fbw;
+		u32 page = (off.bp() >> 5) + (static_cast<u32>(top) / static_cast<u32>(pgs.y)) * fbw;
 
-		if (format == GSLocalMemory::PSM_FMT_32)
+		// Both as the 32-bit words of local memory
+		u32 keep = drawing_mask;
+		u32 color = vert_color & ~drawing_mask;
+		if (format == GSLocalMemory::PSM_FMT_24)
 		{
-			const GSVector4i vcolor = GSVector4i(vert_color & ~drawing_mask);
-			const u32 iterations_per_page = (pages_wide * pixels_per_page) / 4;
-			const GSVector4i mask = GSVector4i(drawing_mask);
-			pxAssert((off.bp() & (GS_BLOCKS_PER_PAGE - 1)) == 0);
-			for (u32 current_page = start_page; top < page_aligned_bottom; top += pgs.y, current_page += fbw)
-			{
-				current_page &= (GS_MAX_PAGES - 1);
-				m_mem.MarkPageRangeWritten(current_page, pages_wide);
-				GSVector4i* ptr = reinterpret_cast<GSVector4i*>(m_mem.vm8() + current_page * GS_PAGE_SIZE);
-				GSVector4i* const ptr_end = ptr + iterations_per_page;
-				if (drawing_mask)
-					GSMaskedFill(ptr, ptr_end, mask, vcolor);
-				else
-					GSVectorFill(ptr, ptr_end, vcolor);
-			}
-		}
-		else if (format == GSLocalMemory::PSM_FMT_24)
-		{
-			const GSVector4i mask = GSVector4i::xff000000() | GSVector4i(drawing_mask);
-			const GSVector4i vcolor = GSVector4i((vert_color & 0x00ffffffu) & ~drawing_mask);
-			const u32 iterations_per_page = (pages_wide * pixels_per_page) / 4;
-			pxAssert((off.bp() & (GS_BLOCKS_PER_PAGE - 1)) == 0);
-			for (u32 current_page = start_page; top < page_aligned_bottom; top += pgs.y, current_page += fbw)
-			{
-				current_page &= (GS_MAX_PAGES - 1);
-				m_mem.MarkPageRangeWritten(current_page, pages_wide);
-				GSVector4i* ptr = reinterpret_cast<GSVector4i*>(m_mem.vm8() + current_page * GS_PAGE_SIZE);
-				GSVector4i* const ptr_end = ptr + iterations_per_page;
-				GSMaskedFill(ptr, ptr_end, mask, vcolor);
-			}
+			keep |= 0xff000000u;
+			color &= 0x00ffffffu;
 		}
 		else if (format == GSLocalMemory::PSM_FMT_16)
 		{
 			const u16 converted_color = (((vert_color >> 16) & 0x8000) | ((vert_color >> 9) & 0x7C00) |
 			                            ((vert_color >> 6) & 0x7E0) | ((vert_color >> 3) & 0x1F)) & ~converted_mask;
-			const GSVector4i vcolor = GSVector4i::broadcast16(converted_color);
-			const GSVector4i mask = GSVector4i::broadcast16(converted_mask);
-			const u32 iterations_per_page = (pages_wide * pixels_per_page) / 8;
+			keep = converted_mask * 0x10001u;
+			color = converted_color * 0x10001u;
+		}
+
+		if (format <= GSLocalMemory::PSM_FMT_16)
+		{
 			pxAssert((off.bp() & (GS_BLOCKS_PER_PAGE - 1)) == 0);
-			for (u32 current_page = start_page; top < page_aligned_bottom; top += pgs.y, current_page += fbw)
-			{
-				current_page &= (GS_MAX_PAGES - 1);
-				m_mem.MarkPageRangeWritten(current_page, pages_wide);
-				GSVector4i* ptr = reinterpret_cast<GSVector4i*>(m_mem.vm8() + current_page * GS_PAGE_SIZE);
-				GSVector4i* const ptr_end = ptr + iterations_per_page;
-				if (converted_mask)
-					GSMaskedFill(ptr, ptr_end, mask, vcolor);
+			const auto fill = [keep, color](u8* start, u32 pages) {
+				GSVector4i* const ptr = reinterpret_cast<GSVector4i*>(start);
+				GSVector4i* const ptr_end = reinterpret_cast<GSVector4i*>(start + pages * GS_PAGE_SIZE);
+				if (keep)
+					GSMaskedFill(ptr, ptr_end, GSVector4i(keep), GSVector4i(color));
 				else
-					GSVectorFill(ptr, ptr_end, vcolor);
-			}
+					GSVectorFill(ptr, ptr_end, GSVector4i(color));
+			};
+			for (; top < page_aligned_bottom; top += pgs.y, page += fbw)
+				m_mem.FillPages(page, pages_wide, keep, color, fill);
 		}
 
 		if (top >= bottom)

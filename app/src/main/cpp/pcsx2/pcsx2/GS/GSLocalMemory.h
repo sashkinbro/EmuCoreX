@@ -482,6 +482,16 @@ public:
 	u64 m_write_seq = 1;
 	u64 m_page_stamp[GS_MAX_PAGES] = {};
 
+	// What FillPages() left in a page: every 32-bit word equals `color` in the bits outside `keep`, for as long
+	// as the page's stamp is still `stamp`.
+	struct PageFill
+	{
+		u32 keep = 0xffffffffu;
+		u32 color = 0;
+		u64 stamp = ~u64(0);
+	};
+	PageFill m_page_fill[GS_MAX_PAGES];
+
 public:
 	static constexpr GSSwizzleInfo swizzle32   {swizzleTables32,  0x00};
 	static constexpr GSSwizzleInfo swizzle32Z  {swizzleTables32,  0x18};
@@ -591,6 +601,48 @@ public:
 	/// Mark `count` consecutive pages from `first_page`, wrapping at the end of local memory.
 	void MarkPageRangeWritten(u32 first_page, u32 count);
 	void MarkAllPagesWritten();
+
+	/// Fills `count` whole pages from `first_page`, wrapping at the end of local memory: every 32-bit word becomes
+	/// (word & keep) | color, where `color` has no bits of `keep`. `fill(u8* start, u32 pages)` does the work, for
+	/// runs of pages. Games clear the same buffers to the same value every frame and the hardware renderer draws
+	/// to them on the GPU only, so pages that nothing wrote since they were filled like this are left alone, and
+	/// not marked as written either.
+	template <typename Fill>
+	void FillPages(u32 first_page, u32 count, u32 keep, u32 color, const Fill& fill)
+	{
+		pxAssert(!(color & keep));
+		const auto filled = [&](u32 i) {
+			const u32 page = (first_page + i) % GS_MAX_PAGES;
+			const PageFill& old = m_page_fill[page];
+			return old.stamp == m_page_stamp[page] && !(old.keep & ~keep) && (old.color & ~keep) == color;
+		};
+		for (u32 i = 0; i < count;)
+		{
+			if (filled(i))
+			{
+				i++;
+				continue;
+			}
+			const u32 page = (first_page + i) % GS_MAX_PAGES;
+			u32 run = 1;
+			while (i + run < count && page + run < GS_MAX_PAGES && !filled(i + run))
+				run++;
+			fill(m_vm8 + page * GS_PAGE_SIZE, run);
+			for (u32 p = page; p < page + run; p++)
+			{
+				// Bits that an earlier fill set and this one keeps are still known
+				PageFill& known = m_page_fill[p];
+				if (known.stamp != m_page_stamp[p])
+					known = PageFill();
+				known.color = (known.color & keep) | color;
+				known.keep &= keep;
+			}
+			MarkPageRangeWritten(page, run);
+			for (u32 p = page; p < page + run; p++)
+				m_page_fill[p].stamp = m_page_stamp[p];
+			i += run;
+		}
+	}
 
 	/// The step of the latest mark. Starts at 1 over stamps of 0.
 	__forceinline u64 WriteSeq() const { return m_write_seq; }
