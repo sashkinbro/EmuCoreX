@@ -1344,6 +1344,23 @@ static void runCase(const Ctx& c, const std::string& opKey, const std::vector<In
 	compareObs(c.area, exp, got, diffs, prog.empty() ? 0 : prog.back().mask);
 	g_nanOperandLanes = 0;
 	if (diffs.empty()) return;
+	// The sign of a NaN is exempt (see compareObs), but MAX and MINI compare it as an integer and may then pick another operand:
+	// a sequence whose first difference is such a sign shows nothing new after it.
+	for (size_t len = 1; len < prog.size(); ++len)
+	{
+		const std::vector<Ins> pre(prog.begin(), prog.begin() + len);
+		Obs pe{}, pg{};
+		runModel(c.area, pre, init, c.cfg, pe);
+		runJit(c.area, pre, init, pg);
+		bool nanSign = false, other = false;
+		const auto look = [&](u32 a, u32 b) {
+			if (a != b) (isNaN(a) && isNaN(b) ? nanSign : other) = true;
+		};
+		for (u32 i = 0; i < 128; ++i) look(pe.vf[i], pg.vf[i]);
+		for (u32 l = 0; l < 4; ++l) look(pe.acc[l], pg.acc[l]);
+		if (other) break;
+		if (nanSign) return;
+	}
 	if (prog.size() > 1 && std::getenv("X86P_SEQDBG"))
 	{
 		std::printf("SEQDBG %s tag=%s\n", ctxKey(c, opKey).c_str(), tag.c_str());

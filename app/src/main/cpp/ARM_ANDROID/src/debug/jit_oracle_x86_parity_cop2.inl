@@ -255,6 +255,25 @@ static void runCop2Suite(u32 count)
 			}
 			sync();
 			code.push_back(ee::CFC2(24, REG_VPU_STAT, 1));
+			if (variant == 7)
+			{
+				// CFC2 leaves the stale upper half of its target in the interpreter (see cfc2TargetMask): do not carry it into a VF.
+				u32 targets = 0;
+				bool fmac = false;
+				for (u32& w : code)
+				{
+					if ((w >> 26) != 0x12u) continue;
+					const u32 rs = (w >> 21) & 0x1fu, rt = (w >> 16) & 0x1fu;
+					if (rs == 2) targets |= 1u << rt;
+					else if (rs == 5 && (targets & (1u << rt))) w &= ~(0x1fu << 16);
+					else if (rs >= 16 && (w & 0x3fu) < 0x38u) fmac = true;
+				}
+				// The interpreter and x86 differ on infinities and NaNs in a macro FMAC; x86-parity-vu-macro has the x86 model for them.
+				if (fmac)
+					for (GPR_reg& g : gpr)
+						for (u32& w : g.UL)
+							if ((w & 0x7f800000u) == 0x7f800000u) w = (w & 0x807fffffu) | 0x40000000u;
+			}
 			const EESnapshot interp = RunEEProgram(false, code, true, nullptr, nullptr, gpr);
 			const EESnapshot jit = RunEEProgram(true, code, true, nullptr, nullptr, gpr);
 			++g_cases;

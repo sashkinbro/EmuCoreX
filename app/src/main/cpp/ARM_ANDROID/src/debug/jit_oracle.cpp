@@ -3344,6 +3344,20 @@ EESnapshot RunEEProgram(bool jit, const std::vector<u32>& program, bool multiBlo
     std::vector<u32> code = program;
     code.push_back(0x1000ffffu);
     code.push_back(0);
+    // Superblocks are made only in pages whose code was never rewritten. Half of the programs get such a page, as in a game,
+    // and the others a rewritten one: chosen by the program itself, so every engine sees the same blocks.
+    if (jit)
+    {
+        Cpu = &recCpu; // writing into a protected page clears its blocks
+        u32 hash = 2166136261u;
+        for (const u32 word : code)
+            hash = (hash ^ word) * 16777619u;
+        if ((hash >> 16) & 1)
+            mmap_ResetBlockTracking();
+        else
+            for (u32 at = 0; at < code.size() * 4 + __pagesize; at += __pagesize)
+                mmap_MarkCountedRamPage(EE_TEST_PC + at);
+    }
     for (u32 i = 0; i < code.size(); ++i)
         memWrite32(EE_TEST_PC + i * 4, code[i]);
     for (u32 i = 0; i < EE_SCRATCH_SIZE; ++i)

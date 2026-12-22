@@ -322,6 +322,7 @@ static void run(Kind kind)
                         continue;
                     if (++bad <= 2)
                     {
+                        explain(kKindName[kind], n, in, native, old); // a difference of the first run only is gone after it
                         Input small = in;
                         shrink(small, differs);
                         explain(kKindName[kind], n, small, native, old);
