@@ -4,7 +4,7 @@ This directory contains the complete Android-specific RetroAchievements integrat
 
 ## Source layout
 
-- `ecx_achievements_android.cpp` is the Android overlay for ECX `v2.8.0` (`c10a5c9ad951c517dc48b722b5b84eb9bf7fdb42`). CMake removes the upstream `Achievements.cpp` translation unit and builds this tracked overlay instead.
+- `ecx_achievements_android.cpp` is the Android overlay, based on PCSX2 `v2.8.0` (`c10a5c9ad951c517dc48b722b5b84eb9bf7fdb42`). CMake removes the upstream `Achievements.cpp` translation unit and builds this tracked overlay instead.
 - `retro_achievements_android.cpp` owns the JNI bridge, current-state notifications, stable EmuCoreX user-agent, and Android Hardcore policy helpers.
 - `include/emucorex/retro_achievements_android.h` is the shared boundary used by the Android runtime and the ECX host callbacks.
 

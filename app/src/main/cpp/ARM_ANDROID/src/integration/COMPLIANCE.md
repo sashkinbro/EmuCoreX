@@ -6,13 +6,12 @@ Audit baseline: RetroAchievements Hardcore Compliance Requirements and the
 ## Integration provenance
 
 - Android RetroAchievements behavior is tracked in this directory.
-- The overlay is based on ECX `v2.8.0`, commit
+- The overlay is based on PCSX2 `v2.8.0`, commit
   `c10a5c9ad951c517dc48b722b5b84eb9bf7fdb42`.
 - CMake removes the upstream `Achievements.cpp` translation unit and builds
   `ecx_achievements_android.cpp` instead.
-- SHA-256 guards fail configuration if the pinned upstream
-  `Achievements.cpp`, `Achievements.h`, or `Host.cpp` is changed without
-  rebasing and reviewing the Android overlay.
+- A change to the core's `Achievements.cpp`, `Achievements.h` or `Host.cpp`
+  needs a review of the Android overlay.
 - RetroAchievements HTTP requests use the EmuCoreX identity
   `EmuCoreX/v<version> (Android) pcsx2/v2.8.0`.
 
@@ -98,8 +97,8 @@ These must be corrected before the application is submitted:
   deletion-request target), Firebase/Google server countries, international
   transfer details, or a complete GDPR basis. RetroAchievements processing and
   Google Play Billing are also not described.
-- The public website still describes the core as ECX `2.7.217`, while this
-  pinned integration and client identity use ECX `2.8.0`.
+- The public website still describes the core as PCSX2 `2.7.217`, while the
+  core is ECX `0.4` and the client identity names PCSX2 `2.8.0`.
 - A public Free-versus-Pro matrix and complete shipped-dependency/license page
   were not found on the public website.
 
