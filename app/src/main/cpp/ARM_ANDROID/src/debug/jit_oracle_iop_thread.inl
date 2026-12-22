@@ -184,7 +184,9 @@ void IopSleepHandshakeTests()
     const Result fence = run(SleepBarrier::Fence, rounds / 2, 2);
     report("fence", fence);
     Check(fence.sleeps > rounds / 20 && fence.lost == 0, "no wake-up is lost with fences on both sides");
+    // Proof that the suite can see the problem. Not every CPU reorders the store and the load here, so it is no failure
+    // when nothing is lost (Cortex-A76 / A55: 0, Cortex-X4 and Oryon: about 20).
     const Result none = run(SleepBarrier::None, rounds, 3);
     report("none", none);
-    Check(none.lost > 0, "without a barrier the suite sees lost wake-ups");
+    std::printf("IOPSLEEP this CPU %s a missing barrier\n", none.lost ? "shows" : "does not show");
 }

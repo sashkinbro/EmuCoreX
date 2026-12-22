@@ -567,15 +567,46 @@ static const void* EnterRecompiledCode = nullptr;
 static const void* DispatchBlockDiscard = nullptr;
 static const void* DispatchPageReset = nullptr;
 static const void* ReturnMissJr = nullptr;
+static const void* ReturnEvent = nullptr;
+static const void* CallEvent = nullptr;
 
 static constexpr u32 kMaxEeCallStackDepth = 64;
 static constexpr u32 kMaxEeCallStackBytes = kMaxEeCallStackDepth * 16;
+
+// What the host return stack did at run time, counted by the generated code (ee-retstack-rand).
+enum OracleRetCount : u32
+{
+	kRetFrame0, // returns that found their frame 0..3 below the newest one
+	kRetFrame3 = kRetFrame0 + 3,
+	kRetNone,
+	kRetEvent,
+	kCallEvent,
+	kRetCounts,
+};
 
 #if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
 static u64 s_oracleEeRetStackCallImm = 0;
 static u64 s_oracleEeRetStackCallReg = 0;
 static u64 s_oracleEeRetStackReturns = 0;
 static u64 s_oracleEeRetStackReenters = 0;
+
+static u64 s_oracleRetCounts[kRetCounts] = {};
+static void (*s_oracleEventCallback)() = nullptr;
+// Set while the suite checks that it notices rule n being broken.
+static int s_oracleRetBreak = 0;
+#define RETSTACK_ORACLE_BREAK(rule) (s_oracleRetBreak == (rule))
+extern "C" void EmuCoreXOracleSetEeEventCallback(void (*callback)(), int break_rule)
+{
+	s_oracleEventCallback = callback;
+	s_oracleRetBreak = break_rule;
+	std::memset(s_oracleRetCounts, 0, sizeof(s_oracleRetCounts));
+}
+extern "C" const u64* EmuCoreXOracleGetEeRetCounts()
+{
+	return s_oracleRetCounts;
+}
+#else
+#define RETSTACK_ORACLE_BREAK(rule) false
 #endif
 
 #if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
@@ -616,7 +647,12 @@ static void recEventTest()
 	}
 #endif
 
-	cpuEventTestFor(IopThread::GetMode())();
+#if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
+	if (s_oracleEventCallback)
+		s_oracleEventCallback();
+	else
+#endif
+		cpuEventTestFor(IopThread::GetMode())();
 
 	if (eeRecExitRequested)
 	{
@@ -628,6 +664,17 @@ static void recEventTest()
 static void oakLoadCurrentPc()
 {
 	oakLoad32(oak::util::W0, {oak::util::X27, offsetof(cpuRegistersPack, cpuRegs.pc)});
+}
+
+// Changes X16 and X17 only. Nothing in the app.
+static void oakEmitOracleRetCount([[maybe_unused]] u32 which)
+{
+#if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
+	oakMoveAddressToReg(OAK_XSCRATCH, &s_oracleRetCounts[which]);
+	oakAsm->LDR(OAK_XSCRATCH2, OAK_XSCRATCH);
+	oakAsm->ADD(OAK_XSCRATCH2, OAK_XSCRATCH2, 1);
+	oakAsm->STR(OAK_XSCRATCH2, OAK_XSCRATCH);
+#endif
 }
 
 static void oakEmitDispatcherRegBodyFromW0()
@@ -682,11 +729,9 @@ static const void* _DynGen_DispatcherRegOaknut()
 	return retval;
 }
 
-static const void* _DynGen_DispatcherEventOaknut()
+static void oakEmitDispatcherEventTest()
 {
 	using namespace oak::util;
-
-	u8* retval = oakGetCurrentCodePointer();
 
 	// Sync cpuRegs.cycle from RECCYCLE before calling event test:
 	// cpuRegs.cycle = nextEventCycle + RECCYCLE (W24)
@@ -701,7 +746,12 @@ static const void* _DynGen_DispatcherEventOaknut()
 	oakLoad32(OAK_WSCRATCH, {X27, static_cast<s64>(offsetof(cpuRegistersPack, cpuRegs.cycle))});
 	oakLoad32(OAK_WSCRATCH2, {X27, static_cast<s64>(offsetof(cpuRegistersPack, cpuRegs.nextEventCycle))});
 	oakAsm->SUB(W24, OAK_WSCRATCH, OAK_WSCRATCH2);
+}
 
+static const void* _DynGen_DispatcherEventOaknut()
+{
+	u8* retval = oakGetCurrentCodePointer();
+	oakEmitDispatcherEventTest();
 	return retval;
 }
 
@@ -728,6 +778,8 @@ static const void* _DynGen_EnterRecompiledCodeOaknut()
 	oakMoveAddressToReg(OAK_XVUCLAMP, &g_cpuRegistersPack.mVUglob);
 	oakAsm->MOV(OAK_XSCRATCH, SP);
 	oakStore64(OAK_XSCRATCH, {X27, static_cast<s64>(offsetof(cpuRegistersPack, eeHostStackBase))});
+	oakAsm->SUB(OAK_XSCRATCH, OAK_XSCRATCH, kMaxEeCallStackBytes);
+	oakStore64(OAK_XSCRATCH, {X27, static_cast<s64>(offsetof(cpuRegistersPack, eeHostStackLimit))});
 
 	if (CHECK_FASTMEM)
 		oakLoad64(oak::util::X19, {X27, offsetof(cpuRegistersPack, vtlbdata.fastmem_base)});
@@ -768,13 +820,65 @@ static const void* _DynGen_DispatchPageResetOaknut()
 	return retval;
 }
 
+// A guest return whose target (W0) is not the newest frame of the host return stack. Usually only a call or a return in
+// between went another way, so the frame is a little deeper, or was never pushed. The other frames then still belong to
+// the callers further out: they stay, unless the stack is full, which means that nobody is coming back for them.
 static const void* _DynGen_ReturnMissJrOaknut()
 {
 	using namespace oak::util;
+	constexpr int kFramesSearched = 4;
+	oak::Label found[kFramesSearched], none, keep;
 	u8* retval = oakGetCurrentCodePointer();
 	oakLoad64(OAK_XSCRATCH, {X27, static_cast<s64>(offsetof(cpuRegistersPack, eeHostStackBase))});
+	oakAsm->MOV(X2, SP); // SP as the second operand of SUB would be encoded as XZR
+	oakAsm->SUB(X2, OAK_XSCRATCH, X2); // bytes in use
+	for (int i = 0; i < kFramesSearched; ++i)
+	{
+		oakAsm->CMP(X2, i * 16);
+		oakAsm->B(oak::Cond::LS, none);
+		oakAsm->LDR(OAK_WSCRATCH2, SP, i * 16);
+		oakAsm->CMP(W0, OAK_WSCRATCH2);
+		oakAsm->B(RETSTACK_ORACLE_BREAK(1) && i == 1 ? oak::Cond::AL : oak::Cond::EQ, found[i]);
+	}
+	oakAsm->l(none);
+	oakAsm->CMP(X2, kMaxEeCallStackBytes);
+	oakAsm->B(oak::Cond::LO, keep);
 	oakAsm->MOV(SP, OAK_XSCRATCH);
+	oakAsm->l(keep);
+	oakEmitOracleRetCount(kRetNone);
 	oakEmitDispatcherRegBodyFromW0();
+	for (int i = 0; i < kFramesSearched; ++i)
+	{
+		oakAsm->l(found[i]);
+		oakEmitOracleRetCount(kRetFrame0 + i);
+		oakAsm->LDR(X30, SP, i * 16 + 8);
+		oakAsm->ADD(SP, SP, (i + 1) * 16);
+		oakAsm->RET();
+	}
+	return retval;
+}
+
+// The event test of a guest return: afterwards the return goes on through the host return stack, like any other.
+static const void* _DynGen_ReturnEventOaknut()
+{
+	u8* retval = oakGetCurrentCodePointer();
+	oakEmitDispatcherEventTest();
+	oakEmitOracleRetCount(kRetEvent);
+	oakLoadCurrentPc();
+	oakEmitJmp(ReturnMissJr);
+	return retval;
+}
+
+// The event test of a guest call, called by its block when it has flushed everything: returns the guest PC in W0. Keeps W21.
+static const void* _DynGen_CallEventOaknut()
+{
+	using namespace oak::util;
+	u8* retval = oakGetCurrentCodePointer();
+	oakAsm->MOV(X20, X30);
+	oakEmitDispatcherEventTest();
+	oakEmitOracleRetCount(kCallEvent);
+	oakLoadCurrentPc();
+	oakAsm->RET(X20);
 	return retval;
 }
 
@@ -862,6 +966,8 @@ static void _DynGen_DispatchersOaknut()
 	DispatchBlockDiscard = _DynGen_DispatchBlockDiscardOaknut();
 	DispatchPageReset = _DynGen_DispatchPageResetOaknut();
 	ReturnMissJr = _DynGen_ReturnMissJrOaknut();
+	ReturnEvent = _DynGen_ReturnEventOaknut();
+	CallEvent = _DynGen_CallEventOaknut();
 	_DynGen_Vu0ThunksOaknut();
 
 	recBlocks.SetJITCompile(JITCompile);
@@ -1449,10 +1555,10 @@ void SetBranchCallImm(u32 imm, u32 ret_pc)
 	oak::Label resume_label;
 	oak::Label plain_link;
 	recBeginOaknutEmit();
-	oakLoad64(OAK_XSCRATCH, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, eeHostStackBase))});
-	oakAsm->SUB(OAK_XSCRATCH, OAK_XSCRATCH, oak::util::SP);
-	oakAsm->CMP(OAK_XSCRATCH, kMaxEeCallStackBytes);
-	oakAsm->B(oak::Cond::HS, plain_link);
+	const u8* const call_after_event = oakGetCurrentCodePointer();
+	oakLoad64(OAK_XSCRATCH, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, eeHostStackLimit))});
+	oakAsm->CMP(oak::util::SP, OAK_XSCRATCH);
+	oakAsm->B(oak::Cond::LS, plain_link);
 	oakAsm->ADR(OAK_XSCRATCH, resume_label);
 	oakAsm->MOV(OAK_WSCRATCH2, ret_pc);
 	oakAsm->STP(OAK_XSCRATCH2, OAK_XSCRATCH, oak::util::SP, oak::PreIndexed{}, oak::SOffset<10, 3>(-16));
@@ -1474,7 +1580,15 @@ void SetBranchCallImm(u32 imm, u32 ret_pc)
 	recBlocks.Link(HWADDR(imm), reinterpret_cast<s32*>(plain_patch));
 
 	oakPatchCondBranch(event_branch, oakGetCurrentCodePointer(), oak::Cond::PL, false);
-	recJumpDispatcherEvent_emit_oaknut();
+	recBeginOaknutEmit();
+	oakEmitCall(CallEvent);
+	oakAsm->MOV(OAK_WSCRATCH2, imm);
+	oakAsm->CMP(oak::util::W0, OAK_WSCRATCH2);
+	if (RETSTACK_ORACLE_BREAK(2))
+		oakEmitJmp(call_after_event);
+	oakEmitCondBranch(oak::Cond::EQ, call_after_event);
+	oakEmitJmp(DispatcherReg); // an interrupt came first
+	recEndOaknutEmit();
 
 #if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
 	s_oracleEeRetStackCallImm++;
@@ -1497,10 +1611,10 @@ void SetBranchCallReg(u32 ret_pc)
 	oak::Label resume_label;
 	oak::Label plain_dispatch;
 	recBeginOaknutEmit();
-	oakLoad64(OAK_XSCRATCH, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, eeHostStackBase))});
-	oakAsm->SUB(OAK_XSCRATCH, OAK_XSCRATCH, oak::util::SP);
-	oakAsm->CMP(OAK_XSCRATCH, kMaxEeCallStackBytes);
-	oakAsm->B(oak::Cond::HS, plain_dispatch);
+	const u8* const call_after_event = oakGetCurrentCodePointer();
+	oakLoad64(OAK_XSCRATCH, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, eeHostStackLimit))});
+	oakAsm->CMP(oak::util::SP, OAK_XSCRATCH);
+	oakAsm->B(oak::Cond::LS, plain_dispatch);
 	oakAsm->ADR(OAK_XSCRATCH, resume_label);
 	oakAsm->MOV(OAK_WSCRATCH2, ret_pc);
 	oakAsm->STP(OAK_XSCRATCH2, OAK_XSCRATCH, oak::util::SP, oak::PreIndexed{}, oak::SOffset<10, 3>(-16));
@@ -1517,7 +1631,13 @@ void SetBranchCallReg(u32 ret_pc)
 	recEndOaknutEmit();
 
 	oakPatchCondBranch(event_branch, oakGetCurrentCodePointer(), oak::Cond::PL, false);
-	recJumpDispatcherEvent_emit_oaknut();
+	recBeginOaknutEmit();
+	oakAsm->MOV(oak::util::W21, oakWRegister(EE_HOST_RAX));
+	oakEmitCall(CallEvent);
+	oakAsm->CMP(oak::util::W0, oak::util::W21);
+	oakEmitCondBranch(oak::Cond::EQ, call_after_event);
+	oakEmitJmp(DispatcherReg); // an interrupt came first
+	recEndOaknutEmit();
 
 #if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
 	s_oracleEeRetStackCallReg++;
@@ -1552,7 +1672,9 @@ void SetBranchReturn()
 	recEndOaknutEmit();
 
 	oakPatchCondBranch(event_branch, oakGetCurrentCodePointer(), oak::Cond::PL, false);
-	recJumpDispatcherEvent_emit_oaknut();
+	recBeginOaknutEmit();
+	oakEmitJmp(ReturnEvent);
+	recEndOaknutEmit();
 
 #if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
 	s_oracleEeRetStackReturns++;

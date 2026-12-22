@@ -24,11 +24,13 @@ struct cpuRegistersPack
     alignas(16) Pcsx2Config::CpuOptions Cpu;
     alignas(16) mVU_SSE4 mVUss4;
     alignas(32) mVU_Globals mVUglob;
+    // Host SP of the recompiled code with no return frames on it, and where there is no room for another one.
     alignas(8) uptr eeHostStackBase = 0;
+    uptr eeHostStackLimit = 0;
     alignas(64) vtlb_private::MapData vtlbdata;
 };
-static_assert(offsetof(cpuRegistersPack, eeHostStackBase) <= 32760,
-              "eeHostStackBase must remain directly addressable via X27 + scaled imm12");
+static_assert(offsetof(cpuRegistersPack, eeHostStackLimit) <= 32760,
+              "eeHostStackBase and eeHostStackLimit must remain directly addressable via X27 + scaled imm12");
 static_assert(offsetof(cpuRegistersPack, vtlbdata.vmap) <= 32760 &&
               offsetof(cpuRegistersPack, vtlbdata.ppmap) <= 32760 &&
               offsetof(cpuRegistersPack, vtlbdata.fastmem_base) <= 32760,
