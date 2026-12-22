@@ -96,6 +96,10 @@ namespace mvu_aot
 			PipeState key{};
 		};
 		using RootIdentity = std::pair<u32, std::array<u8, 96>>;
+		static u32 SlotHash(const void* pointer)
+		{
+			return static_cast<u32>((reinterpret_cast<uintptr_t>(pointer) >> 2) * 0x9E3779B97F4A7C15ull >> 32);
+		}
 		struct Program
 		{
 			u32 runs = 0;
@@ -126,9 +130,13 @@ namespace mvu_aot
 				FastEntryKind kind = FastEntryKind::None;
 				bool viaJump = false;
 			};
-			static constexpr size_t kFastEntrySlots = 4;
-			std::array<FastEntry, kFastEntrySlots> fastEntries{};
-			u32 fastEntryNext = 0;
+			// Sets of two, picked by the entry: programs with many entries kept evicting each other from four slots
+			static constexpr size_t kFastEntrySets = 8;
+			std::array<std::array<FastEntry, 2>, kFastEntrySets> fastEntries{};
+			std::array<FastEntry, 2>& FastEntrySet(const void* entry)
+			{
+				return fastEntries[SlotHash(entry) % kFastEntrySets];
+			}
 			Pcsx2Config::CpuOptions quietCpu{};
 			Pcsx2Config::GamefixOptions quietFixes{};
 			Pcsx2Config::SpeedhackOptions quietSpeed{};
@@ -187,7 +195,7 @@ namespace mvu_aot
 			std::unordered_map<const void*, NativeBinding> privateForNative;
 			std::unordered_map<void*, NativeBinding> nativeForPrivate;
 			u64 generation = 1;
-			static constexpr size_t kProgramCacheSlots = 8;
+			static constexpr size_t kProgramCacheSlots = 1024; // games run a few hundred programs in a frame
 			struct ProgramCacheSlot
 			{
 				microProgram* owner = nullptr;
@@ -195,7 +203,6 @@ namespace mvu_aot
 				u64 generation = 0;
 			};
 			std::array<ProgramCacheSlot, kProgramCacheSlots> programCache{};
-			u32 programCacheNext = 0;
 			u64 fastDispatchEpoch = 1;
 			u64 lastSummaryDispatch = 0;
 			u64 jumpMisses = 0;
@@ -292,41 +299,24 @@ namespace mvu_aot
         {
             for (auto& slot : runtime.programCache)
                 slot = {};
-            runtime.programCacheNext = 0;
             ++runtime.fastDispatchEpoch;
         }
         static Program* LookupCachedProgram(microProgram* owner)
         {
-            for (const auto& slot : runtime.programCache)
-                if (slot.owner == owner && slot.generation == runtime.generation)
-                    return slot.program;
-            return nullptr;
+            const auto& slot = runtime.programCache[SlotHash(owner) % Runtime::kProgramCacheSlots];
+            return slot.owner == owner && slot.generation == runtime.generation ? slot.program : nullptr;
         }
         static void RecordCachedProgram(microProgram* owner, Program* program)
         {
-            for (auto& slot : runtime.programCache)
-            {
-                if (slot.owner == owner)
-                {
-                    slot.program = program;
-                    slot.generation = runtime.generation;
-                    return;
-                }
-            }
-            runtime.programCache[runtime.programCacheNext++ & (Runtime::kProgramCacheSlots - 1)] = {
-                owner, program, runtime.generation};
+            runtime.programCache[SlotHash(owner) % Runtime::kProgramCacheSlots] = {owner, program, runtime.generation};
         }
         static void RecordFastEntry(Program& program, const Program::FastEntry& fe)
         {
-            for (auto& slot : program.fastEntries)
-            {
-                if (slot.entry == fe.entry)
-                {
-                    slot = fe;
-                    return;
-                }
-            }
-            program.fastEntries[program.fastEntryNext++ & (Program::kFastEntrySlots - 1)] = fe;
+            // The first slot holds the entry recorded last
+            auto& set = program.FastEntrySet(fe.entry);
+            if (set[0].entry != fe.entry)
+                set[1] = set[0];
+            set[0] = fe;
         }
         static void LogReleaseSummary(const char* reason)
         {
@@ -1747,7 +1737,7 @@ namespace mvu_aot
 	static void ClassifyNativeEntry(Program& program, void* entry)
 	{
 		BuildJob* foundJob = nullptr;
-		for (const auto& slot : program.fastEntries)
+		for (const auto& slot : program.FastEntrySet(entry))
 		{
 			if (slot.entry == entry && slot.kind == Program::FastEntryKind::Native && slot.job)
 			{
@@ -1816,7 +1806,7 @@ namespace mvu_aot
 			!program->savedPlans.empty() || !program->automaticRoots.empty())
 			return nullptr;
 		constexpr u32 quiet = live::kRetierCheckMask + 1;
-		for (const auto& fe : program->fastEntries)
+		for (const auto& fe : program->FastEntrySet(entry))
 		{
 			if (fe.entry != entry || fe.kind == Program::FastEntryKind::None ||
 				fe.generation != runtime.generation || fe.fastEpoch != runtime.fastDispatchEpoch)
