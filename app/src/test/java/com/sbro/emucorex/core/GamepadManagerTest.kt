@@ -479,6 +479,15 @@ class GamepadManagerTest {
     }
 
     @Test
+    fun aKeyWithoutANameSentWithATriggerMeansTheTrigger() {
+        assertNull(GamepadManager.capturedTrigger(0.3f, 0f, unnamedKeyPressed = false))
+        assertEquals(true, GamepadManager.capturedTrigger(0.7f, 0f, unnamedKeyPressed = false))
+        assertEquals(true, GamepadManager.capturedTrigger(0.01f, 0f, unnamedKeyPressed = true))
+        assertEquals(false, GamepadManager.capturedTrigger(0f, 0.01f, unnamedKeyPressed = true))
+        assertNull(GamepadManager.capturedTrigger(0f, 0f, unnamedKeyPressed = true))
+    }
+
+    @Test
     fun axisButtonCodesDoNotCollideWithKeyOrScanCodes() {
         val code = GamepadManager.axisButtonCode(MotionEvent_AXIS_GENERIC_1)
         assertTrue(GamepadManager.isAxisButtonCode(code))
