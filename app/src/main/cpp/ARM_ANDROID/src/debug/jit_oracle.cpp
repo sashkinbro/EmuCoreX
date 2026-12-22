@@ -174,6 +174,7 @@ void recExitExecutionImmediate();
 extern "C" void EmuCoreXOracleSetEeIrRegisterAllocation(int mode);
 extern "C" void EmuCoreXOracleTestVUQuick(void (*check)(bool, const char*));
 extern "C" void EmuCoreXOracleTestVolumeSlide(void (*check)(bool, const char*));
+extern "C" void EmuCoreXOracleTestCpuTaskQueue(void (*check)(bool, const char*));
 extern "C" u32 EmuCoreXOracleGetEeIrLastFrameSize();
 
 extern "C" int EmuCoreXOracleSkipEvents()
@@ -12878,6 +12879,8 @@ extern "C" __attribute__((visibility("default"))) int EmuCoreXRunJitOracle(const
         VUScalarClampTests();
     else if (std::strcmp(suite, "semaphore") == 0)
         Threading::UserspaceSemaphoreOracle::Run(Check);
+    else if (std::strcmp(suite, "cpu-task-queue") == 0)
+        EmuCoreXOracleTestCpuTaskQueue(Check);
     else if (std::strcmp(suite, "classifier") == 0)
         ClassifierTests();
     else if (std::strcmp(suite, "vu-direct") == 0)

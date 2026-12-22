@@ -178,6 +178,6 @@ void SetPerformanceDriverLabel(std::string label);
 std::string GetPerformanceMetricsSnapshot();
 std::string GetGameplayProfilingSample();
 void RequestCurrentVmStop();
-void ClearPendingHostCpuTasks();
+void ClearPendingHostCpuTasks(bool accept_new_tasks = false);
 void PollPendingPadUpdatesOnCPUThread();
 }

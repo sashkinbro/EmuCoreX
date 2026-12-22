@@ -1645,7 +1645,15 @@ bool AndroidRuntime::AwaitSaveStateSave(uint64_t ticket)
     // This waiter owns its future even if load/shutdown joins the ZIP worker.
     // It never removes a thread from the global flush list or holds a runtime lock.
     EmuCoreXLatency::Span wait_span("save.zip.wait");
-    const bool result = completion.get();
+    bool result = false;
+    try
+    {
+        result = completion.get();
+    }
+    catch (const std::future_error&)
+    {
+        // The VM ended before the save began, so nobody is left to answer.
+    }
     wait_span.Finish();
     EmuCoreXLatency::Event(EmuCoreXLatency::Current(), "save.ticket.result", "I", result);
     return result;
@@ -1852,9 +1860,8 @@ void AndroidRuntime::ResetPadState(int pad_index)
 	s_pending_arcade_buttons[controller].store(0, std::memory_order_release);
 	for (int source = 0; source < PAD_INPUT_SOURCE_COUNT; source++)
 		s_pending_arcade_source_buttons[controller][source].store(0, std::memory_order_release);
-	// The CPU-thread mirror must be cleared too, or the next press of an arcade/gun button
-	// looks unchanged to the poll and is swallowed until the button is released again.
-	s_applied_arcade_buttons[controller] = 0;
+	// s_applied_arcade_buttons stays: the CPU thread owns it, and only the difference from it
+	// makes the poll release a gun button which was held during this reset.
 	s_pending_coin_edges[controller].store(0, std::memory_order_release);
 	s_pending_service_edges[controller].store(0, std::memory_order_release);
 	for (u32 i = 0; i < PadDualshock2::LENGTH; i++)

@@ -767,7 +767,7 @@ bool IsUpstreamVmBridgeAvailable()
 bool RunUpstreamVm(const VmLaunchConfig& config, VmStartupCallback startup_callback, void* startup_userdata)
 {
 	std::lock_guard bridge_lock(s_vm_bridge_mutex);
-	ClearPendingHostCpuTasks();
+	ClearPendingHostCpuTasks(true);
 	InstallHostSettings(config);
 	RecordVmLaunchForCrashDiagnostics(config.path, config.boot_elf, config.probe_steps);
 	SetLastBootError({});

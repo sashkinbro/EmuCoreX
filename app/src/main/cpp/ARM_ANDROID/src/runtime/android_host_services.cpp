@@ -46,6 +46,7 @@
 #include <cstring>
 #include <deque>
 #include <functional>
+#include <future>
 #include <memory>
 #include <mutex>
 #include <string_view>
@@ -76,6 +77,8 @@ constexpr const char* LOG_TAG = "EmuCoreX";
 std::mutex s_cpu_tasks_mutex;
 std::deque<std::function<void()>> s_cpu_tasks;
 std::atomic_bool s_has_cpu_tasks{false};
+// Off from the moment the VM thread stops pumping until the next one starts. Guarded by s_cpu_tasks_mutex.
+bool s_cpu_tasks_accepted = true;
 std::thread::id s_cpu_thread_id;
 std::chrono::steady_clock::time_point s_last_metrics_dispatch;
 std::mutex s_metrics_mutex;
@@ -222,12 +225,17 @@ void RequestCurrentVmStop()
 	VMManager::SetState(VMState::Stopping);
 }
 
-void ClearPendingHostCpuTasks()
+void ClearPendingHostCpuTasks(bool accept_new_tasks)
 {
-	std::lock_guard lock(s_cpu_tasks_mutex);
-	s_cpu_tasks.clear();
-	s_has_cpu_tasks.store(false, std::memory_order_relaxed);
-	s_cpu_thread_id = {};
+	std::deque<std::function<void()>> dropped;
+	{
+		std::lock_guard lock(s_cpu_tasks_mutex);
+		dropped.swap(s_cpu_tasks);
+		s_has_cpu_tasks.store(false, std::memory_order_relaxed);
+		s_cpu_tasks_accepted = accept_new_tasks;
+		s_cpu_thread_id = {};
+	}
+	// Destroying a dropped task releases whoever waits for it, so do that outside the lock.
 }
 
 std::string GetPerformanceMetricsSnapshot()
@@ -731,6 +739,8 @@ void Host::RunOnCPUThread(std::function<void()> function, bool block)
 	{
 		{
 			std::lock_guard lock(s_cpu_tasks_mutex);
+			if (!s_cpu_tasks_accepted)
+				return;
 			s_cpu_tasks.push_back(std::move(function));
 			s_has_cpu_tasks.store(true, std::memory_order_release);
 		}
@@ -742,19 +752,40 @@ void Host::RunOnCPUThread(std::function<void()> function, bool block)
 		std::mutex mutex;
 		std::condition_variable cv;
 		bool done = false;
+
+		void Finish()
+		{
+			{
+				std::lock_guard done_lock(mutex);
+				done = true;
+			}
+			cv.notify_one();
+		}
+	};
+
+	// The queue owns this. A VM that ends drops its queue, and then the task never runs: the caller,
+	// often the UI thread, must not sit out the whole timeout for it.
+	struct QueuedTask
+	{
+		std::shared_ptr<Completion> completion;
+		std::function<void()> function;
+
+		~QueuedTask()
+		{
+			function = nullptr;
+			completion->Finish();
+		}
 	};
 
 	auto completion = std::make_shared<Completion>();
-	auto task = std::make_shared<std::function<void()>>(std::move(function));
+	auto task = std::make_shared<QueuedTask>(completion, std::move(function));
 	{
 		std::lock_guard lock(s_cpu_tasks_mutex);
-		s_cpu_tasks.push_back([completion, task]() {
-			(*task)();
-			{
-				std::lock_guard done_lock(completion->mutex);
-				completion->done = true;
-			}
-			completion->cv.notify_one();
+		if (!s_cpu_tasks_accepted)
+			return;
+		s_cpu_tasks.push_back([task = std::move(task)]() {
+			task->function();
+			task->completion->Finish();
 		});
 		s_has_cpu_tasks.store(true, std::memory_order_release);
 	}
@@ -932,3 +963,57 @@ void Host::OpenHostFileSelectorAsync(std::string_view, bool, FileSelectorCallbac
 {
 	callback({});
 }
+
+#if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
+// What happens to callers which wait for the CPU thread when the VM ends under them.
+extern "C" void EmuCoreXOracleTestCpuTaskQueue(void (*check)(bool, const char*))
+{
+	using namespace std::chrono;
+	using emucorex::android::ClearPendingHostCpuTasks;
+	const auto queued = []() { return s_has_cpu_tasks.load(std::memory_order_acquire); };
+	const auto wait_queued = [&queued]() {
+		for (int i = 0; i < 2000 && !queued(); i++)
+			std::this_thread::sleep_for(milliseconds(1));
+		return queued();
+	};
+
+	ClearPendingHostCpuTasks(true);
+	std::atomic_int ran{0};
+	std::thread waiter([&ran]() { Host::RunOnCPUThread([&ran]() { ran++; }, true); });
+	check(wait_queued(), "a blocking task reaches the queue");
+	Host::PumpMessagesOnCPUThread();
+	waiter.join();
+	check(ran == 1, "a pumped blocking task runs once");
+
+	ClearPendingHostCpuTasks(true);
+	auto start = steady_clock::now();
+	waiter = std::thread([&ran]() { Host::RunOnCPUThread([&ran]() { ran++; }, true); });
+	check(wait_queued(), "the next blocking task reaches the queue");
+	ClearPendingHostCpuTasks();
+	waiter.join();
+	check(ran == 1 && steady_clock::now() - start < seconds(5), "a dropped blocking task releases its caller and never runs");
+
+	auto promise = std::make_shared<std::promise<bool>>();
+	auto future = promise->get_future();
+	start = steady_clock::now();
+	Host::RunOnCPUThread([promise = std::move(promise)]() { promise->set_value(true); }, true);
+	bool broken = false;
+	try
+	{
+		future.get();
+	}
+	catch (const std::future_error&)
+	{
+		broken = true;
+	}
+	check(broken && steady_clock::now() - start < seconds(5), "after the VM ended a blocking call returns at once");
+	Host::RunOnCPUThread([&ran]() { ran++; }, false);
+	check(!queued(), "after the VM ended nothing is queued");
+
+	ClearPendingHostCpuTasks(true);
+	Host::RunOnCPUThread([&ran]() { ran++; }, false);
+	Host::PumpMessagesOnCPUThread();
+	check(ran == 2, "the next VM takes tasks again");
+	ClearPendingHostCpuTasks(true);
+}
+#endif
