@@ -1888,7 +1888,7 @@ __ri static GSTextureCache::Source* FindSourceInMap(const GIFRegTEX0& TEX0, cons
 				// We request a palette texture (psm_s.pal). If the texture was
 				// converted by the CPU (!s->m_palette), we need to ensure
 				// palette content is the same.
-				if (!s->m_palette && !s->ClutMatch({clut, psm_s.pal}))
+				if (!s->m_palette && !s->ClutMatch(psm_s.pal))
 					continue;
 			}
 			else
@@ -3104,7 +3104,7 @@ GSTextureCache::Source* GSTextureCache::LookupSource(const bool is_color, const 
 
 		if (gpu_clut)
 			AttachPaletteToSource(src, gpu_clut);
-		else if (src->m_palette && (!src->m_palette_obj || !src->ClutMatch({clut, psm_s.pal})))
+		else if (src->m_palette && (!src->m_palette_obj || !src->ClutMatch(psm_s.pal)))
 			AttachPaletteToSource(src, psm_s.pal, true, true);
 	}
 
@@ -9406,9 +9406,9 @@ void GSTextureCache::Source::PreloadLevel(int level)
 	}
 }
 
-bool GSTextureCache::Source::ClutMatch(const PaletteKey& palette_key)
+bool GSTextureCache::Source::ClutMatch(u16 pal)
 {
-	return PaletteKeyEqual()(palette_key, m_palette_obj->GetPaletteKey());
+	return g_texture_cache->m_palette_map.IsCurrent(m_palette_obj, pal);
 }
 
 // GSTextureCache::Target
@@ -10437,6 +10437,23 @@ std::shared_ptr<GSTextureCache::Palette> GSTextureCache::PaletteMap::LookupPalet
 	GL_CACHE("TC: , %u-bit PaletteMap (Size %u): Added new palette.", pal * sizeof(u32), map.size());
 
 	return palette;
+}
+
+bool GSTextureCache::PaletteMap::IsCurrent(const std::shared_ptr<Palette>& palette, u16 pal)
+{
+	const GSClut& clut = g_gs_renderer->m_mem.m_clut;
+	const u32 serial = clut.GetReadSerial();
+	if (m_memo == palette && m_memo_pal == pal && m_memo_serial == serial)
+		return true;
+
+	// A source can outlive a cleared map, so another object does not mean other contents.
+	if (!PaletteKeyEqual()({clut, pal}, palette->GetPaletteKey()))
+		return false;
+
+	m_memo = palette;
+	m_memo_pal = pal;
+	m_memo_serial = serial;
+	return true;
 }
 
 void GSTextureCache::PaletteMap::Clear()

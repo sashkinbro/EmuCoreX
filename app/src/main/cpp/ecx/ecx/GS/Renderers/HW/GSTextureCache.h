@@ -457,7 +457,7 @@ public:
 		void Update(const GSVector4i& rect, int layer = 0);
 		void UpdateLayer(const GIFRegTEX0& TEX0, const GSVector4i& rect, int layer = 0);
 
-		bool ClutMatch(const PaletteKey& palette_key);
+		bool ClutMatch(u16 pal);
 	};
 
 	class PaletteMap
@@ -480,6 +480,9 @@ public:
 		// Retrieves a shared pointer to a valid Palette from m_maps or creates a new one adding it to the data structure
 		std::shared_ptr<Palette> LookupPalette(u16 pal, bool need_gs_texture);
 		std::shared_ptr<Palette> LookupPalette(const u32* clut, u16 pal, bool need_gs_texture);
+
+		// Whether the palette holds the current CLUT. Compares the contents once per CLUT read.
+		bool IsCurrent(const std::shared_ptr<Palette>& palette, u16 pal);
 
 		void Clear(); // Clears m_maps, thus deletes Palette objects
 	};
