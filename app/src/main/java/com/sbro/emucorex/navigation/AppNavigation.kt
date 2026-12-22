@@ -475,14 +475,13 @@ fun AppNavigation(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
     ) {
+        val backDispatcher = activity?.onBackPressedDispatcher
         ProvideGamepadUiNavigation(
             enabled = true,
+            // The same as the system back button, so an open article, panel or section closes first.
             onBack = {
-                if (navController.previousBackStackEntry != null) {
-                    navController.popBackStack()
-                } else {
-                    false
-                }
+                backDispatcher?.onBackPressed()
+                backDispatcher != null
             }
         )
         ProReminderHost(

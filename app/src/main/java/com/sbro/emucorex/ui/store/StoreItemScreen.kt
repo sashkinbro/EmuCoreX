@@ -14,6 +14,10 @@ import android.text.format.Formatter
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusGroup
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -221,17 +225,19 @@ fun StoreItemScreen(
                     onGetPro = { showProSheet = true }
                 )
             }
-            val gallery: @Composable (Modifier) -> Unit = { modifier ->
+            val gallery: @Composable (Modifier, FocusRequester?) -> Unit = { modifier, rightFocus ->
                 StoreGallery(
                     item = item,
                     snapshot = snapshot,
                     locale = locale,
                     onOpenViewer = { viewerIndex = it },
+                    rightFocus = rightFocus,
                     modifier = modifier
                 )
             }
             BoxWithConstraints(Modifier.fillMaxSize()) {
                 val wide = maxWidth >= 840.dp
+                val detailsFocus = remember { FocusRequester() }
                 val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
                 if (wide) {
                     Column(Modifier.fillMaxSize().padding(top = appScreenTopPadding(), start = 12.dp, end = 12.dp)) {
@@ -242,11 +248,13 @@ fun StoreItemScreen(
                         )
                         Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
                             Box(Modifier.weight(1f).fadingVerticalScroll(rememberScrollState())) {
-                                gallery(Modifier.fillMaxWidth())
+                                gallery(Modifier.fillMaxWidth(), detailsFocus)
                             }
                             Column(
                                 Modifier
                                     .weight(1f)
+                                    .focusRequester(detailsFocus)
+                                    .focusGroup()
                                     .fadingVerticalScroll(rememberScrollState())
                                     .padding(bottom = bottom + 24.dp)
                             ) {
@@ -268,7 +276,7 @@ fun StoreItemScreen(
                             onBackClick = onBackClick,
                             modifier = Modifier.padding(top = 12.dp)
                         )
-                        gallery(Modifier.fillMaxWidth())
+                        gallery(Modifier.fillMaxWidth(), null)
                         details()
                         similarRow(12.dp)
                     }
@@ -376,6 +384,8 @@ private fun StoreGallery(
     snapshot: StoreSnapshot?,
     locale: String,
     onOpenViewer: (Int) -> Unit,
+    /** Where the gamepad goes to the right of the pictures; without it, it turns them. */
+    rightFocus: FocusRequester?,
     modifier: Modifier = Modifier
 ) {
     val images = remember(item) { listOf(item.cover) + item.gallery }
@@ -394,6 +404,7 @@ private fun StoreGallery(
                     modifier = Modifier
                         .fillMaxSize()
                         .focusFrame(neonShape(20.dp))
+                        .focusProperties { if (rightFocus != null) right = rightFocus }
                         .clip(neonShape(20.dp))
                         .clickable { onOpenViewer(page) }
                 ) {

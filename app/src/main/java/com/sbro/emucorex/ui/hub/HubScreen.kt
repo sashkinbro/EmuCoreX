@@ -199,6 +199,20 @@ fun HubScreen(
         focusRequester = selectedTabFocusRequester,
         enabled = shouldRequestGamepadFocus
     )
+    // The article lies over this screen and takes the focus; closing it gives the focus back to its card.
+    val openedCard = remember { HubOpenedCard() }
+    val openArticle: (String) -> Unit = { id ->
+        openedCard.id = id
+        onOpenArticle(id)
+    }
+    var articleWasOpen by remember { mutableStateOf(false) }
+    LaunchedEffect(backEnabled) {
+        if (backEnabled && articleWasOpen && GamepadManager.isGamepadConnected()) {
+            withFrameNanos { }
+            val _ = runCatching { openedCard.focus.requestFocus() }
+        }
+        articleWasOpen = !backEnabled
+    }
 
     Box(
         modifier = Modifier
@@ -244,7 +258,7 @@ fun HubScreen(
                 )
             }
         ) {
-            androidx.compose.runtime.CompositionLocalProvider(LocalHubMotion provides motionState) {
+            androidx.compose.runtime.CompositionLocalProvider(LocalHubMotion provides motionState, LocalHubOpenedCard provides openedCard) {
             FadingLazyVerticalGrid(
                 columns = if (storeActive) {
                     GridCells.Fixed(
@@ -380,7 +394,7 @@ fun HubScreen(
                         } else {
                             val openItem: (HubItem) -> Unit = { item ->
                                 if (item.kind == HubKind.VIDEOS && item.providerId != null) playingVideo = item
-                                else onOpenArticle(item.id)
+                                else openArticle(item.id)
                             }
                             discoverContent(
                                 feed = discoverFeed,
@@ -415,7 +429,7 @@ fun HubScreen(
                                     compact = compact,
                                     onOpen = {
                                         if (item.kind == HubKind.VIDEOS && item.providerId != null) playingVideo = item
-                                        else onOpenArticle(item.id)
+                                        else openArticle(item.id)
                                     },
                                     onToggleFavorite = { viewModel.toggleFavorite(item) }
                                 )
@@ -597,6 +611,7 @@ private fun HubCard(item: HubItem, compact: Boolean, onOpen: () -> Unit, onToggl
         modifier = Modifier
             .widthIn(max = 560.dp)
             .fillMaxWidth()
+            .focusedOnReturn(item)
             .pressScale(interactionSource),
         shape = shape,
         border = cardOutline(),
