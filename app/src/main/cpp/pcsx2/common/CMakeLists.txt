@@ -82,123 +82,24 @@ target_sources(common PRIVATE
 	YAML.h
 )
 
-if(ARCH_X86)
-	target_sources(common PRIVATE
-		emitter/bmi.cpp
-		emitter/fpu.cpp
-		emitter/groups.cpp
-		emitter/jmp.cpp
-		emitter/legacy.cpp
-		emitter/legacy_sse.cpp
-		emitter/movs.cpp
-		emitter/simd.cpp
-		emitter/x86emitter.cpp
-	)
+target_sources(common PRIVATE
+	emitter/x86emitter.cpp
+	emitter/x86emitter.h
+	emitter/x86types.h
+)
 
-	target_sources(common PRIVATE
-		emitter/implement/dwshift.h
-		emitter/implement/group1.h
-		emitter/implement/group2.h
-		emitter/implement/group3.h
-		emitter/implement/helpers.h
-		emitter/implement/incdec.h
-		emitter/implement/jmpcall.h
-		emitter/implement/movs.h
-		emitter/implement/simd_arithmetic.h
-		emitter/implement/simd_comparisons.h
-		emitter/implement/simd_helpers.h
-		emitter/implement/simd_moremovs.h
-		emitter/implement/simd_shufflepack.h
-		emitter/implement/simd_templated_helpers.h
-		emitter/implement/test.h
-		emitter/implement/xchg.h
-		emitter/instructions.h
-		emitter/internal.h
-		emitter/legacy_instructions.h
-		emitter/legacy_internal.h
-		emitter/legacy_types.h
-		emitter/x86emitter.h
-		emitter/x86types.h
-	)
-else()
-	target_sources(common PRIVATE
-		emitter/x86emitter.cpp
-		emitter/x86emitter.h
-		emitter/x86types.h
-	)
-endif()
+target_sources(common PRIVATE
+	Linux/LnxThreads.cpp
+)
 
-if(WIN32)
-	enable_language(ASM_MASM)
-	target_sources(common PRIVATE
-		FastJmp.asm
-		HTTPDownloaderWinHTTP.cpp
-		HTTPDownloaderWinHTTP.h
-		StackWalker.cpp
-		StackWalker.h
-		Windows/WinThreads.cpp
-		Windows/WinHostSys.cpp
-		Windows/WinMisc.cpp
-	)
-	target_link_libraries(common PUBLIC
-		WIL::WIL
-		winmm
-		pathcch
-	)
-elseif(APPLE)
-	target_sources(common PRIVATE
-		CocoaTools.mm
-		CocoaTools.h
-		Darwin/DarwinThreads.cpp
-		Darwin/DarwinMisc.cpp
-		Darwin/DarwinMisc.h
-		Linux/LnxHostSys.cpp
-	)
-	target_compile_options(common PRIVATE -fobjc-arc)
-	target_link_options(common PRIVATE -fobjc-link-runtime)
-	target_link_libraries(common PRIVATE
-		"-framework Foundation"
-		"-framework IOKit"
-	)
-else()
-	target_sources(common PRIVATE
-		Linux/LnxThreads.cpp
-	)
-	target_include_directories(common PRIVATE
-		${DBUS_INCLUDE_DIRS}
-	)
-	target_link_libraries(common PRIVATE
-		${DBUS_LINK_LIBRARIES}
-		X11::X11
-		X11::Xrandr
-		X11::Xi
-	)
-	if(USE_BACKTRACE)
-		target_compile_definitions(common PRIVATE "HAS_LIBBACKTRACE=1")
-		target_link_libraries(common PRIVATE libbacktrace::libbacktrace)
-	endif()
-endif()
-
-
-if(USE_VTUNE)
-	target_link_libraries(common PUBLIC Vtune::Vtune)
-endif()
-
-if (USE_GCC AND CMAKE_INTERPROCEDURAL_OPTIMIZATION)
-	# GCC LTO doesn't work with asm statements
-	set_source_files_properties(FastJmp.cpp PROPERTIES COMPILE_FLAGS -fno-lto)
-endif()
-
-if(NOT WIN32)
-	# libcurl-based HTTPDownloader
-	target_sources(common PRIVATE
-		HTTPDownloaderCurl.cpp
-		HTTPDownloaderCurl.h
-	)
-	target_link_libraries(common PRIVATE
-		CURL::libcurl
-	)
-endif()
+# libcurl-based HTTPDownloader
+target_sources(common PRIVATE
+	HTTPDownloaderCurl.cpp
+	HTTPDownloaderCurl.h
+)
+target_link_libraries(common PRIVATE
+	CURL::libcurl
+)
 
 target_link_libraries(common PRIVATE
 	${LIBC_LIBRARIES}
@@ -214,12 +115,9 @@ target_link_libraries(common PUBLIC
 	ryml::ryml
 )
 
-fixup_file_properties(common)
 target_compile_features(common PUBLIC cxx_std_17)
 target_include_directories(common PUBLIC ../3rdparty/include ../)
-if(ANDROID)
-	target_include_directories(common PUBLIC ../../ARM_ANDROID/third_party/oaknut/include)
-endif()
+target_include_directories(common PUBLIC ../../ARM_ANDROID/third_party/oaknut/include)
 target_compile_definitions(common PUBLIC "${PCSX2_DEFS}")
 target_compile_options(common PRIVATE "${PCSX2_WARNINGS}")
 

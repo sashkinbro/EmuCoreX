@@ -63,14 +63,10 @@ emucorex_verify_upstream_file("pcsx2/Host.cpp" "4c6b27e56f8c1887f8c7411348cf6670
 if(EMUCOREX_LINK_UPSTREAM_PCSX2)
 	set(EMUCOREX_THIRD_PARTY_DIR "${EMUCOREX_PCSX2_THIRD_PARTY_DIR}")
 	set(TOP_CMAKE_WAS_SOURCED TRUE)
-	set(ARCH_ARM64 TRUE)
 	set(LINUX FALSE)
 	set(USE_OPENGL ON CACHE BOOL "" FORCE)
 	set(USE_VULKAN ON CACHE BOOL "" FORCE)
-	set(USE_VTUNE OFF)
-	set(USE_BACKTRACE OFF)
 	set(LTO_PCSX2_CORE ON)
-	set(DISABLE_ADVANCE_SIMD OFF)
 	set(PCSX2_DEFS
 		__POSIX__
 		ENABLE_OPENGL
@@ -94,15 +90,6 @@ if(EMUCOREX_LINK_UPSTREAM_PCSX2)
 		"#define GIT_TAG_MID 8\n"
 		"#define GIT_TAG_LO 0\n"
 	)
-
-	function(fixup_file_properties target)
-	endfunction()
-
-	function(source_groups_from_vcxproj_filters)
-	endfunction()
-
-	function(force_include_last target pattern)
-	endfunction()
 
 	function(emucorex_add_interface_target name)
 		if(NOT TARGET ${name})
@@ -195,9 +182,6 @@ if(EMUCOREX_LINK_UPSTREAM_PCSX2)
 	emucorex_add_interface_target(WebP::libwebp)
 	emucorex_add_interface_target(PCAP::PCAP)
 	target_include_directories(PCAP::PCAP INTERFACE "${PCSX2_UPSTREAM_DIR}/3rdparty/include")
-	emucorex_add_interface_target(X11::X11)
-	emucorex_add_interface_target(X11::Xrandr)
-	emucorex_add_interface_target(X11::Xi)
 	emucorex_add_interface_target(SDL3::SDL3)
 	emucorex_add_interface_target(LZ4::LZ4)
 	emucorex_add_interface_target(Zstd::Zstd)

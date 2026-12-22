@@ -1,7 +1,7 @@
 # All flags, libraries, etc, that are shared between PCSX2 compilation files
 add_library(PCSX2_FLAGS INTERFACE)
 
-if(DISABLE_ADVANCE_SIMD OR LTO_PCSX2_CORE)
+if(LTO_PCSX2_CORE)
 	# Fixes issues with some compiler + linker combinations
 	add_library(PCSX2 OBJECT)
 else()
@@ -20,36 +20,14 @@ if(NOT TOP_CMAKE_WAS_SOURCED)
 	It is advice to delete all wrongly generated cmake stuff => CMakeFiles & CMakeCache.txt")
 endif()
 
-if(MSVC)
-	if (NOT USE_CLANG_CL AND MSVC_VERSION GREATER_EQUAL 1930)
-		target_compile_options(PCSX2_FLAGS INTERFACE /fp:contract)
-	endif()
-	target_compile_options(PCSX2_FLAGS INTERFACE /GS-)
-else()
-	target_compile_options(PCSX2_FLAGS INTERFACE
-		-ffp-contract=fast
-		-fno-strict-aliasing
-		-Wstrict-aliasing # Allow to track strict aliasing issue.
-		-Wno-parentheses
-		-Wno-missing-braces
-		-Wno-unknown-pragmas
-	)
-endif()
-
-if(USE_LINKED_FFMPEG)
-	target_compile_definitions(PCSX2_FLAGS INTERFACE USE_LINKED_FFMPEG)
-	target_link_libraries(PCSX2_FLAGS INTERFACE FFMPEG::avcodec FFMPEG::avformat FFMPEG::avutil FFMPEG::swscale FFMPEG::swresample)
-endif()
-
-if(WIN32)
-	set(MIN_WIN32 0x0A00)
-	target_compile_definitions(PCSX2_FLAGS INTERFACE
-		WINVER=${MIN_WIN32}
-		_WIN32_WINNT=${MIN_WIN32}
-		WIN32_LEAN_AND_MEAN
-		WIL_SUPPRESS_EXCEPTIONS
-	)
-endif(WIN32)
+target_compile_options(PCSX2_FLAGS INTERFACE
+	-ffp-contract=fast
+	-fno-strict-aliasing
+	-Wstrict-aliasing # Allow to track strict aliasing issue.
+	-Wno-parentheses
+	-Wno-missing-braces
+	-Wno-unknown-pragmas
+)
 
 # Main pcsx2 source
 set(pcsx2Sources
@@ -492,17 +470,10 @@ set(pcsx2GSSourcesUnshared
 	GS/Renderers/SW/GSRendererSW.cpp
 )
 
-if(ARCH_X86)
-	list(APPEND pcsx2GSSourcesUnshared
-		GS/Renderers/SW/GSDrawScanlineCodeGenerator.all.cpp
-		GS/Renderers/SW/GSSetupPrimCodeGenerator.all.cpp
-	)
-elseif(ARCH_ARM64)
-	list(APPEND pcsx2GSSourcesUnshared
-		GS/Renderers/SW/GSDrawScanlineCodeGenerator.arm64.cpp
-		GS/Renderers/SW/GSSetupPrimCodeGenerator.arm64.cpp
-	)
-endif()
+list(APPEND pcsx2GSSourcesUnshared
+	GS/Renderers/SW/GSDrawScanlineCodeGenerator.arm64.cpp
+	GS/Renderers/SW/GSSetupPrimCodeGenerator.arm64.cpp
+)
 
 set(pcsx2GSSources
 	GS/GS.cpp
@@ -597,19 +568,10 @@ set(pcsx2GSHeaders
 	GS/Renderers/SW/GSVertexSW.h
 	)
 
-if(ARCH_X86)
-	list(APPEND pcsx2GSHeaders
-		GS/GSVector4.h
-		GS/GSVector4i.h
-		GS/GSVector8.h
-		GS/GSVector8i.h
-	)
-elseif(ARCH_ARM64)
-	list(APPEND pcsx2GSHeaders
-		GS/GSVector4_arm64.h
-		GS/GSVector4i_arm64.h
-	)
-endif()
+list(APPEND pcsx2GSHeaders
+	GS/GSVector4_arm64.h
+	GS/GSVector4i_arm64.h
+)
 
 if(USE_OPENGL)
 	list(APPEND pcsx2GSSources
@@ -632,35 +594,14 @@ if(USE_OPENGL)
 	)
 	target_link_libraries(PCSX2_FLAGS INTERFACE glad)
 
-	if(WIN32)
-		list(APPEND pcsx2GSSources GS/Renderers/OpenGL/GLContextWGL.cpp)
-		list(APPEND pcsx2GSHeaders GS/Renderers/OpenGL/GLContextWGL.h)
-		target_link_libraries(PCSX2_FLAGS INTERFACE opengl32.lib WinPixEventRuntime::WinPixEventRuntime)
-	else()
-		if(X11_API OR WAYLAND_API OR ANDROID)
-			list(APPEND pcsx2GSSources GS/Renderers/OpenGL/GLContextEGL.cpp)
-			list(APPEND pcsx2GSHeaders GS/Renderers/OpenGL/GLContextEGL.h)
-		endif()
-
-		if(ANDROID)
-			list(APPEND pcsx2GSSources GS/Renderers/OpenGL/GLContextEGLAndroid.cpp)
-			list(APPEND pcsx2GSHeaders GS/Renderers/OpenGL/GLContextEGLAndroid.h)
-		endif()
-
-		if(X11_API)
-			list(APPEND pcsx2GSSources GS/Renderers/OpenGL/GLContextEGLX11.cpp)
-			list(APPEND pcsx2GSHeaders GS/Renderers/OpenGL/GLContextEGLX11.h)
-		endif()
-
-		if(WAYLAND_API)
-			list(APPEND pcsx2GSSources GS/Renderers/OpenGL/GLContextEGLWayland.cpp)
-			list(APPEND pcsx2GSHeaders GS/Renderers/OpenGL/GLContextEGLWayland.h)
-
-			# We load the Wayland libraries dynamically to avoid a runtime dependency.
-			# So, only add the headers, don't link.
-			target_include_directories(PCSX2_FLAGS INTERFACE ${Wayland_INCLUDE_DIRS})
-		endif()
-	endif()
+	list(APPEND pcsx2GSSources
+		GS/Renderers/OpenGL/GLContextEGL.cpp
+		GS/Renderers/OpenGL/GLContextEGLAndroid.cpp
+	)
+	list(APPEND pcsx2GSHeaders
+		GS/Renderers/OpenGL/GLContextEGL.h
+		GS/Renderers/OpenGL/GLContextEGLAndroid.h
+	)
 endif()
 
 if(USE_VULKAN)
@@ -715,91 +656,18 @@ if(USE_VULKAN)
 		GS/Renderers/Vulkan/VKSwapChain.h
 		GS/Renderers/Vulkan/VulkanFeedbackPolicy.h
 	)
-	if(ANDROID)
-		set(PCSX2_ANDROID_SHADERC_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../3rdparty/shaderc")
-		add_library(shaderc_static STATIC IMPORTED GLOBAL)
-		set_target_properties(shaderc_static PROPERTIES
-			IMPORTED_LOCATION "${PCSX2_ANDROID_SHADERC_DIR}/libs/system/${ANDROID_ABI}/libshaderc.a"
-			INTERFACE_INCLUDE_DIRECTORIES "${PCSX2_ANDROID_SHADERC_DIR}/include"
-		)
-		target_link_libraries(PCSX2_FLAGS INTERFACE vulkan-headers shaderc_static)
-	else()
-		target_link_libraries(PCSX2_FLAGS INTERFACE vulkan-headers)
-		target_include_directories(PCSX2_FLAGS INTERFACE ${SHADERC_INCLUDE_DIR})
-	endif()
+	set(PCSX2_ANDROID_SHADERC_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../3rdparty/shaderc")
+	add_library(shaderc_static STATIC IMPORTED GLOBAL)
+	set_target_properties(shaderc_static PROPERTIES
+		IMPORTED_LOCATION "${PCSX2_ANDROID_SHADERC_DIR}/libs/system/${ANDROID_ABI}/libshaderc.a"
+		INTERFACE_INCLUDE_DIRECTORIES "${PCSX2_ANDROID_SHADERC_DIR}/include"
+	)
+	target_link_libraries(PCSX2_FLAGS INTERFACE vulkan-headers shaderc_static)
 endif()
 
-set(pcsx2GSMetalShaders
-	GS/Renderers/Metal/cas.metal
-	GS/Renderers/Metal/convert.metal
-	GS/Renderers/Metal/present.metal
-	GS/Renderers/Metal/merge.metal
-	GS/Renderers/Metal/misc.metal
-	GS/Renderers/Metal/interlace.metal
-	GS/Renderers/Metal/tfx.metal
-	GS/Renderers/Metal/fxaa.metal
+list(APPEND pcsx2USBSources
+	USB/usb-eyetoy/cam-noop.cpp
 )
-
-if(WIN32)
-	list(APPEND pcsx2DEV9Sources
-		DEV9/Win32/pcap_io_win32.cpp
-		DEV9/Win32/tap-win32.cpp
-	)
-	list(APPEND pcsx2DEV9Headers
-		DEV9/Win32/pcap_io_win32_funcs.h
-		DEV9/Win32/tap.h
-	)
-
-	list(APPEND pcsx2USBSources
-		USB/usb-eyetoy/cam-windows.cpp
-	)
-	list(APPEND pcsx2USBHeaders
-		USB/usb-eyetoy/cam-windows.h
-	)
-
-	list(APPEND pcsx2GSSources
-		GS/Renderers/DX11/D3D.cpp
-		GS/Renderers/DX11/D3D11ShaderCache.cpp
-		GS/Renderers/DX11/GSDevice11.cpp
-		GS/Renderers/DX11/GSTexture11.cpp
-		GS/Renderers/DX12/D3D12Builders.cpp
-		GS/Renderers/DX12/D3D12DescriptorHeapManager.cpp
-		GS/Renderers/DX12/D3D12ShaderCache.cpp
-		GS/Renderers/DX12/D3D12StreamBuffer.cpp
-		GS/Renderers/DX12/GSDevice12.cpp
-		GS/Renderers/DX12/GSTexture12.cpp
-	)
-	list(APPEND pcsx2GSHeaders
-		GS/Renderers/DX11/D3D.h
-		GS/Renderers/DX11/D3D11ShaderCache.h
-		GS/Renderers/DX11/GSDevice11.h
-		GS/Renderers/DX11/GSTexture11.h
-		GS/Renderers/DX12/D3D12Builders.h
-		GS/Renderers/DX12/D3D12DescriptorHeapManager.h
-		GS/Renderers/DX12/D3D12ShaderCache.h
-		GS/Renderers/DX12/D3D12StreamBuffer.h
-		GS/Renderers/DX12/GSDevice12.h
-		GS/Renderers/DX12/GSTexture12.h
-	)
-elseif(LINUX)
-	list(APPEND pcsx2USBSources
-		USB/usb-eyetoy/cam-linux.cpp
-	)
-	list(APPEND pcsx2USBHeaders
-		USB/usb-eyetoy/cam-linux.h
-	)
-elseif(APPLE)
-	list(APPEND pcsx2USBSources
-		USB/usb-eyetoy/cam-macos.mm
-	)
-	list(APPEND pcsx2USBHeaders
-		USB/usb-eyetoy/cam-macos.h
-	)
-else()
-	list(APPEND pcsx2USBSources
-		USB/usb-eyetoy/cam-noop.cpp
-	)
-endif()
 
 # IPU sources
 set(pcsx2IPUSources
@@ -824,49 +692,9 @@ set(pcsx2IPUHeaders
 	IPU/yuv2rgb.h
 )
 
-if(DISABLE_ADVANCE_SIMD AND ARCH_X86)
-	target_compile_definitions(PCSX2 PUBLIC MULTI_ISA_SHARED_COMPILATION)
-	if(USE_GCC)
-		target_link_options(PCSX2_FLAGS INTERFACE -Wno-odr)
-	endif()
-	if(WIN32)
-		set(compile_options_avx2 /arch:AVX2)
-		set(compile_options_avx  /arch:AVX)
-	elseif(USE_GCC)
-		# GCC can't inline into multi-isa functions if we use march and mtune, but can if we use feature flags
-		set(compile_options_avx2 -msse4.1 -mavx -mavx2 -mbmi -mbmi2 -mfma)
-		set(compile_options_avx  -msse4.1 -mavx)
-		set(compile_options_sse4 -msse4.1)
-	else()
-		set(compile_options_avx2 -march=haswell -mtune=haswell)
-		set(compile_options_avx  -march=sandybridge -mtune=sandybridge)
-		set(compile_options_sse4 -msse4.1 -mtune=nehalem)
-	endif()
-	# ODR violation time!
-	# Everything would be fine if we only defined things in cpp files, but C++ tends to like inline functions (STL anyone?)
-	# Each ISA will bring with it its own copies of these inline header functions, and the linker gets to choose whichever one it wants!  Not fun if the linker chooses the avx2 version and uses it with everything
-	# Thankfully, most linkers don't choose at random.  When presented with a bunch of .o files, most linkers seem to choose the first implementation they see, so make sure you order these from oldest to newest
-	# Note: ld64 (macOS's linker) does not act the same way when presented with .a files, unless linked with `-force_load` (cmake WHOLE_ARCHIVE).
-	set(is_first_isa "1")
-	foreach(isa "sse4" "avx" "avx2")
-		add_library(GS-${isa} STATIC ${pcsx2GSSourcesUnshared} ${pcsx2IPUSourcesUnshared} ${pcsx2SPU2SourcesUnshared})
-		target_link_libraries(GS-${isa} PRIVATE PCSX2_FLAGS)
-		target_compile_definitions(GS-${isa} PRIVATE MULTI_ISA_UNSHARED_COMPILATION=isa_${isa} MULTI_ISA_IS_FIRST=${is_first_isa} ${pcsx2_defs_${isa}})
-		target_compile_options(GS-${isa} PRIVATE ${compile_options_${isa}})
-		if (${CMAKE_VERSION} VERSION_GREATER_EQUAL 3.24)
-			target_link_libraries(PCSX2 PRIVATE $<LINK_LIBRARY:WHOLE_ARCHIVE,GS-${isa}>)
-		elseif(APPLE)
-			message(FATAL_ERROR "MacOS builds with DISABLE_ADVANCE_SIMD=ON require CMake 3.24")
-		else()
-			target_link_libraries(PCSX2 PRIVATE GS-${isa})
-		endif()
-		set(is_first_isa "0")
-	endforeach()
-else()
-	list(APPEND pcsx2GSSources ${pcsx2GSSourcesUnshared})
-	list(APPEND pcsx2IPUSources ${pcsx2IPUSourcesUnshared})
-	list(APPEND pcsx2SPU2Sources ${pcsx2SPU2SourcesUnshared})
-endif()
+list(APPEND pcsx2GSSources ${pcsx2GSSourcesUnshared})
+list(APPEND pcsx2IPUSources ${pcsx2IPUSourcesUnshared})
+list(APPEND pcsx2SPU2Sources ${pcsx2SPU2SourcesUnshared})
 
 # DebugTools sources
 set(pcsx2DebugToolsSources
@@ -939,58 +767,6 @@ set(pcsx2InputHeaders
 	Input/SDLInputSource.h
 )
 
-if(APPLE)
-	list(APPEND pcsx2GSSources
-		GS/Renderers/Metal/GSDeviceMTL.mm
-		GS/Renderers/Metal/GSMTLDeviceInfo.mm
-		GS/Renderers/Metal/GSTextureMTL.mm
-	)
-	list(APPEND pcsx2GSHeaders
-		GS/Renderers/Metal/GSDeviceMTL.h
-		GS/Renderers/Metal/GSMetalCPPAccessible.h
-		GS/Renderers/Metal/GSMTLDeviceInfo.h
-		GS/Renderers/Metal/GSMTLSharedHeader.h
-		GS/Renderers/Metal/GSMTLShaderCommon.h
-		GS/Renderers/Metal/GSTextureMTL.h
-	)
-endif()
-
-if(WIN32)
-	# RAIntegration is only supported on Windows.
-	target_compile_definitions(PCSX2_FLAGS INTERFACE ENABLE_RAINTEGRATION)
-	target_link_libraries(PCSX2_FLAGS INTERFACE rainterface)
-endif()
-if(WIN32)
-	list(APPEND pcsx2InputSources
-		Input/DInputSource.cpp
-		Input/XInputSource.cpp
-	)
-	list(APPEND pcsx2InputHeaders
-		Input/DInputSource.h
-		Input/XInputSource.h
-	)
-endif()
-
-# Linux sources
-set(pcsx2LinuxSources
-	CDVD/Linux/DriveUtility.cpp
-	CDVD/Linux/IOCtlSrc.cpp
-	)
-
-set(pcsx2OSXSources
-	CDVD/Darwin/DriveUtility.cpp
-	CDVD/Darwin/IOCtlSrc.cpp
-	)
-
-set(pcsx2FreeBSDSources
-	CDVD/Darwin/DriveUtility.cpp
-	CDVD/Darwin/IOCtlSrc.cpp
-	)
-
-# Linux headers
-set(pcsx2LinuxHeaders
-	)
-
 # ps2 sources
 set(pcsx2ps2Sources
 	ps2/BiosTools.cpp
@@ -1025,13 +801,6 @@ set(pcsx2RecordingHeaders
 	${rec_src}/InputRecordingFile.h
 	${rec_src}/PadData.h
 	${rec_src}/Utilities/InputRecordingLogger.h
-)
-
-# Windows sources
-set(pcsx2WindowsSources
-	CDVD/Windows/DriveUtility.cpp
-	CDVD/Windows/IOCtlSrc.cpp
-	windows/Optimus.cpp
 )
 
 # JIT recompiler sources
@@ -1147,29 +916,20 @@ set(pcsx2LTOSources
 	${pcsx2GSHeaders}
 )
 
-if(ARCH_X86)
-	list(APPEND pcsx2LTOSources ${pcsx2JitSources} ${pcsx2JitHeaders})
-	target_link_libraries(PCSX2_FLAGS INTERFACE zydis)
-elseif(ARCH_ARM64)
-	list(APPEND pcsx2LTOSources
-		${pcsx2arm64Sources}
-		${pcsx2arm64Headers}
-		${pcsx2JitSources}
-		${pcsx2JitHeaders}
-	)
-endif()
+list(APPEND pcsx2LTOSources
+	${pcsx2arm64Sources}
+	${pcsx2arm64Headers}
+	${pcsx2JitSources}
+	${pcsx2JitHeaders}
+)
 
 if(LTO_PCSX2_CORE)
 	add_library(PCSX2_LTO ${pcsx2LTOSources})
-	if (DISABLE_ADVANCE_SIMD)
-		target_compile_definitions(PCSX2_LTO PRIVATE MULTI_ISA_SHARED_COMPILATION)
-	endif()
 	target_link_libraries(PCSX2_LTO PRIVATE PCSX2_FLAGS)
 	target_link_libraries(PCSX2 PRIVATE PCSX2_LTO)
 	set_target_properties(PCSX2_LTO PROPERTIES INTERPROCEDURAL_OPTIMIZATION true)
 	set_property(TARGET PCSX2_LTO PROPERTY CXX_STANDARD 20)
 	set_property(TARGET PCSX2_LTO PROPERTY CXX_STANDARD_REQUIRED ON)
-	fixup_file_properties(PCSX2_LTO)
 else()
 	target_sources(PCSX2 PRIVATE ${pcsx2LTOSources})
 endif()
@@ -1195,37 +955,7 @@ target_sources(PCSX2 PRIVATE
 	${pcsx2ps2Headers}
 )
 
-# platform sources
-if(LINUX)
-	target_sources(PCSX2 PRIVATE
-		${pcsx2LinuxSources}
-		${pcsx2LinuxHeaders}
-		)
-
-	target_link_libraries(PCSX2_FLAGS INTERFACE
-		PkgConfig::LIBUDEV
-	)
-endif()
-
-if(WIN32)
-	target_sources(PCSX2 PRIVATE
-		${pcsx2WindowsSources}
-	)
-endif()
-
 target_sources(PCSX2 PRIVATE ${pcsx2USBSources} ${pcsx2USBHeaders})
-
-if(APPLE OR BSD)
-	if(APPLE)
-		target_sources(PCSX2 PRIVATE
-			${pcsx2OSXSources})
-	else()
-		target_sources(PCSX2 PRIVATE
-			${pcsx2FreeBSDSources})
-	endif()
-	target_sources(PCSX2 PRIVATE
-		${pcsx2LinuxHeaders})
-endif()
 
 target_link_libraries(PCSX2_FLAGS INTERFACE
 	common
@@ -1254,40 +984,11 @@ target_link_libraries(PCSX2_FLAGS INTERFACE
 	${LIBC_LIBRARIES}
 )
 
-if(WIN32)
-	target_link_libraries(PCSX2_FLAGS INTERFACE
-		WIL::WIL
-		D3D12MemAlloc
-		setupapi.lib
-		ws2_32.lib
-		shlwapi.lib
-		iphlpapi.lib
-		dsound.lib
-		dxguid.lib
-		dinput8.lib
-		hid.lib
-		PowrProf.lib
-		d3dcompiler.lib
-		d3d11.lib
-		d3d12.lib
-		dxgi.lib
-		strmiids.lib
-		opengl32.lib
-		comsuppw.lib
-		dwmapi.lib
-		OneCore.lib
-	)
-else()
-	target_link_libraries(PCSX2_FLAGS INTERFACE
-		PCAP::PCAP
-	)
-endif()
+target_link_libraries(PCSX2_FLAGS INTERFACE
+	PCAP::PCAP
+)
 
 # additonal include directories
-if(ARCH_X86)
-	target_include_directories(PCSX2_FLAGS INTERFACE "${CMAKE_SOURCE_DIR}/3rdparty/xbyak")
-	target_compile_definitions(PCSX2_FLAGS INTERFACE XBYAK_NO_EXCEPTION)
-endif()
 target_include_directories(PCSX2_FLAGS INTERFACE
 	"${CMAKE_CURRENT_SOURCE_DIR}"
 	"${CMAKE_BINARY_DIR}/pcsx2"
@@ -1300,260 +1001,16 @@ if(COMMAND target_precompile_headers)
 	target_precompile_headers(PCSX2_FLAGS INTERFACE PrecompiledHeader.h)
 endif()
 
-# Copy resource files if needed
-function(pcsx2_resource target path basedir)
-	get_filename_component(dir ${path} DIRECTORY)
-	file(RELATIVE_PATH subdir ${basedir} ${dir})
-	if(APPLE)
-		target_sources(${target} PRIVATE ${path})
-		set_source_files_properties(${path} PROPERTIES MACOSX_PACKAGE_LOCATION Resources/${subdir})
-	else()
-		add_custom_command(TARGET ${target} POST_BUILD
-			COMMAND "${CMAKE_COMMAND}" -E make_directory "$<TARGET_FILE_DIR:${target}>/resources/${subdir}"
-			COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${path}" "$<TARGET_FILE_DIR:${target}>/resources/${subdir}")
-	endif()
-	source_group(Resources/${subdir} FILES ${path})
-endfunction()
-
-if (NOT APPLE)
-	set_target_properties(PCSX2 PROPERTIES
-		OUTPUT_NAME pcsx2
-	)
-endif()
-
-fixup_file_properties(PCSX2)
-# Directories like /usr/local/include, /opt/local/include, etc tend to include lots of headers from lots of libraries.
-# Possibly including libraries that we compiled versions of with the dependency build script.
-# To ensure the dependency build script's headers are preferred, push any directories that look like */local/include to the end.
-force_include_last(PCSX2_FLAGS "/(usr|local)/include/?$")
-
-if (APPLE)
-	find_library(APPKIT_LIBRARY AppKit)
-	find_library(IOKIT_LIBRARY IOKit)
-	find_library(METAL_LIBRARY Metal)
-	find_library(QUARTZCORE_LIBRARY QuartzCore)
-	find_library(AVFOUNDATION_LIBRARY AVFoundation)
-	find_library(COREMEDIA_LIBRARY CoreMedia)
-	target_link_libraries(PCSX2_FLAGS INTERFACE
-		${APPKIT_LIBRARY}
-		${IOKIT_LIBRARY}
-		${METAL_LIBRARY}
-		${QUARTZCORE_LIBRARY}
-		${AVFOUNDATION_LIBRARY}
-		${COREMEDIA_LIBRARY}
-	)
-endif()
-
-set_property(GLOBAL PROPERTY PCSX2_SOURCE_DIR ${CMAKE_CURRENT_SOURCE_DIR})
-set_property(GLOBAL PROPERTY PCSX2_METAL_SHADERS ${pcsx2GSMetalShaders})
-
-function(setup_main_executable target)
-	file(GLOB_RECURSE RESOURCE_FILES ${CMAKE_SOURCE_DIR}/bin/resources/*)
-	foreach(path IN LISTS RESOURCE_FILES)
-		get_filename_component(file ${path} NAME)
-		if("${file}" MATCHES "^\\.") # Don't copy macOS garbage (mainly Finder's .DS_Store files) into application
-			continue()
-		endif()
-		if (NOT WIN32 AND "${path}" MATCHES "/dx11/") # Don't include unneccessary stuff
-			continue()
-		endif()
-		if (NOT BUNDLE_EMOJI_FONT AND "${path}" MATCHES "fonts/Twemoji")
-			continue()
-		endif()
-		pcsx2_resource(${target} ${path} ${CMAKE_SOURCE_DIR}/bin/resources/)
-	endforeach()
-
-	# Add docs to resources for not-Windows, since they don't use the bin directory.
-	if(NOT WIN32)
-		file(GLOB_RECURSE DOCS_FILES ${CMAKE_SOURCE_DIR}/bin/docs/*)
-		foreach(path IN LISTS DOCS_FILES)
-			get_filename_component(file ${path} NAME)
-			if("${file}" MATCHES "^\\.") # Don't copy macOS garbage (mainly Finder's .DS_Store files) into application
-				continue()
-			endif()
-			pcsx2_resource(${target} ${path} ${CMAKE_SOURCE_DIR}/bin/)
-		endforeach()
-	endif()
-
-	get_property(PCSX2_SOURCE_DIR GLOBAL PROPERTY PCSX2_SOURCE_DIR)
-	get_property(PCSX2_METAL_SHADERS GLOBAL PROPERTY PCSX2_METAL_SHADERS)
-
-	if(WIN32)
-		target_sources(${target} PRIVATE
-			${PCSX2_SOURCE_DIR}/windows/PCSX2.manifest
-			${PCSX2_SOURCE_DIR}/windows/PCSX2.rc
-		)
-		set_target_properties(${target} PROPERTIES WIN32_EXECUTABLE TRUE)
-		install(TARGETS ${target} DESTINATION ${CMAKE_SOURCE_DIR}/bin)
-		if(MSVC)
-			install(FILES $<TARGET_PDB_FILE:${target}> DESTINATION ${CMAKE_SOURCE_DIR}/bin)
-		endif()
-
-		# Copy dependency libraries.
-		set(DEPS_BINDIR "${CMAKE_SOURCE_DIR}/deps/bin")
-		set(DEPS_TO_COPY freetype.dll harfbuzz.dll jpeg62.dll libpng16.dll libsharpyuv.dll libwebp.dll libwebpdemux.dll libwebpmux.dll lz4.dll SDL3.dll shaderc_shared.dll z.dll zstd.dll plutovg.dll plutosvg.dll ryml.dll)
-		set(DEPS_TO_COPY
-			$<IF:$<CONFIG:Debug>,kddockwidgets-qt6d.dll,kddockwidgets-qt6.dll>
-			${DEPS_TO_COPY}
-		)
-		foreach(DEP_TO_COPY ${DEPS_TO_COPY})
-			install(FILES "${DEPS_BINDIR}/${DEP_TO_COPY}" DESTINATION "${CMAKE_SOURCE_DIR}/bin")
-		endforeach()
-
-		set(OPT_DEPS_TO_COPY avcodec-62.dll avformat-62.dll avutil-60.dll swresample-6.dll swscale-9.dll)
-		foreach(OPT_DEP_TO_COPY ${OPT_DEPS_TO_COPY})
-			install(FILES "${DEPS_BINDIR}/${OPT_DEP_TO_COPY}" DESTINATION "${CMAKE_SOURCE_DIR}/bin" OPTIONAL)
-		endforeach()
-
-		set(SYMBOLS_TO_COPY ${DEPS_TO_COPY} ${OPT_DEPS_TO_COPY})
-		list(TRANSFORM SYMBOLS_TO_COPY REPLACE "[.]dll" ".pdb")
-		foreach(SYMBOL_TO_COPY ${SYMBOLS_TO_COPY})
-			install(FILES "${DEPS_BINDIR}/${SYMBOL_TO_COPY}" DESTINATION "${CMAKE_SOURCE_DIR}/bin" OPTIONAL)
-		endforeach()
-
-		set(AGILITY_DIR "${CMAKE_SOURCE_DIR}/deps/bin/D3D12")
-		set(AGILITY_DEPS_TO_COPY D3D12Core.dll d3d12SDKLayers.dll)
-		foreach(AGILITY_DEP_TO_COPY ${AGILITY_DEPS_TO_COPY})
-			install(FILES "${DEPS_BINDIR}/D3D12/${AGILITY_DEP_TO_COPY}" DESTINATION "${CMAKE_SOURCE_DIR}/bin/D3D12" OPTIONAL)
-		endforeach()
-
-		get_target_property(WINDEPLOYQT_EXE Qt6::windeployqt IMPORTED_LOCATION)
-		install(CODE "execute_process(COMMAND \"${WINDEPLOYQT_EXE}\" \"${CMAKE_SOURCE_DIR}/bin/$<TARGET_FILE_NAME:${target}>\" --plugindir \"${CMAKE_SOURCE_DIR}/bin/QtPlugins\" --pdb --no-compiler-runtime --no-system-d3d-compiler --no-system-dxc-compiler --no-translations --no-network COMMAND_ERROR_IS_FATAL ANY)")
-		install(CODE "file(WRITE \"${CMAKE_SOURCE_DIR}/bin/qt.conf\" \"[Paths]\\nPlugins = ./QtPlugins\")")
-	endif()
-
-
-	if (UNIX AND NOT APPLE)
-		if (PACKAGE_MODE)
-			install(TARGETS pcsx2-qt DESTINATION ${CMAKE_INSTALL_FULL_BINDIR})
-			install(DIRECTORY ${CMAKE_SOURCE_DIR}/bin/resources DESTINATION ${CMAKE_INSTALL_FULL_DATADIR}/PCSX2)
-			install(DIRECTORY ${CMAKE_BINARY_DIR}/bin/translations DESTINATION ${CMAKE_INSTALL_FULL_DATADIR}/PCSX2)
-		else()
-			install(TARGETS pcsx2-qt DESTINATION ${CMAKE_SOURCE_DIR}/bin)
-		endif()
-	endif()
-
-	if(APPLE)
-		if(CMAKE_GENERATOR MATCHES "Xcode")
-			# If we're generating an xcode project, you can just add the shaders to the main pcsx2 target and xcode will deal with them properly
-			# This will make sure xcode supplies code completion, etc (if you use a custom command, it won't)
-			set_target_properties(${target} PROPERTIES
-				XCODE_ATTRIBUTE_MTL_ENABLE_DEBUG_INFO INCLUDE_SOURCE
-			)
-			foreach(shader IN LISTS PCSX2_METAL_SHADERS)
-				target_sources(${target} PRIVATE ${PCSX2_SOURCE_DIR}/${shader})
-				set_source_files_properties(${PCSX2_SOURCE_DIR}/${shader} PROPERTIES LANGUAGE METAL)
-			endforeach()
-		else()
-			function(generateMetallib std triple outputName)
-				set(pcsx2GSMetalShaderOut)
-				set(flags
-					-ffast-math
-					$<$<NOT:$<CONFIG:Release,MinSizeRel>>:-gline-tables-only>
-					$<$<NOT:$<CONFIG:Release,MinSizeRel>>:-MO>
-				)
-				foreach(shader IN LISTS PCSX2_METAL_SHADERS)
-					set(shaderOut ${CMAKE_CURRENT_BINARY_DIR}/${outputName}/${shader}.air)
-					list(APPEND pcsx2GSMetalShaderOut ${shaderOut})
-					get_filename_component(shaderDir ${shaderOut} DIRECTORY)
-					add_custom_command(OUTPUT ${shaderOut}
-						COMMAND ${CMAKE_COMMAND} -E make_directory ${shaderDir}
-						COMMAND xcrun metal ${flags} -std=${std} -target ${triple} -o ${shaderOut} -c ${PCSX2_SOURCE_DIR}/${shader}
-						DEPENDS ${PCSX2_SOURCE_DIR}/${shader} ${PCSX2_SOURCE_DIR}/GS/Renderers/Metal/GSMTLSharedHeader.h ${PCSX2_SOURCE_DIR}/GS/Renderers/Metal/GSMTLShaderCommon.h
-					)
-					set(metallib ${CMAKE_CURRENT_BINARY_DIR}/${outputName}.metallib)
-				endforeach()
-				add_custom_command(OUTPUT ${metallib}
-					COMMAND xcrun metallib -o ${metallib} ${pcsx2GSMetalShaderOut}
-					DEPENDS ${pcsx2GSMetalShaderOut}
-				)
-				pcsx2_resource(${target} ${metallib} ${CMAKE_CURRENT_BINARY_DIR})
-			endfunction()
-			generateMetallib(macos-metal2.0 air64-apple-macos10.13 default)
-			generateMetallib(macos-metal2.2 air64-apple-macos10.15 Metal22)
-			generateMetallib(macos-metal2.3 air64-apple-macos11.0  Metal23)
-		endif()
-
-		set_target_properties(${target} PROPERTIES
-			MACOSX_BUNDLE true
-			MACOSX_BUNDLE_INFO_PLIST "${PCSX2_SOURCE_DIR}/Resources/Info.plist.in"
-			XCODE_ATTRIBUTE_CODE_SIGN_ENTITLEMENTS "${PCSX2_SOURCE_DIR}/Resources/PCSX2.entitlements"
-			OUTPUT_NAME PCSX2
-			# Fixes complaints when Xcode tries to sign for running locally about MoltenVK not being signed
-			XCODE_ATTRIBUTE_OTHER_CODE_SIGN_FLAGS --deep
-		)
-
-		pcsx2_resource(${target} ${PCSX2_SOURCE_DIR}/Resources/PCSX2.icns ${PCSX2_SOURCE_DIR}/Resources)
-
-		# Copy shaderc into the bundle
-		target_sources(${target} PRIVATE "${SHADERC_LIBRARY}")
-		set_source_files_properties("${SHADERC_LIBRARY}" PROPERTIES MACOSX_PACKAGE_LOCATION Frameworks)
-
-		# Copy MoltenVK into the bundle
-		unset(MOLTENVK_PATH CACHE)
-		find_file(MOLTENVK_PATH NAMES
-			libMoltenVK.dylib
-			lib/libMoltenVK.dylib
-		)
-		if (MOLTENVK_PATH)
-			target_sources(${target} PRIVATE "${MOLTENVK_PATH}")
-			set_source_files_properties("${MOLTENVK_PATH}" PROPERTIES MACOSX_PACKAGE_LOCATION Frameworks)
-			message(STATUS "Using MoltenVK from ${MOLTENVK_PATH}")
-		else()
-			message(WARNING "MoltenVK not found in path, it will depend on the target system having it.")
-		endif()
-
-		# If they say to skip postprocess bundle, leave the target in but make it so they have
-		# to manually run it
-		if (SKIP_POSTPROCESS_BUNDLE)
-			set(postprocessBundleType "")
-		else()
-			set(postprocessBundleType ALL)
-		endif()
-
-		add_custom_target(pcsx2-postprocess-bundle ${postprocessBundleType}
-			COMMAND Qt6::macdeployqt "$<TARGET_FILE_DIR:${target}>/../.." -no-strip
-		)
-		add_dependencies(pcsx2-postprocess-bundle ${target})
-	endif()
-
-	if(ENABLE_SETCAP AND UNIX AND NOT APPLE)
-		message(WARNING "Networking capabilities enabled on the main executable, building will require temporary root elevation.")
-		message(WARNING "File capabilities can disable LD_PRELOAD-based integrations such as the Steam overlay and Steam Input.")
-		add_custom_target(
-			pcsx2-enable-setcap
-			ALL
-			DEPENDS ${target}
-			COMMAND bash -c "set +x\; echo 'Elevating to enable networking capability on $<TARGET_FILE:${target}>...'\; sudo setcap 'CAP_NET_RAW+eip CAP_NET_ADMIN+eip' '$<TARGET_FILE:${target}>'"
-		)
-	endif()
-
-	if(PCSX2_EXE_NAME)
-		set_target_properties(${target} PROPERTIES OUTPUT_NAME ${PCSX2_EXE_NAME})
-	endif()
-endfunction()
-
-source_groups_from_vcxproj_filters(pcsx2.vcxproj.filters)
-
-# Unix-only files aren't in the vcxproj.filters
-source_group(System/Ps2/DEV9 REGULAR_EXPRESSION DEV9/*)
-source_group(System/Ps2/PAD FILES ${pcsx2PADSources} ${pcsx2PADHeaders})
-source_group(System/Ps2/SPU2 REGULAR_EXPRESSION SPU2/*)
-source_group(System/Ps2/USB REGULAR_EXPRESSION USB/*)
-source_group(System/Ps2/GS/Renderers/Metal REGULAR_EXPRESSION GS/Renderers/Metal/*)
-
-# Generated resource files
-source_group(Resources/GUI FILES ${pcsx2GuiResources})
-source_group(Resources/PAD FILES ${pcsx2PADResources})
-source_group(Resources/Recording FILES ${pcsx2RecordingVirtualPadResources})
-source_group(Resources REGULAR_EXPRESSION ${CMAKE_CURRENT_BINARY_DIR}/*)
+set_target_properties(PCSX2 PROPERTIES
+	OUTPUT_NAME pcsx2
+)
 
 # Content identity for shader/pipeline packs, including uncommitted GS/shader changes.
 target_sources(PCSX2 PRIVATE GS/GSCacheFile.cpp GS/GSCacheFile.h GS/GSCompileStats.h)
 set(EMUCOREX_GS_CACHE_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/..")
 file(GLOB_RECURSE EMUCOREX_GS_CACHE_INPUTS CONFIGURE_DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/GS/*.cpp" "${CMAKE_CURRENT_SOURCE_DIR}/GS/*.h"
-    "${CMAKE_CURRENT_SOURCE_DIR}/GS/*.inl" "${CMAKE_CURRENT_SOURCE_DIR}/GS/*.metal"
+    "${CMAKE_CURRENT_SOURCE_DIR}/GS/*.inl"
     "${EMUCOREX_GS_CACHE_ROOT}/bin/resources/shaders/*")
 list(APPEND EMUCOREX_GS_CACHE_INPUTS "${CMAKE_CURRENT_SOURCE_DIR}/ShaderCacheVersion.h")
 list(SORT EMUCOREX_GS_CACHE_INPUTS)
