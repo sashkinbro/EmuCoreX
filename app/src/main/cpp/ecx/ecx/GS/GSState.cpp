@@ -1861,45 +1861,6 @@ void GSState::KickPackedBatch(const GIFPackedReg* RESTRICT r, u32 size)
 #endif
 }
 
-static constexpr u32 MaxVerticesForPrim(u32 prim)
-{
-	switch (prim)
-	{
-		// Four indices per 1 vertex.
-		case GS_POINTLIST:
-		case GS_INVALID:
-
-		// Indices are shifted left by 2 to form quads.
-		case GS_LINELIST:
-		case GS_LINESTRIP:
-			return (std::numeric_limits<u16>::max() / 4) - 4;
-
-		// Four indices per two vertices.
-		case GS_SPRITE:
-			return (std::numeric_limits<u16>::max() / 2) - 2;
-
-		case GS_TRIANGLELIST:
-		case GS_TRIANGLESTRIP:
-		case GS_TRIANGLEFAN:
-		default:
-			return (std::numeric_limits<u16>::max() - 3);
-	}
-}
-
-// True when no vertex of this packet can need the auto flush: the test reads only registers, and those
-// stay as they are until the packet ends or a flush in the middle of it, which the limit rules out.
-template <u32 prim>
-__fi bool GSState::AutoFlushIdleForPacket(u32 vertices)
-{
-	constexpr u32 vertex_limit = MaxVerticesForPrim(prim);
-	if (GSConfig.UserHacks_DrawBuffering || (vertex_limit != 0 && m_vertex.tail + vertices + 1 >= vertex_limit))
-		return false;
-
-	int layer = 0;
-	// The shuffle test looks at the vertices, and it can only turn the answer to "no".
-	return !IsAutoFlushDrawImpl<false>(prim, layer);
-}
-
 template <u32 prim, bool auto_flush>
 void GSState::GIFPackedRegHandlerSTQRGBAXYZF2(const GIFPackedReg* RESTRICT r, u32 size)
 {
@@ -1920,7 +1881,7 @@ void GSState::GIFPackedRegHandlerSTQRGBAXYZF2(const GIFPackedReg* RESTRICT r, u3
         }
     }
 
-	if (!auto_flush || AutoFlushIdleForPacket<prim>(size / 3))
+	if constexpr (!auto_flush)
 	{
 #if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
 		if (s_gsPackedBatchEnabled)
@@ -1976,7 +1937,7 @@ void GSState::GIFPackedRegHandlerSTQRGBAXYZ2(const GIFPackedReg* RESTRICT r, u32
         }
     }
 
-	if (!auto_flush || AutoFlushIdleForPacket<prim>(size / 3))
+	if constexpr (!auto_flush)
 	{
 #if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
 		if (s_gsPackedBatchEnabled)
@@ -5703,6 +5664,31 @@ static constexpr u32 NumIndicesForPrim(u32 prim)
 			return 3;
 		default:
 			return 0;
+	}
+}
+
+static constexpr u32 MaxVerticesForPrim(u32 prim)
+{
+	switch (prim)
+	{
+		// Four indices per 1 vertex.
+		case GS_POINTLIST:
+		case GS_INVALID:
+
+		// Indices are shifted left by 2 to form quads.
+		case GS_LINELIST:
+		case GS_LINESTRIP:
+			return (std::numeric_limits<u16>::max() / 4) - 4;
+
+		// Four indices per two vertices.
+		case GS_SPRITE:
+			return (std::numeric_limits<u16>::max() / 2) - 2;
+
+		case GS_TRIANGLELIST:
+		case GS_TRIANGLESTRIP:
+		case GS_TRIANGLEFAN:
+		default:
+			return (std::numeric_limits<u16>::max() - 3);
 	}
 }
 

@@ -189,7 +189,6 @@ protected:
 	u32 m_draw_vertex_alloc=0,m_draw_index_alloc=0;
 	bool IsAutoFlushDraw(u32 prim, int& tex_layer);
     template<bool check_shuffle> bool IsAutoFlushDrawImpl(u32 prim,int& tex_layer);
-    template<u32 prim> bool AutoFlushIdleForPacket(u32 vertices);
     template<u32 prim> __fi bool AllScaleKickApplies();
     void SyncKickFmmFromTrace(u32 shade);
     void SyncTraceFromKickFmm(u32 shade);
