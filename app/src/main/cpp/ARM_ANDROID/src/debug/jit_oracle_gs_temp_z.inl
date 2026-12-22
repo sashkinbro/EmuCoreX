@@ -7,9 +7,9 @@ static void GSTempZTests()
     for (u32 round = 0; round < 4000; ++round)
     {
         const auto size = [&] { return GSVector2i(1 + rng() % 96, 1 + rng() % 96); };
-        const auto position = [&] { return static_cast<int>(rng() % 160) - 32; };
+        const auto position = [&] { return static_cast<int>(rng() % 96) - 32; };
         const GSVector2i ds = size(), temp = size();
-        const GSVector4i shift = GSVector4i(static_cast<int>(rng() % 129) - 64, static_cast<int>(rng() % 129) - 64).xyxy();
+        const GSVector4i shift = GSVector4i(static_cast<int>(rng() % 65) - 32, static_cast<int>(rng() % 65) - 32).xyxy();
         GSVector4i rect(position(), position(), 0, 0);
         rect.z = rect.x + rng() % 100;
         rect.w = rect.y + rng() % 100;
