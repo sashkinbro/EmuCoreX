@@ -12,8 +12,8 @@ namespace eeretrand
 {
 constexpr u32 kCode = 0x00200000, kFuncSize = 0x400, kFuncs = 16;
 constexpr u32 kMain = kCode, kHalt = kCode + 0x100;
-constexpr u32 kHandlers = kCode + 0x200, kHandlersEnd = kCode + 0x400;
-constexpr u32 kHandlerJr = kCode + 0x300;
+constexpr u32 kHandlers = kCode + 0x200, kHandlersEnd = kCode + 0x600;
+constexpr u32 kHandlerJr = kCode + 0x300, kHandlerCall = kCode + 0x400, kHandlerLeak = kCode + 0x500;
 constexpr u32 kFirst = kCode + 0x1000;
 constexpr u32 kTable = 0x00280000, kIrqCount = kTable + 0x100;
 constexpr u32 kStackTop = 0x00340000;
@@ -86,7 +86,8 @@ static Program Build(u32 seed)
     p.Op(0x1000ffff);
     p.Op(0);
 
-    // Interrupt handlers: one leaves by ERET, one by JR with everything else as it was.
+    // Interrupt handlers: one leaves by ERET, one by JR with everything else as it was. The other two make calls
+    // before their ERET: one that returns, and one that never does, like a switch to another thread.
     const auto count = [&]() {
         p.Li(K0, kIrqCount);
         p.Op(Lw(K1, 0, K0));
@@ -102,6 +103,27 @@ static Program Build(u32 seed)
     p.Op(Lw(K1, 4, K0));
     p.Op(Jr(K1));
     p.Op(0);
+    for (const u32 handler : {kHandlerCall, kHandlerLeak})
+    {
+        p.At(handler);
+        count();
+        p.Op(Sw(RA, 8, K0));
+        p.Op(Jal(handler + 0x80));
+        p.Op(0);
+        p.Op(Lw(RA, 8, K0));
+        p.Op(0x42000018);
+        p.Op(0);
+        p.At(handler + 0x80);
+        if (handler == kHandlerCall)
+        {
+            p.Op(Jr(RA));
+            p.Op(0);
+            continue;
+        }
+        p.Op(Lw(RA, 8, K0));
+        p.Op(0x42000018);
+        p.Op(0);
+    }
 
     for (u32 i = 0; i < 32; ++i)
         p.words.emplace_back(kTable + i * 4, Function(rnd(kFuncs)));
@@ -216,7 +238,8 @@ static void Event()
         {
             cpuRegs.CP0.n.EPC = cpuRegs.pc;
             cpuRegs.CP0.n.Status.b.EXL = 1;
-            cpuRegs.pc = kHandlers;
+            static constexpr u32 kEretHandlers[] = {kHandlers, kHandlerCall, kHandlerLeak};
+            cpuRegs.pc = kEretHandlers[Rand(3)];
         }
         else
         {
