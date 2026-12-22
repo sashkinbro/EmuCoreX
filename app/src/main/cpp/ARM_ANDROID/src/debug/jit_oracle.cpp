@@ -12720,6 +12720,8 @@ extern "C" __attribute__((visibility("default"))) int EmuCoreXReplayVU1Fallback(
 #include "jit_oracle_ee_wave4_retstack.inl"
 #include "jit_oracle_ee_wave4_superblock.inl"
 #include "jit_oracle_ee_slab_limits.inl"
+#include "jit_oracle_cop2_pool.inl"
+#include "jit_oracle_cop2_bench.inl"
 #include "jit_oracle_sys_wave2_opt.inl"
 #include "jit_oracle_vu_wave2b_opt.inl"
 #include "jit_oracle_driver_loader.inl"
@@ -13128,6 +13130,10 @@ extern "C" __attribute__((visibility("default"))) int EmuCoreXRunJitOracle(const
         EeWave4SuperblockTests();
     else if (std::strcmp(suite, "ee-slab-limits") == 0)
         EeSlabLimitsTests();
+    else if (std::strcmp(suite, "cop2-pool") == 0)
+        Cop2PoolTests();
+    else if (std::strcmp(suite, "cop2-bench") == 0)
+        Cop2BenchTests();
     else if (std::strcmp(suite, "iop-cache-end") == 0)
         IopCacheEndTests();
     else if (std::strcmp(suite, "sys-wave2-opt") == 0)

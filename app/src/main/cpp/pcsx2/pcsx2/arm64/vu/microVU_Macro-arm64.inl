@@ -1832,9 +1832,9 @@ static void recQMTC2_emit_oaknut()
 							  _allocGPRtoXMMreg(_Rt_, MODE_READ) :
                               _checkXMMreg(XMMTYPE_GPRREG, _Rt_, MODE_READ);
 
-		// NOTE: can't transfer xmm15 (PQ) or xmm16..28 (outside microVU COP2's iREGCNT_XMM range) to VF.
+		// NOTE: can't transfer xmm15 (PQ) to VF.
 		int vfreg = _checkXMMreg(XMMTYPE_VFREG, _Rd_, MODE_WRITE);
-		if (can_rename && rtreg >= 0 && rtreg < static_cast<int>(iREGCNT_XMM) && rtreg != VU_HOST_XMMPQ)
+		if (can_rename && rtreg >= 0 && rtreg != VU_HOST_XMMPQ)
 		{
 			// rt is no longer needed, so transfer to VF.
 			if (vfreg >= 0)

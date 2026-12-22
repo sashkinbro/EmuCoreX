@@ -457,6 +457,7 @@ protected:
 #else
 	static const int xmmTotal = iREGCNT_XMM - 1; // PQ register is reserved
 #endif
+	static_assert(xmmTotal <= EE_XMM_COUNT, "COP2 macro mode shares the registers of the EE allocator");
 	static const int gprTotal = iREGCNT_GPR;
 
 	std::array<microMapXMM, xmmTotal> xmmMap;
@@ -485,7 +486,7 @@ protected:
 			return false;
 
 		if (regAllocCOP2)
-			return reg < static_cast<int>(iREGCNT_XMM);
+			return reg != 8 && reg != 9; // pinned FPU clamp constants of the EE
 
 #if defined(__ANDROID__)
 		// Standalone VU blocks are entered through a normal AArch64 call. Keep
@@ -705,7 +706,7 @@ public:
 
 		if (cop2mode)
 		{
-			for (i = 0; i < static_cast<int>(iREGCNT_XMM); ++i)
+			for (i = 0; i < xmmTotal; ++i)
 			{
 				if (!isAllocatableXmm(i))
 					continue;
@@ -888,7 +889,7 @@ public:
 			microMapXMM& clear = xmmMap[i];
 
 			// toss away anything which is not a full cached register
-			if (i < static_cast<int>(iREGCNT_XMM) && pxmmregs[i].inuse && pxmmregs[i].type == XMMTYPE_VFREG)
+			if (pxmmregs[i].inuse && pxmmregs[i].type == XMMTYPE_VFREG)
 			{
 				// Should've been done in clearNeeded()
 				if (clear.xyzw != 0 && clear.xyzw != 0xf)
@@ -978,7 +979,7 @@ public:
 	void clearReg(int regId)
 	{
 		microMapXMM& clear = xmmMap[regId];
-		if (regAllocCOP2 && regId < static_cast<int>(iREGCNT_XMM) && (clear.isNeeded || clear.VFreg >= 0))
+		if (regAllocCOP2 && (clear.isNeeded || clear.VFreg >= 0))
 		{
 			pxAssert(pxmmregs[regId].type == XMMTYPE_VFREG);
 			pxmmregs[regId].inuse = false;
@@ -1019,7 +1020,7 @@ public:
 			return;
 
 		const bool dirty = (xmmMap[rn].VFreg > 0 && xmmMap[rn].xyzw != 0);
-		pxAssert(rn < static_cast<int>(iREGCNT_XMM));
+		pxAssert(rn < xmmTotal);
 		pxAssert(pxmmregs[rn].type == XMMTYPE_VFREG);
 		pxmmregs[rn].reg = xmmMap[rn].VFreg;
 		pxmmregs[rn].mode = dirty ? (MODE_READ | MODE_WRITE) : MODE_READ;

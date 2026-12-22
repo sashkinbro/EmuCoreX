@@ -215,7 +215,9 @@ bool _hasX86reg(int type, int reg, int required_mode /*= 0*/)
 //
 // Note: I don't understand why we don't check register that aren't useful anymore
 // (i.e EEINST_USED is cleared)
-int _getFreeXMMreg(u32 maxreg)
+// `for_vf`: the register is for a COP2 macro operand, which must stay out of VU_HOST_XMMPQ: the macro
+// ops load Q there without telling this allocator.
+int _getFreeXMMreg(u32 maxreg, bool for_vf)
 {
     int i, tempi;
 	u32 bestcount = 0x10000, e = maxreg;
@@ -225,7 +227,7 @@ int _getFreeXMMreg(u32 maxreg)
 #if defined(__ANDROID__)
 	if (e > iREGCNT_XMM)
 	{
-		// Prefer Q16..Q28 (disjoint from COP2's < iREGCNT_XMM window) first,
+		// Prefer Q16..Q28 first,
 		// then Q0..Q7 / Q10..Q14, and Q15 (VU_HOST_XMMPQ) last.
 		for (i = static_cast<int>(iREGCNT_XMM); i < static_cast<int>(e); ++i)
 		{
@@ -239,7 +241,7 @@ int _getFreeXMMreg(u32 maxreg)
 			if (!xmmregs[i].inuse)
 				return i;
 		}
-		if (!xmmregs[iREGCNT_XMM - 1].inuse)
+		if (!for_vf && !xmmregs[iREGCNT_XMM - 1].inuse)
 			return static_cast<int>(iREGCNT_XMM) - 1;
 	}
 	else
@@ -268,6 +270,8 @@ int _getFreeXMMreg(u32 maxreg)
 		if (i == 8 || i == 9)
 			continue;
 #endif
+		if (for_vf && i == static_cast<int>(iREGCNT_XMM) - 1)
+			continue;
 		pxAssert(xmmregs[i].inuse);
 		if (xmmregs[i].needed)
 			continue;
@@ -319,6 +323,8 @@ int _getFreeXMMreg(u32 maxreg)
 		if (i == 8 || i == 9)
 			continue;
 #endif
+		if (for_vf && i == static_cast<int>(iREGCNT_XMM) - 1)
+			continue;
 		pxAssert(xmmregs[i].inuse);
 		if (xmmregs[i].needed)
 			continue;
@@ -963,7 +969,7 @@ int _allocVFtoXMMreg(int vfreg, int mode)
 	if (mode != 0)
 	{
         u32 i;
-		for (i = 0; i < iREGCNT_XMM; ++i)
+		for (i = 0; i < EE_XMM_COUNT; ++i)
 		{
 			if (xmmregs[i].inuse && xmmregs[i].type == XMMTYPE_VFREG && xmmregs[i].reg == vfreg)
 			{
@@ -975,9 +981,8 @@ int _allocVFtoXMMreg(int vfreg, int mode)
 		}
 	}
 
-	// -1 here because we don't want to allocate PQ.
-	const int xmmreg = _getFreeXMMreg(iREGCNT_XMM - 1);
-	pxAssert(xmmreg >= 0 && xmmreg < static_cast<int>(iREGCNT_XMM) - 1);
+	const int xmmreg = _getFreeXMMreg(EE_XMM_COUNT, true);
+	pxAssert(xmmreg >= 0 && xmmreg < static_cast<int>(EE_XMM_COUNT) && xmmreg != static_cast<int>(iREGCNT_XMM) - 1);
 	xmmregs[xmmreg].inuse = true;
 	xmmregs[xmmreg].type = XMMTYPE_VFREG;
 	xmmregs[xmmreg].counter = g_xmmAllocCounter++;

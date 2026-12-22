@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 EmuCoreX Team
 // SPDX-License-Identifier: GPL-3.0+
 // Wave 3A EE-9 oracle: expanded EE vector register pool (EE_XMM_COUNT=29, 27 usable NEON regs),
-// Q16..Q28-first preference, COP2 < iREGCNT_XMM-1 isolation, recQMTC2 rename guard,
+// Q16..Q28-first preference, recQMTC2 rename guard (COP2's share of the pool: suite cop2-pool),
 // 24-live FPU + clamp constants (S8/S9), 20-live 128-bit MMI + LO/HI, fastmem fault/backpatch
 // ABI preservation for Q16..Q28, conditional branch Save/LoadBranchState, and TEQ trap path.
 // Included from jit_oracle.cpp's anonymous namespace.
@@ -147,20 +147,6 @@ static void EeWave3VecpoolTests()
         Check(no_clamp_ok, "ee-wave3-vecpool skips pinned Q8/Q9 clamp constants");
         Check(q15_last_ok, "ee-wave3-vecpool reserves Q15 (VU_HOST_XMMPQ) as last slot");
 
-        // COP2 VF allocation must stay strictly < 15 even when Q16..Q28 are completely empty.
-        _initXMMregs();
-        bool cop2_ok = true;
-        for (int vf = 1; vf <= 13; ++vf)
-        {
-            const int r = _allocVFtoXMMreg(vf, MODE_WRITE); // MODE_WRITE emits no code
-            if (r < 0 || r >= 15 || r == 8 || r == 9)
-            {
-                std::printf("DIFF ee-wave3-vecpool _allocVFtoXMMreg(%d) returned %d\n", vf, r);
-                cop2_ok = false;
-                break;
-            }
-        }
-        Check(cop2_ok, "ee-wave3-vecpool COP2 _allocVFtoXMMreg stays in Q0..Q7/Q10..Q14");
         _initXMMregs();
     }
 

@@ -159,7 +159,7 @@ struct _xmmregs
 };
 
 void _initXMMregs();
-int _getFreeXMMreg(u32 maxreg = EE_XMM_COUNT);
+int _getFreeXMMreg(u32 maxreg = EE_XMM_COUNT, bool for_vf = false);
 int _allocTempXMMreg(XMMSSEType type);
 int _allocFPtoXMMreg(int fpreg, int mode);
 int _allocGPRtoXMMreg(int gprreg, int mode);
