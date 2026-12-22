@@ -107,6 +107,7 @@
     <string name="emulation_patches_user_count">Uživatelské patche: %1$d</string>
     <string name="emulation_launch_failed">Tuto hru nelze otevřít.</string>
     <string name="emulation_launch_path_error">Tento soubor nelze otevřít.</string>
+    <string name="emulation_vulkan_fallback_opengl">Vulkan při předchozím spuštění spadl. Pro toto spuštění se použije OpenGL; uložené nastavení se nemění.</string>
     <string name="emulation_session_restored_unavailable">Předchozí relace emulace byla ukončena na pozadí. Spusťte hru znovu z knihovny.</string>
     <string name="emulation_show_controls">Zobrazit ovládání</string>
     <string name="emulation_hide_controls">Skrýt ovládání</string>
@@ -561,6 +562,9 @@
     <string name="settings_aspect_ratio_43">4:3</string>
     <string name="settings_aspect_ratio_169">16:9</string>
     <string name="settings_aspect_ratio_107">10:7</string>
+    <string name="settings_aspect_ratio_219">21:9</string>
+    <string name="settings_aspect_ratio_209">20:9</string>
+    <string name="settings_aspect_ratio_1959">19.5:9</string>
     <string name="settings_paths">Soubory</string>
     <string name="settings_bios_path">Soubor BIOS</string>
     <string name="settings_bios_picker_title">Vyberte složku BIOS</string>
@@ -1510,6 +1514,7 @@
     <string name="game_settings_manager_export_failure">Export profilů nastavení her se nezdařil.</string>
     <string name="game_settings_manager_import_success">Profily nastavení her byly úspěšně importovány.</string>
     <string name="game_settings_manager_import_failure">Import profilů nastavení her se nezdařil.</string>
+    <string name="game_settings_manager_save_failure">Nastavení hry se nepodařilo uložit.</string>
     <string name="game_settings_manager_choose_game">Vybrat hru</string>
     <string name="game_settings_manager_no_games">Ve vaší aktuální knihovně nebyly nalezeny žádné hry.</string>
     <string name="game_settings_manager_profile_active_short">Profil</string>
@@ -2827,6 +2832,9 @@
     <string name="settings_vu_aot">Kompilátor VU1 AOT</string>
     <string name="settings_vu_aot_desc">Optimalizovat často používaný kód VU1</string>
     <string name="settings_help_vu_aot">Může zvýšit rychlost při zapnutém rekompilátoru VU1. Nepodporovaný kód automaticky použije běžný kompilátor.</string>
+    <string name="settings_gs_back_thread">Vykreslovací vlákno GS</string>
+    <string name="settings_gs_back_thread_desc">Spouštět vykreslování GS přes Vulkan ve druhém grafickém vlákně</string>
+    <string name="settings_help_gs_back_thread">Rozděluje zpracování příkazů GS a vykreslování přes Vulkan do dvou vláken. Vyžaduje Vulkan (nebo softwarový renderer) a nefunguje s režimem stahování „Nesynchronizováno“. Může zrychlit hry na zařízeních s 5 a více výkonnými jádry, nebo je zpomalit na čtyřjádrových SoC.</string>
     <string name="bios_formats_label">Formáty: %1$s</string>
     <string name="bios_archives_label">Archivy (rozbalí se automaticky): %1$s</string>
     <string name="onboarding_drive_title">Záloha na Google Drive</string>
@@ -2841,6 +2849,11 @@
     <string name="onboarding_account_community">Sledujte čas hraní, dostávejte se do žebříčku, přidávejte přátele a odemykejte achievementy.</string>
     <string name="onboarding_account_privacy">Cloudové profily ukládají pouze nastavení. Hry, BIOS, uložené pozice a paměťové karty zůstávají v tomto zařízení; každé zařízení používá náhodné ID, které můžete zobrazit nebo skrýt.</string>
     <string name="onboarding_account_note">Přihlášení je dobrovolné — záložku Profil otevřete, kdykoli chcete.</string>
+    <string name="texture_manager_upscale">Vylepšení textur</string>
+    <string name="texture_manager_upscale_desc">Vylepšuje herní textury na pozadí. Využívá více procesoru a paměti; balíčky textur mají přednost.</string>
+    <string name="texture_manager_upscale_off">Vypnuto</string>
+    <string name="texture_manager_upscale_2x">RAISR 2×</string>
+    <string name="texture_manager_upscale_4x">RAISR 4×</string>
     <string name="emulation_drivers_tab">Ovladače</string>
     <string name="settings_game_menu_section_drivers">Knihovna ovladačů</string>
     <string name="emulation_drivers_scope_global">Globálně</string>

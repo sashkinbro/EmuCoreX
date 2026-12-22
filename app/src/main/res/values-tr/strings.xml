@@ -96,6 +96,7 @@
     <string name="emulation_patches_user_count">Kullanıcı yamaları: %1$d</string>
     <string name="emulation_launch_failed">Bu oyun açılamıyor.</string>
     <string name="emulation_launch_path_error">Bu dosya açılamıyor.</string>
+    <string name="emulation_vulkan_fallback_opengl">Vulkan önceki başlatmada çöktü. Bu başlatmada OpenGL kullanılıyor; kayıtlı ayarınız değişmedi.</string>
     <string name="emulation_session_restored_unavailable">Önceki emülasyon oturumu arka planda kapatıldı. Oyunu kütüphanenizden tekrar başlatın.</string>
     <string name="emulation_show_controls">Kontrolleri göster</string>
     <string name="emulation_hide_controls">Kontrolleri gizle</string>
@@ -317,6 +318,9 @@
     <string name="settings_aspect_ratio_43">4:3</string>
     <string name="settings_aspect_ratio_169">16:9</string>
     <string name="settings_aspect_ratio_107">10:7</string>
+    <string name="settings_aspect_ratio_219">21:9</string>
+    <string name="settings_aspect_ratio_209">20:9</string>
+    <string name="settings_aspect_ratio_1959">19.5:9</string>
     <string name="settings_paths">Dosyalar</string>
     <string name="settings_bios_path">BIOS Dosyası</string>
     <string name="settings_bios_picker_title">BIOS Klasörü Seç</string>
@@ -938,6 +942,7 @@
     <string name="game_settings_manager_export_failure">Oyun ayarları profilleri dışa aktarılamadı.</string>
     <string name="game_settings_manager_import_success">Oyun ayarları profilleri başarıyla içe aktarıldı.</string>
     <string name="game_settings_manager_import_failure">Oyun ayarları profilleri içe aktarılamadı.</string>
+    <string name="game_settings_manager_save_failure">Oyun ayarları kaydedilemedi.</string>
     <string name="game_settings_manager_empty_title">Henüz oyun profili yok</string>
     <string name="game_settings_manager_empty_desc">Bir oyunu arayüz üzerinden ayarlamaya başlayın; özel bir profil otomatik olarak burada görünecektir.</string>
     <string name="game_settings_manager_delete_title">Oyun profili silinsin mi?</string>
@@ -2807,6 +2812,9 @@
     <string name="settings_vu_aot">VU1 AOT Derleyicisi</string>
     <string name="settings_vu_aot_desc">Sık kullanılan VU1 kodunu optimize et</string>
     <string name="settings_help_vu_aot">VU1 yeniden derleyicisi etkinken hızı artırabilir. Desteklenmeyen kod otomatik olarak normal derleyiciyi kullanır.</string>
+    <string name="settings_gs_back_thread">GS işleme iş parçacığı</string>
+    <string name="settings_gs_back_thread_desc">GS’nin Vulkan işlemesini ikinci bir grafik iş parçacığında çalıştırır</string>
+    <string name="settings_help_gs_back_thread">GS komutlarının işlenmesini ve Vulkan ile görüntü oluşturmayı iki iş parçacığına böler. Vulkan (veya yazılım işleyici) gerektirir ve “Senkronize Edilmemiş” indirme moduyla kullanılamaz. 5 veya daha fazla performans çekirdeği olan cihazlarda oyunları hızlandırabilir, 4 çekirdekli SoC’lerde yavaşlatabilir.</string>
     <string name="bios_formats_label">Biçimler: %1$s</string>
     <string name="bios_archives_label">Arşivler (otomatik açılır): %1$s</string>
     <string name="onboarding_drive_title">Google Drive yedeği</string>
@@ -2821,6 +2829,11 @@
     <string name="onboarding_account_community">Oyun sürenizi takip edin, sıralamaya girin, arkadaş ekleyin ve başarımların kilidini açın.</string>
     <string name="onboarding_account_privacy">Bulut profilleri yalnızca ayarları saklar. Oyunlar, BIOS, kayıtlar ve bellek kartları bu cihazda kalır; her cihaz gösterip gizleyebileceğiniz rastgele bir kimlik kullanır.</string>
     <string name="onboarding_account_note">Giriş isteğe bağlıdır — istediğinizde Profil sekmesini açın.</string>
+    <string name="texture_manager_upscale">Doku iyileştirme</string>
+    <string name="texture_manager_upscale_desc">Oyun dokularını arka planda iyileştirir. Daha fazla işlemci ve bellek kullanır; doku paketleri önceliklidir.</string>
+    <string name="texture_manager_upscale_off">Kapalı</string>
+    <string name="texture_manager_upscale_2x">RAISR 2×</string>
+    <string name="texture_manager_upscale_4x">RAISR 4×</string>
     <string name="emulation_drivers_tab">Sürücüler</string>
     <string name="settings_game_menu_section_drivers">Sürücü kitaplığı</string>
     <string name="emulation_drivers_scope_global">Genel</string>

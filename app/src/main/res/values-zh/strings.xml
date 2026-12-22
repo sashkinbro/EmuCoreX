@@ -63,6 +63,7 @@
     <string name="emulation_patches_user_count">用户补丁：%1$d</string>
     <string name="emulation_launch_failed">无法打开此游戏。</string>
     <string name="emulation_launch_path_error">无法打开此文件。</string>
+    <string name="emulation_vulkan_fallback_opengl">上次启动时 Vulkan 崩溃。本次启动将使用 OpenGL,已保存的设置不会更改。</string>
     <string name="emulation_show_controls">显示控制</string>
     <string name="emulation_hide_controls">隐藏控制</string>
     <string name="emulation_status_preparing">准备中…</string>
@@ -554,6 +555,7 @@
     <string name="game_settings_manager_export_failure">导出游戏设置配置文件失败。</string>
     <string name="game_settings_manager_import_success">游戏设置配置文件导入成功。</string>
     <string name="game_settings_manager_import_failure">导入游戏设置配置文件失败。</string>
+    <string name="game_settings_manager_save_failure">无法保存游戏设置。</string>
     <string name="game_settings_manager_empty_title">暂无游戏配置文件</string>
     <string name="game_settings_manager_empty_desc">在覆盖层中开始调整游戏，专属的配置文件将自动显示在这里。</string>
     <string name="game_settings_manager_delete_title">删除游戏配置文件？</string>
@@ -787,6 +789,9 @@
     <string name="emulation_quick_load_confirm_title">加载状态？</string>
     <string name="emulation_quick_load_confirm_desc">这将恢复插槽 %1$d 并替换您当前未保存的进度。</string>
     <string name="settings_aspect_ratio_107">10:7</string>
+    <string name="settings_aspect_ratio_219">21:9</string>
+    <string name="settings_aspect_ratio_209">20:9</string>
+    <string name="settings_aspect_ratio_1959">19.5:9</string>
     <string name="detail_comments">社区评论</string>
     <string name="detail_comments_empty">此游戏暂无评论。</string>
     <string name="detail_comments_players_rating">玩家评分</string>
@@ -2808,6 +2813,9 @@
     <string name="settings_vu_aot">VU1 AOT 编译器</string>
     <string name="settings_vu_aot_desc">优化频繁使用的 VU1 代码</string>
     <string name="settings_help_vu_aot">启用 VU1 重编译器后可能提升速度。不支持的代码会自动使用常规编译器。</string>
+    <string name="settings_gs_back_thread">GS 渲染线程</string>
+    <string name="settings_gs_back_thread_desc">在第二个图形线程上运行 GS 的 Vulkan 渲染</string>
+    <string name="settings_help_gs_back_thread">将 GS 命令处理和 Vulkan 渲染分到两个线程。需要 Vulkan(或软件渲染器),且不能与“未同步”下载模式同时使用。在拥有 5 个及以上性能核心的设备上可能提升速度,在 4 核 SoC 上则可能变慢。</string>
     <string name="bios_formats_label">格式：%1$s</string>
     <string name="bios_archives_label">压缩包（自动解压）：%1$s</string>
     <string name="onboarding_drive_title">Google Drive 备份</string>
@@ -2822,6 +2830,11 @@
     <string name="onboarding_account_community">记录游戏时长，登上排行榜，添加好友并解锁成就。</string>
     <string name="onboarding_account_privacy">云端配置只保存设置。游戏、BIOS、存档和记忆卡仍保留在本设备；每台设备使用随机 ID，你可以选择显示或隐藏。</string>
     <string name="onboarding_account_note">登录是可选的——随时打开「个人资料」标签页即可。</string>
+    <string name="texture_manager_upscale">纹理增强</string>
+    <string name="texture_manager_upscale_desc">在后台增强游戏纹理。会占用更多 CPU 和内存;纹理包优先。</string>
+    <string name="texture_manager_upscale_off">关闭</string>
+    <string name="texture_manager_upscale_2x">RAISR 2×</string>
+    <string name="texture_manager_upscale_4x">RAISR 4×</string>
     <string name="emulation_drivers_tab">驱动</string>
     <string name="settings_game_menu_section_drivers">驱动库</string>
     <string name="emulation_drivers_scope_global">全局</string>

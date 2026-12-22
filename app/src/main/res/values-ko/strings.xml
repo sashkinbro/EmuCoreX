@@ -96,6 +96,7 @@
     <string name="emulation_patches_user_count">사용자 패치: %1$d</string>
     <string name="emulation_launch_failed">이 게임을 열 수 없습니다.</string>
     <string name="emulation_launch_path_error">이 파일을 열 수 없습니다.</string>
+    <string name="emulation_vulkan_fallback_opengl">이전 실행에서 Vulkan이 비정상 종료되었습니다. 이번에는 OpenGL을 사용하며, 저장된 설정은 바뀌지 않습니다.</string>
     <string name="emulation_session_restored_unavailable">이전 에뮬레이션 세션이 백그라운드에서 종료되었습니다. 라이브러리에서 게임을 다시 실행하세요.</string>
     <string name="emulation_show_controls">컨트롤 표시</string>
     <string name="emulation_hide_controls">컨트롤 숨기기</string>
@@ -317,6 +318,9 @@
     <string name="settings_aspect_ratio_43">4:3</string>
     <string name="settings_aspect_ratio_169">16:9</string>
     <string name="settings_aspect_ratio_107">10:7</string>
+    <string name="settings_aspect_ratio_219">21:9</string>
+    <string name="settings_aspect_ratio_209">20:9</string>
+    <string name="settings_aspect_ratio_1959">19.5:9</string>
     <string name="settings_paths">파일</string>
     <string name="settings_bios_path">BIOS 파일</string>
     <string name="settings_bios_picker_title">BIOS 폴더 선택</string>
@@ -938,6 +942,7 @@
     <string name="game_settings_manager_export_failure">게임 설정 프로필을 내보내지 못했습니다.</string>
     <string name="game_settings_manager_import_success">게임 설정 프로필을 성공적으로 가져왔습니다.</string>
     <string name="game_settings_manager_import_failure">게임 설정 프로필을 가져오지 못했습니다.</string>
+    <string name="game_settings_manager_save_failure">게임 설정을 저장하지 못했습니다.</string>
     <string name="game_settings_manager_empty_title">아직 게임 프로필 없음</string>
     <string name="game_settings_manager_empty_desc">오버레이에서 게임 튜닝을 시작하면 전용 프로필이 여기에 자동으로 나타납니다.</string>
     <string name="game_settings_manager_delete_title">게임 프로필을 삭제하시겠습니까?</string>
@@ -2806,6 +2811,9 @@
     <string name="settings_vu_aot">VU1 AOT 컴파일러</string>
     <string name="settings_vu_aot_desc">자주 사용하는 VU1 코드 최적화</string>
     <string name="settings_help_vu_aot">VU1 재컴파일러가 활성화되어 있으면 속도가 향상될 수 있습니다. 지원되지 않는 코드는 자동으로 일반 컴파일러를 사용합니다.</string>
+    <string name="settings_gs_back_thread">GS 렌더 스레드</string>
+    <string name="settings_gs_back_thread_desc">GS의 Vulkan 렌더링을 두 번째 그래픽 스레드에서 실행합니다</string>
+    <string name="settings_help_gs_back_thread">GS 명령 처리와 Vulkan 렌더링을 두 스레드로 나눕니다. Vulkan(또는 소프트웨어 렌더러)이 필요하며 다운로드 모드 ‘비동기화’와 함께 사용할 수 없습니다. 고성능 코어가 5개 이상인 기기에서는 빨라질 수 있지만 4코어 SoC에서는 느려질 수 있습니다.</string>
     <string name="bios_formats_label">지원 형식: %1$s</string>
     <string name="bios_archives_label">압축 파일(자동 압축 해제): %1$s</string>
     <string name="onboarding_drive_title">Google Drive 백업</string>
@@ -2820,6 +2828,11 @@
     <string name="onboarding_account_community">플레이 시간을 기록하고 순위표에 오르고 친구를 추가하며 업적을 해제하세요.</string>
     <string name="onboarding_account_privacy">클라우드 프로필에는 설정만 저장됩니다. 게임, BIOS, 세이브, 메모리 카드는 이 기기에 남습니다. 기기는 표시하거나 숨길 수 있는 무작위 ID로 식별됩니다.</string>
     <string name="onboarding_account_note">로그인은 선택 사항입니다 — 원할 때 프로필 탭을 여세요.</string>
+    <string name="texture_manager_upscale">텍스처 향상</string>
+    <string name="texture_manager_upscale_desc">게임 텍스처를 백그라운드에서 향상합니다. CPU와 메모리를 더 많이 사용하며, 텍스처 팩이 우선 적용됩니다.</string>
+    <string name="texture_manager_upscale_off">끔</string>
+    <string name="texture_manager_upscale_2x">RAISR 2×</string>
+    <string name="texture_manager_upscale_4x">RAISR 4×</string>
     <string name="emulation_drivers_tab">드라이버</string>
     <string name="settings_game_menu_section_drivers">드라이버 라이브러리</string>
     <string name="emulation_drivers_scope_global">전역</string>

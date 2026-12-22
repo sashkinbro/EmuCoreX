@@ -96,6 +96,7 @@
     <string name="emulation_patches_user_count">ユーザーパッチ: %1$d</string>
     <string name="emulation_launch_failed">このゲームを開くことができません。</string>
     <string name="emulation_launch_path_error">このファイルを開くことができません。</string>
+    <string name="emulation_vulkan_fallback_opengl">前回の起動時に Vulkan がクラッシュしました。今回は OpenGL を使用します。保存済みの設定は変更されません。</string>
     <string name="emulation_session_restored_unavailable">前のエミュレーションセッションはバックグラウンドで終了しました。ライブラリからもう一度ゲームを起動してください。</string>
     <string name="emulation_show_controls">コントローラーを表示</string>
     <string name="emulation_hide_controls">コントローラーを非表示</string>
@@ -317,6 +318,9 @@
     <string name="settings_aspect_ratio_43">4:3</string>
     <string name="settings_aspect_ratio_169">16:9</string>
     <string name="settings_aspect_ratio_107">10:7</string>
+    <string name="settings_aspect_ratio_219">21:9</string>
+    <string name="settings_aspect_ratio_209">20:9</string>
+    <string name="settings_aspect_ratio_1959">19.5:9</string>
     <string name="settings_paths">ファイル</string>
     <string name="settings_bios_path">BIOSファイル</string>
     <string name="settings_bios_picker_title">BIOSフォルダーの選択</string>
@@ -938,6 +942,7 @@
     <string name="game_settings_manager_export_failure">ゲーム設定プロファイルのエクスポートに失敗しました。</string>
     <string name="game_settings_manager_import_success">ゲーム設定プロファイルが正常にインポートされました。</string>
     <string name="game_settings_manager_import_failure">ゲーム設定プロファイルのインポートに失敗しました。</string>
+    <string name="game_settings_manager_save_failure">ゲーム設定を保存できませんでした。</string>
     <string name="game_settings_manager_empty_title">ゲームプロファイルはまだありません</string>
     <string name="game_settings_manager_empty_desc">オーバーレイでゲームのチューニングを開始すると、専用のプロファイルがここに自動的に表示されます。</string>
     <string name="game_settings_manager_delete_title">ゲームプロファイルを削除しますか？</string>
@@ -2806,6 +2811,9 @@
     <string name="settings_vu_aot">VU1 AOT コンパイラー</string>
     <string name="settings_vu_aot_desc">頻繁に使用される VU1 コードを最適化</string>
     <string name="settings_help_vu_aot">VU1 リコンパイラーが有効な場合、速度が向上することがあります。非対応コードでは自動的に通常のコンパイラーが使われます。</string>
+    <string name="settings_gs_back_thread">GS レンダースレッド</string>
+    <string name="settings_gs_back_thread_desc">GS の Vulkan レンダリングを 2 つ目のグラフィックススレッドで実行します</string>
+    <string name="settings_help_gs_back_thread">GS コマンドの処理と Vulkan レンダリングを 2 つのスレッドに分けます。Vulkan(またはソフトウェアレンダラー)が必要で、ダウンロードモードの「非同期」とは併用できません。高性能コアが 5 つ以上ある端末では速くなることがありますが、4 コアの SoC では遅くなることがあります。</string>
     <string name="bios_formats_label">対応形式: %1$s</string>
     <string name="bios_archives_label">アーカイブ（自動展開）: %1$s</string>
     <string name="onboarding_drive_title">Google Drive バックアップ</string>
@@ -2820,6 +2828,11 @@
     <string name="onboarding_account_community">プレイ時間を記録し、ランキングに参加し、フレンドを追加して実績を解除できます。</string>
     <string name="onboarding_account_privacy">クラウドに保存されるのは設定だけです。ゲーム、BIOS、セーブデータ、メモリーカードはこの端末に残ります。端末はランダムな ID で識別され、表示・非表示を選べます。</string>
     <string name="onboarding_account_note">サインインは任意です。プロフィールタブからいつでもどうぞ。</string>
+    <string name="texture_manager_upscale">テクスチャの高画質化</string>
+    <string name="texture_manager_upscale_desc">ゲームのテクスチャをバックグラウンドで高画質化します。CPU とメモリの使用量が増えます。テクスチャパックが優先されます。</string>
+    <string name="texture_manager_upscale_off">オフ</string>
+    <string name="texture_manager_upscale_2x">RAISR 2×</string>
+    <string name="texture_manager_upscale_4x">RAISR 4×</string>
     <string name="emulation_drivers_tab">ドライバー</string>
     <string name="settings_game_menu_section_drivers">ドライバーライブラリ</string>
     <string name="emulation_drivers_scope_global">グローバル</string>

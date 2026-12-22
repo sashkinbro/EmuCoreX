@@ -561,6 +561,7 @@
     <string name="game_settings_manager_export_failure">Не удалось экспортировать профили настроек игры.</string>
     <string name="game_settings_manager_import_success">Профили настроек игры успешно импортированы.</string>
     <string name="game_settings_manager_import_failure">Не удалось импортировать профили настроек игры.</string>
+    <string name="game_settings_manager_save_failure">Не удалось сохранить настройки игры.</string>
     <string name="game_settings_manager_empty_title">Пока нет профилей игр</string>
     <string name="game_settings_manager_empty_desc">Начните настраивать игру в оверлее, и здесь автоматически появится специальный профиль.</string>
     <string name="game_settings_manager_delete_title">Удалить профиль игры?</string>
@@ -792,6 +793,9 @@
     <string name="emulation_quick_load_confirm_title">Загрузить состояние?</string>
     <string name="emulation_quick_load_confirm_desc">Это восстановит слот %1$d и заменит ваш текущий несохраненный прогресс.</string>
     <string name="settings_aspect_ratio_107">10:7</string>
+    <string name="settings_aspect_ratio_219">21:9</string>
+    <string name="settings_aspect_ratio_209">20:9</string>
+    <string name="settings_aspect_ratio_1959">19.5:9</string>
     <string name="detail_comments">Комментарии сообщества</string>
     <string name="detail_comments_empty">Для этой игры пока нет комментариев.</string>
     <string name="detail_comments_players_rating">Оценка игроков</string>
@@ -2812,6 +2816,9 @@
     <string name="settings_vu_aot">AOT-компилятор VU1</string>
     <string name="settings_vu_aot_desc">Оптимизировать часто используемый код VU1</string>
     <string name="settings_help_vu_aot">Может повысить скорость при включённом рекомпиляторе VU1. Неподдерживаемый код автоматически обрабатывается обычным компилятором.</string>
+    <string name="settings_gs_back_thread">Поток рендера GS</string>
+    <string name="settings_gs_back_thread_desc">Выполнять Vulkan-рендеринг GS в отдельном графическом потоке</string>
+    <string name="settings_help_gs_back_thread">Разделяет разбор команд GS и Vulkan-рендеринг на два потока. Нужен Vulkan (или программный рендер); несовместимо с режимом загрузки «Без синхронизации». Может ускорить игры на устройствах с 5 и более производительными ядрами или замедлить на 4-ядерных SoC.</string>
     <string name="bios_formats_label">Форматы: %1$s</string>
     <string name="bios_archives_label">Архивы (распаковываются автоматически): %1$s</string>
     <string name="onboarding_drive_title">Резервные копии в Google Drive</string>

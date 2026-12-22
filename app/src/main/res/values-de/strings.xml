@@ -63,6 +63,7 @@
     <string name="emulation_patches_user_count">Benutzer-Patches: %1$d</string>
     <string name="emulation_launch_failed">Dieses Spiel konnte nicht geöffnet werden.</string>
     <string name="emulation_launch_path_error">Diese Datei konnte nicht geöffnet werden.</string>
+    <string name="emulation_vulkan_fallback_opengl">Vulkan ist beim letzten Start abgestürzt. Für diesen Start wird OpenGL verwendet; Ihre gespeicherte Einstellung bleibt unverändert.</string>
     <string name="emulation_show_controls">Steuerung anzeigen</string>
     <string name="emulation_hide_controls">Steuerung ausblenden</string>
     <string name="emulation_status_preparing">Vorbereiten…</string>
@@ -554,6 +555,7 @@
     <string name="game_settings_manager_export_failure">Fehler beim Exportieren der Spielprofil-Einstellungen.</string>
     <string name="game_settings_manager_import_success">Spielprofil-Einstellungen erfolgreich importiert.</string>
     <string name="game_settings_manager_import_failure">Fehler beim Importieren der Spielprofil-Einstellungen.</string>
+    <string name="game_settings_manager_save_failure">Spieleinstellungen konnten nicht gespeichert werden.</string>
     <string name="game_settings_manager_empty_title">Noch keine Spielprofile</string>
     <string name="game_settings_manager_empty_desc">Beginne mit der Anpassung eines Spiels im Overlay und ein dediziertes Profil wird hier automatisch angezeigt.</string>
     <string name="game_settings_manager_delete_title">Spielprofil löschen?</string>
@@ -787,6 +789,9 @@
     <string name="emulation_quick_load_confirm_title">Spielstand laden?</string>
     <string name="emulation_quick_load_confirm_desc">Dies stellt Steckplatz %1$d wieder her und ersetzt deinen aktuellen, ungespeicherten Fortschritt.</string>
     <string name="settings_aspect_ratio_107">10:7</string>
+    <string name="settings_aspect_ratio_219">21:9</string>
+    <string name="settings_aspect_ratio_209">20:9</string>
+    <string name="settings_aspect_ratio_1959">19.5:9</string>
     <string name="detail_comments">Community-Kommentare</string>
     <string name="detail_comments_empty">Noch keine Kommentare für dieses Spiel.</string>
     <string name="detail_comments_players_rating">Spielerbewertung</string>
@@ -2809,6 +2814,9 @@
     <string name="settings_vu_aot">VU1-AOT-Compiler</string>
     <string name="settings_vu_aot_desc">Häufig verwendeten VU1-Code optimieren</string>
     <string name="settings_help_vu_aot">Kann bei aktiviertem VU1-Recompiler die Geschwindigkeit verbessern. Nicht unterstützter Code wird automatisch mit dem normalen Compiler verarbeitet.</string>
+    <string name="settings_gs_back_thread">GS-Render-Thread</string>
+    <string name="settings_gs_back_thread_desc">Vulkan-Rendering des GS in einem zweiten Grafik-Thread ausführen</string>
+    <string name="settings_help_gs_back_thread">Verteilt die Verarbeitung der GS-Befehle und das Vulkan-Rendering auf zwei Threads. Benötigt Vulkan (oder den Software-Renderer) und funktioniert nicht mit dem Download-Modus „Unsynchronisiert“. Kann Spiele auf Geräten mit 5 oder mehr Leistungskernen beschleunigen, auf SoCs mit 4 Kernen aber verlangsamen.</string>
     <string name="bios_formats_label">Formate: %1$s</string>
     <string name="bios_archives_label">Archive (automatisch entpackt): %1$s</string>
     <string name="onboarding_drive_title">Google Drive-Backup</string>
@@ -2823,6 +2831,11 @@
     <string name="onboarding_account_community">Spielzeit verfolgen, in die Bestenliste kommen, Freunde hinzufügen und Erfolge freischalten.</string>
     <string name="onboarding_account_privacy">Cloud-Profile speichern nur Einstellungen. Spiele, BIOS, Spielstände und Speicherkarten bleiben auf diesem Gerät; jedes Gerät nutzt eine zufällige ID, die du zeigen oder ausblenden kannst.</string>
     <string name="onboarding_account_note">Die Anmeldung ist optional – öffne einfach den Profil-Tab.</string>
+    <string name="texture_manager_upscale">Texturverbesserung</string>
+    <string name="texture_manager_upscale_desc">Verbessert Spieltexturen im Hintergrund. Benötigt mehr CPU-Leistung und Speicher; Texturpakete haben Vorrang.</string>
+    <string name="texture_manager_upscale_off">Aus</string>
+    <string name="texture_manager_upscale_2x">RAISR 2×</string>
+    <string name="texture_manager_upscale_4x">RAISR 4×</string>
     <string name="emulation_drivers_tab">Treiber</string>
     <string name="settings_game_menu_section_drivers">Treiberbibliothek</string>
     <string name="emulation_drivers_scope_global">Global</string>

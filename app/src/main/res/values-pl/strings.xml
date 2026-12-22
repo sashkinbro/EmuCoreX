@@ -107,6 +107,7 @@
     <string name="emulation_patches_user_count">Patche użytkownika: %1$d</string>
     <string name="emulation_launch_failed">Nie można otworzyć tej gry.</string>
     <string name="emulation_launch_path_error">Nie można otworzyć tego pliku.</string>
+    <string name="emulation_vulkan_fallback_opengl">Vulkan uległ awarii przy poprzednim uruchomieniu. Tym razem używany jest OpenGL; zapisane ustawienie pozostaje bez zmian.</string>
     <string name="emulation_session_restored_unavailable">Poprzednia sesja emulacji została zamknięta w tle. Uruchom grę ponownie ze swojej biblioteki.</string>
     <string name="emulation_show_controls">Pokaż sterowanie</string>
     <string name="emulation_hide_controls">Ukryj sterowanie</string>
@@ -560,6 +561,9 @@
     <string name="settings_aspect_ratio_43">4:3</string>
     <string name="settings_aspect_ratio_169">16:9</string>
     <string name="settings_aspect_ratio_107">10:7</string>
+    <string name="settings_aspect_ratio_219">21:9</string>
+    <string name="settings_aspect_ratio_209">20:9</string>
+    <string name="settings_aspect_ratio_1959">19.5:9</string>
     <string name="settings_paths">Pliki</string>
     <string name="settings_bios_path">Plik BIOS</string>
     <string name="settings_bios_picker_title">Wybierz folder BIOS</string>
@@ -1508,6 +1512,7 @@
     <string name="game_settings_manager_export_failure">Nie udało się wyeksportować profili ustawień gier.</string>
     <string name="game_settings_manager_import_success">Profile ustawień gier zostały pomyślnie zaimportowane.</string>
     <string name="game_settings_manager_import_failure">Nie udało się zaimportować profili ustawień gier.</string>
+    <string name="game_settings_manager_save_failure">Nie udało się zapisać ustawień gry.</string>
     <string name="game_settings_manager_choose_game">Wybierz grę</string>
     <string name="game_settings_manager_no_games">Nie znaleziono gier w Twojej obecnej bibliotece.</string>
     <string name="game_settings_manager_profile_active_short">Profil</string>
@@ -2829,6 +2834,9 @@
     <string name="settings_vu_aot">Kompilator AOT VU1</string>
     <string name="settings_vu_aot_desc">Optymalizuj często używany kod VU1</string>
     <string name="settings_help_vu_aot">Może zwiększyć szybkość, gdy rekompilator VU1 jest włączony. Nieobsługiwany kod automatycznie używa zwykłego kompilatora.</string>
+    <string name="settings_gs_back_thread">Wątek renderowania GS</string>
+    <string name="settings_gs_back_thread_desc">Renderowanie GS przez Vulkan w drugim wątku graficznym</string>
+    <string name="settings_help_gs_back_thread">Dzieli przetwarzanie poleceń GS i renderowanie Vulkan na dwa wątki. Wymaga Vulkana (lub renderera programowego) i nie działa z trybem pobierania „Niesynchronizowany”. Może przyspieszyć gry na urządzeniach z co najmniej 5 wydajnymi rdzeniami albo spowolnić je na 4-rdzeniowych układach SoC.</string>
     <string name="bios_formats_label">Formaty: %1$s</string>
     <string name="bios_archives_label">Archiwa (rozpakowywane automatycznie): %1$s</string>
     <string name="onboarding_drive_title">Kopia zapasowa Google Drive</string>
@@ -2843,6 +2851,11 @@
     <string name="onboarding_account_community">Śledź czas gry, wchodź do rankingu, dodawaj znajomych i odblokowuj osiągnięcia.</string>
     <string name="onboarding_account_privacy">Profile w chmurze przechowują tylko ustawienia. Gry, BIOS, zapisy i karty pamięci zostają na tym urządzeniu; każde urządzenie ma losowy identyfikator, który możesz pokazać lub ukryć.</string>
     <string name="onboarding_account_note">Logowanie jest opcjonalne — otwórz zakładkę Profil, kiedy chcesz.</string>
+    <string name="texture_manager_upscale">Ulepszanie tekstur</string>
+    <string name="texture_manager_upscale_desc">Ulepsza tekstury gry w tle. Zużywa więcej procesora i pamięci; paczki tekstur mają pierwszeństwo.</string>
+    <string name="texture_manager_upscale_off">Wyłączone</string>
+    <string name="texture_manager_upscale_2x">RAISR 2×</string>
+    <string name="texture_manager_upscale_4x">RAISR 4×</string>
     <string name="emulation_drivers_tab">Sterowniki</string>
     <string name="settings_game_menu_section_drivers">Biblioteka sterowników</string>
     <string name="emulation_drivers_scope_global">Globalnie</string>

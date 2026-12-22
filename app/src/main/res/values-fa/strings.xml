@@ -107,6 +107,7 @@
     <string name="emulation_patches_user_count">وصله‌های کاربر: %1$d</string>
     <string name="emulation_launch_failed">باز کردن این بازی امکان‌پذیر نیست.</string>
     <string name="emulation_launch_path_error">باز کردن این فایل امکان‌پذیر نیست.</string>
+    <string name="emulation_vulkan_fallback_opengl">Vulkan در اجرای قبلی از کار افتاد. این بار از OpenGL استفاده می‌شود و تنظیم ذخیره‌شدهٔ شما تغییر نمی‌کند.</string>
     <string name="emulation_session_restored_unavailable">جلسه قبلی شبیه‌سازی در پس‌زمینه بسته شد. بازی را دوباره از کتابخانه خود اجرا کنید.</string>
     <string name="emulation_show_controls">نمایش کنترل‌ها</string>
     <string name="emulation_hide_controls">مخفی کردن کنترل‌ها</string>
@@ -528,6 +529,9 @@
     <string name="settings_aspect_ratio_43">4:3</string>
     <string name="settings_aspect_ratio_169">16:9</string>
     <string name="settings_aspect_ratio_107">10:7</string>
+    <string name="settings_aspect_ratio_219">21:9</string>
+    <string name="settings_aspect_ratio_209">20:9</string>
+    <string name="settings_aspect_ratio_1959">19.5:9</string>
     <string name="settings_paths">فایل‌ها</string>
     <string name="settings_bios_path">فایل BIOS</string>
     <string name="settings_bios_picker_title">انتخاب پوشه BIOS</string>
@@ -1384,6 +1388,7 @@
     <string name="game_settings_manager_export_failure">صادرات پروفایل‌های تنظیمات بازی ناموفق بود.</string>
     <string name="game_settings_manager_import_success">پروفایل‌های تنظیمات بازی با موفقیت وارد شدند.</string>
     <string name="game_settings_manager_import_failure">وارد کردن پروفایل‌های تنظیمات بازی ناموفق بود.</string>
+    <string name="game_settings_manager_save_failure">ذخیرهٔ تنظیمات بازی ممکن نشد.</string>
     <string name="game_settings_manager_choose_game">انتخاب بازی</string>
     <string name="game_settings_manager_no_games">هیچ بازی در کتابخانه فعلی شما یافت نشد.</string>
     <string name="game_settings_manager_profile_active_short">پروفایل</string>
@@ -2822,6 +2827,9 @@
     <string name="settings_vu_aot">کامپایلر AOT برای VU1</string>
     <string name="settings_vu_aot_desc">بهینه‌سازی کد پراستفادهٔ VU1</string>
     <string name="settings_help_vu_aot">ممکن است با فعال بودن کامپایلر مجدد VU1 سرعت را افزایش دهد. کد پشتیبانی‌نشده به‌طور خودکار از کامپایلر عادی استفاده می‌کند.</string>
+    <string name="settings_gs_back_thread">رشتهٔ رندر GS</string>
+    <string name="settings_gs_back_thread_desc">اجرای رندر Vulkan مربوط به GS در رشتهٔ گرافیکی دوم</string>
+    <string name="settings_help_gs_back_thread">پردازش دستورهای GS و رندر Vulkan را بین دو رشته تقسیم می‌کند. به Vulkan (یا رندر نرم‌افزاری) نیاز دارد و با حالت دانلود «هماهنگ نشده» کار نمی‌کند. ممکن است بازی‌ها را در دستگاه‌های دارای ۵ هستهٔ قدرتمند یا بیشتر سریع‌تر و در پردازنده‌های ۴ هسته‌ای کندتر کند.</string>
     <string name="bios_formats_label">قالب‌ها: %1$s</string>
     <string name="bios_archives_label">بایگانی‌ها (خودکار استخراج می‌شوند): %1$s</string>
     <string name="onboarding_drive_title">پشتیبان‌گیری در Google Drive</string>
@@ -2836,6 +2844,11 @@
     <string name="onboarding_account_community">زمان بازی را پیگیری کنید، به جدول رده‌بندی برسید، دوست اضافه کنید و دستاوردها را باز کنید.</string>
     <string name="onboarding_account_privacy">پروفایل‌های ابری فقط تنظیمات را ذخیره می‌کنند. بازی‌ها، BIOS، ذخیره‌ها و کارت‌های حافظه روی این دستگاه می‌مانند؛ هر دستگاه شناسه تصادفی دارد که می‌توانید نمایش دهید یا پنهان کنید.</string>
     <string name="onboarding_account_note">ورود اختیاری است — هر وقت خواستید زبانه «پروفایل» را باز کنید.</string>
+    <string name="texture_manager_upscale">بهبود بافت‌ها</string>
+    <string name="texture_manager_upscale_desc">بافت‌های بازی را در پس‌زمینه بهبود می‌دهد. پردازنده و حافظهٔ بیشتری مصرف می‌کند؛ بسته‌های بافت اولویت دارند.</string>
+    <string name="texture_manager_upscale_off">خاموش</string>
+    <string name="texture_manager_upscale_2x">RAISR 2×</string>
+    <string name="texture_manager_upscale_4x">RAISR 4×</string>
     <string name="emulation_drivers_tab">درایورها</string>
     <string name="settings_game_menu_section_drivers">کتابخانه درایور</string>
     <string name="emulation_drivers_scope_global">سراسری</string>

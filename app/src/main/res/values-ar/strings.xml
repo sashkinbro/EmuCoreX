@@ -96,6 +96,7 @@
     <string name="emulation_patches_user_count">تصحيحات المستخدم: %1$d</string>
     <string name="emulation_launch_failed">تعذر فتح هذه اللعبة.</string>
     <string name="emulation_launch_path_error">تعذر فتح هذا الملف.</string>
+    <string name="emulation_vulkan_fallback_opengl">تعطّل Vulkan في التشغيل السابق. سيُستخدم OpenGL هذه المرة، ولن يتغير إعدادك المحفوظ.</string>
     <string name="emulation_session_restored_unavailable">تم إغلاق جلسة المحاكاة السابقة في الخلفية. قم بتشغيل اللعبة مرة أخرى من مكتبتك.</string>
     <string name="emulation_show_controls">إظهار عناصر التحكم</string>
     <string name="emulation_hide_controls">إخفاء عناصر التحكم</string>
@@ -317,6 +318,9 @@
     <string name="settings_aspect_ratio_43">4:3</string>
     <string name="settings_aspect_ratio_169">16:9</string>
     <string name="settings_aspect_ratio_107">10:7</string>
+    <string name="settings_aspect_ratio_219">21:9</string>
+    <string name="settings_aspect_ratio_209">20:9</string>
+    <string name="settings_aspect_ratio_1959">19.5:9</string>
     <string name="settings_paths">الملفات</string>
     <string name="settings_bios_path">ملف BIOS</string>
     <string name="settings_bios_picker_title">اختر مجلد BIOS</string>
@@ -938,6 +942,7 @@
     <string name="game_settings_manager_export_failure">فشل تصدير ملفات تعريف إعدادات اللعبة.</string>
     <string name="game_settings_manager_import_success">تم استيراد ملفات تعريف إعدادات اللعبة بنجاح.</string>
     <string name="game_settings_manager_import_failure">فشل استيراد ملفات تعريف إعدادات اللعبة.</string>
+    <string name="game_settings_manager_save_failure">تعذّر حفظ إعدادات اللعبة.</string>
     <string name="game_settings_manager_empty_title">لا توجد ملفات تعريف للألعاب حتى الآن</string>
     <string name="game_settings_manager_empty_desc">ابدأ في ضبط لعبة في الطبقة وسيظهر ملف تعريف مخصص هنا تلقائيًا.</string>
     <string name="game_settings_manager_delete_title">حذف ملف تعريف اللعبة؟</string>
@@ -2811,6 +2816,9 @@
     <string name="settings_vu_aot">مترجم AOT لـ VU1</string>
     <string name="settings_vu_aot_desc">تحسين الشيفرة المستخدمة كثيرًا في VU1</string>
     <string name="settings_help_vu_aot">قد يحسن السرعة عند تفعيل إعادة الترجمة لـ VU1. ستستخدم الشيفرة غير المدعومة المترجم العادي تلقائيًا.</string>
+    <string name="settings_gs_back_thread">خيط عرض GS</string>
+    <string name="settings_gs_back_thread_desc">تشغيل عرض Vulkan الخاص بـ GS في خيط رسوميات ثانٍ</string>
+    <string name="settings_help_gs_back_thread">يقسم معالجة أوامر GS والعرض عبر Vulkan على خيطين. يتطلب Vulkan (أو العرض البرمجي) ولا يعمل مع وضع التنزيل «غير متزامن». قد يسرّع الألعاب على الأجهزة التي تضم 5 أنوية أداء أو أكثر، وقد يبطئها على المعالجات رباعية النواة.</string>
     <string name="bios_formats_label">الصيغ: %1$s</string>
     <string name="bios_archives_label">الأرشيفات (تُستخرج تلقائيًا): %1$s</string>
     <string name="onboarding_drive_title">نسخ احتياطي على Google Drive</string>
@@ -2825,6 +2833,11 @@
     <string name="onboarding_account_community">تابع وقت اللعب، وانضم إلى لوحة المتصدرين، وأضف أصدقاء، وافتح الإنجازات.</string>
     <string name="onboarding_account_privacy">ملفات التعريف السحابية تحفظ الإعدادات فقط. الألعاب وBIOS والحفظات وبطاقات الذاكرة تبقى على هذا الجهاز؛ ولكل جهاز معرّف عشوائي يمكنك إظهاره أو إخفاؤه.</string>
     <string name="onboarding_account_note">تسجيل الدخول اختياري — افتح علامة التبويب «الملف الشخصي» وقتما تشاء.</string>
+    <string name="texture_manager_upscale">تحسين الإكساءات</string>
+    <string name="texture_manager_upscale_desc">يحسّن إكساءات اللعبة في الخلفية. يستهلك المزيد من المعالج والذاكرة، وتكون الأولوية لحزم الإكساءات.</string>
+    <string name="texture_manager_upscale_off">إيقاف</string>
+    <string name="texture_manager_upscale_2x">RAISR 2×</string>
+    <string name="texture_manager_upscale_4x">RAISR 4×</string>
     <string name="emulation_drivers_tab">برامج التشغيل</string>
     <string name="settings_game_menu_section_drivers">مكتبة برامج التشغيل</string>
     <string name="emulation_drivers_scope_global">عام</string>

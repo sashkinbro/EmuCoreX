@@ -107,6 +107,7 @@
     <string name="emulation_patches_user_count">Patch pengguna: %1$d</string>
     <string name="emulation_launch_failed">Tidak dapat membuka game ini.</string>
     <string name="emulation_launch_path_error">Tidak dapat membuka file ini.</string>
+    <string name="emulation_vulkan_fallback_opengl">Vulkan mengalami crash saat peluncuran sebelumnya. OpenGL digunakan untuk peluncuran ini; pengaturan tersimpan Anda tidak berubah.</string>
     <string name="emulation_session_restored_unavailable">Sesi emulasi sebelumnya ditutup di latar belakang. Luncurkan game lagi dari pustaka Anda.</string>
     <string name="emulation_show_controls">Tampilkan kontrol</string>
     <string name="emulation_hide_controls">Sembunyikan kontrol</string>
@@ -528,6 +529,9 @@
     <string name="settings_aspect_ratio_43">4:3</string>
     <string name="settings_aspect_ratio_169">16:9</string>
     <string name="settings_aspect_ratio_107">10:7</string>
+    <string name="settings_aspect_ratio_219">21:9</string>
+    <string name="settings_aspect_ratio_209">20:9</string>
+    <string name="settings_aspect_ratio_1959">19.5:9</string>
     <string name="settings_paths">File</string>
     <string name="settings_bios_path">File BIOS</string>
     <string name="settings_bios_picker_title">Pilih Folder BIOS</string>
@@ -1384,6 +1388,7 @@
     <string name="game_settings_manager_export_failure">Gagal mengekspor profil pengaturan game.</string>
     <string name="game_settings_manager_import_success">Profil pengaturan game berhasil diimpor.</string>
     <string name="game_settings_manager_import_failure">Gagal mengimpor profil pengaturan game.</string>
+    <string name="game_settings_manager_save_failure">Tidak dapat menyimpan pengaturan game.</string>
     <string name="game_settings_manager_choose_game">Pilih game</string>
     <string name="game_settings_manager_no_games">Tidak ada game ditemukan di pustaka Anda saat ini.</string>
     <string name="game_settings_manager_profile_active_short">Profil</string>
@@ -2821,6 +2826,9 @@
     <string name="settings_vu_aot">Kompiler AOT VU1</string>
     <string name="settings_vu_aot_desc">Optimalkan kode VU1 yang sering digunakan</string>
     <string name="settings_help_vu_aot">Dapat meningkatkan kecepatan saat rekompiler VU1 aktif. Kode yang tidak didukung otomatis menggunakan kompiler normal.</string>
+    <string name="settings_gs_back_thread">Thread Render GS</string>
+    <string name="settings_gs_back_thread_desc">Menjalankan rendering Vulkan GS di thread grafis kedua</string>
+    <string name="settings_help_gs_back_thread">Membagi pemrosesan perintah GS dan rendering Vulkan ke dua thread. Memerlukan Vulkan (atau perender perangkat lunak) dan tidak dapat digunakan dengan mode unduhan “Tidak Disinkronkan”. Dapat mempercepat game di perangkat dengan 5 inti performa atau lebih, atau memperlambatnya di SoC 4 inti.</string>
     <string name="bios_formats_label">Format: %1$s</string>
     <string name="bios_archives_label">Arsip (diekstrak otomatis): %1$s</string>
     <string name="onboarding_drive_title">Cadangan Google Drive</string>
@@ -2835,6 +2843,11 @@
     <string name="onboarding_account_community">Lacak waktu bermain, masuk papan peringkat, tambah teman, dan buka pencapaian.</string>
     <string name="onboarding_account_privacy">Profil cloud hanya menyimpan pengaturan. Game, BIOS, simpanan, dan kartu memori tetap di perangkat ini; setiap perangkat memakai ID acak yang bisa Anda tampilkan atau sembunyikan.</string>
     <string name="onboarding_account_note">Masuk bersifat opsional — buka tab Profil kapan saja.</string>
+    <string name="texture_manager_upscale">Peningkatan tekstur</string>
+    <string name="texture_manager_upscale_desc">Meningkatkan tekstur game di latar belakang. Menggunakan lebih banyak CPU dan memori; paket tekstur diprioritaskan.</string>
+    <string name="texture_manager_upscale_off">Nonaktif</string>
+    <string name="texture_manager_upscale_2x">RAISR 2×</string>
+    <string name="texture_manager_upscale_4x">RAISR 4×</string>
     <string name="emulation_drivers_tab">Driver</string>
     <string name="settings_game_menu_section_drivers">Pustaka driver</string>
     <string name="emulation_drivers_scope_global">Global</string>

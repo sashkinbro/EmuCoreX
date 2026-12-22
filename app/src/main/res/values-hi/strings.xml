@@ -88,6 +88,7 @@
     <string name="emulation_patches_user_count">उपयोगकर्ता पैच: %1$d</string>
     <string name="emulation_launch_failed">इस गेम को खोलने में असमर्थ।</string>
     <string name="emulation_launch_path_error">इस फ़ाइल को खोलने में असमर्थ।</string>
+    <string name="emulation_vulkan_fallback_opengl">पिछली बार शुरू करने पर Vulkan क्रैश हो गया था। इस बार OpenGL इस्तेमाल हो रहा है; आपकी सहेजी हुई सेटिंग नहीं बदली है।</string>
     <string name="emulation_session_restored_unavailable">पिछला एमुलेशन सत्र पृष्ठभूमि में बंद कर दिया गया था। अपनी लाइब्रेरी से गेम को फिर से लॉन्च करें।</string>
     <string name="emulation_show_controls">कंट्रोल्स दिखाएं</string>
     <string name="emulation_hide_controls">कंट्रोल्स छिपाएं</string>
@@ -252,6 +253,9 @@
     <string name="settings_aspect_ratio_43">4:3</string>
     <string name="settings_aspect_ratio_169">16:9</string>
     <string name="settings_aspect_ratio_107">10:7</string>
+    <string name="settings_aspect_ratio_219">21:9</string>
+    <string name="settings_aspect_ratio_209">20:9</string>
+    <string name="settings_aspect_ratio_1959">19.5:9</string>
     <string name="settings_paths">फ़ाइलें</string>
     <string name="settings_bios_path">BIOS फ़ाइल</string>
     <string name="settings_bios_picker_title">BIOS फ़ोल्डर चुनें</string>
@@ -849,6 +853,7 @@
     <string name="game_settings_manager_export_failure">गेम सेटिंग्स प्रोफाइल निर्यात करने में विफल।</string>
     <string name="game_settings_manager_import_success">गेम सेटिंग्स प्रोफाइल सफलतापूर्वक आयात किए गए।</string>
     <string name="game_settings_manager_import_failure">गेम सेटिंग्स प्रोफाइल आयात करने में विफल।</string>
+    <string name="game_settings_manager_save_failure">गेम की सेटिंग सहेजी नहीं जा सकीं।</string>
     <string name="game_settings_manager_empty_title">अभी तक कोई गेम प्रोफाइल नहीं</string>
     <string name="game_settings_manager_empty_desc">ओवरले में गेम को ट्यून करना शुरू करें और एक समर्पित प्रोफ़ाइल स्वचालित रूप से यहां दिखाई देगी।</string>
     <string name="game_settings_manager_delete_title">गेम प्रोफ़ाइल हटाएं?</string>
@@ -2807,6 +2812,9 @@
     <string name="settings_vu_aot">VU1 AOT कंपाइलर</string>
     <string name="settings_vu_aot_desc">अक्सर उपयोग होने वाले VU1 कोड को ऑप्टिमाइज़ करें</string>
     <string name="settings_help_vu_aot">VU1 री-कंपाइलर चालू होने पर गति बेहतर हो सकती है। असमर्थित कोड अपने आप सामान्य कंपाइलर का उपयोग करेगा।</string>
+    <string name="settings_gs_back_thread">GS रेंडर थ्रेड</string>
+    <string name="settings_gs_back_thread_desc">GS की Vulkan रेंडरिंग को दूसरे ग्राफ़िक्स थ्रेड पर चलाएँ</string>
+    <string name="settings_help_gs_back_thread">GS कमांड की प्रोसेसिंग और Vulkan रेंडरिंग को दो थ्रेड में बाँटता है। इसके लिए Vulkan (या सॉफ़्टवेयर रेंडरर) ज़रूरी है और यह “असमन्वित” डाउनलोड मोड के साथ काम नहीं करता। 5 या उससे ज़्यादा परफ़ॉर्मेंस कोर वाले डिवाइस पर गेम तेज़ हो सकते हैं, जबकि 4 कोर वाले SoC पर धीमे हो सकते हैं।</string>
     <string name="bios_formats_label">फ़ॉर्मैट: %1$s</string>
     <string name="bios_archives_label">आर्काइव (अपने-आप एक्सट्रैक्ट होते हैं): %1$s</string>
     <string name="onboarding_drive_title">Google Drive बैकअप</string>
@@ -2821,6 +2829,11 @@
     <string name="onboarding_account_community">खेलने का समय देखें, लीडरबोर्ड में पहुँचें, दोस्त जोड़ें और उपलब्धियाँ अनलॉक करें।</string>
     <string name="onboarding_account_privacy">क्लाउड प्रोफ़ाइल केवल सेटिंग्स रखती हैं। गेम, BIOS, सेव और मेमोरी कार्ड इसी डिवाइस पर रहते हैं; हर डिवाइस एक यादृच्छिक ID से पहचाना जाता है जिसे आप दिखा या छिपा सकते हैं।</string>
     <string name="onboarding_account_note">साइन इन करना ज़रूरी नहीं — जब चाहें प्रोफ़ाइल टैब खोलें।</string>
+    <string name="texture_manager_upscale">टेक्सचर सुधार</string>
+    <string name="texture_manager_upscale_desc">गेम के टेक्सचर को बैकग्राउंड में बेहतर बनाता है। ज़्यादा CPU और मेमोरी लेता है; टेक्सचर पैक को प्राथमिकता मिलती है।</string>
+    <string name="texture_manager_upscale_off">बंद</string>
+    <string name="texture_manager_upscale_2x">RAISR 2×</string>
+    <string name="texture_manager_upscale_4x">RAISR 4×</string>
     <string name="emulation_drivers_tab">ड्राइवर</string>
     <string name="settings_game_menu_section_drivers">ड्राइवर लाइब्रेरी</string>
     <string name="emulation_drivers_scope_global">ग्लोबल</string>
