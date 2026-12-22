@@ -6,7 +6,8 @@ Original SPDX copyright and license notices are retained in each source file.
 
 EmuCoreX adaptations preserve its inline Off execution/cycle accounting and
 32-bit CPU/savestate layout. CycleClock32 unwraps EE stamps on the owning thread.
-The worker uses the portable fence sleep handshake by default, explicitly
+The worker's sleep handshake uses membarrier where the kernel has it (a fence on
+both sides elsewhere); suite iop-sleep checks it. The worker explicitly
 sets/restores FPCR, and services IOP-to-EE work during EE waits. Shared compiler
 allocator/instruction state is thread-local; shared SBUS and input words use
 atomic accesses without changing storage layout.

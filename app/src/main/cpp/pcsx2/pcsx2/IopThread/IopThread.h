@@ -194,6 +194,7 @@ namespace IopThread
 	{
 		Auto, // membarrier(PRIVATE_EXPEDITED) on the IOP and a compiler barrier on the EE where the kernel has it; else Fence
 		Fence, // a seq_cst fence on both sides
+		None, // tests only: no barrier at all, which loses wake-ups
 	};
 
 	/// What a hold is for. It only changes how the EE waits.
@@ -288,8 +289,9 @@ namespace IopThread
 		u32 idle_spin_ns = kDefaultIdleSpinNs;
 
 		/// Which barrier pairs the EE's stores with the IOP's announcement that it is going to sleep (see
-		/// "Going to sleep"). Auto takes membarrier where the kernel has it. Fence is for the tests.
-		SleepBarrier sleep_barrier = SleepBarrier::Fence;
+		/// "Going to sleep"). Auto takes membarrier where the kernel has it. The others are for the tests: the EE's
+		/// fence waits for the watermark's cache line at every event test, about 7% of the EE thread's time.
+		SleepBarrier sleep_barrier = SleepBarrier::Auto;
 	};
 
 	/// A snapshot of the counters. The EE-side ones are written by the EE thread, the rest by the
@@ -450,6 +452,9 @@ namespace IopThread
 
 		/// Wakes the IOP if it is parked.
 		void Wake();
+
+		/// True while the IOP sleeps or is about to. For the tests.
+		bool IsAsleep() const { return m_sleep.sleeping.load(std::memory_order_acquire); }
 
 		/// Moves both clocks and empties the queues. For a savestate load or a mode conversion,
 		/// so only under a hold or while the thread is stopped.

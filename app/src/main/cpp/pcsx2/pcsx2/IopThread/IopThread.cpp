@@ -112,7 +112,7 @@ namespace IopThread
 #else
 		m_use_membarrier = false;
 #endif
-		m_ee_fence = !m_use_membarrier;
+		m_ee_fence = !m_use_membarrier && m_params.sleep_barrier != SleepBarrier::None;
 
 		// Nothing else touches any of this: the IOP thread does not exist yet. The thread's creation
 		// orders these writes before its first read.
@@ -261,7 +261,8 @@ namespace IopThread
 		if (m_use_membarrier)
 			return Membarrier(MEMBARRIER_CMD_PRIVATE_EXPEDITED) == 0;
 #endif
-		std::atomic_thread_fence(std::memory_order_seq_cst);
+		if (m_ee_fence)
+			std::atomic_thread_fence(std::memory_order_seq_cst);
 		return true;
 	}
 

@@ -100,6 +100,7 @@ extern "C" void EmuCoreXOracleHWSoftwareCopies(void (*check)(bool, const char*),
 #include <cstdlib>
 #include <chrono>
 #include <cmath>
+#include <random>
 #include <thread>
 #include <sys/resource.h>
 #include <sys/stat.h>
@@ -12950,6 +12951,8 @@ extern "C" __attribute__((visibility("default"))) int EmuCoreXRunJitOracle(const
         IOPTests(false, false, false, false, true);
     else if (std::strcmp(suite, "iop-thread") == 0)
         IopThreadNativeTests();
+    else if (std::strcmp(suite, "iop-sleep") == 0)
+        IopSleepHandshakeTests();
     else if (std::strcmp(suite, "iop") == 0)
         IOPTests();
     else if (std::strcmp(suite, "iop-cop2") == 0)
