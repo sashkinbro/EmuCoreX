@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0+
 // A separate shell process: no Activity, Java VM, BIOS, game or rendering surface.
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <string>
 #include <dlfcn.h>
@@ -81,7 +82,9 @@ int main(int argc, char** argv)
         std::strcmp(argv[2], "classifier") == 0);
     if (!gs)
     {
-        alarm(300);
+        // The long random suites need more on a slow device: ORACLE_SECONDS.
+        const char* const seconds = std::getenv("ORACLE_SECONDS");
+        alarm(seconds ? static_cast<unsigned>(std::strtoul(seconds, nullptr, 0)) : 300u);
         return RunOraclePayload(argc, argv);
     }
     struct Arguments { int argc; char** argv; } arguments{argc, argv};
