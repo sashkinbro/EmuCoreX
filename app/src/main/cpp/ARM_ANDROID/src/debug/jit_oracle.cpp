@@ -300,6 +300,7 @@ void CheckBits(bool pass, u32 actual, u32 expected, const char* name)
 }
 
 #include "jit_oracle_gs_masked_fill.inl"
+#include "jit_oracle_gs_temp_z.inl"
 #include "jit_oracle_gs_stq_pack.inl"
 #include "jit_oracle_gs_alpha_selectors.inl"
 #include "jit_oracle_gs_vertices.inl"
@@ -13145,6 +13146,8 @@ extern "C" __attribute__((visibility("default"))) int EmuCoreXRunJitOracle(const
         GSSTQPackTests();
     else if (std::strcmp(suite, "gs-masked-fill") == 0)
         GSMaskedFillTests();
+    else if (std::strcmp(suite, "gs-temp-z") == 0)
+        GSTempZTests();
     else if (std::strcmp(suite, "gs-vector-arm64") == 0)
         wave1_oracle::GSVectorArm64Tests();
     else if (std::strcmp(suite, "spu2-reverb") == 0)

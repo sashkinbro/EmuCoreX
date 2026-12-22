@@ -309,7 +309,10 @@ public:
 		u32 ZBP;
 		int offset;
 		int rt_offset;
-		GSVector4i rect_since;
+		GSVector2i ds_to_temp; // The temporary Z lies where the render target is: add this to a position in the depth target.
+		GSVector4i rect_since; // In the depth target.
+
+		GSVector4i Shift() const { return GSVector4i(ds_to_temp.x, ds_to_temp.y).xyxy(); }
 	};
 
 	class Target : public Surface
@@ -918,7 +921,11 @@ public:
 	void SetTemporaryZ(GSTexture* temp_z);
 	GSTexture* GetTemporaryZ();
 	TempZAddress GetTemporaryZInfo();
-	void SetTemporaryZInfo(u32 address, u32 offset, u32 rt_offset);
+	void SetTemporaryZInfo(u32 address, u32 offset, u32 rt_offset, GSVector2i ds_to_temp);
+	/// The part of ds_rect that both textures hold; everything in texture pixels.
+	static GSVector4i ClipToTemporaryZ(const GSVector4i& ds_rect, const GSVector4i& shift, const GSVector2i& ds_size, const GSVector2i& temp_size);
+	/// Brings a rectangle of the depth target (native pixels) over to the temporary Z.
+	void CopyToTemporaryZ(const Target* ds, const GSVector4i& rect);
 	void SetTemporaryZInfo(TempZAddress address_info);
 	/// Invalidates a temporary Z, a partial copy only created from the current DS for the current draw when Z is not offset but RT is.
 	void InvalidateTemporaryZ();

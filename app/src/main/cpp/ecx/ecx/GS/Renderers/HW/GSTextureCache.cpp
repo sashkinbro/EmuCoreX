@@ -9646,28 +9646,8 @@ void GSTextureCache::Target::Update(bool cannot_scale)
 	}
 	g_gs_device->Recycle(t);
 
-	if (m_type == DepthStencil && g_texture_cache->GetTemporaryZ() != nullptr)
-	{
-		if (g_texture_cache->GetTemporaryZInfo().ZBP == m_TEX0.TBP0)
-		{
-			const GSTextureCache::TempZAddress z_address_info = g_texture_cache->GetTemporaryZInfo();
-			if (m_TEX0.TBP0 == z_address_info.ZBP)
-			{
-				//GL_CACHE("TC: RT in RT Updating Z copy on draw %lld z_offset %d", s_n, z_address_info.offset);
-				const GSVector4i dRect = GSVector4i(
-					total_rect.x * m_scale,
-					(z_address_info.offset + total_rect.y) * m_scale,
-					(total_rect.z + (1.0f / m_scale)) * m_scale,
-					(z_address_info.offset + total_rect.w + (1.0f / m_scale)) * m_scale);
-				g_gs_device->StretchRectAuto(m_texture,
-					GSVector4(total_rect.x / static_cast<float>(m_unscaled_size.x),
-					          total_rect.y / static_cast<float>(m_unscaled_size.y),
-					          (total_rect.z + (1.0f / m_scale)) / static_cast<float>(m_unscaled_size.x),
-					          (total_rect.w + (1.0f / m_scale)) / static_cast<float>(m_unscaled_size.y)),
-					g_texture_cache->GetTemporaryZ(), GSVector4(dRect), Nearest);
-			}
-		}
-	}
+	if (m_type == DepthStencil && g_texture_cache->GetTemporaryZ() != nullptr && g_texture_cache->GetTemporaryZInfo().ZBP == m_TEX0.TBP0)
+		g_texture_cache->CopyToTemporaryZ(this, total_rect);
 
 	m_dirty.clear();
 	DirtyListChanged();
@@ -10184,16 +10164,34 @@ GSTextureCache::TempZAddress GSTextureCache::GetTemporaryZInfo()
 	return m_temporary_z_info;
 }
 
-void GSTextureCache::SetTemporaryZInfo(u32 address, u32 offset, u32 rt_offset)
+void GSTextureCache::SetTemporaryZInfo(u32 address, u32 offset, u32 rt_offset, GSVector2i ds_to_temp)
 {
 	m_temporary_z_info.ZBP = address;
 	m_temporary_z_info.offset = offset;
 	m_temporary_z_info.rt_offset = rt_offset;
+	m_temporary_z_info.ds_to_temp = ds_to_temp;
 	m_temporary_z_info.rect_since = GSVector4i::zero();
 }
 void GSTextureCache::SetTemporaryZInfo(TempZAddress address_info)
 {
 	m_temporary_z_info = address_info;
+}
+
+GSVector4i GSTextureCache::ClipToTemporaryZ(const GSVector4i& ds_rect, const GSVector4i& shift, const GSVector2i& ds_size, const GSVector2i& temp_size)
+{
+	return ds_rect.rintersect(GSVector4i::loadh(ds_size)).rintersect(GSVector4i::loadh(temp_size) - shift);
+}
+
+void GSTextureCache::CopyToTemporaryZ(const Target* ds, const GSVector4i& rect)
+{
+	const float scale = ds->m_scale;
+	const GSVector4i shift = GSVector4i(GSVector4(m_temporary_z_info.Shift()) * scale);
+	const GSVector4i src = ClipToTemporaryZ(GSVector4i(GSVector4(rect) * scale) + GSVector4i(0, 0, 1, 1), shift, ds->m_texture->GetSize(), m_temporary_z->GetSize());
+	if (src.rempty())
+		return;
+
+	GL_CACHE("TC: RT in RT updating temporary Z, shift %d,%d", shift.x, shift.y);
+	g_gs_device->StretchRectAuto(ds->m_texture, GSVector4(src) / GSVector4(GSVector4i(ds->m_texture->GetSize()).xyxy()), m_temporary_z, GSVector4(src + shift), Nearest);
 }
 
 void GSTextureCache::SetTemporaryZ(GSTexture* temp_z)
