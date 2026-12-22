@@ -1,4 +1,4 @@
-add_library(pcsx2-zlib
+add_library(ecx-zlib
 	adler32.c
 	compress.c
 	crc32.c
@@ -26,6 +26,6 @@ add_library(pcsx2-zlib
 	zutil.h
 )
 
-target_include_directories(pcsx2-zlib PUBLIC .)
+target_include_directories(ecx-zlib PUBLIC .)
 
-add_library(ZLIB::ZLIB ALIAS pcsx2-zlib)
+add_library(ZLIB::ZLIB ALIAS ecx-zlib)

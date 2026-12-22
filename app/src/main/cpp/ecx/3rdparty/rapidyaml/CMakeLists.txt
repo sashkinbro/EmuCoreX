@@ -1,4 +1,4 @@
-add_library(pcsx2-rapidyaml
+add_library(ecx-rapidyaml
   include/c4/base64.hpp
   include/c4/blob.hpp
   include/c4/charconv.hpp
@@ -75,17 +75,17 @@ add_library(pcsx2-rapidyaml
   src/c4/yml/version.cpp
 )
 
-target_include_directories(pcsx2-rapidyaml PRIVATE
+target_include_directories(ecx-rapidyaml PRIVATE
   "${CMAKE_CURRENT_SOURCE_DIR}/include"
   "${CMAKE_CURRENT_SOURCE_DIR}/src"
   "${CMAKE_CURRENT_SOURCE_DIR}/../fast_float/include"
 )
-target_include_directories(pcsx2-rapidyaml INTERFACE
+target_include_directories(ecx-rapidyaml INTERFACE
   "${CMAKE_CURRENT_SOURCE_DIR}/include"
 )
 
-target_compile_definitions(pcsx2-rapidyaml PUBLIC
+target_compile_definitions(ecx-rapidyaml PUBLIC
   "C4_NO_DEBUG_BREAK"
 )
 
-add_library(rapidyaml::rapidyaml ALIAS pcsx2-rapidyaml)
+add_library(rapidyaml::rapidyaml ALIAS ecx-rapidyaml)

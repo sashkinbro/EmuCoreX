@@ -1,4 +1,4 @@
-add_library(pcsx2-lzma STATIC
+add_library(ecx-lzma STATIC
 	include/7z.h
 	include/7zAlloc.h
 	include/7zBuf.h
@@ -87,9 +87,9 @@ add_library(pcsx2-lzma STATIC
 	src/XzIn.c
 )
 
-target_compile_definitions(pcsx2-lzma PRIVATE _7ZIP_ST)
+target_compile_definitions(ecx-lzma PRIVATE _7ZIP_ST)
 
-target_include_directories(pcsx2-lzma PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/include")
-target_include_directories(pcsx2-lzma INTERFACE "${CMAKE_CURRENT_SOURCE_DIR}/include")
+target_include_directories(ecx-lzma PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/include")
+target_include_directories(ecx-lzma INTERFACE "${CMAKE_CURRENT_SOURCE_DIR}/include")
 
-add_library(LZMA::LZMA ALIAS pcsx2-lzma)
+add_library(LZMA::LZMA ALIAS ecx-lzma)
