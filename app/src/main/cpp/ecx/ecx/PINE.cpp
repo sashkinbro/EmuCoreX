@@ -36,7 +36,7 @@
 #include <sys/un.h>
 #include <unistd.h>
 
-#define PINE_EMULATOR_NAME "ecx"
+#define PINE_EMULATOR_NAME "pcsx2"
 
 namespace PINEServer
 {
