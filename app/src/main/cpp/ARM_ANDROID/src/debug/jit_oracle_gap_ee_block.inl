@@ -246,7 +246,7 @@ static void genProgram(Rng& r, BlockGenCfg& cfg, Prog& p)
 		for (u32 k = 0; k < n; ++k) slotEmit(genBody(r, cx).word, false);
 	};
 	// delay slot: random non-branch op, biased to write one of 'hazards' (branch source / link)
-	const auto emitDelay = [&](const std::vector<u32>& hazards, bool allowHazard31, u32 linkReg = 0) {
+	const auto emitDelay = [&](const std::vector<u32>& hazards, bool allowHazard31) {
 		BodyInst b = genBody(r, cx);
 		u32 word = b.word;
 		const u32 roll = r.below(10);
@@ -255,13 +255,6 @@ static void genProgram(Rng& r, BlockGenCfg& cfg, Prog& p)
 			const u32 h = hazards[r.below(static_cast<u32>(hazards.size()))];
 			if (h != 0 && (h != 31 || allowHazard31)) word = forceDest(b, h);
 		}
-		// Known difference (GAP_LINKWAW=1 includes it): a slot that writes the JALR link register itself. The recompiler lets the link win,
-		// the interpreter the slot. The random body can still pick the link register as its destination, so keep it away from it.
-		if (linkReg != 0 && !knob("GAP_LINKWAW", 0) && ((b.destKind == 1 && ((word >> 11) & 31) == linkReg) || (b.destKind == 2 && ((word >> 16) & 31) == linkReg)))
-			word = NOP;
-		// Known x86 quirk (see GAP_KNOWN): TrySwapDelaySlot's MMI case only checks rd against the slot's rd, so a swapped MMI slot that
-		// reads the JALR link register sees the stale value. The interpreter sees the new link; upstream x86 matches our JIT. Avoid it.
-		if (linkReg != 0 && (word >> 26) == 0x1c && (((word >> 21) & 31) == linkReg || ((word >> 16) & 31) == linkReg) && !knownIncluded()) word = NOP;
 		slotEmit(word, true);
 	};
 	const auto dataReg = [&]() { return r.below(8) == 0 ? 0u : cx.pool[r.below(static_cast<u32>(cx.pool.size()))]; };
@@ -364,10 +357,8 @@ static void genProgram(Rng& r, BlockGenCfg& cfg, Prog& p)
 					// write, so the link register is lost when that delay slot raises the exception.
 					if (cfg.fault && cfg.faultInDelay && !knownIncluded()) link = 0;
 					a.emit(JALR(link, 29));
-					// A delay slot that writes the JALR link register itself is excluded by default: the recompiler (like upstream x86
-					// recJALR via TrySwapDelaySlot, which does not check write-after-write on rd) lets the link win while the
-					// interpreter lets the delay slot win. GAP_LINKWAW=1 re-enables it to reproduce the difference.
-					if (knob("GAP_LINKWAW", 0)) emitDelay({29, link}, true, link); else emitDelay({29}, true, link);
+					// The link is written first, then the slot runs: it may read the new link or write over it.
+					emitDelay({29, link}, true);
 				}
 				skipFiller(tgt);
 				break;

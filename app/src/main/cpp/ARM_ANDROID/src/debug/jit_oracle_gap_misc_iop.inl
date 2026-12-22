@@ -301,17 +301,7 @@ struct Gen
         c.push_back(0);
         const u32 rd = k == 10 ? 0 : (r.Chance(70) ? 31 : Hot());
         c.push_back(k == 10 ? MipsR(reg, 0, 0, 0, 8) : MipsR(reg, 0, rd, 0, 9));
-        const size_t slotAt = c.size();
         DelaySlot();
-        // Upstream x86 quirk (GAP_KNOWN=1 includes it): psxTrySwapDelaySlot swaps MULT/MULTU/DIV/DIVU/MTC0/CTC0/MTC2/CTC2/LWC2/SWC2/GTE
-        // slots without checking their sources against the JALR link register, so they read the stale rd. The interpreter reads the new
-        // link. The arm64 port copies that logic (jit == x86); keep the random slot from reading the link in those forms.
-        if (k == 11 && rd != 0 && rd != reg && c.size() == slotAt + 1 && GapKnob("GAP_KNOWN", 0) == 0)
-        {
-            const u32 w = c.back(), op = w >> 26, f = w & 0x3f, wrs = (w >> 21) & 31, wrt = (w >> 16) & 31;
-            const bool unchecked = (op == 0 && f >= 0x18 && f <= 0x1b) || op == 0x10 || op == 0x11 || op == 0x12 || op == 0x13 || op == 50 || op == 58;
-            if (unchecked && (wrs == rd || wrt == rd)) c.back() = 0;
-        }
         for (u32 i = 0; i < skip; ++i) Simple1();
         static const u32 alias[] = {0u, 0x80000000u, 0xa0000000u};
         const u32 target = alias[r.Below(3)] | (IOP_TEST_PC + static_cast<u32>(c.size()) * 4);
@@ -581,16 +571,16 @@ void BdExcMatrix(GapGroups& groups, bool bdExc)
 }
 
 // The link register written by JAL/JALR/BLTZAL/BGEZAL must already be visible to the delay slot instruction (interpreter and x86 JIT
-// write it before executing the slot). Delay slot = every kind of reader of the link register.
+// write it before executing the slot). Delay slot = every kind of reader of the link register, and instructions that write over it.
 void LinkDelayMatrix(GapGroups& groups)
 {
     static const struct { const char* name; u32 kind; u32 rd; u32 r8; } cases[] = {
         {"JAL r31", 0, 31, 0}, {"JALR rd=r11 rs=r13", 1, 11, 0}, {"JALR rd=r31", 1, 31, 0}, {"JALR rd=rs=r13", 2, 13, 0},
         {"BLTZAL taken", 3, 31, 0xffffffffu}, {"BLTZAL not-taken", 3, 31, 1}, {"BGEZAL taken", 4, 31, 1}, {"BGEZAL not-taken", 4, 31, 0xffffffffu},
         {"JR (rd=r14 const reader, no link)", 5, 14, 0}, {"J (rd=r14 const reader, no link)", 6, 14, 0}};
-    static const char* const slotNames[] = {"addu r9,rd,r0", "sw rd,0(r22)", "mult rd,rd", "mtlo rd", "sltu r9,rd,r13", "sll r9,rd,4", "lw r9,0(rd)", "mtc0 rd,$3", "mtc2 rd,$0", "ctc2 rd,$0", "lwc2 $1,0(rd)", "divu rd,rd", "multu rd,r14"};
+    static const char* const slotNames[] = {"addu r9,rd,r0", "sw rd,0(r22)", "mult rd,rd", "mtlo rd", "sltu r9,rd,r13", "sll r9,rd,4", "lw r9,0(rd)", "mtc0 rd,$3", "mtc2 rd,$0", "ctc2 rd,$0", "lwc2 $1,0(rd)", "divu rd,rd", "multu rd,r14", "addu rd,r14,r14", "lui rd,0x4321"};
     for (const auto& cs : cases)
-        for (u32 slotKind = 0; slotKind < 13; ++slotKind)
+        for (u32 slotKind = 0; slotKind < 15; ++slotKind)
         {
             std::vector<u32> c;
             c.push_back(MipsI(15, 0, 8, cs.r8 >> 16));
@@ -621,7 +611,9 @@ void LinkDelayMatrix(GapGroups& groups)
                 case 9: c.push_back(MipsI(0x12, 6, rd, 0)); break;
                 case 10: c.push_back(MipsI(50, rd, 1, 0)); break;
                 case 11: c.push_back(MipsR(rd, rd, 0, 0, 0x1b)); break;
-                default: c.push_back(MipsR(rd, 14, 0, 0, 0x19)); break;
+                case 12: c.push_back(MipsR(rd, 14, 0, 0, 0x19)); break;
+                case 13: c.push_back(MipsR(14, 14, rd, 0, 0x21)); break;
+                default: c.push_back(MipsI(15, 0, rd, 0x4321)); break;
             }
             c.push_back(MipsI(9, 10, 10, 1));
             c.push_back(MipsI(9, 10, 10, 2));
@@ -635,11 +627,6 @@ void LinkDelayMatrix(GapGroups& groups)
                 c[jl] = MipsI(15, 0, 13, landing >> 16);
                 c[jl + 1] = MipsI(13, 13, 13, landing & 0xffff);
             }
-            // Upstream x86 quirk (GAP_KNOWN=1 includes it): JALR (rd != rs) swaps a whitelisted delay slot before the link write, and
-            // psxTrySwapDelaySlot does not check MULT/MULTU/DIV/DIVU/MTC0/MTC2/CTC2/LWC2 sources against rd, so those slots read the stale
-            // register; the interpreter writes the link first. The arm64 port copies that logic, so jit == x86 here.
-            if (cs.kind == 1 && (slotKind == 2 || slotKind >= 7) && GapKnob("GAP_KNOWN", 0) == 0)
-                continue;
             const Result e = Run(false, c), a = Run(true, c);
             ++groups.cases;
             std::string detail;

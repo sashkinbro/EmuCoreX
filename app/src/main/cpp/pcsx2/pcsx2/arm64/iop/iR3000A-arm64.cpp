@@ -633,6 +633,10 @@ bool psxTrySwapDelaySlot(u32 rs, u32 rt, u32 rd)
 	const u32 opcode_rt = ((opcode_encoded >> 16) & 0x1F);
 	const u32 opcode_rd = ((opcode_encoded >> 11) & 0x1F);
 
+	// The link of a JALR is written before its delay slot runs, so a slot that reads or writes that register stays behind it.
+	if (rd != 0 && (rd == opcode_rs || rd == opcode_rt || (rd == opcode_rd && (opcode_encoded >> 26) == 0)))
+		return false;
+
 	switch (opcode_encoded >> 26)
 	{
 		case 8: // ADDI
