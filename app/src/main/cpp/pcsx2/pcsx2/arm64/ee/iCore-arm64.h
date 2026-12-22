@@ -126,6 +126,20 @@ bool mVUIsReservedCOP2(int hostreg);
 #define XMMTYPE_FPACC  7
 #define XMMTYPE_VFREG  8
 
+// XMMTYPE_VFREG registers beyond VF0-VF31. The ones from COP2_CONST_MAX on are never written back, and only the native
+// COP2 compiler uses those from COP2_VF_Q on; see _freeNativeCop2Regs.
+enum : int
+{
+	COP2_VF_ACC = 32,
+	COP2_VF_I = 33,
+	COP2_VF_Q = 34,
+	COP2_VF_TRACKED = 35, // what EEINST::vfregs covers
+	COP2_CONST_MAX = 35, // the largest finite value in every lane
+	COP2_CONST_MIN = 36, // its negative
+	COP2_CONST_CLIP = 37, // bit weights of VCLIP
+	COP2_CLAMPED_VF = 40, // + VF number: a copy of that VF without Inf and NaN
+};
+
 // lo and hi regs
 #define XMMGPR_LO  33
 #define XMMGPR_HI  32
@@ -155,6 +169,7 @@ struct _xmmregs
 	u8 type;
 	u8 mode;
 	u8 needed;
+	u8 finite; // XMMTYPE_VFREG: lanes that cannot be Inf or NaN, X in bit 0. Cleared whenever the value may change.
 	u16 counter;
 };
 
@@ -183,6 +198,17 @@ void _writebackXMMreg(int xmmreg);
 int _allocVFtoXMMreg(int vfreg, int mode);
 void mVUFreeCOP2XmmReg(int hostreg);
 void _flushCOP2regs();
+void _dropCachedVF(int vfreg); // forgets a VF without writing it back
+void _invalidateClampedVF(int vfreg);
+void _freeNativeCop2Regs();
+
+// COP2_ORACLE_BREAK(n) is true while the oracles check that they notice rule n being broken. Constant false in the app.
+#if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
+extern int g_cop2OracleBreak;
+#define COP2_ORACLE_BREAK(rule) (g_cop2OracleBreak == (rule))
+#else
+#define COP2_ORACLE_BREAK(rule) false
+#endif
 void _flushXMMreg(int xmmreg);
 void _flushXMMregs();
 
@@ -220,7 +246,7 @@ struct EEINST
 	u16 info; // extra info, if 1 inst is COP1, 2 inst is COP2. Also uses EEINST_XMM
 	u8 regs[34]; // includes HI/LO (HI=32, LO=33)
 	u8 fpuregs[33]; // ACC=32
-	u8 vfregs[34]; // ACC=32, I=33
+	u8 vfregs[COP2_VF_TRACKED]; // ACC=32, I=33, Q=34
 	u8 viregs[16];
 
 	// uses XMMTYPE_ flags; if type == XMMTYPE_TEMP, not used
@@ -256,7 +282,7 @@ static __fi bool EEINST_XMM_USEDTEST(u32 reg)
 /// Returns true if the specified VF register is used later in the block.
 static __fi bool EEINST_VFUSEDTEST(u32 reg)
 {
-	return (g_pCurInstInfo->vfregs[reg] & (EEINST_USED | EEINST_LASTUSE)) == EEINST_USED;
+	return reg < COP2_VF_TRACKED && (g_pCurInstInfo->vfregs[reg] & (EEINST_USED | EEINST_LASTUSE)) == EEINST_USED;
 }
 
 /// Returns true if the specified VI register is used later in the block.

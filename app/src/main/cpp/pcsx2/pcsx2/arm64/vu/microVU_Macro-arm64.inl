@@ -133,6 +133,9 @@ static void mVUNormalizeStatusFlagForMacro_emit_oaknut()
 
 void setupMacroOp(int mode, const char* opName)
 {
+	// microVU's allocator knows plain VF registers only, and may change any of them.
+	_freeNativeCop2Regs();
+
 	// Set up reg allocation
 	microVU0.regAlloc->reset(true);
 
@@ -246,6 +249,8 @@ bool mVUIsReservedCOP2(int hostreg)
 		mVUAddBlockCyclesToCpuCycle_emit_oaknut(oak::util::W0); \
 		recCall(V##f); \
 	}
+
+#include "microVU_MacroNative-arm64.inl"
 
 //------------------------------------------------------------------
 // Macro VU - Instructions
@@ -1431,9 +1436,9 @@ static void recCFC2_emit_oaknut()
 		oakAsm->EOR(oakWRegister(regt), oakWRegister(regt), oakWRegister(regt));
 		recEndOaknutEmit();
 	}
-	else if (_Rd_ == REG_I)
+	else if (_Rd_ == REG_I || _Rd_ == REG_Q)
 	{
-		const int xmmreg = _checkXMMreg(XMMTYPE_VFREG, 33, MODE_READ);
+		const int xmmreg = _checkXMMreg(XMMTYPE_VFREG, _Rd_ == REG_I ? COP2_VF_I : COP2_VF_Q, MODE_READ);
 		if (xmmreg >= 0)
 		{
 			recBeginOaknutEmit();
@@ -1701,6 +1706,8 @@ static void recCTC2_emit_oaknut()
 				}
 				else
 				{
+					if (_Rd_ == REG_Q && !COP2_ORACLE_BREAK(4))
+						_dropCachedVF(COP2_VF_Q);
 					recCTC2WriteControl32_emit_oaknut();
 				}
 			}
@@ -2146,6 +2153,10 @@ void recCOP2_SPEC1()
 	if (recCOP2TryInterpSPEC1())
 		return;
 
+	// SPECIAL2 is tried there, after its own interpreter hook.
+	if (_Funct_ < 0x3c && cop2n::TryEmit())
+		return;
+
 	recCOP2SPECIAL1t[_Funct_]();
 #endif
 }
@@ -2155,6 +2166,9 @@ void recCOP2_SPEC2()
 	recCall(R5900::Interpreter::OpcodeImpl::COP2);
 #else
 	if (recCOP2TryInterpSPEC2())
+		return;
+
+	if (cop2n::TryEmit())
 		return;
 
 	recCOP2SPECIAL2t[(cpuRegs.code & 3) | ((cpuRegs.code >> 4) & 0x7c)]();

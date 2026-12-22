@@ -1050,14 +1050,14 @@ void recBackpropCOP2(u32 code, EEINST* prev, EEINST* pinst)
 				case 36: // VSUBq
 					recBackpropSetVFWrite(fd);
 					recBackpropSetVFRead(fs);
-					// recBackpropSetVIRead(REG_Q);
+					recBackpropSetVFRead(COP2_VF_Q);
 					break;
 
 				case 33: // VMADDq
 				case 37: // VMSUBq
 					recBackpropSetVFWrite(fd);
 					recBackpropSetVFRead(fs);
-					// recBackpropSetVIRead(REG_Q);
+					recBackpropSetVFRead(COP2_VF_Q);
 					recBackpropSetVFRead(VF_ACC);
 					break;
 
@@ -1146,6 +1146,7 @@ void recBackpropCOP2(u32 code, EEINST* prev, EEINST* pinst)
 
 						case 31: // VCLIP
 							recBackpropSetVFRead(fs);
+							recBackpropSetVFRead(ft);
 							// Write CLIP
 							break;
 
@@ -1171,7 +1172,7 @@ void recBackpropCOP2(u32 code, EEINST* prev, EEINST* pinst)
 						case 28: // VMULAq
 							recBackpropSetVFWrite(VF_ACC);
 							recBackpropSetVFRead(fs);
-							// recBackpropSetVIRead(REG_Q);
+							recBackpropSetVFRead(COP2_VF_Q);
 							recBackpropSetVFRead(VF_ACC);
 							break;
 
@@ -1179,7 +1180,7 @@ void recBackpropCOP2(u32 code, EEINST* prev, EEINST* pinst)
 						case 37: // VMSUBAq
 							recBackpropSetVFWrite(VF_ACC);
 							recBackpropSetVFRead(fs);
-							// recBackpropSetVIRead(REG_Q);
+							recBackpropSetVFRead(COP2_VF_Q);
 							recBackpropSetVFRead(VF_ACC);
 							break;
 
@@ -1200,12 +1201,13 @@ void recBackpropCOP2(u32 code, EEINST* prev, EEINST* pinst)
 
 						case 56: // VDIV
 						case 58: // VRSQRT
-							// recBackpropSetVIWrite(REG_Q);
+							recBackpropSetVFWrite(COP2_VF_Q);
 							recBackpropSetVFRead(fs);
 							recBackpropSetVFRead(ft);
 							break;
 
 						case 57: // VSQRT
+							recBackpropSetVFWrite(COP2_VF_Q);
 							recBackpropSetVFRead(ft);
 							break;
 

@@ -102,7 +102,7 @@ static void Cop2BenchTests()
     {
         std::vector<u32> p{lqc2(8, 0)};
         transform(p, 9, 4, 8);
-        p.push_back(op("CLIPw", 0xe, 0, 9, 9));
+        p.push_back(op("CLIP", 0xe, 0, 9, 9));
         p.push_back(transfer(2, 10, 18)); // CFC2 clip flag
         p.push_back(MipsI(0x0c, 10, 10, 0x3f));
         p.push_back(MipsI(0x2b, 4, 10, 0x80)); // SW
@@ -166,6 +166,15 @@ static void Cop2BenchTests()
         }
         Check(best < 1e29, name);
         std::printf("BENCH cop2 %-13s %7.2f ns/iter  %5u bytes  %zu guest ops\n", name, best, bytes, body.size());
+        const void* host = nullptr;
+        u32 host_size = 0;
+        if (EmuCoreXOracleGetEeCompiledBlock(EE_TEST_PC, &host, &host_size))
+        {
+            std::printf("CODE %s ", name);
+            for (u32 i = 0; i + 4 <= host_size; i += 4)
+                std::printf("%08x", *reinterpret_cast<const u32*>(static_cast<const u8*>(host) + i));
+            std::printf("\n");
+        }
     }
 }
 #endif

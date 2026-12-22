@@ -146,6 +146,38 @@ static void eeSharedLoadVu0Vf128ToXmm_emit_oaknut(int vfreg, int xmmreg)
 	recEndOaknutEmit();
 }
 
+static void eeSharedStoreVu0QFromXmm_emit_oaknut(int xmmreg)
+{
+	recBeginOaknutEmit();
+	oakStoreScalar32(oakSRegister(xmmreg), {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, vuRegs[0].VI[REG_Q].F))});
+	recEndOaknutEmit();
+}
+
+static void eeSharedLoadCop2Special_emit_oaknut(int special, int xmmreg)
+{
+	alignas(16) static constexpr u16 clip_weights[8] = {1, 4, 16, 0, 2, 8, 32, 0};
+	recBeginOaknutEmit();
+	switch (special)
+	{
+		case COP2_VF_Q:
+			oakLoadScalar32(oakSRegister(xmmreg), {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, vuRegs[0].VI[REG_Q].F))});
+			break;
+		case COP2_CONST_MAX:
+			oakLoad128(oakQRegister(xmmreg), {OAK_XVUCLAMP, static_cast<s64>(offsetof(mVU_Globals, maxvals))});
+			break;
+		case COP2_CONST_MIN:
+			oakLoad128(oakQRegister(xmmreg), {OAK_XVUCLAMP, static_cast<s64>(offsetof(mVU_Globals, minvals))});
+			break;
+		case COP2_CONST_CLIP:
+			oakMoveAddressToReg(OAK_XSCRATCH2, clip_weights);
+			oakAsm->LDR(oakQRegister(xmmreg), OAK_XSCRATCH2);
+			break;
+		default:
+			pxFailRel("Unknown COP2 register");
+	}
+	recEndOaknutEmit();
+}
+
 // Clear current register mapping structure
 // Clear allocation counter
 void _initXMMregs()
@@ -381,6 +413,12 @@ int _checkXMMreg(int type, int reg, int mode)
 			{
 				// go through the alloc path instead, because we might need to invalidate a gpr.
 				return _allocGPRtoXMMreg(reg, mode);
+			}
+
+			if (type == XMMTYPE_VFREG && (mode & MODE_WRITE))
+			{
+				xmmregs[i].finite = 0;
+				_invalidateClampedVF(reg);
 			}
 
 			xmmregs[i].mode |= mode;
@@ -622,6 +660,9 @@ void _reallocateXMMreg(int xmmreg, int newtype, int newreg, int newmode, bool wr
 	xr.reg = newreg;
 	xr.mode = newmode;
 	xr.needed = true;
+	xr.finite = 0;
+	if (newtype == XMMTYPE_VFREG)
+		_invalidateClampedVF(newreg);
 }
 
 // Mark reserved GPR reg as needed. It won't be evicted anymore.
@@ -907,7 +948,11 @@ void _writebackXMMreg(int xmmreg)
 			else if (xmmregs[xmmreg].reg == 32) {
 				eeSharedStoreVu0Acc128FromXmm_emit_oaknut(xmmreg);
             }
+			else if (xmmregs[xmmreg].reg == COP2_VF_Q) {
+				eeSharedStoreVu0QFromXmm_emit_oaknut(xmmreg);
+            }
 			else if (xmmregs[xmmreg].reg > 0) {
+				pxAssert(xmmregs[xmmreg].reg < 32);
 				eeSharedStoreVu0Vf128FromXmm_emit_oaknut(xmmregs[xmmreg].reg, xmmreg);
             }
 		}
@@ -963,8 +1008,47 @@ void _freeXMMregWithoutWriteback(int xmmreg)
 		mVUFreeCOP2XmmReg(xmmreg);
 }
 
+void _dropCachedVF(int vfreg)
+{
+	for (u32 i = 0; i < EE_XMM_COUNT; ++i)
+	{
+		if (xmmregs[i].inuse && xmmregs[i].type == XMMTYPE_VFREG && xmmregs[i].reg == vfreg)
+			_freeXMMregWithoutWriteback(i);
+	}
+}
+
+#if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
+int g_cop2OracleBreak = 0; // suites cop2-native-*: which rule to break
+extern "C" void EmuCoreXOracleSetCop2Break(int rule) { g_cop2OracleBreak = rule; }
+#endif
+
+void _invalidateClampedVF(int vfreg)
+{
+	if (COP2_ORACLE_BREAK(5))
+		return;
+	if (vfreg > 0 && vfreg < 32)
+		_dropCachedVF(COP2_CLAMPED_VF + vfreg);
+}
+
+// Before anything but the native COP2 compiler works with cached VF registers: leaves only VF1-VF31, ACC and I, and
+// nothing known about their values.
+void _freeNativeCop2Regs()
+{
+	for (u32 i = 0; i < EE_XMM_COUNT; ++i)
+	{
+		if (!xmmregs[i].inuse || xmmregs[i].type != XMMTYPE_VFREG)
+			continue;
+		if (xmmregs[i].reg == 0 || xmmregs[i].reg >= COP2_VF_Q)
+			_freeXMMreg(i);
+		xmmregs[i].finite = 0;
+	}
+}
+
 int _allocVFtoXMMreg(int vfreg, int mode)
 {
+	if (mode & MODE_WRITE)
+		_invalidateClampedVF(vfreg);
+
 	// mode == 0 is called by the microvu side, and we don't want to clash with its temps...
 	if (mode != 0)
 	{
@@ -976,6 +1060,8 @@ int _allocVFtoXMMreg(int vfreg, int mode)
 				pxAssert(mode == 0 || xmmregs[i].mode != 0);
 				xmmregs[i].counter = g_xmmAllocCounter++;
 				xmmregs[i].mode |= mode;
+				if (mode & MODE_WRITE)
+					xmmregs[i].finite = 0;
 				return i;
 			}
 		}
@@ -989,10 +1075,14 @@ int _allocVFtoXMMreg(int vfreg, int mode)
 	xmmregs[xmmreg].needed = true;
 	xmmregs[xmmreg].reg = vfreg;
 	xmmregs[xmmreg].mode = mode;
+	xmmregs[xmmreg].finite = 0;
 
 	if (mode & MODE_READ)
 	{
-		if (vfreg == 33) {
+		if (vfreg >= COP2_VF_Q) {
+			eeSharedLoadCop2Special_emit_oaknut(vfreg, xmmreg);
+        }
+		else if (vfreg == 33) {
 			eeSharedLoadVu0I32ToXmm_emit_oaknut(xmmreg);
         }
 		else if (vfreg == 32) {
