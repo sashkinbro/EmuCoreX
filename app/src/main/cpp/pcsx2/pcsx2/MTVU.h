@@ -24,12 +24,15 @@ class VU_Thread final {
 	// Note: keep atomic on separate cache line to avoid CPU conflict
 	alignas(__cachelinesize) std::atomic<int> m_ato_write_pos;    // Only modified by EE thread
 	alignas(__cachelinesize) std::atomic<u64> m_ato_read_sequence; // Monotonic consumer progress
-	alignas(__cachelinesize) int  m_read_pos; // temporary read pos (local to the VU thread)
-	int  m_write_pos; // temporary write pos (local to the EE thread)
-	u64 m_read_sequence; // local to the VU thread
-	u64 m_write_sequence; // local to the EE thread
-	u64 m_cached_read_sequence; // conservative consumer progress cached by EE
+	// Local to the VU thread
+	alignas(__cachelinesize) int  m_read_pos; // temporary read pos
+	u64 m_read_sequence;
+	// Local to the EE thread, on a line of its own
+	alignas(__cachelinesize) int  m_write_pos; // temporary write pos
 	int m_committed_write_pos;
+	u64 m_write_sequence;
+	u64 m_cached_read_sequence; // conservative consumer progress
+	u32 m_batch_depth = 0;
 	Threading::WorkSema semaEvent;
 	std::atomic_bool m_shutdown_flag{false};
 
@@ -101,9 +104,12 @@ public:
 
 	__fi bool ConsumeVUEnds()
 	{
-		const u64 ends = m_ato_ends.load(std::memory_order_acquire);
+		// Acquire only when there is something new: this runs in every event test, and an acquire load would
+		// also wait for the release stores the EE has just made.
+		const u64 ends = m_ato_ends.load(std::memory_order_relaxed);
 		if (ends == m_ends_seen)
 			return false;
+		std::atomic_thread_fence(std::memory_order_acquire);
 		m_ends_seen = ends;
 		return true;
 	}
@@ -190,7 +196,6 @@ private:
 	u32 Get_vuCycles();
 
 	u64 m_next_packet_order = 1;
-	u32 m_batch_depth = 0;
 };
 
 extern VU_Thread& vu1Thread;

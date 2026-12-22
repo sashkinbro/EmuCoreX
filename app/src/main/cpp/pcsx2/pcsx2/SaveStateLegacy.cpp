@@ -453,7 +453,7 @@ namespace OldState
 		"IPU block payload is era-invariant");
 	static_assert(sizeof(gifUnit.stat) == 4 && sizeof(gifUnit.gsSIGNAL) == 12 && sizeof(gifUnit.lastTranType) == 4,
 		"Gif Unit block head is era-invariant apart from GS_FINISH");
-	static_assert(sizeof(Gif_Path) - sizeof(Gif_Path_MTVU) == 120, "gifPathFreeze writes a 120-byte struct head in every era");
+	static_assert(GIF_PATH_SAVED_SIZE == 120, "gifPathFreeze writes a 120-byte struct head in every era");
 	static_assert(sizeof(sif0) == 580, "SIFdma block is era-invariant");
 	static_assert(sizeof(gif) == 28 && sizeof(gif_fifo) == 260, "GIFdma block is era-invariant");
 	static_assert(sizeof(cdr) == 39352, "cdrom block is era-invariant");

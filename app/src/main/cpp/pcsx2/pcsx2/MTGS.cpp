@@ -472,7 +472,7 @@ void MTGS::MainLoop()
 					u32 size = tag.data[1];
 					if (offset != ~0u)
 					{
-						GSgifTransfer((u8*)&path.buffer[offset], size / 16);
+						GSgifTransfer(&path.mtvu.pathBuffer[offset], size / 16);
 					}
 					path.readAmount.fetch_sub(size, std::memory_order_release);
 					break;
@@ -499,7 +499,7 @@ void MTGS::MainLoop()
 					if (gsPack.size)
 					{
 						const u64 end = static_cast<u64>(gsPack.offset) + static_cast<u64>(gsPack.size);
-						const bool out_of_range = end > path.buffSize;
+						const bool out_of_range = end > path.mtvu.pathBuffSize;
 						const bool bad_alignment = (gsPack.size & 0xF) != 0;
 						bool tags_ok = true;
 
@@ -579,7 +579,7 @@ void MTGS::MainLoop()
 						}
 						else
 						{
-							GSgifTransfer((u8*)&path.buffer[gsPack.offset], gsPack.size / 16);
+							GSgifTransfer(&path.mtvu.pathBuffer[gsPack.offset], gsPack.size / 16);
 						}
 					}
 					path.readAmount.fetch_sub(gsPack.size + gsPack.readAmount, std::memory_order_release);

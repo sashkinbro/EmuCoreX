@@ -102,6 +102,7 @@ extern "C" void EmuCoreXOracleHWSoftwareCopies(void (*check)(bool, const char*),
 #include <cstdlib>
 #include <chrono>
 #include <cmath>
+#include <deque>
 #include <random>
 #include <thread>
 #include <sys/resource.h>

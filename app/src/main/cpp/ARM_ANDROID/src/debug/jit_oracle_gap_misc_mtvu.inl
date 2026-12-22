@@ -472,10 +472,75 @@ static void Run()
     EmuConfig.Speedhacks.vuThread = false;
     groups.Report("mtvu-xgkick");
 }
+
+// The queue of finished packets by itself, so small that it is full or empty most of the time.
+static void QueueTests()
+{
+    auto queue = std::make_unique<ringbuffer_base<u64, 8>>();
+    std::mt19937 rng(20261222);
+    std::deque<u64> model;
+    u64 value = 0;
+    u32 full = 0, wrong = 0;
+    for (u32 i = 0; i < 200000; ++i)
+    {
+        if (i % 50000 == 49999)
+        {
+            queue->reset();
+            model.clear();
+        }
+        // Runs of pushes and pops, longer than the queue
+        const bool push = rng() & 1;
+        for (u32 n = rng() % 12; n != 0; --n)
+        {
+            if (push)
+            {
+                const bool pushed = queue->push(value);
+                wrong += pushed != (model.size() < 7);
+                full += !pushed;
+                if (pushed)
+                    model.push_back(value);
+                ++value;
+            }
+            else if (!queue->empty())
+            {
+                wrong += model.empty() || queue->front() != model.front();
+                queue->pop();
+                if (!model.empty())
+                    model.pop_front();
+            }
+            else
+                wrong += !model.empty();
+            wrong += queue->size() != model.size();
+        }
+    }
+    Check(wrong == 0 && full > 1000, "mtvu-xgkick packet queue is full, empty and wraps like a plain queue");
+
+    queue->reset();
+    constexpr u64 kItems = 3000000;
+    std::atomic<bool> done{false};
+    u64 received = 0, wrongOrder = 0;
+    std::thread consumer([&]() {
+        for (;;)
+        {
+            const bool last = done.load(std::memory_order_acquire);
+            u64 got;
+            while (queue->pop(got))
+                wrongOrder += got != received++;
+            if (last)
+                break;
+        }
+    });
+    for (u64 i = 0; i < kItems;)
+        i += queue->push(i);
+    done.store(true, std::memory_order_release);
+    consumer.join();
+    Check(received == kItems && wrongOrder == 0, "mtvu-xgkick packet queue keeps every item and the order between two threads");
+}
 } // namespace GapMtvu
 
 void GapMtvuXgkickTests()
 {
+    GapMtvu::QueueTests();
     GapEnv env;
     if (env.ok)
         GapMtvu::Run();

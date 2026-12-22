@@ -51,16 +51,12 @@
 template <typename T, size_t max_size>
 class ringbuffer_base
 {
-    static const int padding_size = __cachelinesize - sizeof(size_t);
-
-    std::atomic<size_t> write_index_;
-    char padding1[padding_size]; /* force read_index and write_index to different cache lines */
-    std::atomic<size_t> read_index_;
-    char padding2[padding_size]; /* force read_index and pending_pop_read_index to different cache lines */
-
+    // One cache line per side, and one that neither side writes after construction.
+    alignas(__cachelinesize) std::atomic<size_t> write_index_;
+    size_t cached_read_index_; // last read_index_ the push thread saw; the real one is never behind it
+    alignas(__cachelinesize) std::atomic<size_t> read_index_;
     size_t pending_pop_read_index;
-
-    T *buffer;
+    alignas(__cachelinesize) T *buffer;
 
     ringbuffer_base(ringbuffer_base const &) = delete;
     ringbuffer_base(ringbuffer_base &&)      = delete;
@@ -68,7 +64,7 @@ class ringbuffer_base
 
 public:
     ringbuffer_base(void):
-        write_index_(0), read_index_(0), pending_pop_read_index(0)
+        write_index_(0), cached_read_index_(0), read_index_(0), pending_pop_read_index(0)
     {
         // Use dynamically allocation here with no T object dependency
         // Otherwise the ringbuffer_base destructor will call the destructor
@@ -105,8 +101,12 @@ public:
         const size_t write_index = write_index_.load(std::memory_order_relaxed);  // only written from push thread
         const size_t next = next_index(write_index);
 
-        if (next == read_index_.load(std::memory_order_acquire))
-            return false; /* ringbuffer is full */
+        if (next == cached_read_index_)
+        {
+            cached_read_index_ = read_index_.load(std::memory_order_acquire);
+            if (next == cached_read_index_)
+                return false; /* ringbuffer is full */
+        }
 
         new (buffer + write_index) T(t); // copy-construct
 
@@ -169,6 +169,7 @@ public:
     void reset(void)
     {
         write_index_.store(0, std::memory_order_relaxed);
+        cached_read_index_ = 0;
         read_index_.store(0, std::memory_order_release);
     }
 

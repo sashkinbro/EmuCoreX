@@ -589,10 +589,11 @@ void VU_Thread::ExecuteVU(u32 vu_addr, u32 vif_top, u32 vif_itop, u32 fbrst)
 	CommitWritePos();
 	gifUnit.TransferGSPacketData(GIF_TRANS_MTVU, NULL, 0);
 	KickStart();
-	u32 cycles = std::max(Get_vuCycles(), 4u);
-	u32 skip_cycles = std::min(cycles, 3000u);
-	cpuRegs.cycle += skip_cycles * EmuConfig.Speedhacks.EECycleSkip;
-	VU0.cycle += skip_cycles * EmuConfig.Speedhacks.EECycleSkip;
+	// The VU thread writes its cycle counts after every program: look at them only when they matter.
+	const u32 cycles = (!INSTANT_VU1 || EmuConfig.Speedhacks.EECycleSkip) ? std::max(Get_vuCycles(), 4u) : 0;
+	const u32 skip_cycles = std::min(cycles, 3000u) * EmuConfig.Speedhacks.EECycleSkip;
+	cpuRegs.cycle += skip_cycles;
+	VU0.cycle += skip_cycles;
 	Get_MTVUChanges();
 
 	if (!INSTANT_VU1)

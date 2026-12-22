@@ -212,17 +212,24 @@ static __fi void incTag(u32& offset, u32& size, u32 incAmount)
 	offset += incAmount;
 }
 
+// With MTVU, path 1 belongs to three threads: the EE counts fake packets, the VU thread fills the buffer and the GS
+// thread drains it. What different threads write is kept on different cache lines.
 struct Gif_Path_MTVU
 {
-	u32 fakePackets; // Fake packets pending to be sent to MTGS
+	alignas(__cachelinesize) u32 fakePackets; // Fake packets pending to be sent to MTGS (EE thread)
 	GS_Packet fakePacket;
+
+	// Copies of what Init() sets, for the threads that must not touch the lines of the VU thread
+	alignas(__cachelinesize) GIF_PATH pathIdx = GIF_PATH_1;
+	u32 pathBuffSize = 0;
+	u8* pathBuffer = nullptr;
+
 	// Set a size based on MTGS but keep a factor 2 to avoid too waste to much
 	// memory overhead. Note the struct is instantied 3 times (for each gif
 	// path)
 	ringbuffer_base<GS_Packet, MTGS::RingBufferSize / 2> gsPackQueue;
-	// Producer-private conservative upper bound on readAmount; lives in mtvu so
-	// FreezeMem(&gifPath, sizeof(gifPath) - sizeof(gifPath.mtvu)) stays byte-identical.
-	s32 cachedReadAmount = 0;
+	// Producer-private conservative upper bound on readAmount
+	alignas(__cachelinesize) s32 cachedReadAmount = 0;
 	Gif_Path_MTVU() { Reset(); }
 	void Reset()
 	{
@@ -257,7 +264,8 @@ struct Gif_Path
 		return (lo == 0 && hi == 0);
 	}
 
-	std::atomic<int> readAmount; // Amount of data MTGS still needs to read
+	// Everything up to `savedPadding` goes into saved states as it lies in memory.
+	s32 savedReadAmount = 0;     // Place of readAmount, which is 0 whenever a state is saved
 	u8* buffer;                  // Path packet buffer
 	u32 buffSize;                // Full size of buffer
 	u32 buffLimit;               // Cut off limit to wrap around
@@ -268,7 +276,10 @@ struct Gif_Path
 	GS_Packet gsPack;            // Current GS Packet info
 	GIF_PATH idx;                // Gif Path Index
 	GIF_PATH_STATE state;        // Path State
-	Gif_Path_MTVU mtvu;          // Must be last for saved states
+	u32 savedPadding = 0;
+
+	alignas(__cachelinesize) std::atomic<int> readAmount; // Amount of data MTGS still needs to read
+	Gif_Path_MTVU mtvu;
 
 	Gif_Path() { Reset(); }
 	~Gif_Path() { _aligned_free(buffer); }
@@ -279,6 +290,9 @@ struct Gif_Path
 		buffSize = _buffSize;
 		buffLimit = _buffSize - _buffSafeZone;
 		buffer = (u8*)_aligned_malloc(buffSize, 16);
+		mtvu.pathIdx = idx;
+		mtvu.pathBuffSize = buffSize;
+		mtvu.pathBuffer = buffer;
 		Reset();
 	}
 
@@ -305,7 +319,7 @@ struct Gif_Path
 		gsPack.Reset();
 	}
 
-	bool isMTVU() const { return !idx && THREAD_VU1; }
+	bool isMTVU() const { return !mtvu.pathIdx && THREAD_VU1; }
 	s32 getReadAmount() const { return readAmount.load(std::memory_order_acquire) + gsPack.readAmount; }
 	__fi void addReadAmount(s32 delta)
 	{
@@ -610,6 +624,9 @@ struct Gif_Path
 		return (u32)mtvu.gsPackQueue.size();
 	}
 };
+
+static constexpr size_t GIF_PATH_SAVED_SIZE = offsetof(Gif_Path, savedPadding) + sizeof(u32);
+static_assert(GIF_PATH_SAVED_SIZE == 0x78, "The saved part of Gif_Path is part of the save state format");
 
 struct Gif_Unit
 {
