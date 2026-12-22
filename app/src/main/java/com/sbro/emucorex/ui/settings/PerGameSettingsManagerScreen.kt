@@ -3259,7 +3259,7 @@ private fun MemoryCardSlotSelectionRow(
     )
 }
 
-private fun PerGameSettings.resolveAgainst(defaultProfile: PerGameSettings): PerGameSettings {
+internal fun PerGameSettings.resolveAgainst(defaultProfile: PerGameSettings): PerGameSettings {
     val effectiveInterface = interfaceSettings?.resolveAgainst(defaultProfile.interfaceSettings ?: PerGameInterfaceSettings())
         ?: defaultProfile.interfaceSettings
     val keys = providedKeys ?: return copy(interfaceSettings = effectiveInterface, providedKeys = null)
@@ -3271,6 +3271,10 @@ private fun PerGameSettings.resolveAgainst(defaultProfile: PerGameSettings): Per
         gameSerial = gameSerial,
         achievementsHardcore = achievementsHardcore,
         keyboardMouse = pick("keyboardMouse", keyboardMouse, defaultProfile.keyboardMouse),
+        gamepadBindingsByPad = pick("gamepadBindingsByPad", gamepadBindingsByPad, defaultProfile.gamepadBindingsByPad),
+        enableThreadPinning = pick("enableThreadPinning", enableThreadPinning, defaultProfile.enableThreadPinning),
+        touchControlsLayout = pick("touchControlsLayout", touchControlsLayout, defaultProfile.touchControlsLayout),
+        customTouchControls = pick("customTouchControls", customTouchControls, defaultProfile.customTouchControls),
         renderer = pick("renderer", renderer, defaultProfile.renderer),
         gpuDriverType = pick("gpuDriverType", gpuDriverType, defaultProfile.gpuDriverType),
         customDriverPath = pick("customDriverPath", customDriverPath, defaultProfile.customDriverPath),

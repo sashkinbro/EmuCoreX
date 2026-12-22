@@ -1,5 +1,6 @@
 package com.sbro.emucorex.data
 
+import com.sbro.emucorex.ui.settings.resolveAgainst
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -38,6 +39,18 @@ class PerGameSettingsOverridesTest {
         )
         assertEquals(130, saved.touchControlsLayout?.stickScale)
         assertEquals(CustomTouchControlLibrary.Empty, saved.customTouchControls)
+    }
+
+    @Test fun gamepadButtonsAndThreadPinningSurviveReopeningTheManager() {
+        val bindings = mapOf(0 to mapOf("r2" to 105))
+        val pinning = !defaults.enableThreadPinning
+        val stored = defaults.copy(gamepadBindingsByPad = bindings, enableThreadPinning = pinning)
+            .withOnlyOverridesComparedWith(defaults)
+        val reopened = stored.resolveAgainst(defaults)
+        assertEquals(bindings, reopened.gamepadBindingsByPad)
+        assertEquals(pinning, reopened.enableThreadPinning)
+        val savedAgain = reopened.copy(renderer = defaults.renderer + 1).withOnlyOverridesComparedWith(defaults)
+        assertEquals(setOf("gamepadBindingsByPad", "enableThreadPinning", "renderer"), savedAgain.providedKeys)
     }
 
     @Test fun metadataDoesNotCreateOverridesOrChangeAnotherGame() {
