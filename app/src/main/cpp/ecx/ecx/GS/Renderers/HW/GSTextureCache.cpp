@@ -1909,7 +1909,7 @@ __ri static GSTextureCache::Source* FindSourceInMap(const GIFRegTEX0& TEX0, cons
 				if (is_clamped && s->m_region.GetMinX() == 0 && s->m_region.GetMinY() == 0)
 				{
 					const GSVector4i read_region = GSVector4i(0, 0, read_area.z, read_area.w);
-					const GSVector4i region_area = GSVector4i(s->m_region.GetMinX(), s->m_region.GetMinY(), s->m_region.HasX() ? s->m_region.GetMaxX() : (1 << s->m_TEX0.TW), s->m_region.HasY() ? s->m_region.GetMaxY() : (1 << s->m_TEX0.TW));
+					const GSVector4i region_area = GSVector4i(s->m_region.GetMinX(), s->m_region.GetMinY(), s->m_region.HasX() ? s->m_region.GetMaxX() : (1 << s->m_TEX0.TW), s->m_region.HasY() ? s->m_region.GetMaxY() : (1 << s->m_TEX0.TH));
 
 					if (!region_area.rintersect(read_region).eq(read_region))
 						continue;
