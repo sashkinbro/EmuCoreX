@@ -1,4 +1,5 @@
 // SPDX-FileCopyrightText: 2026 ARMSX2 Contributors
+// SPDX-FileCopyrightText: 2026 EmuCoreX Team
 // SPDX-License-Identifier: GPL-3.0+
 
 // The IOP thread object. The states, the sleep handshake and the deadlock argument are in IopThread.h.

@@ -1,4 +1,5 @@
 // SPDX-FileCopyrightText: 2026 ARMSX2 Contributors
+// SPDX-FileCopyrightText: 2026 EmuCoreX Team
 // SPDX-License-Identifier: GPL-3.0+
 
 // Where the IOP thread runs, as pure functions of the host's processors and the settings, kept

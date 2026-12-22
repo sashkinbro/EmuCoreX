@@ -1,4 +1,5 @@
 // SPDX-FileCopyrightText: 2026 ARMSX2 Dev Team
+// SPDX-FileCopyrightText: 2026 EmuCoreX Team
 // SPDX-License-Identifier: GPL-3.0+
 // Adapted from ARMSX2 aa52a1fdc7cd03fb02bd404ebaa9940944e7fc60.
 #pragma once

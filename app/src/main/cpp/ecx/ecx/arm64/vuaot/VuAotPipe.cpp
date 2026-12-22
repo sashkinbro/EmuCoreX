@@ -1,4 +1,5 @@
 // SPDX-FileCopyrightText: 2026 ARMSX2 Dev Team
+// SPDX-FileCopyrightText: 2026 EmuCoreX Team
 // SPDX-License-Identifier: GPL-3.0+
 
 // Port of microVU's first pass (see VuAotPipe.h). Each function names the microVU function it mirrors;
