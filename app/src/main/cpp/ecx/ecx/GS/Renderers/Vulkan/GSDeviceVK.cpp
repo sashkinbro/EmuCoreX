@@ -5445,6 +5445,15 @@ void GSDeviceVK::DestroyShaderChain()
 #ifdef ARMSX2_HAS_LIBRASHADER
 	if (m_shader_chain)
 	{
+		// librashader frees its Vulkan objects at once, and both the frames in flight and the open
+		// command buffer can still use them.
+		if (m_device != VK_NULL_HANDLE)
+		{
+			if (GetCurrentCommandBuffer() != VK_NULL_HANDLE)
+				ExecuteCommandBuffer(false);
+			WaitForGPUIdle();
+		}
+
 		libra_vk_filter_chain_t chain = static_cast<libra_vk_filter_chain_t>(m_shader_chain);
 		libra_vk_filter_chain_free(&chain);
 		m_shader_chain = nullptr;
