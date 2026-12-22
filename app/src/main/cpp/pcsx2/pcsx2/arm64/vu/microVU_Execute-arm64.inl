@@ -101,12 +101,8 @@ static void mVUExecuteOakBeginStackFrame(bool save_fpr = true)
 {
 	using namespace oak::util;
 
-#if defined(__ANDROID__)
 	// Region allocation also uses the callee-saved D8-D14 registers.
 	const u32 fpr_frame_size = EmuConfig.Cpu.Recompiler.EnableVUAot ? 160 : 112;
-#else
-	constexpr u32 fpr_frame_size = 160;
-#endif
 	oakAsm->SUB(SP, SP, save_fpr ? fpr_frame_size : 96);
 	oakAsm->STP(X19, X20, SP, oak::SOffset<10, 3>(0));
 	oakAsm->STP(X21, X22, SP, oak::SOffset<10, 3>(16));
@@ -132,12 +128,8 @@ static void mVUExecuteOakEndStackFrame(bool save_fpr = true)
 {
 	using namespace oak::util;
 
-#if defined(__ANDROID__)
 	// Region allocation also uses the callee-saved D8-D14 registers.
 	const u32 fpr_frame_size = EmuConfig.Cpu.Recompiler.EnableVUAot ? 160 : 112;
-#else
-	constexpr u32 fpr_frame_size = 160;
-#endif
 
 	if (save_fpr)
 	{

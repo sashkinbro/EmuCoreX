@@ -5,9 +5,6 @@
 #include "common/SettingsInterface.h"
 
 // being a pain here...
-#ifdef _WIN32
-#include "common/RedtapeWindows.h"
-#endif
 #include "SimpleIni.h"
 
 class INISettingsInterface final : public SettingsInterface

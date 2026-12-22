@@ -8,16 +8,6 @@
 #include <vector>
 #include <unordered_map>
 
-#ifdef __APPLE__
-#include <TargetConditionals.h>
-#if TARGET_OS_OSX == 1
-#include <Availability.h>
-#if __MAC_OS_X_VERSION_MIN_REQUIRED < 101200
-#define NO_SHARED_MUTEX
-#endif
-#endif
-#endif
-
 template <class Key, class T>
 class ThreadSafeMap
 {

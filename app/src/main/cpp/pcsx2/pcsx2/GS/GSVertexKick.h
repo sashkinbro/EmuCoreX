@@ -144,20 +144,12 @@ namespace GSVertexKernels
 	// keeps the legacy path.
 	__forceinline_odr void ParsePackedSTQRGBAXYZF2_Fast(const GIFPackedReg* RESTRICT r, u32 uv, GSVector4i& m0, GSVector4i& m1)
 	{
-#ifdef ARCH_ARM64
 		ParsePackedSTQRGBAXYZF2_Neon(r, uv, m0, m1);
-#else
-		ParsePackedSTQRGBAXYZF2(r, uv, m0, m1);
-#endif
 	}
 
 	__forceinline_odr void ParsePackedSTQRGBAXYZ2_Fast(const GIFPackedReg* RESTRICT r, u64 uvfog, GSVector4i& m0, GSVector4i& m1)
 	{
-#ifdef ARCH_ARM64
 		ParsePackedSTQRGBAXYZ2_Neon(r, uvfog, m0, m1);
-#else
-		ParsePackedSTQRGBAXYZ2(r, uvfog, m0, m1);
-#endif
 	}
 
 	// ------------------------------------------------------------------------
@@ -482,11 +474,7 @@ namespace GSVertexKernels
 	__forceinline_odr void ParsePackedRecord_Fast(const GIFPackedReg* RESTRICT rv, const GIFPackedLayout& off,
 		u64 uvfog, const GSVector4i& carry, GSVector4i& m0, GSVector4i& m1)
 	{
-#ifdef ARCH_ARM64
 		ParsePackedRecord_Neon<L>(rv, off, uvfog, carry, MakePackedParseConsts(), m0, m1);
-#else
-		ParsePackedRecord<L>(rv, off, uvfog, carry, m0, m1);
-#endif
 	}
 
 	// ------------------------------------------------------------------------
@@ -1020,14 +1008,10 @@ namespace GSVertexKernels
 				// {S/Q, T/Q, Q, Q}, mask NaN lanes out of the min/max chains,
 				// record them in tnan.
 				const GSVector4 stq_raw = GSVector4::cast(m0);
-#ifdef ARCH_ARM64
 				// Only S/Q and T/Q are needed, so a two-lane FDIV does (same IEEE results, half the divider time).
 				const float32x4_t raw = stq_raw.v4s;
 				const float32x2_t q2 = vdup_laneq_f32(raw, 3);
 				const GSVector4 stq(vcombine_f32(vdiv_f32(vget_low_f32(raw), q2), q2));
-#else
-				const GSVector4 stq = (stq_raw / stq_raw.wwww()).xyww(stq_raw);
-#endif
 
 				const GSVector4i nan = GSVector4i::cast(stq != stq);
 				const GSVector4 keep = GSVector4::cast(~nan);

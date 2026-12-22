@@ -853,21 +853,6 @@ namespace
 	{
 		GSVector4i outer = rect.ralign_presub<Align_Outside>(blockMask);
 		GSVector4i inner = outer.ralign_presub<Align_Inside>(pageMask);
-#if _M_SSE >= 0x501
-		GSVector4i shift = GSVector4i(blockShiftX, blockShiftY).xyxy();
-		outer = outer.srav32(shift);
-		inner = inner.srav32(shift);
-		return {
-			outer.x,
-			outer.y,
-			outer.z,
-			outer.w,
-			inner.x,
-			inner.y,
-			inner.z,
-			inner.w,
-		};
-#else
 		GSVector4i outerX = outer.sra32(blockShiftX);
 		GSVector4i outerY = outer.sra32(blockShiftY);
 		GSVector4i innerX = inner.sra32(blockShiftX);
@@ -882,7 +867,6 @@ namespace
 			innerX.z,
 			innerY.w,
 		};
-#endif
 	}
 
 } // namespace

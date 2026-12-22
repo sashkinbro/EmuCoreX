@@ -8,12 +8,6 @@
 #include <bit>
 #include <cstring>
 
-#ifdef _MSC_VER
-
-#include <intrin.h>
-
-#else
-
 static inline int _BitScanReverse(unsigned long* const Index, const unsigned long Mask)
 {
 	if (Mask == 0)
@@ -23,8 +17,6 @@ static inline int _BitScanReverse(unsigned long* const Index, const unsigned lon
 	*Index = 31 - __builtin_clz(Mask);
 	return 1;
 }
-
-#endif
 
 namespace Common
 {

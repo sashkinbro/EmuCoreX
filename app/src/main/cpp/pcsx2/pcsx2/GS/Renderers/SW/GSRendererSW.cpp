@@ -1439,34 +1439,6 @@ bool GSRendererSW::GetScanlineGlobalData(SharedData* data)
 		gd.sel.zclamp = (u32)GSVector4i(m_vt.m_max.p).z > z_max;
 	}
 
-#if _M_SSE >= 0x501
-
-	gd.fm = fm;
-	gd.zm = zm;
-
-	if (gd.sel.fpsm == 1)
-	{
-		gd.fm |= 0xff000000;
-	}
-	else if (gd.sel.fpsm == 2)
-	{
-		u32 rb = gd.fm & 0x00f800f8;
-		u32 ga = gd.fm & 0x8000f800;
-
-		gd.fm = (ga >> 16) | (rb >> 9) | (ga >> 6) | (rb >> 3) | 0xffff0000;
-	}
-
-	if (gd.sel.zpsm == 1)
-	{
-		gd.zm |= 0xff000000;
-	}
-	else if (gd.sel.zpsm == 2)
-	{
-		gd.zm |= 0xffff0000;
-	}
-
-#else
-
 	gd.fm = GSVector4i(fm);
 	gd.zm = GSVector4i(zm);
 
@@ -1491,8 +1463,6 @@ bool GSRendererSW::GetScanlineGlobalData(SharedData* data)
 		gd.zm |= GSVector4i::xffff0000();
 	}
 
-#endif
-
 	if (gd.sel.prim == GS_SPRITE_CLASS && !gd.sel.ftest && !gd.sel.ztest && data->bbox.eq(data->bbox.rintersect(data->scissor))) // TODO: check scissor horizontally only
 	{
 		gd.sel.notest = 1;
@@ -1501,11 +1471,7 @@ bool GSRendererSW::GetScanlineGlobalData(SharedData* data)
 
 		for (int i = 0, j = m_vertex.tail; i < j; i++)
 		{
-#if _M_SSE >= 0x501
-			if ((((m_vertex.buff[i].XYZ.X - ofx) + 15) >> 4) & 7) // aligned to 8
-#else
 			if ((((m_vertex.buff[i].XYZ.X - ofx) + 15) >> 4) & 3) // aligned to 4
-#endif
 			{
 				gd.sel.notest = 0;
 
@@ -1538,11 +1504,7 @@ bool GSRendererSW::IsCoverageAlphaSupported()
 
 bool GSRendererSW::BuildsConsolePlane()
 {
-#ifdef ARCH_ARM64
 	return PRIM->TME && GSUseConsolePlane(m_vt.m_primclass, PRIM->FST != 0, PRIM->AA1 != 0, IsMipMapActive(), m_vt.m_eq.q != 0, m_vt.m_min.t.z);
-#else
-	return false;
-#endif
 }
 
 // The SW engine's flush rule, even when it runs as a hardware renderer's fallback: the

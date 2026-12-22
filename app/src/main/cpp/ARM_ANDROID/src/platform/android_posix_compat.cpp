@@ -15,15 +15,7 @@
 #endif
 
 #ifndef __NR_memfd_create
-#if defined(__aarch64__)
 #define __NR_memfd_create 279
-#elif defined(__arm__)
-#define __NR_memfd_create 385
-#elif defined(__i386__)
-#define __NR_memfd_create 356
-#elif defined(__x86_64__)
-#define __NR_memfd_create 319
-#endif
 #endif
 
 static std::string SanitizeSharedMemoryName(const char* name)

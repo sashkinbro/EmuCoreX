@@ -6,10 +6,6 @@
 #include "arm64/OaknutHelpers-arm64.h"
 #include "arm64/ee/iR5900-arm64.h"
 
-#if !defined(__ANDROID__)
-using namespace x86Emitter;
-#endif
-
 namespace R5900::Dynarec::OpcodeImpl
 {
 /*********************************************************

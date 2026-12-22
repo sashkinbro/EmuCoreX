@@ -40,13 +40,6 @@
 #include <thread>
 #include <vector>
 
-#if defined(__APPLE__)
-#include <TargetConditionals.h>
-#if TARGET_OS_IPHONE
-#include <os/proc.h>
-#endif
-#endif
-
 // this is a #define instead of a variable to avoid warnings from non-literal format strings
 #define TEXTURE_FILENAME_FORMAT_STRING "%" PRIx64 "-%08x"
 #define TEXTURE_FILENAME_CLUT_FORMAT_STRING "%" PRIx64 "-%" PRIx64 "-%08x"
@@ -299,59 +292,9 @@ size_t GSTextureReplacements::ReplacementTextureBytes(const ReplacementTexture& 
 
 size_t GSTextureReplacements::GetReplacementCacheBudget()
 {
-#if defined(__ANDROID__)
     // Preserve the existing portable Android OOM bound; desktop retains the
     // upstream physical-memory reserve policy below.
     return static_cast<size_t>(192)*1024*1024;
-#else
-	if (s_replacement_texture_cache_budget != 0)
-		return s_replacement_texture_cache_budget;
-
-	// ★ RAM MINUS A RESERVE, not a fraction of RAM and not a fixed number.
-	//
-	// History, because this has now been wrong in both directions. It began uncapped and a 5 GB
-	// uncompressed Persona 3 FES pack OOM-killed Android mid-load. The fix capped it at RAM/4,
-	// then RAM/2 — and that broke the same pack on 8 GB devices where it had been working: 5 GB
-	// against a 4 GB budget evicts continuously, each load dropping the previous one, which
-	// surfaced as corruption and then as "the mods do not apply at all" (JustVibin247, from
-	// 2.6.6.1). Briefly removed entirely, which simply traded the crash back.
-	//
-	// A fraction of RAM is the wrong shape: it scales the RESERVE with total memory, when what
-	// actually has to be reserved is roughly constant — the EE/GS allocations, the JIT, Android
-	// itself. On 8 GB, RAM/2 holds back 4 GB to protect something that needs about 1.5 GB.
-	//
-	// A fixed 5 GB is wrong too, and specifically so: this pack measures 5.0 GB, so a 5 GB cap
-	// sits exactly on the boundary and evicts anyway.
-	//
-	// So: reserve a constant and give the rest to textures. On 8 GB that is 5.5 GB, which holds
-	// the pack whole with room to spare; on 6 GB it is 3.5 GB, where nothing would have fitted
-	// regardless; on 12 GB it is 9.5 GB rather than an arbitrary ceiling. Real packs measured:
-	// God of War 1 HD = 2.97 GB, Persona 3 FES HD = 5.0 GB, both UNCOMPRESSED DDS.
-	//
-	// Must stay 64-bit-safe: correct only because arm64/desktop size_t is 64-bit — on a 32-bit
-	// build anything >= 4 GB wraps to 0 and would evict everything.
-	constexpr size_t RESERVE = static_cast<size_t>(2560) * 1024 * 1024; // 2.5 GB for everything else
-	constexpr size_t MIN_BUDGET = static_cast<size_t>(192) * 1024 * 1024;
-	const u64 physical = GetPhysicalMemory();
-
-	size_t budget = MIN_BUDGET;
-	if (physical > RESERVE)
-		budget = static_cast<size_t>(physical) - RESERVE;
-#if defined(__APPLE__) && TARGET_OS_IPHONE
-	// iOS kills an app long before physical RAM runs out, and every replacement on screen is held
-	// twice in shared memory, here and as a GPU texture, so take half of what the app may still use.
-	const size_t available = os_proc_available_memory();
-	if (available != 0)
-		budget = available / 2;
-#endif
-	if (budget < MIN_BUDGET)
-		budget = MIN_BUDGET;
-
-	s_replacement_texture_cache_budget = budget;
-	Console.WriteLnFmt("Texture replacements: cache budget {} MB (physical RAM {} MB).",
-		budget / 1048576, physical / 1048576);
-	return budget;
-#endif
 }
 
 void GSTextureReplacements::TouchReplacementCacheLocked(const TextureName& name)

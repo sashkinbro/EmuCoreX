@@ -82,11 +82,7 @@ namespace HostMemoryMap
 {
 	// For debuggers
 	extern "C" {
-#ifdef _WIN32
-	_declspec(dllexport) uptr EEmem, IOPmem, VUmem;
-#else
 	__attribute__((visibility("default"), used)) uptr EEmem, IOPmem, VUmem;
-#endif
 	}
 } // namespace HostMemoryMap
 
@@ -233,7 +229,6 @@ u8* SysMemory::GetCodePtr(size_t offset)
 
 void SysMemory::DiscardCodeCachePages(u8* live_end, u8* old_high_water)
 {
-#ifdef __ANDROID__
 	if (!live_end || !old_high_water || old_high_water <= live_end)
 		return;
 
@@ -247,10 +242,6 @@ void SysMemory::DiscardCodeCachePages(u8* live_end, u8* old_high_water)
 		// reservation and permissions; subsequent compilation faults in zero pages.
 		(void)madvise(reinterpret_cast<void*>(discard_begin), discard_end - discard_begin, MADV_DONTNEED);
 	}
-#else
-	(void)live_end;
-	(void)old_high_water;
-#endif
 }
 
 void* SysMemory::GetDataFileHandle()

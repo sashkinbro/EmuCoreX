@@ -501,7 +501,6 @@ void GSClut::GetAlphaMinMax32(int& amin_out, int& amax_out)
 		}
 		else
 		{
-#if defined(ARCH_ARM64)
 			const u8* src = reinterpret_cast<const u8*>(m_buff32);
 
 			if (GSLocalMemory::m_psm[m_read.TEX0.PSM].pal == 256)
@@ -527,51 +526,6 @@ void GSClut::GetAlphaMinMax32(int& amin_out, int& amax_out)
 				m_read.amin = vminvq_u8(a);
 				m_read.amax = vmaxvq_u8(a);
 			}
-#else
-			const GSVector4i* p = (const GSVector4i*)m_buff32;
-
-			GSVector4i amin, amax;
-
-			if (GSLocalMemory::m_psm[m_read.TEX0.PSM].pal == 256)
-			{
-				amin = GSVector4i::xffffffff();
-				amax = GSVector4i::zero();
-
-				for (int i = 0; i < 16; i++)
-				{
-					GSVector4i v0 = (p[i * 4 + 0] >> 24).ps32(p[i * 4 + 1] >> 24);
-					GSVector4i v1 = (p[i * 4 + 2] >> 24).ps32(p[i * 4 + 3] >> 24);
-					GSVector4i v2 = v0.pu16(v1);
-
-					amin = amin.min_u8(v2);
-					amax = amax.max_u8(v2);
-				}
-			}
-			else
-			{
-				pxAssert(GSLocalMemory::m_psm[m_read.TEX0.PSM].pal == 16);
-
-				const GSVector4i v0 = (p[0] >> 24).ps32(p[1] >> 24);
-				const GSVector4i v1 = (p[2] >> 24).ps32(p[3] >> 24);
-				const GSVector4i v2 = v0.pu16(v1);
-
-				amin = v2;
-				amax = v2;
-			}
-
-			amin = amin.min_u8(amin.zwxy());
-			amax = amax.max_u8(amax.zwxy());
-			amin = amin.min_u8(amin.zwxyl());
-			amax = amax.max_u8(amax.zwxyl());
-			amin = amin.min_u8(amin.yxwzl());
-			amax = amax.max_u8(amax.yxwzl());
-
-			const GSVector4i v0 = amin.upl8(amax).u8to16();
-			const GSVector4i v1 = v0.yxwz();
-
-			m_read.amin = v0.min_i16(v1).extract16<0>();
-			m_read.amax = v0.max_i16(v1).extract16<1>();
-#endif
 		}
 	}
 
@@ -598,23 +552,6 @@ __forceinline void GSClut::WriteCLUT_T32_I4_CSM1(const u32* RESTRICT src, u16* R
 {
 	// 1 block
 
-#if _M_SSE >= 0x501
-
-	GSVector8i* s = (GSVector8i*)src;
-	GSVector8i* d = (GSVector8i*)clut;
-
-	GSVector8i v0 = s[0].acbd();
-	GSVector8i v1 = s[1].acbd();
-
-	GSVector8i::sw16(v0, v1);
-	GSVector8i::sw16(v0, v1);
-	GSVector8i::sw16(v0, v1);
-
-	d[0] = v0;
-	d[16] = v1;
-
-#elif defined(ARCH_ARM64)
-
 	// LD2 splits the low and high halves, then UZPs put the pairs in the order the zips below would.
 	const uint16x8x2_t a = vld2q_u16(reinterpret_cast<const u16*>(src));
 	const uint16x8x2_t b = vld2q_u16(reinterpret_cast<const u16*>(src + 8));
@@ -626,27 +563,6 @@ __forceinline void GSClut::WriteCLUT_T32_I4_CSM1(const u32* RESTRICT src, u16* R
 	vst1q_u32(reinterpret_cast<u32*>(clut + 8), vuzp2q_u32(la, lb));
 	vst1q_u32(reinterpret_cast<u32*>(clut + 256), vuzp1q_u32(ha, hb));
 	vst1q_u32(reinterpret_cast<u32*>(clut + 264), vuzp2q_u32(ha, hb));
-
-#else
-
-	GSVector4i* s = (GSVector4i*)src;
-	GSVector4i* d = (GSVector4i*)clut;
-
-	GSVector4i v0 = s[0];
-	GSVector4i v1 = s[1];
-	GSVector4i v2 = s[2];
-	GSVector4i v3 = s[3];
-
-	GSVector4i::sw16(v0, v1, v2, v3);
-	GSVector4i::sw32(v0, v1, v2, v3);
-	GSVector4i::sw16(v0, v2, v1, v3);
-
-	d[0] = v0;
-	d[1] = v2;
-	d[32] = v1;
-	d[33] = v3;
-
-#endif
 }
 
 void GSClut::WriteCLUT_T16_I8_CSM1(const u16* RESTRICT src, u16* RESTRICT clut)

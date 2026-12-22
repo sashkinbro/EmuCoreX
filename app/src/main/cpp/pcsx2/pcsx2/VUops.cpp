@@ -705,11 +705,7 @@ static __fi float _vuOpMADD(const VURegs* VU, u32 acc, u32 fs, u32 ft)
 {
 	float product = vuDouble(VU, fs) * vuDouble(VU, ft);
 #if defined(__clang__) || defined(__GNUC__)
-	#if defined(ARCH_ARM64)
 	asm volatile("" : "+w"(product));
-	#elif defined(ARCH_X86)
-	asm volatile("" : "+x"(product));
-	#endif
 #else
 	volatile float rounded_product = product;
 	product = rounded_product;
@@ -755,11 +751,7 @@ static __fi float _vuOpMSUB(const VURegs* VU, u32 acc, u32 fs, u32 ft)
 {
 	float product = vuDouble(VU, fs) * vuDouble(VU, ft);
 #if defined(__clang__) || defined(__GNUC__)
-	#if defined(ARCH_ARM64)
 	asm volatile("" : "+w"(product));
-	#elif defined(ARCH_X86)
-	asm volatile("" : "+x"(product));
-	#endif
 #else
 	volatile float rounded_product = product;
 	product = rounded_product;

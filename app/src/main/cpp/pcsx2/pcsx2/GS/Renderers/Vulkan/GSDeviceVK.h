@@ -495,9 +495,6 @@ private:
 	VmaAllocation m_spin_buffer_allocation = VK_NULL_HANDLE;
 	VkDescriptorSet m_spin_descriptor_set = VK_NULL_HANDLE;
 	std::array<SpinResources, NUM_COMMAND_BUFFERS> m_spin_resources;
-#ifdef _WIN32
-	double m_queryperfcounter_to_ns = 0;
-#endif
 	double m_spin_timestamp_scale = 0;
 	double m_spin_timestamp_offset = 0;
 	u32 m_spin_queue_family_index = 0;

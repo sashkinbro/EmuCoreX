@@ -18,13 +18,8 @@
 
 // Older versions of libstdc++ are missing support for from_chars() with floats, and was only recently
 // merged in libc++. So, just fall back to stringstream (yuck!) on everywhere except MSVC.
-#if !defined(_MSC_VER)
 #include <locale>
 #include <sstream>
-#ifdef __APPLE__
-#include <Availability.h>
-#endif
-#endif
 
 namespace StringUtil
 {
@@ -48,21 +43,13 @@ namespace StringUtil
 	/// Platform-independent strcasecmp
 	static inline int Strcasecmp(const char* s1, const char* s2)
 	{
-#ifdef _MSC_VER
-		return _stricmp(s1, s2);
-#else
 		return strcasecmp(s1, s2);
-#endif
 	}
 
 	/// Platform-independent strcasecmp
 	static inline int Strncasecmp(const char* s1, const char* s2, std::size_t n)
 	{
-#ifdef _MSC_VER
-		return _strnicmp(s1, s2, n);
-#else
 		return strncasecmp(s1, s2, n);
-#endif
 	}
 
 	/// Wrapper around std::from_chars
@@ -132,7 +119,6 @@ namespace StringUtil
 	inline std::string ToChars(T value, int base = 10)
 	{
 		// to_chars() requires macOS 10.15+.
-#if !defined(__APPLE__) || MAC_OS_X_VERSION_MIN_REQUIRED >= MAC_OS_X_VERSION_10_15
 		constexpr size_t MAX_SIZE = 32;
 		char buf[MAX_SIZE];
 		std::string ret;
@@ -142,12 +128,6 @@ namespace StringUtil
 			ret.append(buf, result.ptr - buf);
 
 		return ret;
-#else
-		std::ostringstream ss;
-		ss.imbue(std::locale::classic());
-		ss << std::setbase(base) << value;
-		return ss.str();
-#endif
 	}
 
 	template <typename T>
@@ -155,20 +135,10 @@ namespace StringUtil
 	inline std::string ToChars(T value)
 	{
 		// No to_chars() in older versions of libstdc++/libc++.
-#ifdef _MSC_VER
-		constexpr size_t MAX_SIZE = 64;
-		char buf[MAX_SIZE];
-		std::string ret;
-		const std::to_chars_result result = std::to_chars(buf, buf + MAX_SIZE, value);
-		if (result.ec == std::errc())
-			ret.append(buf, result.ptr - buf);
-		return ret;
-#else
 		std::ostringstream ss;
 		ss.imbue(std::locale::classic());
 		ss << value;
 		return ss.str();
-#endif
 	}
 
 
@@ -314,16 +284,6 @@ namespace StringUtil
 	std::string toUpper(const std::string_view str);
 	bool compareNoCase(const std::string_view str1, const std::string_view str2);
 	std::vector<std::string> splitOnNewLine(const std::string& str);
-
-#ifdef _WIN32
-	/// Converts the specified UTF-8 string to a wide string.
-	std::wstring UTF8StringToWideString(const std::string_view str);
-	bool UTF8StringToWideString(std::wstring& dest, const std::string_view str);
-
-	/// Converts the specified wide string to a UTF-8 string.
-	std::string WideStringToUTF8String(const std::wstring_view& str);
-	bool WideStringToUTF8String(std::string& dest, const std::wstring_view& str);
-#endif
 
 	/// Converts unsigned 128-bit data to string.
 	std::string U128ToString(const u128& u);

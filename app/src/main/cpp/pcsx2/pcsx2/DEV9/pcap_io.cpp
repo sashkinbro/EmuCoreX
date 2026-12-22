@@ -5,13 +5,6 @@
 #include <algorithm>
 #include <memory>
 
-#ifdef _WIN32
-#include "common/RedtapeWindows.h"
-#include "common/StringUtil.h"
-#include <WinSock2.h>
-#include <iphlpapi.h>
-#endif
-
 #include <stdio.h>
 #include "pcap_io.h"
 #include "DEV9.h"
@@ -24,10 +17,6 @@
 #define PCAP_NETMASK_UNKNOWN 0xffffffff
 #endif
 
-#ifdef _WIN32
-#define PCAPPREFIX "\\Device\\NPF_"
-#endif
-
 using namespace PacketReader;
 using namespace PacketReader::ARP;
 using namespace PacketReader::IP;
@@ -37,16 +26,8 @@ PCAPAdapter::PCAPAdapter()
 {
 	if (!EmuConfig.DEV9.EthEnable)
 		return;
-#ifdef _WIN32
-	if (!load_pcap())
-		return;
-#endif
 
-#ifdef _WIN32
-	std::string pcapAdapter = PCAPPREFIX + EmuConfig.DEV9.EthDevice;
-#else
 	std::string pcapAdapter = EmuConfig.DEV9.EthDevice;
-#endif
 
 	switched = EmuConfig.DEV9.EthApi == Pcsx2Config::DEV9Options::NetApi::PCAP_Switched;
 
@@ -213,11 +194,6 @@ std::vector<AdapterEntry> PCAPAdapter::GetAdapters()
 {
 	std::vector<AdapterEntry> nic;
 
-#ifdef _WIN32
-	if (!load_pcap())
-		return nic;
-#endif
-
 	char errbuf[PCAP_ERRBUF_SIZE];
 	pcap_if_t* alldevs;
 	pcap_if_t* d;
@@ -230,41 +206,8 @@ std::vector<AdapterEntry> PCAPAdapter::GetAdapters()
 	{
 		AdapterEntry entry;
 		entry.type = Pcsx2Config::DEV9Options::NetApi::PCAP_Switched;
-#ifdef _WIN32
-		//guid
-		if (!std::string_view(d->name).starts_with(PCAPPREFIX))
-		{
-			Console.Error("PCAP: Unexpected Device: ", d->name);
-			d = d->next;
-			continue;
-		}
-
-		entry.guid = std::string(&d->name[strlen(PCAPPREFIX)]);
-
-		IP_ADAPTER_ADDRESSES adapterInfo;
-		AdapterUtils::AdapterBuffer buffer;
-
-		if (AdapterUtils::GetAdapter(entry.guid, &adapterInfo, &buffer))
-			entry.name = StringUtil::WideStringToUTF8String(std::wstring(adapterInfo.FriendlyName));
-		else
-		{
-			//have to use description
-			//NPCAP 1.10 is using a version of pcap that doesn't
-			//allow us to set it to use UTF8
-			//see https://github.com/nmap/npcap/issues/276
-			//We have to convert from ANSI to wstring, to then convert to UTF8
-			const int len_desc = strlen(d->description) + 1;
-			const int len_buf = MultiByteToWideChar(CP_ACP, 0, d->description, len_desc, nullptr, 0);
-
-			std::unique_ptr<wchar_t[]> buf = std::make_unique<wchar_t[]>(len_buf);
-			MultiByteToWideChar(CP_ACP, 0, d->description, len_desc, buf.get(), len_buf);
-
-			entry.name = StringUtil::WideStringToUTF8String(std::wstring(buf.get()));
-		}
-#else
 		entry.name = std::string(d->name);
 		entry.guid = std::string(d->name);
-#endif
 
 		nic.push_back(entry);
 		entry.type = Pcsx2Config::DEV9Options::NetApi::PCAP_Bridged;

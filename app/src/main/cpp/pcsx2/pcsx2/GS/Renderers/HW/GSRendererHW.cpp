@@ -132,7 +132,6 @@ __ri static constexpr std::size_t GSMediumBlendSpriteSWLimit(const GSDevice::Fea
 __noinline static void GSMaskedFill(GSVector4i* RESTRICT ptr, const GSVector4i* ptr_end,
 	const GSVector4i& mask, const GSVector4i& color)
 {
-#if defined(__ANDROID__) && defined(ARCH_ARM64)
 	// Bits forced on by color need not be preserved from memory. This makes
 	// bit selection identical to (old & mask) | color even if mask/color overlap.
 	const GSVector4i keep_mask = mask & ~color;
@@ -143,9 +142,6 @@ __noinline static void GSMaskedFill(GSVector4i* RESTRICT ptr, const GSVector4i* 
 			: "+w"(value.v4s) : "w"(color.v4s), "w"(keep_mask.v4s));
 		return value;
 	};
-#else
-	const auto fill = [&](const GSVector4i& value) { return (value & mask) | color; };
-#endif
 	while ((ptr_end - ptr) >= 4)
 	{
 #if defined(__ANDROID__) && defined(ARCH_ARM64)

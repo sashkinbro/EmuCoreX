@@ -13,9 +13,7 @@
 #include <cstring>
 #include <type_traits>
 
-#if defined(_M_ARM64) || defined(__aarch64__)
 #include <arm_neon.h>
-#endif
 
 class CURRENT_ISA::GSRendererHWFunctions
 {
@@ -585,34 +583,6 @@ bool GSSwPrimRenderFunctions::Run(GSRenderer& hw, GSSwPrimRenderState& sw, const
 		gd.sel.zclamp = (u32)GSVector4i(vt.m_max.p).z > z_max;
 	}
 
-#if _M_SSE >= 0x501
-
-	gd.fm = fm;
-	gd.zm = zm;
-
-	if (gd.sel.fpsm == 1)
-	{
-		gd.fm |= 0xff000000;
-	}
-	else if (gd.sel.fpsm == 2)
-	{
-		u32 rb = gd.fm & 0x00f800f8;
-		u32 ga = gd.fm & 0x8000f800;
-
-		gd.fm = (ga >> 16) | (rb >> 9) | (ga >> 6) | (rb >> 3) | 0xffff0000;
-	}
-
-	if (gd.sel.zpsm == 1)
-	{
-		gd.zm |= 0xff000000;
-	}
-	else if (gd.sel.zpsm == 2)
-	{
-		gd.zm |= 0xffff0000;
-	}
-
-#else
-
 	gd.fm = GSVector4i(fm);
 	gd.zm = GSVector4i(zm);
 
@@ -637,8 +607,6 @@ bool GSSwPrimRenderFunctions::Run(GSRenderer& hw, GSSwPrimRenderState& sw, const
 		gd.zm |= GSVector4i::xffff0000();
 	}
 
-#endif
-
 	if (gd.sel.prim == GS_SPRITE_CLASS && !gd.sel.ftest && !gd.sel.ztest && data.bbox.eq(data.bbox.rintersect(data.scissor))) // TODO: check scissor horizontally only
 	{
 		gd.sel.notest = 1;
@@ -647,11 +615,7 @@ bool GSSwPrimRenderFunctions::Run(GSRenderer& hw, GSSwPrimRenderState& sw, const
 
 		for (int i = 0, j = hw.m_vertex.tail; i < j; i++)
 		{
-#if _M_SSE >= 0x501
-			if ((((hw.m_vertex.buff[i].XYZ.X - ofx) + 15) >> 4) & 7) // aligned to 8
-#else
 			if ((((hw.m_vertex.buff[i].XYZ.X - ofx) + 15) >> 4) & 3) // aligned to 4
-#endif
 			{
 				gd.sel.notest = 0;
 
@@ -799,13 +763,8 @@ bool GSSwPrimRenderFunctions::IsPaletteBlockCopy(const GSRasterizerData& data, b
 		return false;
 
 	// The frame mask is not in the selector; a masked bit would keep its old value.
-#if _M_SSE >= 0x501
-	if (gd.fm != 0)
-		return false;
-#else
 	if (!gd.fm.eq(GSVector4i::zero()))
 		return false;
-#endif
 
 	// Scan masking skips rows.
 	if (data.scanmsk_value & 2)
@@ -1012,11 +971,7 @@ bool GSSwPrimRenderFunctions::CollectSprites(GSSwPrimRenderState& sw, const GSRa
 {
 	// One texel of the level a draw samples is 2^lod texels of the coordinate the vertices carry.
 	const float one_texel = 65536.0f * static_cast<float>(1 << lod);
-#if _M_SSE >= 0x501
-	constexpr int notest_grid = 8;
-#else
 	constexpr int notest_grid = 4;
-#endif
 	const bool notest = data.global.sel.notest;
 
 	const GSVertexSW* vertex = data.vertex;
@@ -1242,7 +1197,6 @@ struct TexelBoxRows : TexelRows32
 	}
 	__forceinline void store8(int k, u8* dst) const
 	{
-#if defined(_M_ARM64) || defined(__aarch64__)
 		// The bytewise average rounded down is the halving add; the deinterleaving load pairs each pixel's two taps.
 		const u32* a = r0 + c + 2 * k;
 		const u32* b = r1 + c + 2 * k;
@@ -1254,13 +1208,6 @@ struct TexelBoxRows : TexelRows32
 			return GSVector4i(vreinterpretq_s32_u8(vhaddq_u8(above, below)));
 		};
 		StoreBlockRow(dst, out(box(a, b)), out(box(a + 8, b + 8)));
-#else
-		for (int i = 0; i < 4; i++)
-		{
-			Store32(dst + 16 * i, pixel(k + 2 * i));
-			Store32(dst + 16 * i + 4, pixel(k + 2 * i + 1));
-		}
-#endif
 	}
 };
 
@@ -1736,11 +1683,7 @@ bool GSSwPrimRenderFunctions::DrawMaskedTexels(GSRenderer& hw, GSSwPrimRenderSta
 
 	GSScanlineGlobalData& gd = data.global;
 	// The frame mask in the pixel's own bits, as the scanline holds it (gd.fm repeats it above bit 16).
-#if _M_SSE >= 0x501
-	const u32 mask = gd.fm & 0xffff;
-#else
 	const u32 mask = gd.fm.U32[0] & 0xffff;
-#endif
 	const u32 alpha_bit = gd.sel.fba ? 0x8000u : 0u;
 	const u32 keep = gd.sel.tcc ? 0xFFFFFFFFu : 0x00FFFFFFu;
 	const u32* clut = gd.clut;

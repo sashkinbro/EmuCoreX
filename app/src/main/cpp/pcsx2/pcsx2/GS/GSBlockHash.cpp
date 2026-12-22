@@ -7,15 +7,11 @@
 #include <cstdint>
 #include <cstring>
 
-#if defined(__aarch64__) && defined(__linux__)
 #include <arm_acle.h>
 #include <arm_neon.h>
 #include <asm/hwcap.h>
 #include <sys/auxv.h>
 #define GS_BLOCK_HASH_AARCH64_LINUX 1
-#else
-#define GS_BLOCK_HASH_AARCH64_LINUX 0
-#endif
 
 namespace
 {

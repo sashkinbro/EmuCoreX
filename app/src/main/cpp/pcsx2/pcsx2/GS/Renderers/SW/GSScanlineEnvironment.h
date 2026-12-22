@@ -168,18 +168,6 @@ struct alignas(32) GSScanlineGlobalData // per batch variables, this is like a p
 	GSVector4i afix;
 	struct { GSVector4i min, max, minmax, mask, invmask; } t; // [u] x 4 [v] x 4
 
-#if _M_SSE >= 0x501
-
-	u32 fm, zm;
-	u32 frb, fga;
-	GSVector8 mxl;
-	GSVector8 k; // TEX1.K * 0x10000
-	GSVector8 l; // TEX1.L * -0x10000
-	GSVector8 ltfx_q; // the Q at which the level crosses zero; sel.ltfx
-	struct { GSVector8i i, f; } lod; // lcm == 1
-
-#else
-
 	GSVector4i fm, zm;
 	GSVector4i frb, fga;
 	GSVector4 mxl;
@@ -187,8 +175,6 @@ struct alignas(32) GSScanlineGlobalData // per batch variables, this is like a p
 	GSVector4 l; // TEX1.L * -0x10000
 	GSVector4 ltfx_q; // the Q at which the level crosses zero; sel.ltfx
 	struct { GSVector4i i, f; } lod; // lcm == 1
-
-#endif
 
 	// The GS's logarithm as a table, see GSLevelOfDetail.h. `lodtab` is the row
 	// for this draw's TEX1.L, `lodk` is TEX1.K in sixteenths of a level,
@@ -226,39 +212,6 @@ struct alignas(32) GSScanlineGlobalData // per batch variables, this is like a p
 
 struct alignas(32) GSScanlineLocalData // per prim variables, each thread has its own
 {
-#if _M_SSE >= 0x501
-
-	struct skip { GSVector8 z, s, t, q; GSVector8i rb, ga, f, _pad; } d[8];
-	struct step { GSVector4 stq; struct { u32 rb, ga; } c; struct { u64 z; u32 f; } p; } d8;
-	struct { u32 z, f; } p;
-	struct { GSVector8i rb, ga; } c;
-	// One unit of the 16.16 texture coordinate on each axis that walks forward,
-	// zero on an axis that is still or walking back. See GSDrawScanline.cpp.
-	struct { GSVector8i u, v; } tclag;
-
-	// these should be stored on stack as normal local variables (no free regs to use, esp cannot be saved to anywhere, and we need an aligned stack)
-
-	struct
-	{
-		GSVector8 z0, z1;
-		GSVector8i f;
-		GSVector8 s, t, q;
-		GSVector8i rb, ga;
-		GSVector8i zs, zd;
-		GSVector8i uf, vf;
-		GSVector8i cov;
-
-		// mipmapping
-
-		struct { GSVector8i i, f; } lod;
-		GSVector8i uv[2];
-		GSVector8i uv_minmax[2];
-		GSVector8i trb, tga;
-		GSVector8i test;
-	} temp;
-
-#else
-
 	// z, s, t and q are indexed by position inside the vector (left & 3) and use
 	// the first four entries; colour and fog by position inside the eight-pixel
 	// block (left & 7) and use all eight. See GSColourWalk.h.
@@ -294,8 +247,6 @@ struct alignas(32) GSScanlineLocalData // per prim variables, each thread has it
 		GSVector4i trb, tga;
 		GSVector4i test;
 	} temp;
-
-#endif
 
 	//
 

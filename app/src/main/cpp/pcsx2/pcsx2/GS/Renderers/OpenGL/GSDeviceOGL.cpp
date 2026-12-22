@@ -1541,11 +1541,7 @@ bool GSDeviceOGL::CheckFeatures()
 		(point_range[0] <= GSConfig.UpscaleMultiplier && point_range[1] >= GSConfig.UpscaleMultiplier);
 	m_features.line_expand = false;
 
-#ifdef __ANDROID__
 	const bool prefer_vertex_expansion_for_mobile = true;
-#else
-	const bool prefer_vertex_expansion_for_mobile = m_is_gles;
-#endif
 	if (prefer_vertex_expansion_for_mobile)
 	{
 		m_features.point_expand = false;
@@ -1798,9 +1794,6 @@ GSDevice::PresentResult GSDeviceOGL::BeginPresent(bool frame_skip)
 void GSDeviceOGL::EndPresent()
 {
 	FlushDeferredDraws();
-#ifndef __ANDROID__
-	RenderImGui();
-#endif
 
 	if (m_gpu_timing_enabled)
 		PopTimestampQuery();
@@ -2274,7 +2267,6 @@ std::string GSDeviceOGL::GenGlslHeader(const std::string_view entry, GLenum type
 		if (fetch.Depth() == GLDepthFetch::ARM)
 			header += "#extension GL_ARM_shader_framebuffer_fetch_depth_stencil : require\n";
 
-#ifdef __ANDROID__
 		// highp is required for correct PS2 GS rendering — mediump causes visual corruption
 		header += "precision highp float;\n";
 		header += "precision highp int;\n";
@@ -2283,15 +2275,6 @@ std::string GSDeviceOGL::GenGlslHeader(const std::string_view entry, GLenum type
 			header += "precision highp sampler2DMS;\n";
 		if (GLAD_GL_ES_VERSION_3_2)
 			header += "precision highp usamplerBuffer;\n";
-#else
-		header += "precision highp float;\n";
-		header += "precision highp int;\n";
-		header += "precision highp sampler2D;\n";
-		if (GLAD_GL_ES_VERSION_3_1)
-			header += "precision highp sampler2DMS;\n";
-		if (GLAD_GL_ES_VERSION_3_2)
-			header += "precision highp usamplerBuffer;\n";
-#endif
 
 		if (!GLAD_GL_EXT_blend_func_extended && !GLAD_GL_ARB_blend_func_extended)
 			header += "#define DISABLE_DUAL_SOURCE\n";
@@ -3542,17 +3525,10 @@ bool GSDeviceOGL::CreateCASPrograms()
 			return false;
 		}
 
-#ifdef __ANDROID__
 		header += "precision highp float;\n";
 		header += "precision highp int;\n";
 		header += "precision highp sampler2D;\n";
 		header += "precision highp image2D;\n";
-#else
-		header += "precision highp float;\n";
-		header += "precision highp int;\n";
-		header += "precision highp sampler2D;\n";
-		header += "precision highp image2D;\n";
-#endif
 	}
 	else
 	{

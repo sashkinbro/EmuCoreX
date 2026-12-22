@@ -159,12 +159,7 @@ void VU_Thread::ExecuteRingBuffer()
 
 	// Set VU1 thread to slightly higher priority for better performance
 #ifdef __linux__
-#if defined(__ANDROID__)
 	Threading::ThreadHandle::GetForCallingThread().SetNicePriority(-4);
-#else
-	// Use nice() to increase priority (negative value = higher priority)
-	nice(-2);
-#endif
 #endif
 
 	for (;;)

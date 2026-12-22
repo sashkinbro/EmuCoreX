@@ -920,11 +920,6 @@ bool GSRenderer::BeginPresentFrame(bool frame_skip)
 	const GSDevice::PresentResult res = g_gs_device->BeginPresent(frame_skip);
 	if (res == GSDevice::PresentResult::FrameSkipped)
 	{
-#ifndef __ANDROID__
-		// If we're skipping a frame, we need to reset imgui's state, since
-		// we won't be calling EndPresentFrame().
-		ImGuiManager::SkipFrame();
-#endif
 		return false;
 	}
 	else if (res == GSDevice::PresentResult::OK)
@@ -942,7 +937,6 @@ bool GSRenderer::BeginPresentFrame(bool frame_skip)
 	if (m_last_gpu_reset_time != 0 &&
 		Common::Timer::ConvertValueToSeconds(current_time - m_last_gpu_reset_time) < 15.0f)
 	{
-#ifdef __ANDROID__
 		// abort() turns a recoverable driver failure into a Play Console native
 		// crash. On Android, keep the process alive and stop only the current VM.
 		m_gpu_device_failed = true;
@@ -952,9 +946,6 @@ bool GSRenderer::BeginPresentFrame(bool frame_skip)
 		Host::ReportErrorAsync("GS", message);
 		Host::RunOnCPUThread([]() { Host::RequestVMShutdown(false, false, false); });
 		return false;
-#else
-		pxFailRel("Host GPU lost too many times, device is probably completely wedged.");
-#endif
 	}
 	m_last_gpu_reset_time = current_time;
 
@@ -962,16 +953,12 @@ bool GSRenderer::BeginPresentFrame(bool frame_skip)
 	// Let's just toss out everything, and try to hobble on.
 	if (!GSreopen(true, false, GSGetCurrentRenderer(), std::nullopt))
 	{
-#ifdef __ANDROID__
 		m_gpu_device_failed = true;
 		constexpr const char* message =
 			"Failed to recreate the host GPU device. Stopping emulation safely.";
 		Console.Error(message);
 		Host::ReportErrorAsync("GS", message);
 		Host::RunOnCPUThread([]() { Host::RequestVMShutdown(false, false, false); });
-#else
-		pxFailRel("Failed to recreate GS device after loss.");
-#endif
 		return false;
 	}
 
@@ -984,17 +971,7 @@ bool GSRenderer::BeginPresentFrame(bool frame_skip)
 
 void GSRenderer::EndPresentFrame()
 {
-#ifndef __ANDROID__
-	if (GSDumpReplayer::IsReplayingDump())
-		GSDumpReplayer::RenderUI();
-
-	FullscreenUI::Render();
-	ImGuiManager::RenderOSD();
-#endif
 	g_gs_device->EndPresent();
-#ifndef __ANDROID__
-	ImGuiManager::NewFrame();
-#endif
 }
 
 void GSRenderer::VSync(u32 field, bool registers_written, bool idle_frame)
@@ -1154,7 +1131,6 @@ void GSRenderer::VSync(u32 field, bool registers_written, bool idle_frame)
 			g_gs_device->AgePool();
 	}
 
-#ifdef __ANDROID__
 	// Suppress only startup blanks, before the GS has produced any output. Mid-game blank/fade
 	// frames must take the normal present path: explicit APIs such as Vulkan need that path to
 	// submit the recorded command buffer and finalize texture state for the following frame.
@@ -1164,9 +1140,6 @@ void GSRenderer::VSync(u32 field, bool registers_written, bool idle_frame)
 		g_gs_device->GetRenderAPI() == RenderAPI::Vulkan,
 		m_consecutive_blank_frames) && !ImGuiManager::HasPresentableOverlayContent();
 	const bool skip_present = skip_frame || skip_blank || g_gs_device->ShouldSkipPresentingFrame();
-#else
-	const bool skip_present = skip_frame || g_gs_device->ShouldSkipPresentingFrame();
-#endif
 
 	// Skip presentation when running uncapped while vsync is on.
 	if (skip_present)

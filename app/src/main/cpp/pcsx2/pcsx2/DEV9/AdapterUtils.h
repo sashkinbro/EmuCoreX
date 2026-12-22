@@ -3,11 +3,7 @@
 
 #pragma once
 
-#ifdef _WIN32
-#include "common/RedtapeWindows.h"
-#include <winsock2.h>
-#include <iphlpapi.h>
-#elif defined(__POSIX__)
+#if defined(__POSIX__)
 #include <sys/types.h>
 #include <ifaddrs.h>
 #endif
@@ -22,10 +18,7 @@
 
 namespace AdapterUtils
 {
-#ifdef _WIN32
-	typedef IP_ADAPTER_ADDRESSES Adapter;
-	typedef std::unique_ptr<std::byte[]> AdapterBuffer;
-#elif defined(__POSIX__)
+#if defined(__POSIX__)
 	typedef ifaddrs Adapter;
 	struct IfAdaptersDeleter
 	{
@@ -39,10 +32,7 @@ namespace AdapterUtils
 	// Adapter is a structure that contains ptrs to data stored within AdapterBuffer.
 	// We need to return this buffer the caller can free it after it's finished with Adapter.
 	// AdapterBuffer is a unique_ptr, so will be freed when it leaves scope.
-#ifdef _WIN32
-	// includeHidden sets GAA_FLAG_INCLUDE_ALL_INTERFACES, used by TAPAdapter
-	Adapter* GetAllAdapters(AdapterBuffer* buffer, bool includeHidden = false);
-#elif defined(__POSIX__)
+#if defined(__POSIX__)
 	Adapter* GetAllAdapters(AdapterBuffer* buffer);
 #endif
 	bool GetAdapter(const std::string& name, Adapter* adapter, AdapterBuffer* buffer);

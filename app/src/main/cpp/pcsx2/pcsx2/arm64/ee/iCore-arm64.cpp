@@ -9,10 +9,6 @@
 #include "arm64/ee/iCore-arm64.h"
 #include "arm64/ee/iR5900-arm64.h"
 
-#if !defined(__ANDROID__)
-using namespace x86Emitter;
-#endif
-
 thread_local u16 g_x86AllocCounter = 0;
 u16 g_xmmAllocCounter = 0;
 
@@ -220,12 +216,6 @@ bool _isAllocatableX86reg(int x86reg)
 //	// rbp is used as the fastmem base
 ////    if (CHECK_FASTMEM && x86reg == 20)
 //		return false;
-
-#ifdef ENABLE_VTUNE
-	// vtune needs ebp...
-	if (!CHECK_FASTMEM && x86reg == 5)
-		return false;
-#endif
 
 	// rsp is never allocatable..
 	if (x86reg == 4)

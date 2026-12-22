@@ -98,23 +98,14 @@ namespace HostSys
 	extern void DestroySharedMemory(void* ptr);
 
 	/// JIT write protect for Apple Silicon. Needs to be called prior to writing to any RWX pages.
-#if !defined(__APPLE__) || !defined(ARCH_ARM64)
 	// clang-format -off
 	[[maybe_unused]] __fi static void BeginCodeWrite() {}
 	[[maybe_unused]] __fi static void EndCodeWrite() {}
 	// clang-format on
-#else
-	void BeginCodeWrite();
-	void EndCodeWrite();
-#endif
 
 	/// Flushes the instruction cache on the host for the specified range.
 	/// Only needed on ARM64, X86 has coherent D/I cache.
-#ifdef ARCH_X86
-	[[maybe_unused]] __fi static void FlushInstructionCache(void* address, u32 size) {}
-#else
 	void FlushInstructionCache(void* address, u32 size);
-#endif
 
 	/// Returns the size of pages for the current host.
 	size_t GetRuntimePageSize();
@@ -160,14 +151,6 @@ private:
 	size_t m_size;
 	size_t m_num_pages;
 	size_t m_num_mappings = 0;
-
-#ifdef _WIN32
-	using PlaceholderMap = std::map<size_t, size_t>;
-
-	PlaceholderMap::iterator FindPlaceholder(size_t page);
-
-	PlaceholderMap m_placeholder_ranges;
-#endif
 };
 
 extern u64 GetTickFrequency();

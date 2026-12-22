@@ -3,10 +3,6 @@
 
 #pragma once
 
-#if !defined(__ANDROID__)
-using namespace x86Emitter;
-#endif
-
 struct microVU;
 
 //------------------------------------------------------------------

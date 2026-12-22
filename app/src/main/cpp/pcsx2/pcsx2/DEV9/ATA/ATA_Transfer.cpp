@@ -201,30 +201,7 @@ void ATA::IO_SparseCacheLoad()
 	// Store file pointer.
 	const s64 orgPos = FileSystem::FTell64(hddImage);
 
-#ifdef _WIN32
-	// FlushFileBuffers is required, hddSparseBlock differs from actual file without it.
-	FlushFileBuffers(hddNativeHandle);
-	// Range to be examined (One Sparse block size).
-	FILE_ALLOCATED_RANGE_BUFFER queryRange;
-	queryRange.FileOffset.QuadPart = HddSparseStart;
-	queryRange.Length.QuadPart = hddSparseBlockSize;
-
-	// Allocated areas info.
-	FILE_ALLOCATED_RANGE_BUFFER allocRange;
-	DWORD dwRetBytes;
-	const BOOL ret = DeviceIoControl(hddNativeHandle, FSCTL_QUERY_ALLOCATED_RANGES, &queryRange, sizeof(queryRange), &allocRange, sizeof(allocRange), &dwRetBytes, nullptr);
-
-	if (ret == TRUE && dwRetBytes == 0)
-	{
-		// We are sparse.
-		memset(hddSparseBlock.get(), 0, hddSparseBlockSize);
-		hddSparseBlockValid = true;
-#if defined(PCSX2_DEBUG) || defined(PCSX2_DEVBUILD)
-		ATA::IO_SparseCacheAssertFileZeros(readSize);
-#endif
-		return;
-	}
-#elif defined(__POSIX__)
+#if defined(__POSIX__)
 #ifdef SEEK_HOLE
 	// Are we in a hole?
 	off_t ret = lseek(hddNativeHandle, HddSparseStart, SEEK_HOLE);
@@ -349,36 +326,11 @@ bool ATA::IO_SparseZero(u64 byteOffset, u64 byteSize)
 #endif
 
 	//Yes, try sparse write
-#ifdef _WIN32
-	FILE_ZERO_DATA_INFORMATION sparseRange;
-	sparseRange.FileOffset.QuadPart = HddSparseStart;
-	sparseRange.BeyondFinalZero.QuadPart = HddSparseStart + hddSparseBlockSize;
-	DWORD dwTemp;
-	const BOOL ret = DeviceIoControl(hddNativeHandle, FSCTL_SET_ZERO_DATA, &sparseRange, sizeof(sparseRange), nullptr, 0, &dwTemp, nullptr);
-
-	if (ret == FALSE)
-		return false;
-
-#elif defined(__linux__)
 	const int ret = fallocate(hddNativeHandle, FALLOC_FL_PUNCH_HOLE | FALLOC_FL_KEEP_SIZE, HddSparseStart, hddSparseBlockSize);
 
 	if (ret == -1)
 		return false;
 
-#elif defined(__APPLE__)
-	fpunchhole_t sparseRange{0};
-	sparseRange.fp_offset = HddSparseStart;
-	sparseRange.fp_length = hddSparseBlockSize;
-
-	const int ret = fcntl(hddNativeHandle, F_PUNCHHOLE, &sparseRange);
-
-	if (ret == -1)
-		return false;
-
-#else
-	Console.Error("DEV9: ATA: Hole punching not supported on current OS");
-	return false;
-#endif
 	if (FileSystem::FSeek64(hddImage, byteOffset + byteSize, SEEK_SET) != 0)
 	{
 		Console.Error("DEV9: ATA: File seek error");

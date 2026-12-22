@@ -102,14 +102,8 @@ private:
 	{
 		if constexpr (ALIGNMENT > 0)
 		{
-#ifdef _MSC_VER
-			m_data = static_cast<T*>(_aligned_malloc(SIZE * sizeof(T), ALIGNMENT));
-			if (!m_data)
-				pxFailRel("Memory allocation failed.");
-#else
 			if (posix_memalign(reinterpret_cast<void**>(&m_data), ALIGNMENT, SIZE * sizeof(T)) != 0)
 				pxFailRel("Memory allocation failed.");
-#endif
 		}
 		else
 		{
@@ -122,11 +116,7 @@ private:
 	{
 		if constexpr (ALIGNMENT > 0)
 		{
-#ifdef _MSC_VER
-			_aligned_free(m_data);
-#else
 			std::free(m_data);
-#endif
 		}
 		else
 		{
@@ -345,11 +335,6 @@ private:
 	{
 		if constexpr (alignment > 0)
 		{
-#ifdef _MSC_VER
-			m_data = static_cast<T*>(_aligned_realloc(prev_ptr, size * sizeof(T), alignment));
-			if (!m_data)
-				pxFailRel("Memory allocation failed.");
-#else
 			if (posix_memalign(reinterpret_cast<void**>(&m_data), alignment, size * sizeof(T)) != 0)
 				pxFailRel("Memory allocation failed.");
 
@@ -358,7 +343,6 @@ private:
 				std::memcpy(m_data, prev_ptr, std::min(size, prev_size) * sizeof(T));
 				std::free(prev_ptr);
 			}
-#endif
 		}
 		else
 		{
@@ -373,11 +357,7 @@ private:
 	{
 		if constexpr (alignment > 0)
 		{
-#ifdef _MSC_VER
-			_aligned_free(m_data);
-#else
 			std::free(m_data);
-#endif
 		}
 		else
 		{

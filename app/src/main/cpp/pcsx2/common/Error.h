@@ -45,25 +45,10 @@ public:
 	void SetString(std::string description);
 	void SetStringView(std::string_view description);
 
-#ifdef _WIN32
-	/// Error that is returned by some Win32 functions, such as RegOpenKeyEx. Also used by other APIs through
-	/// GetLastError().
-	void SetWin32(unsigned long err);
-	void SetWin32(std::string_view prefix, unsigned long err);
-
-	/// Error that is returned by Win32 COM methods, e.g. S_OK.
-	void SetHResult(long err);
-	void SetHResult(std::string_view prefix, long err);
-#endif
-
 	static Error CreateNone();
 	static Error CreateErrno(int err);
 	static Error CreateSocket(int err);
 	static Error CreateString(std::string description);
-#ifdef _WIN32
-	static Error CreateWin32(unsigned long err);
-	static Error CreateHResult(long err);
-#endif
 
 	// helpers for setting
 	static void Clear(Error* errptr);
@@ -73,13 +58,6 @@ public:
 	static void SetSocket(Error* errptr, std::string_view prefix, int err);
 	static void SetString(Error* errptr, std::string description);
 	static void SetStringView(Error* errptr, std::string_view description);
-
-#ifdef _WIN32
-	static void SetWin32(Error* errptr, unsigned long err);
-	static void SetWin32(Error* errptr, std::string_view prefix, unsigned long err);
-	static void SetHResult(Error* errptr, long err);
-	static void SetHResult(Error* errptr, std::string_view prefix, long err);
-#endif
 
 	/// Sets a formatted message.
 	template <typename... T>

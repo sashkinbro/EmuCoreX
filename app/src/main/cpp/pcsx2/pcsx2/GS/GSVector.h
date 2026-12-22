@@ -84,49 +84,20 @@ typedef GSVector2T<int> GSVector2i;
 class GSVector4;
 class GSVector4i;
 
-#if defined(ARCH_X86)
-#if _M_SSE >= 0x500
-
-class GSVector8;
-
-#endif
-
-#if _M_SSE >= 0x501
-
-class GSVector8i;
-
-#endif
-
-// Position and order is important
-#include "GSVector4i.h"
-#include "GSVector4.h"
-#include "GSVector8i.h"
-#include "GSVector8.h"
-
-#elif defined(ARCH_ARM64)
 #include "GSVector4i_arm64.h"
 #include "GSVector4_arm64.h"
-#endif
 
 // conversion
 
 __forceinline_odr GSVector4i::GSVector4i(const GSVector4& v, bool truncate)
 {
-#if defined(ARCH_X86)
-	m = truncate ? _mm_cvttps_epi32(v) : _mm_cvtps_epi32(v);
-#elif defined(ARCH_ARM64)
 	// GS thread uses default (nearest) rounding.
 	v4s = truncate ? vcvtq_s32_f32(v.v4s) : vcvtnq_u32_f32(v.v4s);
-#endif
 }
 
 __forceinline_odr GSVector4::GSVector4(const GSVector4i& v)
 {
-#if defined(ARCH_X86)
-	m = _mm_cvtepi32_ps(v);
-#elif defined(ARCH_ARM64)
 	v4s = vcvtq_f32_s32(v.v4s);
-#endif
 }
 
 __forceinline_odr void GSVector4i::sw32_inv(GSVector4i& a, GSVector4i& b, GSVector4i& c, GSVector4i& d)
@@ -142,103 +113,14 @@ __forceinline_odr void GSVector4i::sw32_inv(GSVector4i& a, GSVector4i& b, GSVect
 	d = GSVector4i::cast(bf.ywyw(df));
 }
 
-#if _M_SSE >= 0x501
-
-__forceinline_odr GSVector8i::GSVector8i(const GSVector8& v, bool truncate)
-{
-	m = truncate ? _mm256_cvttps_epi32(v) : _mm256_cvtps_epi32(v);
-}
-
-__forceinline_odr GSVector8::GSVector8(const GSVector8i& v)
-{
-	m = _mm256_cvtepi32_ps(v);
-}
-
-__forceinline_odr void GSVector8i::sw32_inv(GSVector8i& a, GSVector8i& b)
-{
-	GSVector8 af = GSVector8::cast(a);
-	GSVector8 bf = GSVector8::cast(b);
-	a = GSVector8i::cast(af.xzxz(bf));
-	b = GSVector8i::cast(af.ywyw(bf));
-}
-
-#endif
-
 // casting
 
 __forceinline_odr GSVector4i GSVector4i::cast(const GSVector4& v)
 {
-#ifndef ARCH_ARM64
-	return GSVector4i(_mm_castps_si128(v.m));
-#else
 	return GSVector4i(vreinterpretq_s32_f32(v.v4s));
-#endif
 }
 
 __forceinline_odr GSVector4 GSVector4::cast(const GSVector4i& v)
 {
-#ifndef ARCH_ARM64
-	return GSVector4(_mm_castsi128_ps(v.m));
-#else
 	return GSVector4(vreinterpretq_f32_s32(v.v4s));
-#endif
 }
-
-#if _M_SSE >= 0x500
-
-__forceinline_odr GSVector4i GSVector4i::cast(const GSVector8& v)
-{
-	return GSVector4i(_mm_castps_si128(_mm256_castps256_ps128(v)));
-}
-
-__forceinline_odr GSVector4 GSVector4::cast(const GSVector8& v)
-{
-	return GSVector4(_mm256_castps256_ps128(v));
-}
-
-__forceinline_odr GSVector8 GSVector8::cast(const GSVector4i& v)
-{
-	return GSVector8(_mm256_castps128_ps256(_mm_castsi128_ps(v.m)));
-}
-
-__forceinline_odr GSVector8 GSVector8::cast(const GSVector4& v)
-{
-	return GSVector8(_mm256_castps128_ps256(v.m));
-}
-
-#endif
-
-#if _M_SSE >= 0x501
-
-__forceinline_odr GSVector4i GSVector4i::cast(const GSVector8i& v)
-{
-	return GSVector4i(_mm256_castsi256_si128(v));
-}
-
-__forceinline_odr GSVector4 GSVector4::cast(const GSVector8i& v)
-{
-	return GSVector4(_mm_castsi128_ps(_mm256_castsi256_si128(v)));
-}
-
-__forceinline_odr GSVector8i GSVector8i::cast(const GSVector4i& v)
-{
-	return GSVector8i(_mm256_castsi128_si256(v.m));
-}
-
-__forceinline_odr GSVector8i GSVector8i::cast(const GSVector4& v)
-{
-	return GSVector8i(_mm256_castsi128_si256(_mm_castps_si128(v.m)));
-}
-
-__forceinline_odr GSVector8i GSVector8i::cast(const GSVector8& v)
-{
-	return GSVector8i(_mm256_castps_si256(v.m));
-}
-
-__forceinline_odr GSVector8 GSVector8::cast(const GSVector8i& v)
-{
-	return GSVector8(_mm256_castsi256_ps(v.m));
-}
-
-#endif
-

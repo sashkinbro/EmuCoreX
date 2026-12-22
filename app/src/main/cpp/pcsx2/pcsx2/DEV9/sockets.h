@@ -18,9 +18,6 @@ class SocketAdapter : public NetAdapter
 	//SimpleQueue for ARP packages
 	SimpleQueue<PacketReader::EthernetFrame*> vRecBuffer;
 
-#ifdef _WIN32
-	bool wsa_init = false;
-#endif
 	bool initialized = false;
 	PacketReader::IP::IP_Address adapterIP;
 

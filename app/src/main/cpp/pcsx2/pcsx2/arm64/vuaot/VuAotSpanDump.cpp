@@ -15,18 +15,10 @@
 #include <time.h>
 #include <string>
 
-#if defined(__ANDROID__)
 #include <android/log.h>
 #include <sys/system_properties.h>
 #include <sys/syscall.h>
 #include <unistd.h>
-#elif defined(__linux__)
-#include <sys/syscall.h>
-#include <unistd.h>
-#elif defined(_WIN32)
-#include <process.h>
-#include <windows.h>
-#endif
 
 namespace vuaot::spandump
 {
@@ -69,11 +61,7 @@ namespace vuaot::spandump
 
 	void ReportFailure(const char* reason)
 	{
-	#if defined(__ANDROID__)
 		__android_log_print(ANDROID_LOG_ERROR, "EmuCoreX", "VU AOT span dump disabled for epoch: %s", reason);
-	#else
-		std::fprintf(stderr, "VU AOT span dump disabled for epoch: %s\n", reason);
-	#endif
 	}
 
 	void FailEpoch(Recorder& state, const char* reason)
@@ -91,34 +79,20 @@ namespace vuaot::spandump
 	uint64_t MonotonicNs(Recorder& state)
 	{
 		++state.stats.clockReads;
-	#if defined(_WIN32)
-		return static_cast<uint64_t>(std::chrono::steady_clock::now().time_since_epoch().count());
-	#else
 		timespec value{};
 		if (clock_gettime(CLOCK_MONOTONIC, &value) != 0 || value.tv_sec < 0 || value.tv_nsec < 0)
 			return 0;
 		return static_cast<uint64_t>(value.tv_sec) * 1000000000ULL + static_cast<uint64_t>(value.tv_nsec);
-	#endif
 	}
 
 	uint32_t ProcessId()
 	{
-	#if defined(_WIN32)
-		return static_cast<uint32_t>(_getpid());
-	#else
 		return static_cast<uint32_t>(getpid());
-	#endif
 	}
 
 	uint32_t OwnerThreadId()
 	{
-	#if defined(__linux__)
 		return static_cast<uint32_t>(syscall(SYS_gettid));
-	#elif defined(_WIN32)
-		return static_cast<uint32_t>(GetCurrentThreadId());
-	#else
-		return 0;
-	#endif
 	}
 
 	std::string Hex64(uint64_t value)
@@ -298,15 +272,11 @@ namespace vuaot::spandump
 
 	void BeginEpochFromProperties()
 	{
-#if defined(__ANDROID__)
 		char enabledValue[PROP_VALUE_MAX]{};
 		char directory[PROP_VALUE_MAX]{};
 		const bool enabled = __system_property_get("debug.emucorex.vu_aot_dump", enabledValue) > 0 && enabledValue[0] == '1';
 		const bool hasDirectory = __system_property_get("debug.emucorex.perf_map_dir", directory) > 0 && directory[0] == '/';
 		BeginEpoch(enabled && hasDirectory, hasDirectory ? directory : nullptr);
-#else
-		BeginEpoch(false, nullptr);
-#endif
 	}
 
 	Result RecordPublishedSpan(const PublishedSpan& span)

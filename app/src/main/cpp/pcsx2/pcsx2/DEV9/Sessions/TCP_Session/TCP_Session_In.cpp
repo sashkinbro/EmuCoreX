@@ -91,9 +91,7 @@ namespace Sessions
 			// FIONREAD uses unsigned long on windows and int on linux
 			// Zero init so we don't have bad data on any unused bytes
 			unsigned long available = 0;
-#ifdef _WIN32
-			err = ioctlsocket(client, FIONREAD, &available);
-#elif defined(__POSIX__)
+#if defined(__POSIX__)
 			err = ioctl(client, FIONREAD, &available);
 #endif
 			if (err != SOCKET_ERROR)
@@ -104,24 +102,13 @@ namespace Sessions
 				buffer = std::make_unique<u8[]>(maxSize);
 				recived = recv(client, reinterpret_cast<char*>(buffer.get()), maxSize, 0);
 				if (recived == -1)
-#ifdef _WIN32
-					err = WSAGetLastError();
-#elif defined(__POSIX__)
+#if defined(__POSIX__)
 					err = errno;
 #endif
 
 				switch (err)
 				{
-#ifdef _WIN32
-					case WSAEINVAL:
-					case WSAESHUTDOWN:
-						// In theory, this should only occur when the PS2 has RST the connection
-						// and the call to TCPSession.Recv() occurs at just the right time.
-						//Console.WriteLn("DEV9: TCP: Recv() on shutdown socket");
-						return std::nullopt;
-					case WSAEWOULDBLOCK:
-						return std::nullopt;
-#elif defined(__POSIX__)
+#if defined(__POSIX__)
 					case EINVAL:
 					case ESHUTDOWN:
 						// See WSAESHUTDOWN
@@ -144,9 +131,7 @@ namespace Sessions
 					const int result = shutdown(client, SD_RECEIVE);
 					if (result == SOCKET_ERROR)
 						Console.Error("DEV9: TCP: Shutdown SD_RECEIVE error: %d",
-#ifdef _WIN32
-							WSAGetLastError());
-#elif defined(__POSIX__)
+#if defined(__POSIX__)
 							errno);
 #endif
 
@@ -222,11 +207,7 @@ namespace Sessions
 		else
 		{
 			int error = 0;
-#ifdef _WIN32
-			int len = sizeof(error);
-			if (getsockopt(client, SOL_SOCKET, SO_ERROR, reinterpret_cast<char*>(&error), &len) < 0)
-				Console.Error("DEV9: TCP: Unkown TCP connection error (getsockopt error: %d)", WSAGetLastError());
-#elif defined(__POSIX__)
+#if defined(__POSIX__)
 			socklen_t len = sizeof(error);
 			if (getsockopt(client, SOL_SOCKET, SO_ERROR, reinterpret_cast<char*>(&error), &len) < 0)
 				Console.Error("DEV9: TCP: Unkown TCP connection error (getsockopt error: %d)", errno);

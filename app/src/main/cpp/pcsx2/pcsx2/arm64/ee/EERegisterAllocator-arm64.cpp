@@ -11,10 +11,6 @@
 #include "common/Console.h"
 #include "common/emitter/x86emitter.h"
 
-#if !defined(__ANDROID__)
-using namespace x86Emitter;
-#endif
-
 // yay sloppy crap needed until we can remove dependency on this hippopotamic
 // landmass of shared code. (air)
 extern u32 g_psxConstRegs[32];

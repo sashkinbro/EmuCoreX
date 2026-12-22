@@ -317,7 +317,6 @@ namespace
 		s_sample_write.store(0, std::memory_order_relaxed);
 		s_sample_dropped.store(0, std::memory_order_relaxed);
 
-#if defined(__ANDROID__) && defined(__aarch64__)
 		struct sigaction action = {};
 		action.sa_sigaction = SamplingSignalHandler;
 		action.sa_flags = SA_SIGINFO | SA_RESTART;
@@ -329,9 +328,6 @@ namespace
 		s_sampling_active.store(true, std::memory_order_release);
 		s_sampler_thread = std::thread(SamplingThreadMain);
 		return true;
-#else
-		return false;
-#endif
 	}
 
 	void StopPcSampler()
@@ -874,11 +870,7 @@ namespace
 	{
 		const std::time_t now = std::time(nullptr);
 		std::tm tm = {};
-#ifdef _WIN32
-		localtime_s(&tm, &now);
-#else
 		localtime_r(&now, &tm);
-#endif
 		std::ostringstream out;
 		out << std::put_time(&tm, "%Y%m%d_%H%M%S");
 		return out.str();
@@ -1136,7 +1128,6 @@ namespace
 
 	std::string NativeSampleName(uptr pc)
 	{
-#if defined(__ANDROID__) && defined(__aarch64__)
 		Dl_info info = {};
 		if (dladdr(reinterpret_cast<const void*>(pc), &info) != 0)
 		{
@@ -1155,9 +1146,6 @@ namespace
 				return out.str();
 			}
 		}
-#else
-		(void)pc;
-#endif
 		return "<native-or-unmapped>";
 	}
 

@@ -10,9 +10,6 @@
 #include "common/Perf.h"
 
 using namespace vtlb_private;
-#if !defined(__ANDROID__)
-using namespace x86Emitter;
-#endif
 
 // we need enough for a 32-bit jump forwards (5 bytes)
 //static constexpr u32 LOADSTORE_PADDING = 5;
@@ -647,11 +644,7 @@ static void DynGen_IndirectTlbDispatcherOaknut(int mode, int bits, bool sign)
 {
 	using namespace oak::util;
 
-#ifdef _WIN32
-	#error Oaknut indirect VTLB dispatcher currently supports the Android/Linux ABI path.
-#else
 	oakAsm->STP(X30, XZR, SP, oak::PreIndexed{}, oak::SOffset<10, 3>(-16));
-#endif
 
 	oakAsm->UXTB(W4, W0);
 	if (wordsize != 8)
@@ -692,11 +685,7 @@ static void DynGen_IndirectTlbDispatcherOaknut(int mode, int bits, bool sign)
 		}
 	}
 
-#ifdef _WIN32
-	#error Oaknut indirect VTLB dispatcher currently supports the Android/Linux ABI path.
-#else
 	oakAsm->LDP(X30, XZR, SP, oak::PostIndexed{}, oak::SOffset<10, 3>(16));
-#endif
 
 	oakAsm->RET();
 }
@@ -1426,11 +1415,7 @@ static void DynBackpatchLoadStoreImpl(uptr code_address, u32 code_size, u32 gues
 	static constexpr u32 XMM_SIZE = 16;
 
 	// on win32, we need to reserve an additional 32 bytes shadow space when calling out to C
-#ifdef _WIN32
-	static constexpr u32 SHADOW_SIZE = 32;
-#else
 	static constexpr u32 SHADOW_SIZE = 0;
-#endif
 
     std::bitset<iREGCNT_GPR> stack_gpr;
     std::bitset<EE_XMM_COUNT> stack_xmm;

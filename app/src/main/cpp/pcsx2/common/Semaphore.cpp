@@ -5,10 +5,6 @@
 #include "common/Assertions.h"
 #include "common/HostSys.h"
 
-#ifdef _WIN32
-#include "common/RedtapeWindows.h"
-#endif
-
 #include <limits>
 
 // --------------------------------------------------------------------------------------
@@ -188,49 +184,28 @@ void Threading::UserspaceSemaphore::WaitWithSpin()
 	Wait();
 }
 
-#if !defined(__APPLE__) // macOS implementations are in DarwinThreads
-
 Threading::KernelSemaphore::KernelSemaphore()
 {
-#ifdef _WIN32
-	m_sema = CreateSemaphore(nullptr, 0, LONG_MAX, nullptr);
-#else
 	sem_init(&m_sema, false, 0);
-#endif
 }
 
 Threading::KernelSemaphore::~KernelSemaphore()
 {
-#ifdef _WIN32
-	CloseHandle(m_sema);
-#else
 	sem_destroy(&m_sema);
-#endif
 }
 
 void Threading::KernelSemaphore::Post()
 {
-#ifdef _WIN32
-	ReleaseSemaphore(m_sema, 1, nullptr);
-#else
 	sem_post(&m_sema);
-#endif
 }
 
 void Threading::KernelSemaphore::Wait()
 {
-#ifdef _WIN32
-	WaitForSingleObject(m_sema, INFINITE);
-#else
 	sem_wait(&m_sema);
-#endif
 }
 
 bool Threading::KernelSemaphore::TimedWait(u32 microseconds)
 {
-#ifdef _WIN32
-	return WaitForSingleObject(m_sema, (microseconds + 999) / 1000) == WAIT_OBJECT_0;
-#else
 	// sem_timedwait takes an absolute CLOCK_REALTIME deadline. A clock step
 	// only makes this wait shorter or longer, never lost.
 	timespec deadline;
@@ -242,16 +217,9 @@ bool Threading::KernelSemaphore::TimedWait(u32 microseconds)
 	while ((res = sem_timedwait(&m_sema, &deadline)) != 0 && errno == EINTR)
 		;
 	return res == 0;
-#endif
 }
 
 bool Threading::KernelSemaphore::TryWait()
 {
-#ifdef _WIN32
-	return WaitForSingleObject(m_sema, 0) == WAIT_OBJECT_0;
-#else
 	return sem_trywait(&m_sema) == 0;
-#endif
 }
-
-#endif

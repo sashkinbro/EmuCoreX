@@ -65,7 +65,6 @@ namespace IopThread
 		// clears the monitor, which is the event WFE waits for. Elsewhere it is the spin hint.
 		__fi void WaitForLineChange(const std::atomic<u64>& word, u64 expected)
 		{
-#if defined(__aarch64__) && !defined(_MSC_VER)
 			u64 seen;
 			__asm__ __volatile__(
 				"sevl\n"
@@ -79,11 +78,6 @@ namespace IopThread
 				: "r"(&word), "r"(expected)
 				: "cc", "memory");
 			(void)seen;
-#else
-			(void)word;
-			(void)expected;
-			SpinHint();
-#endif
 		}
 	} // namespace
 
@@ -107,11 +101,7 @@ namespace IopThread
 		m_lag = m_params.lag;
 		m_min_slice = std::max<s32>(m_params.min_slice, 0);
 		m_idle_spin_ns = m_params.idle_spin_ns;
-#if defined(__linux__)
 		m_use_membarrier = (m_params.sleep_barrier == SleepBarrier::Auto) && RegisterMembarrier();
-#else
-		m_use_membarrier = false;
-#endif
 		m_ee_fence = !m_use_membarrier && m_params.sleep_barrier != SleepBarrier::None;
 
 		// Nothing else touches any of this: the IOP thread does not exist yet. The thread's creation

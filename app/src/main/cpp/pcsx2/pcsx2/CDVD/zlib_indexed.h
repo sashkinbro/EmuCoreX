@@ -108,10 +108,6 @@ Comments) 1950 to 1952 in the files http://tools.ietf.org/html/rfc1950
 #define WINSIZE 32768U    /* sliding window size */
 #define CHUNK (64 * 1024) /* file input buffer size */
 
-#ifdef _WIN32
-#pragma pack(push, indexData, 1)
-#endif
-
 /* access point entry */
 struct point
 {
@@ -120,9 +116,7 @@ struct point
 	int bits;                      /* number of bits (1-7) from byte at in - 1, or 0 */
 	unsigned char window[WINSIZE]; /* preceding 32K of uncompressed data */
 }
-#ifndef _WIN32
 __attribute__((packed))
-#endif
 ;
 
 typedef struct point Point;
@@ -137,16 +131,10 @@ struct access
 	s32 span;                   /* once the index is built, holds the span size used to build it */
 	s64 uncompressed_size; /* filled by build_index */
 }
-#ifndef _WIN32
 __attribute__((packed))
-#endif
 ;
 
 typedef struct access Access;
-
-#ifdef _WIN32
-#pragma pack(pop, indexData)
-#endif
 
 /* Deallocate an index built by build_index() */
 static inline void free_index(struct access* index)

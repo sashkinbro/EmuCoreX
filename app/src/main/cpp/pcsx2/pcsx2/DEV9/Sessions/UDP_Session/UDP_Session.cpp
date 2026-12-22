@@ -12,12 +12,7 @@
 #include <netinet/in.h>
 #endif
 
-#ifdef _WIN32
-#include "common/RedtapeWindows.h"
-#include <winsock2.h>
-#else
 #include <unistd.h>
-#endif
 
 #include "UDP_Session.h"
 #include "UDP_Common.h"
@@ -43,9 +38,7 @@ namespace Sessions
 	{
 	}
 
-#ifdef _WIN32
-	UDP_Session::UDP_Session(ConnectionKey parKey, IP_Address parAdapterIP, bool parIsBroadcast, bool parIsMulticast, SOCKET parClient)
-#elif defined(__POSIX__)
+#if defined(__POSIX__)
 	UDP_Session::UDP_Session(ConnectionKey parKey, IP_Address parAdapterIP, bool parIsBroadcast, bool parIsMulticast, int parClient)
 #endif
 		: UDP_BaseSession(parKey, parAdapterIP)
@@ -149,9 +142,7 @@ namespace Sessions
 			if (ret == SOCKET_ERROR)
 			{
 				Console.Error("DEV9: UDP: Failed to connect socket. Error: %d",
-#ifdef _WIN32
-					WSAGetLastError());
-#elif defined(__POSIX__)
+#if defined(__POSIX__)
 					errno);
 #endif
 				RaiseEventConnectionClosed();
@@ -189,9 +180,7 @@ namespace Sessions
 
 		if (ret == SOCKET_ERROR)
 		{
-#ifdef _WIN32
-			ret = WSAGetLastError();
-#elif defined(__POSIX__)
+#if defined(__POSIX__)
 			ret = errno;
 #endif
 			Console.Error("DEV9: UDP: Send error %d", ret);
@@ -202,9 +191,7 @@ namespace Sessions
 			 * On Linux this is an ECONNREFUSED error (Testing needed to confirm full behaviour)
 			 * We ignore the error and resend to allow packet capture (i.e. wireshark) for server resurrection projects
 			 */
-#ifdef _WIN32
-			if (ret == WSAECONNRESET)
-#elif defined(__POSIX__)
+#if defined(__POSIX__)
 			if (ret == ECONNREFUSED)
 #endif
 			{
@@ -224,9 +211,7 @@ namespace Sessions
 				if (ret == SOCKET_ERROR)
 				{
 					Console.Error("DEV9: UDP: Send error (second attempt) %d",
-#ifdef _WIN32
-						WSAGetLastError());
-#elif defined(__POSIX__)
+#if defined(__POSIX__)
 						errno);
 #endif
 					return false;
@@ -256,9 +241,7 @@ namespace Sessions
 		open.store(false);
 		if (!isFixedPort && client != INVALID_SOCKET)
 		{
-#ifdef _WIN32
-			closesocket(client);
-#elif defined(__POSIX__)
+#if defined(__POSIX__)
 			::close(client);
 #endif
 			client = INVALID_SOCKET;

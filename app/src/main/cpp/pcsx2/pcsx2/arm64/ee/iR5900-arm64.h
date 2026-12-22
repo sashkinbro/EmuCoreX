@@ -14,9 +14,6 @@ bool recCop2IsNative(); // COP2 arithmetic is compiled by microVU_MacroNative-ar
 #include "common/emitter/x86emitter.h"
 
 // Register containing a pointer to our fastmem (4GB) area
-#if !defined(__ANDROID__)
-#define RFASTMEMBASE x86Emitter::rbp
-#endif
 
 extern u32 maxrecmem;
 extern u32 pc;             // recompiler pc

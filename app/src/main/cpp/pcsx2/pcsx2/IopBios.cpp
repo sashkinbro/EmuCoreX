@@ -27,11 +27,7 @@
 
 #include <fcntl.h>
 
-#ifdef _WIN32
-#include <io.h>
-#else
 #include <unistd.h>
-#endif
 
 #if !defined(S_ISREG) && defined(S_IFMT) && defined(S_IFREG)
 #define S_ISREG(m) (((m) & S_IFMT) == S_IFREG)
@@ -157,13 +153,9 @@ namespace R3000A
 	// the directory is considered non-existant
 	static __fi std::string clean_path(const std::string& path)
 	{
-#ifndef _WIN32
 		std::string ret = path;
 		std::replace(ret.begin(), ret.end(), '\\', '/');
 		return ret;
-#else // This function will cause problems with Windows WSL / device paths where forward slashes are required
-		return path;
-#endif
 	}
 
 	static int host_stat(const std::string& path, fio_stat_t* host_stats, fio_stat_flags& stat = ioman_stat)
@@ -179,12 +171,10 @@ namespace R3000A
 
 		// Convert the mode.
 		host_stats->mode = (file_stats.st_mode & (stat.IROTH | stat.IWOTH | stat.IXOTH));
-#ifndef _WIN32
 		if (S_ISLNK(file_stats.st_mode))
 		{
 			host_stats->mode |= stat.IFLNK;
 		}
-#endif
 		if (S_ISREG(file_stats.st_mode))
 		{
 			host_stats->mode |= stat.IFREG;
@@ -288,11 +278,7 @@ namespace R3000A
 			if (flags & IOP_O_TRUNC)
 				native_flags |= O_TRUNC;
 
-#ifdef _WIN32
-			const int native_mode = _S_IREAD | _S_IWRITE;
-#else
 			const int native_mode = S_IRUSR | S_IWUSR | S_IRGRP | S_IROTH;
-#endif
 
 			const int hostfd = FileSystem::OpenFDFile(file_path.c_str(), native_flags, native_mode);
 			if (hostfd < 0)

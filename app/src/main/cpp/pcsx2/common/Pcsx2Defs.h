@@ -23,36 +23,23 @@ static constexpr bool IsDebugBuild = true;
 static constexpr bool IsDebugBuild = false;
 #endif
 
-#if defined(_M_ARM64) || defined(__aarch64__)
-	#define ARCH_ARM64
-#elif defined(_M_X86) || defined(__x86_64__) || defined(__i386__)
-	#define ARCH_X86
-#else
-	#error Unsupported Platform
-#endif
+#define ARCH_ARM64
 
 // Defines the memory page size for the target platform at compilation.
 #if defined(OVERRIDE_HOST_PAGE_SIZE)
 	static constexpr unsigned int __pagesize = OVERRIDE_HOST_PAGE_SIZE;
 	static constexpr unsigned int __pagemask = __pagesize - 1;
 	static constexpr unsigned int __pageshift = std::bit_width(__pagemask);
-#elif defined(ARCH_ARM64)
+#else
 	// Apple Silicon uses 16KB pages and 128 byte cache lines.
 	static constexpr unsigned int __pagesize = 0x4000;
 	static constexpr unsigned int __pageshift = 14;
 	static constexpr unsigned int __pagemask = __pagesize - 1;
-#else
-	// X86 uses a 4KB granularity and 64 byte cache lines.
-	static constexpr unsigned int __pagesize = 0x1000;
-	static constexpr unsigned int __pageshift = 12;
-	static constexpr unsigned int __pagemask = __pagesize - 1;
 #endif
 #if defined(OVERRIDE_HOST_CACHE_LINE_SIZE)
 	static constexpr unsigned int __cachelinesize = OVERRIDE_HOST_CACHE_LINE_SIZE;
-#elif defined(ARCH_ARM64)
-	static constexpr unsigned int __cachelinesize = 128;
 #else
-	static constexpr unsigned int __cachelinesize = 64;
+	static constexpr unsigned int __cachelinesize = 128;
 #endif
 
 // We use 4KB alignment for globals for both Apple and x86 platforms, since computing the
@@ -62,25 +49,13 @@ static constexpr unsigned int __pagealignsize = 0x1000;
 // --------------------------------------------------------------------------------------
 //  Microsoft Visual Studio
 // --------------------------------------------------------------------------------------
-#ifdef _MSC_VER
-
-#define __forceinline_odr __forceinline
-#define __noinline __declspec(noinline)
-#define __noreturn __declspec(noreturn)
-
-#define RESTRICT __restrict
-#define ASSUME(x) __assume(x)
-
-#else
 
 // --------------------------------------------------------------------------------------
 //  GCC / Clang Compilers Section
 // --------------------------------------------------------------------------------------
 
 // SysV ABI passes vector parameters through registers unconditionally.
-#ifndef _WIN32
 #define __vectorcall
-#endif
 
 // Inlining note: GCC needs ((unused)) attributes defined on inlined functions to suppress
 // warnings when a static inlined function isn't used in the scope of a single file (which
@@ -102,8 +77,6 @@ static constexpr unsigned int __pagealignsize = 0x1000;
 		if (!(x)) \
 			__builtin_unreachable(); \
 	} while (0)
-
-#endif
 
 // --------------------------------------------------------------------------------------
 // __releaseinline / __ri -- a forceinline macro that is enabled for RELEASE/PUBLIC builds ONLY.
@@ -167,7 +140,3 @@ static constexpr s64 _4gb = _1gb * 4;
 
 // Disable some spammy warnings which wx appeared to disable.
 // We probably should fix these at some point.
-#ifdef _MSC_VER
-#pragma warning(disable : 4244) // warning C4244: 'initializing': conversion from 'uptr' to 'uint', possible loss of data
-#pragma warning(disable : 4267) // warning C4267: 'initializing': conversion from 'size_t' to 'uint', possible loss of data
-#endif

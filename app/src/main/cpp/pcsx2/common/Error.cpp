@@ -12,11 +12,6 @@
 #include <type_traits>
 
 // Platform-specific includes
-#if defined(_WIN32)
-#include "RedtapeWindows.h"
-static_assert(std::is_same_v<DWORD, unsigned long>, "DWORD is unsigned long");
-static_assert(std::is_same_v<HRESULT, long>, "HRESULT is long");
-#endif
 
 Error::Error() = default;
 
@@ -46,19 +41,11 @@ void Error::SetErrno(std::string_view prefix, int err)
 {
 	m_type = Type::Errno;
 
-#ifdef _MSC_VER
-	char buf[128];
-	if (strerror_s(buf, sizeof(buf), err) == 0)
-		m_description = fmt::format("{}errno {}: {}", prefix, err, buf);
-	else
-		m_description = fmt::format("{}errno {}: <Could not get error message>", prefix, err);
-#else
 	const char* buf = std::strerror(err);
 	if (buf)
 		m_description = fmt::format("{}errno {}: {}", prefix, err, buf);
 	else
 		m_description = fmt::format("{}errno {}: <Could not get error message>", prefix, err);
-#endif
 }
 
 void Error::SetErrno(Error* errptr, int err)
@@ -97,87 +84,6 @@ void Error::SetStringView(Error* errptr, std::string_view description)
 		errptr->SetStringView(std::move(description));
 }
 
-#ifdef _WIN32
-
-void Error::SetWin32(unsigned long err)
-{
-	SetWin32(std::string_view(), err);
-}
-
-void Error::SetWin32(std::string_view prefix, unsigned long err)
-{
-	m_type = Type::Win32;
-
-	WCHAR buf[128];
-	DWORD r = FormatMessageW(FORMAT_MESSAGE_FROM_SYSTEM, nullptr, err, LANG_USER_DEFAULT, buf,
-		static_cast<DWORD>(std::size(buf)), nullptr);
-	while (r > 0 && std::iswspace(buf[r - 1]))
-		r--;
-
-	if (r > 0)
-	{
-		m_description =
-			fmt::format("{}Win32 Error {}: {}", prefix, err, StringUtil::WideStringToUTF8String(std::wstring_view(buf, r)));
-	}
-	else
-	{
-		m_description = fmt::format("{}Win32 Error {}: <Could not resolve system error ID>", prefix, err);
-	}
-}
-
-void Error::SetWin32(Error* errptr, unsigned long err)
-{
-	if (errptr)
-		errptr->SetWin32(err);
-}
-
-void Error::SetWin32(Error* errptr, std::string_view prefix, unsigned long err)
-{
-	if (errptr)
-		errptr->SetWin32(prefix, err);
-}
-
-void Error::SetHResult(long err)
-{
-	SetHResult(std::string_view(), err);
-}
-
-void Error::SetHResult(std::string_view prefix, long err)
-{
-	m_type = Type::HResult;
-
-	WCHAR buf[128];
-	DWORD r = FormatMessageW(FORMAT_MESSAGE_FROM_SYSTEM, nullptr, err, LANG_USER_DEFAULT, buf,
-		static_cast<DWORD>(std::size(buf)), nullptr);
-	while (r > 0 && std::iswspace(buf[r - 1]))
-		r--;
-
-	if (r > 0)
-	{
-		m_description = fmt::format("{}HRESULT {:08X}: {}", prefix, static_cast<unsigned>(err),
-			StringUtil::WideStringToUTF8String(std::wstring_view(buf, r)));
-	}
-	else
-	{
-		m_description = fmt::format("{}HRESULT {:08X}: <Could not resolve system error ID>", prefix,
-			static_cast<unsigned>(err));
-	}
-}
-
-void Error::SetHResult(Error* errptr, long err)
-{
-	if (errptr)
-		errptr->SetHResult(err);
-}
-
-void Error::SetHResult(Error* errptr, std::string_view prefix, long err)
-{
-	if (errptr)
-		errptr->SetHResult(prefix, err);
-}
-
-#endif
-
 void Error::SetSocket(int err)
 {
 	SetSocket(std::string_view(), err);
@@ -186,11 +92,7 @@ void Error::SetSocket(int err)
 void Error::SetSocket(std::string_view prefix, int err)
 {
 	// Socket errors are win32 errors on windows
-#ifdef _WIN32
-	SetWin32(prefix, err);
-#else
 	SetErrno(prefix, err);
-#endif
 	m_type = Type::Socket;
 }
 
@@ -231,23 +133,6 @@ Error Error::CreateString(std::string description)
 	ret.SetString(std::move(description));
 	return ret;
 }
-
-#ifdef _WIN32
-Error Error::CreateWin32(unsigned long err)
-{
-	Error ret;
-	ret.SetWin32(err);
-	return ret;
-}
-
-Error Error::CreateHResult(long err)
-{
-	Error ret;
-	ret.SetHResult(err);
-	return ret;
-}
-
-#endif
 
 void Error::AddPrefix(std::string_view prefix)
 {

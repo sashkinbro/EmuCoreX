@@ -327,7 +327,6 @@ namespace mvu_aot
             const Stats st = runtime.stats;
             const u64 total_disp = st.dispatchFastEntries + st.dispatchSlowKeys;
             const double fast_pct = total_disp ? (100.0 * static_cast<double>(st.dispatchFastEntries) / static_cast<double>(total_disp)) : 0.0;
-#if defined(__ANDROID__)
             __android_log_print(ANDROID_LOG_INFO, "EmuCoreX",
                 "VU1_AOT_SUMMARY reason=%s gen=%llu programs=%zu regions=%llu dispatches=%llu fast=%llu slow=%llu fast_pct=%.1f bodies=%llu retiers=%llu saved=%llu plans=%llu declines=%llu/%llu/%llu/%llu bails=%llu",
                 reason,
@@ -347,27 +346,6 @@ namespace mvu_aot
                 static_cast<unsigned long long>(st.unsupportedDeclines),
                 static_cast<unsigned long long>(st.publishRejects),
                 static_cast<unsigned long long>(bails));
-#else
-            Console.WriteLn(
-                "VU1_AOT_SUMMARY reason=%s gen=%llu programs=%zu regions=%llu dispatches=%llu fast=%llu slow=%llu fast_pct=%.1f bodies=%llu retiers=%llu saved=%llu plans=%llu declines=%llu/%llu/%llu/%llu bails=%llu",
-                reason,
-                static_cast<unsigned long long>(runtime.generation),
-                runtime.programs.size(),
-                static_cast<unsigned long long>(regionCount.load(std::memory_order_relaxed)),
-                static_cast<unsigned long long>(st.dispatches),
-                static_cast<unsigned long long>(st.dispatchFastEntries),
-                static_cast<unsigned long long>(st.dispatchSlowKeys),
-                fast_pct,
-                static_cast<unsigned long long>(st.bodyBlocks),
-                static_cast<unsigned long long>(st.retiers),
-                static_cast<unsigned long long>(st.savedRecords),
-                static_cast<unsigned long long>(st.savedPlanJobs),
-                static_cast<unsigned long long>(st.singleDeclines),
-                static_cast<unsigned long long>(st.timingDeclines),
-                static_cast<unsigned long long>(st.unsupportedDeclines),
-                static_cast<unsigned long long>(st.publishRejects),
-                static_cast<unsigned long long>(bails));
-#endif
         }
         void LogStats()
         {

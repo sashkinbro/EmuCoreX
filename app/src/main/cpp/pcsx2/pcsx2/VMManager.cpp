@@ -88,23 +88,9 @@
 #include <atomic>
 #include <mutex>
 #include <sstream>
-#include <common/RedtapeWilCom.h>
 
 #ifdef __ANDROID__
 std::string ResolveArcadeAssetUriJNI(const char* manifest_uri, const char* relative_path);
-#endif
-
-#ifdef _WIN32
-#include "common/RedtapeWindows.h"
-#include <objbase.h>
-#include <timeapi.h>
-#include <powrprof.h>
-#include <wil/com.h>
-#include <dxgi.h>
-#endif
-
-#ifdef __APPLE__
-#include "common/Darwin/DarwinMisc.h"
 #endif
 
 namespace VMManager
@@ -282,31 +268,6 @@ bool VMManager::PerformEarlyHardwareChecks(const char** error)
 {
 #define COMMON_DOWNLOAD_MESSAGE "PCSX2 builds can be downloaded from https://pcsx2.net/downloads/"
 
-#if defined(ARCH_X86)
-	// On Windows, this gets called as a global object constructor, before any of our objects are constructed.
-	// So, we have to put it on the stack instead.
-	cpuinfo_initialize();
-
-	if (!cpuinfo_has_x86_sse4_1())
-	{
-		*error =
-			"PCSX2 requires the Streaming SIMD 4.1 Extensions instruction set, which your CPU does not support.\n\n"
-			"SSE4.1 is now a minimum requirement for PCSX2. You should either upgrade your CPU, or use an older build "
-			"such as 1.6.0.\n\n" COMMON_DOWNLOAD_MESSAGE;
-		return false;
-	}
-
-#if _M_SSE >= 0x0501
-	if (!cpuinfo_has_x86_avx2())
-	{
-		*error = "This build of PCSX2 requires the Advanced Vector Extensions 2 instruction set, which your CPU does "
-				 "not support.\n\n"
-				 "You should download and run the SSE4.1 build of PCSX2 instead, or upgrade to a CPU that supports "
-				 "AVX2 to use this build.\n\n" COMMON_DOWNLOAD_MESSAGE;
-		return false;
-	}
-#endif
-#elif defined(ARCH_ARM64)
 	// Check page size. If it doesn't match, it is a fatal error.
 	const size_t runtime_host_page_size = HostSys::GetRuntimePageSize();
 	if (__pagesize != runtime_host_page_size)
@@ -314,7 +275,6 @@ bool VMManager::PerformEarlyHardwareChecks(const char** error)
 		*error = "Page size mismatch. This build cannot run on your system.\n\n" COMMON_DOWNLOAD_MESSAGE;
 		return false;
 	}
-#endif
 
 #undef COMMON_DOWNLOAD_MESSAGE
 	return true;
@@ -489,24 +449,12 @@ bool VMManager::Internal::CPUThreadInitialize()
 	// On Win32, we have a bunch of things which use COM (e.g. SDL, XAudio2, etc).
 	// We need to initialize COM first, before anything else does, because otherwise they might
 	// initialize it in single-threaded/apartment mode, which can't be changed to multithreaded.
-#ifdef _WIN32
-	HRESULT hr = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
-	if (FAILED(hr))
-	{
-		Host::ReportErrorAsync("Error", fmt::format("CoInitializeEx() failed: {:08X}", hr));
-		return false;
-	}
-#endif
 
 	// Use the default rounding mode, just in case it differs on some platform.
 	FPControlRegister::SetCurrent(FPControlRegister::GetDefault());
 
 	if (!cpuinfo_initialize())
 		Console.Error("cpuinfo_initialize() failed.");
-
-#ifdef _M_X86
-	x86Emitter::use_avx = g_cpu.vectorISA >= ProcessorFeatures::VectorISA::AVX;
-#endif
 
 	LogCPUCapabilities();
 
@@ -561,10 +509,6 @@ void VMManager::Internal::CPUThreadShutdown()
 
 	SysMemory::Release();
 
-#ifdef _WIN32
-	CoUninitialize();
-#endif
-
 	// Ensure emulog gets flushed.
 	Log::SetFileOutputLevel(LOGLEVEL_NONE, std::string());
 
@@ -597,12 +541,7 @@ void VMManager::UpdateLoggingSettings(SettingsInterface& si)
 		Log::SetConsoleOutputLevel(system_console_enabled ? level : LOGLEVEL_NONE);
 
 		// Debug console only exists on Windows.
-#ifdef _WIN32
-	const bool debug_console_enabled = IsDebuggerPresent() && si.GetBoolValue("Logging", "EnableDebugConsole", false);
-	Log::SetDebugOutputLevel(debug_console_enabled ? level : LOGLEVEL_NONE);
-#else
 	constexpr bool debug_console_enabled = false;
-#endif
 
 	const bool timestamps_enabled = si.GetBoolValue("Logging", "EnableTimestamps", true);
 	Log::SetTimestampsEnabled(timestamps_enabled);
@@ -670,12 +609,6 @@ void VMManager::Internal::LoadStartupSettings()
 
 	// We need to create the console window early, otherwise it appears behind the main window.
 	UpdateLoggingSettings(*bsi);
-
-#ifdef ENABLE_RAINTEGRATION
-	// RAIntegration switch must happen before the UI is created.
-	if (Host::GetBaseBoolSettingValue("Achievements", "UseRAIntegration", false))
-		Achievements::SwitchToRAIntegration();
-#endif
 }
 
 void VMManager::SetDefaultSettings(
@@ -3131,143 +3064,6 @@ bool VMManager::IsLoadableFileName(const std::string_view path)
 		IsBlockDumpFileName(path) || isArcadeManifest(path);
 }
 
-#ifdef _WIN32
-inline void LogUserPowerPlan()
-{
-	wil::unique_any<GUID*, decltype(&::LocalFree), ::LocalFree> pPwrGUID;
-	DWORD ret = PowerGetActiveScheme(NULL, pPwrGUID.put());
-	if (ret != ERROR_SUCCESS)
-		return;
-
-	UCHAR aBuffer[2048];
-	DWORD aBufferSize = sizeof(aBuffer);
-	ret = PowerReadFriendlyName(NULL, pPwrGUID.get(), &NO_SUBGROUP_GUID, NULL, aBuffer, &aBufferSize);
-	std::string friendlyName(StringUtil::WideStringToUTF8String((wchar_t*)aBuffer));
-	if (ret != ERROR_SUCCESS)
-		return;
-
-	DWORD acMax = 0, acMin = 0, dcMax = 0, dcMin = 0;
-
-	if (PowerReadACValueIndex(NULL, pPwrGUID.get(), &GUID_PROCESSOR_SETTINGS_SUBGROUP, &GUID_PROCESSOR_THROTTLE_MAXIMUM, &acMax) ||
-		PowerReadACValueIndex(NULL, pPwrGUID.get(), &GUID_PROCESSOR_SETTINGS_SUBGROUP, &GUID_PROCESSOR_THROTTLE_MINIMUM, &acMin) ||
-		PowerReadDCValueIndex(NULL, pPwrGUID.get(), &GUID_PROCESSOR_SETTINGS_SUBGROUP, &GUID_PROCESSOR_THROTTLE_MAXIMUM, &dcMax) ||
-		PowerReadDCValueIndex(NULL, pPwrGUID.get(), &GUID_PROCESSOR_SETTINGS_SUBGROUP, &GUID_PROCESSOR_THROTTLE_MINIMUM, &dcMin))
-		return;
-
-	Console.WriteLnFmt(
-		"  Power Profile    = '{}'\n"
-		"  Power States (min/max)\n"
-		"    AC             = {}% / {}%\n"
-		"    Battery        = {}% / {}%\n",
-		friendlyName.c_str(), acMin, acMax, dcMin, dcMax);
-}
-#endif
-
-#if defined(_WIN32)
-void LogGPUCapabilities()
-{
-	Console.WriteLn(Color_StrongBlack, "Graphics Adapters Detected:");
-#if defined(_WIN32)
-	wil::com_ptr_nothrow<IDXGIFactory1> pFactory;
-	if (FAILED(CreateDXGIFactory1(IID_PPV_ARGS(pFactory.put()))))
-		return;
-
-	UINT i = 0;
-	wil::com_ptr_nothrow<IDXGIAdapter> pAdapter;
-	while (pFactory->EnumAdapters(i, pAdapter.put()) != DXGI_ERROR_NOT_FOUND)
-	{
-		DXGI_ADAPTER_DESC desc;
-		LARGE_INTEGER umdver;
-		if (SUCCEEDED(pAdapter->GetDesc(&desc)) && SUCCEEDED(pAdapter->CheckInterfaceSupport(__uuidof(IDXGIDevice), &umdver)))
-		{
-			Console.WriteLnFmt(
-				"  GPU              = {}\n"
-				"  Driver Version   = {}.{}.{}.{}\n",
-				StringUtil::WideStringToUTF8String(desc.Description),
-				umdver.QuadPart >> 48,
-				(umdver.QuadPart >> 32) & 0xFFFF,
-				(umdver.QuadPart >> 16) & 0xFFFF,
-				umdver.QuadPart & 0xFFFF);
-
-			i++;
-		}
-		else
-		{
-			break;
-		}
-	}
-#else
-	// Credits to neofetch for the following (modified) script
-	std::string gpu_script = R"gpu_script(
-	lspci -mm |
-	awk -F '\"|\" \"|\\(' \
-	'/"Display|"3D|"VGA/ {
-		a[$0] = $1 "" $3 " " ($(NF-1) ~ /^$|^Device [[:xdigit:]]+$/ ? $4 : $(NF-1))
-	}
-	END { for (i in a) {
-	if (!seen[a[i]]++) {
-		sub("^[^ ]+ ", "", a[i]);
-		print a[i]
-	}
-	}}'
-	)gpu_script";
-
-	FILE* f = popen(gpu_script.c_str(), "r");
-	if (f)
-	{
-		char buffer[1024];
-		while (fgets(buffer, sizeof(buffer), f))
-		{
-			std::string card(buffer);
-			std::string version = "Unknown\n";
-			if (card.find("NVIDIA") != std::string::npos)
-			{
-				// Assumes that all NVIDIA cards use the same driver
-				FILE* fnsmi = popen("nvidia-smi --query-gpu=driver_version --format=csv,noheader", "r");
-				if (fnsmi)
-				{
-					if (fgets(buffer, sizeof(buffer), fnsmi))
-					{
-						version = std::string(buffer);
-					}
-					pclose(fnsmi);
-				}
-			}
-			else
-			{
-				// Assuming non-NVIDIA cards are using the mesa driver
-				FILE* fglxinfo = popen("glxinfo | sed -n 's/OpenGL version string:/OGL/p'", "r");
-				if (fglxinfo)
-				{
-					if (fgets(buffer, sizeof(buffer), fglxinfo))
-					{
-						version = std::string(buffer);
-
-						// This path is taken if the card was Intel or AMD
-						// If glxinfo is reporting NVIDIA, then it's likely that this is a multi-gpu system
-						// and that this version doesn't apply to this AMD / Intel device
-						// Alternatively we could use vulkaninfo, which allows us to select the device
-						// But I was unable to get that to work on my system
-						// So for now, we cannot get the iGPU version on NVIDIA dGPU systems
-						if (version.find("NVIDIA") != std::string::npos)
-						{
-							version = "Unknown (OpenGL default is NVIDIA)\n";
-						}
-					}
-					pclose(fglxinfo);
-				}
-			}
-			Console.WriteLnFmt(
-				"  GPU              = {}"
-				"  Driver  Version  = {}",
-				card, version);
-		}
-		pclose(f);
-	}
-#endif
-}
-#endif
-
 void VMManager::LogCPUCapabilities()
 {
 	Console.WriteLn(Color_StrongGreen, "PCSX2 %s", BuildVersion::GitRev);
@@ -3291,29 +3087,6 @@ void VMManager::LogCPUCapabilities()
 	Console.WriteLnFmt("  Core Count       = {} cores", cpuinfo.num_big_cores + cpuinfo.num_small_cores);
 	Console.WriteLnFmt("  Thread Count     = {} threads", cpuinfo.num_threads);
 	Console.WriteLnFmt("  Cluster Count    = {} clusters", cpuinfo.num_clusters);
-#ifdef _WIN32
-	LogUserPowerPlan();
-#endif
-
-#ifdef ARCH_X86
-	std::string extensions;
-	if (g_cpu.vectorISA >= ProcessorFeatures::VectorISA::AVX)
-		extensions += "AVX ";
-	if (g_cpu.vectorISA >= ProcessorFeatures::VectorISA::AVX2)
-		extensions += "AVX2 ";
-	if (g_cpu.vectorISA >= ProcessorFeatures::VectorISA::AVX512F)
-		extensions += "AVX512F ";
-#ifdef ARCH_ARM64
-	if (cpuinfo_has_arm_neon())
-		extensions += "NEON ";
-#endif
-
-	StringUtil::StripWhitespace(&extensions);
-
-	Console.WriteLn(Color_StrongBlack, "CPU Extensions Detected:");
-	Console.WriteLnFmt("  {}", extensions);
-	Console.WriteLn();
-#endif
 
 #ifdef ARCH_ARM64
 	const size_t runtime_cache_line_size = HostSys::GetRuntimeCacheLineSize();
@@ -3325,16 +3098,12 @@ void VMManager::LogCPUCapabilities()
 			__cachelinesize, runtime_cache_line_size);
 	}
 #endif
-
-#if defined(_WIN32)
-	LogGPUCapabilities();
-#endif
 }
 
 
 void VMManager::InitializeCPUProviders()
 {
-#if defined(_M_X86) || defined(EMUCOREX_ANDROID_JIT)
+#ifdef EMUCOREX_ANDROID_JIT
 	recCpu.Reserve();
 	psxRec.Reserve();
 
@@ -3358,7 +3127,7 @@ void VMManager::ShutdownCPUProviders()
 		dVifRelease(0);
 	}
 
-#if defined(_M_X86) || defined(EMUCOREX_ANDROID_JIT)
+#ifdef EMUCOREX_ANDROID_JIT
 	CpuMicroVU1.Shutdown();
 	CpuMicroVU0.Shutdown();
 
@@ -3383,7 +3152,7 @@ void VMManager::UpdateCPUImplementations()
 	return;
 }
 
-#if defined(_M_X86) || defined(EMUCOREX_ANDROID_JIT)
+#ifdef EMUCOREX_ANDROID_JIT
 	Cpu = CHECK_EEREC ? &recCpu : &intCpu;
 	psxCpu = CHECK_IOPREC ? &psxRec : &psxInt;
 
@@ -3406,7 +3175,7 @@ void VMManager::Internal::ClearCPUExecutionCaches()
 	Cpu->Reset();
 	psxCpu->Reset();
 
-#if defined(_M_X86) || defined(EMUCOREX_ANDROID_JIT)
+#ifdef EMUCOREX_ANDROID_JIT
 	// mVU's VU0 needs to be properly initialized for macro mode even if it's not used for micro mode!
 	if (CHECK_EEREC && !EmuConfig.Cpu.Recompiler.EnableVU0)
 		CpuMicroVU0.Reset();
@@ -4190,51 +3959,17 @@ u64 VMManager::GetSessionPlayedTime()
 	return static_cast<u64>(std::round(Common::Timer::ConvertValueToSeconds(s_session_accumulated_playtime)));
 }
 
-#ifdef _WIN32
-
-#include "common/RedtapeWindows.h"
-
-static bool s_timer_resolution_increased = false;
-
-void VMManager::SetTimerResolutionIncreased(bool enabled)
-{
-	if (s_timer_resolution_increased == enabled)
-		return;
-
-	if (enabled)
-	{
-		s_timer_resolution_increased = (timeBeginPeriod(1) == TIMERR_NOERROR);
-	}
-	else if (s_timer_resolution_increased)
-	{
-		timeEndPeriod(1);
-		s_timer_resolution_increased = false;
-	}
-}
-
-#else
-
 void VMManager::SetTimerResolutionIncreased(bool enabled)
 {
 }
-
-#endif
 
 static std::vector<u32> s_processor_list;
 static std::vector<u32> s_software_renderer_processor_list;
 static std::once_flag s_processor_list_initialized;
 
-#if defined(__linux__) || defined(_WIN32)
-
 static u32 GetProcessorIdForProcessor(const cpuinfo_processor* proc)
 {
-#if defined(__linux__)
 	return static_cast<u32>(proc->linux_id);
-#elif defined(_WIN32)
-	return static_cast<u32>(proc->windows_processor_id);
-#else
-	return 0;
-#endif
 }
 
 #if defined(__ANDROID__)
@@ -4297,13 +4032,9 @@ static void InitializeProcessorList()
 #endif
 			if (lhs->core->frequency != rhs->core->frequency)
 				return lhs->core->frequency > rhs->core->frequency;
-#if defined(__ANDROID__)
 			// Android devices conventionally enumerate efficiency cores first. This only acts as a
 			// deterministic fallback when both capacity and frequency are identical or unavailable.
 			return GetProcessorIdForProcessor(lhs) > GetProcessorIdForProcessor(rhs);
-#else
-			return GetProcessorIdForProcessor(lhs) < GetProcessorIdForProcessor(rhs);
-#endif
 		});
 
 	SmallString str;
@@ -4347,58 +4078,6 @@ void VMManager::SetHardwareDependentDefaultSettings(SettingsInterface& si)
 	si.SetIntValue("EmuCore/GS", "extrathreads", extra_threads);
 }
 
-#elif defined(__APPLE__)
-
-static u32 s_big_cores;
-static u32 s_small_cores;
-
-static void InitializeProcessorList()
-{
-	s_big_cores = 0;
-	s_small_cores = 0;
-	std::vector<DarwinMisc::CPUClass> classes = DarwinMisc::GetCPUClasses();
-	for (size_t i = 0; i < classes.size(); i++)
-	{
-		const DarwinMisc::CPUClass& cls = classes[i];
-		const bool is_big = i == 0 || i < classes.size() - 1; // Assume only one group is small
-		DevCon.WriteLn("(VMManager) Found %u physical cores and %u logical cores in perf level %u (%s), assuming %s",
-			cls.num_physical, cls.num_logical, i, cls.name.c_str(), is_big ? "big" : "small");
-		(is_big ? s_big_cores : s_small_cores) += cls.num_physical;
-	}
-}
-
-void VMManager::SetHardwareDependentDefaultSettings(SettingsInterface& si)
-{
-	VMManager::EnsureCPUInfoInitialized();
-
-	Console.WriteLn("Detected %u big cores", s_big_cores);
-
-	if (s_big_cores >= 3)
-	{
-		Console.WriteLn("  So enabling MTVU.");
-		si.SetBoolValue("EmuCore/Speedhacks", "vuThread", true);
-	}
-	else
-	{
-		Console.WriteLn("  So disabling MTVU.");
-		si.SetBoolValue("EmuCore/Speedhacks", "vuThread", false);
-	}
-}
-
-#else
-
-static void InitializeProcessorList()
-{
-	DevCon.WriteLn("(VMManager) InitializeCPUInfo() not implemented.");
-}
-
-void VMManager::SetHardwareDependentDefaultSettings(SettingsInterface& si)
-{
-	si.SetBoolValue("EmuCore/Speedhacks", "vuThread", true);
-}
-
-#endif
-
 void VMManager::EnsureCPUInfoInitialized()
 {
 	std::call_once(s_processor_list_initialized, InitializeProcessorList);
@@ -4430,7 +4109,6 @@ u64 VMManager::Internal::RegisterGSBackThread(const Threading::ThreadHandle* han
 }
 static u64 ChooseGSBackThreadAffinity(u64 gs_mask,u64 occupied)
 {
-#if defined(__linux__) || defined(_WIN32)
 	if(!gs_mask)return 0;
 	u64 cluster=0,others=0;
 	const cpuinfo_cluster* gs_cluster=nullptr;
@@ -4448,9 +4126,6 @@ static u64 ChooseGSBackThreadAffinity(u64 gs_mask,u64 occupied)
 	}
 	const u64 tier=IopThread::PerformanceCoreMask();
 	return GSPlaceBackThread((tier?cluster&tier:cluster)&~gs_mask,tier&~gs_mask,others&~gs_mask,occupied).mask;
-#else
-	return 0;
-#endif
 }
 
 #if defined(__ANDROID__)
@@ -4556,15 +4231,11 @@ static u64 ResolveAndroidEeAffinityOverride(u64 default_mask)
 void VMManager::SetEmuThreadAffinities()
 {
 	const bool new_pin_enable = (GetState() != VMState::Shutdown && EmuConfig.EnableThreadPinning);
-#if defined(__ANDROID__)
 	// Leave placement within the performance tier to EAS. Explicit ordered
 	// pinning retains its existing setting; the software renderer's additional
 	// workers need a separate placement plan and stay on the unrestricted path.
 	const bool new_tier_enable = GetState() != VMState::Shutdown && !EmuConfig.EnableThreadPinning &&
 		EmuConfig.GS.Renderer != GSRendererType::SW;
-#else
-	const bool new_tier_enable = false;
-#endif
 	static u32 placed_iop = 0;
 	static bool placed_mtvu = false;
 	static bool placed_tier = false;

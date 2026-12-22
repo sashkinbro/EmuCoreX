@@ -19,15 +19,6 @@
 #include "Host.h"
 #endif
 
-#ifdef _WIN32
-#include "common/RedtapeWindows.h"
-#include <d3dcommon.h>
-#include <dxgi.h>
-#include <VersionHelpers.h>
-#include "GS/Renderers/DX11/D3D.h"
-#include <wil/com.h>
-#endif
-
 namespace {
 struct GSUtilMaps
 {
@@ -289,16 +280,6 @@ GSRendererType GSUtil::GetPreferredRenderer()
 	static GSRendererType preferred_renderer = GSRendererType::Auto;
 	if (preferred_renderer == GSRendererType::Auto)
 	{
-#if defined(__APPLE__)
-		// Mac: Prefer Metal hardware.
-		preferred_renderer = GSRendererType::Metal;
-#elif defined(_WIN32) && defined(ARCH_ARM64)
-		// Default to DX12 on Windows-on-ARM.
-		preferred_renderer = GSRendererType::DX12;
-#elif defined(_WIN32)
-		// Use D3D device info to select renderer.
-		preferred_renderer = D3D::GetPreferredRenderer();
-#elif defined(__ANDROID__)
 		// Android always defaults to Vulkan; ReopenGS falls back to OpenGL if the
 		// driver cannot create a Vulkan device.
 #if defined(ENABLE_VULKAN)
@@ -307,23 +288,6 @@ GSRendererType GSUtil::GetPreferredRenderer()
 		preferred_renderer = GSRendererType::OGL;
 #else
 		preferred_renderer = GSRendererType::SW;
-#endif
-#else
-		// Linux: Prefer Vulkan if the driver isn't buggy.
-#if defined(ENABLE_VULKAN)
-		if (GSDeviceVK::IsSuitableDefaultRenderer())
-			preferred_renderer = GSRendererType::VK;
-#endif
-
-			// Otherwise, whatever is available.
-	if (preferred_renderer == GSRendererType::Auto) // If it's still auto, VK wasn't selected.
-#if defined(ENABLE_OPENGL)
-		preferred_renderer = GSRendererType::OGL;
-#elif defined(ENABLE_VULKAN)
-		preferred_renderer = GSRendererType::VK;
-#else
-		preferred_renderer = GSRendererType::SW;
-#endif
 #endif
 	}
 

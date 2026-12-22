@@ -7,10 +7,6 @@
 #include "arm64/ee/iR5900-arm64.h"
 #include "iFPU-arm64.h"
 
-#if !defined(__ANDROID__)
-using namespace x86Emitter;
-#endif
-
 //alignas(16) const u32 g_minvals[4] = {0xff7fffff, 0xff7fffff, 0xff7fffff, 0xff7fffff};
 //alignas(16) const u32 g_maxvals[4] = {0x7f7fffff, 0x7f7fffff, 0x7f7fffff, 0x7f7fffff};
 

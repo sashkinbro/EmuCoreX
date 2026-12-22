@@ -8,10 +8,6 @@
 #include "iMMI-arm64.h"
 #include "common/BitUtils.h"
 
-#if !defined(__ANDROID__)
-using namespace x86Emitter;
-#endif
-
 namespace Interp = R5900::Interpreter::OpcodeImpl::MMI;
 
 namespace R5900 {

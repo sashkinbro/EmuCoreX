@@ -22,12 +22,6 @@
 #include "common/Path.h"
 #include "common/ScopedGuard.h"
 
-#ifndef __ANDROID__
-#include "SPIRV/GlslangToSpv.h"
-#include "StandAlone/ResourceLimits.h"
-#include "glslang/Public/ShaderLang.h"
-#endif
-
 #include "fmt/format.h"
 #include "shaderc/shaderc.h"
 
@@ -36,12 +30,6 @@
 #include <cstring>
 #include <memory>
 #include <mutex>
-#ifdef _WIN32
-#include "common/RedtapeWindows.h"
-#include "common/StringUtil.h"
-#elif !defined(__ANDROID__)
-#include <dlfcn.h>
-#endif
 
 #ifdef __ANDROID__
 #include <unistd.h>
@@ -53,10 +41,6 @@ std::unique_ptr<VKShaderCache> g_vulkan_shader_cache;
 
 #ifndef EMUCOREX_DISABLE_GS_DIAGNOSTICS
 static std::atomic<u32> s_next_bad_shader_id{0};
-#endif
-#ifndef __ANDROID__
-static bool s_glslang_initialized = false;
-static bool s_shaderc_fallback_warning_emitted = false;
 #endif
 
 namespace
@@ -194,41 +178,9 @@ bool dyn_shaderc::Open()
 	if (s_open_failed)
 		return false;
 
-#ifdef __ANDROID__
 #define LOAD_FUNC(F) F = &::F;
 	SHADERC_FUNCTIONS(LOAD_FUNC)
 #undef LOAD_FUNC
-#else
-	if (s_library.IsOpen())
-		return true;
-
-	Error error;
-
-#ifdef _WIN32
-	const std::string libname = DynamicLibrary::GetVersionedFilename("shaderc_shared");
-#else
-	// Use versioned, bundle post-processing adds it..
-	const std::string libname = DynamicLibrary::GetVersionedFilename("shaderc_shared", 1);
-#endif
-	if (!s_library.Open(libname.c_str(), &error))
-	{
-		s_open_failed = true;
-		ERROR_LOG("Failed to load shaderc: {}", error.GetDescription());
-		return false;
-	}
-
-#define LOAD_FUNC(F) \
-	if (!s_library.GetSymbol(#F, &F)) \
-	{ \
-		s_open_failed = true; \
-		ERROR_LOG("Failed to find function {}", #F); \
-		Close(); \
-		return false; \
-	}
-
-	SHADERC_FUNCTIONS(LOAD_FUNC)
-#undef LOAD_FUNC
-#endif
 
 	s_compiler = shaderc_compiler_initialize();
 	if (!s_compiler)
@@ -277,124 +229,6 @@ static void DumpBadShader(std::string_view code, std::string_view errors)
 }
 #endif
 
-#ifndef __ANDROID__
-static bool InitializeGlslang()
-{
-	if (s_glslang_initialized)
-		return true;
-
-	if (!glslang::InitializeProcess())
-	{
-		ERROR_LOG("Failed to initialize glslang shader compiler");
-		return false;
-	}
-
-	std::atexit(&glslang::FinalizeProcess);
-	s_glslang_initialized = true;
-	return true;
-}
-
-static std::optional<EShLanguage> ShaderKindToGlslangStage(u32 stage)
-{
-	switch (static_cast<shaderc_shader_kind>(stage))
-	{
-		case shaderc_glsl_vertex_shader:
-			return EShLangVertex;
-		case shaderc_glsl_fragment_shader:
-			return EShLangFragment;
-		case shaderc_glsl_compute_shader:
-			return EShLangCompute;
-		default:
-			return std::nullopt;
-	}
-}
-
-static std::optional<std::vector<u32>> CompileShaderToSPVWithGlslang(u32 stage, std::string_view source, bool debug)
-{
-	if (!InitializeGlslang())
-		return std::nullopt;
-
-	const std::optional<EShLanguage> glslang_stage = ShaderKindToGlslangStage(stage);
-	if (!glslang_stage.has_value())
-	{
-		ERROR_LOG("glslang fallback does not support shader stage {}", stage);
-		return std::nullopt;
-	}
-
-	std::unique_ptr<glslang::TShader> shader = std::make_unique<glslang::TShader>(*glslang_stage);
-	std::unique_ptr<glslang::TProgram> program;
-	glslang::TShader::ForbidIncluder includer;
-	const EProfile profile = ECoreProfile;
-	const EShMessages messages =
-		static_cast<EShMessages>(EShMsgDefault | EShMsgSpvRules | EShMsgVulkanRules | (debug ? EShMsgDebugInfo : 0));
-	const int default_version = 450;
-
-	const char* pass_source_code = source.data();
-	int pass_source_code_length = static_cast<int>(source.size());
-	shader->setStringsWithLengths(&pass_source_code, &pass_source_code_length, 1);
-
-	auto dump_with_logs = [&](const char* msg) {
-		std::string errors(msg);
-		errors.append("\nShader Info Log:\n");
-		errors.append(shader->getInfoLog());
-		errors.append("\nShader Debug Log:\n");
-		errors.append(shader->getInfoDebugLog());
-		if (program)
-		{
-			errors.append("\nProgram Info Log:\n");
-			errors.append(program->getInfoLog());
-			errors.append("\nProgram Debug Log:\n");
-			errors.append(program->getInfoDebugLog());
-		}
-#ifndef EMUCOREX_DISABLE_GS_DIAGNOSTICS
-		DumpBadShader(source, errors);
-#endif
-	};
-
-	if (!shader->parse(&glslang::DefaultTBuiltInResource, default_version, profile, false, true, messages, includer))
-	{
-		dump_with_logs("Failed to parse shader");
-		return std::nullopt;
-	}
-
-	program = std::make_unique<glslang::TProgram>();
-	program->addShader(shader.get());
-	if (!program->link(messages))
-	{
-		dump_with_logs("Failed to link program");
-		return std::nullopt;
-	}
-
-	glslang::TIntermediate* intermediate = program->getIntermediate(*glslang_stage);
-	if (!intermediate)
-	{
-		dump_with_logs("Failed to generate SPIR-V");
-		return std::nullopt;
-	}
-
-	std::vector<u32> out_code;
-	spv::SpvBuildLogger logger;
-	glslang::SpvOptions options;
-	options.generateDebugInfo = debug;
-	glslang::GlslangToSpv(*intermediate, out_code, &logger, &options);
-
-	if (std::strlen(shader->getInfoLog()) > 0)
-		WARNING_LOG("Shader info log: {}", shader->getInfoLog());
-	if (std::strlen(shader->getInfoDebugLog()) > 0)
-		WARNING_LOG("Shader debug info log: {}", shader->getInfoDebugLog());
-	if (std::strlen(program->getInfoLog()) > 0)
-		WARNING_LOG("Program info log: {}", program->getInfoLog());
-	if (std::strlen(program->getInfoDebugLog()) > 0)
-		WARNING_LOG("Program debug info log: {}", program->getInfoDebugLog());
-
-	const std::string spv_messages = logger.getAllMessages();
-	if (!spv_messages.empty())
-		WARNING_LOG("SPIR-V conversion messages: {}", spv_messages);
-
-	return out_code;
-}
-#endif
-
 static const char* compilation_status_to_string(shaderc_compilation_status status)
 {
 	switch (status)
@@ -424,38 +258,11 @@ static bool OpenShaderCompiler()
 // fallback compiler identity is conservatively build-qualified as well.
 static std::string GetShaderCompilerIdentity()
 {
-#if defined(__ANDROID__) || defined(ARMSX2_LINK_SHADERC)
 	// The compiler is linked into this binary; identify it by SPIR-V version/revision
 	// so unmodified shaders stay cached across app and GS updates (GLSL text is the entry key).
 	unsigned int spv_version = 0, spv_revision = 0;
 	::shaderc_get_spv_version(&spv_version, &spv_revision);
 	return fmt::format("linked-shaderc spv={}.{}", spv_version, spv_revision);
-#else
-	if (!OpenShaderCompiler())
-		return fmt::format("linked glslang {} {}", BuildVersion::GitHash, GSCacheFile::GetBuildId());
-
-	// The library that was loaded. Its path, size and modification time change with any update to it.
-	std::string path;
-	const void* const fn = reinterpret_cast<const void*>(dyn_shaderc::shaderc_compile_into_spv);
-#ifdef _WIN32
-	HMODULE module = nullptr;
-	wchar_t wpath[MAX_PATH] = {};
-	if (GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-			static_cast<LPCWSTR>(fn), &module) &&
-		GetModuleFileNameW(module, wpath, MAX_PATH) > 0)
-	{
-		path = StringUtil::WideStringToUTF8String(wpath);
-	}
-#else
-	Dl_info info = {};
-	if (dladdr(fn, &info) != 0 && info.dli_fname)
-		path = info.dli_fname;
-#endif
-	FILESYSTEM_STAT_DATA sd = {};
-	if (path.empty() || !FileSystem::StatFile(path.c_str(), &sd))
-		return fmt::format("shared {} unknown", path);
-	return fmt::format("shared {} {} {}", path, sd.Size, sd.ModificationTime);
-#endif
 }
 
 static constexpr u16 SPIRV_TYPE = 1;
@@ -465,17 +272,8 @@ std::optional<VKShaderCache::SPIRVCodeVector> VKShaderCache::CompileShaderToSPV(
 	std::optional<VKShaderCache::SPIRVCodeVector> ret;
 	if (!OpenShaderCompiler())
 	{
-#ifdef __ANDROID__
 		ERROR_LOG("Static shaderc compiler could not be initialized.");
 		return std::nullopt;
-#else
-		if (!s_shaderc_fallback_warning_emitted)
-		{
-			WARNING_LOG("Falling back to glslang for SPIR-V compilation because shaderc could not be loaded.");
-			s_shaderc_fallback_warning_emitted = true;
-		}
-		return CompileShaderToSPVWithGlslang(stage, source, debug);
-#endif
 	}
 
 	const GSShaderCompileIndicator::CompileTimer compile_timer;

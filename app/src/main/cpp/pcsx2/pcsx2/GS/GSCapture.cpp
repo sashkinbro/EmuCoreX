@@ -26,9 +26,7 @@
 #include <string>
 
 // We're using deprecated fields because we're targeting multiple ffmpeg versions.
-#if defined(_MSC_VER)
-#pragma warning(disable : 4996) // warning C4996: 'AVCodecContext::channels': was declared deprecated
-#elif defined(__clang__)
+#if defined(__clang__)
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"
 #elif defined(__GNUC__)
 #pragma GCC diagnostic ignored "-Wdeprecated-declarations"
@@ -218,11 +216,7 @@ namespace GSCapture
 	alignas(__cachelinesize) static u32 s_audio_buffer_read_pos = 0;
 } // namespace GSCapture
 
-#ifndef USE_LINKED_FFMPEG
 #define DECLARE_IMPORT(X) static decltype(X)* wrap_##X;
-#else
-#define DECLARE_IMPORT(X) static constexpr decltype(X)* wrap_##X = X;
-#endif
 VISIT_AVCODEC_IMPORTS(DECLARE_IMPORT);
 VISIT_AVFORMAT_IMPORTS(DECLARE_IMPORT);
 VISIT_AVUTIL_IMPORTS(DECLARE_IMPORT);
@@ -232,7 +226,6 @@ VISIT_SWRESAMPLE_IMPORTS(DECLARE_IMPORT);
 
 // We could refcount this, but really, may as well just load it and pay the cost once.
 // Not like we need to save a few megabytes of memory...
-#ifndef USE_LINKED_FFMPEG
 static void UnloadFFmpegFunctions(std::unique_lock<std::mutex>& lock);
 
 static DynamicLibrary s_avcodec_library;
@@ -334,19 +327,6 @@ void GSCapture::UnloadFFmpeg()
 	s_library_loaded = false;
 	UnloadFFmpegFunctions(lock);
 }
-
-#else
-
-bool GSCapture::LoadFFmpeg(bool report_errors)
-{
-	return true;
-}
-
-void GSCapture::UnloadFFmpeg()
-{
-}
-
-#endif
 
 void GSCapture::LogAVError(int errnum, const char* format, ...)
 {

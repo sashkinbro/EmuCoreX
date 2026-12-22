@@ -21,21 +21,6 @@
 
 #include "fmt/format.h"
 
-#if defined(_WIN32)
-#define read_portable(a, b, c) (recv(a, (char*)b, c, 0))
-#define write_portable(a, b, c) (send(a, (const char*)b, c, 0))
-#define safe_close_portable(a) \
-	do \
-	{ \
-		if ((a) >= 0) \
-		{ \
-			closesocket((a)); \
-			(a) = INVALID_SOCKET; \
-		} \
-	} while (0)
-#include "common/RedtapeWindows.h"
-#include <WinSock2.h>
-#elif defined(__linux__) || defined(__FreeBSD__)
 #define read_portable(a, b, c) (read(a, b, c))
 #define write_portable(a, b, c) (send(a, b, c, MSG_NOSIGNAL))
 #define safe_close_portable(a) \
@@ -50,62 +35,19 @@
 #include <sys/socket.h>
 #include <sys/un.h>
 #include <unistd.h>
-#else
-#define read_portable(a, b, c) (read(a, b, c))
-#define write_portable(a, b, c) (write(a, b, c))
-#define safe_close_portable(a) \
-	do \
-	{ \
-		if ((a) >= 0) \
-		{ \
-			close((a)); \
-			(a) = -1; \
-		} \
-	} while (0)
-#include <sys/socket.h>
-#include <sys/un.h>
-#include <unistd.h>
-#endif
 
 #define PINE_EMULATOR_NAME "pcsx2"
-
-#ifdef _WIN32
-
-static bool InitializeWinsock()
-{
-	static bool initialized = false;
-	if (initialized)
-		return true;
-
-	WSADATA wsa = {};
-	if (WSAStartup(MAKEWORD(2, 2), &wsa) != 0)
-		return false;
-
-	initialized = true;
-	std::atexit([]() { WSACleanup(); });
-	return true;
-}
-
-#endif
 
 namespace PINEServer
 {
 	static std::thread s_thread;
 	static int s_slot;
 
-#ifdef _WIN32
-	// windows claim to have support for AF_UNIX sockets but that is a blatant lie,
-	// their SDK won't even run their own examples, so we go on TCP sockets.
-	static SOCKET s_sock = INVALID_SOCKET;
-	// the message socket used in thread's accept().
-	static SOCKET s_msgsock = INVALID_SOCKET;
-#else
 	// absolute path of the socket. Stored in XDG_RUNTIME_DIR, if unset /tmp
 	static std::string s_socket_name;
 	static int s_sock = -1;
 	// the message socket used in thread's accept().
 	static int s_msgsock = -1;
-#endif
 
 	// Whether the socket processing thread should stop executing/is stopped.
 	static std::atomic_bool s_end{true};
@@ -265,41 +207,8 @@ bool PINEServer::Initialize(int slot)
 	s_end.store(false, std::memory_order_release);
 	s_slot = slot;
 
-#ifdef _WIN32
-	if (!InitializeWinsock())
-	{
-		Console.WriteLn(Color_Red, "PINE: Cannot initialize winsock! Shutting down...");
-		Deinitialize();
-		return false;
-	}
-
-	s_sock = socket(AF_INET, SOCK_STREAM, 0);
-	if ((s_sock == INVALID_SOCKET) || slot > 65536)
-	{
-		Console.WriteLn(Color_Red, "PINE: Cannot open socket! Shutting down...");
-		Deinitialize();
-		return false;
-	}
-
-	sockaddr_in server = {};
-	server.sin_family = AF_INET;
-	server.sin_addr.s_addr = htonl(INADDR_LOOPBACK); // localhost only
-	server.sin_port = htons(slot);
-
-	if (bind(s_sock, (struct sockaddr*)&server, sizeof(server)) == SOCKET_ERROR)
-	{
-		Console.WriteLn(Color_Red, "PINE: Error while binding to socket! Shutting down...");
-		Deinitialize();
-		return false;
-	}
-
-#else
 	char* runtime_dir = nullptr;
-#ifdef __APPLE__
-	runtime_dir = std::getenv("TMPDIR");
-#else
 	runtime_dir = std::getenv("XDG_RUNTIME_DIR");
-#endif
 	// fallback in case macOS or other OSes don't implement the XDG base
 	// spec
 	if (runtime_dir == nullptr)
@@ -334,7 +243,6 @@ bool PINEServer::Initialize(int slot)
 		Deinitialize();
 		return false;
 	}
-#endif
 
 	// maximum queue of 4096 commands before refusing, approximated to the
 	// nearest legal value. We do not use SOMAXCONN as windows have this idea
@@ -390,22 +298,11 @@ bool PINEServer::AcceptClient()
 		// we also mark as recoverable socket errors where it would block a
 		// non blocking socket, even though our socket is blocking, in case
 		// we ever have to implement a non blocking socket.
-#ifdef _WIN32
-		const int errno_w = WSAGetLastError();
-		if (!(errno_w == WSAECONNRESET || errno_w == WSAEINTR || errno_w == WSAEINPROGRESS || errno_w == WSAEMFILE || errno_w == WSAEWOULDBLOCK) && s_sock != INVALID_SOCKET)
-			Console.Error("PINE: accept() returned error %d", errno_w);
-#else
 		if (!(errno == ECONNABORTED || errno == EINTR || errno == EAGAIN || errno == EWOULDBLOCK) && s_sock >= 0)
 			Console.Error("PINE: accept() returned error %d", errno);
-#endif
 
 		return false;
 	}
-
-#ifdef __APPLE__
-	int nosigpipe = 1;
-	setsockopt(s_msgsock, SOL_SOCKET, SO_NOSIGPIPE, &nosigpipe, sizeof(nosigpipe));
-#endif
 
 	// Gross C-style cast, but SOCKET is a handle on Windows.
 	Console.WriteLn("PINE: New client with FD %d connected.", (int)s_msgsock);
@@ -484,22 +381,15 @@ void PINEServer::Deinitialize()
 {
 	s_end.store(true, std::memory_order_release);
 
-#ifndef _WIN32
 	if (!s_socket_name.empty())
 	{
 		unlink(s_socket_name.c_str());
 		s_socket_name = {};
 	}
-#endif
 
 	// shutdown() is needed, otherwise accept() will still block.
-#ifdef _WIN32
-	if (s_sock != INVALID_SOCKET)
-		shutdown(s_sock, SD_BOTH);
-#else
 	if (s_sock >= 0)
 		shutdown(s_sock, SHUT_RDWR);
-#endif
 
 	safe_close_portable(s_sock);
 	safe_close_portable(s_msgsock);

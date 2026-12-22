@@ -13,10 +13,6 @@
 #ifdef __linux__
 #include <link.h>
 #endif
-#ifdef __APPLE__
-#include <mach-o/dyld.h>
-#include <mach-o/loader.h>
-#endif
 
 #include <algorithm>
 #include <atomic>
@@ -190,7 +186,6 @@ namespace mVUPersist
 	// mapped segments on Apple platforms.
 	static bool ResolveModuleRange(const void* probe, uptr& out_begin, uptr& out_end)
 	{
-#if defined(__linux__)
 		ModuleSearch ms = {reinterpret_cast<uptr>(probe), 0, 0, false};
 		dl_iterate_phdr(FindModuleCallback, &ms);
 		if (!ms.found || ms.end <= ms.begin)
@@ -198,48 +193,6 @@ namespace mVUPersist
 		out_begin = ms.begin;
 		out_end = ms.end;
 		return true;
-#elif defined(__APPLE__)
-		const uptr p = reinterpret_cast<uptr>(probe);
-		const u32 count = _dyld_image_count();
-		for (u32 img = 0; img < count; img++)
-		{
-			const mach_header_64* hdr =
-				reinterpret_cast<const mach_header_64*>(_dyld_get_image_header(img));
-			if (!hdr || hdr->magic != MH_MAGIC_64)
-				continue;
-			const intptr_t slide = _dyld_get_image_vmaddr_slide(img);
-			uptr begin = ~static_cast<uptr>(0), end = 0;
-			const load_command* lc = reinterpret_cast<const load_command*>(hdr + 1);
-			for (u32 i = 0; i < hdr->ncmds; i++)
-			{
-				if (lc->cmd == LC_SEGMENT_64)
-				{
-					const segment_command_64* seg = reinterpret_cast<const segment_command_64*>(lc);
-					// __PAGEZERO is the unmapped 4 GB null-deref guard at vmaddr 0;
-					// absorbing it would classify most of the address space as
-					// image.
-					if (seg->vmsize && std::strcmp(seg->segname, SEG_PAGEZERO) != 0)
-					{
-						begin = std::min(begin, static_cast<uptr>(seg->vmaddr) + slide);
-						end = std::max(end, static_cast<uptr>(seg->vmaddr + seg->vmsize) + slide);
-					}
-				}
-				lc = reinterpret_cast<const load_command*>(
-					reinterpret_cast<const u8*>(lc) + lc->cmdsize);
-			}
-			if (end > begin && p >= begin && p < end)
-			{
-				out_begin = begin;
-				out_end = end;
-				return true;
-			}
-		}
-		return false;
-#elif defined(EMUCOREX_VU_PERSIST_HOST_TEST)
-        out_begin = reinterpret_cast<uptr>(ImageArena); out_end = out_begin + sizeof(ImageArena); return true;
-#else
-		return false;
-#endif
 	}
 
 	static const Regions& GetRegions()
@@ -374,34 +327,10 @@ namespace mVUPersist
 
 	static std::vector<u8> ReadBuildIdBytes()
 	{
-#if defined(__linux__)
 		BuildIdSearch bs{reinterpret_cast<uptr>(&microVU0), {}};
 		dl_iterate_phdr(FindBuildIdCallback, &bs);
 		if (!bs.id.empty())
 			return bs.id;
-#elif defined(__APPLE__)
-		const uptr p = reinterpret_cast<uptr>(&microVU0);
-		const u32 count = _dyld_image_count();
-		for (u32 img = 0; img < count; img++)
-		{
-			const mach_header_64* hdr = reinterpret_cast<const mach_header_64*>(_dyld_get_image_header(img));
-			if (!hdr || hdr->magic != MH_MAGIC_64)
-				continue;
-			uptr begin = 0, end = 0;
-			if (!ResolveModuleRange(hdr, begin, end) || p < begin || p >= end)
-				continue;
-			const load_command* lc = reinterpret_cast<const load_command*>(hdr + 1);
-			for (u32 i = 0; i < hdr->ncmds; i++)
-			{
-				if (lc->cmd == LC_UUID)
-				{
-					const uuid_command* u = reinterpret_cast<const uuid_command*>(lc);
-					return std::vector<u8>(u->uuid, u->uuid + sizeof(u->uuid));
-				}
-				lc = reinterpret_cast<const load_command*>(reinterpret_cast<const u8*>(lc) + lc->cmdsize);
-			}
-		}
-#endif
 		static const char kWhen[] = __DATE__ " " __TIME__;
 		return std::vector<u8>(kWhen, kWhen + sizeof(kWhen));
 	}

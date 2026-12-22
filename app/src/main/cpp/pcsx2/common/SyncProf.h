@@ -111,12 +111,8 @@ namespace SyncProf
 
 	inline bool ReadProperty()
 	{
-#if defined(__ANDROID__)
 		char value[PROP_VALUE_MAX] = {};
 		return __system_property_get("debug.emucorex.sync_prof", value) > 0 && value[0] == '1';
-#else
-		return false;
-#endif
 	}
 
 	inline bool Enabled()
@@ -312,11 +308,7 @@ namespace SyncProf
 				line[len] = 0;
 			}
 		}
-#if defined(__ANDROID__)
 		__android_log_print(ANDROID_LOG_INFO, "EmuSync", "%s", line);
-#else
-		fprintf(stderr, "EmuSync %s\n", line);
-#endif
 	}
 } // namespace SyncProf
 

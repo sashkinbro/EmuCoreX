@@ -29,9 +29,7 @@
 
 #include <cctype>
 #include <ctime>
-#ifndef _WIN32
 #include <time.h>
-#endif
 #include <memory>
 
 cdvdStruct cdvd;
@@ -982,13 +980,8 @@ void cdvdReset()
 		resulting_tm.tm_isdst = 0;
 
 		// Work backwards to input time by accounting for BIOS settings and GMT+9 defaultism.
-#if defined(_WIN32)
-		const std::time_t input_time = _mkgmtime(&resulting_tm) + GMT9_OFFSET_SECONDS - bios_settings_offset_seconds;
-		gmtime_s(&input_tm, &input_time);
-#else
 		const std::time_t input_time = timegm(&resulting_tm) + GMT9_OFFSET_SECONDS - bios_settings_offset_seconds;
 		gmtime_r(&input_time, &input_tm);
-#endif
 	}
 	else if (g_InputRecording.isActive())
 	{
@@ -1003,13 +996,8 @@ void cdvdReset()
 		input_tm.tm_year = 120;
 		input_tm.tm_isdst = 0;
 
-#if defined(_WIN32)
-		const std::time_t resulting_time = _mkgmtime(&input_tm) - GMT9_OFFSET_SECONDS + bios_settings_offset_seconds;
-		gmtime_s(&resulting_tm, &resulting_time);
-#else
 		const std::time_t resulting_time = timegm(&input_tm) - GMT9_OFFSET_SECONDS + bios_settings_offset_seconds;
 		gmtime_r(&resulting_time, &resulting_tm);
-#endif
 	}
 	else
 	{
@@ -1017,13 +1005,8 @@ void cdvdReset()
 		const std::time_t input_time = std::time(nullptr) + GMT9_OFFSET_SECONDS;
 		const std::time_t resulting_time = input_time - GMT9_OFFSET_SECONDS + bios_settings_offset_seconds;
 
-#ifdef _MSC_VER
-		gmtime_s(&input_tm, &input_time);
-		gmtime_s(&resulting_tm, &resulting_time);
-#else
 		gmtime_r(&input_time, &input_tm);
 		gmtime_r(&resulting_time, &resulting_tm);
-#endif
 	}
 
 	// Send completed input time to the CDVD.

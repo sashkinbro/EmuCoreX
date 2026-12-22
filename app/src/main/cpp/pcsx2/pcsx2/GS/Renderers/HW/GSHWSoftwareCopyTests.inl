@@ -2578,11 +2578,7 @@ extern "C" void EmuCoreXOracleHWSoftwareCopies(void(*check)(bool,const char*),bo
     bool exact_test_exists = false;
     for (const auto& test : HWSWConsumerHarness::Cases())
         exact_test_exists |= HWSWTestSelection::Equal(test.name, selected_test);
-#if defined(__ANDROID__)
     constexpr bool host_full_corpus_allowed = false;
-#else
-    constexpr bool host_full_corpus_allowed = true;
-#endif
     HWSWConsumerHarness::selection = HWSWTestSelection::Parse(selected_test,
         std::getenv("EMUCOREX_HW_COPY_SEED"), std::getenv("EMUCOREX_HW_COPY_FULL_CORPUS"),
         host_full_corpus_allowed, exact_test_exists);

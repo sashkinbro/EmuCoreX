@@ -41,20 +41,8 @@
 #include "GS/Renderers/OpenGL/GSDeviceOGL.h"
 #endif
 
-#ifdef __APPLE__
-#include "GS/Renderers/Metal/GSMetalCPPAccessible.h"
-#endif
-
 #ifdef ENABLE_VULKAN
 #include "GS/Renderers/Vulkan/GSDeviceVK.h"
-#endif
-
-#ifdef _WIN32
-
-#include "GS/Renderers/DX11/GSDevice11.h"
-#include "GS/Renderers/DX12/GSDevice12.h"
-#include "GS/Renderers/DX11/D3D.h"
-
 #endif
 
 #include "common/Console.h"
@@ -126,19 +114,6 @@ static RenderAPI GetAPIForRenderer(GSRendererType renderer)
 
 		case GSRendererType::VK:
 			return RenderAPI::Vulkan;
-
-#ifdef _WIN32
-		case GSRendererType::DX11:
-			return RenderAPI::D3D11;
-
-		case GSRendererType::DX12:
-			return RenderAPI::D3D12;
-#endif
-
-#ifdef __APPLE__
-		case GSRendererType::Metal:
-			return RenderAPI::Metal;
-#endif
 
 			// We could end up here if we ever removed a renderer.
 		default:
@@ -384,19 +359,6 @@ static bool OpenGSDevice(GSRendererType renderer, bool clear_state_on_fail, bool
 	const RenderAPI new_api = GetAPIForRenderer(renderer);
 	switch (new_api)
 	{
-#ifdef _WIN32
-		case RenderAPI::D3D11:
-			g_gs_device = std::make_unique<GSDevice11>();
-			break;
-		case RenderAPI::D3D12:
-			g_gs_device = std::make_unique<GSDevice12>();
-			break;
-#endif
-#ifdef __APPLE__
-		case RenderAPI::Metal:
-			g_gs_device = std::unique_ptr<GSDevice>(MakeGSDeviceMTL());
-			break;
-#endif
 #ifdef ENABLE_OPENGL
 		case RenderAPI::OpenGL:
 			g_gs_device = std::make_unique<GSDeviceOGL>();
@@ -415,43 +377,23 @@ static bool OpenGSDevice(GSRendererType renderer, bool clear_state_on_fail, bool
 	}
 
 	bool okay = g_gs_device->Create(vsync_mode, allow_present_throttle);
-#ifdef __ANDROID__
 	if (!okay)
 	{
 		Console.Error("Failed to create GS device");
 	}
-#else
-	if (okay)
-	{
-		okay = ImGuiManager::Initialize();
-		if (!okay)
-			Console.Error("Failed to initialize ImGuiManager");
-	}
-	else
-	{
-		Console.Error("Failed to create GS device");
-	}
-#endif
 
 	if (!okay)
 	{
-#ifndef __ANDROID__
-		ImGuiManager::Shutdown(clear_state_on_fail);
-#endif
 		g_gs_device->Destroy();
 		g_gs_device.reset();
 		Host::ReleaseRenderWindow();
 		return false;
 	}
 
-#ifdef __ANDROID__
 	GSConfig.OsdShowGPU = emucorex::android::IsPerformanceGpuTimingRequested() &&
 		g_gs_device->SetGPUTimingEnabled(true);
 	emucorex::android::SetPerformanceGpuState(g_gs_device->GetName(), GSConfig.OsdShowGPU);
 	emucorex::android::SetPerformanceDriverLabel(BuildOverlayDriverLabel(renderer));
-#else
-	GSConfig.OsdShowGPU = GSConfig.OsdShowGPU && g_gs_device->SetGPUTimingEnabled(true);
-#endif
 
 	if (new_api == RenderAPI::OpenGL || new_api == RenderAPI::Vulkan)
 	{
@@ -473,9 +415,6 @@ static void CloseGSDevice(bool clear_state)
 	emucorex::android::SetPerformanceGpuState({}, false);
 #endif
 
-#ifndef __ANDROID__
-	ImGuiManager::Shutdown(clear_state);
-#endif
 	g_gs_device->Destroy();
 	g_gs_device.reset();
 }
@@ -1067,9 +1006,6 @@ void GSResizeDisplayWindow(u32 width, u32 height, float scale)
 {
 	GSDrainBackQueue();
 	g_gs_device->ResizeWindow(width, height, scale);
-#ifndef __ANDROID__
-	ImGuiManager::WindowResized();
-#endif
 }
 
 void GSUpdateDisplayWindow()
@@ -1080,10 +1016,6 @@ void GSUpdateDisplayWindow()
 		Host::ReportErrorAsync("Error", TRANSLATE_SV("GS", "Failed to change window after update. The log may contain more information."));
 		return;
 	}
-
-#ifndef __ANDROID__
-	ImGuiManager::WindowResized();
-#endif
 }
 
 void GSSetVSyncMode(GSVSyncMode mode, bool allow_present_throttle)
@@ -1126,17 +1058,6 @@ std::vector<GSAdapterInfo> GSGetAdapterInfo(GSRendererType renderer)
 	std::vector<GSAdapterInfo> ret;
 	switch (renderer)
 	{
-#ifdef _WIN32
-		case GSRendererType::DX11:
-		case GSRendererType::DX12:
-		{
-			auto factory = D3D::CreateFactory(false);
-			if (factory)
-				ret = D3D::GetAdapterInfo(factory.get());
-		}
-		break;
-#endif
-
 #ifdef ENABLE_OPENGL
 		case GSRendererType::OGL:
 		{
@@ -1149,14 +1070,6 @@ std::vector<GSAdapterInfo> GSGetAdapterInfo(GSRendererType renderer)
 		case GSRendererType::VK:
 		{
 			ret = GSDeviceVK::GetAdapterInfo();
-		}
-		break;
-#endif
-
-#ifdef __APPLE__
-		case GSRendererType::Metal:
-		{
-			ret = GetMetalAdapterList();
 		}
 		break;
 #endif
@@ -1386,15 +1299,6 @@ void GSUpdateConfig(const Pcsx2Config::GSOptions& new_config)
 
 	GSApplyCopyRoadBlendingCap(GSConfig);
 
-#ifndef __ANDROID__
-	// Handle OSD scale changes by pushing a window resize through.
-	if (new_config.OsdScale != old_config.OsdScale)
-		ImGuiManager::RequestScaleUpdate();
-
-	if (new_config.OsdFontPath != old_config.OsdFontPath)
-		ImGuiManager::ReloadFonts();
-#endif
-
 	// Options which need a full teardown/recreate.
 	if (!GSConfig.RestartOptionsAreEqual(old_config) || GSDecideBackThreadFor(GSConfig,GSCurrentRenderer).on!=GSConfig.BackThreadResolved)
 	{
@@ -1485,14 +1389,9 @@ void GSUpdateConfig(const Pcsx2Config::GSOptions& new_config)
 
 	if (GSConfig.OsdShowGPU && !old_config.OsdShowGPU)
 	{
-#ifdef __ANDROID__
 		GSConfig.OsdShowGPU = emucorex::android::IsPerformanceGpuTimingRequested() &&
 			g_gs_device->SetGPUTimingEnabled(true);
 		emucorex::android::SetPerformanceGpuState(g_gs_device->GetName(), GSConfig.OsdShowGPU);
-#else
-		if (!g_gs_device->SetGPUTimingEnabled(GSConfig.OsdShowGPU))
-			GSConfig.OsdShowGPU = false;
-#endif
 	}
 
 	if (GSConfig.OsdShowGPUStats != old_config.OsdShowGPUStats)
@@ -1536,66 +1435,6 @@ bool GSSaveSnapshotToMemory(u32 window_width, u32 window_height, bool apply_aspe
 		width, height, pixels);
 }
 
-#ifdef _WIN32
-
-void* GSAllocateWrappedMemory(size_t size, size_t repeat)
-{
-    SYSTEM_INFO si;
-    GetSystemInfo(&si);
-    if (size == 0 || repeat == 0 || size > static_cast<size_t>(-1) / repeat ||
-        size % si.dwAllocationGranularity != 0)
-        return nullptr;
-
-    // The section handle is allocation-local; mapped views retain its lifetime.
-    const HANDLE fh = CreateFileMapping(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE,
-        static_cast<DWORD>(static_cast<u64>(size) >> 32), static_cast<DWORD>(size), nullptr);
-    if (!fh)
-        return nullptr;
-
-    u8* const base = static_cast<u8*>(VirtualAlloc2(GetCurrentProcess(), nullptr, repeat * size,
-        MEM_RESERVE | MEM_RESERVE_PLACEHOLDER, PAGE_NOACCESS, nullptr, 0));
-    if (!base)
-    {
-        CloseHandle(fh);
-        return nullptr;
-    }
-
-    for (size_t i = 0; i < repeat; i++)
-    {
-        u8* const addr = base + i * size;
-        const bool needs_split = i + 1 < repeat;
-        const bool split = needs_split && VirtualFreeEx(GetCurrentProcess(), addr, size,
-            MEM_RELEASE | MEM_PRESERVE_PLACEHOLDER);
-        if ((needs_split && !split) || !MapViewOfFile3(fh, GetCurrentProcess(), addr, 0, size,
-                MEM_REPLACE_PLACEHOLDER, PAGE_READWRITE, nullptr, 0))
-        {
-            // Release each completed view directly. The unmapped tail is one placeholder,
-            // or two if this iteration split successfully before MapViewOfFile3 failed.
-            for (size_t j = 0; j < i; j++)
-                UnmapViewOfFile2(GetCurrentProcess(), base + j * size, 0);
-            VirtualFreeEx(GetCurrentProcess(), addr, 0, MEM_RELEASE);
-            if (split)
-                VirtualFreeEx(GetCurrentProcess(), addr + size, 0, MEM_RELEASE);
-            CloseHandle(fh);
-            return nullptr;
-        }
-    }
-
-    CloseHandle(fh);
-    return base;
-}
-
-void GSFreeWrappedMemory(void* ptr, size_t size, size_t repeat)
-{
-    if (!ptr)
-        return;
-    // Flag zero releases each mapped view's VA range without leaving placeholders.
-    for (size_t i = 0; i < repeat; i++)
-        UnmapViewOfFile2(GetCurrentProcess(), static_cast<u8*>(ptr) + i * size, 0);
-}
-
-#else
-
 #include <sys/mman.h>
 #include <sys/stat.h>
 #include <fcntl.h>
@@ -1612,21 +1451,9 @@ void* GSAllocateWrappedMemory(size_t size, size_t repeat)
         return nullptr;
 
     const char* file_name = "/GS.mem";
-#ifndef __ANDROID__
-    const int fd = shm_open(file_name, O_RDWR | O_CREAT | O_EXCL, 0600);
-    if (fd < 0)
-        return nullptr;
-    shm_unlink(file_name);
-    if (ftruncate(fd, repeat * size) < 0)
-    {
-        close(fd);
-        return nullptr;
-    }
-#else
     const int fd = ASharedMemory_create(file_name, repeat * size);
     if (fd < 0)
         return nullptr;
-#endif
 
     void* const fifo = mmap(nullptr, size * repeat, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
     if (fifo == MAP_FAILED)
@@ -1659,8 +1486,6 @@ void GSFreeWrappedMemory(void* ptr, size_t size, size_t repeat)
     if (ptr)
         munmap(ptr, size * repeat);
 }
-
-#endif
 
 std::pair<u8, u8> GSGetRGBA8AlphaMinMax(const void* data, u32 width, u32 height, u32 stride)
 {

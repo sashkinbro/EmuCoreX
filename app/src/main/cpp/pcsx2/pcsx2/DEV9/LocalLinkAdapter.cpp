@@ -13,16 +13,12 @@
 #include <cstring>
 #include <random>
 
-#ifdef _WIN32
-#include <ws2tcpip.h>
-#else
 #include <arpa/inet.h>
 #include <cerrno>
 #include <fcntl.h>
 #include <netdb.h>
 #include <sys/socket.h>
 #include <unistd.h>
-#endif
 
 namespace
 {
@@ -198,25 +194,12 @@ bool LocalLinkAdapter::isInitialised()
 
 bool LocalLinkAdapter::OpenSocket()
 {
-#ifdef _WIN32
-	WSADATA data{};
-	if (WSAStartup(MAKEWORD(2, 2), &data) != 0)
-		return false;
-	m_wsa_started = true;
-	m_socket = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
-	if (m_socket == INVALID_SOCKET)
-		return false;
-	u_long non_blocking = 1;
-	if (ioctlsocket(m_socket, FIONBIO, &non_blocking) != 0)
-		return false;
-#else
 	m_socket = socket(AF_INET, SOCK_DGRAM, 0);
 	if (m_socket < 0)
 		return false;
 	const int flags = fcntl(m_socket, F_GETFL, 0);
 	if (flags < 0 || fcntl(m_socket, F_SETFL, flags | O_NONBLOCK) < 0)
 		return false;
-#endif
 	const int reuse = 1;
 	setsockopt(m_socket, SOL_SOCKET, SO_REUSEADDR, reinterpret_cast<const char*>(&reuse), sizeof(reuse));
 	return true;
@@ -338,24 +321,11 @@ void LocalLinkAdapter::close()
 		return;
 	m_initialized.store(false, std::memory_order_release);
 	std::lock_guard socket_lock(m_socket_mutex);
-#ifdef _WIN32
-	if (m_socket != INVALID_SOCKET)
-	{
-		closesocket(m_socket);
-		m_socket = INVALID_SOCKET;
-	}
-	if (m_wsa_started)
-	{
-		WSACleanup();
-		m_wsa_started = false;
-	}
-#else
 	if (m_socket >= 0)
 	{
 		::close(m_socket);
 		m_socket = -1;
 	}
-#endif
 }
 
 void LocalLinkAdapter::SendHelloIfNeeded(bool force)
@@ -427,11 +397,7 @@ bool LocalLinkAdapter::ReceiveDatagram(NetPacket* pkt, bool* had_datagram)
 	*had_datagram = false;
 	std::array<u8, sizeof(WireHeader) + MAX_FRAGMENT_PAYLOAD> datagram{};
 	sockaddr_in source{};
-#ifdef _WIN32
-	int source_size = sizeof(source);
-#else
 	socklen_t source_size = sizeof(source);
-#endif
 	int size;
 	{
 		std::lock_guard socket_lock(m_socket_mutex);

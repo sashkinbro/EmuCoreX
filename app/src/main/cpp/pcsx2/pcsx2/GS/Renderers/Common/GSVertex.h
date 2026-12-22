@@ -21,14 +21,7 @@ struct alignas(32) GSVertex
 			u32 FOG;        // FOG:28
 		};
 
-#if defined(ARCH_X86)
-#if _M_SSE >= 0x500
-		__m256i mx;
-#endif
-		__m128i m[2];
-#elif defined(ARCH_ARM64)
 		int32x4_t m[2];
-#endif
 	};
 };
 
@@ -55,7 +48,6 @@ __forceinline_odr bool GSVertexIsRejected(const GSVector4i& bbox, const GSVector
 	const GSVector4i& v0, const GSVector4i& v1, const GSVector4i& v2)
 {
 	const GSVector4i bbox_ex = bbox + GSVector4i(0, 0, 1, 1);
-#if defined(ARCH_ARM64)
 	// Combine clipping and empty bounds before reducing the SIMD result. Cached
 	// XY pairs need only 64-bit equality, rather than three 128-bit reductions.
 	const int32x2_t lo = vmax_s32(vget_low_s32(bbox_ex.v4s), vget_low_s32(scissor.v4s));
@@ -72,14 +64,6 @@ __forceinline_odr bool GSVertexIsRejected(const GSVector4i& bbox, const GSVector
 		valid = vbic_u32(valid, vreinterpret_u32_u64(equal));
 	}
 	return vminv_u32(valid) == 0;
-#else
-	bool rejected = !bbox_ex.rintersects(scissor);
-	if constexpr (primclass == GS_TRIANGLE_CLASS || primclass == GS_SPRITE_CLASS)
-		rejected |= bbox.rempty();
-	if constexpr (primclass == GS_TRIANGLE_CLASS)
-		rejected |= v0.eq(v1) | v1.eq(v2) | v0.eq(v2);
-	return rejected;
-#endif
 }
 
 __forceinline_odr GSVector4i GetVertexZ(const GSVertex& v)

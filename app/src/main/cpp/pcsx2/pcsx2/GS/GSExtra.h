@@ -13,15 +13,6 @@
 template <typename T>
 __forceinline bool BitEqual(const T& a, const T& b)
 {
-#if _M_SSE >= 0x501
-	if (alignof(T) >= 32)
-	{
-		GSVector8i eq = GSVector8i::xffffffff();
-		for (size_t i = 0; i < sizeof(T) / 32; i++)
-			eq &= reinterpret_cast<const GSVector8i*>(&a)[i].eq8(reinterpret_cast<const GSVector8i*>(&b)[i]);
-		return eq.alltrue();
-	}
-#endif
 	GSVector4i eq = GSVector4i::xffffffff();
 	if (alignof(T) >= 16)
 	{
@@ -124,15 +115,11 @@ std::pair<u8, u8> GSGetRGBA8AlphaMinMax(const void* data, u32 width, u32 height,
 
 // clang-format off
 
-#ifdef _MSC_VER
-	#define ALIGN_STACK(n) alignas(n) int dummy__; (void)dummy__;
-#else
-	#ifdef __GNUC__
+#ifdef __GNUC__
 		// GCC removes the variable as dead code and generates some warnings.
 		// Stack is automatically realigned due to SSE/AVX operations
 		#define ALIGN_STACK(n) (void)0;
-	#else
+#else
 		// TODO Check clang behavior
 		#define ALIGN_STACK(n) alignas(n) int dummy__;
-	#endif
 #endif

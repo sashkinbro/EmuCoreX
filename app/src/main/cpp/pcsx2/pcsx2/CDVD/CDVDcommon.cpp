@@ -27,9 +27,6 @@
 #include "fmt/format.h"
 
 // TODO: FIXME! Should be platform specific.
-#ifdef _WIN32
-#include "common/RedtapeWindows.h"
-#endif
 
 #define ENABLE_TIMESTAMPS
 
@@ -291,24 +288,6 @@ void cdvdUnlock()
 
 void CDVDsys_SetFile(CDVD_SourceType srctype, std::string newfile)
 {
-#ifdef WIN32
-	if (Path::IsAbsolute(newfile))
-	{
-		const auto splitPath = Path::SplitNativePath(newfile);
-		// GetDriveType() Requires trailing backslashes
-		const auto root = fmt::format("{}\\", splitPath.at(0));
-
-		const auto driveType = GetDriveType(StringUtil::UTF8StringToWideString(root).c_str());
-		if (driveType == DRIVE_REMOVABLE)
-		{
-			Host::AddIconOSDMessage("RemovableDriveWarning", ICON_FA_TRIANGLE_EXCLAMATION,
-				TRANSLATE_SV("CDVD", "Game disc location is on a removable drive, performance issues such as jittering "
-									 "and freezing may occur."),
-				Host::OSD_WARNING_DURATION);
-		}
-	}
-#endif
-
 	m_SourceFilename[enum_cast(srctype)] = std::move(newfile);
 }
 
@@ -381,11 +360,7 @@ bool DoCDVDopen(Error* error)
 #ifdef ENABLE_TIMESTAMPS
 	std::time_t curtime_t = std::time(nullptr);
 	struct tm curtime = {};
-#ifdef _MSC_VER
-	localtime_s(&curtime, &curtime_t);
-#else
 	localtime_r(&curtime_t, &curtime);
-#endif
 
 	temp += StringUtil::StdStringFromFormat(" (%04d-%02d-%02d %02d-%02d-%02d)",
 		curtime.tm_year + 1900, curtime.tm_mon + 1, curtime.tm_mday,

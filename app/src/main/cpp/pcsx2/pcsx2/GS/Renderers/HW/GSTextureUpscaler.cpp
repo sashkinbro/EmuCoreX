@@ -37,12 +37,8 @@
 #include <limits>
 #include <utility>
 
-#if defined(_M_ARM64) || defined(__aarch64__)
 #include <arm_neon.h>
 #define GSTU_NEON 1
-#else
-#define GSTU_NEON 0
-#endif
 
 #if defined(__clang__)
 #pragma clang fp contract(off)

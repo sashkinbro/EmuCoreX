@@ -23,11 +23,6 @@
 // other stuff - no known problems.
 //----------------------------------------------------------------
 
-
-#if !defined(__ANDROID__)
-using namespace x86Emitter;
-#endif
-
 // Set overflow flag (define only if FPU_RESULT is 1)
 #define FPU_FLAGS_OVERFLOW 1
 // Set underflow flag (define only if FPU_RESULT is 1)

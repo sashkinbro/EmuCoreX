@@ -8,12 +8,7 @@
 
 #include <cstring>
 
-#ifdef _WIN32
-#include "common/RedtapeWindows.h"
-#include <winsock2.h>
-#else
 #include <arpa/inet.h>
-#endif
 
 namespace PacketReader::NetLib
 {

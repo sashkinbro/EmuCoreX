@@ -1,7 +1,6 @@
 // SPDX-FileCopyrightText: 2002-2026 PCSX2 Dev Team
 // SPDX-License-Identifier: GPL-3.0+
 
-#include "common/CocoaTools.h"
 #include "common/FileSystem.h"
 #include "common/Path.h"
 #include "common/SettingsInterface.h"
@@ -19,11 +18,6 @@
 
 #include "fmt/format.h"
 #include <cctype>
-#ifdef _WIN32
-#include "common/RedtapeWindows.h"
-#include <KnownFolders.h>
-#include <ShlObj.h>
-#endif
 
 // This macro is actually useful for about any and every possible application of C++ equality operators.
 // Stuck here because of legacy code, new code shouldn't rely on it, it's difficult to read.
@@ -2301,14 +2295,6 @@ void EmuFolders::SetAppRoot()
 	std::string program_path = FileSystem::GetProgramPath();
 	Console.WriteLnFmt("Program Path: {}", program_path);
 	AppRoot = Path::Canonicalize(Path::GetDirectory(program_path));
-#ifdef __APPLE__
-	const auto bundle_path = CocoaTools::GetNonTranslocatedBundlePath();
-	if (bundle_path.has_value())
-	{
-		// On macOS, override with the bundle path if launched from a bundle.
-		AppRoot = StringUtil::EndsWithNoCase(*bundle_path, ".app") ? Path::GetDirectory(*bundle_path) : *bundle_path;
-	}
-#endif
 
 	// logging of directories in case something goes wrong super early
 	Console.WriteLnFmt("AppRoot Directory: {}", AppRoot);
@@ -2316,19 +2302,11 @@ void EmuFolders::SetAppRoot()
 
 bool EmuFolders::SetResourcesDirectory()
 {
-#ifndef __APPLE__
 #ifndef PCSX2_APP_DATADIR
 	// On Windows/Linux, these are in the binary directory.
 	Resources = Path::Combine(AppRoot, "resources");
 #else
 	Resources = Path::Canonicalize(Path::Combine(AppRoot, PCSX2_APP_DATADIR "/resources"));
-#endif
-#else
-	// On macOS, this is in the bundle resources directory.
-	if (auto resources = CocoaTools::GetResourcePath())
-		Resources = *resources;
-	else
-		Resources = Path::Combine(AppRoot, "resources");
 #endif
 
 	Console.WriteLnFmt("Resources Directory: {}", Resources);
@@ -2372,16 +2350,6 @@ bool EmuFolders::SetDataDirectory(Error* error)
 		// Also check if the user has overriden the DataRoot path.
 		if (EmuConfig.CustomDataPath.empty())
 		{
-#if defined(_WIN32)
-			// On Windows, use My Documents\PCSX2 to match old installs.
-			PWSTR documents_directory;
-			if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_Documents, 0, NULL, &documents_directory)))
-			{
-				if (std::wcslen(documents_directory) > 0)
-					DataRoot = Path::Combine(StringUtil::WideStringToUTF8String(documents_directory), "PCSX2");
-				CoTaskMemFree(documents_directory);
-			}
-#elif defined(__linux__) || defined(__FreeBSD__)
 			// Use $XDG_CONFIG_HOME/PCSX2 if it exists.
 			const char* xdg_config_home = getenv("XDG_CONFIG_HOME");
 			if (xdg_config_home && Path::IsAbsolute(xdg_config_home))
@@ -2402,12 +2370,6 @@ bool EmuFolders::SetDataDirectory(Error* error)
 					DataRoot = Path::RealPath(Path::Combine(config_dir, "PCSX2"));
 				}
 			}
-#elif defined(__APPLE__)
-			static constexpr char MAC_DATA_DIR[] = "Library/Application Support/PCSX2";
-			const char* home_dir = getenv("HOME");
-			if (home_dir)
-				DataRoot = Path::RealPath(Path::Combine(home_dir, MAC_DATA_DIR));
-#endif
 			}
 			else // Otherwise use the custom path provided by the user
 				DataRoot = Path::RealPath(Path::Combine(EmuConfig.CustomDataPath, "PCSX2"));
@@ -2416,7 +2378,6 @@ bool EmuFolders::SetDataDirectory(Error* error)
 	// Couldn't determine the data directory, or using portable mode? fallback to portable.
 	if (DataRoot.empty())
 	{
-#if defined(__linux__)
 		// Special check if we're on appimage
 		// always make sure that DataRoot
 		// is adjacent next to the appimage
@@ -2427,9 +2388,6 @@ bool EmuFolders::SetDataDirectory(Error* error)
 		}
 		else
 			DataRoot = Path::Combine(AppRoot, GetPortableModePath());
-#else
-		DataRoot = Path::Combine(AppRoot, GetPortableModePath());
-#endif
 	}
 
 	// Inis is always below the data root

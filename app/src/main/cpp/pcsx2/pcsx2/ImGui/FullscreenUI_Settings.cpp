@@ -21,9 +21,6 @@
 #include "DEV9/ATA/HddCreate.h"
 #include "DEV9/pcap_io.h"
 #include "DEV9/sockets.h"
-#ifdef _WIN32
-#include "DEV9/Win32/tap.h"
-#endif
 
 #include "common/Console.h"
 #include "common/Error.h"
@@ -2755,36 +2752,22 @@ void FullscreenUI::DrawGraphicsSettingsPage(SettingsInterface* bsi, bool show_ad
 {
 	static constexpr const char* s_renderer_names[] = {
 		FSUI_NSTR("Automatic (Default)"),
-#ifdef _WIN32
-		FSUI_NSTR("Direct3D 11 (Legacy)"),
-		FSUI_NSTR("Direct3D 12"),
-#endif
 #ifdef ENABLE_OPENGL
 		FSUI_NSTR("OpenGL"),
 #endif
 #ifdef ENABLE_VULKAN
 		FSUI_NSTR("Vulkan"),
 #endif
-#ifdef __APPLE__
-		FSUI_NSTR("Metal"),
-#endif
 		FSUI_NSTR("Software Renderer"),
 		FSUI_NSTR("Null"),
 	};
 	static constexpr const char* s_renderer_values[] = {
 		"-1", //GSRendererType::Auto,
-#ifdef _WIN32
-		"3", //GSRendererType::DX11,
-		"15", //GSRendererType::DX12,
-#endif
 #ifdef ENABLE_OPENGL
 		"12", //GSRendererType::OGL,
 #endif
 #ifdef ENABLE_VULKAN
 		"14", //GSRendererType::VK,
-#endif
-#ifdef __APPLE__
-		"17", //GSRendererType::Metal,
 #endif
 		"13", //GSRendererType::SW,
 		"11", //GSRendererType::Null
@@ -3528,10 +3511,6 @@ void FullscreenUI::DrawOSDSettingsPage()
 	DrawToggleSetting(bsi, FSUI_ICONSTR(ICON_FA_PLAY, "Show Status Indicators"),
 		FSUI_CSTR("Shows indicators when fast forwarding, pausing, and other abnormal states are active."), "EmuCore/GS",
 		"OsdShowIndicators", true);
-#ifdef _WIN32
-	DrawToggleSetting(bsi, FSUI_ICONSTR(ICON_FA_BUG, "Show GPU Debug Info"),
-		FSUI_CSTR("Shows debug information about the renderer."), "EmuCore/GS", "OsdShowGPUDebug", false);
-#endif
 	DrawToggleSetting(bsi, FSUI_ICONSTR(ICON_FA_IMAGE, "Show GPU Pipeline Statistics"),
 		FSUI_CSTR("Shows the host's GPU pipeline statistics."), "EmuCore/GS", "OsdShowGPUStats", false);
 	DrawToggleSetting(bsi, FSUI_ICONSTR(ICON_PF_HEARTBEAT_ALT, "Show Frame Times"),
@@ -3832,20 +3811,6 @@ void FullscreenUI::DrawNetworkHDDSettingsPage()
 			}
 		}
 
-#ifdef _WIN32
-		std::vector<AdapterEntry> tap_adapters = TAPAdapter::GetAdapters();
-		if (!tap_adapters.empty())
-		{
-			// Sort adapters alphabetically by name
-			std::sort(tap_adapters.begin(), tap_adapters.end(),
-				[](const AdapterEntry& a, const AdapterEntry& b) { return a.name < b.name; });
-
-			adapter_lists.emplace_back(tap_adapters);
-			api_types.emplace_back(Pcsx2Config::DEV9Options::NetApi::TAP);
-			api_display_names.emplace_back("TAP");
-		}
-#endif
-
 		std::vector<AdapterEntry> socket_adapters = SocketAdapter::GetAdapters();
 		if (!socket_adapters.empty())
 		{
@@ -4010,10 +3975,6 @@ void FullscreenUI::DrawNetworkHDDSettingsPage()
 	const std::string final_api = bsi->GetStringValue("DEV9/Eth", "EthApi", "Unset");
 	if (final_api == "PCAP Bridged" || final_api == "PCAP Switched")
 		adapter_options = PCAPAdapter::GetAdapterOptions();
-#ifdef _WIN32
-	else if (final_api == "TAP")
-		adapter_options = TAPAdapter::GetAdapterOptions();
-#endif
 	else if (final_api == "Sockets")
 		adapter_options = SocketAdapter::GetAdapterOptions();
 
@@ -4334,35 +4295,8 @@ void FullscreenUI::OpenMemoryCardCreateDialog()
 							return;
 					}
 
-#ifdef _WIN32
-					// On Windows, show NTFS compression option for only file options (not folder)
-					if (type == MemoryCardType::File)
-					{
-						ImGuiFullscreen::ChoiceDialogOptions compression_options;
-						compression_options.emplace_back(FSUI_STR("Yes - Enable NTFS compression"), true);
-						compression_options.emplace_back(FSUI_STR("No - Disable NTFS compression"), false);
-
-						OpenChoiceDialog(FSUI_ICONSTR(ICON_FA_BOX_ARCHIVE, "Use NTFS Compression?"),
-							false, std::move(compression_options),
-							[name, type, file_type](s32 compression_index, const std::string& compression_title, bool compression_checked) {
-								if (compression_index < 0)
-									return;
-
-								const bool use_compression = (compression_index == 0); // 0 = Yes, 1 = No
-								DoCreateMemoryCard(name, type, file_type, use_compression);
-								CloseChoiceDialog();
-							});
-						return;
-					}
-					else
-					{
-						DoCreateMemoryCard(name, type, file_type, false);
-						CloseChoiceDialog();
-					}
-#else
 					DoCreateMemoryCard(name, type, file_type, false);
 					CloseChoiceDialog();
-#endif
 				});
 		});
 }
@@ -4393,14 +4327,6 @@ void FullscreenUI::DoCreateMemoryCard(std::string name, MemoryCardType type, Mem
 		ShowToast(ICON_FA_TRIANGLE_EXCLAMATION, FSUI_STR("Failed to create the Memory Card, the log may contain more information."));
 		return;
 	}
-
-#ifdef _WIN32
-	if (type == MemoryCardType::File && use_ntfs_compression)
-	{
-		const std::string full_path = Path::Combine(EmuFolders::MemoryCards, name_str);
-		FileSystem::SetPathCompression(full_path.c_str(), true);
-	}
-#endif
 
 	ShowToast(ICON_FA_CIRCLE_CHECK, fmt::format(FSUI_FSTR("Memory Card '{}' created."), name));
 }
@@ -4688,17 +4614,6 @@ void FullscreenUI::DrawAchievementsLoginWindow()
 
 void FullscreenUI::DrawAchievementsSettingsPage(std::unique_lock<std::mutex>& settings_lock)
 {
-#ifdef ENABLE_RAINTEGRATION
-	if (Achievements::IsUsingRAIntegration())
-	{
-		BeginMenuButtons();
-		ActiveButton(FSUI_ICONSTR(ICON_FA_BAN, "RAIntegration is being used instead of the built-in achievements implementation."), false,
-			false, LAYOUT_MENU_BUTTON_HEIGHT_NO_SUMMARY);
-		EndMenuButtons();
-		return;
-	}
-#endif
-
 	SettingsInterface* bsi = GetEditingSettingsInterface();
 	bool check_challenge_state = false;
 	const bool global_settings = !IsEditingGameSettings(bsi);
@@ -5092,13 +5007,6 @@ void FullscreenUI::DrawControllerSettingsPage()
 	DrawToggleSetting(bsi, FSUI_ICONSTR(ICON_FA_LIGHTBULB, "Enable DualSense Player LED"),
 		FSUI_CSTR("Enable/Disable the Player LED on DualSense controllers."), "InputSources", "SDLPS5PlayerLED", true,
 		bsi->GetBoolValue("InputSources", "SDLControllerEnhancedMode", true), true);
-#ifdef _WIN32
-	DrawToggleSetting(bsi, FSUI_ICONSTR(ICON_FA_GEAR, "Enable SDL Raw Input"), FSUI_CSTR("Allow SDL to use raw access to input devices."),
-		"InputSources", "SDLRawInput", false, bsi->GetBoolValue("InputSources", "SDL", true), false);
-	DrawToggleSetting(bsi, FSUI_ICONSTR(ICON_FA_GEAR, "Enable XInput Input Source"),
-		FSUI_CSTR("The XInput source provides support for XBox 360/XBox One/XBox Series controllers."), "InputSources", "XInput", false,
-		true, false);
-#endif
 
 	MenuHeading(FSUI_CSTR("Multitap"));
 	DrawToggleSetting(bsi, FSUI_ICONSTR(ICON_FA_SQUARE_PLUS, "Multitap on Console Port 1"),

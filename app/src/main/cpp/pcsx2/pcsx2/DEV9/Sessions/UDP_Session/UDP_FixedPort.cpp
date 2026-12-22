@@ -14,12 +14,7 @@
 #include <netinet/in.h>
 #endif
 
-#ifdef _WIN32
-#include "common/RedtapeWindows.h"
-#include <winsock2.h>
-#else
 #include <unistd.h>
-#endif
 
 #include "UDP_Common.h"
 #include "UDP_FixedPort.h"
@@ -64,9 +59,7 @@ namespace Sessions
 
 		if (ret == SOCKET_ERROR)
 			Console.Error("DEV9: UDP: Failed to set SO_BROADCAST. Error: %d",
-#ifdef _WIN32
-				WSAGetLastError());
-#elif defined(__POSIX__)
+#if defined(__POSIX__)
 				errno);
 #endif
 
@@ -185,9 +178,7 @@ namespace Sessions
 		open.store(false);
 		if (client != INVALID_SOCKET)
 		{
-#ifdef _WIN32
-			closesocket(client);
-#elif defined(__POSIX__)
+#if defined(__POSIX__)
 			::close(client);
 #endif
 			client = INVALID_SOCKET;

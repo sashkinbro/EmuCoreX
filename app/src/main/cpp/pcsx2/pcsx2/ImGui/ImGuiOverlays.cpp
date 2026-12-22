@@ -9,9 +9,6 @@
 #include "GS/GSCapture.h"
 #include "GS/GSVector.h"
 #include "GS/Renderers/Common/GSDevice.h"
-#ifdef _WIN32
-#include "GS/Renderers/DX12/GSDevice12.h"
-#endif
 #include "GS/Renderers/HW/GSTextureReplacements.h"
 #include "Host.h"
 #include "IconsFontAwesome.h"
@@ -508,18 +505,6 @@ __ri void ImGuiManager::DrawPerformanceOverlay(float& position_y, float scale, f
 
 			if (GSConfig.OsdShowGPUDebug)
 			{
-#ifdef _WIN32
-				if (g_gs_device->GetRenderAPI() == RenderAPI::D3D12)
-				{
-					GSDevice12* dev12 = static_cast<GSDevice12*>(g_gs_device.get());
-
-					s_gpu_debug_info_line.format("D3D12 Descriptor Heaps | SRV/UAV: {}/{} | RTV: {}/{} | DSV {}/{}",
-						dev12->GetDescriptorHeapManager().GetAllocatedDescriptors(), dev12->GetDescriptorHeapManager().GetNumDescriptors(),
-						dev12->GetRTVHeapManager().GetAllocatedDescriptors(), dev12->GetRTVHeapManager().GetNumDescriptors(),
-						dev12->GetDSVHeapManager().GetAllocatedDescriptors(), dev12->GetDSVHeapManager().GetNumDescriptors());
-					DRAW_LINE(osd_font, font_size, s_gpu_debug_info_line.c_str(), white_color);
-				}
-#endif
 			}
 
 			if (GSConfig.OsdShowGPUStats)
@@ -586,10 +571,6 @@ __ri void ImGuiManager::DrawPerformanceOverlay(float& position_y, float scale, f
 
 			if (GSConfig.OsdShowGPUDebug)
 			{
-#ifdef _WIN32
-				if (g_gs_device->GetRenderAPI() == RenderAPI::D3D12)
-					DRAW_LINE(osd_font, font_size, s_gpu_debug_info_line.c_str(), white_color);
-#endif
 			}
 
 			if (GSConfig.OsdShowGPUStats)
@@ -1832,11 +1813,7 @@ std::string SaveStateSelectorUI::GetSaveStateTimestampSummary(const std::time_t&
 {
 
 	std::tm tm_modification_local = {};
-#ifdef _MSC_VER
-	localtime_s(&tm_modification_local, &modification_time);
-#else
 	localtime_r(&modification_time, &tm_modification_local);
-#endif
 
 	const std::time_t current_time = std::time(nullptr);
 	const std::time_t time_since_save = current_time - std::mktime(&tm_modification_local);

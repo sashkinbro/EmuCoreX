@@ -35,11 +35,7 @@ static u32 s_frame_time_samples_since_last_update = 0;
 static Common::Timer s_last_update_time;
 static Common::Timer s_last_frame_time;
 
-#if defined(__ANDROID__)
 static constexpr bool DEFAULT_OPTIONAL_METRICS_ENABLED = false;
-#else
-static constexpr bool DEFAULT_OPTIONAL_METRICS_ENABLED = true;
-#endif
 
 // frame number, updated by the GS thread
 static u64 s_frame_number = 0;

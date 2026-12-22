@@ -14,15 +14,10 @@
 #include "ACRAM.h"
 #include "IopHw.h"
 
-#ifdef _WIN32
-#include "common/RedtapeWindows.h"
-#include <winioctl.h>
-#else
 #include <sys/types.h>
 #include <sys/mman.h>
 #include <err.h>
 #include <unistd.h>
-#endif
 
 #include <fcntl.h>
 #include <stdlib.h>
@@ -34,35 +29,9 @@
 #include "Config.h"
 #include "smap.h"
 
-#ifdef _WIN32
-#pragma warning(disable : 4244)
-#endif
-
 dev9Struct dev9;
 
 //#define HDD_48BIT
-
-#if defined(__i386__) && !defined(_WIN32)
-
-static __inline__ unsigned long long GetTickCount(void)
-{
-	unsigned long long int x;
-	__asm__ volatile("rdtsc"
-					 : "=A"(x));
-	return x;
-}
-
-#elif defined(__x86_64__) && !defined(_WIN32)
-
-static __inline__ unsigned long long GetTickCount(void)
-{
-	unsigned hi, lo;
-	__asm__ __volatile__("rdtsc"
-						 : "=a"(lo), "=d"(hi));
-	return ((unsigned long long)lo) | (((unsigned long long)hi) << 32);
-}
-
-#endif
 
 // clang-format off
 u8 eeprom[] = {
@@ -78,13 +47,8 @@ u8 eeprom[] = {
 };
 // clang-format on
 
-#ifdef _WIN32
-HANDLE hEeprom;
-HANDLE mapping;
-#else
 int hEeprom;
 int mapping;
-#endif
 
 bool isRunning = false;
 
@@ -114,41 +78,6 @@ s32 DEV9init()
 
 	FLASHinit();
 
-#ifdef _WIN32
-	hEeprom = CreateFile(
-		L"eeprom.dat",
-		GENERIC_READ | GENERIC_WRITE,
-		0,
-		NULL,
-		OPEN_EXISTING,
-		FILE_FLAG_WRITE_THROUGH,
-		NULL);
-
-	if (hEeprom == INVALID_HANDLE_VALUE)
-	{
-		dev9.eeprom = (u16*)eeprom;
-	}
-	else
-	{
-		mapping = CreateFileMapping(hEeprom, NULL, PAGE_READWRITE, 0, 0, NULL);
-		if (mapping == INVALID_HANDLE_VALUE)
-		{
-			CloseHandle(hEeprom);
-			dev9.eeprom = (u16*)eeprom;
-		}
-		else
-		{
-			dev9.eeprom = (u16*)MapViewOfFile(mapping, FILE_MAP_WRITE, 0, 0, 0);
-
-			if (dev9.eeprom == NULL)
-			{
-				CloseHandle(mapping);
-				CloseHandle(hEeprom);
-				dev9.eeprom = (u16*)eeprom;
-			}
-		}
-	}
-#else
 	hEeprom = open("eeprom.dat", O_RDWR, 0);
 
 	if (-1 == hEeprom)
@@ -165,7 +94,6 @@ s32 DEV9init()
 			dev9.eeprom = (u16*)eeprom;
 		}
 	}
-#endif
 
 	for (int rxbi = 0; rxbi < (SMAP_BD_SIZE / 8); rxbi++)
 	{

@@ -11,11 +11,6 @@
 
 #include <bit>
 
-
-#if !defined(__ANDROID__)
-using namespace x86Emitter;
-#endif
-
 extern int g_psxWriteOk;
 extern u32 g_psxMaxRecMem;
 

@@ -110,9 +110,4 @@ private:
 	bool m_enable_enhanced_reports = false;
 	bool m_use_raw_input = false;
 	bool m_enable_ps5_player_leds = false;
-
-#ifdef __APPLE__
-	bool m_enable_iokit_driver = false;
-	bool m_enable_mfi_driver = false;
-#endif
 };

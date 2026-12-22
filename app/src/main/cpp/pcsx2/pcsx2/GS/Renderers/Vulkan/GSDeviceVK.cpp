@@ -234,12 +234,8 @@ static std::mutex s_instance_mutex;
 // these lines too, straight to the app's crash.log.
 static void LogCreateStage(const char* stage)
 {
-#if defined(__ANDROID__)
 	if (EmuCoreXRecordVulkanStage)
 		EmuCoreXRecordVulkanStage(stage);
-#else
-	DEV_LOG("VK_CREATE {}", stage);
-#endif
 }
 
 // Pipelines built on the live cache, which a precompile worker may replace with a fuller one: held for the
@@ -845,11 +841,6 @@ bool GSDeviceVK::SelectDeviceExtensions(ExtensionList* extension_list, bool enab
 
 #endif
 
-#ifdef _WIN32
-	m_optional_extensions.vk_ext_full_screen_exclusive =
-		enable_surface && SupportsExtension(VK_EXT_FULL_SCREEN_EXCLUSIVE_EXTENSION_NAME, false);
-#endif
-
 	m_optional_extensions.vk_ext_fragment_shader_interlock = SupportsExtension(VK_EXT_FRAGMENT_SHADER_INTERLOCK_EXTENSION_NAME, false);
 	m_optional_extensions.vk_khr_vulkan_memory_model=SupportsExtension(VK_KHR_VULKAN_MEMORY_MODEL_EXTENSION_NAME,false);
 	m_optional_extensions.vk_ext_robustness2_null_descriptor=SupportsExtension(VK_EXT_ROBUSTNESS_2_EXTENSION_NAME,false);
@@ -1267,11 +1258,6 @@ bool GSDeviceVK::CreateDevice(VkSurfaceKHR surface, bool enable_validation_layer
 		m_spin_timestamp_scale = m_device_properties.limits.timestampPeriod;
 		if (m_optional_extensions.vk_ext_calibrated_timestamps)
 		{
-#ifdef _WIN32
-			LARGE_INTEGER Freq;
-			QueryPerformanceFrequency(&Freq);
-			m_queryperfcounter_to_ns = 1000000000.0 / static_cast<double>(Freq.QuadPart);
-#endif
 			CalibrateSpinTimestamp();
 		}
 	}
@@ -1413,14 +1399,10 @@ bool GSDeviceVK::ProcessDeviceExtensions()
 		if (std::find(begin, end, VK_TIME_DOMAIN_DEVICE_EXT) == end)
 			m_optional_extensions.vk_ext_calibrated_timestamps = false;
 		VkTimeDomainEXT preferred_types[] = {
-#ifdef _WIN32
-			VK_TIME_DOMAIN_QUERY_PERFORMANCE_COUNTER_EXT,
-#else
 #ifdef CLOCK_MONOTONIC_RAW
 			VK_TIME_DOMAIN_CLOCK_MONOTONIC_RAW_EXT,
 #endif
 			VK_TIME_DOMAIN_CLOCK_MONOTONIC_EXT,
-#endif
 		};
 		m_calibrated_timestamp_type = VK_TIME_DOMAIN_DEVICE_EXT;
 		for (VkTimeDomainEXT type : preferred_types)
@@ -1584,7 +1566,6 @@ bool GSDeviceVK::CreateCommandBuffers()
 
 bool GSDeviceVK::CreateGlobalDescriptorPool()
 {
-#ifdef __ANDROID__
 	static constexpr const VkDescriptorPoolSize pool_sizes[] = {
 		{VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC, 32},
 		{VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 32},
@@ -1594,17 +1575,6 @@ bool GSDeviceVK::CreateGlobalDescriptorPool()
 		{VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 256},
 	};
 	u32 max_sets = 32768;
-#else
-	static constexpr const VkDescriptorPoolSize pool_sizes[] = {
-		{VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC, 130},
-		{VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 130},
-		{VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 65536},
-		{VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE, 32768},
-		{VK_DESCRIPTOR_TYPE_INPUT_ATTACHMENT, 16384},
-		{VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 1024},
-	};
-	u32 max_sets = 131072;
-#endif
 
 	VkDescriptorPoolCreateInfo pool_create_info = {VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO, nullptr,
 		VK_DESCRIPTOR_POOL_CREATE_FREE_DESCRIPTOR_SET_BIT,
@@ -2999,21 +2969,12 @@ void GSDeviceVK::CalibrateSpinTimestamp()
 	if (maxDeviation >= MAX_MAX_DEVIATION)
 		Console.Warning("vkGetCalibratedTimestampsEXT returned high max deviation of %lluus", maxDeviation / 1000);
 	const double gpu_time = timestamps[0] * m_spin_timestamp_scale;
-#ifdef _WIN32
-	const double cpu_time = timestamps[1] * m_queryperfcounter_to_ns;
-#else
 	const double cpu_time = timestamps[1];
-#endif
 	m_spin_timestamp_offset = cpu_time - gpu_time;
 }
 
 u64 GSDeviceVK::GetCPUTimestamp()
 {
-#ifdef _WIN32
-	LARGE_INTEGER value = {};
-	QueryPerformanceCounter(&value);
-	return static_cast<u64>(static_cast<double>(value.QuadPart) * m_queryperfcounter_to_ns);
-#else
 #ifdef CLOCK_MONOTONIC_RAW
 	const bool use_raw = m_calibrated_timestamp_type == VK_TIME_DOMAIN_CLOCK_MONOTONIC_RAW_EXT;
 	const clockid_t clock = use_raw ? CLOCK_MONOTONIC_RAW : CLOCK_MONOTONIC;
@@ -3023,7 +2984,6 @@ u64 GSDeviceVK::GetCPUTimestamp()
 	timespec ts = {};
 	clock_gettime(clock, &ts);
 	return static_cast<u64>(ts.tv_sec) * 1000000000 + ts.tv_nsec;
-#endif
 }
 
 bool GSDeviceVK::AllocatePreinitializedGPUBuffer(u32 size, VkBuffer* gpu_buffer, VmaAllocation* gpu_allocation,
@@ -3623,9 +3583,6 @@ GSDevice::PresentResult GSDeviceVK::BeginPresent(bool frame_skip)
 void GSDeviceVK::EndPresent()
 {
 	FlushDeferredDraws(GSFlushCause::Present);
-#ifndef __ANDROID__
-	RenderImGui();
-#endif
 
 	VkCommandBuffer cmdbuffer = GetCurrentCommandBuffer();
 	vkCmdEndRenderPass(cmdbuffer);
@@ -4553,12 +4510,7 @@ bool GSDeviceVK::CheckFeatures()
 
 	// Mobile Vulkan drivers tend to emulate wide points/lines expensively, so keep the
 	// vertex-expansion path on Android.
-#ifdef __ANDROID__
 	const bool prefer_vertex_expansion_for_mobile = true;
-#else
-	const bool prefer_vertex_expansion_for_mobile =
-		(m_device_properties.vendorID == 0x5143u || m_device_properties.vendorID == 0x13B5u);
-#endif
 	if (prefer_vertex_expansion_for_mobile)
 	{
 		m_features.point_expand = false;
@@ -12207,11 +12159,7 @@ GSVulkanRoad::Capabilities GSDeviceVK::GetRoadCapabilities(u32 push_count) const
         .max_push_descriptors = push_count ? push_count : m_max_push_descriptors,
         .texture_barriers = static_cast<s8>(GSConfig.OverrideTextureBarriers),
         .disable_fetch = GSConfig.DisableFramebufferFetch,
-#if defined(__ANDROID__)
         .android = true,
-#else
-        .android = false,
-#endif
         .mobile_profile = IsMobileGPUProfile(), .overlap_probe = m_fetch_overlap_probe};
 }
 

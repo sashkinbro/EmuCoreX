@@ -262,17 +262,6 @@ bool Vulkan::LoadVulkanLibrary(Error* error)
 	}
 #endif
 
-#ifdef __APPLE__
-	// Check if a path to a specific Vulkan library has been specified.
-	char* libvulkan_env = getenv("LIBVULKAN_PATH");
-	if (libvulkan_env)
-		s_vulkan_library.Open(libvulkan_env, error);
-	if (!s_vulkan_library.IsOpen() &&
-		!s_vulkan_library.Open(DynamicLibrary::GetVersionedFilename("MoltenVK").c_str(), error))
-	{
-		return false;
-	}
-#else
 	// try versioned first, then unversioned.
 	if (!s_vulkan_library.IsOpen() &&
 		!s_vulkan_library.Open(DynamicLibrary::GetVersionedFilename("vulkan", 1).c_str(), error) &&
@@ -280,7 +269,6 @@ bool Vulkan::LoadVulkanLibrary(Error* error)
 	{
 		return false;
 	}
-#endif
 
 	bool required_functions_missing = false;
 #define VULKAN_MODULE_ENTRY_POINT(name, required) \

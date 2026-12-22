@@ -84,28 +84,12 @@ bool oakIsCalleeSavedRegister(int reg)
 
 bool oakIsCallerSaved(int id)
 {
-#if defined(__ANDROID__)
 	return id <= 15;
-#else
-#ifdef _WIN32
-	return id <= 2 || (id >= 8 && id <= 11);
-#else
-	return id <= 2 || id == 6 || id == 7 || (id >= 8 && id <= 11);
-#endif
-#endif
 }
 
 bool oakIsCallerSavedXmm(int id)
 {
-#if defined(__ANDROID__)
 	return true;
-#else
-#ifdef _WIN32
-	return id < 6;
-#else
-	return true;
-#endif
-#endif
 }
 
 thread_local oak::CodeGenerator* oakAsm;

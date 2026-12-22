@@ -497,12 +497,8 @@ void GSState::BackThreadLoop()
 	// thread inherited, which may be a single core and would re-serialize the split.
 	const u64 placed = VMManager::Internal::RegisterGSBackThread(&handle);
 #if !defined(EMUCOREX_DISABLE_GS_DIAGNOSTICS) && !defined(NDEBUG)
-#if defined(__linux__)
 	Console.WriteLn("GS: back thread starts on CPU mask 0x%llx (0 = any; re-placed when thread affinities are applied); first ran on CPU %d.",
 		static_cast<unsigned long long>(placed), sched_getcpu());
-#else
-	Console.WriteLn("GS: back thread starts on CPU mask 0x%llx (0 = any; re-placed when thread affinities are applied).", static_cast<unsigned long long>(placed));
-#endif
 #else
 	(void)placed;
 #endif
@@ -1485,7 +1481,6 @@ void GSState::GIFPackedRegHandlerXYZF2(const GIFPackedReg* RESTRICT r)
 	if (!skip || GSUtil::GetPrimClass(m_prev_env.PRIM.PRIM) != GSUtil::GetPrimClass(m_env.PRIM.PRIM) || (m_dirty_gs_regs & (1 << DIRTY_REG_XYOFFSET)))
 		CheckFlushes();
 
-#if defined(ARCH_ARM64)
 	// The packed GS register already exposes the exact scalar fields needed by
 	// GSVertex.  Loading the whole register and reshuffling it costs several
 	// NEON instructions on AArch64, while UV is intentionally preserved here.
@@ -1493,15 +1488,6 @@ void GSState::GIFPackedRegHandlerXYZF2(const GIFPackedReg* RESTRICT r)
 	m_v.XYZ.Y = r->XYZF2.Y;
 	m_v.XYZ.Z = r->XYZF2.Z;
 	m_v.FOG = r->XYZF2.F;
-#else
-	GSVector4i xy = GSVector4i::loadnt(r);
-	GSVector4i zf = xy.zwzw();
-
-	xy = xy.upl16(xy.srl<4>()).upl32(GSVector4i::load((int)m_v.UV));
-	zf = zf.srl32<4>() & GSVector4i::x00ffffff().upl32(GSVector4i::x000000ff());
-
-	m_v.m[1] = xy.upl32(zf);
-#endif
 
 	VertexKick<prim, auto_flush>(skip);
 }
@@ -1514,19 +1500,11 @@ void GSState::GIFPackedRegHandlerXYZ2(const GIFPackedReg* RESTRICT r)
 	if (!skip || GSUtil::GetPrimClass(m_prev_env.PRIM.PRIM) != GSUtil::GetPrimClass(m_env.PRIM.PRIM) || (m_dirty_gs_regs & (1 << DIRTY_REG_XYOFFSET)))
 		CheckFlushes();
 
-#if defined(ARCH_ARM64)
 	// Preserve UV/FOG and write the three fields directly.  This is bit-identical
 	// to the vector unpack below and avoids its shuffle chain on AArch64.
 	m_v.XYZ.X = r->XYZ2.X;
 	m_v.XYZ.Y = r->XYZ2.Y;
 	m_v.XYZ.Z = r->XYZ2.Z;
-#else
-	const GSVector4i xy = GSVector4i::loadnt(r);
-	const GSVector4i z = xy.zzzz();
-	const GSVector4i xyz = xy.upl16(xy.srl<4>()).upl32(z);
-
-	m_v.m[1] = xyz.upl64(GSVector4i::loadl(&m_v.UV));
-#endif
 
 	VertexKick<prim, auto_flush>(skip);
 }
@@ -1854,18 +1832,10 @@ void GSState::KickPackedBatch(const GIFPackedReg* RESTRICT r, u32 size)
 		m0 = GSPackSTQRGBA(r);
 		if constexpr (xyzf2)
 		{
-#if defined(ARCH_ARM64)
 			const uint8x16_t raw = vld1q_u8(reinterpret_cast<const u8*>(&r[2]));
 			const uint8x16x2_t table = {{raw, vreinterpretq_u8_u32(vshrq_n_u32(vreinterpretq_u32_u8(raw), 4))}};
 			const uint8x16_t indices = {0, 1, 4, 5, 24, 25, 26, 255, 255, 255, 255, 255, 28, 255, 255, 255};
 			m1 = GSVector4i(vreinterpretq_s32_u32(vsetq_lane_u32(static_cast<u32>(uvfog), vreinterpretq_u32_u8(vqtbl2q_u8(table, indices)), 2)));
-#else
-			GSVector4i xy = GSVector4i::loadl(&r[2].U64[0]);
-			GSVector4i zf = GSVector4i::loadl(&r[2].U64[1]);
-			xy = xy.upl16(xy.srl<4>()).upl32(GSVector4i::load(static_cast<int>(uvfog)));
-			zf = zf.srl32<4>() & GSVector4i::x00ffffff().upl32(GSVector4i::x000000ff());
-			m1 = xy.upl32(zf);
-#endif
 		}
 		else
 		{
@@ -1932,21 +1902,12 @@ void GSState::GIFPackedRegHandlerSTQRGBAXYZF2(const GIFPackedReg* RESTRICT r, u3
 #endif
 		m_v.m[0] = GSPackSTQRGBA(r); // TODO: only store the last one
 
-#if defined(ARCH_ARM64)
 		// A single complete XYZ/UV/FOG store avoids forwarding several narrow
 		// stores into the full vertex loads in VertexKick. UV is retained.
 		const uint8x16_t raw = vld1q_u8(reinterpret_cast<const u8*>(&r[2]));
 		const uint8x16x2_t table = {{raw, vreinterpretq_u8_u32(vshrq_n_u32(vreinterpretq_u32_u8(raw), 4))}};
 		const uint8x16_t indices = {0, 1, 4, 5, 24, 25, 26, 255, 255, 255, 255, 255, 28, 255, 255, 255};
 		m_v.m[1] = vreinterpretq_s32_u32(vsetq_lane_u32(m_v.UV, vreinterpretq_u32_u8(vqtbl2q_u8(table, indices)), 2));
-#else
-		GSVector4i xy = GSVector4i::loadl(&r[2].U64[0]);
-		GSVector4i zf = GSVector4i::loadl(&r[2].U64[1]);
-		xy = xy.upl16(xy.srl<4>()).upl32(GSVector4i::load((int)m_v.UV));
-		zf = zf.srl32<4>() & GSVector4i::x00ffffff().upl32(GSVector4i::x000000ff());
-
-		m_v.m[1] = xy.upl32(zf); // TODO: only store the last one
-#endif
 
 		VertexKick<prim, auto_flush>(r[2].XYZF2.Skip());
 
@@ -1997,17 +1958,9 @@ void GSState::GIFPackedRegHandlerSTQRGBAXYZ2(const GIFPackedReg* RESTRICT r, u32
 #endif
 		m_v.m[0] = GSPackSTQRGBA(r); // TODO: only store the last one
 
-#if defined(ARCH_ARM64)
 		m_v.XYZ.X = r[2].XYZ2.X;
 		m_v.XYZ.Y = r[2].XYZ2.Y;
 		m_v.XYZ.Z = r[2].XYZ2.Z;
-#else
-		const GSVector4i xy = GSVector4i::loadl(&r[2].U64[0]);
-		const GSVector4i z = GSVector4i::loadl(&r[2].U64[1]);
-		const GSVector4i xyz = xy.upl16(xy.srl<4>()).upl32(z);
-
-		m_v.m[1] = xyz.upl64(GSVector4i::loadl(&m_v.UV)); // TODO: only store the last one
-#endif
 
 		VertexKick<prim, auto_flush>(r[2].XYZ2.Skip());
 
@@ -5878,7 +5831,6 @@ __fi bool GSState::AllScaleKickApplies()
 
 void GSState::SyncKickFmmFromTrace(u32 shade)
 {
-#ifdef ARCH_ARM64
     const auto& t=m_fused_trace;
     m_vertex.fmm_valid=t.valid && t.indices==m_index.tail && t.key==shade &&
         t.vertexEnd<=m_vertex.tail && t.watermark<=t.vertexEnd;
@@ -5889,15 +5841,10 @@ void GSState::SyncKickFmmFromTrace(u32 shade)
         a.pmin=t.acc.pmin;a.pmax=t.acc.pmax;a.tmin=t.acc.tmin;a.tmax=t.acc.tmax;
         a.tnan=t.acc.tnan;a.cmin=t.acc.cmin;a.cmax=t.acc.cmax;
     }
-#else
-    m_vertex.fmm_valid=false;m_vertex.fmm_watermark=0;
-    (void)shade;
-#endif
 }
 
 void GSState::SyncTraceFromKickFmm(u32 shade)
 {
-#ifdef ARCH_ARM64
     auto& t=m_fused_trace;
     t.valid=m_vertex.fmm_valid;
     if(t.valid)
@@ -5908,9 +5855,6 @@ void GSState::SyncTraceFromKickFmm(u32 shade)
         t.watermark=m_vertex.fmm_watermark;t.indices=m_index.tail;
         t.vertexEnd=m_vertex.next;t.key=shade;
     }
-#else
-    (void)shade;
-#endif
 }
 
 template<GSVertexKernels::PackedLayout layout>
@@ -6094,18 +6038,13 @@ template <u32 prim, bool xyzf2>
 u32 GSState::KickPackedStripChunk(const GIFPackedReg* RESTRICT r, u32 remaining,
     VertexKickCursor& c, u64 uvfog, GSLimit24BitDepth depth, GSVector4i& last0, GSVector4i& last1)
 {
-#if defined(ARCH_ARM64)
     return KickPackedStripChunkParsed<prim>(r, remaining, c, GSCarryingVertex::TripleBatchParser<xyzf2>{uvfog, depth}, last0, last1);
-#else
-    return 0;
-#endif
 }
 
 template <u32 prim, class Parser>
 u32 GSState::KickPackedStripChunkParsed(const GIFPackedReg* RESTRICT r, u32 remaining,
     VertexKickCursor& c, const Parser& parser, GSVector4i& last0, GSVector4i& last1)
 {
-#if defined(ARCH_ARM64)
 	using namespace GSStripKickKernel;
 	static_assert(prim == GS_TRIANGLESTRIP || prim == GS_TRIANGLELIST || prim == GS_SPRITE);
 #if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
@@ -6206,9 +6145,6 @@ u32 GSState::KickPackedStripChunkParsed(const GIFPackedReg* RESTRICT r, u32 rema
 		temp_draw_rect = (accState == 2 ? rect : temp_draw_rect.runion(rect)).rintersect(m_context->scissor.in);
 	}
 	return count;
-#else
-	return 0;
-#endif
 }
 
 __forceinline void GSState::CheckCLUTValidity(u32 prim)

@@ -8,13 +8,7 @@
 
 struct fastjmp_buf
 {
-#if defined(_WIN32)
-	static constexpr std::size_t BUF_SIZE = 240;
-#elif defined(ARCH_ARM64)
 	static constexpr std::size_t BUF_SIZE = 168;
-#else
-	static constexpr std::size_t BUF_SIZE = 64;
-#endif
 
 	alignas(16) std::uint8_t buf[BUF_SIZE];
 };

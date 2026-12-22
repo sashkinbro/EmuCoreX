@@ -17,13 +17,8 @@
 class Error;
 class ProgressCallback;
 
-#ifdef _WIN32
-#define FS_OSPATH_SEPARATOR_CHARACTER '\\'
-#define FS_OSPATH_SEPARATOR_STR "\\"
-#else
 #define FS_OSPATH_SEPARATOR_CHARACTER '/'
 #define FS_OSPATH_SEPARATOR_STR "/"
-#endif
 
 enum FILESYSTEM_FILE_ATTRIBUTES
 {
@@ -200,14 +195,7 @@ namespace FileSystem
 	/// Deletes a symbolic link (either a file or directory).
 	bool DeleteSymbolicLink(const char* path, Error* error = nullptr);
 
-#ifdef _WIN32
-	// Path limit remover, but also converts to a wide string at the same time.
-	bool GetWin32Path(std::wstring* dest, std::string_view str);
-	std::wstring GetWin32Path(std::string_view str);
-#endif
-
 	/// Abstracts a POSIX file lock.
-#ifndef _WIN32
 	class POSIXLock
 	{
 	public:
@@ -218,5 +206,4 @@ namespace FileSystem
 	private:
 		int m_fd;
 	};
-#endif
 }; // namespace FileSystem

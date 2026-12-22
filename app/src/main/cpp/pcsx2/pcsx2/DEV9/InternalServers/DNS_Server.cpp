@@ -5,19 +5,13 @@
 #include <chrono>
 #include <thread>
 
-#ifdef _WIN32
-#include <ws2tcpip.h>
-#elif defined(__POSIX__)
+#if defined(__POSIX__)
 //Note that getaddrinfo_a() exists which allows asynchronous operation
 //however, that function is not standard POSIX, and is instead part of glibc
 //So we will run with getaddrinfo() in a thread ourself
 #include <sys/types.h>
 #include <sys/socket.h>
 #include <netdb.h>
-#endif
-
-#if defined(__FreeBSD__)
-#include <netinet/in.h>
 #endif
 
 #include "DNS_Server.h"
@@ -66,25 +60,12 @@ namespace InternalServers
 	DNS_Server::DNS_Server(std::function<void()> receivedcallback)
 		: callback{receivedcallback}
 	{
-#ifdef _WIN32
-		/* Use the MAKEWORD(lowbyte, highbyte) macro declared in Windef.h */
-		const WORD wVersionRequested = MAKEWORD(2, 2);
-
-		WSADATA wsaData{0};
-		const int err = WSAStartup(wVersionRequested, &wsaData);
-		if (err != 0)
-			Console.Error("DEV9: WSAStartup failed with error: %d\n", err);
-		else
-			wsa_init = true;
-#endif
 	}
 
 	//We remap 127.0.0.1 to the PC's IP address
 	//We specificly use the address assigned to
 	//the adapter we are using
-#ifdef _WIN32
-	void DNS_Server::Init(PIP_ADAPTER_ADDRESSES adapter)
-#elif defined(__POSIX__)
+#if defined(__POSIX__)
 	void DNS_Server::Init(ifaddrs* adapter)
 #endif
 	{
@@ -256,84 +237,9 @@ namespace InternalServers
 			delete retPay;
 			outstandingQueries--;
 		}
-
-#ifdef _WIN32
-		if (wsa_init)
-			WSACleanup();
-#endif
 	}
 
-#ifdef _WIN32
-	void DNS_Server::GetHost(const std::string& url, DNS_State* state)
-	{
-		//Need to convert to UTF16
-		const int size = MultiByteToWideChar(CP_UTF8, 0, url.c_str(), -1, nullptr, 0);
-		std::vector<wchar_t> converted_string(size);
-		MultiByteToWideChar(CP_UTF8, 0, url.c_str(), -1, converted_string.data(), converted_string.size());
-
-		ADDRINFOEX hints{0};
-		hints.ai_family = AF_INET;
-
-		GetAddrInfoExCallbackData* data = new GetAddrInfoExCallbackData();
-		data->state = state;
-		data->session = this;
-		data->url = url;
-
-		const int ret = GetAddrInfoEx(converted_string.data(), nullptr, NS_ALL, 0, &hints, (ADDRINFOEX**)&data->result, nullptr, &data->overlapped, &DNS_Server::GetAddrInfoExCallback, &data->cancelHandle);
-		if (ret == WSA_IO_PENDING)
-			return;
-		else
-			GetAddrInfoExCallback(ret, -1, &data->overlapped);
-	}
-
-	void __stdcall DNS_Server::GetAddrInfoExCallback(DWORD dwError, DWORD dwBytes, OVERLAPPED* lpOverlapped)
-	{
-		GetAddrInfoExCallbackData* data = reinterpret_cast<GetAddrInfoExCallbackData*>(lpOverlapped);
-
-		int remaining = -1;
-		switch (dwError)
-		{
-			case NO_ERROR:
-			{
-				ADDRINFOEX* addrInfo = (ADDRINFOEX*)data->result;
-				while (addrInfo != nullptr && addrInfo->ai_family != AF_INET)
-					addrInfo = addrInfo->ai_next;
-
-				if (addrInfo == nullptr)
-				{
-					Console.Error("DEV9: Internal DNS failed to find host %s", data->url.c_str());
-					Console.Error("DEV9: with unexpected error code %d", -1);
-					remaining = data->state->AddNoAnswer(data->url);
-					break;
-				}
-
-				sockaddr_in* sockaddr = (sockaddr_in*)addrInfo->ai_addr;
-				remaining = data->state->AddAnswer(data->url, *(IP_Address*)&sockaddr->sin_addr);
-				break;
-			}
-			case WSAHOST_NOT_FOUND:
-			case WSATRY_AGAIN: //Nonauthoritative host not found
-				Console.Error("DEV9: Internal DNS failed to find host %s", data->url.c_str());
-				remaining = data->state->AddNoAnswer(data->url);
-				break;
-			default:
-				Console.Error("DEV9: Internal DNS failed to find host %s", data->url.c_str());
-				Console.Error("DEV9: with unexpected error code %d", dwError);
-				remaining = data->state->AddNoAnswer(data->url);
-				break;
-		}
-
-		pxAssert(remaining != -1);
-
-		if (remaining == 0)
-			data->session->FinaliseDNS(data->state);
-
-		//cleanup
-		if (data->result != nullptr)
-			FreeAddrInfoEx((ADDRINFOEX*)data->result);
-		delete data;
-	}
-#elif defined(__POSIX__)
+#if defined(__POSIX__)
 	void DNS_Server::GetHost(const std::string& url, DNS_State* state)
 	{
 		//Need to spin up thread, pass the parms to it

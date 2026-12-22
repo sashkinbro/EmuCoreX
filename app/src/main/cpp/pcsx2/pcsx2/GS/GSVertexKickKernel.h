@@ -161,11 +161,7 @@ namespace GSVertexKickKernel
 	// ComputeCullBBox's runion consumes, and the shape the xy ring holds.
 	__forceinline_odr GSVector4i BroadcastXY(u64 xyp)
 	{
-#ifdef ARCH_ARM64
 		return GSVector4i(vreinterpretq_s32_u64(vdupq_n_u64(xyp)));
-#else
-		return GSVector4i(_mm_set1_epi64x(static_cast<s64>(xyp)));
-#endif
 	}
 
 	// The depth-clamp hack as two lane masks, so the clamp costs no branch and no
@@ -394,11 +390,7 @@ namespace GSVertexKickKernel
 			const GIFPackedReg* RESTRICT rv = r + i * stride;
 
 			GSVector4i m0, m1;
-#ifdef ARCH_ARM64
 			GSVertexKernels::ParsePackedRecord_Neon<layout>(rv, inv.off, uvfog, carry, kc, m0, m1);
-#else
-			GSVertexKernels::ParsePackedRecord<layout>(rv, inv.off, uvfog, carry, m0, m1);
-#endif
 
 			if constexpr (clamp)
 				m1 = (m1 & keep) | (m1.srl32<8>() & shifted);
@@ -701,7 +693,6 @@ namespace GSVertexKickKernel
 				kick_ring[slot].meta = side_meta[j] & ~kCullMetaAdcBit;
 			};
 
-#ifdef ARCH_ARM64
 			if (count >= 4)
 			{
 				// The four entries are four consecutive u64s of each side array
@@ -732,16 +723,6 @@ namespace GSVertexKickKernel
 				vst1q_u64(xr + s2 * 2, vzip1q_u64(p23, p23));
 				vst1q_u64(xr + s3 * 2, vzip2q_u64(p23, p23));
 			}
-#else
-			if (count >= 4)
-			{
-				const u32 j0 = count - 4;
-				put(j0 + 0);
-				put(j0 + 1);
-				put(j0 + 2);
-				put(j0 + 3);
-			}
-#endif
 			else
 			{
 				for (u32 j = 0; j < count; j++)
@@ -749,15 +730,11 @@ namespace GSVertexKickKernel
 			}
 		}
 
-#ifdef ARCH_ARM64
 		if constexpr (primclass == GS_TRIANGLE_CLASS)
 		{
 			if (fmm_dirty)
 				vertex_buf->fmm_acc = acc;
 		}
-#else
-		(void)fmm_dirty;
-#endif
 
 		vertex_buf->head = head;
 		vertex_buf->tail = tail;

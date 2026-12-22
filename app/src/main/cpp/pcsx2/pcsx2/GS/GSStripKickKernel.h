@@ -62,11 +62,7 @@ namespace GSStripKickKernel
     }
     __forceinline_odr GSVector4i XY(u64 packed)
     {
-#if defined(ARCH_ARM64)
         return GSVector4i(vreinterpretq_s32_u64(vdupq_n_u64(packed)));
-#else
-        return GSVector4i::loadl(&packed).xyxy();
-#endif
     }
     __forceinline_odr GSVector4i NativeBBox(u64 a,u64 b,u64 c)
     {

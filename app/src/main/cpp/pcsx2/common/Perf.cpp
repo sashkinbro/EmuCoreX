@@ -6,10 +6,6 @@
 #include "common/Assertions.h"
 #include "common/StringUtil.h"
 
-#ifdef ENABLE_VTUNE
-#include "jitprofiling.h"
-#endif
-
 #include <array>
 #include <cstring>
 
@@ -31,10 +27,6 @@
 #define ProfileWithPerf
 #endif
 //#define ProfileWithPerfJitDump
-
-#if defined(ENABLE_VTUNE) && defined(_WIN32)
-#pragma comment(lib, "jitprofiling.lib")
-#endif
 
 namespace Perf
 {
@@ -60,25 +52,17 @@ namespace Perf
 				return;
 
 			char file[256];
-#ifdef __ANDROID__
             char directory[PROP_VALUE_MAX] = {};
             if (__system_property_get("debug.emucorex.perf_map_dir", directory) <= 0 || directory[0] != '/')
                 return;
             std::snprintf(file, std::size(file), "%s/perf-%d.map", directory, getpid());
-#else
-			snprintf(file, std::size(file), "/tmp/perf-%d.map", getpid());
-#endif
 			s_map_file = std::fopen(file, "wb");
 			s_map_file_opened = true;
 			if (!s_map_file)
 				return;
 		}
 
-#ifdef __ANDROID__
 		std::fprintf(s_map_file, "0x%" PRIx64 " 0x%zx %s\n", static_cast<u64>(reinterpret_cast<uintptr_t>(ptr)), size, symbol);
-#else
-		std::fprintf(s_map_file, "%" PRIx64 " %zx %s\n", static_cast<u64>(reinterpret_cast<uintptr_t>(ptr)), size, symbol);
-#endif
 		std::fflush(s_map_file);
 	}
 #elif defined(__linux__) && defined(ProfileWithPerfJitDump)
@@ -155,13 +139,7 @@ namespace Perf
 			pxAssertRel(perf_marker != MAP_FAILED, "Map perf marker");
 
 			JITDUMP_HEADER jh = {};
-#if defined(ARCH_X86)
-			jh.elf_mach = EM_X86_64;
-#elif defined(ARCH_ARM64)
 			jh.elf_mach = EM_AARCH64;
-#else
-#error Unhandled architecture.
-#endif
 			jh.pid = getpid();
 			jh.timestamp = JitDumpTimestamp();
 			std::fwrite(&jh, sizeof(jh), 1, s_jitdump_file);
@@ -182,19 +160,9 @@ namespace Perf
 		std::fwrite(ptr, size, 1, s_jitdump_file);
 		std::fflush(s_jitdump_file);
 	}
-#elif defined(ENABLE_VTUNE)
-	static void RegisterMethod(const void* ptr, size_t size, const char* symbol)
-	{
-		iJIT_Method_Load_V2 ml = {};
-		ml.method_id = iJIT_GetNewMethodID();
-		ml.method_name = const_cast<char*>(symbol);
-		ml.method_load_address = const_cast<void*>(ptr);
-		ml.method_size = static_cast<unsigned int>(size);
-		iJIT_NotifyEvent(iJVM_EVENT_TYPE_METHOD_LOAD_FINISHED_V2, &ml);
-	}
 #endif
 
-#if (defined(__linux__) && (defined(ProfileWithPerf) || defined(ProfileWithPerfJitDump))) || defined(ENABLE_VTUNE)
+#if defined(ProfileWithPerf) || defined(ProfileWithPerfJitDump)
 	void Group::Register(const void* ptr, size_t size, const char* symbol)
 	{
 		char full_symbol[128];

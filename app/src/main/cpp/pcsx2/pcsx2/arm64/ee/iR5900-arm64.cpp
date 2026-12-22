@@ -35,14 +35,7 @@
 #include "arm64/vu/microVU_Misc-arm64.h"
 
 // Only for MOVQ workaround.
-#if !defined(__ANDROID__)
-#include "common/emitter/internal.h"
-#endif
 
-
-#if !defined(__ANDROID__)
-using namespace x86Emitter;
-#endif
 using namespace R5900;
 
 static bool eeRecNeedsReset = false;
@@ -764,11 +757,7 @@ static const void* _DynGen_EnterRecompiledCodeOaknut()
 	oakAlignAsmPtr();
 	u8* retval = oakGetCurrentCodePointer();
 
-#ifdef _WIN32
-	static constexpr u32 stack_size = 32 + 8;
-#else
 	static constexpr u32 stack_size = 16;
-#endif
 
 	oakAsm->SUB(SP, SP, stack_size);
 
@@ -1118,13 +1107,8 @@ static void recLogSlabUse()
 		return;
 	const u32 hot_kb = static_cast<u32>((s_leftSlabsHotBytes + static_cast<u64>(recPtr - s_slabBase)) >> 10);
 	const u32 cold_kb = static_cast<u32>(s_coldBytes >> 10);
-#if defined(__ANDROID__)
 	__android_log_print(ANDROID_LOG_INFO, "EmuCoreX", "EE_JIT_RESET hot_kb=%u cold_kb=%u slabs=%u full_resets=%u",
 		hot_kb, cold_kb, s_slabNumber, s_fullResets);
-#else
-	Console.WriteLn("EE_JIT_RESET hot_kb=%u cold_kb=%u slabs=%u full_resets=%u", hot_kb, cold_kb, s_slabNumber,
-		s_fullResets);
-#endif
 }
 
 static void recReserve()

@@ -11,10 +11,6 @@ extern "C" bool EmuCoreXOracleCaptureMaddRange;
 extern "C" void EmuCoreXOracleRecordMaddRange(const u32* words, size_t count);
 #endif
 
-#if !defined(__ANDROID__)
-using namespace x86Emitter;
-#endif
-
 namespace Interp = R5900::Interpreter::OpcodeImpl;
 
 namespace R5900::Dynarec::OpcodeImpl

@@ -14,9 +14,6 @@
 #include "arm64/OaknutHelpers-arm64.h"
 
 namespace Interp = R5900::Interpreter::OpcodeImpl::COP0;
-#if !defined(__ANDROID__)
-using namespace x86Emitter;
-#endif
 
 namespace R5900 {
 namespace Dynarec {

@@ -149,9 +149,7 @@ namespace Sessions
 		if (client == INVALID_SOCKET)
 		{
 			Console.Error("DEV9: TCP: Failed to open socket. Error: %d",
-#ifdef _WIN32
-				WSAGetLastError());
-#elif defined(__POSIX__)
+#if defined(__POSIX__)
 				errno);
 #endif
 			RaiseEventConnectionClosed();
@@ -169,26 +167,19 @@ namespace Sessions
 
 			if (ret != 0)
 				Console.Error("DEV9: UDP: Failed to bind socket. Error: %d",
-#ifdef _WIN32
-					WSAGetLastError());
-#elif defined(__POSIX__)
+#if defined(__POSIX__)
 					errno);
 #endif
 		}
 
-#ifdef _WIN32
-		u_long blocking = 1;
-		ret = ioctlsocket(client, FIONBIO, &blocking);
-#elif defined(__POSIX__)
+#if defined(__POSIX__)
 		int blocking = 1;
 		ret = ioctl(client, FIONBIO, &blocking);
 #endif
 
 		if (ret != 0)
 			Console.Error("DEV9: TCP: Failed to set non-blocking. Error: %d",
-#ifdef _WIN32
-				WSAGetLastError());
-#elif defined(__POSIX__)
+#if defined(__POSIX__)
 				errno);
 #endif
 
@@ -198,9 +189,7 @@ namespace Sessions
 
 		if (ret != 0)
 			Console.Error("DEV9: TCP: Failed to set TCP_NODELAY. Error: %d",
-#ifdef _WIN32
-				WSAGetLastError());
-#elif defined(__POSIX__)
+#if defined(__POSIX__)
 				errno);
 #endif
 
@@ -213,10 +202,7 @@ namespace Sessions
 
 		if (ret != 0)
 		{
-#ifdef _WIN32
-			const int err = WSAGetLastError();
-			if (err != WSAEWOULDBLOCK)
-#elif defined(__POSIX__)
+#if defined(__POSIX__)
 			const int err = errno;
 			if (err != EWOULDBLOCK && err != EINPROGRESS)
 #endif
@@ -339,10 +325,7 @@ namespace Sessions
 
 					if (ret == SOCKET_ERROR)
 					{
-#ifdef _WIN32
-						const int err = WSAGetLastError();
-						if (err == WSAEWOULDBLOCK)
-#elif defined(__POSIX__)
+#if defined(__POSIX__)
 						const int err = errno;
 						if (err == EWOULDBLOCK)
 #endif
@@ -514,9 +497,7 @@ namespace Sessions
 		const int result = shutdown(client, SD_SEND);
 		if (result == SOCKET_ERROR)
 			Console.Error("DEV9: TCP: Shutdown SD_SEND error: %d",
-#ifdef _WIN32
-				WSAGetLastError());
-#elif defined(__POSIX__)
+#if defined(__POSIX__)
 				errno);
 #endif
 
@@ -581,9 +562,7 @@ namespace Sessions
 		const int result = shutdown(client, SD_SEND);
 		if (result == SOCKET_ERROR)
 			Console.Error("DEV9: TCP: Shutdown SD_SEND error: %d",
-#ifdef _WIN32
-				WSAGetLastError());
-#elif defined(__POSIX__)
+#if defined(__POSIX__)
 				errno);
 #endif
 

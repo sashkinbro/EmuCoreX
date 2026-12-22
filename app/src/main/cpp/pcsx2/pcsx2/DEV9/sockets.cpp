@@ -5,11 +5,7 @@
 #include "common/StringUtil.h"
 #include "common/ScopedGuard.h"
 
-#ifdef _WIN32
-#include "common/RedtapeWindows.h"
-#include <winsock2.h>
-#include <iphlpapi.h>
-#elif defined(__POSIX__)
+#if defined(__POSIX__)
 #include <sys/types.h>
 #include <ifaddrs.h>
 
@@ -51,29 +47,7 @@ std::vector<AdapterEntry> SocketAdapter::GetAdapters()
 	autoEntry.guid = "Auto";
 	nic.push_back(autoEntry);
 
-#ifdef _WIN32
-	AdapterUtils::AdapterBuffer adapterInfo;
-	PIP_ADAPTER_ADDRESSES pAdapter = AdapterUtils::GetAllAdapters(&adapterInfo);
-	if (pAdapter == nullptr)
-		return nic;
-
-	do
-	{
-		if (pAdapter->IfType != IF_TYPE_SOFTWARE_LOOPBACK &&
-			pAdapter->OperStatus == IfOperStatusUp)
-		{
-			AdapterEntry entry;
-			entry.type = Pcsx2Config::DEV9Options::NetApi::Sockets;
-			entry.name = StringUtil::WideStringToUTF8String(pAdapter->FriendlyName);
-			entry.guid = pAdapter->AdapterName;
-
-			nic.push_back(entry);
-		}
-
-		pAdapter = pAdapter->Next;
-	} while (pAdapter);
-
-#elif defined(__POSIX__)
+#if defined(__POSIX__)
 	AdapterUtils::AdapterBuffer adapterInfo;
 	ifaddrs* pAdapter = GetAllAdapters(&adapterInfo);
 	if (pAdapter == nullptr)
@@ -167,21 +141,6 @@ SocketAdapter::SocketAdapter()
 	}
 	else
 		Console.Error("DEV9: Socket: Failed to get MAC address for adapter");
-
-#ifdef _WIN32
-	/* Use the MAKEWORD(lowbyte, highbyte) macro declared in Windef.h */
-	const WORD wVersionRequested = MAKEWORD(2, 2);
-
-	WSADATA wsaData{0};
-	const int err = WSAStartup(wVersionRequested, &wsaData);
-	if (err != 0)
-	{
-		Console.Error("DEV9: WSAStartup failed with error: %d\n", err);
-		return;
-	}
-	else
-		wsa_init = true;
-#endif
 
 	sendThreadId = std::this_thread::get_id();
 

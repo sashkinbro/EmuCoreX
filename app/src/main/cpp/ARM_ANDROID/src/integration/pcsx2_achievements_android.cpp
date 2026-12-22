@@ -61,12 +61,6 @@
 #include <thread>
 #include <vector>
 
-#ifdef ENABLE_RAINTEGRATION
-// RA_Interface ends up including windows.h, with its silly macros.
-#include "common/RedtapeWindows.h"
-#include "RA_Interface.h"
-#endif
-
 void NotifySettingsChanged(const char* section, const char* key, const char* value);
 
 namespace Achievements
@@ -267,10 +261,6 @@ namespace Achievements
 
 	static bool s_hardcore_mode = false;
 
-#ifdef ENABLE_RAINTEGRATION
-	static bool s_using_raintegration = false;
-#endif
-
 	static std::recursive_mutex s_achievements_mutex;
 	static rc_client_t* s_client;
 	static std::string s_image_directory;
@@ -344,31 +334,20 @@ std::unique_lock<std::recursive_mutex> Achievements::GetLock()
 
 void Achievements::BeginLoadingScreen(const char* text, bool* was_running_idle)
 {
-#if !defined(__ANDROID__)
-	MTGS::RunOnGSThread(&ImGuiManager::InitializeFullscreenUI);
-	ImGuiFullscreen::OpenProgressDialog("achievements_loading", text, 0, 0, 0);
-#endif
 }
 
 void Achievements::EndLoadingScreen(bool was_running_idle)
 {
-#if !defined(__ANDROID__)
-	ImGuiFullscreen::CloseProgressDialog("achievements_loading");
-#endif
 }
 
 void Achievements::ReportError(const std::string_view sv)
 {
 	std::string error = fmt::format("Achievements error: {}", sv);
 	Console.Error(error);
-#if defined(__ANDROID__)
 	{
 		const AndroidNotificationV2 v2{9, std::string(), std::string(sv), 0, std::string(sv), 8000};
 		AddAndroidNotification("error", TRANSLATE_STR("Achievements", "Achievements Error"), std::move(error), s_game_icon, &v2);
 	}
-#else
-	Host::AddOSDMessage(std::move(error), Host::OSD_CRITICAL_ERROR_DURATION);
-#endif
 }
 
 template <typename... T>
@@ -464,20 +443,11 @@ void Achievements::DownloadImage(std::string url, std::string cache_filename)
 
 bool Achievements::IsActive()
 {
-#ifdef ENABLE_RAINTEGRATION
-	return (s_client != nullptr) || s_using_raintegration;
-#else
 	return (s_client != nullptr);
-#endif
 }
 
 bool Achievements::IsHardcoreModeActive()
 {
-#ifdef ENABLE_RAINTEGRATION
-	if (IsUsingRAIntegration())
-		return RA_HardcoreModeIsActive() != 0;
-#endif
-
 	return s_hardcore_mode;
 }
 
@@ -622,11 +592,7 @@ u32 Achievements::GetExposedEEMemorySize()
 bool Achievements::CreateClient(rc_client_t** client, std::unique_ptr<HTTPDownloader>* http)
 {
 	*http = HTTPDownloader::Create(
-#if defined(__ANDROID__)
 		emucorex::android::GetRetroAchievementsUserAgent()
-#else
-		Host::GetHTTPUserAgent()
-#endif
 	);
 	if (!*http)
 	{
@@ -799,18 +765,6 @@ void Achievements::UpdateSettings(const Pcsx2Config::AchievementsOptions& old_co
 
 bool Achievements::Shutdown(bool allow_cancel)
 {
-#ifdef ENABLE_RAINTEGRATION
-	if (IsUsingRAIntegration())
-	{
-		if (VMManager::HasValidVM() && allow_cancel && !RA_ConfirmLoadNewRom(true))
-			return false;
-
-		RA_SetPaused(false);
-		RA_ActivateGame(0);
-		return true;
-	}
-#endif
-
 	if (!IsActive())
 		return true;
 
@@ -839,11 +793,7 @@ void Achievements::EnsureCacheDirectoriesExist()
 
 	if (!FileSystem::DirectoryExists(s_image_directory.c_str()) && !FileSystem::CreateDirectoryPath(s_image_directory.c_str(), false))
 	{
-#if defined(__ANDROID__)
 		Console.Warning("Achievements: Failed to create cache directory '%s'", s_image_directory.c_str());
-#else
-		ReportFmtError("Failed to create cache directory '{}'", s_image_directory);
-#endif
 	}
 }
 
@@ -921,11 +871,6 @@ void Achievements::IdleUpdate()
 	if (!IsActive())
 		return;
 
-#ifdef ENABLE_RAINTEGRATION
-	if (IsUsingRAIntegration())
-		return;
-#endif
-
 	const auto lock = GetLock();
 
 	s_http_downloader->PollRequests();
@@ -936,14 +881,6 @@ void Achievements::FrameUpdate()
 {
 	if (!IsActive())
 		return;
-
-#ifdef ENABLE_RAINTEGRATION
-	if (IsUsingRAIntegration())
-	{
-		RA_DoAchievementsFrame();
-		return;
-	}
-#endif
 
 	auto lock = GetLock();
 
@@ -1100,14 +1037,6 @@ void Achievements::IdentifyGame(u32 disc_crc, u32 crc)
 	s_game_crc = crc_to_use;
 	s_game_hash = std::move(game_hash);
 
-#ifdef ENABLE_RAINTEGRATION
-	if (IsUsingRAIntegration())
-	{
-		RAIntegration::GameChanged();
-		return;
-	}
-#endif
-
 	// shouldn't have a load game request when we're not logged in.
 	pxAssertRel(IsLoggedInOrLoggingIn() || !s_load_game_request, "Logged in with load game request");
 
@@ -1205,9 +1134,6 @@ void Achievements::ClientLoadGameCallback(int result, const char* error_message,
 	s_game_icon_url = info->badge_url;
 
 	// ensure fullscreen UI is ready for notifications
-#if !defined(__ANDROID__)
-	MTGS::RunOnGSThread(&ImGuiManager::InitializeFullscreenUI);
-#endif
 
 	if (const std::string_view badge_name = info->badge_name; !badge_name.empty())
 	{
@@ -1286,7 +1212,6 @@ void Achievements::DisplayAchievementSummary()
 			summary = TRANSLATE_STR("Achievements", "This game has no achievements.");
 		}
 
-#if defined(__ANDROID__)
 		{
 			const AndroidNotificationV2 v2{3, s_game_title, std::string(), static_cast<int>(s_game_summary.points_unlocked),
 				fmt::format("hardcore={}\nunlocked={}\ntotal={}\npoints_unlocked={}\npoints_total={}", IsHardcoreModeActive() ? 1 : 0,
@@ -1295,15 +1220,6 @@ void Achievements::DisplayAchievementSummary()
 				SecondsToMs(static_cast<u32>(ACHIEVEMENT_SUMMARY_NOTIFICATION_TIME))};
 			AddAndroidNotification("summary", std::move(title), std::move(summary), s_game_icon, &v2);
 		}
-#else
-		MTGS::RunOnGSThread([title = std::move(title), summary = std::move(summary), icon = s_game_icon]() {
-			if (ImGuiManager::InitializeFullscreenUI())
-			{
-				ImGuiFullscreen::AddNotification(
-					"achievement_summary", ACHIEVEMENT_SUMMARY_NOTIFICATION_TIME, std::move(title), std::move(summary), std::move(icon));
-			}
-		});
-#endif
 	}
 
 	if (EmuConfig.Achievements.SoundEffects && EmuConfig.Achievements.InfoSound)
@@ -1323,37 +1239,18 @@ void Achievements::DisableHardcoreModeForUnrecognizedMedia()
 	DisableHardcoreMode();
 
 	const std::string message = TRANSLATE_STR("Achievements", "Hardcore disabled. Unrecognized media inserted.");
-#if defined(__ANDROID__)
 	const AndroidNotificationV2 v2{4, std::string(), message, 0, "unrecognized", 6000};
 	AddAndroidNotification("hardcore", TRANSLATE_STR("Achievements", "Hardcore Mode"), message, std::string(), &v2);
-#else
-	MTGS::RunOnGSThread([message]() {
-		if (ImGuiManager::InitializeFullscreenUI())
-			Host::AddIconOSDMessage("hardcore_unrecognized", ICON_PF_DUMBELL, message, Host::OSD_WARNING_DURATION);
-	});
-#endif
 }
 
 void Achievements::DisplayHardcoreDeferredMessage()
 {
-#if defined(__ANDROID__)
 	if (VMManager::HasValidVM() && EmuConfig.Achievements.HardcoreMode && !s_hardcore_mode)
 	{
 		const AndroidNotificationV2 v2{4, std::string(), std::string("Hardcore mode will be enabled on system reset."), 0, "pending", 5000};
 		AddAndroidNotification("hardcore", TRANSLATE_STR("Achievements", "Hardcore Mode"),
 			TRANSLATE_STR("Achievements", "Hardcore mode will be enabled on system reset."), s_game_icon, &v2);
 	}
-#else
-	MTGS::RunOnGSThread([]() {
-		if (VMManager::HasValidVM() && EmuConfig.Achievements.HardcoreMode && !s_hardcore_mode &&
-			ImGuiManager::InitializeFullscreenUI())
-		{
-			Host::AddIconOSDMessage(
-				"hardcore_on_reset", ICON_PF_DUMBELL, TRANSLATE_STR("Achievements", "Hardcore mode will be enabled on system reset."),
-				Host::OSD_WARNING_DURATION);
-		}
-	});
-#endif
 }
 
 void Achievements::HandleResetEvent(const rc_client_event_t* event)
@@ -1384,7 +1281,6 @@ void Achievements::HandleUnlockEvent(const rc_client_event_t* event)
 
 		std::string badge_path = GetAchievementBadgePath(cheevo, cheevo->state);
 
-#if defined(__ANDROID__)
 		{
 			const AndroidNotificationV2 v2{1, cheevo->title, cheevo->description, static_cast<int>(cheevo->points),
 				fmt::format("unofficial={}\nhardcore={}\nid={}", cheevo->category == RC_CLIENT_ACHIEVEMENT_CATEGORY_UNOFFICIAL ? 1 : 0,
@@ -1392,13 +1288,6 @@ void Achievements::HandleUnlockEvent(const rc_client_event_t* event)
 				SecondsToMs(EmuConfig.Achievements.NotificationsDuration)};
 			AddAndroidNotification("unlock", std::move(title), std::string(cheevo->description), std::move(badge_path), &v2);
 		}
-#else
-		MTGS::RunOnGSThread(
-			[title = std::move(title), summary = std::string(cheevo->description), badge_path = std::move(badge_path), id = cheevo->id]() {
-				ImGuiFullscreen::AddNotification(fmt::format("achievement_unlock_{}", id), EmuConfig.Achievements.NotificationsDuration,
-					std::move(title), std::move(summary), std::move(badge_path));
-			});
-#endif
 	}
 
 	if (EmuConfig.Achievements.SoundEffects && EmuConfig.Achievements.UnlockSound)
@@ -1426,22 +1315,12 @@ void Achievements::HandleGameCompleteEvent(const rc_client_event_t* event)
 				s_game_summary.num_unlocked_achievements),
 			TRANSLATE_PLURAL_STR("Achievements", "%n points", "Mastery popup", s_game_summary.points_unlocked));
 
-#if defined(__ANDROID__)
 		{
 			const AndroidNotificationV2 v2{2, s_game_title, std::string(), static_cast<int>(s_game_summary.points_unlocked),
 				fmt::format("achievements={}\nhardcore={}", s_game_summary.num_unlocked_achievements, IsHardcoreModeActive() ? 1 : 0),
 				SecondsToMs(static_cast<u32>(GAME_COMPLETE_NOTIFICATION_TIME))};
 			AddAndroidNotification("mastery", std::move(title), std::move(message), s_game_icon, &v2);
 		}
-#else
-		MTGS::RunOnGSThread([title = std::move(title), message = std::move(message), icon = s_game_icon]() {
-			if (ImGuiManager::InitializeFullscreenUI())
-			{
-				ImGuiFullscreen::AddNotification(
-					"achievement_mastery", GAME_COMPLETE_NOTIFICATION_TIME, std::move(title), std::move(message), std::move(icon));
-			}
-		});
-#endif
 	}
 }
 
@@ -1464,22 +1343,12 @@ void Achievements::HandleSubsetCompleteEvent(const rc_client_event_t* event)
 
 		std::string badge_path = GetSubsetBadgePath(subset);
 
-#if defined(__ANDROID__)
 		{
 			const AndroidNotificationV2 v2{2, subset->title, std::string(), static_cast<int>(s_game_summary.points_unlocked),
 				fmt::format("achievements={}\nhardcore={}", s_game_summary.num_unlocked_achievements, IsHardcoreModeActive() ? 1 : 0),
 				SecondsToMs(static_cast<u32>(GAME_COMPLETE_NOTIFICATION_TIME))};
 			AddAndroidNotification("mastery", std::move(title), std::move(message), std::move(badge_path), &v2);
 		}
-#else
-		MTGS::RunOnGSThread([title = std::move(title), message = std::move(message), badge_path = std::move(badge_path)]() {
-			if (ImGuiManager::InitializeFullscreenUI())
-			{
-				ImGuiFullscreen::AddNotification(
-					"achievement_subset_mastery", GAME_COMPLETE_NOTIFICATION_TIME, std::move(title), std::move(message), std::move(badge_path));
-			}
-		});
-#endif
 	}
 }
 
@@ -1492,21 +1361,11 @@ void Achievements::HandleLeaderboardStartedEvent(const rc_client_event_t* event)
 		std::string title = event->leaderboard->title;
 		std::string message = TRANSLATE_STR("Achievements", "Leaderboard attempt started.");
 
-#if defined(__ANDROID__)
 		{
 			const AndroidNotificationV2 v2{5, event->leaderboard->title, std::string(), 0, std::string(),
 				SecondsToMs(static_cast<u32>(LEADERBOARD_STARTED_NOTIFICATION_TIME))};
 			AddAndroidNotification("leaderboard", std::move(title), std::move(message), s_game_icon, &v2);
 		}
-#else
-		MTGS::RunOnGSThread([title = std::move(title), message = std::move(message), icon = s_game_icon, id = event->leaderboard->id]() {
-			if (ImGuiManager::InitializeFullscreenUI())
-			{
-				ImGuiFullscreen::AddNotification(fmt::format("leaderboard_{}", id), LEADERBOARD_STARTED_NOTIFICATION_TIME, std::move(title),
-					std::move(message), std::move(icon));
-			}
-		});
-#endif
 	}
 }
 
@@ -1519,21 +1378,11 @@ void Achievements::HandleLeaderboardFailedEvent(const rc_client_event_t* event)
 		std::string title = event->leaderboard->title;
 		std::string message = TRANSLATE_STR("Achievements", "Leaderboard attempt failed.");
 
-#if defined(__ANDROID__)
 		{
 			const AndroidNotificationV2 v2{6, event->leaderboard->title, std::string(), 0, std::string(),
 				SecondsToMs(static_cast<u32>(LEADERBOARD_FAILED_NOTIFICATION_TIME))};
 			AddAndroidNotification("leaderboard", std::move(title), std::move(message), s_game_icon, &v2);
 		}
-#else
-		MTGS::RunOnGSThread([title = std::move(title), message = std::move(message), icon = s_game_icon, id = event->leaderboard->id]() {
-			if (ImGuiManager::InitializeFullscreenUI())
-			{
-				ImGuiFullscreen::AddNotification(fmt::format("leaderboard_{}", id), LEADERBOARD_FAILED_NOTIFICATION_TIME, std::move(title),
-					std::move(message), std::move(icon));
-			}
-		});
-#endif
 	}
 }
 
@@ -1556,7 +1405,6 @@ void Achievements::HandleLeaderboardSubmittedEvent(const rc_client_event_t* even
 				event->leaderboard->tracker_value ? event->leaderboard->tracker_value : "Unknown",
 				EmuConfig.Achievements.SpectatorMode ? std::string_view() : TRANSLATE_SV("Achievements", " (Submitting)"));
 
-#if defined(__ANDROID__)
 		{
 			// extra = the formatted value, language neutral (a time, score or value string).
 			const AndroidNotificationV2 v2{7, event->leaderboard->title, std::string(), 0,
@@ -1564,15 +1412,6 @@ void Achievements::HandleLeaderboardSubmittedEvent(const rc_client_event_t* even
 				SecondsToMs(EmuConfig.Achievements.LeaderboardsDuration)};
 			AddAndroidNotification("leaderboard", std::move(title), std::move(message), s_game_icon, &v2);
 		}
-#else
-		MTGS::RunOnGSThread([title = std::move(title), message = std::move(message), icon = s_game_icon, id = event->leaderboard->id]() {
-			if (ImGuiManager::InitializeFullscreenUI())
-			{
-				ImGuiFullscreen::AddNotification(fmt::format("leaderboard_{}", id), EmuConfig.Achievements.LeaderboardsDuration,
-					std::move(title), std::move(message), std::move(icon));
-			}
-		});
-#endif
 	}
 
 	if (EmuConfig.Achievements.SoundEffects && EmuConfig.Achievements.LBSubmitSound)
@@ -1603,7 +1442,6 @@ void Achievements::HandleLeaderboardScoreboardEvent(const rc_client_event_t* eve
 				event->leaderboard_scoreboard->submitted_score, event->leaderboard_scoreboard->best_score),
 			event->leaderboard_scoreboard->new_rank, event->leaderboard_scoreboard->num_entries);
 
-#if defined(__ANDROID__)
 		{
 			// extra = "<score> (#<rank>/<entries>)", language neutral.
 			const AndroidNotificationV2 v2{7, event->leaderboard->title, std::string(), 0,
@@ -1612,15 +1450,6 @@ void Achievements::HandleLeaderboardScoreboardEvent(const rc_client_event_t* eve
 				SecondsToMs(EmuConfig.Achievements.LeaderboardsDuration)};
 			AddAndroidNotification("leaderboard", std::move(title), std::move(message), s_game_icon, &v2);
 		}
-#else
-		MTGS::RunOnGSThread([title = std::move(title), message = std::move(message), icon = s_game_icon, id = event->leaderboard->id]() {
-			if (ImGuiManager::InitializeFullscreenUI())
-			{
-				ImGuiFullscreen::AddNotification(fmt::format("leaderboard_{}", id), EmuConfig.Achievements.LeaderboardsDuration,
-					std::move(title), std::move(message), std::move(icon));
-			}
-		});
-#endif
 	}
 }
 
@@ -1761,73 +1590,41 @@ void Achievements::HandleServerErrorEvent(const rc_client_event_t* event)
 		event->server_error->api ? event->server_error->api : "UNKNOWN",
 		event->server_error->error_message ? event->server_error->error_message : "UNKNOWN");
 	Console.Error("Achievements: %s", message.c_str());
-#if defined(__ANDROID__)
 	{
 		const AndroidNotificationV2 v2{9, event->server_error->api ? event->server_error->api : "UNKNOWN",
 			event->server_error->error_message ? event->server_error->error_message : "UNKNOWN", 0,
 			event->server_error->error_message ? event->server_error->error_message : "", 6000};
 		AddAndroidNotification("error", TRANSLATE_STR("Achievements", "Achievements Error"), std::move(message), s_game_icon, &v2);
 	}
-#else
-	Host::AddOSDMessage(std::move(message), Host::OSD_ERROR_DURATION);
-#endif
 }
 
 void Achievements::HandleServerDisconnectedEvent(const rc_client_event_t* event)
 {
 	Console.Warning("Achievements: Server disconnected.");
 
-#if defined(__ANDROID__)
 	{
 		const AndroidNotificationV2 v2{10, std::string("Achievements Disconnected"),
 			std::string("An unlock request could not be completed. We will keep retrying to submit this request."), 0, std::string(), 6000};
 		AddAndroidNotification("error", TRANSLATE_STR("Achievements", "Achievements Disconnected"),
 			TRANSLATE_STR("Achievements", "An unlock request could not be completed. We will keep retrying to submit this request."), s_game_icon, &v2);
 	}
-#else
-	MTGS::RunOnGSThread([]() {
-		if (ImGuiManager::InitializeFullscreenUI())
-		{
-			ImGuiFullscreen::AddNotification("achievements_disconnect", Host::OSD_ERROR_DURATION, TRANSLATE_STR("Achievements", "Achievements Disconnected"),
-				TRANSLATE_STR("Achievements", "An unlock request could not be completed. We will keep retrying to submit this request."), s_game_icon);
-		}
-	});
-#endif
 }
 
 void Achievements::HandleServerReconnectedEvent(const rc_client_event_t* event)
 {
 	Console.Warning("Achievements: Server reconnected.");
 
-#if defined(__ANDROID__)
 	{
 		const AndroidNotificationV2 v2{11, std::string("Achievements Reconnected"),
 		std::string("All pending unlock requests have completed."), 0, std::string(), 4000};
 		AddAndroidNotification("info", TRANSLATE_STR("Achievements", "Achievements Reconnected"),
 			TRANSLATE_STR("Achievements", "All pending unlock requests have completed."), s_game_icon, &v2);
 	}
-#else
-	MTGS::RunOnGSThread([]() {
-		if (ImGuiManager::InitializeFullscreenUI())
-		{
-			ImGuiFullscreen::AddNotification("achievements_reconnect", Host::OSD_INFO_DURATION, TRANSLATE_STR("Achievements", "Achievements Reconnected"),
-				TRANSLATE_STR("Achievements", "All pending unlock requests have completed."), s_game_icon);
-		}
-	});
-#endif
 }
 
 
 void Achievements::ResetClient()
 {
-#ifdef ENABLE_RAINTEGRATION
-	if (IsUsingRAIntegration())
-	{
-		RA_OnReset();
-		return;
-	}
-#endif
-
 	if (!IsActive())
 		return;
 
@@ -1837,31 +1634,12 @@ void Achievements::ResetClient()
 
 void Achievements::OnVMPaused(bool paused)
 {
-#ifdef ENABLE_RAINTEGRATION
-	if (IsUsingRAIntegration())
-		RA_SetPaused(paused);
-#endif
 }
 
 void Achievements::DisableHardcoreMode()
 {
 	if (!IsActive())
 		return;
-
-#ifdef ENABLE_RAINTEGRATION
-	if (IsUsingRAIntegration())
-	{
-		if (RA_HardcoreModeIsActive())
-			RA_DisableHardcore();
-
-		if (s_hardcore_mode && !RA_HardcoreModeIsActive())
-		{
-			s_hardcore_mode = false;
-			Host::OnAchievementsHardcoreModeChanged(false);
-		}
-		return;
-	}
-#endif
 
 	if (s_hardcore_mode)
 		SetHardcoreMode(false, true);
@@ -1871,18 +1649,6 @@ bool Achievements::ResetHardcoreMode(bool is_booting)
 {
 	if (!IsActive())
 		return false;
-
-#ifdef ENABLE_RAINTEGRATION
-	if (IsUsingRAIntegration())
-	{
-		const bool ra_hardcore = (RA_HardcoreModeIsActive() != 0);
-		if (ra_hardcore == s_hardcore_mode)
-			return false;
-		s_hardcore_mode = ra_hardcore;
-		Host::OnAchievementsHardcoreModeChanged(ra_hardcore);
-		return true;
-	}
-#endif
 
 	const auto lock = GetLock();
 
@@ -1912,28 +1678,13 @@ void Achievements::SetHardcoreMode(bool enabled, bool force_display_message)
 	s_hardcore_mode = enabled;
 
 	if (VMManager::HasValidVM() && (HasActiveGame()
-#if !defined(__ANDROID__)
-		|| force_display_message
-#endif
 	))
 	{
-#if defined(__ANDROID__)
 		const AndroidNotificationV2 v2{4, std::string(), std::string(), 0, enabled ? "1" : "0", 4000};
 		AddAndroidNotification("hardcore", TRANSLATE_STR("Achievements", "Hardcore Mode"),
 			enabled ? TRANSLATE_STR("Achievements", "Hardcore mode is now enabled.") :
 					  TRANSLATE_STR("Achievements", "Hardcore mode is now disabled."),
 			s_game_icon, &v2);
-#else
-		MTGS::RunOnGSThread([enabled]() {
-			if (ImGuiManager::InitializeFullscreenUI())
-			{
-				Host::AddIconOSDMessage("hardcore_status", ICON_PF_DUMBELL,
-					enabled ? TRANSLATE_STR("Achievements", "Hardcore mode is now enabled.") :
-							  TRANSLATE_STR("Achievements", "Hardcore mode is now disabled."),
-					Host::OSD_INFO_DURATION);
-			}
-		});
-#endif
 	}
 
 	rc_client_set_hardcore_enabled(s_client, enabled);
@@ -1960,23 +1711,6 @@ void Achievements::LoadState(std::span<const u8> data)
 
 	// this assumes that the CRC and ELF name has been loaded prior to the cheevos state (it should be).
 	GameChanged(VMManager::GetDiscCRC(), VMManager::GetCurrentCRC());
-
-#ifdef ENABLE_RAINTEGRATION
-	if (IsUsingRAIntegration())
-	{
-		if (data.empty())
-		{
-			Console.Warning("State is missing cheevos data, resetting RAIntegration");
-			RA_OnReset();
-		}
-		else
-		{
-			RA_RestoreState(reinterpret_cast<const char*>(data.data()));
-		}
-
-		return;
-	}
-#endif
 
 	// if we're active, make sure we've downloaded and activated all the achievements
 	// before deserializing, otherwise that state's going to get lost.
@@ -2009,27 +1743,6 @@ void Achievements::LoadState(std::span<const u8> data)
 void Achievements::SaveState(SaveStateBase& writer)
 {
 	const auto lock = GetLock();
-
-#ifdef ENABLE_RAINTEGRATION
-	if (IsUsingRAIntegration())
-	{
-		const int size = RA_CaptureState(nullptr, 0);
-
-		const u32 data_size = (size >= 0) ? static_cast<u32>(size) : 0;
-		if (data_size > 0)
-		{
-			writer.PrepBlock(static_cast<int>(data_size));
-
-			const int result = RA_CaptureState(reinterpret_cast<char*>(writer.GetBlockPtr()), static_cast<int>(data_size));
-			if (result != static_cast<int>(data_size))
-				Console.Warning("Failed to serialize cheevos state from RAIntegration.");
-			else
-				writer.CommitBlock(static_cast<int>(data_size));
-		}
-
-		return;
-	}
-#endif
 
 	if (IsActive())
 	{
@@ -2607,22 +2320,12 @@ void Achievements::ShowLoginSuccess(const rc_client_t* client)
 		std::string summary = fmt::format(TRANSLATE_FS("Achievements", "Score: {0} pts (softcore: {1} pts)\nUnread messages: {2}"), user->score,
 			user->score_softcore, user->num_unread_messages);
 
-#if defined(__ANDROID__)
 		{
 			const AndroidNotificationV2 v2{8, user->display_name ? user->display_name : "", std::string(), static_cast<int>(user->score),
 				fmt::format("softcore_points={}\nunread={}", user->score_softcore, user->num_unread_messages),
 				SecondsToMs(static_cast<u32>(LOGIN_NOTIFICATION_TIME))};
 			AddAndroidNotification("login", std::move(title), std::move(summary), std::move(badge_path), &v2);
 		}
-#else
-		MTGS::RunOnGSThread([title = std::move(title), summary = std::move(summary), badge_path = std::move(badge_path)]() {
-			if (ImGuiManager::InitializeFullscreenUI())
-			{
-				ImGuiFullscreen::AddNotification(
-					"achievements_login", LOGIN_NOTIFICATION_TIME, std::move(title), std::move(summary), std::move(badge_path));
-			}
-		});
-#endif
 	}
 }
 
@@ -2774,11 +2477,6 @@ void Achievements::Logout()
 
 bool Achievements::ConfirmSystemReset()
 {
-#ifdef ENABLE_RAINTEGRATION
-	if (IsUsingRAIntegration())
-		return RA_ConfirmLoadNewRom(false);
-#endif
-
 	return true;
 }
 
@@ -4316,15 +4014,10 @@ void Achievements::LeaderboardFetchNearbyCallback(
 
 	if (result != RC_OK)
 	{
-#if defined(__ANDROID__)
 		{
 			const AndroidNotificationV2 v2{9, std::string(), error_message ? error_message : "", 0, error_message ? error_message : "", 4000};
 			AddAndroidNotification("error", TRANSLATE("Achievements", "Leaderboard Download Failed"), error_message ? error_message : "", s_game_icon, &v2);
 		}
-#else
-		ImGuiFullscreen::AddNotification("leaderboard_dl_fail", Host::OSD_INFO_DURATION,
-			TRANSLATE("Achievements", "Leaderboard Download Failed"), error_message, s_game_icon);
-#endif
 		CloseLeaderboard();
 		return;
 	}
@@ -4343,15 +4036,10 @@ void Achievements::LeaderboardFetchAllCallback(
 
 	if (result != RC_OK)
 	{
-#if defined(__ANDROID__)
 		{
 			const AndroidNotificationV2 v2{9, std::string(), error_message ? error_message : "", 0, error_message ? error_message : "", 4000};
 			AddAndroidNotification("error", TRANSLATE("Achievements", "Leaderboard Download Failed"), error_message ? error_message : "", s_game_icon, &v2);
 		}
-#else
-		ImGuiFullscreen::AddNotification("leaderboard_dl_fail", Host::OSD_INFO_DURATION,
-			TRANSLATE("Achievements", "Leaderboard Download Failed"), error_message, s_game_icon);
-#endif
 		CloseLeaderboard();
 		return;
 	}
@@ -4419,213 +4107,7 @@ void Achievements::CloseSubset()
 	s_open_subset = nullptr;
 }
 
-#ifdef ENABLE_RAINTEGRATION
-
-#include "RA_Consoles.h"
-
-namespace Achievements::RAIntegration
-{
-	static void InitializeRAIntegration(void* main_window_handle);
-
-	static int RACallbackIsActive();
-	static void RACallbackCauseUnpause();
-	static void RACallbackCausePause();
-	static void RACallbackRebuildMenu();
-	static void RACallbackEstimateTitle(char* buf);
-	static void RACallbackResetEmulator();
-	static void RACallbackLoadROM(const char* unused);
-	static unsigned char RACallbackReadMemory(unsigned int address);
-	static unsigned int RACallbackReadBlock(unsigned int address, unsigned char* buffer, unsigned int bytes);
-	static void RACallbackWriteMemory(unsigned int address, unsigned char value);
-
-	static bool s_raintegration_initialized = false;
-} // namespace Achievements::RAIntegration
-
-bool Achievements::IsUsingRAIntegration()
-{
-	return s_using_raintegration;
-}
-
-void Achievements::SwitchToRAIntegration()
-{
-	s_using_raintegration = true;
-}
-
-void Achievements::RAIntegration::InitializeRAIntegration(void* main_window_handle)
-{
-	RA_InitClient((HWND)main_window_handle, "PCSX2", BuildVersion::GitTag);
-	RA_SetUserAgentDetail(Host::GetHTTPUserAgent().c_str());
-
-	RA_InstallSharedFunctions(RACallbackIsActive, RACallbackCauseUnpause, RACallbackCausePause, RACallbackRebuildMenu,
-		RACallbackEstimateTitle, RACallbackResetEmulator, RACallbackLoadROM);
-	RA_SetConsoleID(PlayStation2);
-
-	// EE physical memory and scratchpad are currently exposed (matching direct rcheevos implementation).
-	RA_InstallMemoryBank(0, RACallbackReadMemory, RACallbackWriteMemory, GetExposedEEMemorySize());
-	RA_InstallMemoryBankBlockReader(0, RACallbackReadBlock);
-
-	// Fire off a login anyway. Saves going into the menu and doing it.
-	RA_AttemptLogin(0);
-
-	s_raintegration_initialized = true;
-
-	// this is pretty lame, but we may as well persist until we exit anyway
-	std::atexit(RA_Shutdown);
-}
-
-void Achievements::RAIntegration::MainWindowChanged(void* new_handle)
-{
-	if (s_raintegration_initialized)
-	{
-		RA_UpdateHWnd((HWND)new_handle);
-		return;
-	}
-
-	InitializeRAIntegration(new_handle);
-}
-
-void Achievements::RAIntegration::GameChanged()
-{
-	s_game_id = s_game_hash.empty() ? 0 : RA_IdentifyHash(s_game_hash.c_str());
-	RA_ActivateGame(s_game_id);
-}
-
-std::vector<std::tuple<int, std::string, bool>> Achievements::RAIntegration::GetMenuItems()
-{
-	std::array<RA_MenuItem, 64> items;
-	const int num_items = RA_GetPopupMenuItems(items.data());
-
-	std::vector<std::tuple<int, std::string, bool>> ret;
-	ret.reserve(static_cast<u32>(num_items));
-
-	for (int i = 0; i < num_items; i++)
-	{
-		const RA_MenuItem& it = items[i];
-		if (!it.sLabel)
-		{
-			// separator
-			ret.emplace_back(0, std::string(), false);
-		}
-		else
-		{
-			// option, maybe checkable
-			ret.emplace_back(static_cast<int>(it.nID), StringUtil::WideStringToUTF8String(it.sLabel), it.bChecked);
-		}
-	}
-
-	return ret;
-}
-
-void Achievements::RAIntegration::ActivateMenuItem(int item)
-{
-	RA_InvokeDialog(item);
-}
-
-int Achievements::RAIntegration::RACallbackIsActive()
-{
-	return static_cast<int>(VMManager::HasValidVM());
-}
-
-void Achievements::RAIntegration::RACallbackCauseUnpause()
-{
-	Host::RunOnCPUThread([]() {
-		if (VMManager::HasValidVM())
-			if (VMManager::HasValidVM())
-				VMManager::SetState(VMState::Running);
-	});
-}
-
-void Achievements::RAIntegration::RACallbackCausePause()
-{
-	Host::RunOnCPUThread([]() {
-		if (VMManager::HasValidVM())
-			VMManager::SetState(VMState::Paused);
-	});
-}
-
-void Achievements::RAIntegration::RACallbackRebuildMenu()
-{
-	// Sync hardcore state in case the user changed it via the RA menu.
-	const bool ra_hardcore = (RA_HardcoreModeIsActive() != 0);
-	if (ra_hardcore != s_hardcore_mode)
-	{
-		s_hardcore_mode = ra_hardcore;
-		Host::OnAchievementsHardcoreModeChanged(ra_hardcore);
-	}
-}
-
-void Achievements::RAIntegration::RACallbackEstimateTitle(char* buf)
-{
-	std::string title(fmt::format("{0} ({1}) [{2:08X}]", VMManager::GetTitle(false), VMManager::GetDiscSerial(), VMManager::GetDiscCRC()));
-	StringUtil::Strlcpy(buf, title, 256);
-}
-
-void Achievements::RAIntegration::RACallbackResetEmulator()
-{
-	if (VMManager::HasValidVM())
-		VMManager::Reset();
-}
-
-void Achievements::RAIntegration::RACallbackLoadROM(const char* unused)
-{
-	// unused
-	UNREFERENCED_PARAMETER(unused);
-}
-
-unsigned char Achievements::RAIntegration::RACallbackReadMemory(unsigned int address)
-{
-	if ((static_cast<u64>(address) + sizeof(unsigned char)) > GetExposedEEMemorySize())
-	{
-		DevCon.Warning("[Achievements] Ignoring out of bounds memory peek at %08X.", address);
-		return 0u;
-	}
-
-	unsigned char value;
-	const u8* ptr = (address < Ps2MemSize::ExposedRam) ? &eeMem->Main[address] : &eeMem->Scratch[address - Ps2MemSize::ExposedRam];
-	std::memcpy(&value, ptr, sizeof(value));
-	return value;
-}
-
-unsigned int Achievements::RAIntegration::RACallbackReadBlock(unsigned int address, unsigned char* buffer, unsigned int bytes)
-{
-	if ((address >= GetExposedEEMemorySize())) [[unlikely]]
-	{
-		DevCon.Warning("[Achievements] Ignoring out of bounds block memory read for %u bytes at %08X.", bytes, address);
-		return 0u;
-	}
-
-	if (address < Ps2MemSize::ExposedRam && (address + bytes) > Ps2MemSize::ExposedRam) [[unlikely]]
-	{
-		// Split across RAM+Scratch.
-		const unsigned int bytes_from_ram = Ps2MemSize::ExposedRam - address;
-		const unsigned int bytes_from_scratch = bytes - bytes_from_ram;
-		return (RACallbackReadBlock(address, buffer, bytes_from_ram) +
-				RACallbackReadBlock(address + bytes_from_ram, buffer + bytes_from_ram, bytes_from_scratch));
-	}
-
-	const unsigned int read_byte_count = std::min<unsigned int>(GetExposedEEMemorySize() - address, bytes);
-	const u8* ptr = (address < Ps2MemSize::ExposedRam) ? &eeMem->Main[address] : &eeMem->Scratch[address - Ps2MemSize::ExposedRam];
-	std::memcpy(buffer, ptr, read_byte_count);
-	return read_byte_count;
-}
-
-void Achievements::RAIntegration::RACallbackWriteMemory(unsigned int address, unsigned char value)
-{
-	if ((static_cast<u64>(address) + sizeof(value)) > GetExposedEEMemorySize()) [[unlikely]]
-	{
-		DevCon.Warning("[Achievements] Ignoring out of bounds memory poke at %08X (value %08X).", address, value);
-		return;
-	}
-
-	u8* ptr = (address < Ps2MemSize::ExposedRam) ? &eeMem->Main[address] : &eeMem->Scratch[address - Ps2MemSize::ExposedRam];
-	std::memcpy(ptr, &value, sizeof(value));
-}
-
-#else
-
 bool Achievements::IsUsingRAIntegration()
 {
 	return false;
 }
-
-#endif // ENABLE_RAINTEGRATION

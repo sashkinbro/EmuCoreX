@@ -64,7 +64,6 @@ target_sources(common PRIVATE
 	PrecompiledHeader.h
 	ProgressCallback.h
 	ReadbackSpinManager.h
-	RedtapeWilCom.h
 	RedtapeWindows.h
 	ScopedGuard.h
 	SettingsInterface.h

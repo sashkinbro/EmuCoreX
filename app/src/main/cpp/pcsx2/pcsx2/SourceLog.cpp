@@ -18,9 +18,7 @@
 #include <cctype>
 #include <cstdarg>
 
-#ifndef _WIN32
 #include <sys/time.h>
-#endif
 
 using namespace R5900;
 

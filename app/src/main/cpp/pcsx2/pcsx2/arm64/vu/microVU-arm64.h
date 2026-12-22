@@ -11,9 +11,7 @@
 #include <string>
 #include <unordered_map>
 #include <vector>
-#if defined(__linux__) || defined(__ANDROID__) || defined(__APPLE__)
 #include <sys/mman.h>
-#endif
 #include "Common.h"
 #include "VU.h"
 #include "MTVU.h"
@@ -241,24 +239,16 @@ static_assert(kMicroJumpCacheBytes == 32768u, "Expected 32 KiB microJumpCache ta
 
 static __fi microJumpCache* mVUAllocJumpCache()
 {
-#if defined(__linux__) || defined(__ANDROID__) || defined(__APPLE__)
 	void* mem = mmap(nullptr, kMicroJumpCacheBytes, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
 	return (mem == MAP_FAILED) ? nullptr : static_cast<microJumpCache*>(mem);
-#else
-	return new microJumpCache[kMicroJumpCacheEntries];
-#endif
 }
 
 static __fi void mVUFreeJumpCache(microJumpCache*& ptr)
 {
 	if (!ptr)
 		return;
-#if defined(__linux__) || defined(__ANDROID__) || defined(__APPLE__)
 	munmap(ptr, kMicroJumpCacheBytes);
 	ptr = nullptr;
-#else
-	safe_delete_array(ptr);
-#endif
 }
 
 class microBlockManager

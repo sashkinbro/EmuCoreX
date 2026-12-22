@@ -6,21 +6,13 @@
 #include <unordered_map>
 #include <functional>
 
-#ifdef _WIN32
-#include <minwinbase.h>
-#endif
-
 #include "DEV9/SimpleQueue.h"
 
 #include "DEV9/PacketReader/IP/IP_Packet.h"
 #include "DEV9/PacketReader/IP/UDP/UDP_Packet.h"
 #include "DEV9/PacketReader/IP/UDP/DNS/DNS_Packet.h"
 
-#ifdef _WIN32
-#include "common/RedtapeWindows.h"
-#include <winsock2.h>
-#include <iphlpapi.h>
-#elif defined(__POSIX__)
+#if defined(__POSIX__)
 #include <sys/types.h>
 #include <ifaddrs.h>
 #endif
@@ -51,10 +43,6 @@ namespace InternalServers
 			std::unordered_map<std::string, PacketReader::IP::IP_Address> GetAnswers();
 		};
 
-#ifdef _WIN32
-		bool wsa_init = false;
-#endif
-
 		std::function<void()> callback;
 
 		PacketReader::IP::IP_Address localhostIP{{{127, 0, 0, 1}}};
@@ -65,9 +53,7 @@ namespace InternalServers
 	public:
 		DNS_Server(std::function<void()> receivedcallback);
 
-#ifdef _WIN32
-		void Init(PIP_ADAPTER_ADDRESSES adapter);
-#elif defined(__POSIX__)
+#if defined(__POSIX__)
 		void Init(ifaddrs* adapter);
 #endif
 
@@ -87,19 +73,7 @@ namespace InternalServers
 		void GetHost(const std::string& url, DNS_State* state);
 		void FinaliseDNS(DNS_State* state);
 
-#ifdef _WIN32
-		struct GetAddrInfoExCallbackData
-		{
-			OVERLAPPED overlapped{0};
-			void* result = nullptr;
-			HANDLE cancelHandle = nullptr;
-			DNS_State* state;
-			DNS_Server* session;
-			std::string url;
-		};
-
-		static void __stdcall GetAddrInfoExCallback(DWORD dwError, DWORD dwBytes, OVERLAPPED* lpOverlapped);
-#elif defined(__POSIX__)
+#if defined(__POSIX__)
 		void GetAddrInfoThread(const std::string& url, DNS_State* state);
 #endif
 	};

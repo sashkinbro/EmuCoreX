@@ -7,21 +7,9 @@
 #include "IPU/mpeg2_vlc.h"
 #include "GS/MultiISA.h"
 
-#ifdef _MSC_VER
-#include <intrin.h>
-#endif
-
-#ifdef _MSC_VER
-#define BigEndian(in) _byteswap_ulong(in)
-#else
 #define BigEndian(in) __builtin_bswap32(in) // or we could use the asm function bswap...
-#endif
 
-#ifdef _MSC_VER
-#define BigEndian64(in) _byteswap_uint64(in)
-#else
 #define BigEndian64(in) __builtin_bswap64(in) // or we could use the asm function bswap...
-#endif
 
 struct macroblock_8{
 	u8 Y[16][16];		//0

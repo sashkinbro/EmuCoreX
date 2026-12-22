@@ -5,64 +5,10 @@
 #include <cstdio>
 #include <cstdlib>
 
-#if defined(_WIN32)
-#include "RedtapeWindows.h"
-#else
 #include <time.h>
-#endif
 
 namespace Common
 {
-#ifdef _WIN32
-	static double s_counter_frequency;
-	static bool s_counter_initialized = false;
-
-	Timer::Value Timer::GetCurrentValue()
-	{
-		// even if this races, it should still result in the same value..
-		if (!s_counter_initialized)
-		{
-			LARGE_INTEGER Freq;
-			QueryPerformanceFrequency(&Freq);
-			s_counter_frequency = static_cast<double>(Freq.QuadPart) / 1000000000.0;
-			s_counter_initialized = true;
-		}
-
-		Timer::Value ReturnValue;
-		QueryPerformanceCounter(reinterpret_cast<LARGE_INTEGER*>(&ReturnValue));
-		return ReturnValue;
-	}
-
-	double Timer::ConvertValueToNanoseconds(Timer::Value value)
-	{
-		return (static_cast<double>(value) / s_counter_frequency);
-	}
-
-	double Timer::ConvertValueToMilliseconds(Timer::Value value)
-	{
-		return ((static_cast<double>(value) / s_counter_frequency) / 1000000.0);
-	}
-
-	double Timer::ConvertValueToSeconds(Timer::Value value)
-	{
-		return ((static_cast<double>(value) / s_counter_frequency) / 1000000000.0);
-	}
-
-	Timer::Value Timer::ConvertSecondsToValue(double s)
-	{
-		return static_cast<Value>((s * 1000000000.0) * s_counter_frequency);
-	}
-
-	Timer::Value Timer::ConvertMillisecondsToValue(double ms)
-	{
-		return static_cast<Value>((ms * 1000000.0) * s_counter_frequency);
-	}
-
-	Timer::Value Timer::ConvertNanosecondsToValue(double ns)
-	{
-		return static_cast<Value>(ns * s_counter_frequency);
-	}
-#else
 	Timer::Value Timer::GetCurrentValue()
 	{
 		struct timespec tv;
@@ -99,7 +45,6 @@ namespace Common
 	{
 		return static_cast<Value>(ns);
 	}
-#endif
 
 	Timer::Timer()
 	{

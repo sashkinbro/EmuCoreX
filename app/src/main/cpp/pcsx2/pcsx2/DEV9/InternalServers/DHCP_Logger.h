@@ -5,11 +5,7 @@
 #include "DEV9/PacketReader/IP/IP_Packet.h"
 #include "DEV9/PacketReader/IP/UDP/DHCP/DHCP_Packet.h"
 
-#ifdef _WIN32
-#include "common/RedtapeWindows.h"
-#include <winsock2.h>
-#include <iphlpapi.h>
-#elif defined(__POSIX__)
+#if defined(__POSIX__)
 #include <sys/types.h>
 #include <ifaddrs.h>
 #endif
@@ -21,9 +17,7 @@ namespace InternalServers
 	public:
 		DHCP_Logger(){};
 
-#ifdef _WIN32
-		void Init(PIP_ADAPTER_ADDRESSES adapter);
-#elif defined(__POSIX__)
+#if defined(__POSIX__)
 		void Init(ifaddrs* adapter);
 #endif
 

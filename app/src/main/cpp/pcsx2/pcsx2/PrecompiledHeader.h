@@ -4,9 +4,6 @@
 #pragma once
 
 // Disable some pointless warnings...
-#ifdef _MSC_VER
-#	pragma warning(disable:4250) //'class' inherits 'method' via dominance
-#endif
 
 #include "common/Pcsx2Defs.h"
 #include "common/VectorIntrin.h"

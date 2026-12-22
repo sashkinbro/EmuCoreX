@@ -5,12 +5,7 @@
 
 #include <thread>
 
-#ifdef _WIN32
-#include "common/RedtapeWindows.h"
-#include <winsock2.h>
-#else
 #include <unistd.h>
-#endif
 
 using namespace PacketReader;
 using namespace PacketReader::IP;
@@ -138,9 +133,7 @@ namespace Sessions
 	{
 		if (client != INVALID_SOCKET)
 		{
-#ifdef _WIN32
-			closesocket(client);
-#elif defined(__POSIX__)
+#if defined(__POSIX__)
 			::close(client);
 #endif
 			client = INVALID_SOCKET;

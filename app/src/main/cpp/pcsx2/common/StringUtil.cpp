@@ -12,10 +12,6 @@
 
 #include "fmt/format.h"
 
-#ifdef _WIN32
-#include "RedtapeWindows.h"
-#endif
-
 namespace StringUtil
 {
 	std::string StdStringFromFormat(const char* format, ...)
@@ -32,11 +28,7 @@ namespace StringUtil
 		std::va_list ap_copy;
 		va_copy(ap_copy, ap);
 
-#ifdef _WIN32
-		int len = _vscprintf(format, ap_copy);
-#else
 		int len = std::vsnprintf(nullptr, 0, format, ap_copy);
-#endif
 		va_end(ap_copy);
 
 		std::string ret;
@@ -481,55 +473,6 @@ namespace StringUtil
 			str.append(ellipsis);
 		}
 	}
-
-#ifdef _WIN32
-	std::wstring UTF8StringToWideString(const std::string_view str)
-	{
-		std::wstring ret;
-		if (!UTF8StringToWideString(ret, str))
-			return {};
-
-		return ret;
-	}
-
-	bool UTF8StringToWideString(std::wstring& dest, const std::string_view str)
-	{
-		int wlen = MultiByteToWideChar(CP_UTF8, 0, str.data(), static_cast<int>(str.length()), nullptr, 0);
-		if (wlen < 0)
-			return false;
-
-		dest.resize(wlen);
-		if (wlen > 0 && MultiByteToWideChar(CP_UTF8, 0, str.data(), static_cast<int>(str.length()), dest.data(), wlen) < 0)
-			return false;
-
-		return true;
-	}
-
-	std::string WideStringToUTF8String(const std::wstring_view& str)
-	{
-		std::string ret;
-		if (!WideStringToUTF8String(ret, str))
-			ret.clear();
-
-		return ret;
-	}
-
-	bool WideStringToUTF8String(std::string& dest, const std::wstring_view& str)
-	{
-		int mblen = WideCharToMultiByte(CP_UTF8, 0, str.data(), static_cast<int>(str.length()), nullptr, 0, nullptr, nullptr);
-		if (mblen < 0)
-			return false;
-
-		dest.resize(mblen);
-		if (mblen > 0 && WideCharToMultiByte(CP_UTF8, 0, str.data(), static_cast<int>(str.length()), dest.data(), mblen,
-							 nullptr, nullptr) < 0)
-		{
-			return false;
-		}
-
-		return true;
-	}
-#endif
 
 	std::string U128ToString(const u128& u)
 	{

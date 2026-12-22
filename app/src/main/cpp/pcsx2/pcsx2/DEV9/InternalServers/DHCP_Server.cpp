@@ -9,13 +9,6 @@
 #include <netinet/in.h>
 #include <arpa/inet.h>
 
-#if defined(__FreeBSD__) || (__APPLE__)
-#include <sys/param.h>
-#include <sys/sysctl.h>
-#include <sys/socket.h>
-#include <net/if.h>
-#include <net/route.h>
-#endif
 #endif
 
 #include "DHCP_Server.h"
@@ -37,9 +30,7 @@ namespace InternalServers
 	{
 	}
 
-#ifdef _WIN32
-	void DHCP_Server::Init(PIP_ADAPTER_ADDRESSES adapter, IP_Address ipOverride, IP_Address subnetOverride, IP_Address gatewayOverride)
-#elif defined(__POSIX__)
+#if defined(__POSIX__)
 	void DHCP_Server::Init(ifaddrs* adapter, IP_Address ipOverride, IP_Address subnetOverride, IP_Address gatewayOverride)
 #endif
 	{
@@ -96,24 +87,7 @@ namespace InternalServers
 		AutoBroadcast(ps2IP, netmask);
 	}
 
-#ifdef _WIN32
-	void DHCP_Server::AutoNetmask(PIP_ADAPTER_ADDRESSES adapter)
-	{
-		if (adapter != nullptr)
-		{
-			PIP_ADAPTER_UNICAST_ADDRESS address = adapter->FirstUnicastAddress;
-			while (address != nullptr && address->Address.lpSockaddr->sa_family != AF_INET)
-				address = address->Next;
-
-			if (address != nullptr)
-			{
-				ULONG mask;
-				if (ConvertLengthToIpv4Mask(address->OnLinkPrefixLength, &mask) == NO_ERROR)
-					netmask.integer = mask;
-			}
-		}
-	}
-#elif defined(__POSIX__)
+#if defined(__POSIX__)
 	void DHCP_Server::AutoNetmask(ifaddrs* adapter)
 	{
 		if (adapter != nullptr)
@@ -127,9 +101,7 @@ namespace InternalServers
 	}
 #endif
 
-#ifdef _WIN32
-	void DHCP_Server::AutoGateway(PIP_ADAPTER_ADDRESSES adapter)
-#elif defined(__POSIX__)
+#if defined(__POSIX__)
 	void DHCP_Server::AutoGateway(ifaddrs* adapter)
 #endif
 	{
@@ -139,9 +111,7 @@ namespace InternalServers
 			gateway = gateways[0];
 	}
 
-#ifdef _WIN32
-	void DHCP_Server::AutoDNS(PIP_ADAPTER_ADDRESSES adapter, bool autoDNS1, bool autoDNS2)
-#elif defined(__POSIX__)
+#if defined(__POSIX__)
 	void DHCP_Server::AutoDNS(ifaddrs* adapter, bool autoDNS1, bool autoDNS2)
 #endif
 	{

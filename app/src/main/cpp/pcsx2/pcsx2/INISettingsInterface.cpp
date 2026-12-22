@@ -12,12 +12,8 @@
 #include <iterator>
 #include <mutex>
 
-#ifdef _WIN32
-#include <io.h> // _mktemp_s
-#else
 #include <stdlib.h> // mktemp
 #include <unistd.h>
-#endif
 
 // To prevent races between saving and loading settings, particularly with game settings,
 // we only allow one ini to be parsed at any point in time.
@@ -30,17 +26,6 @@ static std::FILE* GetTemporaryFile(std::string* temporary_filename, const std::s
 	temporary_filename->reserve(original_filename.length() + 8);
 	temporary_filename->append(original_filename);
 
-#ifdef _WIN32
-	temporary_filename->append(".XXXXXXX");
-	const errno_t err = _mktemp_s(temporary_filename->data(), temporary_filename->length() + 1);
-	if (err != 0)
-	{
-		Error::SetErrno(error, "_mktemp_s() failed: ", err);
-		return nullptr;
-	}
-
-	return FileSystem::OpenCFile(temporary_filename->c_str(), mode, error);
-#else
 	temporary_filename->append(".XXXXXX");
 	const int fd = mkstemp(temporary_filename->data());
 	if (fd < 0)
@@ -58,7 +43,6 @@ static std::FILE* GetTemporaryFile(std::string* temporary_filename, const std::s
 	}
 
 	return fp;
-#endif
 }
 
 INISettingsInterface::INISettingsInterface(std::string filename)

@@ -338,11 +338,6 @@ private:
 	}
 };
 
-#ifdef _MSC_VER
-#pragma warning(push)
-#pragma warning(disable : 4459) // warning C4459: declaration of 'uint' hides global declaration
-#endif
-
 template <u32 L>
 SmallStackString<L> SmallStackString<L>::from_sprintf(const char* format, ...)
 {
@@ -398,10 +393,6 @@ __fi void SmallStringBase::format(fmt::format_string<T...> fmt, T&&... args)
 	clear();
 	fmt::vformat_to(std::back_inserter(*this), fmt, fmt::make_format_args(args...));
 }
-
-#ifdef _MSC_VER
-#pragma warning(pop)
-#endif
 
 #define MAKE_FORMATTER(type) \
 	template <> \

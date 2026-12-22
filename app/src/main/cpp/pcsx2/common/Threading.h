@@ -6,11 +6,7 @@
 #include "common/Pcsx2Defs.h"
 #include "common/SyncProf.h"
 
-#if defined(__APPLE__)
-#include <mach/semaphore.h>
-#elif !defined(_WIN32)
 #include <semaphore.h>
-#endif
 
 #include <atomic>
 #include <functional>
@@ -120,11 +116,7 @@ protected:
 		void Join();
 
 	protected:
-#ifdef _WIN32
-		static unsigned __stdcall ThreadProc(void* param);
-#else
 		static void* ThreadProc(void* param);
-#endif
 
 		u32 m_stack_size = 0;
 	};
@@ -133,13 +125,7 @@ protected:
 	/// (Used in other semaphore-based algorithms where the semaphore is just used for its thread sleep/wake ability)
 	class KernelSemaphore
 	{
-#if defined(_WIN32)
-		void* m_sema;
-#elif defined(__APPLE__)
-		semaphore_t m_sema;
-#else
 		sem_t m_sema;
-#endif
 	public:
 		KernelSemaphore();
 		~KernelSemaphore();

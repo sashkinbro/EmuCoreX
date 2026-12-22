@@ -12,7 +12,6 @@
 
 #include <pthread.h>
 #include <unistd.h>
-#if defined(__linux__)
 #include <sys/prctl.h>
 #include <sys/resource.h>
 #include <cerrno>
@@ -20,13 +19,6 @@
 #include <sched.h>
 
 // glibc < v2.30 doesn't define gettid...
-#if __GLIBC__ == 2 && __GLIBC_MINOR__ < 30
-#include <sys/syscall.h>
-#define gettid() syscall(SYS_gettid)
-#endif
-#else
-#include <pthread_np.h>
-#endif
 
 // Note: assuming multicore is safer because it forces the interlocked routines to use
 // the LOCK prefix.  The prefix works on single core CPUs fine (but is slow), but not
@@ -43,11 +35,7 @@ __forceinline void Threading::SpinWait()
 {
 	// If this doesn't compile you can just comment it out (it only serves as a
 	// performance hint and isn't required).
-#if defined(ARCH_X86)
-	__asm__("pause");
-#elif defined(ARCH_ARM64)
 	__asm__ __volatile__("yield" ::: "memory");
-#endif
 }
 
 __forceinline void Threading::EnableHiresScheduler()
@@ -156,7 +144,6 @@ u64 Threading::ThreadHandle::GetCPUTime() const
 
 bool Threading::ThreadHandle::SetAffinity(u64 processor_mask) const
 {
-#if defined(__linux__)
 	cpu_set_t set;
 	CPU_ZERO(&set);
 
@@ -180,9 +167,6 @@ bool Threading::ThreadHandle::SetAffinity(u64 processor_mask) const
 	}
 
 	return sched_setaffinity((pid_t)m_native_id, sizeof(set), &set) >= 0;
-#else
-	return false;
-#endif
 }
 
 Threading::Thread::Thread() = default;
@@ -212,7 +196,6 @@ void Threading::Thread::SetStackSize(u32 size)
 	m_stack_size = size;
 }
 
-#ifdef __linux__
 // For Linux, we have to do a bit of trickery here to get the thread's ID back from
 // the thread itself, because it's not part of pthreads. We use a semaphore to signal
 // when the thread has started, and filled in thread_id_ptr.
@@ -267,45 +250,6 @@ bool Threading::Thread::Start(EntryPoint func)
 	return true;
 }
 
-#else
-
-void* Threading::Thread::ThreadProc(void* param)
-{
-	std::unique_ptr<EntryPoint> entry(static_cast<EntryPoint*>(param));
-	(*entry.get())();
-	return nullptr;
-}
-
-bool Threading::Thread::Start(EntryPoint func)
-{
-	pxAssertRel(!m_native_handle, "Can't start an already-started thread");
-
-	std::unique_ptr<EntryPoint> func_clone(std::make_unique<EntryPoint>(std::move(func)));
-
-	pthread_attr_t attrs;
-	bool has_attributes = false;
-
-	if (m_stack_size != 0)
-	{
-		has_attributes = true;
-		pthread_attr_init(&attrs);
-	}
-	if (m_stack_size != 0)
-		pthread_attr_setstacksize(&attrs, m_stack_size);
-
-	pthread_t handle;
-	const int res = pthread_create(&handle, has_attributes ? &attrs : nullptr, ThreadProc, func_clone.get());
-	if (res != 0)
-		return false;
-
-	// thread started, it'll release the memory
-	m_native_handle = (void*)handle;
-	func_clone.release();
-	return true;
-}
-
-#endif
-
 void Threading::Thread::Detach()
 {
 	pxAssertRel(m_native_handle, "Can't detach without a thread");
@@ -340,18 +284,13 @@ Threading::ThreadHandle& Threading::Thread::operator=(Thread&& thread)
 
 void Threading::SetNameOfCurrentThread(const char* name)
 {
-#if defined(__linux__)
 	// Extract of manpage: "The name can be up to 16 bytes long, and should be
 	//						null-terminated if it contains fewer bytes."
 	prctl(PR_SET_NAME, name, 0, 0, 0);
-#elif defined(__unix__)
-	pthread_set_name_np(pthread_self(), name);
-#endif
 }
 
 bool Threading::ThreadHandle::SetNicePriority(int nice) const
 {
-#if defined(__linux__)
 	if (m_native_id == 0)
 		return false;
 	// PRIO_PROCESS + a tid sets the nice value of that specific thread on Linux.
@@ -360,7 +299,4 @@ bool Threading::ThreadHandle::SetNicePriority(int nice) const
 	if (setpriority(PRIO_PROCESS, static_cast<id_t>(m_native_id), nice) == 0)
 		return true;
 	return errno == 0;
-#else
-	return false;
-#endif
 }

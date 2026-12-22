@@ -1,17 +1,10 @@
 // SPDX-FileCopyrightText: 2002-2026 PCSX2 Dev Team
 // SPDX-License-Identifier: GPL-3.0+
 
-#ifdef _WIN32
-#include "common/RedtapeWindows.h"
-#include <iphlpapi.h>
-#include <icmpapi.h>
-#elif defined(__POSIX__)
+#if defined(__POSIX__)
 
 #if defined(__linux__)
 #define ICMP_SOCKETS_LINUX
-#endif
-#if defined(__FreeBSD__) || defined(__APPLE__)
-#define ICMP_SOCKETS_BSD
 #endif
 
 #include <algorithm>
@@ -82,32 +75,7 @@ namespace Sessions
 #endif
 
 	ICMP_Session::Ping::Ping(int requestSize)
-#ifdef _WIN32
-		: icmpFile{IcmpCreateFile()}
-	{
-		if (icmpFile == INVALID_HANDLE_VALUE)
-		{
-			Console.Error("DEV9: ICMP: Failed to Create Icmp File");
-			return;
-		}
-
-		icmpEvent = CreateEvent(nullptr, FALSE, FALSE, nullptr);
-		if (icmpEvent == nullptr)
-		{
-			Console.Error("DEV9: ICMP: Failed to Create Event");
-			IcmpCloseHandle(icmpFile);
-			icmpFile = INVALID_HANDLE_VALUE;
-			return;
-		}
-
-		/* 
-		 * Allocate response buffer
-		 * Documentation says + 8 to allow for an ICMP error message
-		 * In testing, ICMP_ECHO_REPLY structure itself was returned with data set to null
-		 */
-		icmpResponseBufferLen = sizeof(ICMP_ECHO_REPLY) + requestSize + 8;
-		icmpResponseBuffer = std::make_unique<std::byte[]>(icmpResponseBufferLen);
-#elif defined(__POSIX__)
+#if defined(__POSIX__)
 	{
 		/* 
 		 * Allocate response buffer
@@ -168,9 +136,6 @@ namespace Sessions
 
 	bool ICMP_Session::Ping::IsInitialised() const
 	{
-#ifdef _WIN32
-		return icmpFile != INVALID_HANDLE_VALUE;
-#else
 		switch (icmpConnectionKind)
 		{
 			case (PingType::ICMP):
@@ -179,115 +144,12 @@ namespace Sessions
 			default:
 				return false;
 		}
-#endif
 	}
 
 	// Returned PingResult.data is only valid when PingResult.type is 0
 	ICMP_Session::PingResult* ICMP_Session::Ping::Recv()
 	{
-#ifdef _WIN32
-		if (WaitForSingleObject(icmpEvent, 0) == WAIT_OBJECT_0)
-		{
-			ResetEvent(icmpEvent);
-
-			const int count = IcmpParseReplies(icmpResponseBuffer.get(), icmpResponseBufferLen);
-			pxAssert(count <= 1);
-
-			// Timeout
-			if (count == 0)
-			{
-				result.type = -2;
-				result.code = 0;
-				return &result;
-			}
-
-			// Rely on implicit object creation
-			const ICMP_ECHO_REPLY* pingRet = reinterpret_cast<ICMP_ECHO_REPLY*>(icmpResponseBuffer.get());
-
-			// Map status to ICMP type/code
-			switch (pingRet->Status)
-			{
-				case (IP_SUCCESS):
-					result.type = 0;
-					result.code = 0;
-					break;
-				case (IP_DEST_NET_UNREACHABLE):
-					result.type = 3;
-					result.code = 0;
-					break;
-				case (IP_DEST_HOST_UNREACHABLE):
-					result.type = 3;
-					result.code = 1;
-					break;
-				case (IP_DEST_PROT_UNREACHABLE):
-					result.type = 3;
-					result.code = 2;
-					break;
-				case (IP_DEST_PORT_UNREACHABLE):
-					result.type = 3;
-					result.code = 3;
-					break;
-				case (IP_PACKET_TOO_BIG):
-					result.type = 3;
-					result.code = 4;
-					break;
-				case (IP_BAD_ROUTE): // Bad source route
-					result.type = 3;
-					result.code = 5;
-					break;
-				case (IP_BAD_DESTINATION):
-					/*
-					 * I think this could be mapped to either
-					 * Destination network unknown
-					 * or
-					 * Destination host unknown
-					 * Lets map to host unknown
-					 */
-					result.type = 3;
-					result.code = 7;
-					break;
-				case (IP_REQ_TIMED_OUT):
-					// Return nothing
-					result.type = -2;
-					result.code = 0;
-					break;
-				case (IP_TTL_EXPIRED_TRANSIT):
-					result.type = 11;
-					result.code = 0;
-					break;
-				case (IP_TTL_EXPIRED_REASSEM):
-					result.type = 11;
-					result.code = 1;
-					break;
-				case (IP_SOURCE_QUENCH):
-					result.type = 4;
-					result.code = 0;
-					break;
-
-					// Unexpected errors
-				case (IP_BUF_TOO_SMALL):
-				case (IP_NO_RESOURCES):
-				case (IP_BAD_OPTION):
-				case (IP_HW_ERROR):
-				case (IP_BAD_REQ):
-				case (IP_PARAM_PROBLEM):
-				case (IP_OPTION_TOO_BIG):
-				case (IP_GENERAL_FAILURE):
-				default:
-					result.type = -1;
-					result.code = pingRet->Status;
-					break;
-			}
-
-			result.dataLength = pingRet->DataSize;
-			result.data = static_cast<u8*>(pingRet->Data);
-			result.address.integer = pingRet->Address;
-
-			return &result;
-		}
-		else
-			return nullptr;
-#elif defined(__POSIX__)
+#if defined(__POSIX__)
 		switch (icmpConnectionKind)
 		{
 			case (PingType::ICMP):
@@ -424,14 +286,7 @@ namespace Sessions
 						pxAssert(headerLength == 20);
 
 						offset = headerLength;
-#ifdef __APPLE__
-						// Apple (old BSD)'s raw IP sockets implementation converts the ip_len field to host byte order
-						// and additionally subtracts the header length.
-						// https://www.unix.com/man-page/mojave/4/ip/
-						length = ipHeader->ip_len;
-#else
 						length = ntohs(ipHeader->ip_len) - headerLength;
-#endif
 					}
 
 					// Rely on implicit object creation for u8
@@ -502,31 +357,7 @@ namespace Sessions
 
 	bool ICMP_Session::Ping::Send(IP_Address parAdapterIP, IP_Address parDestIP, int parTimeToLive, PayloadPtr* parPayload)
 	{
-#ifdef _WIN32
-		// Documentation is incorrect, IP_OPTION_INFORMATION is to be used regardless of platform
-		IP_OPTION_INFORMATION ipInfo{};
-		ipInfo.Ttl = parTimeToLive;
-		DWORD ret;
-		if (parAdapterIP.integer != 0)
-			ret = IcmpSendEcho2Ex(icmpFile, icmpEvent, nullptr, nullptr, parAdapterIP.integer, parDestIP.integer, const_cast<u8*>(parPayload->data), parPayload->GetLength(), &ipInfo, icmpResponseBuffer.get(), icmpResponseBufferLen,
-				static_cast<DWORD>(std::chrono::duration_cast<std::chrono::milliseconds>(ICMP_TIMEOUT).count()));
-		else
-			ret = IcmpSendEcho2(icmpFile, icmpEvent, nullptr, nullptr, parDestIP.integer, const_cast<u8*>(parPayload->data), parPayload->GetLength(), &ipInfo, icmpResponseBuffer.get(), icmpResponseBufferLen,
-				static_cast<DWORD>(std::chrono::duration_cast<std::chrono::milliseconds>(ICMP_TIMEOUT).count()));
-
-		// Documentation states that IcmpSendEcho2 returns ERROR_IO_PENDING
-		// However, it actually returns zero, with the error set to ERROR_IO_PENDING
-		if (ret == 0)
-			ret = GetLastError();
-
-		if (ret != ERROR_IO_PENDING)
-		{
-			Console.Error("DEV9: ICMP: Failed to send echo, %d", GetLastError());
-			return false;
-		}
-
-		return true;
-#elif defined(__POSIX__)
+#if defined(__POSIX__)
 		switch (icmpConnectionKind)
 		{
 			case (PingType::ICMP):
@@ -652,25 +483,11 @@ namespace Sessions
 
 	ICMP_Session::Ping::~Ping()
 	{
-#ifdef _WIN32
-		if (icmpFile != INVALID_HANDLE_VALUE)
-		{
-			IcmpCloseHandle(icmpFile);
-			icmpFile = INVALID_HANDLE_VALUE;
-		}
-
-		if (icmpEvent != NULL)
-		{
-			CloseHandle(icmpEvent);
-			icmpEvent = NULL;
-		}
-#else
 		if (icmpSocket != -1)
 		{
 			::close(icmpSocket);
 			icmpSocket = -1;
 		}
-#endif
 	}
 
 	ICMP_Session::ICMP_Session(ConnectionKey parKey, IP_Address parAdapterIP, ThreadSafeMap<Sessions::ConnectionKey, Sessions::BaseSession*>* parConnections)

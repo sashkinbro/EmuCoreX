@@ -7,10 +7,6 @@
 #include "arm64/ee/iR5900-arm64.h"
 #include "arm64/ee/iR5900LoadStore-arm64.h"
 
-#if !defined(__ANDROID__)
-using namespace x86Emitter;
-#endif
-
 #define REC_STORES
 #define REC_LOADS
 

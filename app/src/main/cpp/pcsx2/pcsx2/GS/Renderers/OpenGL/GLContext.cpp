@@ -3,18 +3,8 @@
 
 #include "GS/Renderers/OpenGL/GLContext.h"
 
-#if defined(_WIN32)
-#include "GS/Renderers/OpenGL/GLContextWGL.h"
-#else // Linux
 #if defined(__ANDROID__)
 #include "GS/Renderers/OpenGL/GLContextEGLAndroid.h"
-#endif
-#ifdef X11_API
-#include "GS/Renderers/OpenGL/GLContextEGLX11.h"
-#endif
-#ifdef WAYLAND_API
-#include "GS/Renderers/OpenGL/GLContextEGLWayland.h"
-#endif
 #endif
 
 #include "common/Console.h"
@@ -27,15 +17,8 @@
 
 static bool ShouldPreferESContext()
 {
-#ifndef _MSC_VER
 	const char* value = std::getenv("PREFER_GLES_CONTEXT");
 	return (value && std::strcmp(value, "1") == 0);
-#else
-	char buffer[2] = {};
-	size_t buffer_size = sizeof(buffer);
-	getenv_s(&buffer_size, buffer, "PREFER_GLES_CONTEXT");
-	return (std::strcmp(buffer, "1") == 0);
-#endif
 }
 
 GLContext::GLContext(const WindowInfo& wi)
@@ -75,25 +58,12 @@ std::unique_ptr<GLContext> GLContext::Create(const WindowInfo& wi, std::span<con
 	}
 
 	std::unique_ptr<GLContext> context;
-#if defined(_WIN32)
-	context = GLContextWGL::Create(wi, versions_to_try, error);
-#else // Linux
 #if defined(__ANDROID__)
 	// The Android host can open GS before its SurfaceView is attached. EGL
 	// already supports surfaceless contexts (and pbuffer fallback); select the
 	// Android display implementation for that initial state as well.
 	if (wi.type == WindowInfo::Type::Android || wi.type == WindowInfo::Type::Surfaceless)
 		context = GLContextEGLAndroid::Create(wi, versions_to_try, error);
-#endif
-#if defined(X11_API)
-	if (!context && wi.type == WindowInfo::Type::X11)
-		context = GLContextEGLX11::Create(wi, versions_to_try, error);
-#endif
-
-#if defined(WAYLAND_API)
-	if (!context && wi.type == WindowInfo::Type::Wayland)
-		context = GLContextEGLWayland::Create(wi, versions_to_try, error);
-#endif
 #endif
 
 	if (!context)

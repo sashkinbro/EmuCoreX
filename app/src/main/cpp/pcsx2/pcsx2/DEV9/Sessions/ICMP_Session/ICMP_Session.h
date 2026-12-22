@@ -35,10 +35,7 @@ namespace Sessions
 		private:
 			const static std::chrono::duration<std::chrono::steady_clock::rep, std::chrono::steady_clock::period> ICMP_TIMEOUT;
 
-#ifdef _WIN32
-			HANDLE icmpFile{INVALID_HANDLE_VALUE};
-			HANDLE icmpEvent{NULL};
-#elif defined(__POSIX__)
+#if defined(__POSIX__)
 			enum struct PingType
 			{
 				ICMP,

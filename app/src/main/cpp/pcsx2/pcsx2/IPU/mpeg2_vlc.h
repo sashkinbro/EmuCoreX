@@ -15,11 +15,7 @@
 #pragma once
 #include <cstdint>
 
-#ifdef _MSC_VER
-#define VLC_ALIGNED16 __declspec(align(16))
-#else
 #define VLC_ALIGNED16 __attribute__((aligned(16)))
-#endif
 
 enum macroblock_modes
 {

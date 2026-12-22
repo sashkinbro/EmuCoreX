@@ -161,12 +161,8 @@ static constexpr const std::array s_backend_names = {
 static constexpr const std::array s_backend_display_names = {
 	TRANSLATE_NOOP("AudioStream", "Null (No Output)"),
 	TRANSLATE_NOOP("AudioStream", "Cubeb"),
-#ifdef __ANDROID__
 	TRANSLATE_NOOP("AudioStream", "AAudio"),
 	TRANSLATE_NOOP("AudioStream", "OpenSL ES (Compatible)"),
-#else
-	TRANSLATE_NOOP("AudioStream", "SDL"),
-#endif
 };
 
 std::optional<AudioBackend> AudioStream::ParseBackendName(const char* str)

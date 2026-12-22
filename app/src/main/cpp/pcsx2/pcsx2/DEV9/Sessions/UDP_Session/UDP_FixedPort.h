@@ -4,9 +4,7 @@
 #pragma once
 #include <atomic>
 #include <mutex>
-#ifdef _WIN32
-#include <winsock2.h>
-#elif defined(__POSIX__)
+#if defined(__POSIX__)
 #define INVALID_SOCKET -1
 #include <sys/socket.h>
 #endif
@@ -22,9 +20,7 @@ namespace Sessions
 	private:
 		std::atomic<bool> open{false};
 
-#ifdef _WIN32
-		SOCKET client = INVALID_SOCKET;
-#elif defined(__POSIX__)
+#if defined(__POSIX__)
 		int client = INVALID_SOCKET;
 #endif
 

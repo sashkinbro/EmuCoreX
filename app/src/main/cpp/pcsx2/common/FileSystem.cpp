@@ -17,25 +17,6 @@
 #include <limits>
 #include <numeric>
 
-#ifdef __APPLE__
-#include <mach-o/dyld.h>
-#include <stdlib.h>
-#include <sys/param.h>
-#endif
-
-#ifdef __FreeBSD__
-#include <sys/sysctl.h>
-#endif
-
-#if defined(_WIN32)
-#include "common/RedtapeWindows.h"
-#include <io.h>
-#include <malloc.h>
-#include <pathcch.h>
-#include <winioctl.h>
-#include <share.h>
-#include <shlobj.h>
-#else
 #include <fcntl.h>
 #include <dirent.h>
 #include <errno.h>
@@ -44,27 +25,6 @@
 #include <sys/types.h>
 #include <sys/mman.h>
 #include <unistd.h>
-#endif
-
-#ifdef _WIN32
-
-static std::time_t ConvertFileTimeToUnixTime(const FILETIME& ft)
-{
-	// based off https://stackoverflow.com/a/6161842
-	static constexpr s64 WINDOWS_TICK = 10000000;
-	static constexpr s64 SEC_TO_UNIX_EPOCH = 11644473600LL;
-
-	const s64 full = static_cast<s64>((static_cast<u64>(ft.dwHighDateTime) << 32) | static_cast<u64>(ft.dwLowDateTime));
-	return static_cast<std::time_t>(full / WINDOWS_TICK - SEC_TO_UNIX_EPOCH);
-}
-
-template <class T>
-static bool IsUNCPath(const T& path)
-{
-	return (path.length() >= 3 && path[0] == '\\' && path[1] == '\\');
-}
-
-#endif
 
 #ifdef __ANDROID__
 static bool IsContentUriPath(const char* path)
@@ -111,17 +71,6 @@ static bool StatContentUriPath(const char* path, struct stat* st)
 
 static inline bool FileSystemCharacterIsSane(char32_t c, bool strip_slashes)
 {
-#ifdef _WIN32
-	// https://docs.microsoft.com/en-gb/windows/win32/fileio/naming-a-file?redirectedfrom=MSDN#naming-conventions
-	if ((c == U'/' || c == U'\\') && strip_slashes)
-		return false;
-
-	if (c == U'<' || c == U'>' || c == U':' || c == U'"' || c == U'|' || c == U'?' || c == U'*' || c == 0 ||
-		c <= static_cast<char32_t>(31))
-	{
-		return false;
-	}
-#else
 	if (c == '/' && strip_slashes)
 		return false;
 
@@ -130,11 +79,6 @@ static inline bool FileSystemCharacterIsSane(char32_t c, bool strip_slashes)
 		return false;
 
 	// macos doesn't allow colons, apparently
-#ifdef __APPLE__
-	if (c == U':')
-		return false;
-#endif
-#endif
 
 	return true;
 }
@@ -149,25 +93,11 @@ static inline void PathAppendString(std::string& dst, const T& src)
 
 	size_t index = 0;
 
-#ifdef _WIN32
-	// special case for UNC paths here
-	if (dst.empty() && src.length() >= 3 && src[0] == '\\' && src[1] == '\\' && src[2] != '\\')
-	{
-		dst.append("\\\\");
-		index = 2;
-	}
-#endif
-
 	for (; index < src.length(); index++)
 	{
 		const char ch = src[index];
 
-#ifdef _WIN32
-		// convert forward slashes to backslashes
-		if (ch == '\\' || ch == '/')
-#else
 		if (ch == '/')
-#endif
 		{
 			if (last_separator)
 				continue;
@@ -196,12 +126,6 @@ std::string Path::SanitizeFileName(const std::string_view str, bool strip_slashe
 		StringUtil::EncodeAndAppendUTF8(ret, ch);
 	}
 
-#ifdef _WIN32
-	// Windows: Can't end filename with a period.
-	if (ret.length() > 0 && ret.back() == '.')
-		ret.back() = '_';
-#endif
-
 	return ret;
 }
 
@@ -228,12 +152,6 @@ void Path::SanitizeFileName(std::string* str, bool strip_slashes /* = true */)
 		ch = FileSystemCharacterIsSane(ch, strip_slashes) ? ch : U'_';
 		StringUtil::EncodeAndAppendUTF8(*str, ch);
 	}
-
-#ifdef _WIN32
-	// Windows: Can't end filename with a period.
-	if (str->length() > 0 && str->back() == '.')
-		str->back() = '_';
-#endif
 }
 
 bool Path::IsValidFileName(const std::string_view str, bool allow_slashes)
@@ -248,84 +166,12 @@ bool Path::IsValidFileName(const std::string_view str, bool allow_slashes)
 			return false;
 	}
 
-#ifdef _WIN32
-	// Windows: Can't end filename with a period.
-	if (len > 0 && str.back() == '.')
-		return false;
-#endif
-
 	return true;
 }
 
-#ifdef _WIN32
-
-bool FileSystem::GetWin32Path(std::wstring* dest, std::string_view str)
-{
-	// Just convert to wide if it's a relative path, MAX_PATH still applies.
-	if (!Path::IsAbsolute(str))
-		return StringUtil::UTF8StringToWideString(*dest, str);
-
-	// PathCchCanonicalizeEx() thankfully takes care of everything.
-	// But need to widen the string first, avoid the stack allocation.
-	int wlen = MultiByteToWideChar(CP_UTF8, 0, str.data(), static_cast<int>(str.length()), nullptr, 0);
-	if (wlen <= 0) [[unlikely]]
-		return false;
-
-	// So copy it to a temp wide buffer first.
-	wchar_t* wstr_buf = static_cast<wchar_t*>(_malloca(sizeof(wchar_t) * (static_cast<size_t>(wlen) + 1)));
-	wlen = MultiByteToWideChar(CP_UTF8, 0, str.data(), static_cast<int>(str.length()), wstr_buf, wlen);
-	if (wlen <= 0) [[unlikely]]
-	{
-		_freea(wstr_buf);
-		return false;
-	}
-
-	// And use PathCchCanonicalizeEx() to fix up any non-direct elements.
-	wstr_buf[wlen] = '\0';
-	dest->resize(std::max<size_t>(static_cast<size_t>(wlen) + (IsUNCPath(str) ? 9 : 5), 16));
-	for (;;)
-	{
-		const HRESULT hr =
-			PathCchCanonicalizeEx(dest->data(), dest->size(), wstr_buf, PATHCCH_ENSURE_IS_EXTENDED_LENGTH_PATH);
-		if (SUCCEEDED(hr))
-		{
-			dest->resize(std::wcslen(dest->data()));
-			_freea(wstr_buf);
-			return true;
-		}
-		else if (hr == HRESULT_FROM_WIN32(ERROR_INSUFFICIENT_BUFFER))
-		{
-			dest->resize(dest->size() * 2);
-			continue;
-		}
-		else [[unlikely]]
-		{
-			Console.ErrorFmt("PathCchCanonicalizeEx() returned {:08X}", static_cast<unsigned>(hr));
-			_freea(wstr_buf);
-			return false;
-		}
-	}
-}
-
-std::wstring FileSystem::GetWin32Path(std::string_view str)
-{
-	std::wstring ret;
-	if (!GetWin32Path(&ret, str))
-		ret.clear();
-	return ret;
-}
-
-#endif
-
 bool Path::IsAbsolute(const std::string_view path)
 {
-#ifdef _WIN32
-	return (path.length() >= 3 && ((path[0] >= 'A' && path[0] <= 'Z') || (path[0] >= 'a' && path[0] <= 'z')) &&
-			   path[1] == ':' && (path[2] == '/' || path[2] == '\\')) ||
-		   (path.length() >= 3 && path[0] == '\\' && path[1] == '\\');
-#else
 	return (path.length() >= 1 && path[0] == '/');
-#endif
 }
 
 std::string Path::RealPath(const std::string_view path)
@@ -352,83 +198,6 @@ std::string Path::RealPath(const std::string_view path)
 						 [](size_t l, const std::string_view& s) { return l + s.length(); }) +
 					 components.size() + 1);
 
-#ifdef _WIN32
-	std::wstring wrealpath;
-	std::vector<WCHAR> symlink_buf;
-	wrealpath.reserve(realpath.size());
-	symlink_buf.resize(path.size() + 1);
-
-	// Check for any symbolic links throughout the path while adding components.
-	const bool skip_first = IsUNCPath(path);
-	bool test_symlink = true;
-	for (const std::string_view& comp : components)
-	{
-		if (!realpath.empty())
-		{
-			realpath.push_back(FS_OSPATH_SEPARATOR_CHARACTER);
-			realpath.append(comp);
-		}
-		else if (skip_first)
-		{
-			realpath.append(comp);
-			continue;
-		}
-		else
-		{
-			realpath.append(comp);
-		}
-		if (test_symlink)
-		{
-			DWORD attribs;
-			if (FileSystem::GetWin32Path(&wrealpath, realpath) &&
-				(attribs = GetFileAttributesW(wrealpath.c_str())) != INVALID_FILE_ATTRIBUTES)
-			{
-				// if not a link, go to the next component
-				if (attribs & FILE_ATTRIBUTE_REPARSE_POINT)
-				{
-					const HANDLE hFile =
-						CreateFileW(wrealpath.c_str(), FILE_READ_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
-							nullptr, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, nullptr);
-					if (hFile != INVALID_HANDLE_VALUE)
-					{
-						// is a link! resolve it.
-						DWORD ret = GetFinalPathNameByHandleW(hFile, symlink_buf.data(), static_cast<DWORD>(symlink_buf.size()),
-							FILE_NAME_NORMALIZED);
-						if (ret > symlink_buf.size())
-						{
-							symlink_buf.resize(ret);
-							ret = GetFinalPathNameByHandleW(hFile, symlink_buf.data(), static_cast<DWORD>(symlink_buf.size()),
-								FILE_NAME_NORMALIZED);
-						}
-						if (ret != 0)
-							StringUtil::WideStringToUTF8String(realpath, std::wstring_view(symlink_buf.data(), ret));
-						else
-							test_symlink = false;
-
-						CloseHandle(hFile);
-					}
-				}
-			}
-			else
-			{
-				// not a file or link
-				test_symlink = false;
-			}
-		}
-	}
-
-	// GetFinalPathNameByHandleW() adds a \\?\ prefix, so remove it.
-	if (realpath.starts_with("\\\\?\\") && IsAbsolute(std::string_view(realpath.data() + 4, realpath.size() - 4)))
-	{
-		realpath.erase(0, 4);
-	}
-	else if (realpath.starts_with("\\\\?\\UNC\\"))
-	{
-		realpath.erase(0, 7);
-		realpath.insert(realpath.begin(), '\\');
-	}
-
-#else
 	// Why this monstrosity instead of calling realpath()? realpath() only works on files that exist.
 	std::string basepath;
 	std::string symlink;
@@ -507,8 +276,6 @@ std::string Path::RealPath(const std::string_view path)
 	// If any relative symlinks were resolved, there may be '.' and '..'
 	// components in the resultant path, which must be removed.
 	realpath = Path::Canonicalize(realpath);
-
-#endif
 
 	return realpath;
 }
@@ -650,17 +417,6 @@ static std::string_view::size_type GetLastSeperatorPosition(const std::string_vi
 	std::string_view::size_type last_separator = filename.rfind('/');
 	if (include_separator && last_separator != std::string_view::npos)
 		last_separator++;
-
-#if defined(_WIN32)
-	std::string_view::size_type other_last_separator = filename.rfind('\\');
-	if (other_last_separator != std::string_view::npos)
-	{
-		if (include_separator)
-			other_last_separator++;
-		if (last_separator == std::string_view::npos || other_last_separator > last_separator)
-			last_separator = other_last_separator;
-	}
-#endif
 
 	return last_separator;
 }
@@ -812,9 +568,6 @@ std::string Path::JoinWindowsPath(const std::vector<std::string_view>& component
 
 std::vector<std::string_view> Path::SplitNativePath(const std::string_view path)
 {
-#ifdef _WIN32
-	return SplitWindowsPath(path);
-#else
 	std::vector<std::string_view> parts;
 
 	std::string::size_type start = 0;
@@ -841,7 +594,6 @@ std::vector<std::string_view> Path::SplitNativePath(const std::string_view path)
 		parts.push_back(path.substr(start));
 
 	return parts;
-#endif
 }
 
 std::string Path::JoinNativePath(const std::vector<std::string_view>& components)
@@ -853,26 +605,11 @@ std::vector<std::string> FileSystem::GetRootDirectoryList()
 {
 	std::vector<std::string> results;
 
-#if defined(_WIN32)
-	char buf[256];
-	const DWORD size = GetLogicalDriveStringsA(sizeof(buf), buf);
-	if (size != 0 && size < (sizeof(buf) - 1))
-	{
-		const char* ptr = buf;
-		while (*ptr != '\0')
-		{
-			const std::size_t len = std::strlen(ptr);
-			results.emplace_back(ptr, len);
-			ptr += len + 1u;
-		}
-	}
-#else
 	const char* home_path = std::getenv("HOME");
 	if (home_path)
 		results.push_back(home_path);
 
 	results.push_back("/");
-#endif
 
 	return results;
 }
@@ -988,23 +725,8 @@ std::string Path::CreateFileURL(std::string_view path)
 	pxAssertRel(!components.empty(), "Trying to create a URL from an empty path.");
 
 	const std::string_view& first = components.front();
-#ifdef _WIN32
-	// Windows doesn't urlencode the drive letter.
-	// UNC paths should be omit the leading slash.
-	if (first.starts_with("\\\\"))
-	{
-		// file://hostname/...
-		ret.append(first.substr(2));
-	}
-	else
-	{
-		// file:///c:/...
-		fmt::format_to(std::back_inserter(ret), "/{}", first);
-	}
-#else
 	// Don't append a leading slash for the first component.
 	ret.append(first);
-#endif
 
 	for (size_t comp = 1; comp < components.size(); comp++)
 	{
@@ -1016,32 +738,6 @@ std::string Path::CreateFileURL(std::string_view path)
 
 std::FILE* FileSystem::OpenCFile(const char* filename, const char* mode, Error* error)
 {
-#ifdef _WIN32
-	const std::wstring wfilename = GetWin32Path(filename);
-	const std::wstring wmode = StringUtil::UTF8StringToWideString(mode);
-	if (!wfilename.empty() && !wmode.empty())
-	{
-		std::FILE* fp;
-		const errno_t err = _wfopen_s(&fp, wfilename.c_str(), wmode.c_str());
-		if (err != 0)
-		{
-			Error::SetErrno(error, err);
-			return nullptr;
-		}
-
-		return fp;
-	}
-
-	std::FILE* fp;
-	const errno_t err = fopen_s(&fp, filename, mode);
-	if (err != 0)
-	{
-		Error::SetErrno(error, err);
-		return nullptr;
-	}
-
-	return fp;
-#else
 	if (IsContentUriPath(filename))
 		return OpenContentUriAsCFile(filename, mode, error);
 
@@ -1049,14 +745,10 @@ std::FILE* FileSystem::OpenCFile(const char* filename, const char* mode, Error* 
 	if (!fp)
 		Error::SetErrno(error, errno);
 	return fp;
-#endif
 }
 
 std::FILE* FileSystem::OpenCFileTryIgnoreCase(const char* filename, const char* mode, Error* error)
 {
-#if defined(_WIN32) || defined(__APPLE__)
-	return OpenCFile(filename, mode, error);
-#else
 	if (IsContentUriPath(filename))
 		return OpenContentUriAsCFile(filename, mode, error);
 
@@ -1082,19 +774,11 @@ std::FILE* FileSystem::OpenCFileTryIgnoreCase(const char* filename, const char* 
 	if (!fp)
 		Error::SetErrno(error, cur_errno);
 	return fp;
-#endif
 }
 
 
 int FileSystem::OpenFDFile(const char* filename, int flags, int mode, Error* error)
 {
-#ifdef _WIN32
-	const std::wstring wfilename = GetWin32Path(filename);
-	if (!wfilename.empty())
-		return _wopen(wfilename.c_str(), flags, mode);
-
-	return -1;
-#else
 	if (IsContentUriPath(filename))
 	{
 		if ((flags & (O_WRONLY | O_RDWR | O_CREAT | O_TRUNC | O_APPEND)) != 0)
@@ -1113,7 +797,6 @@ int FileSystem::OpenFDFile(const char* filename, int flags, int mode, Error* err
 	if (fd < 0)
 		Error::SetErrno(error, errno);
 	return fd;
-#endif
 }
 
 FileSystem::ManagedCFilePtr FileSystem::OpenManagedCFile(const char* filename, const char* mode, Error* error)
@@ -1128,37 +811,6 @@ FileSystem::ManagedCFilePtr FileSystem::OpenManagedCFileTryIgnoreCase(const char
 
 std::FILE* FileSystem::OpenSharedCFile(const char* filename, const char* mode, FileShareMode share_mode, Error* error)
 {
-#ifdef _WIN32
-	const std::wstring wfilename = GetWin32Path(filename);
-	const std::wstring wmode = StringUtil::UTF8StringToWideString(mode);
-	if (wfilename.empty() || wmode.empty())
-		return nullptr;
-
-	int share_flags = 0;
-	switch (share_mode)
-	{
-		case FileShareMode::DenyNone:
-			share_flags = _SH_DENYNO;
-			break;
-		case FileShareMode::DenyRead:
-			share_flags = _SH_DENYRD;
-			break;
-		case FileShareMode::DenyWrite:
-			share_flags = _SH_DENYWR;
-			break;
-		case FileShareMode::DenyReadWrite:
-		default:
-			share_flags = _SH_DENYRW;
-			break;
-	}
-
-	std::FILE* fp = _wfsopen(wfilename.c_str(), wmode.c_str(), share_flags);
-	if (fp)
-		return fp;
-
-	Error::SetErrno(error, errno);
-	return nullptr;
-#else
 	if (IsContentUriPath(filename))
 		return OpenContentUriAsCFile(filename, mode, error);
 
@@ -1166,7 +818,6 @@ std::FILE* FileSystem::OpenSharedCFile(const char* filename, const char* mode, F
 	if (!fp)
 		Error::SetErrno(error, errno);
 	return fp;
-#endif
 }
 
 FileSystem::ManagedCFilePtr FileSystem::OpenManagedSharedCFile(const char* filename, const char* mode, FileShareMode share_mode, Error* error)
@@ -1176,20 +827,12 @@ FileSystem::ManagedCFilePtr FileSystem::OpenManagedSharedCFile(const char* filen
 
 int FileSystem::FSeek64(std::FILE* fp, s64 offset, int whence)
 {
-#ifdef _WIN32
-	return _fseeki64(fp, offset, whence);
-#else
 	return fseeko(fp, static_cast<off_t>(offset), whence);
-#endif
 }
 
 s64 FileSystem::FTell64(std::FILE* fp)
 {
-#ifdef _WIN32
-	return static_cast<s64>(_ftelli64(fp));
-#else
 	return static_cast<s64>(ftello(fp));
-#endif
 }
 
 s64 FileSystem::FSize64(std::FILE* fp)
@@ -1331,20 +974,6 @@ size_t FileSystem::ReadFileWithPartialProgress(std::FILE* fp, void* dst, size_t 
 	return done;
 }
 
-#ifdef _WIN32
-static std::span<const u8> MapBinaryFileForRead(HANDLE handle)
-{
-	LARGE_INTEGER size;
-	if (!GetFileSizeEx(handle, &size) || size.QuadPart == 0)
-		return {};
-	HANDLE mapping = CreateFileMappingW(handle, nullptr, PAGE_READONLY, size.HighPart, size.LowPart, nullptr);
-	if (!mapping)
-		return {};
-	void* ptr = MapViewOfFile(mapping, FILE_MAP_READ, 0, 0, 0);
-	CloseHandle(mapping);
-	return {static_cast<const u8*>(ptr), static_cast<size_t>(size.QuadPart)};
-}
-#else
 static std::span<const u8> MapBinaryFileForRead(int fd)
 {
 	struct stat s;
@@ -1356,44 +985,25 @@ static std::span<const u8> MapBinaryFileForRead(int fd)
 		return {};
 	return {static_cast<const u8*>(ptr), size};
 }
-#endif
 
 std::span<const u8> FileSystem::MapBinaryFileForRead(const char* path)
 {
-#ifdef _WIN32
-	const std::wstring wpath = GetWin32Path(path);
-	HANDLE handle = CreateFileW(wpath.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
-	if (handle == INVALID_HANDLE_VALUE)
-		return {};
-	std::span<const u8> result = ::MapBinaryFileForRead(handle);
-	CloseHandle(handle);
-	return result;
-#else
 	int fd = open(path, O_RDONLY);
 	if (fd <= 0)
 		return {};
 	std::span<const u8> result = ::MapBinaryFileForRead(fd);
 	close(fd);
 	return result;
-#endif
 }
 
 std::span<const u8> FileSystem::MapBinaryFileForRead(std::FILE* fp)
 {
-#ifdef _WIN32
-	return ::MapBinaryFileForRead(reinterpret_cast<HANDLE>(_get_osfhandle(_fileno(fp))));
-#else
 	return ::MapBinaryFileForRead(fileno(fp));
-#endif
 }
 
 void FileSystem::UnmapFile(std::span<const u8> file)
 {
-#ifdef _WIN32
-	UnmapViewOfFile(const_cast<u8*>(file.data()));
-#else
 	munmap(const_cast<u8*>(file.data()), file.size());
-#endif
 }
 
 bool FileSystem::EnsureDirectoryExists(const char* path, bool recursive, Error* error)
@@ -1435,7 +1045,6 @@ bool FileSystem::RecursiveDeleteDirectory(const char* path)
 
 bool FileSystem::CopyFilePath(const char* source, const char* destination, bool replace)
 {
-#ifndef _WIN32
 	// TODO: There's technically a race here between checking and opening the file..
 	// But fopen doesn't specify any way to say "don't create if it exists"...
 	if (!replace && FileExists(destination))
@@ -1470,718 +1079,7 @@ bool FileSystem::CopyFilePath(const char* source, const char* destination, bool 
 	}
 
 	return true;
-#else
-	return CopyFileW(GetWin32Path(source).c_str(), GetWin32Path(destination).c_str(), !replace);
-#endif
 }
-
-#ifdef _WIN32
-
-static u32 TranslateWin32Attributes(u32 Win32Attributes)
-{
-	u32 r = 0;
-
-	if (Win32Attributes & FILE_ATTRIBUTE_DIRECTORY)
-		r |= FILESYSTEM_FILE_ATTRIBUTE_DIRECTORY;
-	if (Win32Attributes & FILE_ATTRIBUTE_READONLY)
-		r |= FILESYSTEM_FILE_ATTRIBUTE_READ_ONLY;
-	if (Win32Attributes & FILE_ATTRIBUTE_COMPRESSED)
-		r |= FILESYSTEM_FILE_ATTRIBUTE_COMPRESSED;
-
-	return r;
-}
-
-static u32 RecursiveFindFiles(const char* origin_path, const char* parent_path, const char* path, const char* pattern,
-	u32 flags, FileSystem::FindResultsArray* results, std::vector<std::string>& visited, ProgressCallback* cancel)
-{
-	if (cancel && cancel->IsCancelled())
-		return 0;
-
-	std::string search_dir;
-	if (path)
-	{
-		if (parent_path)
-			search_dir = fmt::format("{}\\{}\\{}\\*", origin_path, parent_path, path);
-		else
-			search_dir = fmt::format("{}\\{}\\*", origin_path, path);
-	}
-	else
-	{
-		search_dir = fmt::format("{}\\*", origin_path);
-	}
-
-	// holder for utf-8 conversion
-	WIN32_FIND_DATAW wfd;
-	std::string utf8_filename;
-	utf8_filename.reserve((sizeof(wfd.cFileName) / sizeof(wfd.cFileName[0])) * 2);
-
-	const HANDLE hFind = FindFirstFileW(FileSystem::GetWin32Path(search_dir).c_str(), &wfd);
-	if (hFind == INVALID_HANDLE_VALUE)
-		return 0;
-
-	// small speed optimization for '*' case
-	bool hasWildCards = false;
-	bool wildCardMatchAll = false;
-	u32 nFiles = 0;
-	if (std::strpbrk(pattern, "*?"))
-	{
-		hasWildCards = true;
-		wildCardMatchAll = !(std::strcmp(pattern, "*"));
-	}
-
-	// iterate results
-	do
-	{
-		if (wfd.dwFileAttributes & FILE_ATTRIBUTE_HIDDEN && !(flags & FILESYSTEM_FIND_HIDDEN_FILES))
-			continue;
-
-		if (wfd.cFileName[0] == L'.')
-		{
-			if (wfd.cFileName[1] == L'\0' || (wfd.cFileName[1] == L'.' && wfd.cFileName[2] == L'\0'))
-				continue;
-		}
-
-		if (!StringUtil::WideStringToUTF8String(utf8_filename, wfd.cFileName))
-			continue;
-
-		FILESYSTEM_FIND_DATA outData;
-		outData.Attributes = 0;
-
-		if (wfd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)
-		{
-			if (flags & FILESYSTEM_FIND_RECURSIVE)
-			{
-				// check that we're not following an infinite symbolic link loop
-				std::string real_recurse_dir;
-				if (parent_path)
-					real_recurse_dir = Path::RealPath(fmt::format("{}\\{}\\{}\\{}", origin_path, parent_path, path, utf8_filename));
-				else if (path)
-					real_recurse_dir = Path::RealPath(fmt::format("{}\\{}\\{}", origin_path, path, utf8_filename));
-				else
-					real_recurse_dir = Path::RealPath(fmt::format("{}\\{}", origin_path, utf8_filename));
-				if (real_recurse_dir.empty() || std::find(visited.begin(), visited.end(), real_recurse_dir) == visited.end())
-				{
-					if (!real_recurse_dir.empty())
-						visited.push_back(std::move(real_recurse_dir));
-
-					// recurse into this directory
-					if (parent_path)
-					{
-						const std::string recurse_dir = fmt::format("{}\\{}", parent_path, path);
-						nFiles += RecursiveFindFiles(origin_path, recurse_dir.c_str(), utf8_filename.c_str(), pattern, flags, results, visited, cancel);
-					}
-					else
-					{
-						nFiles += RecursiveFindFiles(origin_path, path, utf8_filename.c_str(), pattern, flags, results, visited, cancel);
-					}
-				}
-			}
-
-			if (!(flags & FILESYSTEM_FIND_FOLDERS))
-				continue;
-
-			outData.Attributes |= FILESYSTEM_FILE_ATTRIBUTE_DIRECTORY;
-		}
-		else
-		{
-			if (!(flags & FILESYSTEM_FIND_FILES))
-				continue;
-		}
-
-		if (wfd.dwFileAttributes & FILE_ATTRIBUTE_READONLY)
-			outData.Attributes |= FILESYSTEM_FILE_ATTRIBUTE_READ_ONLY;
-
-		// match the filename
-		if (hasWildCards)
-		{
-			if (!wildCardMatchAll && !StringUtil::WildcardMatch(utf8_filename.c_str(), pattern))
-				continue;
-		}
-		else
-		{
-			if (std::strcmp(utf8_filename.c_str(), pattern) != 0)
-				continue;
-		}
-
-		// add file to list
-		if (!(flags & FILESYSTEM_FIND_RELATIVE_PATHS))
-		{
-			if (parent_path)
-				outData.FileName = fmt::format("{}\\{}\\{}\\{}", origin_path, parent_path, path, utf8_filename);
-			else if (path)
-				outData.FileName = fmt::format("{}\\{}\\{}", origin_path, path, utf8_filename);
-			else
-				outData.FileName = fmt::format("{}\\{}", origin_path, utf8_filename);
-		}
-		else
-		{
-			if (parent_path)
-				outData.FileName = fmt::format("{}\\{}\\{}", parent_path, path, utf8_filename);
-			else if (path)
-				outData.FileName = fmt::format("{}\\{}", path, utf8_filename);
-			else
-				outData.FileName = utf8_filename;
-		}
-
-		outData.CreationTime = ConvertFileTimeToUnixTime(wfd.ftCreationTime);
-		outData.ModificationTime = ConvertFileTimeToUnixTime(wfd.ftLastWriteTime);
-		outData.Size = (static_cast<u64>(wfd.nFileSizeHigh) << 32) | static_cast<u64>(wfd.nFileSizeLow);
-
-		nFiles++;
-		results->push_back(std::move(outData));
-	} while (FindNextFileW(hFind, &wfd) == TRUE);
-	FindClose(hFind);
-
-	return nFiles;
-}
-
-bool FileSystem::FindFiles(const char* path, const char* pattern, u32 flags, FindResultsArray* results, ProgressCallback* cancel)
-{
-	// has a path
-	if (path[0] == '\0')
-		return false;
-
-	// clear result array
-	if (!(flags & FILESYSTEM_FIND_KEEP_ARRAY))
-		results->clear();
-
-	// add self if recursive, we don't want to visit it twice
-	std::vector<std::string> visited;
-	if (flags & FILESYSTEM_FIND_RECURSIVE)
-	{
-		std::string real_path = Path::RealPath(path);
-		if (!real_path.empty())
-			visited.push_back(std::move(real_path));
-	}
-
-	// enter the recursive function
-	if (RecursiveFindFiles(path, nullptr, nullptr, pattern, flags, results, visited, cancel) == 0)
-		return false;
-
-	if (flags & FILESYSTEM_FIND_SORT_BY_NAME)
-	{
-		std::sort(results->begin(), results->end(), [](const FILESYSTEM_FIND_DATA& lhs, const FILESYSTEM_FIND_DATA& rhs) {
-			// directories first
-			if ((lhs.Attributes & FILESYSTEM_FILE_ATTRIBUTE_DIRECTORY) !=
-				(rhs.Attributes & FILESYSTEM_FILE_ATTRIBUTE_DIRECTORY))
-			{
-				return ((lhs.Attributes & FILESYSTEM_FILE_ATTRIBUTE_DIRECTORY) != 0);
-			}
-
-			return (StringUtil::Strcasecmp(lhs.FileName.c_str(), rhs.FileName.c_str()) < 0);
-		});
-	}
-
-	return true;
-}
-
-static void TranslateStat64(struct stat* st, const struct _stat64& st64)
-{
-	static constexpr __int64 MAX_SIZE = static_cast<__int64>(std::numeric_limits<decltype(st->st_size)>::max());
-	st->st_dev = st64.st_dev;
-	st->st_ino = st64.st_ino;
-	st->st_mode = st64.st_mode;
-	st->st_nlink = st64.st_nlink;
-	st->st_uid = st64.st_uid;
-	st->st_rdev = st64.st_rdev;
-	st->st_size = static_cast<decltype(st->st_size)>((st64.st_size > MAX_SIZE) ? MAX_SIZE : st64.st_size);
-	st->st_atime = static_cast<time_t>(st64.st_atime);
-	st->st_mtime = static_cast<time_t>(st64.st_mtime);
-	st->st_ctime = static_cast<time_t>(st64.st_ctime);
-}
-
-bool FileSystem::StatFile(const char* path, struct stat* st)
-{
-	// has a path
-	if (path[0] == '\0')
-		return false;
-
-	// convert to wide string
-	const std::wstring wpath = GetWin32Path(path);
-	if (wpath.empty())
-		return false;
-
-	struct _stat64 st64;
-	if (_wstat64(wpath.c_str(), &st64) != 0)
-		return false;
-
-	TranslateStat64(st, st64);
-	return true;
-}
-
-bool FileSystem::StatFile(std::FILE* fp, struct stat* st)
-{
-	const int fd = _fileno(fp);
-	if (fd < 0)
-		return false;
-
-	struct _stat64 st64;
-	if (_fstat64(fd, &st64) != 0)
-		return false;
-
-	TranslateStat64(st, st64);
-	return true;
-}
-
-bool FileSystem::StatFile(const char* path, FILESYSTEM_STAT_DATA* sd)
-{
-	// has a path
-	if (path[0] == '\0')
-		return false;
-
-	// convert to wide string
-	const std::wstring wpath = GetWin32Path(path);
-	if (wpath.empty())
-		return false;
-
-	// determine attributes for the path. if it's a directory, things have to be handled differently..
-	DWORD fileAttributes = GetFileAttributesW(wpath.c_str());
-	if (fileAttributes == INVALID_FILE_ATTRIBUTES)
-		return false;
-
-	// test if it is a directory
-	HANDLE hFile;
-	if (fileAttributes & FILE_ATTRIBUTE_DIRECTORY)
-	{
-		hFile = CreateFileW(wpath.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
-			OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, nullptr);
-	}
-	else
-	{
-		hFile = CreateFileW(wpath.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
-			OPEN_EXISTING, 0, nullptr);
-	}
-
-	// createfile succeded?
-	if (hFile == INVALID_HANDLE_VALUE)
-		return false;
-
-	// use GetFileInformationByHandle
-	BY_HANDLE_FILE_INFORMATION bhfi;
-	if (GetFileInformationByHandle(hFile, &bhfi) == FALSE)
-	{
-		CloseHandle(hFile);
-		return false;
-	}
-
-	// close handle
-	CloseHandle(hFile);
-
-	// fill in the stat data
-	sd->Attributes = TranslateWin32Attributes(bhfi.dwFileAttributes);
-	sd->CreationTime = ConvertFileTimeToUnixTime(bhfi.ftCreationTime);
-	sd->ModificationTime = ConvertFileTimeToUnixTime(bhfi.ftLastWriteTime);
-	sd->Size = static_cast<s64>(((u64)bhfi.nFileSizeHigh) << 32 | (u64)bhfi.nFileSizeLow);
-	return true;
-}
-
-bool FileSystem::StatFile(std::FILE* fp, FILESYSTEM_STAT_DATA* sd)
-{
-	const int fd = _fileno(fp);
-	if (fd < 0)
-		return false;
-
-	struct _stat64 st;
-	if (_fstat64(fd, &st) != 0)
-		return false;
-
-	// parse attributes
-	sd->CreationTime = st.st_ctime;
-	sd->ModificationTime = st.st_mtime;
-	sd->Attributes = 0;
-	if ((st.st_mode & _S_IFMT) == _S_IFDIR)
-		sd->Attributes |= FILESYSTEM_FILE_ATTRIBUTE_DIRECTORY;
-
-	// parse size
-	if ((st.st_mode & _S_IFMT) == _S_IFREG)
-		sd->Size = st.st_size;
-	else
-		sd->Size = 0;
-
-	return true;
-}
-
-bool FileSystem::FileExists(const char* path)
-{
-	// has a path
-	if (path[0] == '\0')
-		return false;
-
-	// convert to wide string
-	const std::wstring wpath = GetWin32Path(path);
-	if (wpath.empty())
-		return false;
-
-	// determine attributes for the path. if it's a directory, things have to be handled differently..
-	DWORD fileAttributes = GetFileAttributesW(wpath.c_str());
-	if (fileAttributes == INVALID_FILE_ATTRIBUTES)
-		return false;
-
-	if (fileAttributes & FILE_ATTRIBUTE_DIRECTORY)
-		return false;
-	else
-		return true;
-}
-
-bool FileSystem::DirectoryExists(const char* path)
-{
-	// has a path
-	if (path[0] == '\0')
-		return false;
-
-	// convert to wide string
-	const std::wstring wpath = GetWin32Path(path);
-	if (wpath.empty())
-		return false;
-
-	// determine attributes for the path. if it's a directory, things have to be handled differently..
-	DWORD fileAttributes = GetFileAttributesW(wpath.c_str());
-	if (fileAttributes == INVALID_FILE_ATTRIBUTES)
-		return false;
-
-	if (fileAttributes & FILE_ATTRIBUTE_DIRECTORY)
-		return true;
-	else
-		return false;
-}
-
-bool FileSystem::DirectoryIsEmpty(const char* path)
-{
-	std::wstring wpath = GetWin32Path(path);
-	wpath += L"\\*";
-
-	WIN32_FIND_DATAW wfd;
-	HANDLE hFind = FindFirstFileW(wpath.c_str(), &wfd);
-
-	if (hFind == INVALID_HANDLE_VALUE)
-		return true;
-
-	do
-	{
-		if (wfd.cFileName[0] == L'.')
-		{
-			if (wfd.cFileName[1] == L'\0' || (wfd.cFileName[1] == L'.' && wfd.cFileName[2] == L'\0'))
-				continue;
-		}
-
-		FindClose(hFind);
-		return false;
-	} while (FindNextFileW(hFind, &wfd));
-
-	FindClose(hFind);
-	return true;
-}
-
-bool FileSystem::CreateDirectoryPath(const char* Path, bool Recursive, Error* error)
-{
-	const std::wstring wpath = GetWin32Path(Path);
-
-	// has a path
-	if (wpath.empty()) [[unlikely]]
-	{
-		Error::SetStringView(error, "Path is empty.");
-		return false;
-	}
-
-	// try just flat-out, might work if there's no other segments that have to be made
-	if (CreateDirectoryW(wpath.c_str(), nullptr))
-		return true;
-
-	// check error
-	DWORD lastError = GetLastError();
-	if (lastError == ERROR_ALREADY_EXISTS)
-	{
-		// check the attributes
-		const u32 Attributes = GetFileAttributesW(wpath.c_str());
-		if (Attributes != INVALID_FILE_ATTRIBUTES && Attributes & FILE_ATTRIBUTE_DIRECTORY)
-			return true;
-	}
-
-	if (!Recursive)
-	{
-		Error::SetWin32(error, "CreateDirectoryW() failed: ", lastError);
-		return false;
-	}
-
-	// check error
-	if (lastError == ERROR_PATH_NOT_FOUND)
-	{
-		// part of the path does not exist, so we'll create the parent folders, then
-		// the full path again.
-		const size_t pathLength = wpath.size();
-		std::wstring tempPath;
-		tempPath.reserve(pathLength);
-
-		// for absolute paths, we need to skip over the path root
-		size_t rootLength = 0;
-		if (Path::IsAbsolute(Path))
-		{
-			const wchar_t* root_start = wpath.c_str();
-			wchar_t* root_end;
-			const HRESULT hr = PathCchSkipRoot(const_cast<wchar_t*>(root_start), &root_end);
-			if (FAILED(hr))
-			{
-				Error::SetHResult(error, "PathCchSkipRoot() failed: ", hr);
-				return false;
-			}
-			rootLength = static_cast<size_t>(root_end - root_start);
-
-			// copy path root
-			tempPath.append(wpath, 0, rootLength);
-		}
-
-		// create directories along the path
-		for (size_t i = rootLength; i < pathLength; i++)
-		{
-			if (wpath[i] == L'\\' || wpath[i] == L'/')
-			{
-				const BOOL result = CreateDirectoryW(tempPath.c_str(), nullptr);
-				if (!result)
-				{
-					lastError = GetLastError();
-					if (lastError != ERROR_ALREADY_EXISTS) // fine, continue to next path segment
-					{
-						Error::SetWin32(error, "CreateDirectoryW() failed: ", lastError);
-						return false;
-					}
-				}
-
-				// replace / with \.
-				tempPath.push_back('\\');
-			}
-			else
-			{
-				tempPath.push_back(wpath[i]);
-			}
-		}
-
-		// re-create the end if it's not a separator, check / as well because windows can interpret them
-		if (wpath[pathLength - 1] != L'\\' && wpath[pathLength - 1] != L'/')
-		{
-			const BOOL result = CreateDirectoryW(wpath.c_str(), nullptr);
-			if (!result)
-			{
-				lastError = GetLastError();
-				if (lastError != ERROR_ALREADY_EXISTS)
-				{
-					Error::SetWin32(error, "CreateDirectoryW() failed: ", lastError);
-					return false;
-				}
-			}
-		}
-
-		// ok
-		return true;
-	}
-	else
-	{
-		// unhandled error
-		Error::SetWin32(error, "CreateDirectoryW() failed: ", lastError);
-		return false;
-	}
-}
-
-bool FileSystem::DeleteFilePath(const char* path, Error* error)
-{
-	if (path[0] == '\0')
-	{
-		Error::SetStringView(error, "Path is empty.");
-		return false;
-	}
-
-	const std::wstring wpath = GetWin32Path(path);
-	const DWORD fileAttributes = GetFileAttributesW(wpath.c_str());
-	if (fileAttributes == INVALID_FILE_ATTRIBUTES || fileAttributes & FILE_ATTRIBUTE_DIRECTORY)
-	{
-		Error::SetStringView(error, "File does not exist.");
-		return false;
-	}
-
-	if (!DeleteFileW(wpath.c_str()))
-	{
-		Error::SetWin32(error, "DeleteFileW() failed: ", GetLastError());
-		return false;
-	}
-
-	return true;
-}
-
-bool FileSystem::RenamePath(const char* old_path, const char* new_path, Error* error)
-{
-	const std::wstring old_wpath = GetWin32Path(old_path);
-	const std::wstring new_wpath = GetWin32Path(new_path);
-
-	if (!MoveFileExW(old_wpath.c_str(), new_wpath.c_str(), MOVEFILE_REPLACE_EXISTING))
-	{
-		const DWORD err = GetLastError();
-		Error::SetWin32(error, "MoveFileExW() failed: ", err);
-		Console.Error("MoveFileEx('%s', '%s') failed: %08X", old_path, new_path, err);
-		return false;
-	}
-
-	return true;
-}
-
-bool FileSystem::DeleteDirectory(const char* path)
-{
-	const std::wstring wpath = GetWin32Path(path);
-	return RemoveDirectoryW(wpath.c_str());
-}
-
-std::string FileSystem::GetProgramPath()
-{
-	std::wstring buffer;
-	buffer.resize(MAX_PATH);
-
-	// Fall back to the main module if this fails.
-	HMODULE module = nullptr;
-	GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-		reinterpret_cast<LPCWSTR>(&GetProgramPath), &module);
-
-	for (;;)
-	{
-		DWORD nChars = GetModuleFileNameW(module, buffer.data(), static_cast<DWORD>(buffer.size()));
-		if (nChars == static_cast<DWORD>(buffer.size()) && GetLastError() == ERROR_INSUFFICIENT_BUFFER)
-		{
-			buffer.resize(buffer.size() * 2);
-			continue;
-		}
-
-		buffer.resize(nChars);
-		break;
-	}
-
-	// Windows symlinks don't behave silly like Linux, so no need to RealPath() it.
-	return StringUtil::WideStringToUTF8String(buffer);
-}
-
-std::string FileSystem::GetWorkingDirectory()
-{
-	DWORD required_size = GetCurrentDirectoryW(0, nullptr);
-	if (!required_size)
-		return {};
-
-	std::wstring buffer;
-	buffer.resize(required_size - 1);
-
-	if (!GetCurrentDirectoryW(static_cast<DWORD>(buffer.size() + 1), buffer.data()))
-		return {};
-
-	return StringUtil::WideStringToUTF8String(buffer);
-}
-
-bool FileSystem::SetWorkingDirectory(const char* path)
-{
-	const std::wstring wpath = GetWin32Path(path);
-	return (SetCurrentDirectoryW(wpath.c_str()) == TRUE);
-}
-
-bool FileSystem::SetPathCompression(const char* path, bool enable)
-{
-	const std::wstring wpath = GetWin32Path(path);
-	const DWORD attrs = GetFileAttributesW(wpath.c_str());
-	if (attrs == INVALID_FILE_ATTRIBUTES)
-		return false;
-
-	const bool isCompressed = (attrs & FILE_ATTRIBUTE_COMPRESSED) != 0;
-	if (enable == isCompressed)
-	{
-		// already compressed/not compressed
-		return true;
-	}
-
-	const bool isFile = !(attrs & FILE_ATTRIBUTE_DIRECTORY);
-	const DWORD flags = isFile ? FILE_ATTRIBUTE_NORMAL : (FILE_FLAG_BACKUP_SEMANTICS | FILE_ATTRIBUTE_DIRECTORY);
-
-	const HANDLE handle = CreateFileW(wpath.c_str(),
-		FILE_GENERIC_WRITE | FILE_GENERIC_READ,
-		FILE_SHARE_READ | FILE_SHARE_DELETE,
-		nullptr,
-		OPEN_EXISTING,
-		flags,
-		nullptr);
-	if (handle == INVALID_HANDLE_VALUE)
-		return false;
-
-	DWORD bytesReturned = 0;
-	DWORD compressMode = enable ? COMPRESSION_FORMAT_DEFAULT : COMPRESSION_FORMAT_NONE;
-
-	bool result = DeviceIoControl(
-		handle, FSCTL_SET_COMPRESSION,
-		&compressMode, 2, nullptr, 0,
-		&bytesReturned, nullptr);
-
-	CloseHandle(handle);
-	return result;
-}
-
-bool FileSystem::CreateSymLink(const char* link, const char* target)
-{
-	// convert to wide string
-	const std::wstring wlink = GetWin32Path(link);
-	if (wlink.empty())
-		return false;
-
-	const std::wstring wtarget = GetWin32Path(target);
-	if (wtarget.empty())
-		return false;
-
-	// check if it's a directory
-	DWORD flags = 0;
-	if (DirectoryExists(target))
-		flags |= SYMBOLIC_LINK_FLAG_DIRECTORY;
-
-	// create the symbolic link
-	return CreateSymbolicLinkW(wlink.c_str(), wtarget.c_str(), flags) != 0;
-}
-
-bool FileSystem::IsSymbolicLink(const char* path)
-{
-	// convert to wide string
-	const std::wstring wpath = GetWin32Path(path);
-	if (wpath.empty())
-		return false;
-
-	// determine attributes for the path
-	const DWORD fileAttributes = GetFileAttributesW(wpath.c_str());
-	if (fileAttributes == INVALID_FILE_ATTRIBUTES)
-		return false;
-
-	return fileAttributes & FILE_ATTRIBUTE_REPARSE_POINT;
-}
-
-bool FileSystem::DeleteSymbolicLink(const char* path, Error* error)
-{
-	// convert to wide string
-	const std::wstring wpath = GetWin32Path(path);
-	if (wpath.empty())
-	{
-		Error::SetStringView(error, "Invalid path.");
-		return false;
-	}
-
-	// delete the symbolic link
-	if (DirectoryExists(path))
-	{
-		if (!RemoveDirectoryW(wpath.c_str()))
-		{
-			Error::SetWin32(error, "RemoveDirectoryW() failed: ", GetLastError());
-			return false;
-		}
-	}
-	else
-	{
-		if (!DeleteFileW(wpath.c_str()))
-		{
-			Error::SetWin32(error, "DeleteFileW() failed: ", GetLastError());
-			return false;
-		}
-	}
-
-	return true;
-}
-
-#else
 
 // No 32-bit file offsets breaking stuff please.
 static_assert(sizeof(off_t) == sizeof(s64));
@@ -2652,7 +1550,6 @@ std::string FileSystem::GetPackagePath()
 
 std::string FileSystem::GetProgramPath()
 {
-#if defined(__linux__)
 	static const char* exeFileName = "/proc/self/exe";
 
 	int curSize = PATH_MAX;
@@ -2676,48 +1573,6 @@ std::string FileSystem::GetProgramPath()
 		curSize *= 2;
 		buffer = static_cast<char*>(std::realloc(buffer, curSize));
 	}
-
-#elif defined(__APPLE__)
-
-	int curSize = PATH_MAX;
-	char* buffer = static_cast<char*>(std::realloc(nullptr, curSize));
-	for (;;)
-	{
-		u32 nChars = curSize - 1;
-		int res = _NSGetExecutablePath(buffer, &nChars);
-		if (res == 0)
-		{
-			buffer[nChars] = 0;
-
-			char* resolvedBuffer = realpath(buffer, nullptr);
-			if (resolvedBuffer == nullptr)
-			{
-				std::free(buffer);
-				return {};
-			}
-
-			std::string ret(buffer);
-			std::free(buffer);
-			return ret;
-		}
-
-		curSize *= 2;
-		buffer = static_cast<char*>(std::realloc(buffer, curSize + 1));
-	}
-
-#elif defined(__FreeBSD__)
-	int mib[4] = {CTL_KERN, KERN_PROC, KERN_PROC_PATHNAME, -1};
-	char buffer[PATH_MAX];
-	size_t cb = sizeof(buffer) - 1;
-	int res = sysctl(mib, std::size(mib), buffer, &cb, nullptr, 0);
-	if (res != 0)
-		return {};
-
-	buffer[cb] = '\0';
-	return buffer;
-#else
-	return {};
-#endif
 }
 
 std::string FileSystem::GetWorkingDirectory()
@@ -2802,5 +1657,3 @@ FileSystem::POSIXLock::~POSIXLock()
 	if (m_fd >= 0)
 		lockf(m_fd, F_ULOCK, m_fd);
 }
-
-#endif

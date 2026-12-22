@@ -36,7 +36,6 @@ constexpr Stop Exceeded(const Limits& limits, const Usage& usage)
 }
 }
 
-#if !defined(_WIN32)
 #include <algorithm>
 #include <cerrno>
 #include <chrono>
@@ -208,4 +207,3 @@ inline Result Run(int (*run)(void*), void* context, const Limits& limits)
     return result;
 }
 }
-#endif

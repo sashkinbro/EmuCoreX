@@ -12,11 +12,7 @@
 #include <mutex>
 #include <vector>
 
-#ifdef _WIN32
-#include "common/RedtapeWindows.h"
-#else
 #include <unistd.h>
-#endif
 
 using namespace std::string_view_literals;
 
@@ -57,12 +53,6 @@ namespace Log
 	static std::mutex s_file_mutex;
 
 	static HostCallbackType s_host_callback;
-
-#ifdef _WIN32
-	static HANDLE s_hConsoleStdIn = NULL;
-	static HANDLE s_hConsoleStdOut = NULL;
-	static HANDLE s_hConsoleStdErr = NULL;
-#endif
 } // namespace Log
 
 float Log::GetCurrentMessageTime()
@@ -98,12 +88,8 @@ __ri void Log::WriteToConsole(LOGLEVEL level, ConsoleColors color, std::string_v
 
 	static constexpr size_t BUFFER_SIZE = 512;
 
-#ifdef _WIN32
-	constexpr bool supports_color_codes = true;
-#else
 	const int fd = (level <= LOGLEVEL_WARNING) ? STDERR_FILENO : STDOUT_FILENO;
 	const bool supports_color_codes = static_cast<bool>(isatty(fd));
-#endif
 
 	SmallStackString<BUFFER_SIZE> buffer;
 	buffer.reserve(static_cast<u32>(32 + message.length()));
@@ -119,34 +105,7 @@ __ri void Log::WriteToConsole(LOGLEVEL level, ConsoleColors color, std::string_v
 		buffer.append(s_ansi_color_codes[Color_Default]);
 	buffer.append('\n');
 
-#ifdef _WIN32
-	const HANDLE hOutput = (level <= LOGLEVEL_WARNING) ? s_hConsoleStdErr : s_hConsoleStdOut;
-
-	// Convert to UTF-16 first so Unicode characters display correctly. NT is going to do it anyway...
-	wchar_t wbuf[BUFFER_SIZE];
-	wchar_t* wmessage_buf = wbuf;
-	int wmessage_buflen = static_cast<int>(std::size(wbuf) - 1);
-	if (buffer.length() >= std::size(wbuf))
-	{
-		wmessage_buflen = static_cast<int>(buffer.length());
-		wmessage_buf = static_cast<wchar_t*>(std::malloc(static_cast<size_t>(wmessage_buflen) * sizeof(wchar_t)));
-		if (!wmessage_buf)
-			return;
-	}
-
-	const int wmessage_size = MultiByteToWideChar(CP_UTF8, 0, buffer.data(), static_cast<int>(buffer.length()), wmessage_buf, wmessage_buflen);
-	if (wmessage_size <= 0)
-		goto cleanup;
-
-	DWORD chars_written;
-	WriteConsoleW(hOutput, wmessage_buf, static_cast<DWORD>(wmessage_size), &chars_written, nullptr);
-
-cleanup:
-	if (wmessage_buf != wbuf)
-		std::free(wmessage_buf);
-#else
 	write(fd, buffer.data(), buffer.length());
-#endif
 }
 
 bool Log::IsConsoleOutputEnabled()
@@ -168,126 +127,15 @@ void Log::SetConsoleOutputLevel(LOGLEVEL level)
 		return;
 
 	// Worst that happens here is we write to a bad handle..
-
-#if defined(_WIN32)
-	static constexpr auto enable_virtual_terminal_processing = [](HANDLE hConsole) {
-		DWORD old_mode;
-		if (!GetConsoleMode(hConsole, &old_mode))
-			return;
-
-		// already enabled?
-		if (old_mode & ENABLE_VIRTUAL_TERMINAL_PROCESSING)
-			return;
-
-		SetConsoleMode(hConsole, old_mode | ENABLE_VIRTUAL_TERMINAL_PROCESSING);
-	};
-
-	// On windows, no console is allocated by default on a windows based application
-	static bool console_was_allocated = false;
-	static HANDLE old_stdin = NULL;
-	static HANDLE old_stdout = NULL;
-	static HANDLE old_stderr = NULL;
-
-	if (now_enabled)
-	{
-		old_stdin = GetStdHandle(STD_INPUT_HANDLE);
-		old_stdout = GetStdHandle(STD_OUTPUT_HANDLE);
-		old_stderr = GetStdHandle(STD_ERROR_HANDLE);
-
-		if (!old_stdout)
-		{
-			// Attach to the parent console if we're running from a command window
-			if (!AttachConsole(ATTACH_PARENT_PROCESS) && !AllocConsole())
-				return;
-
-			s_hConsoleStdIn = GetStdHandle(STD_INPUT_HANDLE);
-			s_hConsoleStdOut = GetStdHandle(STD_OUTPUT_HANDLE);
-			s_hConsoleStdErr = GetStdHandle(STD_ERROR_HANDLE);
-
-			enable_virtual_terminal_processing(s_hConsoleStdOut);
-			enable_virtual_terminal_processing(s_hConsoleStdErr);
-
-			std::FILE* fp;
-			freopen_s(&fp, "CONIN$", "r", stdin);
-			freopen_s(&fp, "CONOUT$", "w", stdout);
-			freopen_s(&fp, "CONOUT$", "w", stderr);
-
-			console_was_allocated = true;
-		}
-		else
-		{
-			s_hConsoleStdIn = old_stdin;
-			s_hConsoleStdOut = old_stdout;
-			s_hConsoleStdErr = old_stderr;
-		}
-	}
-	else
-	{
-		if (console_was_allocated)
-		{
-			console_was_allocated = false;
-
-			std::FILE* fp;
-			freopen_s(&fp, "NUL:", "w", stderr);
-			freopen_s(&fp, "NUL:", "w", stdout);
-			freopen_s(&fp, "NUL:", "w", stdin);
-
-			SetStdHandle(STD_ERROR_HANDLE, old_stderr);
-			SetStdHandle(STD_OUTPUT_HANDLE, old_stdout);
-			SetStdHandle(STD_INPUT_HANDLE, old_stdin);
-
-			s_hConsoleStdIn = NULL;
-			s_hConsoleStdOut = NULL;
-			s_hConsoleStdErr = NULL;
-
-			FreeConsole();
-		}
-	}
-#endif
 }
 
 __ri void Log::WriteToDebug(LOGLEVEL level, ConsoleColors color, std::string_view message)
 {
-#ifdef _WIN32
-	static constexpr size_t BUFFER_SIZE = 512;
-
-	// Convert to UTF-16 first so Unicode characters display correctly. NT is going to do it anyway...
-	wchar_t wbuf[BUFFER_SIZE];
-	wchar_t* wmessage_buf = wbuf;
-	int wmessage_buflen = static_cast<int>(std::size(wbuf) - 1);
-	if (message.length() >= std::size(wbuf))
-	{
-		wmessage_buflen = static_cast<int>(message.length());
-		wmessage_buf = static_cast<wchar_t*>(std::malloc((static_cast<size_t>(wmessage_buflen) + 2) * sizeof(wchar_t)));
-		if (!wmessage_buf)
-			return;
-	}
-
-	int wmessage_size = 0;
-	if (!message.empty()) [[likely]]
-	{
-		wmessage_size = MultiByteToWideChar(CP_UTF8, 0, message.data(), static_cast<int>(message.length()), wmessage_buf, wmessage_buflen);
-		if (wmessage_size <= 0)
-			goto cleanup;
-	}
-
-	wmessage_buf[wmessage_size++] = L'\n';
-	wmessage_buf[wmessage_size++] = 0;
-	OutputDebugStringW(wmessage_buf);
-
-cleanup:
-	if (wmessage_buf != wbuf)
-		std::free(wmessage_buf);
-#endif
 }
 
 bool Log::IsDebugOutputAvailable()
 {
-#ifdef _WIN32
-	return IsDebuggerPresent();
-#else
 	return false;
-#endif
 }
 
 bool Log::IsDebugOutputEnabled()
@@ -484,11 +332,7 @@ void Log::Writev(LOGLEVEL level, ConsoleColors color, const char* format, va_lis
 	std::va_list ap_copy;
 	va_copy(ap_copy, ap);
 
-#ifdef _WIN32
-	const u32 required_size = static_cast<u32>(_vscprintf(format, ap_copy));
-#else
 	const u32 required_size = std::vsnprintf(nullptr, 0, format, ap_copy);
-#endif
 	va_end(ap_copy);
 
 	if (required_size < 512)

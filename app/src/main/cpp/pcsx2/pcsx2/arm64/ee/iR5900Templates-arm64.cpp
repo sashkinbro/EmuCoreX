@@ -12,10 +12,6 @@
 #include "arm64/ee/iMMI-arm64.h"
 #include "arm64/ee/iR5900-arm64.h"
 
-#if !defined(__ANDROID__)
-using namespace x86Emitter;
-#endif
-
 ////////////////////
 // Code Templates //
 ////////////////////

@@ -8,7 +8,6 @@
 #include "VMManager.h"
 
 #include "common/Assertions.h"
-#include "common/CocoaTools.h"
 #include "common/Console.h"
 
 #include <algorithm>
@@ -172,11 +171,6 @@ VkSurfaceKHR VKSwapChain::CreateVulkanSurface(VkInstance instance, VkPhysicalDev
 void VKSwapChain::DestroyVulkanSurface(VkInstance instance, WindowInfo* wi, VkSurfaceKHR surface)
 {
 	vkDestroySurfaceKHR(GSDeviceVK::GetInstance()->GetVulkanInstance(), surface, nullptr);
-
-#if defined(__APPLE__)
-	if (wi->type == WindowInfo::Type::MacOS && wi->surface_handle)
-		CocoaTools::DestroyMetalLayer(wi);
-#endif
 }
 
 std::unique_ptr<VKSwapChain> VKSwapChain::Create(const WindowInfo& wi, VkSurfaceKHR surface,
@@ -400,11 +394,7 @@ void VKSwapChain::RecordPresentTime(u64 present_ns)
 		s_gs_enqueue_max_ns.exchange(0, std::memory_order_relaxed) / 1e6,
 		s_gs_wait_sum_ns.exchange(0, std::memory_order_relaxed) / frames / 1e6,
 		s_gs_wait_max_ns.exchange(0, std::memory_order_relaxed) / 1e6);
-#if defined(__ANDROID__)
 	__android_log_print(ANDROID_LOG_INFO, "EmuCoreX", "%s", line);
-#else
-	std::fprintf(stderr, "%s\n", line);
-#endif
 	m_pt_frames = m_pt_present_sum_ns = m_pt_present_max_ns = 0;
 	m_pt_acquires = m_pt_acquire_sum_ns = m_pt_acquire_max_ns = 0;
 #else
@@ -453,7 +443,6 @@ bool VKSwapChain::SelectPresentMode(VkSurfaceKHR surface, GSVSyncMode* vsync_mod
 	{
 		case GSVSyncMode::Disabled:
 		{
-#if defined(__ANDROID__)
 			// Android presentation is compositor-driven. Some vendor stacks advertise IMMEDIATE,
 			// but repeatedly exhaust the Surface BufferQueue when it is used. MAILBOX preserves
 			// low-latency uncapped submission without tearing; FIFO is the guaranteed fallback.
@@ -467,25 +456,6 @@ bool VKSwapChain::SelectPresentMode(VkSurfaceKHR surface, GSVSyncMode* vsync_mod
 				*present_mode = VK_PRESENT_MODE_FIFO_KHR;
 				*vsync_mode = GSVSyncMode::FIFO;
 			}
-#else
-			// Prefer immediate > mailbox > fifo.
-			if (CheckForMode(VK_PRESENT_MODE_IMMEDIATE_KHR))
-			{
-				*present_mode = VK_PRESENT_MODE_IMMEDIATE_KHR;
-			}
-			else if (CheckForMode(VK_PRESENT_MODE_MAILBOX_KHR))
-			{
-				WARNING_LOG("Immediate not supported for vsync-disabled, using mailbox.");
-				*present_mode = VK_PRESENT_MODE_MAILBOX_KHR;
-				*vsync_mode = GSVSyncMode::Mailbox;
-			}
-			else
-			{
-				WARNING_LOG("Mailbox not supported for vsync-disabled, using FIFO.");
-				*present_mode = VK_PRESENT_MODE_FIFO_KHR;
-				*vsync_mode = GSVSyncMode::FIFO;
-			}
-#endif
 		}
 		break;
 
@@ -634,11 +604,7 @@ bool VKSwapChain::CreateSwapChain()
 	// Select number of images in swap chain, we prefer one buffer in the background to work on in triple-buffered mode.
 	// maxImageCount can be zero, in which case there isn't an upper limit on the number of buffers.
 	u32 preferred_image_count =
-#if defined(__ANDROID__)
 		3;
-#else
-		(m_present_mode == VK_PRESENT_MODE_MAILBOX_KHR) ? 3 : 2;
-#endif
 	if (GSConfig.LsfgEnabled)
 	{
 		const u32 extra = std::max<u32>(GSConfig.LsfgMultiplier, 2u) - 1u;
@@ -773,35 +739,8 @@ bool VKSwapChain::CreateSwapChain()
 		swap_chain_info.pQueueFamilyIndices = indices.data();
 	}
 
-#ifdef _WIN32
-	VkSurfaceFullScreenExclusiveInfoEXT exclusive_info = {VK_STRUCTURE_TYPE_SURFACE_FULL_SCREEN_EXCLUSIVE_INFO_EXT};
-	VkSurfaceFullScreenExclusiveWin32InfoEXT exclusive_win32_info = {
-		VK_STRUCTURE_TYPE_SURFACE_FULL_SCREEN_EXCLUSIVE_WIN32_INFO_EXT};
-	if (m_exclusive_fullscreen_control.has_value())
-	{
-		if (GSDeviceVK::GetInstance()->GetOptionalExtensions().vk_ext_full_screen_exclusive)
-		{
-			exclusive_info.fullScreenExclusive =
-				(m_exclusive_fullscreen_control.value() ? VK_FULL_SCREEN_EXCLUSIVE_ALLOWED_EXT :
-														  VK_FULL_SCREEN_EXCLUSIVE_DISALLOWED_EXT);
-
-			exclusive_win32_info.hmonitor =
-				MonitorFromWindow(reinterpret_cast<HWND>(m_window_info.window_handle), MONITOR_DEFAULTTONEAREST);
-			if (!exclusive_win32_info.hmonitor)
-				Console.Error("MonitorFromWindow() for exclusive fullscreen exclusive override failed.");
-
-			Vulkan::AddPointerToChain(&swap_chain_info, &exclusive_info);
-			Vulkan::AddPointerToChain(&swap_chain_info, &exclusive_win32_info);
-		}
-		else
-		{
-			Console.Error("Exclusive fullscreen control requested, but VK_EXT_full_screen_exclusive is not supported.");
-		}
-	}
-#else
 	if (m_exclusive_fullscreen_control.has_value())
 		Console.Error("Exclusive fullscreen control requested, but is not supported on this platform.");
-#endif
 
 	bool retried_without_present_modes = false;
 	res = Vulkan::CreateSwapchainWithPresentModeFallback(swap_chain_info,
@@ -996,11 +935,7 @@ VkResult VKSwapChain::AcquireNextImage()
 	// Android presentation is compositor-driven; if the compositor stops returning images
 	// (vendor BLAST stalls), an infinite wait would wedge the GS thread, presentation and
 	// shutdown with no way out. Bound the wait there and retry on the next VSync instead.
-#ifdef __ANDROID__
 	constexpr u64 acquire_timeout = 250'000'000ull; // 250 ms
-#else
-	constexpr u64 acquire_timeout = UINT64_MAX;
-#endif
 
 	const bool timing = PresentTimingEnabled();
 	const u64 acquire_t0 = timing ? PresentTimingNowNs() : 0;

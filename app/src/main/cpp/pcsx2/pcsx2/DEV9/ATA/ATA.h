@@ -33,9 +33,7 @@ private:
 	std::unique_ptr<u8[]> hddSparseBlock;
 	bool hddSparseBlockValid = false;
 
-#ifdef _WIN32
-	HANDLE hddNativeHandle = INVALID_HANDLE_VALUE;
-#elif defined(__POSIX__)
+#if defined(__POSIX__)
 	int hddNativeHandle = -1;
 #endif
 

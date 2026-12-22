@@ -65,11 +65,7 @@ namespace IopThread
 			const cpuinfo_processor* processor = have_cpuinfo ? cpuinfo_get_processor(index) : nullptr;
 			if (processor && processor->smt_id != 0)
 				continue;
-#if defined(__linux__)
 			const u32 cpu = processor ? processor->linux_id : index;
-#else
-			const u32 cpu = index;
-#endif
 			if (cpu >= 64)
 				continue;
 			CpuCapacity reading;
@@ -242,11 +238,7 @@ namespace IopThread
 
 	HostCpuInfo CurrentHostInfo()
 	{
-#if defined(ARCH_ARM64)
 		constexpr bool is_arm64 = true;
-#else
-		constexpr bool is_arm64 = false;
-#endif
 		return MakeHostInfo(is_arm64, std::thread::hardware_concurrency(), PerformanceCoreMask());
 	}
 

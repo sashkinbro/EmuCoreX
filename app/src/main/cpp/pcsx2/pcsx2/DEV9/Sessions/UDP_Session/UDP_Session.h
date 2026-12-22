@@ -4,9 +4,7 @@
 #pragma once
 #include <atomic>
 #include <chrono>
-#ifdef _WIN32
-#include <winsock2.h>
-#elif defined(__POSIX__)
+#if defined(__POSIX__)
 #define INVALID_SOCKET -1
 #include <sys/socket.h>
 #endif
@@ -20,9 +18,7 @@ namespace Sessions
 	private:
 		std::atomic<bool> open{false};
 
-#ifdef _WIN32
-		SOCKET client = INVALID_SOCKET;
-#elif defined(__POSIX__)
+#if defined(__POSIX__)
 		int client = INVALID_SOCKET;
 #endif
 
@@ -40,9 +36,7 @@ namespace Sessions
 		// Normal Port
 		UDP_Session(ConnectionKey parKey, PacketReader::IP::IP_Address parAdapterIP);
 		// Fixed Port
-#ifdef _WIN32
-		UDP_Session(ConnectionKey parKey, PacketReader::IP::IP_Address parAdapterIP, bool parIsBroadcast, bool parIsMulticast, SOCKET parClient);
-#elif defined(__POSIX__)
+#if defined(__POSIX__)
 		UDP_Session(ConnectionKey parKey, PacketReader::IP::IP_Address parAdapterIP, bool parIsBroadcast, bool parIsMulticast, int parClient);
 #endif
 

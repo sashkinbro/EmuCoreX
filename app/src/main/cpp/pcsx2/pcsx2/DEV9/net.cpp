@@ -10,9 +10,6 @@
 
 #include "net.h"
 #include "DEV9.h"
-#ifdef _WIN32
-#include "Win32/tap.h"
-#endif
 #include "pcap_io.h"
 #include "sockets.h"
 #include "LocalLinkAdapter.h"
@@ -68,11 +65,6 @@ NetAdapter* GetNetAdapter()
 
 	switch (EmuConfig.DEV9.EthApi)
 	{
-#ifdef _WIN32
-		case Pcsx2Config::DEV9Options::NetApi::TAP:
-			na = static_cast<NetAdapter*>(new TAPAdapter());
-			break;
-#endif
 		case Pcsx2Config::DEV9Options::NetApi::PCAP_Bridged:
 		case Pcsx2Config::DEV9Options::NetApi::PCAP_Switched:
 			na = static_cast<NetAdapter*>(new PCAPAdapter());
@@ -119,9 +111,7 @@ void InitNet()
 
 	rx_thread = std::thread(NetRxThread);
 
-#ifdef _WIN32
-	SetThreadPriority(rx_thread.native_handle(), THREAD_PRIORITY_HIGHEST);
-#elif defined(__POSIX__)
+#if defined(__POSIX__)
 	int policy = 0;
 	sched_param param;
 
@@ -316,9 +306,7 @@ bool NetAdapter::VerifyPkt(NetPacket* pkt, int read_size)
 	return true;
 }
 
-#ifdef _WIN32
-void NetAdapter::InitInternalServer(PIP_ADAPTER_ADDRESSES adapter, bool dhcpForceEnable, IP_Address ipOverride, IP_Address subnetOverride, IP_Address gatewayOvveride)
-#elif defined(__POSIX__)
+#if defined(__POSIX__)
 void NetAdapter::InitInternalServer(ifaddrs* adapter, bool dhcpForceEnable, IP_Address ipOverride, IP_Address subnetOverride, IP_Address gatewayOvveride)
 #endif
 {
@@ -340,9 +328,7 @@ void NetAdapter::InitInternalServer(ifaddrs* adapter, bool dhcpForceEnable, IP_A
 	}
 }
 
-#ifdef _WIN32
-void NetAdapter::ReloadInternalServer(PIP_ADAPTER_ADDRESSES adapter, bool dhcpForceEnable, IP_Address ipOverride, IP_Address subnetOverride, IP_Address gatewayOveride)
-#elif defined(__POSIX__)
+#if defined(__POSIX__)
 void NetAdapter::ReloadInternalServer(ifaddrs* adapter, bool dhcpForceEnable, IP_Address ipOverride, IP_Address subnetOverride, IP_Address gatewayOveride)
 #endif
 {

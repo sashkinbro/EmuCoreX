@@ -18,7 +18,6 @@
 /// 80 bytes take 39 ns that way and 5 ns when every byte is written once.
 __fi static void StreamCopy(void* dest, const void* src, size_t size)
 {
-#if defined(ARCH_ARM64)
 	u8* d = static_cast<u8*>(dest);
 	const u8* s = static_cast<const u8*>(src);
 	for (; size >= 64; size -= 64, d += 64, s += 64)
@@ -67,7 +66,4 @@ __fi static void StreamCopy(void* dest, const void* src, size_t size)
 		if (size & 1)
 			*d = *s;
 	}
-#else
-	std::memcpy(dest, src, size);
-#endif
 }

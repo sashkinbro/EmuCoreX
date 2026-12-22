@@ -182,25 +182,6 @@ struct alignas(32) GSVertexSW
 
 		br = i;
 
-#if _M_SSE >= 0x500
-
-		{
-			// p.z, p.w, t.z, t.w, c.x, c.y, c.z, c.w
-
-			GSVector8 v0 = GSVector8(v[0].p.zwzw(v[0].t), v[0].c);
-			GSVector8 v1 = GSVector8(v[1].p.zwzw(v[1].t), v[1].c);
-			GSVector8 v2 = GSVector8(v[2].p.zwzw(v[2].t), v[2].c);
-			GSVector8 v3 = GSVector8(v[3].p.zwzw(v[3].t), v[3].c);
-			GSVector8 v4 = GSVector8(v[4].p.zwzw(v[4].t), v[4].c);
-			GSVector8 v5 = GSVector8(v[5].p.zwzw(v[5].t), v[5].c);
-
-			GSVector8 test = ((v0 == v1) & (v0 == v2)) & ((v0 == v3) & (v0 == v4)) & (v0 == v5);
-
-			return test.alltrue();
-		}
-
-#else
-
 		v0 = v[0].p.zwzw(v[0].t);
 		v1 = v[1].p.zwzw(v[1].t);
 		v2 = v[2].p.zwzw(v[2].t);
@@ -230,8 +211,6 @@ struct alignas(32) GSVertexSW
 		}
 
 		return true;
-
-#endif
 	}
 
 	typedef void (*ConvertVertexBufferPtr)(const GSDrawingContext* RESTRICT ctx, GSVertexSW* RESTRICT dst, const GSVertex* RESTRICT src, u32 count);
@@ -240,44 +219,3 @@ struct alignas(32) GSVertexSW
 
 	static void InitStatic();
 };
-
-#if _M_SSE >= 0x501
-
-struct alignas(32) GSVertexSW2
-{
-	GSVector4 p, _pad;
-	GSVector8 tc;
-
-	__forceinline GSVertexSW2() {}
-	__forceinline GSVertexSW2(const GSVertexSW2& v) { *this = v; }
-
-	__forceinline void operator=(const GSVertexSW2& v)
-	{
-		p = v.p;
-		tc = v.tc;
-	}
-
-	__forceinline friend GSVertexSW2 operator-(const GSVertexSW2& a, const GSVertexSW2& b)
-	{
-		GSVertexSW2 v;
-
-		GSVector4::storel(&v.p, GSVector4::loadl(&a.p) - GSVector4::loadl(&b.p));
-		v.p.F64[1] = a.p.F64[1] - b.p.F64[1];
-		v.tc = a.tc - b.tc;
-
-		return v;
-	}
-
-	__forceinline friend GSVertexSW2 operator*(const GSVertexSW2& a, const GSVector8& b)
-	{
-		GSVertexSW2 v;
-
-		GSVector4::storel(&v.p, GSVector4::loadl(&a.p) * b.extract<0>());
-		v.p.F64[1] = a.p.F64[1] * b.F32[0];
-		v.tc = a.tc * b;
-
-		return v;
-	}
-};
-
-#endif

@@ -452,11 +452,7 @@ struct microMapGPR
 class microRegAlloc
 {
 protected:
-#if defined(__ANDROID__)
 	static const int xmmTotal = 29; // Q29-Q31 are Oaknut scratch registers.
-#else
-	static const int xmmTotal = iREGCNT_XMM - 1; // PQ register is reserved
-#endif
 	static_assert(xmmTotal <= EE_XMM_COUNT, "COP2 macro mode shares the registers of the EE allocator");
 	static const int gprTotal = iREGCNT_GPR;
 

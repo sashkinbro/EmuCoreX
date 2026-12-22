@@ -63,13 +63,6 @@ class CURRENT_ISA::GSLocalMemoryFunctions
 	static void ReadTextureBlock4HLP(const GSLocalMemory& mem, u32 bp, u8* dst, int dstpitch, const GIFRegTEXA& TEXA);
 	static void ReadTextureBlock4HHP(const GSLocalMemory& mem, u32 bp, u8* dst, int dstpitch, const GIFRegTEXA& TEXA);
 
-#if _M_SSE == 0x501
-	static void ReadTexture8HSW(GSLocalMemory& mem, const GSOffset& off, const GSVector4i& r, u8* dst, int dstpitch, const GIFRegTEXA& TEXA);
-	static void ReadTexture8HHSW(GSLocalMemory& mem, const GSOffset& off, const GSVector4i& r, u8* dst, int dstpitch, const GIFRegTEXA& TEXA);
-	static void ReadTextureBlock8HSW(const GSLocalMemory& mem, u32 bp, u8* dst, int dstpitch, const GIFRegTEXA& TEXA);
-	static void ReadTextureBlock8HHSW(const GSLocalMemory& mem, u32 bp, u8* dst, int dstpitch, const GIFRegTEXA& TEXA);
-#endif
-
 	template <typename T>
 	static void ReadTexture(GSLocalMemory& mem, const GSOffset& off, const GSVector4i& r, u8* dst, int dstpitch, const GIFRegTEXA& TEXA);
 
@@ -170,16 +163,6 @@ void GSLocalMemoryFunctions::PopulateFunctions(GSLocalMemory& mem)
 	mem.m_psm[PSMZ24].rtxbP = ReadTextureBlock24;
 	mem.m_psm[PSMZ16].rtxbP = ReadTextureBlock16;
 	mem.m_psm[PSMZ16S].rtxbP = ReadTextureBlock16;
-
-#if _M_SSE == 0x501
-	if (g_cpu.hasSlowGather)
-	{
-		mem.m_psm[PSMT8].rtx = ReadTexture8HSW;
-		mem.m_psm[PSMT8H].rtx = ReadTexture8HHSW;
-		mem.m_psm[PSMT8].rtxb = ReadTextureBlock8HSW;
-		mem.m_psm[PSMT8H].rtxb = ReadTextureBlock8HHSW;
-	}
-#endif
 }
 
 template <typename Fn>
@@ -1294,28 +1277,6 @@ void GSLocalMemoryFunctions::ReadTexture8H(GSLocalMemory& mem, const GSOffset& o
 	});
 }
 
-#if _M_SSE == 0x501
-void GSLocalMemoryFunctions::ReadTexture8HSW(GSLocalMemory& mem, const GSOffset& off, const GSVector4i& r, u8* dst, int dstpitch, const GIFRegTEXA& TEXA)
-{
-	const u32* pal = mem.m_clut;
-
-	foreachBlock(off.assertSizesMatch(GSLocalMemory::swizzle8), mem, r, dst, dstpitch, 32, [&](u8* read_dst, const u8* src)
-	{
-		GSBlock::ReadAndExpandBlock8_32HSW(src, read_dst, dstpitch, pal);
-	});
-}
-
-void GSLocalMemoryFunctions::ReadTexture8HHSW(GSLocalMemory& mem, const GSOffset& off, const GSVector4i& r, u8* dst, int dstpitch, const GIFRegTEXA& TEXA)
-{
-	const u32* pal = mem.m_clut;
-
-	foreachBlock(off.assertSizesMatch(GSLocalMemory::swizzle32), mem, r, dst, dstpitch, 32, [&](u8* read_dst, const u8* src)
-	{
-		GSBlock::ReadAndExpandBlock8H_32HSW(src, read_dst, dstpitch, pal);
-	});
-}
-#endif
-
 void GSLocalMemoryFunctions::ReadTexture4HL(GSLocalMemory& mem, const GSOffset& off, const GSVector4i& r, u8* dst, int dstpitch, const GIFRegTEXA& TEXA)
 {
 	const u32* pal = mem.m_clut;
@@ -1393,22 +1354,6 @@ void GSLocalMemoryFunctions::ReadTextureBlock8H(const GSLocalMemory& mem, u32 bp
 
 	GSBlock::ReadAndExpandBlock8H_32(mem.BlockPtr(bp), dst, dstpitch, mem.m_clut);
 }
-
-#if _M_SSE == 0x501
-void GSLocalMemoryFunctions::ReadTextureBlock8HSW(const GSLocalMemory& mem, u32 bp, u8* dst, int dstpitch, const GIFRegTEXA& TEXA)
-{
-	ALIGN_STACK(32);
-
-	GSBlock::ReadAndExpandBlock8_32HSW(mem.BlockPtr(bp), dst, dstpitch, mem.m_clut);
-}
-
-void GSLocalMemoryFunctions::ReadTextureBlock8HHSW(const GSLocalMemory& mem, u32 bp, u8* dst, int dstpitch, const GIFRegTEXA& TEXA)
-{
-	ALIGN_STACK(32);
-
-	GSBlock::ReadAndExpandBlock8H_32HSW(mem.BlockPtr(bp), dst, dstpitch, mem.m_clut);
-}
-#endif
 
 void GSLocalMemoryFunctions::ReadTextureBlock4HL(const GSLocalMemory& mem, u32 bp, u8* dst, int dstpitch, const GIFRegTEXA& TEXA)
 {

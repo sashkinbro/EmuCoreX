@@ -112,13 +112,9 @@ bool ColourTablesAreZero(const GSScanlineLocalData& local)
 			!IsZero(&local.d[s].f, sizeof(local.d[s].f)))
 			return false;
 	}
-#if _M_SSE >= 0x501
-	return IsZero(&local.d8.c, sizeof(local.d8.c)) && IsZero(&local.d8.p.f, sizeof(local.d8.p.f));
-#else
 	if (!IsZero(&local.d4.c, sizeof(local.d4.c)) || !IsZero(&local.d4.f, sizeof(local.d4.f)))
 		return false;
 	return IsZero(local.dw, sizeof(local.dw));
-#endif
 }
 
 void RecordSpan(int, int, int, const GSVertexSW&, GSScanlineLocalData& local)
@@ -314,13 +310,6 @@ namespace SWParity_fog_blend {
 
 #ifndef MULTI_ISA_SHARED_COMPILATION
 
-
-
-
-#ifndef _WIN32
-#else
-#endif
-
 namespace
 {
 using DrawScanlinePtr = void (*)(int pixels, int left, int top, const GSVertexSW& scan, GSScanlineLocalData& local);
@@ -345,19 +334,10 @@ protected:
 
 	static void SetUpTestSuite()
 	{
-#ifdef _WIN32
-		s_code = static_cast<u8*>(VirtualAlloc(nullptr, kCodeBufferSize, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE));
-#elif defined(__APPLE__)
-		s_code = static_cast<u8*>(mmap(nullptr, kCodeBufferSize, PROT_READ | PROT_WRITE | PROT_EXEC,
-			MAP_PRIVATE | MAP_ANONYMOUS | MAP_JIT, -1, 0));
-		if (s_code == MAP_FAILED)
-			s_code = nullptr;
-#else
 		s_code = static_cast<u8*>(mmap(nullptr, kCodeBufferSize, PROT_READ | PROT_WRITE | PROT_EXEC,
 			MAP_PRIVATE | MAP_ANONYMOUS, -1, 0));
 		if (s_code == MAP_FAILED)
 			s_code = nullptr;
-#endif
 		s_code_used = 0;
 		s_mem = new GSLocalMemory();
 	}
@@ -369,11 +349,7 @@ protected:
 
 		if (s_code)
 		{
-#ifdef _WIN32
-			VirtualFree(s_code, 0, MEM_RELEASE);
-#else
 			munmap(s_code, kCodeBufferSize);
-#endif
 			s_code = nullptr;
 		}
 	}
@@ -661,11 +637,6 @@ namespace SWParity_perspective_plane_scanline {
 
 #if defined(ARCH_ARM64) && !defined(MULTI_ISA_SHARED_COMPILATION)
 
-
-#ifndef _WIN32
-#else
-#endif
-
 namespace
 {
 using DrawScanlinePtr = void (*)(int pixels, int left, int top, const GSVertexSW& scan, GSScanlineLocalData& local);
@@ -760,19 +731,10 @@ protected:
 	{
         std::fill(std::begin(s_setup),std::end(s_setup),nullptr);
         std::fill(std::begin(s_draw),std::end(s_draw),nullptr);
-#ifdef _WIN32
-		s_code = static_cast<u8*>(VirtualAlloc(nullptr, kCodeBufferSize, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE));
-#elif defined(__APPLE__)
-		s_code = static_cast<u8*>(mmap(nullptr, kCodeBufferSize, PROT_READ | PROT_WRITE | PROT_EXEC,
-			MAP_PRIVATE | MAP_ANONYMOUS | MAP_JIT, -1, 0));
-		if (s_code == MAP_FAILED)
-			s_code = nullptr;
-#else
 		s_code = static_cast<u8*>(mmap(nullptr, kCodeBufferSize, PROT_READ | PROT_WRITE | PROT_EXEC,
 			MAP_PRIVATE | MAP_ANONYMOUS, -1, 0));
 		if (s_code == MAP_FAILED)
 			s_code = nullptr;
-#endif
 		s_code_used = 0;
 		s_mem = new GSLocalMemory();
 	}
@@ -784,11 +746,7 @@ protected:
 
 		if (s_code)
 		{
-#ifdef _WIN32
-			VirtualFree(s_code, 0, MEM_RELEASE);
-#else
 			munmap(s_code, kCodeBufferSize);
-#endif
 			s_code = nullptr;
 		}
 	}
@@ -1504,13 +1462,6 @@ namespace SWParity_scanline_lod {
 
 #ifdef ARCH_ARM64
 
-
-
-
-#ifndef _WIN32
-#else
-#endif
-
 namespace
 {
 using DrawScanlinePtr = void (*)(int pixels, int left, int top, const GSVertexSW& scan, GSScanlineLocalData& local);
@@ -1566,19 +1517,10 @@ protected:
 
 	static void SetUpTestSuite()
 	{
-#ifdef _WIN32
-		s_code = static_cast<u8*>(VirtualAlloc(nullptr, kCodeBufferSize, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE));
-#elif defined(__APPLE__)
-		s_code = static_cast<u8*>(mmap(nullptr, kCodeBufferSize, PROT_READ | PROT_WRITE | PROT_EXEC,
-			MAP_PRIVATE | MAP_ANONYMOUS | MAP_JIT, -1, 0));
-		if (s_code == MAP_FAILED)
-			s_code = nullptr;
-#else
 		s_code = static_cast<u8*>(mmap(nullptr, kCodeBufferSize, PROT_READ | PROT_WRITE | PROT_EXEC,
 			MAP_PRIVATE | MAP_ANONYMOUS, -1, 0));
 		if (s_code == MAP_FAILED)
 			s_code = nullptr;
-#endif
 		s_code_used = 0;
 		s_mem = new GSLocalMemory();
 	}
@@ -1590,11 +1532,7 @@ protected:
 
 		if (s_code)
 		{
-#ifdef _WIN32
-			VirtualFree(s_code, 0, MEM_RELEASE);
-#else
 			munmap(s_code, kCodeBufferSize);
-#endif
 			s_code = nullptr;
 		}
 	}
@@ -2255,12 +2193,6 @@ namespace SWParity_scanline_tclag {
 
 #ifdef ARCH_ARM64
 
-
-
-#ifndef _WIN32
-#else
-#endif
-
 namespace
 {
 using DrawScanlinePtr = void (*)(int pixels, int left, int top, const GSVertexSW& scan, GSScanlineLocalData& local);
@@ -2323,19 +2255,10 @@ protected:
 
 	static void SetUpTestSuite()
 	{
-#ifdef _WIN32
-		s_code = static_cast<u8*>(VirtualAlloc(nullptr, kCodeBufferSize, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE));
-#elif defined(__APPLE__)
-		s_code = static_cast<u8*>(mmap(nullptr, kCodeBufferSize, PROT_READ | PROT_WRITE | PROT_EXEC,
-			MAP_PRIVATE | MAP_ANONYMOUS | MAP_JIT, -1, 0));
-		if (s_code == MAP_FAILED)
-			s_code = nullptr;
-#else
 		s_code = static_cast<u8*>(mmap(nullptr, kCodeBufferSize, PROT_READ | PROT_WRITE | PROT_EXEC,
 			MAP_PRIVATE | MAP_ANONYMOUS, -1, 0));
 		if (s_code == MAP_FAILED)
 			s_code = nullptr;
-#endif
 		s_code_used = 0;
 		s_mem = new GSLocalMemory();
 	}
@@ -2347,11 +2270,7 @@ protected:
 
 		if (s_code)
 		{
-#ifdef _WIN32
-			VirtualFree(s_code, 0, MEM_RELEASE);
-#else
 			munmap(s_code, kCodeBufferSize);
-#endif
 			s_code = nullptr;
 		}
 	}
@@ -2791,12 +2710,6 @@ namespace SWParity_scanline_texfunc {
 
 #ifdef ARCH_ARM64
 
-
-
-#ifndef _WIN32
-#else
-#endif
-
 namespace
 {
 using DrawScanlinePtr = void (*)(int pixels, int left, int top, const GSVertexSW& scan, GSScanlineLocalData& local);
@@ -2817,19 +2730,10 @@ protected:
 
 	static void SetUpTestSuite()
 	{
-#ifdef _WIN32
-		s_code = static_cast<u8*>(VirtualAlloc(nullptr, kCodeBufferSize, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE));
-#elif defined(__APPLE__)
-		s_code = static_cast<u8*>(mmap(nullptr, kCodeBufferSize, PROT_READ | PROT_WRITE | PROT_EXEC,
-			MAP_PRIVATE | MAP_ANONYMOUS | MAP_JIT, -1, 0));
-		if (s_code == MAP_FAILED)
-			s_code = nullptr;
-#else
 		s_code = static_cast<u8*>(mmap(nullptr, kCodeBufferSize, PROT_READ | PROT_WRITE | PROT_EXEC,
 			MAP_PRIVATE | MAP_ANONYMOUS, -1, 0));
 		if (s_code == MAP_FAILED)
 			s_code = nullptr;
-#endif
 		s_code_used = 0;
 
 		// Also populates the static m_psm swizzle tables on first construction.
@@ -2843,11 +2747,7 @@ protected:
 
 		if (s_code)
 		{
-#ifdef _WIN32
-			VirtualFree(s_code, 0, MEM_RELEASE);
-#else
 			munmap(s_code, kCodeBufferSize);
-#endif
 			s_code = nullptr;
 		}
 	}
@@ -3923,7 +3823,6 @@ namespace
 			}
 		}
 
-#if _M_SSE < 0x501
 		// A whole block is one 8g however the two vectors split it, so the two
 		// phases of every pair have to sum to it.
 		for (int s = 0; s < 8; s++)
@@ -3941,7 +3840,6 @@ namespace
 					<< what << " dw[" << s << "] lane " << l << " fog";
 			}
 		}
-#endif
 	}
 } // namespace
 
@@ -4169,7 +4067,6 @@ namespace
 			}
 		}
 
-#if _M_SSE < 0x501
 		for (int s = 0; s < 8; s++)
 		{
 			for (int ph = 0; ph < 2; ph++)
@@ -4187,11 +4084,6 @@ namespace
 			EXPECT_EQ(Lane16(local.d4.c, k), 0) << what << " d4.c";
 			EXPECT_EQ(Lane16(local.d4.f, k), 0) << what << " d4.f";
 		}
-#else
-		EXPECT_EQ(local.d8.c.rb, 0u) << what;
-		EXPECT_EQ(local.d8.c.ga, 0u) << what;
-		EXPECT_EQ(local.d8.p.f, 0u) << what;
-#endif
 	}
 } // namespace
 
@@ -4259,13 +4151,6 @@ namespace SWParity_textured_block_width {
 
 
 #ifdef ARCH_ARM64
-
-
-
-
-#ifndef _WIN32
-#else
-#endif
 
 namespace
 {
@@ -4387,19 +4272,10 @@ protected:
 
 	static void SetUpTestSuite()
 	{
-#ifdef _WIN32
-		s_code = static_cast<u8*>(VirtualAlloc(nullptr, kCodeBufferSize, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE));
-#elif defined(__APPLE__)
-		s_code = static_cast<u8*>(mmap(nullptr, kCodeBufferSize, PROT_READ | PROT_WRITE | PROT_EXEC,
-			MAP_PRIVATE | MAP_ANONYMOUS | MAP_JIT, -1, 0));
-		if (s_code == MAP_FAILED)
-			s_code = nullptr;
-#else
 		s_code = static_cast<u8*>(mmap(nullptr, kCodeBufferSize, PROT_READ | PROT_WRITE | PROT_EXEC,
 			MAP_PRIVATE | MAP_ANONYMOUS, -1, 0));
 		if (s_code == MAP_FAILED)
 			s_code = nullptr;
-#endif
 		s_code_used = 0;
 		s_mem = new GSLocalMemory();
 	}
@@ -4411,11 +4287,7 @@ protected:
 
 		if (s_code)
 		{
-#ifdef _WIN32
-			VirtualFree(s_code, 0, MEM_RELEASE);
-#else
 			munmap(s_code, kCodeBufferSize);
-#endif
 			s_code = nullptr;
 		}
 	}

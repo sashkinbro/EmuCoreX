@@ -2309,11 +2309,9 @@ void ImGuiFullscreen::PopulateFileSelectorItems()
 		{
 			parent_path = s_file_selector_current_directory.substr(0, sep_pos);
 
-#ifndef _WIN32
 			// Special case for going to root list on Linux.
 			if (parent_path.empty() && s_file_selector_current_directory.size() > 1)
 				parent_path = "/";
-#endif
 		}
 
 		s_file_selector_items.emplace_back(ICON_FA_FOLDER_OPEN " <Parent Directory>", std::move(parent_path), false);

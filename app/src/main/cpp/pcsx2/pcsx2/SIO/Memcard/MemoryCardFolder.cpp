@@ -67,11 +67,7 @@ static auto last = std::chrono::time_point<std::chrono::system_clock>();
 MemoryCardFileEntryDateTime MemoryCardFileEntryDateTime::FromTime(time_t time)
 {
 	struct tm converted = {};
-#ifdef _MSC_VER
-	gmtime_s(&converted, &time);
-#else
 	gmtime_r(&time, &converted);
-#endif
 
 	MemoryCardFileEntryDateTime ret;
 	ret.unused = 0;
@@ -94,11 +90,7 @@ time_t MemoryCardFileEntryDateTime::ToTime() const
 	converted.tm_mon = std::max(static_cast<int>(month) - 1, 0);
 	converted.tm_year = std::max(static_cast<int>(year) - 1900, 0);
 
-#ifdef _MSC_VER
-	return _mkgmtime(&converted);
-#else
 	return timegm(&converted);
-#endif
 }
 
 FolderMemoryCard::FolderMemoryCard()
@@ -2276,12 +2268,6 @@ void MemoryCardFileMetadataReference::GetInternalPath(std::string* fileName) con
 
 FolderMemoryCardAggregator::FolderMemoryCardAggregator()
 {
-#ifdef _WIN32
-	// Override Windows' default allowance for open files. Folder memory cards with more than 32 MB of content are likely to contain more than 512 individual files.
-	// Unix platforms seem to use 1024 by default.
-	_setmaxstdio(1024);
-#endif
-
 	for (uint i = 0; i < TotalCardSlots; ++i)
 	{
 		m_cards[i].SetSlot(i);

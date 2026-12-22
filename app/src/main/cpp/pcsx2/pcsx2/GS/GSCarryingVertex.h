@@ -66,21 +66,12 @@ namespace GSCarryingVertex
         {
             const u32 rgba = (L == Layout::RGBAPair || L == Layout::RGBAPairXYZF2) ? off.off_a : off.off_rgba;
             constexpr bool is_nop_triple = (L == Layout::NopTriple || L == Layout::NopTripleXYZ2);
-#if defined(ARCH_ARM64)
             const uint8x16_t a = is_nop_triple ?
                 vld1q_u8(reinterpret_cast<const u8*>(r + off.off_a)) : vreinterpretq_u8_s32(carry.v4s);
             const uint8x16x2_t table = {{a, vld1q_u8(reinterpret_cast<const u8*>(r + rgba))}};
             m0 = GSVector4i(vreinterpretq_s32_u8(vqtbl2q_u8(table, k.colour)));
-#else
-            m0 = carry;
-            if constexpr (is_nop_triple) m0.U64[0] = r[off.off_a].U64[0];
-            m0.U32[2] = (r[rgba].U32[0]&255) | ((r[rgba].U32[1]&255)<<8) |
-                ((r[rgba].U32[2]&255)<<16) | ((r[rgba].U32[3]&255)<<24);
-            m0.U32[3] = is_nop_triple ? r[off.off_a].U32[2] : carry.U32[2];
-#endif
             if constexpr (is_nop_triple) m0.U32[3] = NormalizeQ(m0.U32[3]);
         }
-#if defined(ARCH_ARM64)
         const uint8x16_t raw = vld1q_u8(reinterpret_cast<const u8*>(r + off.off_xyz));
         if constexpr (XYZF(L))
         {
@@ -91,17 +82,6 @@ namespace GSCarryingVertex
         else
             m1 = GSVector4i(vreinterpretq_s32_u64(vsetq_lane_u64(uvfog,
                 vreinterpretq_u64_u8(vqtbl1q_u8(raw,k.xyz)),1)));
-#else
-        const GSVector4i xy = GSVector4i::loadl(&r[off.off_xyz].U64[0]);
-        if constexpr (XYZF(L))
-        {
-            GSVector4i zf = GSVector4i::loadl(&r[off.off_xyz].U64[1]);
-            zf = zf.srl32<4>() & GSVector4i::x00ffffff().upl32(GSVector4i::x000000ff());
-            m1 = xy.upl16(xy.srl<4>()).upl32(GSVector4i::load(static_cast<int>(uvfog))).upl32(zf);
-        }
-        else
-            m1 = xy.upl16(xy.srl<4>()).upl32(GSVector4i::loadl(&r[off.off_xyz].U64[1])).upl64(GSVector4i::loadl(&uvfog));
-#endif
     }
     __forceinline_odr void ClampDepth(GSVector4i& m1, GSLimit24BitDepth mode)
     {

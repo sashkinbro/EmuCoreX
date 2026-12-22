@@ -129,10 +129,6 @@
 #include <thread>
 #include <type_traits>
 
-#if defined(_MSC_VER)
-#include <intrin.h>
-#endif
-
 namespace IopThread
 {
 	/// Which instruction the spin loops use between looks: yield, or isb as Threading::SpinWait does.
@@ -149,20 +145,10 @@ namespace IopThread
 	// give the core away.
 	__fi inline void SpinHint() noexcept
 	{
-#if defined(_MSC_VER) && defined(_M_ARM64)
-		__yield();
-#elif defined(_MSC_VER)
-		_mm_pause();
-#elif defined(__aarch64__)
 		if (g_spin_hint.load(std::memory_order_relaxed) == SpinHintKind::Isb)
 			asm volatile("isb" ::: "memory");
 		else
 			asm volatile("yield" ::: "memory");
-#elif defined(__x86_64__) || defined(__i386__)
-		__builtin_ia32_pause();
-#else
-		std::this_thread::yield();
-#endif
 	}
 
 	/// IOP-to-EE item kinds. Only CallOnEE means anything to the thread object; the EE hands every

@@ -6,11 +6,7 @@
 #include <fmt/format.h>
 #include "HddCreate.h"
 
-#if _WIN32
-#include "common/RedtapeWindows.h"
-#include <winioctl.h>
-#include <io.h>
-#elif defined(__POSIX__)
+#if defined(__POSIX__)
 #include <unistd.h>
 #include <sys/types.h>
 #include <sys/stat.h>
@@ -48,75 +44,7 @@ void HddCreate::WriteImage(const std::string& hddPath, u64 fileBytes, u64 zeroSi
 	}
 
 	bool sparseSupported = false;
-#ifdef _WIN32
-	// Handle owned by CFile.
-	HANDLE nativeFile = reinterpret_cast<HANDLE>(_get_osfhandle(_fileno(newImage.get())));
-
-	if (nativeFile == INVALID_HANDLE_VALUE)
-	{
-		Console.Error("DEV9: HddCreate: failed to get handle");
-		newImage.reset();
-		FileSystem::DeleteFilePath(hddPath.c_str());
-		errored.store(true);
-		SetError();
-		return;
-	}
-
-	// Check if we support sparse files.
-	DWORD dwFlags;
-	if (GetVolumeInformationByHandleW(nativeFile, nullptr, 0, nullptr, nullptr, &dwFlags, nullptr, 0) == FALSE)
-	{
-		Console.Error("DEV9: HddCreate: failed to check sparse");
-		newImage.reset();
-		FileSystem::DeleteFilePath(hddPath.c_str());
-		errored.store(true);
-		SetError();
-		return;
-	}
-
-	if (dwFlags & FILE_SUPPORTS_SPARSE_FILES)
-	{
-		// Sparse files supported.
-		FILE_SET_SPARSE_BUFFER sparseSetting;
-		sparseSetting.SetSparse = true;
-		FILE_ZERO_DATA_INFORMATION sparseRange;
-		sparseRange.FileOffset.QuadPart = 0;
-		sparseRange.BeyondFinalZero.QuadPart = fileBytes;
-		DWORD dwTemp;
-
-		if ((DeviceIoControl(nativeFile, FSCTL_SET_SPARSE, &sparseSetting, sizeof(sparseSetting), nullptr, 0, &dwTemp, nullptr) == FALSE) ||
-			(DeviceIoControl(nativeFile, FSCTL_SET_ZERO_DATA, &sparseRange, sizeof(sparseRange), nullptr, 0, &dwTemp, nullptr) == FALSE))
-		{
-			Console.Error("DEV9: HddCreate: Failed to set sparse");
-			newImage.reset();
-			FileSystem::DeleteFilePath(hddPath.c_str());
-			errored.store(true);
-			SetError();
-			return;
-		}
-
-		sparseSupported = true;
-	}
-
-	// Set filesize.
-	LARGE_INTEGER seekStart;
-	seekStart.QuadPart = 0;
-	LARGE_INTEGER seekEnd;
-	seekEnd.QuadPart = fileBytes;
-
-	if ((SetFilePointerEx(nativeFile, seekEnd, nullptr, FILE_BEGIN) == FALSE) ||
-		(SetEndOfFile(nativeFile) == FALSE) ||
-		(SetFilePointerEx(nativeFile, seekStart, nullptr, FILE_BEGIN) == FALSE))
-	{
-		Console.Error("DEV9: HddCreate: Failed to set size");
-		newImage.reset();
-		FileSystem::DeleteFilePath(hddPath.c_str());
-		errored.store(true);
-		SetError();
-		return;
-	}
-
-#elif defined(__POSIX__)
+#if defined(__POSIX__)
 	// Handle owned by CFile.
 	int nativeFile = fileno(newImage.get());
 
@@ -186,10 +114,7 @@ void HddCreate::WriteImage(const std::string& hddPath, u64 fileBytes, u64 zeroSi
 			{
 				std::fflush(newImage.get());
 				// Set filesize to zero to avoid potential freeze on close.
-#ifdef _WIN32
-				SetFilePointerEx(nativeFile, seekStart, nullptr, FILE_BEGIN);
-				SetEndOfFile(nativeFile);
-#elif defined(__POSIX__)
+#if defined(__POSIX__)
 				// Ignore any error, can't do much if this fails anyway.
 				[[maybe_unused]] int i = ftruncate(nativeFile, 0);
 #endif
@@ -208,10 +133,7 @@ void HddCreate::WriteImage(const std::string& hddPath, u64 fileBytes, u64 zeroSi
 			{
 				std::fflush(newImage.get());
 				// Set filesize to zero to avoid potential freeze on close.
-#ifdef _WIN32
-				SetFilePointerEx(nativeFile, seekStart, nullptr, FILE_BEGIN);
-				SetEndOfFile(nativeFile);
-#elif defined(__POSIX__)
+#if defined(__POSIX__)
 				// Ignore any error, can't do much if this fails anyway.
 				[[maybe_unused]] int i = ftruncate(nativeFile, 0);
 #endif
@@ -233,10 +155,7 @@ void HddCreate::WriteImage(const std::string& hddPath, u64 fileBytes, u64 zeroSi
 		{
 			std::fflush(newImage.get());
 			// Set filesize to zero to avoid potential freeze on close.
-#ifdef _WIN32
-			SetFilePointerEx(nativeFile, seekStart, nullptr, FILE_BEGIN);
-			SetEndOfFile(nativeFile);
-#elif defined(__POSIX__)
+#if defined(__POSIX__)
 			// Ignore any error, can't do much if this fails anyway.
 			[[maybe_unused]] int i = ftruncate(nativeFile, 0);
 #endif

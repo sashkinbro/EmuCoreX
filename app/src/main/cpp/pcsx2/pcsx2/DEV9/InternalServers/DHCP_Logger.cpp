@@ -19,9 +19,7 @@ using namespace PacketReader::IP::UDP::DHCP;
 
 namespace InternalServers
 {
-#ifdef _WIN32
-	void DHCP_Logger::Init(PIP_ADAPTER_ADDRESSES adapter)
-#elif defined(__POSIX__)
+#if defined(__POSIX__)
 	void DHCP_Logger::Init(ifaddrs* adapter)
 #endif
 	{

@@ -433,7 +433,6 @@ jbyteArray ReadSaveStateScreenshot(JNIEnv* env, const std::string& path)
 #if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
 bool RunExecutableMemorySmokeTest()
 {
-#if defined(__aarch64__)
 	const long page_size_long = sysconf(_SC_PAGESIZE);
 	const size_t page_size = page_size_long > 0 ? static_cast<size_t>(page_size_long) : static_cast<size_t>(4096);
 	void* code = mmap(nullptr, page_size, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
@@ -478,9 +477,6 @@ bool RunExecutableMemorySmokeTest()
 	mprotect(oak_code, page_size, PROT_NONE);
 	munmap(oak_code, page_size);
 	return oak_ok;
-#else
-	return false;
-#endif
 }
 #endif
 }

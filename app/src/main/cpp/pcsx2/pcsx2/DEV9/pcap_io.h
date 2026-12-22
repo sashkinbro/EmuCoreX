@@ -6,11 +6,6 @@
 #include "net.h"
 #include "PacketReader/MAC_Address.h"
 
-#ifdef _WIN32
-bool load_pcap();
-void unload_pcap();
-#endif
-
 class PCAPAdapter : public NetAdapter
 {
 private:

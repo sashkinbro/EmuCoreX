@@ -167,10 +167,6 @@ bool ImGuiManager::Initialize()
 	io.BackendFlags |= ImGuiBackendFlags_RendererHasVtxOffset | ImGuiBackendFlags_RendererHasTextures | ImGuiBackendFlags_HasGamepad;
 	io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard | ImGuiConfigFlags_NavEnableGamepad;
 	io.KeyRepeatDelay = 0.5f;
-#ifdef __APPLE__
-	// For macOS we should use the standard macOS text editing shortcuts
-	io.ConfigMacOSXBehaviors = true;
-#endif
 
 	ImGuiPlatformIO& platform_io = ImGui::GetPlatformIO();
 	platform_io.Platform_GetClipboardTextFn = [](ImGuiContext* ctx) -> const char* {
@@ -824,12 +820,8 @@ static std::mutex s_osd_messages_lock;
 
 void Host::AddOSDMessage(std::string message, float duration /*= 2.0f*/)
 {
-#if defined(__ANDROID__) || defined(EMUCOREX_ANDROID_JIT)
 	Console.WriteLn(Color_StrongGreen, fmt::format("OSD ignored on Android: {}", message));
 	return;
-#else
-	AddKeyedOSDMessage(std::string(), std::move(message), duration);
-#endif
 }
 
 void Host::AddKeyedOSDMessage(std::string key, std::string message, float duration /* = 2.0f */)

@@ -32,15 +32,10 @@
 #define XXH_INLINE_ALL 1
 #include "xxhash.h"
 
-#ifdef _WIN32
-#include "common/RedtapeWindows.h"
-#include <io.h>
-#else
 #include <signal.h>
 #include <sys/file.h>
 #include <unistd.h>
 #include <sys/resource.h>
-#endif
 
 #if __has_include("gs_cache_build_id.h")
 #include "gs_cache_build_id.h"
@@ -100,11 +95,7 @@ namespace GSCacheFile
 
 		static int FileDescriptor(std::FILE* fp)
 		{
-#ifdef _WIN32
-			return _fileno(fp);
-#else
 			return fileno(fp);
-#endif
 		}
 
 		/// False where the stream has no descriptor (a libretro frontend's VFS) or the call fails.
@@ -114,11 +105,7 @@ namespace GSCacheFile
 			const int fd = FileDescriptor(fp);
 			if (fd < 0)
 				return false;
-#ifdef _WIN32
-			return (_chsize_s(fd, static_cast<__int64>(size)) == 0);
-#else
 			return (ftruncate(fd, static_cast<off_t>(size)) == 0);
-#endif
 		}
 
 		enum class LockResult
@@ -138,24 +125,6 @@ namespace GSCacheFile
 				*why = "no file descriptor";
 				return LockResult::Unavailable;
 			}
-#ifdef _WIN32
-			const HANDLE h = reinterpret_cast<HANDLE>(_get_osfhandle(fd));
-			if (h == INVALID_HANDLE_VALUE)
-			{
-				*why = "no file handle";
-				return LockResult::Unavailable;
-			}
-			// A byte far past any data, so the lock never stops another process reading the file.
-			OVERLAPPED ov = {};
-			ov.OffsetHigh = 0x7FFFFFFFu;
-			if (LockFileEx(h, LOCKFILE_EXCLUSIVE_LOCK | LOCKFILE_FAIL_IMMEDIATELY, 0, 1, 0, &ov))
-				return LockResult::Locked;
-			const DWORD err = GetLastError();
-			if (err == ERROR_LOCK_VIOLATION)
-				return LockResult::Contended;
-			*why = fmt::format("LockFileEx error {}", err);
-			return LockResult::Unavailable;
-#else
 			// flock, not lockf: the lock belongs to this open file, so a second open of the same file in
 			// this process (a renderer switch before the old cache is closed) is refused too.
 			if (flock(fd, LOCK_EX | LOCK_NB) == 0)
@@ -165,7 +134,6 @@ namespace GSCacheFile
 				return LockResult::Contended;
 			*why = fmt::format("flock errno {}", err);
 			return LockResult::Unavailable;
-#endif
 		}
 
 
@@ -243,11 +211,7 @@ namespace GSCacheFile
 		static std::string TempPathFor(const std::string& path)
 		{
 			// Named per process, so two processes writing the same cache cannot interleave in one file.
-#ifdef _WIN32
-			return fmt::format("{}.tmp{}", path, GetCurrentProcessId());
-#else
 			return fmt::format("{}.tmp{}", path, getpid());
-#endif
 		}
 
 		static bool WriteChunked(std::FILE* fp, const u8* data, size_t size, Clock::time_point deadline)
@@ -1010,11 +974,7 @@ namespace GSCacheFile
 	{
 		Threading::SetNameOfCurrentThread("GS cache writer");
 		// Linux priority is per calling thread; keep cache I/O below emulation.
-#ifdef _WIN32
-        SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL);
-#elif defined(__linux__)
         setpriority(PRIO_PROCESS, 0, 5);
-#endif
 
 		static std::once_flag s_leftovers_once;
 		std::call_once(s_leftovers_once, [this]() { CleanLeftovers(m_cache_dir); });
@@ -1203,17 +1163,7 @@ namespace GSCacheFile
 	{
 		static bool ProcessIsAlive(u64 pid)
 		{
-#ifdef _WIN32
-			const HANDLE h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, static_cast<DWORD>(pid));
-			if (!h)
-				return false;
-			DWORD code = 0;
-			const bool alive = GetExitCodeProcess(h, &code) && code == STILL_ACTIVE;
-			CloseHandle(h);
-			return alive;
-#else
 			return (pid > 0 && (kill(static_cast<pid_t>(pid), 0) == 0 || errno == EPERM));
-#endif
 		}
 	} // namespace
 

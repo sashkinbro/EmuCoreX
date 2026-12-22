@@ -9,13 +9,8 @@
 #include <cstdio>
 #include <cstring>
 
-#ifdef _MSC_VER
-#define CASE_COMPARE _stricmp
-#define CASE_N_COMPARE _strnicmp
-#else
 #define CASE_COMPARE strcasecmp
 #define CASE_N_COMPARE strncasecmp
-#endif
 
 SmallStringBase::SmallStringBase() = default;
 

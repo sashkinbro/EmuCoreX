@@ -10,28 +10,13 @@
 #include "PacketReader/IP/IP_Address.h"
 #include "ATA/ATA.h"
 
-#ifdef _WIN32
-
-#define usleep(x) Sleep(x / 1000)
-#include "common/RedtapeWindows.h"
-#include <windowsx.h>
-#include <winioctl.h>
-
-#else
-
 #define __inline inline
-
-#endif
 
 void rx_process(NetPacket* pk);
 bool rx_fifo_can_rx();
 
 #define ETH_DEF "eth0"
-#ifdef _WIN32
-#define HDD_DEF L"DEV9hdd.raw"
-#else
 #define HDD_DEF "DEV9hdd.raw"
-#endif
 
 #define HDD_MIN_GB 40
 #define HDD_MAX_GB 120
@@ -689,7 +674,3 @@ void DEV9write8(u32 addr, u8 value);
 void DEV9write16(u32 addr, u16 value);
 void DEV9write32(u32 addr, u32 value);
 void DEV9CheckChanges(const Pcsx2Config& old_config);
-
-#ifdef _WIN32
-#pragma warning(error : 4013)
-#endif

@@ -21,9 +21,7 @@
 
 #include <time.h>
 
-#ifndef _WIN32
 #include <sys/types.h>
-#endif
 
 #include "arm64/ee/iCore-arm64.h"
 
@@ -37,11 +35,6 @@
 #include "common/Path.h"
 #include "common/Perf.h"
 #include "DebugTools/Breakpoints.h"
-
-
-#if !defined(__ANDROID__)
-using namespace x86Emitter;
-#endif
 
 #if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS) ||     (defined(EMUCOREX_ENABLE_EXPERIMENTAL_IR) && EMUCOREX_ENABLE_EXPERIMENTAL_IR)
 #define EMUCOREX_IOP_IR_COMPILED 1
@@ -290,7 +283,6 @@ static void iopOakBeginStackFrame()
 {
 	using namespace oak::util;
 
-#if defined(__ANDROID__)
 	// X20-X23 are the only callee-saved registers available to the Android IOP
 	// allocator. X24/X25/X26/X27/X29 are pinned for recRAM, iopJITCompile, RAM,
 	// CPU state, and the block LUT; X30 holds the native return address.
@@ -300,37 +292,18 @@ static void iopOakBeginStackFrame()
 	oakAsm->STP(X24, X25, SP, oak::SOffset<10, 3>(32));
 	oakAsm->STP(X26, X27, SP, oak::SOffset<10, 3>(48));
 	oakAsm->STP(X29, X30, SP, oak::SOffset<10, 3>(64));
-#else
-	oakAsm->SUB(SP, SP, 144);
-	oakAsm->STP(X19, X20, SP, oak::SOffset<10, 3>(32));
-	oakAsm->STP(X21, X22, SP, oak::SOffset<10, 3>(48));
-	oakAsm->STP(X23, X24, SP, oak::SOffset<10, 3>(64));
-	oakAsm->STP(X25, X26, SP, oak::SOffset<10, 3>(80));
-	oakAsm->STP(X27, X28, SP, oak::SOffset<10, 3>(96));
-	oakAsm->STP(X29, X30, SP, oak::SOffset<10, 3>(112));
-#endif
 }
 
 static void iopOakEndStackFrame()
 {
 	using namespace oak::util;
 
-#if defined(__ANDROID__)
 	oakAsm->LDP(X29, X30, SP, oak::SOffset<10, 3>(64));
 	oakAsm->LDP(X26, X27, SP, oak::SOffset<10, 3>(48));
 	oakAsm->LDP(X24, X25, SP, oak::SOffset<10, 3>(32));
 	oakAsm->LDP(X22, X23, SP, oak::SOffset<10, 3>(16));
 	oakAsm->LDP(X20, X21, SP, oak::SOffset<10, 3>(0));
 	oakAsm->ADD(SP, SP, 80);
-#else
-	oakAsm->LDP(X29, X30, SP, oak::SOffset<10, 3>(112));
-	oakAsm->LDP(X27, X28, SP, oak::SOffset<10, 3>(96));
-	oakAsm->LDP(X25, X26, SP, oak::SOffset<10, 3>(80));
-	oakAsm->LDP(X23, X24, SP, oak::SOffset<10, 3>(64));
-	oakAsm->LDP(X21, X22, SP, oak::SOffset<10, 3>(48));
-	oakAsm->LDP(X19, X20, SP, oak::SOffset<10, 3>(32));
-	oakAsm->ADD(SP, SP, 144);
-#endif
 }
 
 static void iopOakLoadCurrentPc()
@@ -402,11 +375,7 @@ static const void* _DynGen_EnterRecompiledCode()
 	u8* retval = oakGetCurrentCodePointer();
 
 	{ // Properly scope the frame prologue/epilogue
-#ifdef ENABLE_VTUNE
-		xScopedStackFrame frame(true, true);
-#else
 		iopOakBeginStackFrame();
-#endif
 		oakMoveAddressToReg(X24, recRAM);
 		oakMoveAddressToReg(X25, iopJITCompile);
 		oakMoveAddressToReg(X26, iopMem->Main);

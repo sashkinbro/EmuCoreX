@@ -42,40 +42,12 @@ class GSBlock
 	static const GSVector4i m_uw8hmask2;
 	static const GSVector4i m_uw8hmask3;
 
-#if _M_SSE >= 0x501
-	// Equvialent of `a = *s0; b = *s1; sw128(a, b);`
-	// Loads in two halves instead to reduce shuffle instructions
-	// Especially good for Zen/Zen+, as it's replacing a very expensive vperm2i128
-	template <bool Aligned = true>
-	static void LoadSW128(GSVector8i& a, GSVector8i& b, const void* s0, const void* s1)
-	{
-		const GSVector4i* src0 = static_cast<const GSVector4i*>(s0);
-		const GSVector4i* src1 = static_cast<const GSVector4i*>(s1);
-		a = GSVector8i(GSVector4i::load<Aligned>(src0), GSVector4i::load<Aligned>(src1));
-		b = GSVector8i(GSVector4i::load<Aligned>(src0 + 1), GSVector4i::load<Aligned>(src1 + 1));
-	}
-#endif
-
 public:
 	template <int i, int alignment, u32 mask>
 	__forceinline static void WriteColumn32(u8* RESTRICT dst, const u8* RESTRICT src, int srcpitch)
 	{
 		const u8* RESTRICT s0 = &src[srcpitch * 0];
 		const u8* RESTRICT s1 = &src[srcpitch * 1];
-
-#if _M_SSE >= 0x501
-
-		GSVector8i v0 = GSVector8i::load<false>(s0).acbd();
-		GSVector8i v1 = GSVector8i::load<false>(s1).acbd();
-
-		GSVector8i::sw64(v0, v1);
-
-		GSVector8i* d = reinterpret_cast<GSVector8i*>(dst);
-
-		d[i * 2 + 0] = d[i * 2 + 0].smartblend<mask>(v0);
-		d[i * 2 + 1] = d[i * 2 + 1].smartblend<mask>(v1);
-
-#else
 
 		GSVector4i v0, v1, v2, v3;
 
@@ -115,8 +87,6 @@ public:
 		d[i * 4 + 1] = d[i * 4 + 1].smartblend<mask>(v1);
 		d[i * 4 + 2] = d[i * 4 + 2].smartblend<mask>(v2);
 		d[i * 4 + 3] = d[i * 4 + 3].smartblend<mask>(v3);
-
-#endif
 	}
 
 	template <int i, int alignment>
@@ -126,21 +96,6 @@ public:
 		const u8* RESTRICT s1 = &src[srcpitch * 1];
 
 		// for(int j = 0; j < 16; j++) {((u16*)s0)[j] = columnTable16[0][j]; ((u16*)s1)[j] = columnTable16[1][j];}
-
-#if _M_SSE >= 0x501
-
-		GSVector8i v0, v1;
-
-		LoadSW128<false>(v0, v1, s0, s1);
-		GSVector8i::sw16(v0, v1);
-
-		v0 = v0.acbd();
-		v1 = v1.acbd();
-
-		((GSVector8i*)dst)[i * 2 + 0] = v0;
-		((GSVector8i*)dst)[i * 2 + 1] = v1;
-
-#else
 
 		GSVector4i v0, v1, v2, v3;
 
@@ -182,40 +137,12 @@ public:
 		((GSVector4i*)dst)[i * 4 + 1] = v2;
 		((GSVector4i*)dst)[i * 4 + 2] = v1;
 		((GSVector4i*)dst)[i * 4 + 3] = v3;
-
-#endif
 	}
 
 	template <int i, int alignment>
 	__forceinline static void WriteColumn8(u8* RESTRICT dst, const u8* RESTRICT src, int srcpitch)
 	{
 		// TODO: read unaligned as WriteColumn32 does and try saving a few shuffles
-
-#if _M_SSE >= 0x501
-
-		GSVector4i v4 = GSVector4i::load<false>(&src[srcpitch * 0]);
-		GSVector4i v5 = GSVector4i::load<false>(&src[srcpitch * 1]);
-		GSVector4i v6 = GSVector4i::load<false>(&src[srcpitch * 2]);
-		GSVector4i v7 = GSVector4i::load<false>(&src[srcpitch * 3]);
-
-		GSVector8i v0(v4, v5);
-		GSVector8i v1(v6, v7);
-
-		GSVector8i v2 = v0.blend32<0xaa>(v1).shuffle8(GSVector8i::broadcast128(m_avx2_w8mask1)).acbd();
-		GSVector8i v3 = v1.blend32<0xaa>(v0).shuffle8(GSVector8i::broadcast128(m_avx2_w8mask2)).acbd();
-
-		if ((i & 1) == 0)
-		{
-			((GSVector8i*)dst)[i * 2 + 0] = v2;
-			((GSVector8i*)dst)[i * 2 + 1] = v3;
-		}
-		else
-		{
-			((GSVector8i*)dst)[i * 2 + 0] = v3;
-			((GSVector8i*)dst)[i * 2 + 1] = v2;
-		}
-
-#else
 
 		GSVector4i v0 = GSVector4i::load<alignment != 0>(&src[srcpitch * 0]);
 		GSVector4i v1 = GSVector4i::load<alignment != 0>(&src[srcpitch * 1]);
@@ -241,8 +168,6 @@ public:
 		((GSVector4i*)dst)[i * 4 + 1] = v2;
 		((GSVector4i*)dst)[i * 4 + 2] = v1;
 		((GSVector4i*)dst)[i * 4 + 3] = v3;
-
-#endif
 	}
 
 	template <int i, int alignment>
@@ -253,33 +178,6 @@ public:
 		// TODO: read unaligned as WriteColumn32 does and try saving a few shuffles
 
 		// TODO: pshufb
-
-#if _M_SSE >= 0x501
-
-		GSVector8i v0 = GSVector8i(GSVector4i::load<false>(&src[srcpitch * 0]), GSVector4i::load<false>(&src[srcpitch * 1]));
-		GSVector8i v1 = GSVector8i(GSVector4i::load<false>(&src[srcpitch * 2]), GSVector4i::load<false>(&src[srcpitch * 3]));
-
-		v0 = v0.shuffle8(GSVector8i::broadcast128(m_w4mask)).acbd();
-		v1 = v1.shuffle8(GSVector8i::broadcast128(m_w4mask)).acbd();
-
-		if ((i & 1) == 0)
-		{
-			v0 = v0.xzyw();
-			v1 = v1.ywxz();
-		}
-		else
-		{
-			v0 = v0.ywxz();
-			v1 = v1.xzyw();
-		}
-
-		GSVector8i::mix4(v0, v1);
-		GSVector8i::sw32(v0, v1);
-
-		((GSVector8i*)dst)[i * 2 + 0] = v0;
-		((GSVector8i*)dst)[i * 2 + 1] = v1;
-
-#else
 
 		GSVector4i v0 = GSVector4i::load<alignment != 0>(&src[srcpitch * 0]);
 		GSVector4i v1 = GSVector4i::load<alignment != 0>(&src[srcpitch * 1]);
@@ -306,8 +204,6 @@ public:
 		((GSVector4i*)dst)[i * 4 + 1] = v1;
 		((GSVector4i*)dst)[i * 4 + 2] = v2;
 		((GSVector4i*)dst)[i * 4 + 3] = v3;
-
-#endif
 	}
 
 	template <int alignment, u32 mask>
@@ -413,20 +309,6 @@ public:
 	template <int i>
 	__forceinline static void ReadColumn32(const u8* RESTRICT src, u8* RESTRICT dst, int dstpitch)
 	{
-#if _M_SSE >= 0x501
-
-		const GSVector8i* s = (const GSVector8i*)src;
-
-		GSVector8i v0, v1;
-
-		LoadSW128(v0, v1, &s[i * 2 + 0], &s[i * 2 + 1]);
-		GSVector8i::sw64(v0, v1);
-
-		GSVector8i::store<true>(&dst[dstpitch * 0], v0);
-		GSVector8i::store<true>(&dst[dstpitch * 1], v1);
-
-#else
-
 		const GSVector4i* s = (const GSVector4i*)src;
 
 		GSVector4i v0 = s[i * 4 + 0];
@@ -443,27 +325,11 @@ public:
 		GSVector4i::store<true>(&d0[1], v1);
 		GSVector4i::store<true>(&d1[0], v2);
 		GSVector4i::store<true>(&d1[1], v3);
-
-#endif
 	}
 
 	template <int i>
 	__forceinline static void ReadColumn16(const u8* RESTRICT src, u8* RESTRICT dst, int dstpitch)
 	{
-#if _M_SSE >= 0x501
-
-		const GSVector8i* s = (const GSVector8i*)src;
-
-		GSVector8i mask = GSVector8i::broadcast128(m_r16mask);
-
-		GSVector8 v0 = GSVector8::cast(s[i * 2 + 0].shuffle8(mask).acbd());
-		GSVector8 v1 = GSVector8::cast(s[i * 2 + 1].shuffle8(mask).acbd());
-
-		GSVector8::store<true>(&dst[dstpitch * 0], v0.xzxz(v1));
-		GSVector8::store<true>(&dst[dstpitch * 1], v0.ywyw(v1));
-
-#else
-
 		const GSVector4i* s = (const GSVector4i*)src;
 
 		GSVector4i v0 = s[i * 4 + 0];
@@ -482,8 +348,6 @@ public:
 		GSVector4i::store<true>(&d0[1], v1);
 		GSVector4i::store<true>(&d1[0], v2);
 		GSVector4i::store<true>(&d1[1], v3);
-
-#endif
 	}
 
 	template <int i>
@@ -491,36 +355,6 @@ public:
 	{
 
 		//for(int j = 0; j < 64; j++) ((u8*)src)[j] = (u8)j;
-
-#if _M_SSE >= 0x501
-
-		const GSVector8i* s = (const GSVector8i*)src;
-
-		GSVector8i v0, v1;
-
-		if ((i & 1) == 0)
-		{
-			v0 = s[i * 2 + 0];
-			v1 = s[i * 2 + 1];
-		}
-		else
-		{
-			v1 = s[i * 2 + 0];
-			v0 = s[i * 2 + 1];
-		}
-
-		GSVector8i v2 = v0.acbd().shuffle8(GSVector8i::broadcast128(m_avx2_r8mask1));
-		GSVector8i v3 = v1.acbd().shuffle8(GSVector8i::broadcast128(m_avx2_r8mask2));
-
-		v0 = v2.blend32<0xaa>(v3);
-		v1 = v3.blend32<0xaa>(v2);
-
-		GSVector8i::storel(&dst[dstpitch * 0], v0);
-		GSVector8i::storeh(&dst[dstpitch * 1], v0);
-		GSVector8i::storel(&dst[dstpitch * 2], v1);
-		GSVector8i::storeh(&dst[dstpitch * 3], v1);
-
-#else
 
 		const GSVector4i* s = (const GSVector4i*)src;
 
@@ -553,45 +387,12 @@ public:
 		GSVector4i::store<true>(&dst[dstpitch * 1], v3);
 		GSVector4i::store<true>(&dst[dstpitch * 2], v1);
 		GSVector4i::store<true>(&dst[dstpitch * 3], v2);
-
-#endif
 	}
 
 	template <int i>
 	__forceinline static void ReadColumn4(const u8* RESTRICT src, u8* RESTRICT dst, int dstpitch)
 	{
 		//printf("ReadColumn4\n");
-
-#if _M_SSE >= 0x501
-
-		const GSVector8i* s = (const GSVector8i*)src;
-
-		GSVector8i v0 = s[i * 2 + 0];
-		GSVector8i v1 = s[i * 2 + 1];
-
-		GSVector8i::sw32_inv(v0, v1);
-		GSVector8i::mix4(v0, v1);
-
-		if ((i & 1) == 0)
-		{
-			v0 = v0.xzyw();
-			v1 = v1.zxwy();
-		}
-		else
-		{
-			v0 = v0.zxwy();
-			v1 = v1.xzyw();
-		}
-
-		v0 = v0.acbd().shuffle8(GSVector8i::broadcast128(m_r4mask));
-		v1 = v1.acbd().shuffle8(GSVector8i::broadcast128(m_r4mask));
-
-		GSVector8i::storel(&dst[dstpitch * 0], v0);
-		GSVector8i::storeh(&dst[dstpitch * 1], v0);
-		GSVector8i::storel(&dst[dstpitch * 2], v1);
-		GSVector8i::storeh(&dst[dstpitch * 3], v1);
-
-#else
 
 		const GSVector4i* s = (const GSVector4i*)src;
 
@@ -628,8 +429,6 @@ public:
 		GSVector4i::store<true>(&dst[dstpitch * 1], v1);
 		GSVector4i::store<true>(&dst[dstpitch * 2], v2);
 		GSVector4i::store<true>(&dst[dstpitch * 3], v3);
-
-#endif
 	}
 
 	static void ReadColumn32(int y, const u8* RESTRICT src, u8* RESTRICT dst, int dstpitch)
@@ -730,52 +529,6 @@ public:
 	{
 		//printf("ReadBlock4P\n");
 
-#if _M_SSE >= 0x501
-
-		const GSVector8i* s = (const GSVector8i*)src;
-
-		GSVector8i v0, v1;
-
-		GSVector8i shuf = GSVector8i::broadcast128(m_palvec_mask);
-		GSVector8i mask(0x0f0f0f0f);
-
-		for (int i = 0; i < 2; i++)
-		{
-			// col 0, 2
-
-			v0 = s[i * 4 + 0];
-			v1 = s[i * 4 + 1];
-
-			GSVector8i::sw8(v0, v1);
-			v0 = v0.xzyw().acbd().shuffle8(shuf);
-			v1 = v1.xzyw().acbd().shuffle8(shuf);
-
-			GSVector8i::store<true>(dst + dstpitch * 0, v0 & mask);
-			GSVector8i::store<true>(dst + dstpitch * 1, v1 & mask);
-			GSVector8i::store<true>(dst + dstpitch * 2, (v0.yxwz() >> 4) & mask);
-			GSVector8i::store<true>(dst + dstpitch * 3, (v1.yxwz() >> 4) & mask);
-
-			dst += dstpitch * 4;
-
-			// col 1, 3
-
-			v0 = s[i * 4 + 2];
-			v1 = s[i * 4 + 3];
-
-			GSVector8i::sw8(v0, v1);
-			v0 = v0.xzyw().acbd().shuffle8(shuf);
-			v1 = v1.xzyw().acbd().shuffle8(shuf);
-
-			GSVector8i::store<true>(dst + dstpitch * 0, v0.yxwz() & mask);
-			GSVector8i::store<true>(dst + dstpitch * 1, v1.yxwz() & mask);
-			GSVector8i::store<true>(dst + dstpitch * 2, (v0 >> 4) & mask);
-			GSVector8i::store<true>(dst + dstpitch * 3, (v1 >> 4) & mask);
-
-			dst += dstpitch * 4;
-		}
-
-#else
-
 		const GSVector4i* s = (const GSVector4i*)src;
 
 		GSVector4i v0, v1, v2, v3;
@@ -835,47 +588,11 @@ public:
 
 			dst += dstpitch * 2;
 		}
-
-#endif
 	}
 
 	template <u32 shift, u32 mask>
 	__forceinline static void ReadBlockHP(const u8* RESTRICT src, u8* RESTRICT dst, int dstpitch)
 	{
-#if _M_SSE >= 0x501
-
-		const GSVector8i* s = (const GSVector8i*)src;
-
-		GSVector8i v0, v1, v2, v3;
-		GSVector4i v4, v5;
-
-		GSVector8i maskvec = GSVector8i(mask);
-
-		for (int i = 0; i < 2; i++)
-		{
-			v0 = s[i * 4 + 0].acbd();
-			v1 = s[i * 4 + 1].acbd();
-			v2 = s[i * 4 + 2].acbd();
-			v3 = s[i * 4 + 3].acbd();
-
-			v0 = (v0 >> shift).ps32(v1 >> shift).pu16((v2 >> shift).ps32(v3 >> shift));
-
-			if (mask != 0xffffffff)
-				v0 = v0 & maskvec;
-
-			v4 = v0.extract<0>();
-			v5 = v0.extract<1>();
-
-			GSVector4i::storel(&dst[dstpitch * 0], v4);
-			GSVector4i::storel(&dst[dstpitch * 1], v5);
-			GSVector4i::storeh(&dst[dstpitch * 2], v4);
-			GSVector4i::storeh(&dst[dstpitch * 3], v5);
-
-			dst += dstpitch * 4;
-		}
-
-#else
-
 		const GSVector4i* s = (const GSVector4i*)src;
 
 		GSVector4i v0, v1, v2, v3;
@@ -904,8 +621,6 @@ public:
 
 			dst += dstpitch;
 		}
-
-#endif
 	}
 
 	__forceinline static void ReadBlock8HP(const u8* RESTRICT src, u8* RESTRICT dst, int dstpitch)
@@ -966,27 +681,6 @@ public:
 	template <bool AEM>
 	static void ExpandBlock24(const u32* RESTRICT src, u8* RESTRICT dst, int dstpitch, const GIFRegTEXA& TEXA)
 	{
-#if _M_SSE >= 0x501
-
-		const GSVector8i* s = (const GSVector8i*)src;
-
-		GSVector8i TA0(TEXA.TA0 << 24);
-		GSVector8i mask = GSVector8i::x00ffffff();
-
-		for (int i = 0; i < 4; i++, dst += dstpitch * 2)
-		{
-			GSVector8i v0 = s[i * 2 + 0] & mask;
-			GSVector8i v1 = s[i * 2 + 1] & mask;
-
-			GSVector8i* d0 = (GSVector8i*)&dst[dstpitch * 0];
-			GSVector8i* d1 = (GSVector8i*)&dst[dstpitch * 1];
-
-			d0[0] = Expand24to32<AEM>(v0, TA0);
-			d1[0] = Expand24to32<AEM>(v1, TA0);
-		}
-
-#else
-
 		const GSVector4i* s = (const GSVector4i*)src;
 
 		GSVector4i TA0(TEXA.TA0 << 24);
@@ -1007,30 +701,11 @@ public:
 			d1[0] = Expand24to32<AEM>(v2, TA0);
 			d1[1] = Expand24to32<AEM>(v3, TA0);
 		}
-
-#endif
 	}
 
 	template <bool AEM>
 	static void ExpandBlock16(const u16* RESTRICT src, u8* RESTRICT dst, int dstpitch, const GIFRegTEXA& TEXA) // do not inline, uses too many xmm regs
 	{
-#if _M_SSE >= 0x501
-
-		const GSVector8i* s = (const GSVector8i*)src;
-
-		GSVector8i TA0(TEXA.TA0 << 24);
-		GSVector8i TA1(TEXA.TA1 << 24);
-
-		for (int i = 0; i < 8; i++, dst += dstpitch)
-		{
-			GSVector8i v = s[i].acbd();
-
-			((GSVector8i*)dst)[0] = Expand16to32<AEM>(v.upl16(v), TA0, TA1);
-			((GSVector8i*)dst)[1] = Expand16to32<AEM>(v.uph16(v), TA0, TA1);
-		}
-
-#else
-
 		const GSVector4i* s = (const GSVector4i*)src;
 
 		GSVector4i TA0(TEXA.TA0 << 24);
@@ -1048,8 +723,6 @@ public:
 			((GSVector4i*)dst)[2] = Expand16to32<AEM>(v1.upl16(v1), TA0, TA1);
 			((GSVector4i*)dst)[3] = Expand16to32<AEM>(v1.uph16(v1), TA0, TA1);
 		}
-
-#endif
 	}
 
 	__forceinline static void ExpandBlock8_32(const u8* RESTRICT src, u8* RESTRICT dst, int dstpitch, const u32* RESTRICT pal)
@@ -1161,63 +834,6 @@ public:
 
 	__forceinline static void UnpackAndWriteBlock24(const u8* RESTRICT src, int srcpitch, u8* RESTRICT dst)
 	{
-#if _M_SSE >= 0x501
-
-		const u8* RESTRICT s0 = &src[srcpitch * 0];
-		const u8* RESTRICT s1 = &src[srcpitch * 1];
-		const u8* RESTRICT s2 = &src[srcpitch * 2];
-		const u8* RESTRICT s3 = &src[srcpitch * 3];
-
-		GSVector8i v0, v1, v2, v3, v4, v5, v6;
-		GSVector8i mask = GSVector8i::x00ffffff();
-
-		v4 = GSVector8i::load(s0, s0 + 8, s2, s2 + 8);
-		v5 = GSVector8i::load(s0 + 16, s1, s2 + 16, s3);
-		v6 = GSVector8i::load(s1 + 8, s1 + 16, s3 + 8, s3 + 16);
-
-		v0 = v4.upl32(v4.srl<3>()).upl64(v4.srl<6>().upl32(v4.srl<9>())).acbd();
-		v4 = v4.srl<12>(v5);
-		v1 = v4.upl32(v4.srl<3>()).upl64(v4.srl<6>().upl32(v4.srl<9>())).acbd();
-		v4 = v5.srl<8>(v6);
-		v2 = v4.upl32(v4.srl<3>()).upl64(v4.srl<6>().upl32(v4.srl<9>())).acbd();
-		v4 = v6.srl<4>();
-		v3 = v4.upl32(v4.srl<3>()).upl64(v4.srl<6>().upl32(v4.srl<9>())).acbd();
-
-		GSVector8i::sw64(v0, v2, v1, v3);
-
-		((GSVector8i*)dst)[0] = ((GSVector8i*)dst)[0].blend8(v0, mask);
-		((GSVector8i*)dst)[1] = ((GSVector8i*)dst)[1].blend8(v2, mask);
-		((GSVector8i*)dst)[2] = ((GSVector8i*)dst)[2].blend8(v1, mask);
-		((GSVector8i*)dst)[3] = ((GSVector8i*)dst)[3].blend8(v3, mask);
-
-		src += srcpitch * 4;
-
-		s0 = &src[srcpitch * 0];
-		s1 = &src[srcpitch * 1];
-		s2 = &src[srcpitch * 2];
-		s3 = &src[srcpitch * 3];
-
-		v4 = GSVector8i::load(s0, s0 + 8, s2, s2 + 8);
-		v5 = GSVector8i::load(s0 + 16, s1, s2 + 16, s3);
-		v6 = GSVector8i::load(s1 + 8, s1 + 16, s3 + 8, s3 + 16);
-
-		v0 = v4.upl32(v4.srl<3>()).upl64(v4.srl<6>().upl32(v4.srl<9>())).acbd();
-		v4 = v4.srl<12>(v5);
-		v1 = v4.upl32(v4.srl<3>()).upl64(v4.srl<6>().upl32(v4.srl<9>())).acbd();
-		v4 = v5.srl<8>(v6);
-		v2 = v4.upl32(v4.srl<3>()).upl64(v4.srl<6>().upl32(v4.srl<9>())).acbd();
-		v4 = v6.srl<4>();
-		v3 = v4.upl32(v4.srl<3>()).upl64(v4.srl<6>().upl32(v4.srl<9>())).acbd();
-
-		GSVector8i::sw64(v0, v2, v1, v3);
-
-		((GSVector8i*)dst)[4] = ((GSVector8i*)dst)[4].blend8(v0, mask);
-		((GSVector8i*)dst)[5] = ((GSVector8i*)dst)[5].blend8(v2, mask);
-		((GSVector8i*)dst)[6] = ((GSVector8i*)dst)[6].blend8(v1, mask);
-		((GSVector8i*)dst)[7] = ((GSVector8i*)dst)[7].blend8(v3, mask);
-
-#else
-
 		GSVector4i v0, v1, v2, v3, v4, v5, v6;
 		GSVector4i mask = GSVector4i::x00ffffff();
 
@@ -1242,67 +858,12 @@ public:
 			((GSVector4i*)dst)[i * 4 + 2] = ((GSVector4i*)dst)[i * 4 + 2].blend8(v2, mask);
 			((GSVector4i*)dst)[i * 4 + 3] = ((GSVector4i*)dst)[i * 4 + 3].blend8(v3, mask);
 		}
-
-#endif
 	}
 
 	template <u32 mask>
 	__forceinline static void UnpackAndWriteBlockH(const u8* RESTRICT src, int srcpitch, u8* RESTRICT dst)
 	{
 		GSVector4i v4, v5, v6, v7;
-
-#if _M_SSE >= 0x501
-
-		GSVector8i* d = reinterpret_cast<GSVector8i*>(dst);
-
-		for (int i = 0; i < 2; i++, src += srcpitch * 4, d += 4)
-		{
-			if (mask == 0xff000000)
-			{
-				v4 = GSVector4i::loadl(&src[srcpitch * 0]);
-				v5 = GSVector4i::loadl(&src[srcpitch * 1]);
-				v6 = GSVector4i::loadl(&src[srcpitch * 2]);
-				v7 = GSVector4i::loadl(&src[srcpitch * 3]);
-
-				v4 = v4.upl16(v5);
-				v5 = v6.upl16(v7);
-			}
-			else
-			{
-				v4 = GSVector4i::load(*(u32*)&src[srcpitch * 0]).upl32(GSVector4i::load(*(u32*)&src[srcpitch * 2]));
-				v5 = GSVector4i::load(*(u32*)&src[srcpitch * 1]).upl32(GSVector4i::load(*(u32*)&src[srcpitch * 3]));
-
-				if (mask == 0x0f000000)
-				{
-					v6 = v4.upl8(v4 >> 4);
-					v7 = v5.upl8(v5 >> 4);
-				}
-				else if (mask == 0xf0000000)
-				{
-					v6 = (v4 << 4).upl8(v4);
-					v7 = (v5 << 4).upl8(v5);
-				}
-				else
-				{
-					pxAssert(0);
-				}
-
-				v4 = v6.upl16(v7);
-				v5 = v6.uph16(v7);
-			}
-
-			GSVector8i v0 = GSVector8i::u8to32(v4) << 24;
-			GSVector8i v1 = GSVector8i::u8to32(v4.zwzw()) << 24;
-			GSVector8i v2 = GSVector8i::u8to32(v5) << 24;
-			GSVector8i v3 = GSVector8i::u8to32(v5.zwzw()) << 24;
-
-			d[0] = d[0].smartblend<mask>(v0);
-			d[1] = d[1].smartblend<mask>(v1);
-			d[2] = d[2].smartblend<mask>(v2);
-			d[3] = d[3].smartblend<mask>(v3);
-		}
-
-#else
 
 		GSVector4i v0, v1, v2, v3;
 
@@ -1365,8 +926,6 @@ public:
 			d[6] = d[6].smartblend<mask>(v2);
 			d[7] = d[7].smartblend<mask>(v3);
 		}
-
-#endif
 	}
 
 	__forceinline static void UnpackAndWriteBlock8H(const u8* RESTRICT src, int srcpitch, u8* RESTRICT dst)
@@ -1397,49 +956,6 @@ public:
 	template <bool AEM>
 	__forceinline static void ReadAndExpandBlock24(const u8* RESTRICT src, u8* RESTRICT dst, int dstpitch, const GIFRegTEXA& TEXA)
 	{
-#if _M_SSE >= 0x501
-
-		const GSVector8i* s = (const GSVector8i*)src;
-
-		GSVector8i TA0(TEXA.TA0 << 24);
-		GSVector8i mask = GSVector8i::x00ffffff();
-
-		GSVector8i v0, v1, v2, v3;
-
-		v0 = s[0] & mask;
-		v1 = s[1] & mask;
-		v2 = s[2] & mask;
-		v3 = s[3] & mask;
-
-		GSVector8i::sw128(v0, v1);
-		GSVector8i::sw64(v0, v1);
-		GSVector8i::sw128(v2, v3);
-		GSVector8i::sw64(v2, v3);
-
-		*(GSVector8i*)&dst[dstpitch * 0] = Expand24to32<AEM>(v0, TA0);
-		*(GSVector8i*)&dst[dstpitch * 1] = Expand24to32<AEM>(v1, TA0);
-		*(GSVector8i*)&dst[dstpitch * 2] = Expand24to32<AEM>(v2, TA0);
-		*(GSVector8i*)&dst[dstpitch * 3] = Expand24to32<AEM>(v3, TA0);
-
-		v0 = s[4] & mask;
-		v1 = s[5] & mask;
-		v2 = s[6] & mask;
-		v3 = s[7] & mask;
-
-		GSVector8i::sw128(v0, v1);
-		GSVector8i::sw64(v0, v1);
-		GSVector8i::sw128(v2, v3);
-		GSVector8i::sw64(v2, v3);
-
-		dst += dstpitch * 4;
-
-		*(GSVector8i*)&dst[dstpitch * 0] = Expand24to32<AEM>(v0, TA0);
-		*(GSVector8i*)&dst[dstpitch * 1] = Expand24to32<AEM>(v1, TA0);
-		*(GSVector8i*)&dst[dstpitch * 2] = Expand24to32<AEM>(v2, TA0);
-		*(GSVector8i*)&dst[dstpitch * 3] = Expand24to32<AEM>(v3, TA0);
-
-#else
-
 		const GSVector4i* s = (const GSVector4i*)src;
 
 		GSVector4i TA0(TEXA.TA0 << 24);
@@ -1467,38 +983,11 @@ public:
 			d1[0] = Expand24to32<AEM>(v2, TA0);
 			d1[1] = Expand24to32<AEM>(v3, TA0);
 		}
-
-#endif
 	}
 
 	template <bool AEM>
 	__forceinline static void ReadAndExpandBlock16(const u8* RESTRICT src, u8* RESTRICT dst, int dstpitch, const GIFRegTEXA& TEXA)
 	{
-#if _M_SSE >= 0x501
-
-		const GSVector8i* s = (const GSVector8i*)src;
-
-		GSVector8i TA0(TEXA.TA0 << 24);
-		GSVector8i TA1(TEXA.TA1 << 24);
-
-		for (int i = 0; i < 4; i++, dst += dstpitch * 2)
-		{
-			GSVector8i v0, v1;
-
-			LoadSW128(v0, v1, &s[i * 2 + 0], &s[i * 2 + 1]);
-			GSVector8i::sw64(v0, v1);
-
-			GSVector8i* d0 = (GSVector8i*)&dst[dstpitch * 0];
-			GSVector8i* d1 = (GSVector8i*)&dst[dstpitch * 1];
-
-			d0[0] = Expand16Lto32<AEM>(v0, TA0, TA1);
-			d0[1] = Expand16Hto32<AEM>(v0, TA0, TA1);
-			d1[0] = Expand16Lto32<AEM>(v1, TA0, TA1);
-			d1[1] = Expand16Hto32<AEM>(v1, TA0, TA1);
-		}
-
-#else
-
 		const GSVector4i* s = (const GSVector4i*)src;
 
 		GSVector4i TA0(TEXA.TA0 << 24);
@@ -1527,8 +1016,6 @@ public:
 			d1[2] = Expand16Hto32<AEM>(v2, TA0, TA1);
 			d1[3] = Expand16Hto32<AEM>(v3, TA0, TA1);
 		}
-
-#endif
 	}
 
 	/// ReadAndExpandBlock8 for AVX2 platforms with slow VPGATHERDD (Haswell, Zen, Zen2, Zen3, Zen4)
@@ -1543,60 +1030,6 @@ public:
 	__forceinline static void ReadAndExpandBlock8_32(const u8* RESTRICT src, u8* RESTRICT dst, int dstpitch, const u32* RESTRICT pal)
 	{
 		//printf("ReadAndExpandBlock8_32\n");
-
-#if _M_SSE >= 0x501
-
-		const GSVector8i* s = (const GSVector8i*)src;
-
-		GSVector8i v0, v1;
-		GSVector8i mask = GSVector8i::x000000ff();
-
-		for (int i = 0; i < 2; i++)
-		{
-			GSVector8i* d0 = reinterpret_cast<GSVector8i*>(dst + dstpitch * 0);
-			GSVector8i* d1 = reinterpret_cast<GSVector8i*>(dst + dstpitch * 1);
-			GSVector8i* d2 = reinterpret_cast<GSVector8i*>(dst + dstpitch * 2);
-			GSVector8i* d3 = reinterpret_cast<GSVector8i*>(dst + dstpitch * 3);
-
-			LoadSW128(v0, v1, &s[i * 4 + 0], &s[i * 4 + 1]);
-			GSVector8i::sw64(v0, v1);
-
-			d0[0] = ((v0      ) & mask).gather32_32(pal);
-			d0[1] = ((v0 >> 16) & mask).gather32_32(pal);
-			d1[0] = ((v1      ) & mask).gather32_32(pal);
-			d1[1] = ((v1 >> 16) & mask).gather32_32(pal);
-			v0 = v0.cdab();
-			v1 = v1.cdab();
-			d2[0] = ((v0 >>  8) & mask).gather32_32(pal);
-			d2[1] = ((v0 >> 24)       ).gather32_32(pal);
-			d3[0] = ((v1 >>  8) & mask).gather32_32(pal);
-			d3[1] = ((v1 >> 24)       ).gather32_32(pal);
-
-			dst += dstpitch * 4;
-
-			d0 = reinterpret_cast<GSVector8i*>(dst + dstpitch * 0);
-			d1 = reinterpret_cast<GSVector8i*>(dst + dstpitch * 1);
-			d2 = reinterpret_cast<GSVector8i*>(dst + dstpitch * 2);
-			d3 = reinterpret_cast<GSVector8i*>(dst + dstpitch * 3);
-
-			LoadSW128(v0, v1, &s[i * 4 + 3], &s[i * 4 + 2]);
-			GSVector8i::sw64(v0, v1);
-
-			d0[0] = ((v0      ) & mask).gather32_32(pal);
-			d0[1] = ((v0 >> 16) & mask).gather32_32(pal);
-			d1[0] = ((v1      ) & mask).gather32_32(pal);
-			d1[1] = ((v1 >> 16) & mask).gather32_32(pal);
-			v0 = v0.cdab();
-			v1 = v1.cdab();
-			d2[0] = ((v0 >>  8) & mask).gather32_32(pal);
-			d2[1] = ((v0 >> 24)       ).gather32_32(pal);
-			d3[0] = ((v1 >>  8) & mask).gather32_32(pal);
-			d3[1] = ((v1 >> 24)       ).gather32_32(pal);
-
-			dst += dstpitch * 4;
-		}
-
-#else
 
 		const GSVector4i* s = (const GSVector4i*)src;
 
@@ -1639,8 +1072,6 @@ public:
 			v2.gather32_8<>(pal, (GSVector4i*)dst);
 			dst += dstpitch;
 		}
-
-#endif
 	}
 
 	// TODO: ReadAndExpandBlock8_16
@@ -1685,62 +1116,6 @@ public:
 	__forceinline static void ReadAndExpandBlock4_32(const u8* RESTRICT src, u8* RESTRICT dst, int dstpitch, const u32* RESTRICT pal)
 	{
 		//printf("ReadAndExpandBlock4_32\n");
-
-#if _M_SSE >= 0x501
-
-		const GSVector8i* s = (const GSVector8i*)src;
-
-		GSVector8i p0, p1, p2, p3;
-		LoadPalVecs(pal, p0, p1, p2, p3);
-		GSVector8i shuf = GSVector8i::broadcast128(m_palvec_mask);
-		GSVector8i mask(0x0f0f0f0f);
-
-		GSVector8i v0, v1;
-
-		for (int i = 0; i < 2; i++)
-		{
-			GSVector8i* d0 = reinterpret_cast<GSVector8i*>(dst + dstpitch * 0);
-			GSVector8i* d1 = reinterpret_cast<GSVector8i*>(dst + dstpitch * 1);
-			GSVector8i* d2 = reinterpret_cast<GSVector8i*>(dst + dstpitch * 2);
-			GSVector8i* d3 = reinterpret_cast<GSVector8i*>(dst + dstpitch * 3);
-
-			LoadSW128(v0, v1, &s[i * 4 + 0], &s[i * 4 + 1]);
-			GSVector8i::sw64(v0, v1);
-
-			v0 = v0.shuffle8(shuf);
-			v1 = v1.shuffle8(shuf);
-
-			ReadClut4AndWrite(p0, p1, p2, p3, v0 & mask, d0, 1);
-			ReadClut4AndWrite(p0, p1, p2, p3, v1 & mask, d1, 1);
-			v0 = v0.cdab() >> 4;
-			v1 = v1.cdab() >> 4;
-			ReadClut4AndWrite(p0, p1, p2, p3, v0 & mask, d2, 1);
-			ReadClut4AndWrite(p0, p1, p2, p3, v1 & mask, d3, 1);
-
-			dst += dstpitch * 4;
-
-			d0 = reinterpret_cast<GSVector8i*>(dst + dstpitch * 0);
-			d1 = reinterpret_cast<GSVector8i*>(dst + dstpitch * 1);
-			d2 = reinterpret_cast<GSVector8i*>(dst + dstpitch * 2);
-			d3 = reinterpret_cast<GSVector8i*>(dst + dstpitch * 3);
-
-			LoadSW128(v0, v1, &s[i * 4 + 3], &s[i * 4 + 2]);
-			GSVector8i::sw64(v0, v1);
-
-			v0 = v0.shuffle8(shuf);
-			v1 = v1.shuffle8(shuf);
-
-			ReadClut4AndWrite(p0, p1, p2, p3, v0 & mask, d0, 1);
-			ReadClut4AndWrite(p0, p1, p2, p3, v1 & mask, d1, 1);
-			v0 = v0.cdab() >> 4;
-			v1 = v1.cdab() >> 4;
-			ReadClut4AndWrite(p0, p1, p2, p3, v0 & mask, d2, 1);
-			ReadClut4AndWrite(p0, p1, p2, p3, v1 & mask, d3, 1);
-
-			dst += dstpitch * 4;
-		}
-
-#else
 
 		const GSVector4i* s = (const GSVector4i*)src;
 
@@ -1808,8 +1183,6 @@ public:
 
 			dst += dstpitch * 4;
 		}
-
-#endif
 	}
 
 	// TODO: ReadAndExpandBlock4_16
@@ -1837,28 +1210,7 @@ public:
 	{
 		//printf("ReadAndExpandBlock8H_32\n");
 
-#if _M_SSE >= 0x501
-
-		const GSVector8i* s = (const GSVector8i*)src;
-		for (int i = 0; i < 4; i++)
-		{
-			GSVector8i v0, v1;
-
-			LoadSW128(v0, v1, &s[i * 2 + 0], &s[i * 2 + 1]);
-			GSVector8i::sw64(v0, v1);
-
-			*reinterpret_cast<GSVector8i*>(dst) = (v0 >> 24).gather32_32(pal);
-			dst += dstpitch;
-
-			*reinterpret_cast<GSVector8i*>(dst) = (v1 >> 24).gather32_32(pal);
-			dst += dstpitch;
-		}
-
-#else
-
 		ReadAndExpandBlock8H_32HSW(src, dst, dstpitch, pal);
-
-#endif
 	}
 
 	// TODO: ReadAndExpandBlock8H_16
@@ -1866,40 +1218,6 @@ public:
 	template <u32 shift, u32 mask>
 	__forceinline static void ReadAndExpandBlock4H_32(const u8* RESTRICT src, u8* RESTRICT dst, int dstpitch, const u32* RESTRICT pal)
 	{
-#if _M_SSE >= 0x501
-
-		const GSVector8i* s = (const GSVector8i*)src;
-
-		GSVector8i p0, p1, p2, p3;
-		LoadPalVecs(pal, p0, p1, p2, p3);
-		GSVector8i maskvec(mask);
-		GSVector8i shufvec = GSVector8i::broadcast128(m_r4hmask_avx2);
-
-		GSVector8i v0, v1, v2, v3;
-
-		for(int i = 0; i < 2; i++)
-		{
-			GSVector8i* d0 = reinterpret_cast<GSVector8i*>(dst);
-			GSVector8i* d1 = reinterpret_cast<GSVector8i*>(dst + dstpitch);
-			GSVector8i* d2 = reinterpret_cast<GSVector8i*>(dst + dstpitch * 2);
-			GSVector8i* d3 = reinterpret_cast<GSVector8i*>(dst + dstpitch * 3);
-
-			v0 = s[i * 4 + 0] >> shift;
-			v1 = s[i * 4 + 1] >> shift;
-			v2 = s[i * 4 + 2] >> shift;
-			v3 = s[i * 4 + 3] >> shift;
-
-			GSVector8i all = v0.ps32(v1).pu16(v2.ps32(v3)).xzyw().acbd().shuffle8(shufvec);
-			if (mask != 0xffffffff)
-				all = all & mask;
-
-			ReadClut4(p0, p1, p2, p3, all, *d0, *d1, *d2, *d3);
-
-			dst += dstpitch * 4;
-		}
-
-#else
-
 		const GSVector4i* s = (const GSVector4i*)src;
 
 		GSVector4i p0, p1, p2, p3;
@@ -1926,8 +1244,6 @@ public:
 
 			dst += dstpitch * 2;
 		}
-
-#endif
 	}
 
 	__forceinline static void ReadAndExpandBlock4HL_32(const u8* RESTRICT src, u8* RESTRICT dst, int dstpitch, const u32* RESTRICT pal)

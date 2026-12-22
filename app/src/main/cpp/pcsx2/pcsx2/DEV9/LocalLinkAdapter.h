@@ -15,12 +15,7 @@
 #include <string>
 #include <vector>
 
-#ifdef _WIN32
-#include "common/RedtapeWindows.h"
-#include <winsock2.h>
-#else
 #include <netinet/in.h>
-#endif
 
 // A small authenticated layer-2 tunnel intended for phones on the same Wi-Fi
 // network or local hotspot. The host is a star-topology Ethernet relay; it is
@@ -79,12 +74,7 @@ private:
 		std::chrono::steady_clock::time_point created{};
 	};
 
-#ifdef _WIN32
-	SOCKET m_socket = INVALID_SOCKET;
-	bool m_wsa_started = false;
-#else
 	int m_socket = -1;
-#endif
 	std::atomic<bool> m_initialized{false};
 	bool m_host = false;
 	std::atomic<bool> m_closed{false};

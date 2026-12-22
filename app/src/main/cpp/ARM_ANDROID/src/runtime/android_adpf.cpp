@@ -126,7 +126,6 @@ bool AndroidAdpf::ShouldReportBusyDurationNs(int64_t busy_ns, int64_t frame_peri
 
 void AndroidAdpf::UpdateSessionThreads(const int32_t* tids, size_t count, int64_t target_ns)
 {
-#if defined(__ANDROID__)
 	std::vector<int32_t> filtered = FilterAndDedupeTids(tids, count);
 
 	const int64_t clamped_target = std::clamp<int64_t>(target_ns > 0 ? target_ns : 16'666'667LL, kMinTargetNs, kMaxTargetNs);
@@ -167,30 +166,20 @@ void AndroidAdpf::UpdateSessionThreads(const int32_t* tids, size_t count, int64_
 		s_session_tids = std::move(filtered);
 		s_target_ns = clamped_target;
 	}
-#else
-	(void)tids;
-	(void)count;
-	(void)target_ns;
-#endif
 }
 
 void AndroidAdpf::UpdateTargetDuration(int64_t target_ns)
 {
-#if defined(__ANDROID__)
 	const int64_t clamped_target = std::clamp<int64_t>(target_ns > 0 ? target_ns : 16'666'667LL, kMinTargetNs, kMaxTargetNs);
 	std::lock_guard lock(s_adpf_mutex);
 	if (!s_session || !s_api.available || s_target_ns == clamped_target)
 		return;
 	if (s_api.update_target(s_session, clamped_target) == 0)
 		s_target_ns = clamped_target;
-#else
-	(void)target_ns;
-#endif
 }
 
 void AndroidAdpf::ReportActualDuration(int64_t actual_ns)
 {
-#if defined(__ANDROID__)
 	if (actual_ns <= 0)
 		return;
 	std::unique_lock lock(s_adpf_mutex, std::try_to_lock);
@@ -198,9 +187,6 @@ void AndroidAdpf::ReportActualDuration(int64_t actual_ns)
 		return;
 	const int64_t clamped = std::clamp(actual_ns, kMinActualNs, kMaxActualNs);
 	s_api.report_actual(s_session, clamped);
-#else
-	(void)actual_ns;
-#endif
 }
 
 void AndroidAdpf::Shutdown()

@@ -28,10 +28,6 @@
 #include <string_view>
 #include <utility>
 
-#ifdef _WIN32
-#include "common/RedtapeWindows.h"
-#endif
-
 namespace GameList
 {
 	enum : u32
@@ -1061,20 +1057,9 @@ GameList::PlayedTimeMap GameList::LoadPlayedTimeMap(const std::string& path)
 	// Use write mode here, even though we're not writing, so we can lock the file from other updates.
 	auto fp = FileSystem::OpenManagedCFile(path.c_str(), "r+b");
 
-#ifdef _WIN32
-	// On Windows, the file is implicitly locked.
-	while (!fp && GetLastError() == ERROR_SHARING_VIOLATION)
-	{
-		Sleep(10);
-		fp = FileSystem::OpenManagedCFile(path.c_str(), "r+b");
-	}
-#endif
-
 	if (fp)
 	{
-#ifndef _WIN32
 		FileSystem::POSIXLock flock(fp.get());
-#endif
 
 		char line[256];
 		while (std::fgets(line, sizeof(line), fp.get()))
@@ -1104,15 +1089,6 @@ GameList::PlayedTimeEntry GameList::UpdatePlayedTimeFile(
 
 	auto fp = FileSystem::OpenManagedCFile(path.c_str(), "r+b");
 
-#ifdef _WIN32
-	// On Windows, the file is implicitly locked.
-	while (!fp && GetLastError() == ERROR_SHARING_VIOLATION)
-	{
-		Sleep(10);
-		fp = FileSystem::OpenManagedCFile(path.c_str(), "r+b");
-	}
-#endif
-
 	// Doesn't exist? Create it.
 	if (!fp && errno == ENOENT)
 		fp = FileSystem::OpenManagedCFile(path.c_str(), "w+b");
@@ -1123,9 +1099,7 @@ GameList::PlayedTimeEntry GameList::UpdatePlayedTimeFile(
 		return new_entry;
 	}
 
-#ifndef _WIN32
 	FileSystem::POSIXLock flock(fp.get());
-#endif
 
 	for (;;)
 	{
@@ -1236,13 +1210,8 @@ std::string GameList::FormatTimestamp(std::time_t timestamp)
 		struct tm ctime = {};
 		struct tm ttime = {};
 		const std::time_t ctimestamp = std::time(nullptr);
-#ifdef _MSC_VER
-		localtime_s(&ctime, &ctimestamp);
-		localtime_s(&ttime, &timestamp);
-#else
 		localtime_r(&ctimestamp, &ctime);
 		localtime_r(&timestamp, &ttime);
-#endif
 
 		if (ctime.tm_year == ttime.tm_year && ctime.tm_yday == ttime.tm_yday)
 		{

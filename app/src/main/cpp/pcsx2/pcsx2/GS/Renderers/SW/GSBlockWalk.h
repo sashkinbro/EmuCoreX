@@ -44,9 +44,5 @@ __forceinline static constexpr int GSBlockWalkWidth()
 /// colour and fog walk therefore differs from ARM64's.
 __forceinline static constexpr bool GSBlockWalkIsSplit([[maybe_unused]] int vlen)
 {
-#ifdef ARCH_ARM64
 	return GSBlockWalkWidth() > vlen;
-#else
-	return false;
-#endif
 }

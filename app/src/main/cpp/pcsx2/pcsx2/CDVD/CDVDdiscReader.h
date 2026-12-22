@@ -3,10 +3,6 @@
 
 #pragma once
 
-#ifdef _WIN32
-#include "common/RedtapeWindows.h"
-#endif
-
 #include "CDVDcommon.h"
 #include "common/Pcsx2Defs.h"
 
@@ -36,12 +32,7 @@ class IOCtlSrc
 
 	std::string m_filename;
 
-#if defined(_WIN32)
-	HANDLE m_device = INVALID_HANDLE_VALUE;
-	mutable std::mutex m_lock;
-#else
 	int m_device = -1;
-#endif
 
 	s32 m_media_type = 0;
 	u32 m_sectors = 0;

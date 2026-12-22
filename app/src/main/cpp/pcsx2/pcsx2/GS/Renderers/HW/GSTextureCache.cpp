@@ -26,11 +26,7 @@
 #include <cstring>
 #include <math.h>
 
-#ifdef __APPLE__
-#include <stdlib.h>
-#else
 #include <malloc.h>
-#endif
 
 std::unique_ptr<GSTextureCache> g_texture_cache;
 
