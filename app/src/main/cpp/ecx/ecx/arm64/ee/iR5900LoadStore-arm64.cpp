@@ -248,31 +248,8 @@ static bool recIsZeroStoreGPR(int gpr, u32 bits)
 	}
 }
 
-// Keeps a base which the block reads again in a host register, or every access would load it from cpuRegs.
-// Must come before the instruction picks a register for its value, and before it emits any branch.
-static void recCacheLoadStoreBase(bool rt_is_fpr)
-{
-	if (_Rs_ == 0 || GPR_IS_CONST1(_Rs_) || (!rt_is_fpr && _Rs_ == _Rt_))
-		return;
-
-	// The slow path flushes everything before its call.
-	if (!CHECK_FASTMEM || vtlb_IsFaultingPC(recLoadStoreGuestPC()))
-		return;
-
-	// Without EEINST_LIVE the next use overwrites it.
-	if (!EEINST_USEDTEST(_Rs_) || EEINST_XMM_USEDTEST(_Rs_) || !(g_pCurInstInfo->regs[_Rs_] & EEINST_LIVE))
-		return;
-
-	if (_hasX86reg(X86TYPE_GPR, _Rs_) || _hasXMMreg(XMMTYPE_GPRREG, _Rs_))
-		return;
-
-	_allocX86reg(X86TYPE_GPR, _Rs_, MODE_READ);
-}
-
 static int recReadNonQuadWithAddress(u32 bits, bool sign, bool xmm, const vtlb_ReadRegAllocCallback& alloc_cb)
 {
-	recCacheLoadStoreBase(xmm);
-
 	if ((_Rt_ != 0 || xmm) && !GPR_IS_CONST1(_Rs_) && _Imm_ == 0 && _Rs_ != 0 &&
 		CHECK_FASTMEM && !vtlb_IsFaultingPC(recLoadStoreGuestPC()))
 	{
@@ -290,8 +267,6 @@ static int recReadNonQuadWithAddress(u32 bits, bool sign, bool xmm, const vtlb_R
 
 static void recWriteNonQuadGpr_emit_oaknut(u32 bits)
 {
-	recCacheLoadStoreBase(false);
-
 	const bool try_direct_base = !GPR_IS_CONST1(_Rs_) && _Imm_ == 0 && _Rs_ != 0 &&
 		CHECK_FASTMEM && !vtlb_IsFaultingPC(recLoadStoreGuestPC());
 	if (try_direct_base)
@@ -460,8 +435,6 @@ void recLD()
 
 static void recLQ_emit_oaknut()
 {
-	recCacheLoadStoreBase(false);
-
 	vtlb_ReadRegAllocCallback alloc_cb = _Rt_ ? []() { return _allocGPRtoXMMreg(_Rt_, MODE_WRITE); } : nullptr;
 	const int xmmreg = GPR_IS_CONST1(_Rs_) ?
 		vtlb_DynGenReadQuad_Const(128, (g_cpuConstRegs[_Rs_].UL[0] + _Imm_) & ~0x0f, _Rt_ ? alloc_cb : nullptr) :
@@ -523,8 +496,6 @@ void recSD()
 
 static void recSQ_emit_oaknut()
 {
-	recCacheLoadStoreBase(false);
-
 	const int regt = _allocGPRtoXMMreg(_Rt_, MODE_READ);
 	if (GPR_IS_CONST1(_Rs_))
 		vtlb_DynGenWrite_Const(128, true, (g_cpuConstRegs[_Rs_].UL[0] + _Imm_) & ~0x0f, regt);
@@ -1455,8 +1426,6 @@ static void recSWC1_emit_oaknut()
 #ifndef FPU_RECOMPILE
 	recCall(::R5900::Interpreter::OpcodeImpl::SWC1);
 #else
-	recCacheLoadStoreBase(true);
-
 	const bool try_direct_base = !GPR_IS_CONST1(_Rs_) && _Imm_ == 0 && _Rs_ != 0 &&
 		CHECK_FASTMEM && !vtlb_IsFaultingPC(recLoadStoreGuestPC());
 	if (try_direct_base)
