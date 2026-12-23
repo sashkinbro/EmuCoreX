@@ -14,6 +14,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.sbro.emucorex.core.AudioDefaults
+import com.sbro.emucorex.core.DisplayResolution
 import com.sbro.emucorex.core.EmulatorBridge
 import com.sbro.emucorex.core.GpuHardwareProfiles
 import com.sbro.emucorex.core.GsHackDefaults
@@ -188,6 +189,7 @@ data class SettingsSnapshot(
     val frameSkip: Int = 0,
     val skipDuplicateFrames: Boolean = true,
     val lowLatencyMode: Boolean = false,
+    val displayResolution: Int = DisplayResolution.SCREEN,
     val textureFiltering: Int = GsHackDefaults.BILINEAR_FILTERING_DEFAULT,
     val trilinearFiltering: Int = GsHackDefaults.TRILINEAR_FILTERING_DEFAULT,
     val blendingAccuracy: Int = GsHackDefaults.BLENDING_ACCURACY_DEFAULT,
@@ -545,7 +547,7 @@ class AppPreferences(private val context: Context) {
             "vu0ClampingMode", "vu1ClampingMode", "enableGameFixes", "autoGsHardwareFixes", "enableEeTimingHack",
             "enableWaitLoopSpeedhack", "enableIntcStatSpeedhack", "enableVuFlagHack",
             "enableInstantVu1", "enableMtvu", "enableIopThread", "enableVUAot", "enableGsBackThread", "enableThreadPinning", "enableFastCdvd",
-            "hwDownloadMode", "frameSkip", "skipDuplicateFrames", "lowLatencyMode", "textureFiltering",
+            "hwDownloadMode", "frameSkip", "skipDuplicateFrames", "lowLatencyMode", "displayResolution", "textureFiltering",
             "trilinearFiltering", "blendingAccuracy", "texturePreloading",
             "textureReplacementsEnabled", "textureReplacementsAsync", "textureReplacementsPrecache", "textureUpscaleMode",
             "textureDumpingEnabled", "enableFxaa", "sgsrMode", "casMode", "casSharpness",
@@ -1028,6 +1030,7 @@ class AppPreferences(private val context: Context) {
         private val FRAME_SKIP = intPreferencesKey("frame_skip")
         private val SKIP_DUPLICATE_FRAMES = booleanPreferencesKey("skip_duplicate_frames")
         private val LOW_LATENCY_MODE = booleanPreferencesKey("low_latency_mode")
+        private val DISPLAY_RESOLUTION = intPreferencesKey("display_resolution")
         private val TEXTURE_FILTERING = intPreferencesKey("texture_filtering")
         private val TRILINEAR_FILTERING = intPreferencesKey("trilinear_filtering")
         private val BLENDING_ACCURACY = intPreferencesKey("blending_accuracy")
@@ -2228,6 +2231,14 @@ class AppPreferences(private val context: Context) {
         context.dataStore.edit { it[LOW_LATENCY_MODE] = enabled }
     }
 
+    val displayResolution: Flow<Int> = context.dataStore.data.map { prefs ->
+        DisplayResolution.coerce(prefs[DISPLAY_RESOLUTION] ?: DisplayResolution.SCREEN)
+    }.distinctUntilChanged()
+
+    suspend fun setDisplayResolution(value: Int) {
+        context.dataStore.edit { it[DISPLAY_RESOLUTION] = DisplayResolution.coerce(value) }
+    }
+
     suspend fun resetAllSettings() {
         context.dataStore.edit { prefs ->
             // Setup (BIOS, game folders, finished onboarding) and one-time notices or counters are not
@@ -2658,6 +2669,7 @@ class AppPreferences(private val context: Context) {
                 ),
                 skipDuplicateFrames = prefs[SKIP_DUPLICATE_FRAMES] ?: true,
                 lowLatencyMode = prefs[LOW_LATENCY_MODE] ?: false,
+                displayResolution = DisplayResolution.coerce(prefs[DISPLAY_RESOLUTION] ?: DisplayResolution.SCREEN),
                 textureFiltering = GsHackDefaults.coerceBilinearFiltering(
                     prefs[TEXTURE_FILTERING] ?: GsHackDefaults.BILINEAR_FILTERING_DEFAULT
                 ),
@@ -5604,6 +5616,7 @@ class AppPreferences(private val context: Context) {
             ))
             put("skipDuplicateFrames", prefs[SKIP_DUPLICATE_FRAMES] ?: true)
             put("lowLatencyMode", prefs[LOW_LATENCY_MODE] ?: false)
+            put("displayResolution", DisplayResolution.coerce(prefs[DISPLAY_RESOLUTION] ?: DisplayResolution.SCREEN))
             put("textureFiltering", GsHackDefaults.coerceBilinearFiltering(
                 prefs[TEXTURE_FILTERING] ?: GsHackDefaults.BILINEAR_FILTERING_DEFAULT
             ))
@@ -6179,6 +6192,7 @@ class AppPreferences(private val context: Context) {
             )
             prefs[SKIP_DUPLICATE_FRAMES] = json.optBoolean("skipDuplicateFrames", true)
             prefs[LOW_LATENCY_MODE] = json.optBoolean("lowLatencyMode", false)
+            prefs[DISPLAY_RESOLUTION] = DisplayResolution.coerce(json.optInt("displayResolution", DisplayResolution.SCREEN))
             prefs[TEXTURE_FILTERING] = GsHackDefaults.coerceBilinearFiltering(
                 json.optInt("textureFiltering", GsHackDefaults.BILINEAR_FILTERING_DEFAULT)
             )

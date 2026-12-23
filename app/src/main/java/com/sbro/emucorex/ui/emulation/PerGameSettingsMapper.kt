@@ -92,6 +92,7 @@ import kotlinx.coroutines.flow.first
             frameSkip = pick("frameSkip", frameSkip) { frameSkip },
             skipDuplicateFrames = pick("skipDuplicateFrames", skipDuplicateFrames) { skipDuplicateFrames },
             lowLatencyMode = pick("lowLatencyMode", lowLatencyMode) { lowLatencyMode },
+            displayResolution = pick("displayResolution", displayResolution) { displayResolution },
             frameLimitEnabled = pick("frameLimitEnabled", frameLimitEnabled) { frameLimitEnabled },
             targetFps = pick("targetFps", targetFps) { targetFps },
             ntscFramerate = pick("ntscFramerate", ntscFramerate) { ntscFramerate },
@@ -263,6 +264,7 @@ import kotlinx.coroutines.flow.first
             frameSkip = pick("frameSkip", frameSkip) { frameSkip },
             skipDuplicateFrames = pick("skipDuplicateFrames", skipDuplicateFrames) { skipDuplicateFrames },
             lowLatencyMode = pick("lowLatencyMode", lowLatencyMode) { lowLatencyMode },
+            displayResolution = pick("displayResolution", displayResolution) { displayResolution },
             frameLimitEnabled = pick("frameLimitEnabled", frameLimitEnabled) { frameLimitEnabled },
             targetFps = pick("targetFps", targetFps) { targetFps },
             ntscFramerate = pick("ntscFramerate", ntscFramerate) { ntscFramerate },
@@ -351,6 +353,7 @@ import kotlinx.coroutines.flow.first
         frameSkip = snapshot.frameSkip,
         skipDuplicateFrames = snapshot.skipDuplicateFrames,
         lowLatencyMode = snapshot.lowLatencyMode,
+        displayResolution = snapshot.displayResolution,
         textureFiltering = snapshot.textureFiltering,
         trilinearFiltering = snapshot.trilinearFiltering,
         blendingAccuracy = snapshot.blendingAccuracy,
@@ -481,6 +484,7 @@ import kotlinx.coroutines.flow.first
             frameSkip = frameSkip,
             skipDuplicateFrames = skipDuplicateFrames,
             lowLatencyMode = lowLatencyMode,
+            displayResolution = displayResolution,
             frameLimitEnabled = frameLimitEnabled,
             racingMode = racingMode,
             stickyButtons = stickyButtons,
@@ -612,6 +616,7 @@ import kotlinx.coroutines.flow.first
             if (profile.frameSkip != settings.frameSkip) add("frameSkip")
             if (skipDuplicateFrames != settings.skipDuplicateFrames) add("skipDuplicateFrames")
             if (lowLatencyMode != settings.lowLatencyMode) add("lowLatencyMode")
+            if (displayResolution != settings.displayResolution) add("displayResolution")
             if (frameLimitEnabled != settings.frameLimitEnabled) add("frameLimitEnabled")
             if (racingMode != settings.racingMode) add("racingMode")
             if (stickyButtons != settings.stickyButtons) add("stickyButtons")

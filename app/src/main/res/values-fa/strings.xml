@@ -526,6 +526,8 @@
     <string name="achievements_status_locked">قفل شده</string>
     <string name="settings_upscale">کیفیت تصویر</string>
     <string name="settings_upscale_native">بومی (Native)</string>
+    <string name="settings_display_resolution">وضوح نمایشگر</string>
+    <string name="settings_display_resolution_screen">صفحه</string>
     <string name="settings_aspect_ratio">نسبت تصویر</string>
     <string name="settings_aspect_ratio_auto">خودکار</string>
     <string name="settings_aspect_ratio_43">4:3</string>
@@ -661,6 +663,7 @@
     <string name="settings_help_cover_download_url">منبع کاور داخلی مورد استفاده برای دانلودهای خودکار را لغو می‌کند.</string>
     <string name="settings_help_renderer">موتور گرافیکی مورد استفاده برای رندر سخت‌افزاری را انتخاب می‌کند.</string>
     <string name="settings_help_upscale">وضوح رندر داخلی را بالاتر از خروجی بومی PS2 می‌برد.</string>
+    <string name="settings_help_display_resolution">وضوح تصویری را که به صفحه فرستاده می‌شود کم می‌کند و خود نمایشگر آن را به اندازه کامل می‌کشد. پردازنده گرافیکی پیکسل‌های کمتری پر می‌کند، پس دستگاه‌های ضعیف می‌توانند بازی‌ها را سریع‌تر اجرا کنند، کمتر داغ شوند و باتری کمتری مصرف کنند. «صفحه» کیفیت کامل را نگه می‌دارد، 3x PS2 به آن نزدیک است، 2x PS2 حالت متعادل است و 1x PS2 سریع‌ترین و کم‌وضوح‌ترین گزینه است. بالا بردن «کیفیت تصویر» از این مقدار فقط بار را بیشتر می‌کند. منوها و دکمه‌های لمسی واضح می‌مانند.</string>
     <string name="settings_help_aspect_ratio">کنترل می‌کند که تصویر نهایی چگونه روی صفحه نمایش شما قاب شود.</string>
     <string name="settings_help_anisotropic_filtering">بافت‌هایی را که در زوایای تند مشاهده می‌شوند واضح می‌کند.</string>
     <string name="settings_help_fxaa">یک عبور ضد آلیاسینگ پس‌پردازش سبک را پس از رندر اعمال می‌کند.</string>

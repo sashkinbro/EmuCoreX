@@ -315,6 +315,8 @@
     <string name="achievements_status_locked">Kilitli</string>
     <string name="settings_upscale">Görüntü Kalitesi</string>
     <string name="settings_upscale_native">Yerel (Native)</string>
+    <string name="settings_display_resolution">Ekran çözünürlüğü</string>
+    <string name="settings_display_resolution_screen">Ekran</string>
     <string name="settings_aspect_ratio">En Boy Oranı</string>
     <string name="settings_aspect_ratio_auto">Oto</string>
     <string name="settings_aspect_ratio_43">4:3</string>
@@ -411,6 +413,7 @@
     <string name="settings_help_cover_download_url">Otomatik indirmeler için kullanılan yerleşik kapak kaynağını geçersiz kılar. URL, oyun seri numarasıyla (örneğin SLUS-20312.jpg) adlandırılmış JPG kapakları içeren bir klasöre doğrudan işaret etmelidir. Bunu yalnızca kendi yansınızı (mirror) barındırıyorsanız veya farklı uyumlu bir kapak kütüphanesi kullanmak istiyorsanız değiştirin.</string>
     <string name="settings_help_renderer">Donanım oluşturma (rendering) için kullanılan grafik arka ucunu seçer. Vulkan modern cihazlarda genellikle en hızlısıdır, OpenGL bazı GPU\'larda uyumluluk için daha güvenli olabilir ve Yazılım (Software) temel olarak donanım modunda kötü şekilde bozulan oyunlar veya testler için bir geri dönüştür.</string>
     <string name="settings_help_upscale">Dahili işleme çözünürlüğünü yerel PS2 çıktısının üzerine çıkarır. 3D sahneler çok daha temiz görünür, ancak GPU yükü hızla tırmanır ve bazı oyunlar daha yüksek değerlerde ekstra dikişler, bulanıklık veya bozuk efektler gösterir. Bir oyun yanlış görünüyorsa, önce Yerel (Native) çözünürlüğe geri dönün.</string>
+    <string name="settings_help_display_resolution">Ekrana gönderilen görüntünün çözünürlüğünü düşürür; ekran da görüntüyü kendisi tam boyuta büyütür. GPU daha az piksel doldurur, böylece zayıf cihazlar oyunları daha hızlı çalıştırabilir, daha az ısınabilir ve daha az pil harcayabilir. “Ekran” tam kaliteyi korur, 3x PS2 buna yakındır, 2x PS2 dengelidir, 1x PS2 ise en hızlı ama en az keskin olanıdır. “Görüntü Kalitesi” ayarını bu değerin üzerine çıkarmak yalnızca yükü artırır. Menüler ve dokunmatik kontroller keskin kalır.</string>
     <string name="settings_help_aspect_ratio">Nihai görüntünün ekranınızda nasıl çerçeveleneceğini kontrol eder. Oto oyunu takip eder, 4:3 çoğu PS2 oyunu için orijinal görünümü korur, 16:9 geniş ekran yamalı oyunlara uyar ve Doldur (Stretch) yalnızca geometrik bozulmaya aldırmıyorsanız kullanılmalıdır.</string>
     <string name="settings_help_anisotropic_filtering">Özellikle yollar, zeminler, alanlar ve uzun duvarlar gibi dik açılarla bakılan dokuları (textures) keskinleştirir. Genellikle çözünürlüğü artırmaktan daha düşük bir maliyeti vardır, bu nedenle oyun zaten iyi çalışıyorsa iyi bir kalite yükseltmesidir.</string>
     <string name="settings_help_fxaa">Oluşturmadan (rendering) sonra hafif bir işlem sonrası kenar yumuşatma (anti-aliasing) geçişi uygular. Titreyen oyunlarda pürüzlü kenarları düzeltebilir, ancak aynı zamanda UI metnini ve ince ayrıntıları da yumuşatır, bu nedenle yalnızca daha temiz görüntü bulanıklığa değerse kullanın.</string>

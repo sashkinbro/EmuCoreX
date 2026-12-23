@@ -12,6 +12,7 @@ import com.sbro.emucorex.core.AudioDefaults
 import com.sbro.emucorex.core.AppUpdateRelease
 import com.sbro.emucorex.core.AppUpdateRepository
 import com.sbro.emucorex.core.BiosValidator
+import com.sbro.emucorex.core.DisplayResolution
 import com.sbro.emucorex.core.DocumentPathResolver
 import com.sbro.emucorex.core.EmulatorBridge
 import com.sbro.emucorex.core.EmulatorDataLocation
@@ -235,6 +236,7 @@ data class SettingsUiState(
     val frameSkip: Int = 0,
     val skipDuplicateFrames: Boolean = true,
     val lowLatencyMode: Boolean = false,
+    val displayResolution: Int = DisplayResolution.SCREEN,
     val textureFiltering: Int = GsHackDefaults.BILINEAR_FILTERING_DEFAULT,
     val trilinearFiltering: Int = GsHackDefaults.TRILINEAR_FILTERING_DEFAULT,
     val blendingAccuracy: Int = GsHackDefaults.BLENDING_ACCURACY_DEFAULT,
@@ -581,6 +583,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
             frameSkip = snapshot.frameSkip,
             skipDuplicateFrames = snapshot.skipDuplicateFrames,
             lowLatencyMode = snapshot.lowLatencyMode,
+            displayResolution = snapshot.displayResolution,
             textureFiltering = snapshot.textureFiltering,
             trilinearFiltering = snapshot.trilinearFiltering,
             blendingAccuracy = snapshot.blendingAccuracy,
@@ -1865,6 +1868,10 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
             preferences.setLowLatencyMode(enabled)
             EmulatorBridge.setLowLatencyMode(enabled)
         }
+    }
+
+    fun setDisplayResolution(value: Int) {
+        viewModelScope.launch { preferences.setDisplayResolution(value) }
     }
 
     fun setFrameLimitEnabled(enabled: Boolean) {

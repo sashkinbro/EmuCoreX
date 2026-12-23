@@ -181,6 +181,8 @@
     <string name="achievements_status_locked">Bloqueada</string>
     <string name="settings_upscale">Qualidade de Imagem</string>
     <string name="settings_upscale_native">Nativo</string>
+    <string name="settings_display_resolution">Resolução da tela</string>
+    <string name="settings_display_resolution_screen">Tela</string>
     <string name="settings_aspect_ratio">Proporção da Tela</string>
     <string name="settings_aspect_ratio_auto">Auto</string>
     <string name="settings_aspect_ratio_43">4:3</string>
@@ -617,6 +619,7 @@
     <string name="settings_help_home_search">Mostra a barra de pesquisa da biblioteca diretamente na tela inicial. Deixe ativado para grandes bibliotecas; desligue se preferir um layout mais limpo e raramente pesquisar por nome.</string>
     <string name="settings_help_renderer">Seleciona o backend de gráficos usado para renderização de hardware. O Vulkan costuma ser o mais rápido em dispositivos modernos, o OpenGL pode ser mais seguro para compatibilidade em algumas GPUs, e o Software é principalmente um substituto para testes ou jogos que quebram feio no modo de hardware.</string>
     <string name="settings_help_upscale">Aumenta a resolução de renderização interna do jogo acima da saída nativa do PS2. Isso faz as cenas 3D parecerem muito mais limpas, mas a carga da GPU sobe rápido e alguns jogos mostram emendas (seams) extras, desfoque ou efeitos quebrados em valores mais altos. Se um jogo parecer errado, tente voltar para a resolução nativa primeiro.</string>
+    <string name="settings_help_display_resolution">Reduz a resolução da imagem enviada para a tela, e a própria tela a amplia para o tamanho total. A GPU preenche menos pixels, então aparelhos fracos podem rodar os jogos mais rápido, esquentar menos e gastar menos bateria. “Tela” mantém a qualidade total, 3x PS2 chega perto dela, 2x PS2 é um equilíbrio e 1x PS2 é o mais rápido e o menos nítido. Deixar “Qualidade de Imagem” acima deste valor só aumenta a carga. Os menus e os controles de toque continuam nítidos.</string>
     <string name="settings_help_aspect_ratio">Controla como a imagem final é enquadrada no seu monitor. O modo "Auto" segue o jogo, 4:3 mantém o aspecto original para a maioria dos títulos do PS2, 16:9 serve para jogos com patches de tela larga e "Esticar" deve ser usado apenas se você não se importar com a distorção geométrica.</string>
     <string name="settings_help_anisotropic_filtering">Melhora a nitidez de texturas vistas em ângulos íngremes, especialmente ruas, pisos, campos e paredes longas. Geralmente, tem um custo menor do que aumentar a resolução, o que faz dessa opção uma boa atualização de qualidade se o jogo já rodar bem.</string>
     <string name="settings_help_fxaa">Aplica um passe leve de anti-aliasing de pós-processamento após a renderização. Ele pode suavizar bordas irregulares em jogos que piscam, mas também suaviza o texto da interface do usuário (UI) e detalhes finos, então use-o apenas se a imagem mais limpa valer o desfoque.</string>

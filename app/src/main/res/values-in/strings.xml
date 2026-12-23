@@ -526,6 +526,8 @@
     <string name="achievements_status_locked">Terkunci</string>
     <string name="settings_upscale">Kualitas Gambar</string>
     <string name="settings_upscale_native">Native</string>
+    <string name="settings_display_resolution">Resolusi layar</string>
+    <string name="settings_display_resolution_screen">Layar</string>
     <string name="settings_aspect_ratio">Rasio Aspek</string>
     <string name="settings_aspect_ratio_auto">Otomatis</string>
     <string name="settings_aspect_ratio_43">4:3</string>
@@ -661,6 +663,7 @@
     <string name="settings_help_cover_download_url">Menimpa sumber sampul bawaan yang digunakan untuk unduhan otomatis. URL harus mengarah langsung ke folder yang berisi sampul JPG yang dinamai berdasarkan serial game, misalnya SLUS-20312.jpg. Ubah ini hanya jika Anda menghosting mirror Anda sendiri atau ingin menggunakan perpustakaan sampul yang kompatibel lainnya.</string>
     <string name="settings_help_renderer">Memilih backend grafis yang digunakan untuk perenderan perangkat keras. Vulkan biasanya yang tercepat di perangkat modern, OpenGL bisa lebih aman untuk kompatibilitas pada beberapa GPU, dan Perangkat Lunak (Software) sebagian besar merupakan fallback untuk pengujian atau game yang rusak parah dalam mode perangkat keras.</string>
     <string name="settings_help_upscale">Meningkatkan resolusi render internal di atas output asli PS2. Adegan 3D terlihat jauh lebih bersih, tetapi beban GPU meningkat pesat dan beberapa game menunjukkan garis kasar (seam), buram, atau efek yang rusak pada nilai yang lebih tinggi. Jika game terlihat tidak normal, alihkan kembali ke Native terlebih dahulu.</string>
+    <string name="settings_help_display_resolution">Menurunkan resolusi gambar yang dikirim ke layar, lalu layar sendiri yang merentangkannya ke ukuran penuh. GPU mengisi lebih sedikit piksel, sehingga perangkat lemah bisa menjalankan game lebih cepat, tidak terlalu panas, dan lebih hemat baterai. “Layar” mempertahankan kualitas penuh, 3x PS2 mendekatinya, 2x PS2 seimbang, dan 1x PS2 paling cepat tetapi paling kurang tajam. Menaikkan “Kualitas Gambar” di atas nilai ini hanya menambah beban. Menu dan kontrol sentuh tetap tajam.</string>
     <string name="settings_help_aspect_ratio">Mengontrol bagaimana gambar akhir dibingkai di layar Anda. Auto mengikuti game, 4:3 mempertahankan tampilan asli untuk sebagian besar judul PS2, 16:9 cocok untuk game yang ditambal layar lebar, dan Stretch hanya boleh digunakan jika Anda tidak keberatan dengan distorsi geometris.</string>
     <string name="settings_help_anisotropic_filtering">Mempertajam tekstur yang dilihat pada sudut curam, terutama jalan, lantai, lapangan, dan dinding yang panjang. Biasanya biayanya lebih kecil dibandingkan menaikkan resolusi, jadi ini adalah peningkatan kualitas yang baik jika game sudah berjalan dengan baik.</string>
     <string name="settings_help_fxaa">Menerapkan filter anti-aliasing pasca-proses ringan setelah rendering. Ini dapat menghaluskan tepi bergerigi (jagged) pada game yang berkilau (shimmer), tetapi juga melembutkan teks UI dan detail halus, jadi gunakan ini hanya jika gambar yang lebih bersih sepadan dengan keburaman yang dihasilkan.</string>

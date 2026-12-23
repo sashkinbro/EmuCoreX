@@ -558,6 +558,8 @@
     <string name="achievements_status_locked">Zablokowane</string>
     <string name="settings_upscale">Jakość obrazu</string>
     <string name="settings_upscale_native">Natywna</string>
+    <string name="settings_display_resolution">Rozdzielczość ekranu</string>
+    <string name="settings_display_resolution_screen">Ekran</string>
     <string name="settings_aspect_ratio">Proporcje obrazu</string>
     <string name="settings_aspect_ratio_auto">Auto</string>
     <string name="settings_aspect_ratio_43">4:3</string>
@@ -695,6 +697,7 @@
     <string name="settings_help_cover_download_url">Zastępuje wbudowane źródło okładek używane do automatycznego pobierania. URL powinien prowadzić bezpośrednio do folderu zawierającego okładki JPG nazwane według numeru seryjnego gry, na przykład SLUS-20312.jpg. Zmień to tylko wtedy, gdy hostujesz własny mirror lub chcesz użyć innej kompatybilnej bazy.</string>
     <string name="settings_help_renderer">Wybiera silnik graficzny używany do renderowania sprzętowego. Vulkan jest zazwyczaj najszybszy na nowoczesnych urządzeniach, OpenGL może zapewnić lepszą kompatybilność na niektórych układach GPU, a Oprogramowanie (Software) to głównie ostateczność do testów lub gier z całkowicie zepsutym renderowaniem sprzętowym.</string>
     <string name="settings_help_upscale">Podnosi wewnętrzną rozdzielczość renderowania powyżej natywnej dla PS2. Sceny 3D wyglądają znacznie ostrzej, ale obciążenie GPU rośnie błyskawicznie, a niektóre gry wykazują dodatkowe szwy na teksturach, rozmycia lub uszkodzone efekty przy wyższych wartościach. Jeśli gra wygląda źle, wróć najpierw do rozdzielczości Natywnej.</string>
+    <string name="settings_help_display_resolution">Zmniejsza rozdzielczość obrazu wysyłanego na ekran, a sam wyświetlacz rozciąga go do pełnego rozmiaru. Układ graficzny wypełnia mniej pikseli, więc słabsze urządzenia mogą działać szybciej, mniej się grzać i zużywać mniej baterii. „Ekran” zachowuje pełną jakość, 3x PS2 jest jej bliskie, 2x PS2 to kompromis, a 1x PS2 jest najszybsze, ale najmniej ostre. Ustawienie „Jakość obrazu” powyżej tej wartości tylko zwiększa obciążenie. Menu i przyciski dotykowe pozostają ostre.</string>
     <string name="settings_help_aspect_ratio">Kontroluje, jak końcowy obraz jest kadrowany na Twoim ekranie. Auto podąża za ustawieniami gry, 4:3 zachowuje oryginalny wygląd większości tytułów z PS2, 16:9 jest dobre dla gier z patchami panoramicznymi, a opcji \"Wypełnij\" (Stretch) należy używać tylko wtedy, gdy nie przeszkadza Ci geometryczne zniekształcenie obrazu.</string>
     <string name="settings_help_anisotropic_filtering">Wyostrza tekstury oglądane pod dużym kątem, szczególnie drogi, podłogi, pola i długie ściany. Zazwyczaj kosztuje to mniej wydajności niż podniesienie rozdzielczości, więc jest to dobry sposób na poprawę jakości obrazu, o ile gra działa już płynnie.</string>
     <string name="settings_help_fxaa">Stosuje lekki wygładzający filtr post-procesowy (anti-aliasing) po wyrenderowaniu klatki. Może to wygładzić poszarpane krawędzie w grach, które mocno migoczą, ale zmiękcza również tekst interfejsu i drobne detale, więc używaj tego tylko wtedy, gdy czystszy obraz jest wart delikatnego rozmycia.</string>

@@ -610,6 +610,8 @@
     <string name="achievements_status_locked">Locked</string>
     <string name="settings_upscale">Image Quality</string>
     <string name="settings_upscale_native">Native</string>
+    <string name="settings_display_resolution">Display resolution</string>
+    <string name="settings_display_resolution_screen">Screen</string>
     <string name="settings_aspect_ratio">Aspect Ratio</string>
     <string name="settings_aspect_ratio_auto">Auto</string>
     <string name="settings_aspect_ratio_43">4:3</string>
@@ -743,6 +745,7 @@
     <string name="settings_help_cover_download_url">Overrides the built-in cover source used for automatic downloads. The URL should point directly to a folder that contains JPG covers named by game serial, for example SLUS-20312.jpg. Change this only if you host your own mirror or want to use a different compatible cover library.</string>
     <string name="settings_help_renderer">Selects the graphics backend used for hardware rendering. Vulkan is usually the fastest on modern devices, OpenGL can be safer for compatibility on some GPUs, and Software is mainly a fallback for testing or games that break badly in hardware mode.</string>
     <string name="settings_help_upscale">Raises internal render resolution above native PS2 output. 3D scenes look much cleaner, but GPU load climbs fast and some games show extra seams, blur, or broken effects at higher values. If a game looks wrong, switch back to Native first.</string>
+    <string name="settings_help_display_resolution">Lowers the resolution of the picture sent to the screen, and the display itself stretches it to full size. The GPU fills fewer pixels, so weak devices can run games faster, stay cooler and use less battery. “Screen” keeps full quality, 3x PS2 is close to it, 2x PS2 is a balance, and 1x PS2 is the fastest and the softest. Raising “Image Quality” above this value only adds load. Menus and touch controls stay sharp.</string>
     <string name="settings_help_aspect_ratio">Controls how the final image is framed on your display. Auto follows the game, 4:3 keeps the original look for most PS2 titles, 16:9 suits widescreen-patched games, and Stretch should only be used if you do not mind geometric distortion.</string>
     <string name="settings_help_anisotropic_filtering">Sharpens textures viewed at steep angles, especially roads, floors, fields, and long walls. It usually has a smaller cost than raising resolution, so it is a good quality upgrade if the game already runs well.</string>
     <string name="settings_help_fxaa">Applies a lightweight post-process anti-aliasing pass after rendering. It can smooth jagged edges in games that shimmer, but it also softens UI text and fine detail, so use it only if the cleaner image is worth the blur.</string>

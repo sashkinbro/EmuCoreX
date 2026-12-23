@@ -24,6 +24,7 @@ internal class HelpPreviewRenderer(private val kind: HelpPreviewKind?, private v
     private val nearest = Paint().apply { isFilterBitmap = false; isAntiAlias = false }
     private val divider = Paint(Paint.ANTI_ALIAS_FLAG)
     private val layerPaint = Paint()
+    private val tag = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER; isFakeBoldText = true }
     private val src = Rect()
     private val dst = RectF()
     private var gammaPixels = IntArray(0)
@@ -115,6 +116,11 @@ internal class HelpPreviewRenderer(private val kind: HelpPreviewKind?, private v
         when (kind!!) {
             HelpPreviewKind.Upscale ->
                 if (after) scene.draw(c, w, h, t, o) else drawLow(c, "up", w, h, t, 0.25f, smoothScale = true, o)
+            HelpPreviewKind.DisplayResolution -> {
+                // The same picture from fewer pixels, stretched by the display; the tag says how many lines it has.
+                if (after) drawLow(c, "display", w, h, t, 0.4f, smoothScale = true, o) else scene.draw(c, w, h, t, o)
+                drawLinesTag(c, if (after) w * 0.75f else w * 0.25f, h, if (after) "448p" else "1080p")
+            }
             HelpPreviewKind.TextureFiltering -> scene.drawTextureCloseup(c, w, h, t, filtered = after)
             HelpPreviewKind.Anisotropic ->
                 scene.draw(c, w, h, t, o.copy(floor = if (after) FloorBlur.None else FloorBlur.Anisotropic))
@@ -156,6 +162,18 @@ internal class HelpPreviewRenderer(private val kind: HelpPreviewKind?, private v
                 scene.draw(c, w, h, if (after) t else t * 2.8f, o)
             HelpPreviewKind.AspectRatio, HelpPreviewKind.Widescreen -> scene.draw(c, w, h, t, o)
         }
+    }
+
+    private fun drawLinesTag(c: Canvas, centerX: Float, h: Float, text: String) {
+        val height = 20f * density
+        val top = h - height - 8f * density
+        tag.textSize = 12f * density
+        val half = tag.measureText(text) / 2f + 9f * density
+        tag.color = 0xB3000000.toInt()
+        dst.set(centerX - half, top, centerX + half, top + height)
+        c.drawRoundRect(dst, height / 2f, height / 2f, tag)
+        tag.color = 0xFFFFFFFF.toInt()
+        c.drawText(text, centerX, top + height / 2f - (tag.ascent() + tag.descent()) / 2f, tag)
     }
 
     /** Renders the scene at [factor] of the panel size and scales it up, like a lower internal resolution. */

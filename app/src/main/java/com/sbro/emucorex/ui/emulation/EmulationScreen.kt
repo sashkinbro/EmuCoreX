@@ -3,6 +3,8 @@ package com.sbro.emucorex.ui.emulation
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.platform.LocalInputModeManager
+import com.sbro.emucorex.core.DisplayResolution
+import com.sbro.emucorex.core.GameSurfaceScale
 import com.sbro.emucorex.ui.common.ProvideGamepadFirstFocus
 import com.sbro.emucorex.ui.common.clickableBackdrop
 import com.sbro.emucorex.ui.common.fadingHorizontalScroll
@@ -436,12 +438,35 @@ private class EmulationSurfaceView(context: Context) : SurfaceView(context) {
     private var frameGenerationRefreshRate: Float = 0f
     private var lowLatencyMode: Boolean = false
     private var lastReportedDisplayRefreshRate: Float = Float.NaN
+    private var displayResolution = DisplayResolution.SCREEN
+    private var fixedSurfaceSize: Pair<Int, Int>? = null
     private val lowLatencyRefreshMonitor = object : Runnable {
         override fun run() {
             if (!isAttachedToWindow || (frameGenerationRefreshRate <= 0f && !lowLatencyMode)) return
             refreshRequestedRate(forceSurfaceUpdate = false)
             postDelayed(this, 1_000L)
         }
+    }
+
+    /** Gives the game surface fewer pixels than the view covers; the display stretches it to the view. */
+    fun applyDisplayResolution(value: Int) {
+        if (displayResolution == value) return
+        displayResolution = value
+        resizeSurface()
+    }
+
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        resizeSurface()
+    }
+
+    private fun resizeSurface() {
+        // Not laid out yet: onSizeChanged comes back here.
+        if (width <= 0 || height <= 0) return
+        val size = DisplayResolution.surfaceSize(displayResolution, width, height)
+        if (size == fixedSurfaceSize) return
+        fixedSurfaceSize = size
+        if (size == null) holder.setSizeFromLayout() else holder.setFixedSize(size.first, size.second)
     }
 
     fun applyRequestedRefreshRate(
@@ -835,7 +860,10 @@ fun EmulationScreen(
         val viewWidth = gyroView.width.toFloat()
         val viewHeight = gyroView.height.toFloat()
         if (viewWidth > 0f && viewHeight > 0f) {
-            NativeApp.onHostMousePosition(normalizedX * viewWidth, normalizedY * viewHeight)
+            NativeApp.onHostMousePosition(
+                GameSurfaceScale.toSurfaceX(normalizedX * viewWidth),
+                GameSurfaceScale.toSurfaceY(normalizedY * viewHeight)
+            )
         }
     }
 
@@ -1413,7 +1441,7 @@ fun EmulationScreen(
         while (true) {
             value = updatedNativeDisplayDrawRect(
                 value,
-                runCatching { NativeApp.getDisplayDrawRect() }.getOrNull()
+                runCatching { NativeApp.getDisplayDrawRect() }.getOrNull()?.let(GameSurfaceScale::rectToView)
             )
             delay(250.milliseconds)
         }
@@ -1431,8 +1459,8 @@ fun EmulationScreen(
         displayCoverExpired = true
     }
 
-    // Read by the surface's factory and update blocks, not by this function: a frame generation or
-    // low-latency change re-applies the refresh rate without recomposing the screen (plan B1).
+    // Read by the surface's factory and update blocks, not by this function: a frame generation,
+    // low-latency or display resolution change is applied without recomposing the screen (plan B1).
     val surfaceRefresh = remember(uiStateHolder) {
         derivedStateOf {
             val ui = uiStateHolder.value
@@ -1446,7 +1474,8 @@ fun EmulationScreen(
                         targetRefreshRate = ui.frameGenerationTargetRate
                     )
                 ),
-                lowLatency = ui.lowLatencyMode
+                lowLatency = ui.lowLatencyMode,
+                displayResolution = ui.displayResolution
             )
         }
     }
@@ -1460,6 +1489,7 @@ fun EmulationScreen(
                 EmulationSurfaceView(ctx).also { surfaceView ->
                     val refresh = surfaceRefresh.value
                     surfaceView.applyRequestedRefreshRate(refresh.rate, lowLatencyEnabled = refresh.lowLatency)
+                    surfaceView.applyDisplayResolution(refresh.displayResolution)
                     surfaceView.apply {
                         isClickable = false
                         isFocusable = false
@@ -1478,6 +1508,7 @@ fun EmulationScreen(
                                 width: Int,
                                 height: Int
                             ) {
+                                GameSurfaceScale.update(width, height, surfaceView.width, surfaceView.height)
                                 reapplyRequestedRefreshRate()
                                 try {
                                     EmulatorBridge.onSurfaceChanged(
@@ -1520,6 +1551,7 @@ fun EmulationScreen(
             update = { surfaceView ->
                 val refresh = surfaceRefresh.value
                 surfaceView.applyRequestedRefreshRate(refresh.rate, lowLatencyEnabled = refresh.lowLatency)
+                surfaceView.applyDisplayResolution(refresh.displayResolution)
             },
             onRelease = { surfaceView ->
                 surfaceView.applyRequestedRefreshRate(0f, lowLatencyEnabled = false)
@@ -5852,6 +5884,21 @@ internal fun EmulationSidebarMenu(
                                             )
                                         }
 
+                                        row("settings_display_resolution", "LiveChipsSelectionRow") {
+                                            LiveChipsSelectionRow(
+                                                title = stringResource(R.string.settings_display_resolution),
+                                                options = DisplayResolution.options(
+                                                    stringResource(R.string.settings_display_resolution_screen)
+                                                ),
+                                                currentValue = uiState.displayResolution,
+                                                onValueChange = actions::setDisplayResolution,
+                                                helpText = stringResource(R.string.settings_help_display_resolution),
+                                                onResetToDefault = {
+                                                    actions.setDisplayResolution(globalDefaults.displayResolution)
+                                                }
+                                            )
+                                        }
+
                                         row("settings_aspect_ratio", "LiveSelectionRow") {
                                             LiveSelectionRow(
                                                 title = stringResource(R.string.settings_aspect_ratio).replace(":", ""),
@@ -6707,8 +6754,8 @@ private fun LightGunStickDriver(
 @Composable
 private fun <T> ReadScope(state: State<T>, content: @Composable (T) -> Unit) = content(state.value)
 
-/** What the game surface's refresh rate depends on (see `surfaceRefresh` in [EmulationScreen]). */
-private data class SurfaceRefreshRequest(val rate: Float, val lowLatency: Boolean)
+/** What the game surface's refresh rate and size depend on (see `surfaceRefresh` in [EmulationScreen]). */
+private data class SurfaceRefreshRequest(val rate: Float, val lowLatency: Boolean, val displayResolution: Int)
 
 /** Toasts and status messages, read in the host's own scope like [EmulationOverlayHost]. */
 @Composable

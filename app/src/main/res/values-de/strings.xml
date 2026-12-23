@@ -181,6 +181,8 @@
     <string name="achievements_status_locked">Gesperrt</string>
     <string name="settings_upscale">Bildqualität</string>
     <string name="settings_upscale_native">Nativ</string>
+    <string name="settings_display_resolution">Bildschirmauflösung</string>
+    <string name="settings_display_resolution_screen">Bildschirm</string>
     <string name="settings_aspect_ratio">Seitenverhältnis</string>
     <string name="settings_aspect_ratio_auto">Auto</string>
     <string name="settings_aspect_ratio_43">4:3</string>
@@ -617,6 +619,7 @@
     <string name="settings_help_home_search">Zeigt die Suchleiste für die Bibliothek direkt auf dem Startbildschirm. Lass es für große Bibliotheken eingeschaltet; schalte es aus, wenn du ein saubereres Layout bevorzugst und selten nach Namen suchst.</string>
     <string name="settings_help_renderer">Wählt das Grafik-Backend für das Hardware-Rendering. Vulkan ist auf modernen Geräten meist am schnellsten, OpenGL kann auf einigen GPUs sicherer für die Kompatibilität sein, und Software ist hauptsächlich ein Notbehelf für Tests oder Spiele, die im Hardware-Modus stark fehlerhaft sind.</string>
     <string name="settings_help_upscale">Erhöht die interne Renderauflösung des Spiels über die native PS2-Ausgabe. Dadurch sehen 3D-Szenen viel sauberer aus, aber die GPU-Auslastung steigt schnell an und einige Spiele zeigen bei höheren Werten zusätzliche Risse, Unschärfe oder fehlerhafte Effekte. Wenn ein Spiel falsch aussieht, gehe zuerst wieder auf die native Auflösung zurück.</string>
+    <string name="settings_help_display_resolution">Verringert die Auflösung des Bildes, das an den Bildschirm geht; das Display selbst streckt es auf die volle Größe. Der Grafikchip füllt weniger Pixel, dadurch können schwache Geräte Spiele schneller ausführen, kühler bleiben und Akku sparen. „Bildschirm“ behält die volle Qualität, 3x PS2 kommt ihr nahe, 2x PS2 ist ein Mittelweg, und 1x PS2 ist am schnellsten, aber auch am weichsten. „Bildqualität“ höher als diesen Wert einzustellen bringt nur mehr Last. Menüs und Touch-Tasten bleiben scharf.</string>
     <string name="settings_help_aspect_ratio">Steuert, wie das endgültige Bild auf deinem Display eingerahmt wird. „Auto“ folgt dem Spiel, 4:3 behält den ursprünglichen Look für die meisten PS2-Titel bei, 16:9 passt zu Spielen mit Widescreen-Patch, und „Strecken“ sollte nur verwendet werden, wenn dich geometrische Verzerrungen nicht stören.</string>
     <string name="settings_help_anisotropic_filtering">Schärft Texturen, die aus steilen Winkeln betrachtet werden, insbesondere Straßen, Böden, Felder und lange Wände. Es hat meist geringere Leistungskosten als eine Erhöhung der Auflösung und ist daher ein gutes Qualitäts-Upgrade, wenn das Spiel bereits gut läuft.</string>
     <string name="settings_help_fxaa">Wendet nach dem Rendern einen leichten Post-Process-Kantenglättungsdurchlauf (Anti-Aliasing) an. Es kann gezackte Kanten in flimmernden Spielen glätten, macht aber auch UI-Text und feine Details weicher. Verwende es also nur, wenn das sauberere Bild die Unschärfe wert ist.</string>

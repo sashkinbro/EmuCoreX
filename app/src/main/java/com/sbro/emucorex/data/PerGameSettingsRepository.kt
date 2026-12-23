@@ -2,6 +2,7 @@ package com.sbro.emucorex.data
 
 import android.content.Context
 import android.util.Log
+import com.sbro.emucorex.core.DisplayResolution
 import com.sbro.emucorex.core.EmulatorBridge
 import com.sbro.emucorex.core.EmulatorStorage
 import com.sbro.emucorex.core.GsHackDefaults
@@ -103,6 +104,7 @@ data class PerGameSettings(
     val frameSkip: Int = 0,
     val skipDuplicateFrames: Boolean = true,
     val lowLatencyMode: Boolean = false,
+    val displayResolution: Int = DisplayResolution.SCREEN,
     val frameLimitEnabled: Boolean = true,
     val targetFps: Int = 0,
     val ntscFramerate: Float = AppPreferences.DEFAULT_NTSC_FRAMERATE,
@@ -650,6 +652,7 @@ private fun JSONObject.toPerGameSettings(): PerGameSettings {
         ),
         skipDuplicateFrames = optBoolean("skipDuplicateFrames", true),
         lowLatencyMode = optBoolean("lowLatencyMode", false),
+        displayResolution = DisplayResolution.coerce(optInt("displayResolution", DisplayResolution.SCREEN)),
         frameLimitEnabled = optBoolean("frameLimitEnabled", true),
         targetFps = optInt("targetFps", 0).let { if (it <= 0) 0 else it.coerceIn(20, 120) },
         ntscFramerate = sanitizeRegionFramerate(
@@ -880,6 +883,7 @@ private fun PerGameSettings.toJson(): JSONObject {
         if (shouldWrite("frameSkip")) put("frameSkip", GsHackDefaults.coerceFrameSkip(frameSkip))
         if (shouldWrite("skipDuplicateFrames")) put("skipDuplicateFrames", skipDuplicateFrames)
         if (shouldWrite("lowLatencyMode")) put("lowLatencyMode", lowLatencyMode)
+        if (shouldWrite("displayResolution")) put("displayResolution", displayResolution)
         if (shouldWrite("frameLimitEnabled")) put("frameLimitEnabled", frameLimitEnabled)
         if (shouldWrite("targetFps")) put("targetFps", targetFps)
         if (shouldWrite("ntscFramerate")) put("ntscFramerate", ntscFramerate.toDouble())

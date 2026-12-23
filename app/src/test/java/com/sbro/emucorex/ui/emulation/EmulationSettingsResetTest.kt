@@ -149,6 +149,7 @@ class EmulationSettingsResetTest {
         frameSkip = 4,
         skipDuplicateFrames = false,
         lowLatencyMode = true,
+        displayResolution = 2,
         frameLimitEnabled = false,
         fastForwardSpeed = 3.5f,
         racingMode = true,

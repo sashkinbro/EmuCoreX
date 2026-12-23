@@ -254,6 +254,7 @@ class SettingsSearchTest {
             SettingsTab.Graphics to R.string.settings_renderer,
             SettingsTab.Graphics to R.string.settings_gpu_driver_manager_title,
             SettingsTab.Graphics to R.string.settings_upscale,
+            SettingsTab.Graphics to R.string.settings_display_resolution,
             SettingsTab.Graphics to R.string.settings_aspect_ratio,
             SettingsTab.Graphics to R.string.settings_bilinear_filtering,
             SettingsTab.Graphics to R.string.settings_trilinear_filtering,

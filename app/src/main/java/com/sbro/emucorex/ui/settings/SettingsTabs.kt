@@ -72,6 +72,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sbro.emucorex.R
 import com.sbro.emucorex.core.AndroidGyroscopeInput
 import com.sbro.emucorex.core.AudioDefaults
+import com.sbro.emucorex.core.DisplayResolution
 import com.sbro.emucorex.core.DocumentPathResolver
 import com.sbro.emucorex.core.EmulatorBridge
 import com.sbro.emucorex.core.FrameGenerationManager
@@ -937,6 +938,22 @@ private fun SettingsListBuilder<SettingsTabEnv>.graphicsTab() {
                     onSelect = { viewModel.setUpscaleMultiplier(upscaleKeyToMultiplier(it)) },
                     helpText = stringResource(R.string.settings_help_upscale),
                     onResetToDefault = { viewModel.setUpscaleMultiplier(defaults.upscaleMultiplier) }
+                )
+            }
+            row(
+                "display-resolution",
+                searchAs(
+                    R.string.settings_display_resolution, R.string.settings_display_resolution_screen,
+                    R.string.settings_help_display_resolution
+                )
+            ) {
+                ChoiceSection(
+                    title = stringResource(R.string.settings_display_resolution),
+                    options = DisplayResolution.options(stringResource(R.string.settings_display_resolution_screen)),
+                    selectedValue = uiState.displayResolution,
+                    onSelect = viewModel::setDisplayResolution,
+                    helpText = stringResource(R.string.settings_help_display_resolution),
+                    onResetToDefault = { viewModel.setDisplayResolution(defaults.displayResolution) }
                 )
             }
             row(

@@ -250,6 +250,8 @@
     <string name="achievements_status_locked">Bloccato</string>
     <string name="settings_upscale">Qualità immagine</string>
     <string name="settings_upscale_native">Nativa</string>
+    <string name="settings_display_resolution">Risoluzione schermo</string>
+    <string name="settings_display_resolution_screen">Schermo</string>
     <string name="settings_aspect_ratio">Proporzioni</string>
     <string name="settings_aspect_ratio_auto">Auto</string>
     <string name="settings_aspect_ratio_43">4:3</string>
@@ -337,6 +339,7 @@
     <string name="settings_help_cover_download_url">Sostituisce la fonte di copertine integrata utilizzata per i download automatici. L\'URL dovrebbe puntare direttamente a una cartella che contiene copertine JPG nominate in base al seriale del gioco, ad esempio SLUS-20312.jpg. Modificalo solo se ospiti un tuo mirror o vuoi utilizzare una libreria di copertine compatibile diversa.</string>
     <string name="settings_help_renderer">Seleziona il backend grafico utilizzato per il rendering hardware. Vulkan è solitamente il più veloce sui dispositivi moderni, OpenGL può essere più sicuro per la compatibilità su alcune GPU, e Software è principalmente un ripiego per i test o per giochi che si corrompono gravemente in modalità hardware.</string>
     <string name="settings_help_upscale">Aumenta la risoluzione di rendering interna rispetto all\'output PS2 nativo. Le scene 3D appaiono molto più pulite, ma il carico sulla GPU sale rapidamente e alcuni giochi mostrano cuciture extra, sfocature o effetti corrotti a valori più alti. Se un gioco appare strano, torna prima a Nativo.</string>
+    <string name="settings_help_display_resolution">Riduce la risoluzione dell\'immagine inviata allo schermo, che la ingrandisce da solo a dimensione piena. La GPU riempie meno pixel, quindi i dispositivi meno potenti possono eseguire i giochi più velocemente, scaldarsi meno e consumare meno batteria. «Schermo» mantiene la qualità piena, 3x PS2 ci si avvicina, 2x PS2 è un compromesso e 1x PS2 è la scelta più veloce ma meno nitida. Impostare «Qualità immagine» sopra questo valore aggiunge solo carico. I menu e i controlli touch restano nitidi.</string>
     <string name="settings_help_aspect_ratio">Controlla come l\'immagine finale viene inquadrata sul tuo display. Auto segue il gioco, 4:3 mantiene l\'aspetto originale per la maggior parte dei titoli PS2, 16:9 si adatta ai giochi con patch widescreen, e "Riempi" dovrebbe essere usato solo se non ti dispiace la distorsione geometrica.</string>
     <string name="settings_help_anisotropic_filtering">Rende più nitide le texture viste ad angoli ripidi, specialmente strade, pavimenti, campi e lunghi muri. Di solito ha un costo minore rispetto all\'aumento della risoluzione, quindi è un buon miglioramento della qualità se il gioco gira già bene.</string>
     <string name="settings_help_fxaa">Applica un passaggio di anti-aliasing in post-elaborazione leggero dopo il rendering. Può smussare i bordi seghettati nei giochi che sfarfallano, ma ammorbidisce anche il testo dell\'interfaccia utente e i dettagli fini, quindi usalo solo se l\'immagine più pulita vale la sfocatura.</string>

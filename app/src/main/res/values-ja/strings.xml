@@ -315,6 +315,8 @@
     <string name="achievements_status_locked">未解除</string>
     <string name="settings_upscale">画質</string>
     <string name="settings_upscale_native">ネイティブ</string>
+    <string name="settings_display_resolution">ディスプレイ解像度</string>
+    <string name="settings_display_resolution_screen">画面</string>
     <string name="settings_aspect_ratio">アスペクト比</string>
     <string name="settings_aspect_ratio_auto">自動</string>
     <string name="settings_aspect_ratio_43">4:3</string>
@@ -411,6 +413,7 @@
     <string name="settings_help_cover_download_url">自動ダウンロードに使用される組み込みのカバーソースを上書きします。URLは、ゲームシリアル（例: SLUS-20312.jpg）で名前が付けられたJPGカバーを含むフォルダを直接指している必要があります。独自のミラーをホストする場合、または互換性のある別のカバーライブラリを使用する場合にのみ、これを変更してください。</string>
     <string name="settings_help_renderer">ハードウェアレンダリングに使用されるグラフィックスバックエンドを選択します。Vulkanは通常、最新のデバイスで最速です。OpenGLは、一部のGPUでの互換性のためにより安全な場合があります。ソフトウェアモードは、主にテスト用、またはハードウェアモードでひどく壊れるゲーム用のフォールバックです。</string>
     <string name="settings_help_upscale">内部のレンダリング解像度をネイティブPS2出力よりも高くします。3Dシーンははるかにきれいに見えますが、GPUの負荷が急激に上昇し、一部のゲームでは高い値で余分な継ぎ目、ぼやけ、または壊れたエフェクトが表示されます。ゲームがおかしく見える場合は、まずネイティブに戻してください。</string>
+    <string name="settings_help_display_resolution">画面に送る映像の解像度を下げ、ディスプレイ側で画面全体に引き伸ばします。GPU が描くピクセルが減るため、性能の低い端末でもゲームが速く動き、発熱や電池の消費が減る場合があります。「画面」は最高画質、3x PS2 はそれに近く、2x PS2 はバランス型、1x PS2 は最も速い代わりに最もぼやけます。「画質」をこの値より高くしても負荷が増えるだけです。メニューとタッチ操作ボタンは鮮明なままです。</string>
     <string name="settings_help_aspect_ratio">最終的な画像がディスプレイにどのようにフレームされるかを制御します。自動はゲームに従います。4:3はほとんどのPS2タイトルの元の外観を維持します。16:9はワイドスクリーンパッチが適用されたゲームに適しています。ストレッチは、幾何学的な歪みを気にしない場合にのみ使用してください。</string>
     <string name="settings_help_anisotropic_filtering">急角度で見たテクスチャ、特に道路、床、フィールド、長い壁をシャープにします。通常、解像度を上げるよりもコストが小さいため、ゲームがすでに正常に動作している場合は適切な品質のアップグレードになります。</string>
     <string name="settings_help_fxaa">レンダリング後に軽量のポストプロセスアンチエイリアスパスを適用します。ちらつくゲームのギザギザしたエッジを滑らかにすることができますが、UIテキストや細かいディテールも柔らかくなるため、ぼやけてもきれいな画像に価値がある場合にのみ使用してください。</string>

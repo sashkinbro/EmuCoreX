@@ -1,5 +1,6 @@
 package com.sbro.emucorex
 
+import com.sbro.emucorex.core.GameSurfaceScale
 import com.sbro.emucorex.ui.theme.isDark
 import com.sbro.emucorex.data.theme.ThemePackageRepository
 import android.annotation.SuppressLint
@@ -573,7 +574,7 @@ open class MainActivity : ComponentActivity() {
     private fun handleMouseTouchEvent(event: MotionEvent): Boolean {
         if (!isMouseEvent(event)) return false
 
-        NativeApp.onHostMousePosition(event.x, event.y)
+        NativeApp.onHostMousePosition(GameSurfaceScale.toSurfaceX(event.x), GameSurfaceScale.toSurfaceY(event.y))
         val keyboardMouseHandled = KeyboardMouseManager.handleMouseButtonEvent(event) ||
             KeyboardMouseManager.handleMouseMotionEvent(event)
 
@@ -598,7 +599,7 @@ open class MainActivity : ComponentActivity() {
     private fun handleMouseMotionEvent(event: MotionEvent): Boolean {
         if (!isMouseEvent(event)) return false
 
-        NativeApp.onHostMousePosition(event.x, event.y)
+        NativeApp.onHostMousePosition(GameSurfaceScale.toSurfaceX(event.x), GameSurfaceScale.toSurfaceY(event.y))
         val keyboardMouseHandled = KeyboardMouseManager.handleMouseButtonEvent(event) ||
             KeyboardMouseManager.handleMouseWheelEvent(event) ||
             KeyboardMouseManager.handleMouseMotionEvent(event)

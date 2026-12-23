@@ -9,6 +9,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.sbro.emucorex.BuildConfig
 import com.sbro.emucorex.EmuCoreXApp
+import com.sbro.emucorex.core.DisplayResolution
 import com.sbro.emucorex.discord.DiscordIntegration
 import com.sbro.emucorex.core.AndroidGamePerformance
 import com.sbro.emucorex.core.AndroidGamePhase
@@ -289,6 +290,7 @@ data class EmulationUiState(
     val frameSkip: Int = 0,
     val skipDuplicateFrames: Boolean = true,
     val lowLatencyMode: Boolean = false,
+    val displayResolution: Int = DisplayResolution.SCREEN,
     val textureFiltering: Int = GsHackDefaults.BILINEAR_FILTERING_DEFAULT,
     val trilinearFiltering: Int = GsHackDefaults.TRILINEAR_FILTERING_DEFAULT,
     val blendingAccuracy: Int = GsHackDefaults.BLENDING_ACCURACY_DEFAULT,
@@ -414,6 +416,7 @@ internal data class EmulationLaunchConfig(
     val frameSkip: Int,
     val skipDuplicateFrames: Boolean,
     val lowLatencyMode: Boolean,
+    val displayResolution: Int,
     val frameLimitEnabled: Boolean,
     val vSyncEnabled: Boolean,
     val fastForwardSpeed: Float,
@@ -523,6 +526,7 @@ internal data class LiveRuntimeSnapshot(
     val frameSkip: Int,
     val skipDuplicateFrames: Boolean,
     val lowLatencyMode: Boolean,
+    val displayResolution: Int,
     val frameLimitEnabled: Boolean,
     val fastForwardSpeed: Float,
     val racingMode: Boolean,
@@ -1304,6 +1308,11 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
         viewModelScope.launch {
             preferences.lowLatencyMode.collect { enabled ->
                 applyGlobalRuntimePreferenceUpdate { it.copy(lowLatencyMode = enabled) }
+            }
+        }
+        viewModelScope.launch {
+            preferences.displayResolution.collect { value ->
+                applyGlobalRuntimePreferenceUpdate { it.copy(displayResolution = value) }
             }
         }
         viewModelScope.launch {
@@ -4129,6 +4138,13 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
         ) { it.copy(lowLatencyMode = enabled) }
     }
 
+    override fun setDisplayResolution(value: Int) {
+        // Nothing for the core: the screen resizes the game surface when the state changes.
+        mutateRuntimeSettings(
+            persistGlobal = { preferences.setDisplayResolution(value) }
+        ) { it.copy(displayResolution = DisplayResolution.coerce(value)) }
+    }
+
     override fun setFrameLimitEnabled(enabled: Boolean) {
         // Hardcore forbids turning the limiter off: keep it on and say why.
         val blocked = !enabled && isRetroAchievementsHardcoreRestricted()
@@ -5660,6 +5676,7 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
             frameSkip = settings.frameSkip,
             skipDuplicateFrames = settings.skipDuplicateFrames,
             lowLatencyMode = settings.lowLatencyMode,
+            displayResolution = settings.displayResolution,
             frameLimitEnabled = settings.frameLimitEnabled,
             vSyncEnabled = settings.vSyncEnabled,
             fastForwardSpeed = settings.fastForwardSpeed,
@@ -5800,6 +5817,7 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
             frameSkip = settings.frameSkip,
             skipDuplicateFrames = settings.skipDuplicateFrames,
             lowLatencyMode = settings.lowLatencyMode,
+            displayResolution = settings.displayResolution,
             frameLimitEnabled = settings.frameLimitEnabled,
             fastForwardSpeed = settings.fastForwardSpeed,
             racingMode = settings.racingMode,
@@ -6474,6 +6492,7 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
         NativeApp.setCrashContextInt("emu_frame_skip", state.frameSkip)
         NativeApp.setCrashContextBool("emu_skip_duplicate_frames", state.skipDuplicateFrames)
         NativeApp.setCrashContextBool("emu_low_latency_mode", state.lowLatencyMode)
+        NativeApp.setCrashContextInt("emu_display_resolution", state.displayResolution)
         NativeApp.setCrashContextBool("emu_frame_limit_enabled", state.frameLimitEnabled)
         NativeApp.setCrashContextInt("emu_target_fps", state.targetFps)
         NativeApp.setCrashContextInt("emu_texture_filtering", state.textureFiltering)

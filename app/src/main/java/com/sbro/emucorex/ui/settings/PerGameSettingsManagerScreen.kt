@@ -37,6 +37,7 @@ import androidx.compose.material.icons.rounded.Gamepad
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Restore
 import androidx.compose.material.icons.rounded.Save
+import com.sbro.emucorex.core.DisplayResolution
 import com.sbro.emucorex.core.EmulatorBridge
 import com.sbro.emucorex.core.GamepadManager
 import com.sbro.emucorex.core.GpuDriverCompatibility
@@ -930,6 +931,14 @@ private fun GameSettingsTabContent(
                         onSelected = { onDraftChange(draft.copy(upscaleMultiplier = upscaleKeyToMultiplier(it))) },
                         helpText = stringResource(R.string.settings_help_upscale),
                         onResetToDefault = { onDraftChange(draft.copy(upscaleMultiplier = defaultProfile.upscaleMultiplier)) }
+                    )
+                    SelectionRow(
+                        title = stringResource(R.string.settings_display_resolution),
+                        options = DisplayResolution.options(stringResource(R.string.settings_display_resolution_screen)),
+                        selectedValue = draft.displayResolution,
+                        onSelected = { onDraftChange(draft.copy(displayResolution = it)) },
+                        helpText = stringResource(R.string.settings_help_display_resolution),
+                        onResetToDefault = { onDraftChange(draft.copy(displayResolution = defaultProfile.displayResolution)) }
                     )
                     SelectionRow(
                         title = stringResource(R.string.settings_aspect_ratio),
@@ -3131,6 +3140,7 @@ private fun SettingsSnapshot.toPerGameSettings(game: GameItem): PerGameSettings 
         frameSkip = frameSkip,
         skipDuplicateFrames = skipDuplicateFrames,
         lowLatencyMode = lowLatencyMode,
+        displayResolution = displayResolution,
         frameLimitEnabled = frameLimitEnabled,
         targetFps = targetFps,
         ntscFramerate = ntscFramerate,
@@ -3372,6 +3382,7 @@ internal fun PerGameSettings.resolveAgainst(defaultProfile: PerGameSettings): Pe
         frameSkip = pick("frameSkip", frameSkip, defaultProfile.frameSkip),
         skipDuplicateFrames = pick("skipDuplicateFrames", skipDuplicateFrames, defaultProfile.skipDuplicateFrames),
         lowLatencyMode = pick("lowLatencyMode", lowLatencyMode, defaultProfile.lowLatencyMode),
+        displayResolution = pick("displayResolution", displayResolution, defaultProfile.displayResolution),
         frameLimitEnabled = pick("frameLimitEnabled", frameLimitEnabled, defaultProfile.frameLimitEnabled),
         targetFps = pick("targetFps", targetFps, defaultProfile.targetFps),
         ntscFramerate = pick("ntscFramerate", ntscFramerate, defaultProfile.ntscFramerate),

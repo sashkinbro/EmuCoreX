@@ -58,6 +58,7 @@ interface MenuActions {
     fun setDisableRenderFixes(enabled: Boolean)
     fun setDisableSafeFeatures(enabled: Boolean)
     fun setDisplayCrop(value: DisplayCrop)
+    fun setDisplayResolution(value: Int)
     fun setEeCycleRate(value: Int)
     fun setEeCycleSkip(value: Int)
     fun setEnableCheats(enabled: Boolean)

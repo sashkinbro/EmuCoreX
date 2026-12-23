@@ -315,6 +315,8 @@
     <string name="achievements_status_locked">잠금됨</string>
     <string name="settings_upscale">이미지 품질</string>
     <string name="settings_upscale_native">네이티브 (Native)</string>
+    <string name="settings_display_resolution">디스플레이 해상도</string>
+    <string name="settings_display_resolution_screen">화면</string>
     <string name="settings_aspect_ratio">화면 비율</string>
     <string name="settings_aspect_ratio_auto">자동</string>
     <string name="settings_aspect_ratio_43">4:3</string>
@@ -411,6 +413,7 @@
     <string name="settings_help_cover_download_url">자동 다운로드에 사용되는 기본 내장 커버 소스를 재정의합니다. URL은 SLUS-20312.jpg와 같이 게임 시리얼 번호로 명명된 JPG 커버가 포함된 폴더를 직접 가리켜야 합니다. 자체 미러를 호스팅하거나 호환되는 다른 커버 라이브러리를 사용하려는 경우에만 변경하세요.</string>
     <string name="settings_help_renderer">하드웨어 렌더링에 사용되는 그래픽 백엔드를 선택합니다. Vulkan은 일반적으로 최신 기기에서 가장 빠르며, OpenGL은 일부 GPU에서 호환성에 더 안전할 수 있고, 소프트웨어는 주로 테스트용이나 하드웨어 모드에서 심하게 깨지는 게임을 위한 대체 수단입니다.</string>
     <string name="settings_help_upscale">내부 렌더 해상도를 네이티브 PS2 출력 이상으로 높입니다. 3D 씬이 훨씬 더 깨끗해 보이지만 GPU 부하가 빠르게 증가하며, 더 높은 값에서는 일부 게임에서 추가적인 경계선 이음새(seam), 블러 또는 깨진 효과가 나타납니다. 게임이 이상하게 보인다면 먼저 네이티브(Native)로 다시 전환하세요.</string>
+    <string name="settings_help_display_resolution">화면으로 보내는 영상의 해상도를 낮추고, 디스플레이가 직접 전체 크기로 늘립니다. GPU가 채우는 픽셀이 줄어 성능이 낮은 기기에서 게임이 더 빨라지고 발열과 배터리 소모가 줄어들 수 있습니다. ‘화면’은 전체 화질을 유지하고, 3x PS2는 그에 가깝고, 2x PS2는 균형형이며, 1x PS2는 가장 빠르지만 가장 흐릿합니다. ‘이미지 품질’을(를) 이 값보다 높게 설정하면 부하만 늘어납니다. 메뉴와 터치 버튼은 선명하게 유지됩니다.</string>
     <string name="settings_help_aspect_ratio">최종 이미지가 디스플레이에 프레이밍되는 방식을 제어합니다. 자동은 게임을 따르고, 4:3은 대부분의 PS2 타이틀에서 원래 모습을 유지하며, 16:9는 와이드스크린 패치가 적용된 게임에 적합하고, 채우기(Stretch)는 기하학적 왜곡을 신경 쓰지 않는 경우에만 사용해야 합니다.</string>
     <string name="settings_help_anisotropic_filtering">가파른 각도에서 볼 때 도로, 바닥, 들판 및 긴 벽과 같은 텍스처를 선명하게 합니다. 일반적으로 해상도를 높이는 것보다 비용이 적게 들기 때문에 게임이 이미 잘 실행되고 있다면 좋은 품질 업그레이드입니다.</string>
     <string name="settings_help_fxaa">렌더링 후 가벼운 포스트 프로세싱 안티앨리어싱 패스를 적용합니다. 화면이 아른거리는(shimmer) 게임에서 거친 가장자리를 부드럽게 할 수 있지만 UI 텍스트와 미세한 디테일도 부드러워지므로 블러를 감수할 만큼 깔끔한 이미지가 필요할 때만 사용하세요.</string>

@@ -559,6 +559,8 @@
     <string name="achievements_status_locked">Uzamčeno</string>
     <string name="settings_upscale">Kvalita obrazu</string>
     <string name="settings_upscale_native">Nativní</string>
+    <string name="settings_display_resolution">Rozlišení displeje</string>
+    <string name="settings_display_resolution_screen">Obrazovka</string>
     <string name="settings_aspect_ratio">Poměr stran</string>
     <string name="settings_aspect_ratio_auto">Auto</string>
     <string name="settings_aspect_ratio_43">4:3</string>
@@ -697,6 +699,7 @@
     <string name="settings_help_cover_download_url">Přepíše vestavěný zdroj přebalů používaný pro automatické stahování. Adresa URL by měla ukazovat přímo na složku, která obsahuje JPG přebaly pojmenované podle sériového čísla hry, například SLUS-20312.jpg. Změňte to pouze tehdy, pokud hostujete svůj vlastní zrcadlový server nebo chcete použít jinou kompatibilní knihovnu přebalů.</string>
     <string name="settings_help_renderer">Vybírá grafický backend používaný pro hardwarové vykreslování. Vulkan je obvykle nejrychlejší na moderních zařízeních, OpenGL může být na některých GPU bezpečnější pro kompatibilitu a Software (softwarové vykreslování) je hlavně záložní možností pro testování nebo pro hry, které se v hardwarovém režimu hodně rozbíjejí.</string>
     <string name="settings_help_upscale">Zvyšuje interní rozlišení vykreslování nad nativní výstup PS2. 3D scény vypadají mnohem čistěji, ale zátěž GPU rychle stoupá a některé hry vykazují při vyšších hodnotách extra švy, rozmazání nebo rozbité efekty. Pokud hra vypadá špatně, přepněte nejprve zpět na Native (nativní).</string>
+    <string name="settings_help_display_resolution">Sníží rozlišení obrazu posílaného na obrazovku a displej ho sám roztáhne na plnou velikost. Grafický čip vyplňuje méně pixelů, takže slabší zařízení mohou hry spouštět rychleji, méně se zahřívat a šetřit baterii. „Obrazovka“ zachová plnou kvalitu, 3x PS2 se jí blíží, 2x PS2 je kompromis a 1x PS2 je nejrychlejší, ale nejméně ostré. Nastavit „Kvalita obrazu“ nad tuto hodnotu jen zvyšuje zátěž. Nabídky a dotykové ovládání zůstanou ostré.</string>
     <string name="settings_help_aspect_ratio">Řídí, jak je výsledný obraz oříznut a zobrazen na vašem displeji. "Auto" následuje hru, "4:3" zachovává původní vzhled většiny her na PS2, "16:9" vyhovuje hrám s widescreen patchem a "Vyplnit" (Stretch) by se mělo používat, pouze pokud vám nevadí geometrické zkreslení.</string>
     <string name="settings_help_anisotropic_filtering">Zaostřuje textury viděné pod ostrým úhlem, obzvláště silnice, podlahy, pole a dlouhé stěny. Obvykle to má menší dopad na výkon než zvyšování rozlišení, takže se jedná o dobré vylepšení kvality, pokud hra už běží dobře.</string>
     <string name="settings_help_fxaa">Aplikuje odlehčený post-procesový anti-aliasing průchod po vykreslení. Může vyhladit zubaté hrany u her, které se třepotají, ale zároveň změkčuje text uživatelského rozhraní a jemné detaily, proto jej používejte jen tehdy, pokud čistší obraz stojí za tu trochu rozmazání.</string>

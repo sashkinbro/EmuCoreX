@@ -85,6 +85,7 @@ internal fun PerGameSettings.withOnlyOverridesComparedWith(
         if (frameSkip != defaults.frameSkip) add("frameSkip")
         if (skipDuplicateFrames != defaults.skipDuplicateFrames) add("skipDuplicateFrames")
         if (lowLatencyMode != defaults.lowLatencyMode) add("lowLatencyMode")
+        if (displayResolution != defaults.displayResolution) add("displayResolution")
         if (frameLimitEnabled != defaults.frameLimitEnabled) add("frameLimitEnabled")
         if (targetFps != defaults.targetFps) add("targetFps")
         if (ntscFramerate != defaults.ntscFramerate) add("ntscFramerate")

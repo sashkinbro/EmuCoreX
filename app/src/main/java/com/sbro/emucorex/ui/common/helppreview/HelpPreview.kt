@@ -50,6 +50,7 @@ import kotlinx.coroutines.launch
  */
 enum class HelpPreviewKind(internal val layout: PreviewLayout = PreviewLayout.Split) {
     Upscale,
+    DisplayResolution,
     TextureFiltering,
     Anisotropic,
     Trilinear,
@@ -139,6 +140,9 @@ private val PREVIEW_BY_HELP_TEXT: List<KindPreview> = listOf(
     // Native resolution scaled up vs. a 4x internal resolution.
     KindPreview(R.string.settings_help_upscale, HelpPreviewKind.Upscale, labelText = PreviewLabelText {
         it.getString(R.string.settings_upscale_native) to "4x"
+    }),
+    KindPreview(R.string.settings_help_display_resolution, HelpPreviewKind.DisplayResolution, labelText = PreviewLabelText {
+        it.getString(R.string.settings_display_resolution_screen) to "1x PS2"
     }),
     KindPreview(
         R.string.settings_help_texture_filtering, HelpPreviewKind.TextureFiltering,
