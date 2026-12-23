@@ -1332,6 +1332,9 @@ fun EmulationScreen(
             ?: TouchStickFeel(floatingLeftStick, floatingRightStick, touchStickDeadzone, touchStickResponse, touchStickSnap8)
     }
     SideEffect { TouchStickFeel.current = touchStickFeel }
+    // Here, not in the overlay: the overlay goes away for the menu and the controls editor, and would
+    // load the skin again, first showing the ordinary controls, each time it comes back.
+    val controlSkin = com.sbro.emucorex.ui.common.rememberAppliedControlSkin()
     val hotkeysEnabled by controlPreferences.gamepadHotkeysEnabled.collectAsState(initial = false)
     val hotkeys by controlPreferences.gamepadHotkeys.collectAsState(initial = AppPreferences.DEFAULT_HOTKEYS)
     LaunchedEffect(hotkeysEnabled, hotkeys) { GamepadManager.setHotkeys(hotkeysEnabled, hotkeys) }
@@ -1567,9 +1570,9 @@ fun EmulationScreen(
                 slotsRevision = { saveSlotMetadataState.value.currentSlotLastModified }
             ),
             gamepad = {
-                CompositionLocalProvider(
+                if (controlSkin.loaded) CompositionLocalProvider(
                     LocalLayoutDirection provides LayoutDirection.Ltr,
-                    com.sbro.emucorex.ui.common.LocalControlSkin provides com.sbro.emucorex.ui.common.rememberAppliedControlSkin(),
+                    com.sbro.emucorex.ui.common.LocalControlSkin provides controlSkin.bitmaps,
                     LocalTouchStickFeel provides touchStickFeel
                 ) {
                     LocalMultiplayerTouchZone(
@@ -2180,7 +2183,7 @@ fun EmulationScreen(
         }
 
         // On-screen controls
-        if (shouldShowOverlay && !uiState.showMenu && !showControlsEditor) {
+        if (shouldShowOverlay && !uiState.showMenu && !showControlsEditor && controlSkin.loaded) {
         EmulationOverlayHost(overlayState) { overlay ->
             val scaleFactor = overlay.overlayScale / 100f
             val overlayOpacity = overlay.overlayOpacity / 100f
@@ -2204,7 +2207,7 @@ fun EmulationScreen(
             // stay aligned in Arabic, Persian, and every other RTL language.
             CompositionLocalProvider(
                 LocalLayoutDirection provides LayoutDirection.Ltr,
-                com.sbro.emucorex.ui.common.LocalControlSkin provides com.sbro.emucorex.ui.common.rememberAppliedControlSkin(),
+                com.sbro.emucorex.ui.common.LocalControlSkin provides controlSkin.bitmaps,
                 LocalTouchStickFeel provides touchStickFeel,
                 com.sbro.emucorex.ui.common.LocalOverlayAlpha provides overlayAlpha
             ) {
@@ -2329,7 +2332,10 @@ fun EmulationScreen(
         if (showControlsEditor) {
             // Its own scope: the editor follows every overlay change, the screen around it does not.
             ReadScope(controlsEditorState) { editorState ->
-                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                CompositionLocalProvider(
+                    LocalLayoutDirection provides LayoutDirection.Ltr,
+                    com.sbro.emucorex.ui.common.LocalControlSkin provides controlSkin.bitmaps
+                ) {
                     ControlsEditorScreen(
                         state = editorState,
                         onBackClick = { showControlsEditor = false },

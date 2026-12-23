@@ -28,7 +28,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.DisposableEffect
@@ -80,6 +79,9 @@ import com.sbro.emucorex.data.TouchControlPressEffect
 import com.sbro.emucorex.data.TouchControlVisualStyle
 import com.sbro.emucorex.data.store.StoreControlSkins
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.withContext
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -165,6 +167,12 @@ class ControlSkinBitmaps(
     val tintFilter: ColorFilter?,
     val pressEffect: TouchControlPressEffect?
 )
+
+/** The applied skin, or that it is not known yet: until [loaded] nothing should be drawn, not the built-in art. */
+@Immutable
+class AppliedControlSkin(val loaded: Boolean, val bitmaps: ControlSkinBitmaps?)
+
+private val ControlSkinLoading = AppliedControlSkin(loaded = false, bitmaps = null)
 
 /** Applied skin for the emulation overlay; null (default) keeps the built-in style art. */
 val LocalControlSkin = staticCompositionLocalOf<ControlSkinBitmaps?> { null }
@@ -297,54 +305,58 @@ internal fun fitSkinArtwork(normal: Bitmap, pressed: Bitmap?): Pair<Bitmap, Bitm
     return crop(normal, normalBounds) to pressedArtwork
 }
 
-/** Loads the applied Store controls skin once per pack id (and density) on Dispatchers.IO. */
+/**
+ * Loads the applied Store controls skin once per pack id (and density) off the main thread. Call it
+ * where it stays in composition: whoever leaves and comes back loads the skin again.
+ */
 @Composable
-fun rememberAppliedControlSkin(): ControlSkinBitmaps? {
+fun rememberAppliedControlSkin(): AppliedControlSkin {
     val context = LocalContext.current.applicationContext
     val density = LocalDensity.current.density
-    val packId by remember(context) { AppPreferences(context).touchControlSkinPack }
-        .collectAsState(initial = null)
-    val skin by produceState<ControlSkinBitmaps?>(initialValue = null, packId, density) {
-        val id = packId
-        value = if (id == null) {
-            null
-        } else {
-            withContext(Dispatchers.IO) {
-                val pack = StoreControlSkins.load(context, id) ?: return@withContext null
-                val controlPx = (200f * density).roundToInt().coerceIn(64, 512)
-                val analogPx = (320f * density).roundToInt().coerceIn(64, 512)
-                val images = HashMap<String, ImageBitmap>()
-                val pressedImages = HashMap<String, ImageBitmap>()
-                for (controlId in pack.images.keys + pack.pressed.keys) {
-                    val isAnalog = controlId == "analog_base" || controlId == "analog_stick"
-                    if (!isAnalog && controlId !in SkinControlIds) continue
-                    val targetPx = if (isAnalog) analogPx else controlPx
-                    val normal = pack.images[controlId]?.let { decodeSkinBitmap(it, targetPx) }
-                    val pressed = pack.pressed[controlId]?.let { decodeSkinBitmap(it, targetPx) }
-                    if (normal != null) {
-                        val (normalArt, pressedArt) = fitSkinArtwork(normal, pressed)
-                        images[controlId] = normalArt.asImageBitmap()
-                        if (pressedArt != null) pressedImages[controlId] = pressedArt.asImageBitmap()
-                    } else if (pressed != null) {
-                        pressedImages[controlId] = fitSkinArtwork(pressed, null).first.asImageBitmap()
-                    }
-                }
-                if (images.isEmpty()) {
-                    null
-                } else {
-                    ControlSkinBitmaps(
-                        images = images,
-                        pressed = pressedImages,
-                        opacity = pack.opacity,
-                        tintFilter = pack.tint?.let { ColorFilter.tint(Color(it), BlendMode.Modulate) },
-                        pressEffect = pack.pressEffect
-                    )
-                }
-            }
+    val skin by produceState(ControlSkinLoading, context, density) {
+        AppPreferences(context).touchControlSkinPack.collectLatest { id ->
+            value = AppliedControlSkin(loaded = true, bitmaps = id?.let { loadControlSkin(context, it, density) })
         }
     }
     return skin
 }
+
+private suspend fun loadControlSkin(context: Context, packId: String, density: Float): ControlSkinBitmaps? =
+    withContext(Dispatchers.IO) {
+        val pack = StoreControlSkins.load(context, packId) ?: return@withContext null
+        val controlPx = (200f * density).roundToInt().coerceIn(64, 512)
+        val analogPx = (320f * density).roundToInt().coerceIn(64, 512)
+        // Each control on its own thread: one after another the pictures take about half a second.
+        val controls = (pack.images.keys + pack.pressed.keys).mapNotNull { controlId ->
+            val isAnalog = controlId == "analog_base" || controlId == "analog_stick"
+            if (!isAnalog && controlId !in SkinControlIds) return@mapNotNull null
+            val targetPx = if (isAnalog) analogPx else controlPx
+            async(Dispatchers.Default) {
+                val normal = pack.images[controlId]?.let { decodeSkinBitmap(it, targetPx) }
+                val pressed = pack.pressed[controlId]?.let { decodeSkinBitmap(it, targetPx) }
+                val art: Pair<Bitmap?, Bitmap?> = when {
+                    normal != null -> fitSkinArtwork(normal, pressed)
+                    pressed != null -> null to fitSkinArtwork(pressed, null).first
+                    else -> null to null
+                }
+                Triple(controlId, art.first?.asImageBitmap(), art.second?.asImageBitmap())
+            }
+        }.awaitAll()
+        val images = HashMap<String, ImageBitmap>()
+        val pressedImages = HashMap<String, ImageBitmap>()
+        for ((controlId, normal, pressed) in controls) {
+            if (normal != null) images[controlId] = normal
+            if (pressed != null) pressedImages[controlId] = pressed
+        }
+        if (images.isEmpty()) return@withContext null
+        ControlSkinBitmaps(
+            images = images,
+            pressed = pressedImages,
+            opacity = pack.opacity,
+            tintFilter = pack.tint?.let { ColorFilter.tint(Color(it), BlendMode.Modulate) },
+            pressEffect = pack.pressEffect
+        )
+    }
 
 @Composable
 fun VectorOverlayButton(

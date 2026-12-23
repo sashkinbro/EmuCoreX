@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -35,6 +36,8 @@ import com.sbro.emucorex.data.saveTouchControlsLayout
 import com.sbro.emucorex.data.toTouchControlsLayoutProfile
 import com.sbro.emucorex.data.withCustomTouchControls
 import com.sbro.emucorex.data.withTouchControlsLayout
+import com.sbro.emucorex.ui.common.LocalControlSkin
+import com.sbro.emucorex.ui.common.rememberAppliedControlSkin
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -217,8 +220,9 @@ fun ControlsLayoutEditorHostScreen(
         persistedCustomControls = loaded.first.customControls
     }
 
+    val controlSkin = rememberAppliedControlSkin()
     val state = editorState
-    if (state == null) {
+    if (state == null || !controlSkin.loaded) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -238,6 +242,7 @@ fun ControlsLayoutEditorHostScreen(
         stringResource(R.string.controls_editor_game_inherited, resolvedGameTitle)
     }
 
+    CompositionLocalProvider(LocalControlSkin provides controlSkin.bitmaps) {
     ControlsEditorScreen(
         state = state,
         subtitle = subtitle,
@@ -358,4 +363,5 @@ fun ControlsLayoutEditorHostScreen(
             updateState { current -> current.copy(controlLayouts = layouts, customControls = library.sanitized()) }
         }
     )
+    }
 }
