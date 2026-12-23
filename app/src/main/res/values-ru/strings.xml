@@ -22,6 +22,8 @@
     <string name="home_sort_size_asc">Самые маленькие</string>
     <string name="home_empty_search_title">Нет результатов</string>
     <string name="home_empty_search_subtitle">Попробуйте другое название или измените сортировку.</string>
+    <string name="home_no_games_body">В выбранных папках нет поддерживаемых игр. Скопируйте игры туда или выберите другую папку.</string>
+    <string name="home_no_games_choose">Выбрать другую папку</string>
     <string name="home_status_ready">Готово</string>
     <string name="home_status_missing">Отсутствуют</string>
 
@@ -435,6 +437,7 @@
     <string name="onboarding_games_desc">Выберите папку, которая содержит ваши игры.</string>
     <string name="onboarding_status_required">Обязательно</string>
     <string name="onboarding_status_ready">Готово</string>
+    <string name="onboarding_games_empty_desc">В этой папке игры не найдены. Можно продолжить и добавить игры позже или нажать и выбрать другую папку.</string>
     <string name="onboarding_status_invalid_bios">Файлы не найдены</string>
     <string name="onboarding_status_invalid_folder">Папка не найдена</string>
     <string name="onboarding_hint_title">Следующий шаг</string>

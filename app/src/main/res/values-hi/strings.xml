@@ -27,6 +27,8 @@
     <string name="home_sort_size_asc">सबसे छोटे</string>
     <string name="home_empty_search_title">कोई परिणाम नहीं</string>
     <string name="home_empty_search_subtitle">कोई अलग नाम आज़माएं या सॉर्टिंग बदलें।</string>
+    <string name="home_no_games_body">चुने गए फ़ोल्डरों में कोई समर्थित गेम नहीं है। वहाँ गेम कॉपी करें या दूसरा फ़ोल्डर चुनें।</string>
+    <string name="home_no_games_choose">दूसरा फ़ोल्डर चुनें</string>
     <string name="home_status_ready">तैयार</string>
     <string name="home_status_missing">गायब</string>
 
@@ -671,6 +673,7 @@
     <string name="onboarding_games_desc">वह फ़ोल्डर चुनें जिसमें आपके गेम्स हैं।</string>
     <string name="onboarding_status_required">आवश्यक</string>
     <string name="onboarding_status_ready">तैयार</string>
+    <string name="onboarding_games_empty_desc">इस फ़ोल्डर में कोई गेम नहीं मिला। आप आगे बढ़कर गेम बाद में जोड़ सकते हैं, या टैप करके दूसरा फ़ोल्डर चुन सकते हैं।</string>
     <string name="onboarding_status_invalid_bios">फ़ाइलें नहीं मिलीं</string>
     <string name="onboarding_status_invalid_folder">फ़ोल्डर नहीं मिला</string>
     <string name="onboarding_hint_title">अगला कदम</string>

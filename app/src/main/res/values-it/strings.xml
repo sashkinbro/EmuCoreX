@@ -27,6 +27,8 @@
     <string name="home_sort_size_asc">Più piccoli</string>
     <string name="home_empty_search_title">Nessun risultato</string>
     <string name="home_empty_search_subtitle">Prova con un nome diverso o cambia l\'ordinamento.</string>
+    <string name="home_no_games_body">Nelle cartelle scelte non ci sono giochi supportati. Copiaci dei giochi o scegli un\'altra cartella.</string>
+    <string name="home_no_games_choose">Scegli un\'altra cartella</string>
     <string name="home_status_ready">Pronto</string>
     <string name="home_status_missing">Mancante</string>
 
@@ -671,6 +673,7 @@
     <string name="onboarding_games_desc">Seleziona la cartella che contiene i tuoi giochi.</string>
     <string name="onboarding_status_required">Richiesto</string>
     <string name="onboarding_status_ready">Pronto</string>
+    <string name="onboarding_games_empty_desc">Nessun gioco trovato in questa cartella. Puoi continuare e aggiungere giochi più tardi, oppure toccare per scegliere un\'altra cartella.</string>
     <string name="onboarding_status_invalid_bios">File non trovati</string>
     <string name="onboarding_status_invalid_folder">Cartella non trovata</string>
     <string name="onboarding_hint_title">Prossimo passo</string>

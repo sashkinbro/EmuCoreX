@@ -22,6 +22,8 @@
     <string name="home_sort_size_asc">文件最小</string>
     <string name="home_empty_search_title">没有结果</string>
     <string name="home_empty_search_subtitle">请尝试其他名称或更改排序方式。</string>
+    <string name="home_no_games_body">所选文件夹中没有受支持的游戏。请将游戏复制到其中，或选择其他文件夹。</string>
+    <string name="home_no_games_choose">选择其他文件夹</string>
     <string name="home_status_ready">准备就绪</string>
     <string name="home_status_missing">遗失</string>
 
@@ -429,6 +431,7 @@
     <string name="onboarding_games_desc">选择包含您游戏的文件夹。</string>
     <string name="onboarding_status_required">必填</string>
     <string name="onboarding_status_ready">准备就绪</string>
+    <string name="onboarding_games_empty_desc">此文件夹中未找到游戏。您可以继续并稍后添加游戏，或点按以选择其他文件夹。</string>
     <string name="onboarding_status_invalid_bios">找不到文件</string>
     <string name="onboarding_status_invalid_folder">找不到文件夹</string>
     <string name="onboarding_hint_title">下一步</string>

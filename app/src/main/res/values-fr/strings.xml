@@ -22,6 +22,8 @@
     <string name="home_sort_size_asc">Plus petit</string>
     <string name="home_empty_search_title">Aucun résultat</string>
     <string name="home_empty_search_subtitle">Essayez un nom différent ou modifiez le tri.</string>
+    <string name="home_no_games_body">Aucun jeu pris en charge dans les dossiers choisis. Copiez-y des jeux ou choisissez un autre dossier.</string>
+    <string name="home_no_games_choose">Choisir un autre dossier</string>
     <string name="home_status_ready">Prêt</string>
     <string name="home_status_missing">Manquant</string>
 
@@ -429,6 +431,7 @@
     <string name="onboarding_games_desc">Sélectionnez le dossier qui contient vos jeux.</string>
     <string name="onboarding_status_required">Requis</string>
     <string name="onboarding_status_ready">Prêt</string>
+    <string name="onboarding_games_empty_desc">Aucun jeu trouvé dans ce dossier. Vous pouvez continuer et ajouter des jeux plus tard, ou toucher pour choisir un autre dossier.</string>
     <string name="onboarding_status_invalid_bios">Fichiers introuvables</string>
     <string name="onboarding_status_invalid_folder">Dossier introuvable</string>
     <string name="onboarding_hint_title">Étape suivante</string>

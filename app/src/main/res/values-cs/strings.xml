@@ -29,6 +29,8 @@
     <string name="home_sort_size_asc">Nejmenší</string>
     <string name="home_empty_search_title">Žádné výsledky</string>
     <string name="home_empty_search_subtitle">Zkuste jiný název nebo změňte řazení.</string>
+    <string name="home_no_games_body">Ve vybraných složkách nejsou žádné podporované hry. Zkopírujte tam hry nebo vyberte jinou složku.</string>
+    <string name="home_no_games_choose">Vybrat jinou složku</string>
     <string name="home_status_ready">Připraveno</string>
     <string name="home_status_missing">Chybí</string>
 
@@ -1182,6 +1184,7 @@
     <string name="onboarding_games_selected_count">Vybrané složky: %1$d. Klepnutím přidáte další.</string>
     <string name="onboarding_status_required">Vyžadováno</string>
     <string name="onboarding_status_ready">Připraveno</string>
+    <string name="onboarding_games_empty_desc">V této složce nebyly nalezeny žádné hry. Můžete pokračovat a přidat hry později, nebo klepnout a vybrat jinou složku.</string>
     <string name="onboarding_status_custom_folder">Byla vybrána vlastní složka</string>
     <string name="onboarding_status_invalid_bios">Soubory nenalezeny</string>
     <string name="onboarding_status_invalid_folder">Složka nenalezena</string>

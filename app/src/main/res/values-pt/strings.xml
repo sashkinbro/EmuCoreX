@@ -22,6 +22,8 @@
     <string name="home_sort_size_asc">Menor</string>
     <string name="home_empty_search_title">Sem resultados</string>
     <string name="home_empty_search_subtitle">Tente um nome diferente ou altere a classificação.</string>
+    <string name="home_no_games_body">Não há jogos compatíveis nas pastas escolhidas. Copie jogos para elas ou escolha outra pasta.</string>
+    <string name="home_no_games_choose">Escolher outra pasta</string>
     <string name="home_status_ready">Pronto</string>
     <string name="home_status_missing">Ausente</string>
 
@@ -429,6 +431,7 @@
     <string name="onboarding_games_desc">Selecione a pasta que contém seus jogos.</string>
     <string name="onboarding_status_required">Obrigatório</string>
     <string name="onboarding_status_ready">Pronto</string>
+    <string name="onboarding_games_empty_desc">Nenhum jogo encontrado nesta pasta. Você pode continuar e adicionar jogos depois, ou tocar para escolher outra pasta.</string>
     <string name="onboarding_status_invalid_bios">Arquivos não encontrados</string>
     <string name="onboarding_status_invalid_folder">Pasta não encontrada</string>
     <string name="onboarding_hint_title">Próxima etapa</string>

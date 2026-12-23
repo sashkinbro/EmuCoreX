@@ -27,6 +27,8 @@
     <string name="home_sort_size_asc">크기순 (작은 순서)</string>
     <string name="home_empty_search_title">결과 없음</string>
     <string name="home_empty_search_subtitle">다른 이름을 시도하거나 정렬 방식을 변경해 보세요.</string>
+    <string name="home_no_games_body">선택한 폴더에 지원되는 게임이 없습니다. 게임을 복사해 넣거나 다른 폴더를 선택하세요.</string>
+    <string name="home_no_games_choose">다른 폴더 선택</string>
     <string name="home_status_ready">준비됨</string>
     <string name="home_status_missing">누락됨</string>
 
@@ -757,6 +759,7 @@
     <string name="onboarding_games_desc">게임이 포함된 폴더를 선택하세요.</string>
     <string name="onboarding_status_required">필요함</string>
     <string name="onboarding_status_ready">준비됨</string>
+    <string name="onboarding_games_empty_desc">이 폴더에서 게임을 찾지 못했습니다. 계속 진행하고 나중에 게임을 추가하거나, 눌러서 다른 폴더를 선택할 수 있습니다.</string>
     <string name="onboarding_status_invalid_bios">파일을 찾을 수 없음</string>
     <string name="onboarding_status_invalid_folder">폴더를 찾을 수 없음</string>
     <string name="onboarding_hint_title">다음 단계</string>

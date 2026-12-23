@@ -29,6 +29,8 @@
     <string name="home_sort_size_asc">کوچکترین</string>
     <string name="home_empty_search_title">بدون نتیجه</string>
     <string name="home_empty_search_subtitle">نام دیگری را امتحان کنید یا مرتب‌سازی را تغییر دهید.</string>
+    <string name="home_no_games_body">در پوشه‌های انتخاب‌شده بازی پشتیبانی‌شده‌ای نیست. بازی‌ها را آنجا کپی کنید یا پوشه دیگری انتخاب کنید.</string>
+    <string name="home_no_games_choose">انتخاب پوشه دیگر</string>
     <string name="home_status_ready">آماده</string>
     <string name="home_status_missing">חסر</string>
 
@@ -1110,6 +1112,7 @@
     <string name="onboarding_games_desc">پوشه‌ای را که حاوی بازی‌های شماست انتخاب کنید.</string>
     <string name="onboarding_status_required">الزامی است</string>
     <string name="onboarding_status_ready">آماده</string>
+    <string name="onboarding_games_empty_desc">در این پوشه بازی‌ای پیدا نشد. می‌توانید ادامه دهید و بازی‌ها را بعداً اضافه کنید، یا برای انتخاب پوشه‌ای دیگر ضربه بزنید.</string>
     <string name="onboarding_status_custom_folder">پوشه سفارشی انتخاب شد</string>
     <string name="onboarding_status_invalid_bios">فایل‌ها یافت نشدند</string>
     <string name="onboarding_status_invalid_folder">پوشه یافت نشد</string>

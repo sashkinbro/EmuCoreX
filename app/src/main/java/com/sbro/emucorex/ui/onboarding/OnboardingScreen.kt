@@ -1485,10 +1485,10 @@ private fun OnboardingSetupContent(
             SetupCard(
                 icon = Icons.Rounded.FolderOpen,
                 title = stringResource(R.string.onboarding_games_title),
-                description = if (gamePaths.isEmpty()) {
-                    stringResource(R.string.onboarding_games_desc)
-                } else {
-                    stringResource(R.string.onboarding_games_selected_count, gamePaths.size)
+                description = when {
+                    gamePaths.isEmpty() -> stringResource(R.string.onboarding_games_desc)
+                    gameFolderReady && !hasGames -> stringResource(R.string.onboarding_games_empty_desc)
+                    else -> stringResource(R.string.onboarding_games_selected_count, gamePaths.size)
                 },
                 status = when {
                     gamePath == null -> stringResource(R.string.onboarding_status_required)

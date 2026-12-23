@@ -29,6 +29,8 @@
     <string name="home_sort_size_asc">Terkecil</string>
     <string name="home_empty_search_title">Tidak ada hasil</string>
     <string name="home_empty_search_subtitle">Coba nama lain atau ubah penyortiran.</string>
+    <string name="home_no_games_body">Tidak ada game yang didukung di folder yang dipilih. Salin game ke sana atau pilih folder lain.</string>
+    <string name="home_no_games_choose">Pilih folder lain</string>
     <string name="home_status_ready">Siap</string>
     <string name="home_status_missing">Hilang</string>
 
@@ -1110,6 +1112,7 @@
     <string name="onboarding_games_desc">Pilih folder yang berisi game Anda.</string>
     <string name="onboarding_status_required">Wajib</string>
     <string name="onboarding_status_ready">Siap</string>
+    <string name="onboarding_games_empty_desc">Tidak ada game di folder ini. Anda dapat melanjutkan dan menambahkan game nanti, atau ketuk untuk memilih folder lain.</string>
     <string name="onboarding_status_custom_folder">Folder kustom dipilih</string>
     <string name="onboarding_status_invalid_bios">File tidak ditemukan</string>
     <string name="onboarding_status_invalid_folder">Folder tidak ditemukan</string>

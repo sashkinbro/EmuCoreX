@@ -27,6 +27,8 @@
     <string name="home_sort_size_asc">الأصغر حجمًا</string>
     <string name="home_empty_search_title">لا توجد نتائج</string>
     <string name="home_empty_search_subtitle">جرب اسمًا مختلفًا أو قم بتغيير طريقة الفرز.</string>
+    <string name="home_no_games_body">لا توجد ألعاب مدعومة في المجلدات المختارة. انسخ الألعاب إليها أو اختر مجلدًا آخر.</string>
+    <string name="home_no_games_choose">اختيار مجلد آخر</string>
     <string name="home_status_ready">جاهز</string>
     <string name="home_status_missing">مفقود</string>
 
@@ -757,6 +759,7 @@
     <string name="onboarding_games_desc">حدد المجلد الذي يحتوي على ألعابك.</string>
     <string name="onboarding_status_required">مطلوب</string>
     <string name="onboarding_status_ready">جاهز</string>
+    <string name="onboarding_games_empty_desc">لم يتم العثور على ألعاب في هذا المجلد. يمكنك المتابعة وإضافة الألعاب لاحقًا، أو النقر لاختيار مجلد آخر.</string>
     <string name="onboarding_status_invalid_bios">لم يتم العثور على ملفات</string>
     <string name="onboarding_status_invalid_folder">لم يتم العثور على المجلد</string>
     <string name="onboarding_hint_title">الخطوة التالية</string>

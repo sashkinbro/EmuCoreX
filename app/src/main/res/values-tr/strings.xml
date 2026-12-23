@@ -27,6 +27,8 @@
     <string name="home_sort_size_asc">En küçük</string>
     <string name="home_empty_search_title">Sonuç yok</string>
     <string name="home_empty_search_subtitle">Farklı bir isim deneyin veya sıralamayı değiştirin.</string>
+    <string name="home_no_games_body">Seçilen klasörlerde desteklenen oyun yok. Oyunları oraya kopyalayın veya başka bir klasör seçin.</string>
+    <string name="home_no_games_choose">Başka klasör seç</string>
     <string name="home_status_ready">Hazır</string>
     <string name="home_status_missing">Eksik</string>
 
@@ -757,6 +759,7 @@
     <string name="onboarding_games_desc">Oyunlarınızı içeren klasörü seçin.</string>
     <string name="onboarding_status_required">Gerekli</string>
     <string name="onboarding_status_ready">Hazır</string>
+    <string name="onboarding_games_empty_desc">Bu klasörde oyun bulunamadı. Devam edip oyunları sonra ekleyebilir veya dokunarak başka bir klasör seçebilirsiniz.</string>
     <string name="onboarding_status_invalid_bios">Dosyalar bulunamadı</string>
     <string name="onboarding_status_invalid_folder">Klasör bulunamadı</string>
     <string name="onboarding_hint_title">Sonraki adım</string>

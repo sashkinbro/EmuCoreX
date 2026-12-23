@@ -22,6 +22,8 @@
     <string name="home_sort_size_asc">Найменші</string>
     <string name="home_empty_search_title">Немає результатів</string>
     <string name="home_empty_search_subtitle">Спробуйте іншу назву або змініть сортування.</string>
+    <string name="home_no_games_body">У вибраних папках немає підтримуваних ігор. Скопіюйте ігри туди або виберіть іншу папку.</string>
+    <string name="home_no_games_choose">Вибрати іншу папку</string>
     <string name="home_status_ready">Готово</string>
     <string name="home_status_missing">Відсутні</string>
 
@@ -454,6 +456,7 @@
     <string name="onboarding_games_desc">Виберіть папку, яка містить ваші ігри.</string>
     <string name="onboarding_status_required">Обов\'язково</string>
     <string name="onboarding_status_ready">Готово</string>
+    <string name="onboarding_games_empty_desc">У цій папці ігор не знайдено. Можна продовжити й додати ігри пізніше або натиснути й вибрати іншу папку.</string>
     <string name="onboarding_status_invalid_bios">Файли не знайдено</string>
     <string name="onboarding_status_invalid_folder">Папку не знайдено</string>
     <string name="onboarding_hint_title">Наступний крок</string>

@@ -656,7 +656,16 @@ fun HomeScreen(
 
                             if (uiState.games.isEmpty()) {
                                 item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
-                                    NoGamesState(onShowHiddenGames = onShowHiddenGames)
+                                    if (uiState.searchQuery.isBlank() && onShowHiddenGames == null) {
+                                        EmptyLibraryState(
+                                            onFolderClick = {
+                                                if (tvUiEnabled) tvStorageRequest = TvStorageRequest.GAME_FOLDER
+                                                else folderPicker.safeLaunch(null) { context.showNoDocumentPickerMessage() }
+                                            }
+                                        )
+                                    } else {
+                                        NoGamesState(onShowHiddenGames = onShowHiddenGames)
+                                    }
                                 }
                             } else {
                                 if (uiState.recentGames.isNotEmpty()) {
@@ -1615,6 +1624,53 @@ private fun StatusCard(
                     else MaterialTheme.colorScheme.error
                 )
             }
+        }
+    }
+}
+
+/** The folders open, but there is no game in them yet: this is not a search that found nothing. */
+@Composable
+private fun EmptyLibraryState(onFolderClick: () -> Unit) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = ScreenHorizontalPadding, vertical = 48.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        Icon(
+            imageVector = Icons.Rounded.SportsEsports,
+            contentDescription = null,
+            modifier = Modifier.size(56.dp),
+            tint = MaterialTheme.colorScheme.primary
+        )
+        Text(
+            text = stringResource(R.string.home_empty_title),
+            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Medium),
+            color = MaterialTheme.colorScheme.onSurface,
+            textAlign = TextAlign.Center
+        )
+        Text(
+            text = stringResource(R.string.home_no_games_body),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center
+        )
+        FilledTonalButton(
+            shape = neonButtonShape(),
+            colors = androidx.compose.material3.ButtonDefaults.filledTonalButtonColors(
+                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+            ),
+            onClick = onFolderClick
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.FolderOpen,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp)
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(stringResource(R.string.home_no_games_choose))
         }
     }
 }

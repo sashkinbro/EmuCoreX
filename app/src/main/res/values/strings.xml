@@ -29,6 +29,8 @@
     <string name="home_sort_size_asc">Smallest</string>
     <string name="home_empty_search_title">No results</string>
     <string name="home_empty_search_subtitle">Try a different name or change the sorting.</string>
+    <string name="home_no_games_body">There are no supported games in the selected folders. Copy games there or choose another folder.</string>
+    <string name="home_no_games_choose">Choose another folder</string>
     <string name="home_status_ready">Ready</string>
     <string name="home_status_missing">Missing</string>
 
@@ -1227,6 +1229,7 @@
     <string name="onboarding_games_selected_count">%1$d folders selected. Tap to add another.</string>
     <string name="onboarding_status_required">Required</string>
     <string name="onboarding_status_ready">Ready</string>
+    <string name="onboarding_games_empty_desc">No games found in this folder. You can continue and add games later, or tap to choose another folder.</string>
     <string name="onboarding_status_custom_folder">Custom folder selected</string>
     <string name="onboarding_status_invalid_bios">Files not found</string>
     <string name="onboarding_status_invalid_folder">Folder not found</string>

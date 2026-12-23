@@ -27,6 +27,8 @@
     <string name="home_sort_size_asc">サイズが小さい順</string>
     <string name="home_empty_search_title">検索結果なし</string>
     <string name="home_empty_search_subtitle">別の名前を試すか、並べ替えを変更してください。</string>
+    <string name="home_no_games_body">選択したフォルダに対応するゲームがありません。ゲームをコピーするか、別のフォルダを選択してください。</string>
+    <string name="home_no_games_choose">別のフォルダを選択</string>
     <string name="home_status_ready">準備完了</string>
     <string name="home_status_missing">不足</string>
 
@@ -757,6 +759,7 @@
     <string name="onboarding_games_desc">ゲームが含まれているフォルダを選択します。</string>
     <string name="onboarding_status_required">必須</string>
     <string name="onboarding_status_ready">準備完了</string>
+    <string name="onboarding_games_empty_desc">このフォルダにゲームが見つかりませんでした。このまま続けて後でゲームを追加するか、タップして別のフォルダを選択できます。</string>
     <string name="onboarding_status_invalid_bios">ファイルが見つかりません</string>
     <string name="onboarding_status_invalid_folder">フォルダが見つかりません</string>
     <string name="onboarding_hint_title">次のステップ</string>
