@@ -38,6 +38,10 @@ object SetupValidator {
     fun isAnyGameFolderPresentForStartup(context: Context, rawPaths: List<String>): Boolean =
         rawPaths.any { isGameFolderPresentForStartup(context, it) }
 
+    /** Whether at least one chosen folder opens, with or without games in it. */
+    fun isAnyGameFolderAccessible(context: Context, rawPaths: List<String>): Boolean =
+        rawPaths.any { isGameFolderAccessible(context, it) }
+
     fun hasCoreReadableGameFile(context: Context, rawPaths: List<String>): Boolean =
         rawPaths.any { hasCoreReadableGameFile(context, it) }
 

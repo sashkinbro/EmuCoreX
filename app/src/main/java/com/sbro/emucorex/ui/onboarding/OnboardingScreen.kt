@@ -569,7 +569,8 @@ fun OnboardingScreen(
                                             emulatorDataPath = uiState.emulatorDataPath,
                                             sdCardDataPath = uiState.sdCardDataPath,
                                             biosValid = uiState.biosValid,
-                                            gamePathValid = uiState.gamePathValid,
+                                            gameFolderReady = uiState.gameFolderReady,
+                                            hasGames = uiState.hasGames,
                                             launchBiosPicker = launchBiosPicker,
                                             launchGamePicker = launchGamePicker,
                                             onRemoveGamePath = viewModel::removeGamePath,
@@ -754,7 +755,8 @@ fun OnboardingScreen(
                                         emulatorDataPath = uiState.emulatorDataPath,
                                         sdCardDataPath = uiState.sdCardDataPath,
                                         biosValid = uiState.biosValid,
-                                        gamePathValid = uiState.gamePathValid,
+                                        gameFolderReady = uiState.gameFolderReady,
+                                        hasGames = uiState.hasGames,
                                         launchBiosPicker = launchBiosPicker,
                                         launchGamePicker = launchGamePicker,
                                         onRemoveGamePath = viewModel::removeGamePath,
@@ -1418,7 +1420,8 @@ private fun OnboardingSetupContent(
     emulatorDataPath: String?,
     sdCardDataPath: String?,
     biosValid: Boolean,
-    gamePathValid: Boolean,
+    gameFolderReady: Boolean,
+    hasGames: Boolean,
     launchBiosPicker: () -> Unit,
     launchGamePicker: () -> Unit,
     onRemoveGamePath: (String) -> Unit,
@@ -1438,7 +1441,7 @@ private fun OnboardingSetupContent(
             val _ = runCatching { firstSetupFocusRequester.requestFocus() }
         }
     }
-    val completionProgress = listOf(biosValid, gamePathValid).count { it }
+    val completionProgress = listOf(biosValid, gameFolderReady).count { it }
     Row(
         modifier = modifier.padding(end = endInset),
         verticalAlignment = Alignment.Top
@@ -1489,12 +1492,14 @@ private fun OnboardingSetupContent(
                 },
                 status = when {
                     gamePath == null -> stringResource(R.string.onboarding_status_required)
-                    gamePathValid -> stringResource(R.string.onboarding_status_ready)
+                    hasGames -> stringResource(R.string.onboarding_status_ready)
+                    gameFolderReady -> stringResource(R.string.home_empty_title)
                     else -> stringResource(R.string.onboarding_status_invalid_folder)
                 },
                 statusColor = when {
                     gamePath == null -> MaterialTheme.colorScheme.tertiary
-                    gamePathValid -> Color(0xFF1B8A5A)
+                    hasGames -> Color(0xFF1B8A5A)
+                    gameFolderReady -> MaterialTheme.colorScheme.tertiary
                     else -> MaterialTheme.colorScheme.error
                 },
                 onClick = launchGamePicker
