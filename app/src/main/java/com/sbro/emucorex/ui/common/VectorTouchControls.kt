@@ -787,10 +787,14 @@ fun VectorDpadCluster(
     val leftOffset = directionOffsets[OverlayDpadDirection.Left] ?: DpOffset.Zero
     val rightOffset = directionOffsets[OverlayDpadDirection.Right] ?: DpOffset.Zero
     val overlayAlpha = LocalOverlayAlpha.current
+    val layerRoom = arrowSize * DPAD_LAYER_ROOM
     Box(
         modifier = modifier
             .size(surface.width, surface.height)
+            // Room for a pressed arrow, which grows past the edge, see VectorAnalogStick.
+            .outset(layerRoom)
             .graphicsLayer { this.alpha = alpha * overlayAlpha() }
+            .padding(layerRoom)
             .then(
                 when {
                     selected -> Modifier.border(1.5.dp, OverlaySelectedStroke, shape)
@@ -872,6 +876,9 @@ internal const val STICK_THUMB_SCALE = 1f
 private const val STICK_LAYER_ROOM = 0.3f
 /** The same for a floating stick, whose centre can be at the very edge of the touch area. */
 private const val STICK_FLOATING_LAYER_ROOM = 0.8f
+
+/** How far a pressed arrow of the D-pad can grow past the cluster's edge, as a part of the arrow's size, with some to spare. */
+private const val DPAD_LAYER_ROOM = 0.25f
 
 /** Lets what follows be larger by [room] on every side without taking more space in the layout. */
 private fun Modifier.outset(room: Dp): Modifier = layout { measurable, constraints ->
