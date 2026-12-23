@@ -546,7 +546,11 @@ fun ControlsEditorScreen(
     // use the app theme's colours like every other dialog (see AppThemed).
     val appColorScheme = MaterialTheme.colorScheme
     androidx.compose.material3.MaterialTheme(colorScheme = controlsEditorColorScheme()) {
-        androidx.compose.runtime.CompositionLocalProvider(LocalEditorAppColorScheme provides appColorScheme) {
+        androidx.compose.runtime.CompositionLocalProvider(
+            LocalEditorAppColorScheme provides appColorScheme,
+            // The controls look here as they do in the game, the applied Hub skin included.
+            com.sbro.emucorex.ui.common.LocalControlSkin provides com.sbro.emucorex.ui.common.rememberAppliedControlSkin()
+        ) {
         ControlsEditorScreenContent(
             state = state,
             onBackClick = onBackClick,
