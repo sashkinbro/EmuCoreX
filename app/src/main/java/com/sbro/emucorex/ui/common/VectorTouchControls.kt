@@ -61,6 +61,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.ScaleFactor
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -69,6 +70,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -866,6 +868,20 @@ internal const val STICK_VISUAL_SCALE = 0.86f
 /** The thumb keeps its size while the ring tightens around it (about a 0.6 thumb-to-ring ratio). */
 internal const val STICK_THUMB_SCALE = 1f
 
+/** How far the thumb at full tilt reaches past the touch area, as a part of the stick's size, with some to spare. */
+private const val STICK_LAYER_ROOM = 0.3f
+/** The same for a floating stick, whose centre can be at the very edge of the touch area. */
+private const val STICK_FLOATING_LAYER_ROOM = 0.8f
+
+/** Lets what follows be larger by [room] on every side without taking more space in the layout. */
+private fun Modifier.outset(room: Dp): Modifier = layout { measurable, constraints ->
+    val extra = room.roundToPx()
+    val width = constraints.maxWidth
+    val height = constraints.maxHeight
+    val placeable = measurable.measure(Constraints.fixed(width + extra * 2, height + extra * 2))
+    layout(width, height) { placeable.place(-extra, -extra) }
+}
+
 /**
  * True when the stick held by [pointerId] should let go on [event]: its finger was lifted, or the
  * finger vanished without an up (the system cancelled the touch) and nothing else is pressed. The
@@ -1070,14 +1086,19 @@ fun VectorAnalogStick(
     )
 
     val overlayAlpha = LocalOverlayAlpha.current
+    val layerRoom = analogSize * if (floating && !surfaceOnly) STICK_FLOATING_LAYER_ROOM else STICK_LAYER_ROOM
     Box(
         modifier = modifier
             .size(width = analogWidth, height = analogHeight)
+            // A see-through layer is drawn into a picture of its own size, which cut off the thumb
+            // outside the ring. The layer gets room around it; the touch area stays as it was.
+            .outset(layerRoom)
             .graphicsLayer {
                 this.alpha = alpha * overlayAlpha()
                 scaleX = pressScale
                 scaleY = pressScale
             }
+            .padding(layerRoom)
             .then(
                 if (glowProgress > 0.01f) {
                     Modifier.border(

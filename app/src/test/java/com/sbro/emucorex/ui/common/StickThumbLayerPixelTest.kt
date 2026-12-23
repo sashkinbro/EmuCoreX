@@ -144,6 +144,48 @@ class StickThumbLayerPixelTest {
         assertTrue("$style: thumb drawn left (centroid $toLeft, centre $mid)", toLeft < mid - 4)
     }
 
+    /** The thumb at full tilt reaches past the ring; a see-through stick used to cut it off there. */
+    @Test
+    fun aSeeThroughThumbIsNotCutOffAtFullTilt() {
+        var alpha by mutableStateOf(1f)
+        var tilt by mutableStateOf(0f to 0f)
+        compose.setContent {
+            MaterialTheme {
+                Box(Modifier.size(300.dp).background(Color.Black).testTag("room"), contentAlignment = Alignment.Center) {
+                    VectorAnalogStick(
+                        analogSize = 140.dp,
+                        alpha = alpha,
+                        visualX = tilt.first,
+                        visualY = tilt.second,
+                        interactive = false
+                    )
+                }
+            }
+        }
+        fun shot(a: Float, to: Pair<Float, Float>): Bitmap {
+            alpha = a
+            tilt = to
+            compose.mainClock.advanceTimeBy(500)
+            compose.waitForIdle()
+            return compose.onNodeWithTag("room").captureToImage().asAndroidBitmap()
+        }
+        // Pixels lit outside the 140 px touch area in the middle of the 300 px box
+        fun outside(b: Bitmap): Int {
+            var n = 0
+            for (y in 0 until 300) for (x in 0 until 300) {
+                val lit = (b.getPixel(x, y) and 0xFF) > 24
+                if (lit && (x < 80 || x >= 220 || y < 80 || y >= 220)) n++
+            }
+            return n
+        }
+        for (to in listOf(1f to 0f, -1f to 0f, 0f to 1f, 0f to -1f)) {
+            val solid = outside(shot(1f, to))
+            val seeThrough = outside(shot(0.8f, to))
+            assertTrue("$to: the solid thumb reaches out ($solid px)", solid > 100)
+            assertTrue("$to: $seeThrough of $solid px outside", seeThrough > solid * 0.8)
+        }
+    }
+
     @Test fun classicThumbFollowsTheFinger() = assertThumbFollowsTheFinger(TouchControlVisualStyle.CLASSIC)
     @Test fun legacyThumbFollowsTheFinger() = assertThumbFollowsTheFinger(TouchControlVisualStyle.LEGACY)
     @Test fun modernThumbFollowsTheFinger() = assertThumbFollowsTheFinger(TouchControlVisualStyle.MODERN)

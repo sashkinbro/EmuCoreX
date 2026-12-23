@@ -4823,6 +4823,7 @@ internal fun EmulationSidebarMenu(
                                     text = stringResource(R.string.game_settings_overlay_reset),
                                     onClick = actions::resetCurrentGameSettingsProfile,
                                     enabled = !uiState.isActionInProgress && uiState.gameSettingsProfileActive,
+                                    unavailable = !uiState.gameSettingsProfileActive,
                                     containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f)
                                 )
                             }
@@ -5278,6 +5279,7 @@ internal fun EmulationSidebarMenu(
                                                 text = stringResource(R.string.settings_gamepad_mapping_title),
                                                 onClick = onOpenGamepadMapping,
                                                 enabled = gamepadConnected,
+                                                unavailable = !gamepadConnected,
                                                 containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.40f)
                                             )
                                         }
@@ -8137,7 +8139,11 @@ internal fun SettingsToggle(
                     helpText = helpText,
                     style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
                     modifier = Modifier.weight(1f),
-                    color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
+                    color = if (enabled) {
+                        MaterialTheme.colorScheme.onSurface
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = UNAVAILABLE_CONTENT_ALPHA)
+                    }
                 )
             }
             Switch(
@@ -8786,7 +8792,7 @@ private fun LiveSliderRow(
                     color = if (enabled) {
                         MaterialTheme.colorScheme.onSurfaceVariant
                     } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.48f)
+                        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = UNAVAILABLE_CONTENT_ALPHA)
                     },
                     modifier = Modifier.weight(1f)
                 )
@@ -8824,6 +8830,9 @@ private fun LiveSliderRow(
     }
 }
 
+/** Text and icons of a row that cannot be used now, such as gamepad options without a gamepad. */
+private const val UNAVAILABLE_CONTENT_ALPHA = 0.48f
+
 @Composable
 private fun MenuButton(
     modifier: Modifier = Modifier,
@@ -8833,10 +8842,13 @@ private fun MenuButton(
     isDestructive: Boolean = false,
     gradientColors: List<Color>? = null,
     enabled: Boolean = true,
+    /** Drawn faded. Not the same as disabled: buttons are also disabled for the moment of a save, and must not flicker. */
+    unavailable: Boolean = false,
     showProgress: Boolean = false,
     containerColor: Color? = null
 ) {
     val shape = neonShape(16.dp)
+    val contentAlpha = if (unavailable) UNAVAILABLE_CONTENT_ALPHA else 1f
     val interactionSource = remember { MutableInteractionSource() }
     Surface(
         modifier = modifier
@@ -8874,6 +8886,7 @@ private fun MenuButton(
                 imageVector = icon,
                 contentDescription = null,
                 tint = when {
+                    unavailable -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = contentAlpha)
                     gradientColors != null -> gradientColors.first()
                     isDestructive -> MaterialTheme.colorScheme.error
                     else -> MaterialTheme.colorScheme.primary
@@ -8885,7 +8898,11 @@ private fun MenuButton(
                 Text(
                     text = text,
                     style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.ExtraBold),
-                    color = if (isDestructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
+                    color = when {
+                        unavailable -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = contentAlpha)
+                        isDestructive -> MaterialTheme.colorScheme.error
+                        else -> MaterialTheme.colorScheme.onSurface
+                    }
                 )
             }
             if (showProgress) {
