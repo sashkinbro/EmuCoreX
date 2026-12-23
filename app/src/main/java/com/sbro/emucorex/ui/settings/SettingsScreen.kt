@@ -259,6 +259,13 @@ import com.sbro.emucorex.ui.common.FadingLazyColumn
 import com.sbro.emucorex.ui.common.fadingVerticalScroll
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import coil3.compose.AsyncImage
+import com.sbro.emucorex.data.store.StoreKind
+import com.sbro.emucorex.data.store.StoreSoundPacks
+import com.sbro.emucorex.data.store.StoreWallpapers
+import com.sbro.emucorex.ui.common.LocalControlSkin
+import com.sbro.emucorex.ui.common.rememberAppliedControlSkin
+import androidx.compose.ui.layout.ContentScale
 
 internal enum class SettingsTab {
     General, Graphics, DualScreen, Controls, Emulation, Audio, Fixes, Library, Network, Customization, GameMenu, Updates, Pro, Arcade, About
@@ -1543,6 +1550,11 @@ internal fun CustomizationSettingsTab(
         )
     }
 
+    val chooseHubItem = rememberHubChooser()
+    val wallpapers = rememberHubChoices(StoreKind.WALLPAPER) { app, id -> StoreWallpapers.image(app, id) }
+    val appliedWallpaperId by produceState<String?>(null, wallpapers, uiState.homeBackgroundType, uiState.homeBackgroundRevision) {
+        value = StoreWallpapers.appliedId(context, uiState.homeBackgroundType)
+    }
     SettingsSection(title = stringResource(R.string.settings_customization_background_section)) {
         Text(
             text = stringResource(R.string.settings_customization_background_presets),
@@ -1555,51 +1567,34 @@ internal fun CustomizationSettingsTab(
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            items(HomeBackgroundPreset.entries, key = { it.preferenceValue }) { preset ->
-                val selected = uiState.homeBackgroundType == HomeBackgroundType.BUILT_IN &&
-                    uiState.homeBackgroundPreset == preset
-                Surface(
-                    modifier = Modifier
-                        .width(156.dp)
-                        .aspectRatio(16f / 9f)
-                        .focusFrame(neonShape(14.dp), outlined = selected)
-                        .clickable { viewModel.setHomeBackgroundPreset(preset) },
-                    shape = neonShape(14.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant,
-                    border = BorderStroke(
-                        if (selected) 2.dp else 1.dp,
-                        if (selected) MaterialTheme.colorScheme.primary
-                        else MaterialTheme.colorScheme.outlineVariant
-                    )
+            // No keys: with them the row would keep the first built-in picture in place and hide the Hub ones before it.
+            items(wallpapers.orEmpty()) { wallpaper ->
+                HomeBackgroundCard(
+                    label = wallpaper.name,
+                    selected = wallpaper.id == appliedWallpaperId,
+                    onClick = { chooseHubItem(wallpaper, null) }
                 ) {
-                    Box(modifier = Modifier.fillMaxSize()) {
-                        HomeBackgroundMedia(
-                            type = HomeBackgroundType.BUILT_IN,
-                            file = null,
-                            preset = preset,
-                            modifier = Modifier.fillMaxSize()
-                        )
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .background(
-                                    Brush.verticalGradient(
-                                        0.35f to Color.Transparent,
-                                        1f to Color.Black.copy(alpha = 0.82f)
-                                    )
-                                )
-                        )
-                        Text(
-                            text = homeBackgroundPresetLabel(preset),
-                            modifier = Modifier
-                                .align(Alignment.BottomStart)
-                                .padding(horizontal = 10.dp, vertical = 8.dp),
-                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                            color = Color.White,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
+                    AsyncImage(
+                        model = wallpaper.content,
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
+            }
+            items(HomeBackgroundPreset.entries) { preset ->
+                HomeBackgroundCard(
+                    label = homeBackgroundPresetLabel(preset),
+                    selected = uiState.homeBackgroundType == HomeBackgroundType.BUILT_IN &&
+                        uiState.homeBackgroundPreset == preset,
+                    onClick = { viewModel.setHomeBackgroundPreset(preset) }
+                ) {
+                    HomeBackgroundMedia(
+                        type = HomeBackgroundType.BUILT_IN,
+                        file = null,
+                        preset = preset,
+                        modifier = Modifier.fillMaxSize()
+                    )
                 }
             }
         }
@@ -1820,6 +1815,8 @@ internal fun CustomizationSettingsTab(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                val controlSkin = rememberAppliedControlSkin()
+                if (controlSkin.loaded) CompositionLocalProvider(LocalControlSkin provides controlSkin.bitmaps) {
                 VectorAnalogStick(
                     analogSize = 76.dp,
                     visualStyle = uiState.touchControlVisualStyle,
@@ -1844,21 +1841,12 @@ internal fun CustomizationSettingsTab(
                         pressed = true,
                     )
                 }
+                }
             }
         }
-        ChoiceSection(
-            title = stringResource(R.string.settings_customization_touch_controls_style),
-            options = listOf(
-                TouchControlVisualStyle.CLASSIC.preferenceValue to stringResource(R.string.settings_customization_touch_style_classic),
-                TouchControlVisualStyle.LEGACY.preferenceValue to stringResource(R.string.settings_customization_touch_style_glass),
-                TouchControlVisualStyle.MODERN.preferenceValue to stringResource(R.string.settings_customization_touch_style_neon),
-                TouchControlVisualStyle.ARCADE.preferenceValue to stringResource(R.string.settings_customization_touch_style_arcade),
-                TouchControlVisualStyle.MINIMAL.preferenceValue to stringResource(R.string.settings_customization_touch_style_minimal)
-            ),
-            selectedValue = uiState.touchControlVisualStyle.preferenceValue,
-            onSelect = { value -> viewModel.setTouchControlVisualStyle(TouchControlVisualStyle.fromPreference(value)) },
-            helpText = stringResource(R.string.settings_customization_touch_controls_help),
-            onResetToDefault = { viewModel.setTouchControlVisualStyle(TouchControlVisualStyle.CLASSIC) }
+        TouchControlStyleChoice(
+            style = uiState.touchControlVisualStyle,
+            onSelectStyle = { viewModel.setTouchControlVisualStyle(it) }
         )
         StoreEntryButton(tab = "controls")
         ChoiceSection(
@@ -1906,23 +1894,10 @@ internal fun CustomizationSettingsTab(
     }
 
     SettingsSection(title = stringResource(R.string.settings_customization_text_section)) {
-        ChoiceSection(
-            title = stringResource(R.string.settings_customization_font),
-            options = listOf(
-                AppFontChoice.SYSTEM.preferenceValue to stringResource(R.string.settings_customization_font_system),
-                AppFontChoice.RUBIK.preferenceValue to stringResource(R.string.settings_customization_font_rubik),
-                AppFontChoice.EXO_2.preferenceValue to stringResource(R.string.settings_customization_font_exo2)
-            ) + if (uiState.customFontName != null) {
-                listOf(AppFontChoice.CUSTOM.preferenceValue to stringResource(R.string.settings_customization_font_custom))
-            } else {
-                emptyList()
-            },
-            selectedValue = uiState.appFontChoice.preferenceValue,
-            onSelect = { value ->
-                viewModel.setAppFontChoice(AppFontChoice.fromPreference(value))
-            },
-            helpText = stringResource(R.string.settings_customization_font_help),
-            onResetToDefault = { viewModel.setAppFontChoice(AppFontChoice.SYSTEM) }
+        AppFontChoiceRow(
+            font = uiState.appFontChoice,
+            customFontName = uiState.customFontName,
+            onSelectFont = { viewModel.setAppFontChoice(it) }
         )
         SettingsItem(
             icon = Icons.Rounded.FolderOpen,
@@ -2023,22 +1998,38 @@ private fun UiSoundSettingsSection(
         )
         val presets = UiSoundPresets.forKind(kind)
         val customIndex = presets.size
+        val packs = rememberHubChoices(StoreKind.SOUNDS) { app, id ->
+            val part = when (kind) {
+                UiSoundKind.BACKGROUND_MUSIC -> "music"
+                UiSoundKind.BUTTON_CLICK -> "click"
+                UiSoundKind.GAME_MENU -> "menu"
+            }
+            id.takeIf { part in StoreSoundPacks.contents(app, id) }
+        }
+        val chooseHubItem = rememberHubChooser()
+        fun selectPreset(presetId: String) {
+            viewModel.selectUiSoundPreset(kind, presetId)
+            UiSoundManager.previewPreset(kind, presetId, setting.volume)
+        }
         ChoiceSection(
             title = stringResource(R.string.settings_customization_sound_file),
-            options = presets.mapIndexed { index, preset -> index to stringResource(preset.labelRes) } +
+            options = packs.asOptions() +
+                presets.mapIndexed { index, preset -> index to stringResource(preset.labelRes) } +
                 (customIndex to stringResource(R.string.ui_sound_preset_custom)),
             selectedValue = if (setting.usesCustom) {
                 customIndex
             } else {
-                presets.indexOfFirst { it.id == setting.preset }.coerceAtLeast(0)
+                packs.selectedValue(
+                    id = UiSoundPresets.packIdOf(setting.preset),
+                    builtIn = presets.indexOfFirst { it.id == setting.preset }.coerceAtLeast(0)
+                )
             },
             onSelect = { index ->
-                if (index >= customIndex) {
-                    onPickSound(kind)
-                } else {
-                    val preset = presets[index]
-                    viewModel.selectUiSoundPreset(kind, preset.id)
-                    UiSoundManager.previewPreset(kind, preset.id, setting.volume)
+                val pack = packs?.getOrNull(index - HUB_CHOICE_BASE)
+                when {
+                    pack != null -> chooseHubItem(pack) { selectPreset(UiSoundPresets.packPresetId(pack.id)) }
+                    index >= customIndex -> onPickSound(kind)
+                    else -> selectPreset(presets[index].id)
                 }
             },
             helpText = stringResource(R.string.settings_customization_sound_file_help),

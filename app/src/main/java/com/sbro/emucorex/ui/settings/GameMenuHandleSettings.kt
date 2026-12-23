@@ -51,6 +51,10 @@ import com.sbro.emucorex.ui.theme.style.Surface
 import com.sbro.emucorex.ui.theme.style.TextButton
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
+import com.sbro.emucorex.data.store.StoreHandleSkins
+import com.sbro.emucorex.data.store.StoreKind
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.layout.width
 
 private val HandleStyleNames = listOf(
     AppPreferences.GAME_MENU_HANDLE_STYLE_PILL to R.string.game_menu_handle_style_pill,
@@ -74,8 +78,9 @@ internal fun GameMenuEdgeHandleToggle() {
     val gestures by preferences.gameMenuHandleGestures.collectAsState(initial = AppPreferences.GAME_MENU_HANDLE_GESTURES_TAP_DOCK)
     val dockEntries by preferences.quickDockActions.collectAsState(initial = QuickDockConfig.DEFAULT)
     val position by preferences.gameMenuHandlePosition.collectAsState(initial = AppPreferences.DEFAULT_GAME_MENU_HANDLE_POSITION)
-    val skinId by preferences.gameMenuHandleSkin.collectAsState(initial = null)
-    val storeSkin = rememberGameMenuHandleSkin(skinId)
+    val skinId by preferences.gameMenuHandleSkin.collectAsState(initial = HUB_ID_UNKNOWN)
+    val hubSkins = rememberHubChoices(StoreKind.HANDLE) { app, id -> StoreHandleSkins.load(app, id) }
+    val chooseHubItem = rememberHubChooser()
 
     ToggleItem(
         icon = Icons.Rounded.Menu,
@@ -100,21 +105,22 @@ internal fun GameMenuEdgeHandleToggle() {
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             // An applied Store skin replaces the built-in styles; picking a style switches back to it.
-            if (storeSkin != null) {
-                item(key = "store") {
-                    HandleStylePreview(
-                        look = GameMenuHandleLook(style = style, sizePercent = size, opacityPercent = opacity, left = left, skin = storeSkin),
-                        label = stringResource(R.string.game_menu_store_item),
-                        selected = true,
-                        onClick = {}
-                    )
-                }
+            items(hubSkins.orEmpty()) { hubSkin ->
+                val skin = rememberGameMenuHandleSkin(hubSkin.id)
+                HandleStylePreview(
+                    look = skin?.let {
+                        GameMenuHandleLook(style = style, sizePercent = size, opacityPercent = opacity, left = left, skin = it)
+                    },
+                    label = hubSkin.name,
+                    selected = hubSkin.id == skinId,
+                    onClick = { chooseHubItem(hubSkin, null) }
+                )
             }
             items(HandleStyleNames) { (value, label) ->
                 HandleStylePreview(
                     look = GameMenuHandleLook(style = value, sizePercent = size, opacityPercent = opacity, left = left),
                     label = stringResource(label),
-                    selected = storeSkin == null && value == style,
+                    selected = hubSkins.selectedValue(skinId, builtIn = value) == value && value == style,
                     onClick = {
                         scope.launch {
                             preferences.setGameMenuHandleStyle(value)
@@ -194,7 +200,8 @@ internal fun GameMenuEdgeHandleToggle() {
 /** A tiny "game screen" with the handle drawn on its edge, so each style can be judged before choosing it. */
 @Composable
 private fun HandleStylePreview(
-    look: GameMenuHandleLook,
+    /** Null while its pictures are being read: the card stays empty. */
+    look: GameMenuHandleLook?,
     label: String,
     selected: Boolean,
     onClick: () -> Unit
@@ -223,10 +230,10 @@ private fun HandleStylePreview(
                     .background(
                         Brush.linearGradient(listOf(Color(0xFF1B2433), Color(0xFF0B0E14), Color(0xFF1E1A2B)))
                     ),
-                contentAlignment = if (look.left) Alignment.CenterStart else Alignment.CenterEnd
+                contentAlignment = if (look?.left == true) Alignment.CenterStart else Alignment.CenterEnd
             ) {
                 // Previews draw at a fixed size so the cards stay comparable; the size slider still shows live.
-                GameMenuHandleGlyph(look = look.copy(sizePercent = look.sizePercent.coerceAtMost(110)), progress = 0f)
+                if (look != null) GameMenuHandleGlyph(look = look.copy(sizePercent = look.sizePercent.coerceAtMost(110)), progress = 0f)
             }
         }
         Text(
@@ -234,7 +241,10 @@ private fun HandleStylePreview(
             style = MaterialTheme.typography.labelMedium,
             color = if (selected) scheme.primary else scheme.onSurfaceVariant,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-            textAlign = TextAlign.Center
+            textAlign = TextAlign.Center,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.width(76.dp)
         )
     }
 }

@@ -118,6 +118,7 @@ import com.sbro.emucorex.ui.common.ScreenTopBar
 import com.sbro.emucorex.ui.common.navigationBarsHorizontalPaddingValues
 import com.sbro.emucorex.ui.common.shimmer
 import com.sbro.emucorex.ui.common.appScreenTopPadding
+import com.sbro.emucorex.ui.settings.HubAchievementSounds
 import com.sbro.emucorex.ui.theme.ScreenHorizontalPadding
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -897,18 +898,20 @@ private fun AchievementDisplaySettingsDialog(
                         onCheckedChange = RetroAchievementsStateManager::setSoundEffects
                     )
 
+                    val useDefaultSound = {
+                        soundImportError = null
+                        val _ = runCatching { achievementUnlockSoundFile(context).delete() }
+                        RetroAchievementsStateManager.setUnlockSound(null, null)
+                    }
                     AchievementUnlockSoundRow(
                         currentName = retroState.unlockSoundName,
                         onSelect = {
                             soundImportError = null
                             soundPicker.launch(arrayOf("audio/wav", "audio/x-wav", "audio/wave"))
                         },
-                        onReset = {
-                            soundImportError = null
-                            val _ = runCatching { achievementUnlockSoundFile(context).delete() }
-                            RetroAchievementsStateManager.setUnlockSound(null, null)
-                        }
+                        onReset = useDefaultSound
                     )
+                    HubAchievementSounds(currentName = retroState.unlockSoundName, onSelectDefault = useDefaultSound)
 
                     soundImportError?.let { error ->
                         NoticeCard(

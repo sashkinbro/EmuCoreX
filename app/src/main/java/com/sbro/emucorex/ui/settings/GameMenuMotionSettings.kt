@@ -51,6 +51,8 @@ import com.sbro.emucorex.ui.theme.neon.neonShape
 import com.sbro.emucorex.ui.theme.style.Surface
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import com.sbro.emucorex.data.store.StoreKind
+import com.sbro.emucorex.data.store.StoreMotions
 
 private val MotionNames = listOf(
     GameMenuMotions.SLIDE to R.string.game_menu_motion_slide,
@@ -70,7 +72,9 @@ internal fun GameMenuMotionPicker() {
     val scope = rememberCoroutineScope()
     val choice by preferences.gameMenuMotionChoice.collectAsState(initial = GameMenuMotions.DEFAULT)
     val applied by preferences.gameMenuMotion.collectAsState(initial = GameMenuMotionSpec())
-    val storeApplied = GameMenuMotions.storeId(choice) != null
+    val storeId = GameMenuMotions.storeId(choice)
+    val hubMotions = rememberHubChoices(StoreKind.MOTION) { app, id -> StoreMotions.load(app, id) }
+    val chooseHubItem = rememberHubChooser()
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
@@ -90,16 +94,26 @@ internal fun GameMenuMotionPicker() {
             contentPadding = PaddingValues(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            if (storeApplied) {
-                item(key = "store") {
+            // In use from a backup, but its package is not installed here.
+            if (storeId != null && hubMotions != null && hubMotions.none { it.id == storeId }) {
+                item {
                     MotionPreview(spec = applied, label = stringResource(R.string.game_menu_store_item), selected = true, onClick = {})
                 }
             }
-            items(MotionNames, key = { it.first }) { (key, label) ->
+            // No keys: with them the row would stay at the first built-in choice and hide the Hub ones before it.
+            items(hubMotions.orEmpty()) { motion ->
+                MotionPreview(
+                    spec = motion.content,
+                    label = motion.name,
+                    selected = motion.id == storeId,
+                    onClick = { chooseHubItem(motion, null) }
+                )
+            }
+            items(MotionNames) { (key, label) ->
                 MotionPreview(
                     spec = GameMenuMotions.resolve(key, null),
                     label = stringResource(label),
-                    selected = !storeApplied && key == choice,
+                    selected = storeId == null && key == choice,
                     onClick = { scope.launch { preferences.setGameMenuMotionBuiltIn(key) } }
                 )
             }
