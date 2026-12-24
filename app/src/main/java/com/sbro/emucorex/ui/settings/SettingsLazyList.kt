@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material3.LocalAbsoluteTonalElevation
 import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.LocalTonalElevationEnabled
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.contentColorFor
@@ -120,7 +121,12 @@ internal fun SettingsCardSlice(slice: CardSlice, jumpKey: String? = null, conten
     val neon = LocalNeonTheme.current
     val shape = neonShape(24.dp)
     val elevation = LocalAbsoluteTonalElevation.current + CARD_TONAL_ELEVATION
-    val color = MaterialTheme.colorScheme.surfaceColorAtElevation(elevation)
+    // Surface leaves the tint off in light themes; this card is painted by hand, so it has to ask too.
+    val color = if (LocalTonalElevationEnabled.current) {
+        MaterialTheme.colorScheme.surfaceColorAtElevation(elevation)
+    } else {
+        MaterialTheme.colorScheme.surface
+    }
     val border = if (neon) BorderStroke(1.dp, LocalThemeExtras.current.accent1.copy(alpha = 0.14f)) else null
     Box(
         modifier = Modifier
