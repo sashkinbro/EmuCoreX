@@ -137,6 +137,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -361,6 +362,7 @@ fun SettingsScreen(
     val customCoversResetFailedMessage = stringResource(R.string.settings_reset_custom_covers_partial)
     stringResource(R.string.settings_not_set)
     val settingsListState = rememberLazyListState()
+    val cardRowHeights = remember { mutableStateMapOf<String, Int>() }
     val stickyTabInset = stickyTabTopInset()
     val settingsTabsPinned = rememberStickyTabHeaderPinned(settingsListState, "settings-tabs")
     val proPurchaseMessage = proPurchaseMessageResId?.let { stringResource(it) }
@@ -698,7 +700,7 @@ fun SettingsScreen(
             if (searchQuery.isBlank()) {
                 // One list item per row: only the rows on screen are composed.
                 item(key = "settings-content-top") { Spacer(modifier = Modifier.height(12.dp)) }
-                SettingsListBuilder(this, settingsTabEnv).tab(selectedTab)
+                SettingsListBuilder(this, settingsTabEnv, cardRowHeights).tab(selectedTab)
                 item(key = "settings-content-bottom") {
                     Spacer(modifier = Modifier.imePadding().height(24.dp + bottomInset))
                 }
@@ -717,12 +719,13 @@ fun SettingsScreen(
                             SettingsCardSlice(CardSlice.Whole) { SettingsSearchEmpty() }
                         }
                     }
+                    val hitKeys = hits.map { "settings-search:${it.entry.id}" }
                     itemsIndexed(
                         hits,
-                        key = { _, hit -> "settings-search:${hit.entry.id}" },
+                        key = { index, _ -> hitKeys[index] },
                         contentType = { _, _ -> "settings-search-hit" }
                     ) { index, hit ->
-                        SettingsCardSlice(CardSlice.of(index, hits.size)) {
+                        SettingsCardSlice(CardSlice.of(index, hits.size), place = CardPlace(hitKeys, index, cardRowHeights)) {
                             SettingsSearchResult(hit, onOpen = openSearchEntry)
                         }
                     }

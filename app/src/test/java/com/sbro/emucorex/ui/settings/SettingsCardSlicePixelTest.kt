@@ -10,13 +10,17 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.LocalTonalElevationEnabled
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -28,7 +32,10 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.dp
 import com.sbro.emucorex.ui.theme.LocalThemeExtras
 import com.sbro.emucorex.ui.theme.ThemeExtras
+import com.sbro.emucorex.data.theme.AccentEdge
+import com.sbro.emucorex.data.theme.CardVariant
 import com.sbro.emucorex.data.theme.ThemeShapeStyle
+import com.sbro.emucorex.data.theme.UiStyle
 import com.sbro.emucorex.ui.theme.neon.LocalNeonTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -51,9 +58,22 @@ import kotlin.math.abs
 class SettingsCardSlicePixelTest {
     @get:Rule val compose = createComposeRule()
 
-    private class Look(val style: ThemeShapeStyle, val scale: Float, val neon: Boolean) {
-        override fun toString() = "$style x$scale neon=$neon"
+    private class Look(
+        val style: ThemeShapeStyle,
+        val scale: Float,
+        val neon: Boolean,
+        val ui: UiStyle = UiStyle.STANDARD,
+        val card: CardVariant = CardVariant.DEFAULT,
+        val edge: AccentEdge = AccentEdge.NONE,
+        val light: Boolean = false
+    ) {
+        override fun toString() = "$style x$scale neon=$neon $ui $card $edge light=$light"
     }
+
+    private val themed = UiStyle.entries.filter { it != UiStyle.STANDARD && it != UiStyle.NEON }
+        .map { Look(ThemeShapeStyle.ROUNDED, 1f, false, ui = it) } +
+        CardVariant.entries.filter { it != CardVariant.DEFAULT }.map { Look(ThemeShapeStyle.ROUNDED, 1f, false, card = it, light = true) } +
+        AccentEdge.entries.filter { it != AccentEdge.NONE }.map { Look(ThemeShapeStyle.CUT, 1f, false, edge = it) }
 
     private val looks = listOf(
         Look(ThemeShapeStyle.ROUNDED, 1f, false),
@@ -115,9 +135,13 @@ class SettingsCardSlicePixelTest {
     private fun setUp() {
         compose.setContent {
             val (l, s, n) = state
-            MaterialTheme(colorScheme = darkColorScheme()) {
+            MaterialTheme(colorScheme = if (l.light) lightColorScheme() else darkColorScheme()) {
                 CompositionLocalProvider(
-                    LocalThemeExtras provides ThemeExtras(shapeStyle = l.style, shapeScale = l.scale, accent1 = Color(0xFF7C4DFF), accent3 = Color(0xFF00E5FF)),
+                    LocalThemeExtras provides ThemeExtras(
+                        shapeStyle = l.style, shapeScale = l.scale, uiStyle = l.ui, card = l.card, accentEdge = l.edge,
+                        accent1 = Color(0xFF7C4DFF), accent2 = Color(0xFFFF4081), accent3 = Color(0xFF00E5FF)
+                    ),
+                    LocalTonalElevationEnabled provides !l.light,
                     LocalNeonTheme provides l.neon,
                     LocalContentColor provides Color.White
                 ) {
@@ -125,10 +149,12 @@ class SettingsCardSlicePixelTest {
                         if (!s) {
                             SettingsSection(title = "Section") { rows.take(n).forEach { it() } }
                         } else {
+                            val heights = remember(l, n) { mutableStateMapOf<String, Int>() }
+                            val keys = List(n) { "row$it" }
                             Column {
                                 SettingsSectionTitle("Section")
                                 if (n == 0) SettingsCardSlice(CardSlice.Whole) {}
-                                rows.take(n).forEachIndexed { i, row -> SettingsCardSlice(CardSlice.of(i, n)) { row() } }
+                                rows.take(n).forEachIndexed { i, row -> SettingsCardSlice(CardSlice.of(i, n), place = CardPlace(keys, i, heights)) { row() } }
                             }
                         }
                     }
@@ -150,6 +176,12 @@ class SettingsCardSlicePixelTest {
         val borderShading = look.neon && worst <= 8
         assertTrue("$look, $rowCount rows: worst $worst, $differing pixels differ$where", borderShading || (worst <= 24 && differing <= 40))
     }
+
+    @Test fun aThemesOwnCardOfSeveralRowsLooksTheSame() = themed.forEach { assertSame(it, rows.size) }
+
+    @Test fun aThemesOwnCardOfOneRowLooksTheSame() = themed.forEach { assertSame(it, 1) }
+
+    @Test fun lightCardsLookTheSame() = assertSame(Look(ThemeShapeStyle.ROUNDED, 1f, false, light = true), rows.size)
 
     @Test fun aCardOfSeveralRowsLooksTheSame() = looks.forEach { assertSame(it, rows.size) }
 
