@@ -1,5 +1,6 @@
 package com.sbro.emucorex.ui.hub
 
+import com.sbro.emucorex.ui.common.followSelected
 import com.sbro.emucorex.ui.common.FadingLazyRow
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -123,7 +124,9 @@ internal fun HubModeSwitch(
         selectedIndex = mode.ordinal,
         onSelected = { onSelected(HubMode.entries[it]) },
         segmentHeight = 40.dp,
-        modifier = Modifier.padding(horizontal = horizontalPadding, vertical = 8.dp),
+        modifier = Modifier
+            .followSelected(mode, selectedFocusRequester)
+            .padding(horizontal = horizontalPadding, vertical = 8.dp),
         selectedFocusRequester = selectedFocusRequester
     ) { index, selected ->
         val entry = HubMode.entries[index]

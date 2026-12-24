@@ -1,5 +1,6 @@
 package com.sbro.emucorex.tv
 
+import com.sbro.emucorex.ui.common.premiumFilterChipColors
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
@@ -155,11 +156,11 @@ internal fun TvWifiContent(drives: List<TvFileSource>, request: TvFileRequest, o
                 Text(stringResource(R.string.tv_files_wifi_save_to), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (request.mode == TvFileMode.MANAGE) {
                     listOf(TvFilePurpose.GAMES, TvFilePurpose.BIOS, TvFilePurpose.OTHER).forEach { each ->
-                        FilterChip(selected = purpose == each, onClick = { purpose = each }, label = { Text(ownFolderName(each.folder)) })
+                        FilterChip(selected = purpose == each, onClick = { purpose = each }, label = { Text(ownFolderName(each.folder)) }, colors = premiumFilterChipColors())
                     }
                 }
                 if (drives.size > 1) drives.forEach { each ->
-                    FilterChip(selected = drive == each, onClick = { drive = each }, label = { Text(each.drive ?: stringResource(R.string.tv_files_source_app)) })
+                    FilterChip(selected = drive == each, onClick = { drive = each }, label = { Text(each.drive ?: stringResource(R.string.tv_files_source_app)) }, colors = premiumFilterChipColors())
                 }
             }
         }

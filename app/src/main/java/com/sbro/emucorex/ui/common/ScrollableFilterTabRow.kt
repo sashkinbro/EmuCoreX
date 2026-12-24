@@ -1,5 +1,6 @@
 package com.sbro.emucorex.ui.common
 
+import com.sbro.emucorex.core.LocalTvUiEnvironment
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
@@ -82,6 +83,7 @@ fun <T> ScrollableFilterTabRow(
         state = listState,
         modifier = modifier
             .onFocusChanged { inTabs = it.hasFocus }
+            .followSelected(selectedTab, selectedTabFocusRequester)
             .fillMaxWidth()
             .padding(vertical = verticalPadding)
             .scrollEdgeFade(
@@ -120,6 +122,22 @@ fun <T> ScrollableFilterTabRow(
             )
         }
     }
+}
+
+/** On a TV the focus in a row of tabs goes along when the shoulder buttons of a gamepad change the tab. */
+@Composable
+internal fun Modifier.followSelected(selected: Any?, selectedFocusRequester: FocusRequester?): Modifier {
+    if (!LocalTvUiEnvironment.current.enabled || selectedFocusRequester == null) return this
+    var inside by remember { mutableStateOf(false) }
+    LaunchedEffect(selected) {
+        // The row may still be scrolling the tab into view.
+        repeat(20) {
+            if (!inside) return@LaunchedEffect
+            withFrameNanos { }
+            if (runCatching { selectedFocusRequester.requestFocus() }.getOrDefault(false)) return@LaunchedEffect
+        }
+    }
+    return onFocusChanged { inside = it.hasFocus }
 }
 
 /**

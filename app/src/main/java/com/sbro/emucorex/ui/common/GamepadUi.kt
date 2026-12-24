@@ -55,11 +55,12 @@ import com.sbro.emucorex.core.LocalTvUiEnvironment
 
 /**
  * Keeps D-pad traversal inside a horizontal/vertical control group on TV. Up and down, and a request for the
- * group, come into it at its chosen option, see [tvChosen].
+ * group, come into it at its chosen option, see [tvChosen]. An option of a group inside it counts only when
+ * [deep] is set.
  */
-fun Modifier.tvFocusGroup(): Modifier = composed {
+fun Modifier.tvFocusGroup(deep: Boolean = false): Modifier = composed {
     if (!LocalTvUiEnvironment.current.enabled) return@composed this
-    val group = remember { TvGroup() }
+    val group = remember { TvGroup(deep) }
     then(TvGroupElement(group))
         .focusProperties {
             onEnter = {
@@ -148,14 +149,17 @@ private const val ROW_CONTROLS = 6
 /** Marks the [chosen] option of a [tvFocusGroup]. */
 fun Modifier.tvChosen(chosen: Boolean): Modifier = if (chosen) then(TvChosenElement) else this
 
-private class TvGroup {
+private class TvGroup(private val deep: Boolean = false) {
     var node: TraversableNode? = null
 
     fun focusChosen(): Boolean {
         var focused = false
         node?.traverseDescendants(TvChosenKey) { chosen ->
             // The options of a group inside this one are chosen among themselves only.
-            if (chosen is TvGroupNode) return@traverseDescendants TraverseDescendantsAction.SkipSubtreeAndContinueTraversal
+            if (chosen is TvGroupNode) {
+                return@traverseDescendants if (deep) TraverseDescendantsAction.ContinueTraversal
+                else TraverseDescendantsAction.SkipSubtreeAndContinueTraversal
+            }
             focused = (chosen as TvChosenNode).requestFocus()
             if (focused) TraverseDescendantsAction.CancelTraversal else TraverseDescendantsAction.ContinueTraversal
         }

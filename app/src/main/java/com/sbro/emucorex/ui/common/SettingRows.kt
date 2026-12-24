@@ -37,7 +37,7 @@ internal fun NameAndChoices(spacing: Dp, modifier: Modifier = Modifier, content:
         Column(modifier, verticalArrangement = Arrangement.spacedBy(spacing)) { content() }
         return
     }
-    Layout(content, modifier.tvFocusGroup()) { measurables, constraints ->
+    Layout(content, modifier.tvFocusGroup(deep = true)) { measurables, constraints ->
         val width = constraints.maxWidth
         val loose = constraints.copy(minWidth = 0, minHeight = 0)
         val beside = measurables.size == 2 && width >= MIN_WIDTH_BESIDE.roundToPx()
