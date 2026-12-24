@@ -386,6 +386,7 @@ internal class SectionRows<E>(val env: E, private val withHidden: Boolean = fals
     )
 
     val rows = ArrayList<Row<E>>()
+    private val absent = (env as? RowsAbsent)?.absentRows.orEmpty()
     private var hidden = false
     private var shownBy: String? = null
 
@@ -396,6 +397,7 @@ internal class SectionRows<E>(val env: E, private val withHidden: Boolean = fals
         contentType: Any = "settings-row",
         content: @Composable E.() -> Unit
     ) {
+        if (key in absent) return
         rows += Row(key, contentType, terms, !hidden, shownBy, content)
     }
 

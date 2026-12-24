@@ -75,13 +75,13 @@ fun SyncedSlider(
         GamepadUiInputRouter.registerSlider(gamepad) { right -> step(right) }
         onDispose { GamepadUiInputRouter.unregisterSlider(gamepad) }
     }
-    val watch = focus.watch.onFocusEvent { focused = it.isFocused }
+    val watch = focus.watch.onFocusEvent { focused = it.isFocused }.tvChosen(true)
     val frame = focus.border(own = null, container = Color.Unspecified, content = Color.Unspecified)
     if (LocalThemeExtras.current.shapeStyle == ThemeShapeStyle.ROUNDED) {
         Slider(
             state = state,
             onValueChange = onValueChange,
-            modifier = modifier.then(watch),
+            modifier = modifier.then(watch).remoteSteps { step(it) },
             enabled = enabled,
             onValueChangeFinished = onValueChangeFinished,
             colors = colors,
@@ -112,7 +112,7 @@ fun SyncedSlider(
     Slider(
         state = state,
         onValueChange = onValueChange,
-        modifier = modifier.then(watch),
+        modifier = modifier.then(watch).remoteSteps { step(it) },
         enabled = enabled,
         onValueChangeFinished = onValueChangeFinished,
         colors = colors,

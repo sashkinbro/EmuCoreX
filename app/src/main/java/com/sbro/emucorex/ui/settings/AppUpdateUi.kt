@@ -1,5 +1,6 @@
 package com.sbro.emucorex.ui.settings
 
+import com.sbro.emucorex.ui.common.tvReadable
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -248,7 +249,10 @@ private fun ReleaseDetails(release: AppUpdateRelease) {
             )
         }
 
-        UpdateDetailCard(title = stringResource(R.string.settings_updates_release_notes_title)) {
+        UpdateDetailCard(
+            title = stringResource(R.string.settings_updates_release_notes_title),
+            modifier = Modifier.tvReadable(neonShape(18.dp))
+        ) {
             Text(
                 text = displayReleaseNotes(release.body)
                     .ifBlank { stringResource(R.string.settings_updates_release_notes_empty) },
@@ -364,10 +368,11 @@ private fun UpdateInfoRow(icon: ImageVector, title: String, body: String) {
 @Composable
 private fun UpdateDetailCard(
     title: String,
+    modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit
 ) {
     Surface(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         shape = neonShape(18.dp),
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.24f),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.62f))

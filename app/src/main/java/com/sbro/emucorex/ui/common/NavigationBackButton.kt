@@ -71,9 +71,10 @@ fun NavigationBackButton(
     tonalElevation: Dp = 0.dp,
     shadowElevation: Dp = 0.dp
 ) {
-    val tvUiEnabled = LocalTvUiEnvironment.current.enabled
+    // Every remote has a Back button, and this one would take the first focus of each page.
+    if (LocalTvUiEnvironment.current.enabled) return Spacer(modifier.size(height = 52.dp, width = 0.dp))
     Surface(
-        modifier = modifier.size(if (tvUiEnabled) 52.dp else 44.dp),
+        modifier = modifier.size(44.dp),
         shape = neonShape(14.dp),
         color = containerColor,
         tonalElevation = tonalElevation,
@@ -89,7 +90,7 @@ fun NavigationBackButton(
                 imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
                 contentDescription = stringResource(R.string.back),
                 tint = contentColor,
-                modifier = Modifier.size(if (tvUiEnabled) 22.dp else 19.dp)
+                modifier = Modifier.size(19.dp)
             )
         }
     }

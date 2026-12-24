@@ -24,20 +24,20 @@ class TvUiPolicyTest {
     }
 
     @Test
-    fun tvShellUsesScreenSpecificPaddingInsteadOfGlobalOverscan() {
-        assertEquals(0, TvUiMetrics.safeHorizontalDp(640))
-        assertEquals(0, TvUiMetrics.safeVerticalDp(360))
-        assertEquals(0, TvUiMetrics.safeHorizontalDp(960))
-        assertEquals(0, TvUiMetrics.safeVerticalDp(540))
-        assertEquals(0, TvUiMetrics.safeHorizontalDp(1920))
-        assertEquals(0, TvUiMetrics.safeVerticalDp(1080))
+    fun tvPagesStayClearOfTheEdgesSomeTvsCut() {
+        assertEquals(29, TvUiMetrics.safeHorizontalDp(960))
+        assertEquals(16, TvUiMetrics.safeVerticalDp(540))
+        for (width in listOf(1, 640, 960, 1280, 1920, 3840)) assertTrue(TvUiMetrics.safeHorizontalDp(width) in 16..48)
+        for (height in listOf(1, 360, 540, 720, 1080, 2160)) assertTrue(TvUiMetrics.safeVerticalDp(height) in 10..27)
     }
 
     @Test
-    fun tvNavigationAndContentReservationStayBounded() {
-        assertEquals(248, TvUiMetrics.navigationWidthDp(640))
-        assertEquals(288, TvUiMetrics.navigationWidthDp(960))
-        assertEquals(288, TvUiMetrics.contentReservedWidthDp(960))
-        assertEquals(360, TvUiMetrics.navigationWidthDp(1920))
+    fun tvMenuIsAStripThatOpensOverThePage() {
+        for (width in listOf(640, 960, 1280, 1920)) {
+            val strip = TvUiMetrics.navigationWidthDp(width)
+            assertEquals(76, strip)
+            assertTrue(TvUiMetrics.navigationExpandedWidthDp(width) in 260..380)
+            assertEquals(TvUiMetrics.safeHorizontalDp(width) + strip, TvUiMetrics.contentReservedWidthDp(width))
+        }
     }
 }

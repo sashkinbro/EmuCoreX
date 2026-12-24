@@ -61,21 +61,25 @@ object TvUiPolicy {
     }
 }
 
-/** TV layout dimensions. Screens provide their own content padding; no global overscan crop. */
+/** TV layout dimensions. */
 object TvUiMetrics {
-    @Suppress("UNUSED_PARAMETER")
+    /** Kept free at the sides: some TVs still cut the edges of the picture. */
     fun safeHorizontalDp(screenWidthDp: Int): Int =
-        0
+        (screenWidthDp.coerceAtLeast(1) * 0.03f).roundToInt().coerceIn(16, 48)
 
-    @Suppress("UNUSED_PARAMETER")
     fun safeVerticalDp(screenHeightDp: Int): Int =
-        0
+        (screenHeightDp.coerceAtLeast(1) * 0.03f).roundToInt().coerceIn(10, 27)
 
-    fun navigationWidthDp(screenWidthDp: Int): Int =
-        (screenWidthDp.coerceAtLeast(1) * 0.30f).roundToInt().coerceIn(248, 360)
+    /** The strip of icons beside a page. */
+    @Suppress("UNUSED_PARAMETER")
+    fun navigationWidthDp(screenWidthDp: Int): Int = 76
+
+    /** The menu the strip opens into, over the page. */
+    fun navigationExpandedWidthDp(screenWidthDp: Int): Int =
+        (screenWidthDp.coerceAtLeast(1) * 0.32f).roundToInt().coerceIn(260, 380)
 
     fun contentReservedWidthDp(screenWidthDp: Int): Int =
-        safeHorizontalDp(screenWidthDp) * 2 + navigationWidthDp(screenWidthDp)
+        safeHorizontalDp(screenWidthDp) + navigationWidthDp(screenWidthDp)
 }
 
 val LocalTvUiEnvironment = staticCompositionLocalOf { TvUiEnvironment() }

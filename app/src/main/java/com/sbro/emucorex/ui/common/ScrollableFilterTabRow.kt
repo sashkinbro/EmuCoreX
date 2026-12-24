@@ -15,7 +15,14 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.focus.onFocusChanged
+import com.sbro.emucorex.tv.LocalPageFocused
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
@@ -66,9 +73,15 @@ fun <T> ScrollableFilterTabRow(
         }
     }
 
+    // On a TV, Back climbs from deep in a tab to the tabs first.
+    var inTabs by remember { mutableStateOf(false) }
+    if (selectedTabFocusRequester != null) {
+        BackHandler(enabled = LocalPageFocused.current && !inTabs) { selectedTabFocusRequester.requestFocus() }
+    }
     LazyRow(
         state = listState,
         modifier = modifier
+            .onFocusChanged { inTabs = it.hasFocus }
             .fillMaxWidth()
             .padding(vertical = verticalPadding)
             .scrollEdgeFade(

@@ -1,5 +1,6 @@
 package com.sbro.emucorex.ui.settings
 
+import com.sbro.emucorex.core.LocalTvUiEnvironment
 import android.content.Intent
 import android.provider.Settings as AndroidSettings
 import androidx.compose.foundation.BorderStroke
@@ -177,12 +178,14 @@ internal fun SettingsListBuilder<SettingsTabEnv>.multiplayerTab() {
             )
         }
         row("local-wifi", searchAs(R.string.settings_network_open_wifi_settings, R.string.settings_network_open_wifi_settings_desc)) {
+            val networkSettings = if (LocalTvUiEnvironment.current.enabled) AndroidSettings.ACTION_WIFI_SETTINGS
+            else AndroidSettings.ACTION_WIRELESS_SETTINGS
             SettingsItem(
                 icon = Icons.Rounded.Link,
                 label = stringResource(R.string.settings_network_open_wifi_settings),
                 value = stringResource(R.string.settings_network_open_wifi_settings_desc),
                 onClick = {
-                    val _ = runCatching { context.startActivity(Intent(AndroidSettings.ACTION_WIRELESS_SETTINGS)) }
+                    val _ = runCatching { context.startActivity(Intent(networkSettings)) }
                 }
             )
         }

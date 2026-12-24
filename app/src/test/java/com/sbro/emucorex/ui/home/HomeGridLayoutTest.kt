@@ -36,7 +36,7 @@ class HomeGridLayoutTest {
             contentReservedWidthDp = TvUiMetrics.contentReservedWidthDp(widthDp)
         )
 
-        assertEquals(6, columns)
+        assertEquals(8, columns)
     }
 
     @Test

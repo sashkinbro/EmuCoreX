@@ -38,6 +38,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
@@ -50,6 +51,7 @@ import com.sbro.emucorex.MainActivity
 import com.sbro.emucorex.R
 import com.sbro.emucorex.core.BiosValidator
 import com.sbro.emucorex.core.DocumentPathResolver
+import com.sbro.emucorex.core.LocalTvUiEnvironment
 import com.sbro.emucorex.core.UiSoundManager
 import com.sbro.emucorex.data.AppPreferences
 import com.sbro.emucorex.data.CoverArtRepository
@@ -68,6 +70,7 @@ import com.sbro.emucorex.ps2ui.Ps2ShellNative
 import com.sbro.emucorex.ps2ui.Ps2ShellSurfaceRenderer
 import com.sbro.emucorex.ps2ui.Ps2TextRasterizer
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -78,6 +81,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import kotlin.math.abs
+import kotlin.time.Duration.Companion.milliseconds
 
 private data class Ps2ResolvedGame(
     val title: String,
@@ -163,6 +167,7 @@ private val PS2_STRING_BINDINGS: List<Pair<String, Int>> = listOf(
     "ps2ui_hint_back" to R.string.ps2ui_hint_back,
     "ps2ui_hint_tab" to R.string.ps2ui_hint_tab,
     "ps2ui_hint_change" to R.string.ps2ui_hint_change,
+    "ps2ui_hint_hold_ok" to R.string.ps2ui_hint_hold_ok,
     "ps2ui_btn_start" to R.string.ps2ui_btn_start,
     "ps2ui_btn_continue" to R.string.ps2ui_btn_continue,
     "ps2ui_btn_options" to R.string.ps2ui_btn_options,
@@ -336,7 +341,7 @@ private fun hasPhysicalGamepadConnected(): Boolean = runCatching {
     }
 }.getOrDefault(false)
 
-private fun readSystemSnapshot(context: Context, biosValid: Boolean): Ps2SystemSnapshot {
+private fun readSystemSnapshot(context: Context, biosValid: Boolean, isTv: Boolean): Ps2SystemSnapshot {
     val batteryIntent = runCatching {
         context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
     }.getOrNull()
@@ -345,7 +350,12 @@ private fun readSystemSnapshot(context: Context, biosValid: Boolean): Ps2SystemS
     val status = batteryIntent?.getIntExtra(BatteryManager.EXTRA_STATUS, -1) ?: -1
     val charging = status == BatteryManager.BATTERY_STATUS_CHARGING ||
         status == BatteryManager.BATTERY_STATUS_FULL
-    val pct = if (scale > 0 && lvl >= 0) (lvl * 100) / scale else 100
+    val hasBattery = batteryIntent?.getBooleanExtra(BatteryManager.EXTRA_PRESENT, true) != false
+    val pct = when {
+        !hasBattery && isTv -> -1
+        scale > 0 && lvl >= 0 -> (lvl * 100) / scale
+        else -> 100
+    }
 
     val wifiConnected = runCatching {
         val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
@@ -503,6 +513,7 @@ fun Ps2ShellScreen(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
+    val tv = LocalTvUiEnvironment.current.enabled
     val lifecycleOwner = LocalLifecycleOwner.current
     val coroutineScope = rememberCoroutineScope()
     val localeTag = context.resources.configuration.locales.toLanguageTags()
@@ -744,7 +755,7 @@ fun Ps2ShellScreen(
 
     fun refreshSystemStatusAsync(targetSurface: GLSurfaceView) {
         coroutineScope.launch(Dispatchers.IO) {
-            val snap = readSystemSnapshot(context, currentBiosValid.value)
+            val snap = readSystemSnapshot(context, currentBiosValid.value, tv)
             Ps2ShellSessionCache.lastSystemSnapshot = snap
             targetSurface.queueEvent { pushSystemSnapshotToNative(snap) }
         }
@@ -752,7 +763,7 @@ fun Ps2ShellScreen(
 
     fun syncTouchModeOnGlThread() {
         val touchEnabled = shellPrefs.getBoolean("touch_controls", true)
-        val touchActive = touchEnabled && !hasPhysicalGamepadConnected()
+        val touchActive = touchEnabled && !tv && !hasPhysicalGamepadConnected()
         val tutorialShown = shellPrefs.getBoolean("touch_tutorial_shown", false)
         val showGuide = touchActive && !tutorialShown
         if (showGuide) {
@@ -790,6 +801,9 @@ fun Ps2ShellScreen(
         true
     }
 
+    // Until a key is pressed: a remote, unless a gamepad is connected.
+    val remoteInUse = remember { booleanArrayOf(tv && !hasPhysicalGamepadConnected()) }
+
     val surface = remember(context) {
         var downX = 0f
         var downY = 0f
@@ -809,6 +823,7 @@ fun Ps2ShellScreen(
                     pushStringsToNative(context)
                     pushSettingsToNativeOnGlThread()
                     pushSystemStatusOnGlThread()
+                    if (tv) Ps2ShellNative.nativeSetTvMode(true, remoteInUse[0])
                     syncTouchModeOnGlThread()
 
                     val gamesSnap = currentResolvedGames.value
@@ -1143,6 +1158,13 @@ fun Ps2ShellScreen(
             currentExit.value()
         }
 
+        if (tv) {
+            Ps2ShellHost.setRemoteListener { remote ->
+                remoteInUse[0] = remote
+                surface.queueEvent { Ps2ShellNative.nativeSetTvMode(true, remote) }
+            }
+        }
+
         Ps2ShellHost.setKeyListener { code ->
             surface.queueEvent {
                 Ps2ShellNative.nativeKey(code)
@@ -1191,6 +1213,7 @@ fun Ps2ShellScreen(
             Ps2ShellHost.setExitListener(null)
             Ps2ShellHost.setNavigationListener(null)
             Ps2ShellHost.setKeyListener(null)
+            Ps2ShellHost.setRemoteListener(null)
         }
     }
 
@@ -1231,6 +1254,14 @@ fun Ps2ShellScreen(
         }
     }
 
+    if (tv) {
+        // With no saves at all the list never changes, and the page would say for ever that it is reading them.
+        LaunchedEffect(saveStates, savesRevision) {
+            while (!Ps2ShellSessionCache.hasLoadedSaves) delay(200.milliseconds)
+            surface.queueEvent { Ps2ShellNative.nativeSetSavesLoading(false) }
+        }
+    }
+
     LaunchedEffect(memoryCardBundle) {
         val bundle = memoryCardBundle
         surface.queueEvent {
@@ -1265,6 +1296,19 @@ fun Ps2ShellScreen(
 
     LaunchedEffect(biosValidState) {
         refreshSystemStatusAsync(surface)
+    }
+
+    // Opened with a remote nothing else may move on the screen: the surface needs one more frame to appear, and one
+    // after the page has come in, or it stays as small as it was on the way.
+    if (tv) {
+        LaunchedEffect(surface) {
+            repeat(12) {
+                withFrameNanos { }
+                surface.requestLayout()
+                surface.invalidate()
+                delay(60.milliseconds)
+            }
+        }
     }
 
     AndroidView(

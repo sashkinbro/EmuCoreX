@@ -1,5 +1,6 @@
 package com.sbro.emucorex.ui.theme.style
 
+import com.sbro.emucorex.core.LocalTvUiEnvironment
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -39,6 +40,7 @@ import com.sbro.emucorex.data.theme.SwitchVariant
 import com.sbro.emucorex.data.theme.UiStyle
 import com.sbro.emucorex.ui.common.focusFrame
 import com.sbro.emucorex.ui.common.rememberControlFocus
+import com.sbro.emucorex.ui.common.tvChosen
 import com.sbro.emucorex.ui.theme.LocalThemeExtras
 import androidx.compose.material3.FilterChip as M3FilterChip
 import androidx.compose.material3.Switch as M3Switch
@@ -93,7 +95,7 @@ fun FilterChip(
         selected = selected,
         onClick = onClick,
         label = label,
-        modifier = modifier.then(focus.watch).then(chipDecoration(selected, effectiveShape)),
+        modifier = modifier.then(focus.watch).tvChosen(selected).then(chipDecoration(selected, effectiveShape)),
         enabled = enabled,
         leadingIcon = leadingIcon,
         trailingIcon = trailingIcon,
@@ -148,10 +150,12 @@ fun Switch(
     val toggle = if (onCheckedChange != null) {
         Modifier.toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onCheckedChange)
     } else Modifier
+    // On the accent color of a switch that is on, a frame of that color would not show.
+    val outlined = checked && LocalTvUiEnvironment.current.enabled
     // components.switch overrides the style's own switch drawing.
     when (extras.switch) {
         SwitchVariant.TRACK -> {
-            M3Switch(checked, onCheckedChange, modifier.focusFrame(CircleShape, SwitchBody), thumbContent, enabled, colors, interactionSource)
+            M3Switch(checked, onCheckedChange, modifier.focusFrame(CircleShape, SwitchBody, outlined), thumbContent, enabled, colors, interactionSource)
             return
         }
         SwitchVariant.CHECKBOX -> {
@@ -209,6 +213,6 @@ fun Switch(
         ) {
             Box(Modifier.size(20.dp).background(if (checked) scheme.onPrimary else scheme.outline))
         }
-        else -> M3Switch(checked, onCheckedChange, modifier.focusFrame(CircleShape, SwitchBody), thumbContent, enabled, colors, interactionSource)
+        else -> M3Switch(checked, onCheckedChange, modifier.focusFrame(CircleShape, SwitchBody, outlined), thumbContent, enabled, colors, interactionSource)
     }
 }

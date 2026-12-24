@@ -6,6 +6,7 @@ import android.os.SystemClock
 import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.MotionEvent
+import android.view.ViewConfiguration
 import kotlin.math.abs
 
 /**
@@ -25,6 +26,7 @@ object Ps2ShellHost {
     const val KEY_PREV_TAB = 8
     const val KEY_NEXT_TAB = 9
     const val KEY_START = 10
+    const val KEY_HOLD_CONFIRM = 11
 
     const val ACTION_CYCLE_SLOT = 1
     const val ACTION_SWAP_SLOTS = 2
@@ -70,6 +72,18 @@ object Ps2ShellHost {
 
     @Volatile
     var swapConfirmButton: Boolean = false
+
+    /** On a TV: told whether the keys come from a remote, which has the arrows, OK and Back only. */
+    @Volatile
+    private var remoteListener: ((Boolean) -> Unit)? = null
+    private var lastFromRemote: Boolean? = null
+    private var okHeld = false
+    private val okHoldReached = Runnable {
+        if (okHeld) {
+            okHeld = false
+            keyListener?.invoke(KEY_HOLD_CONFIRM)
+        }
+    }
 
     private var lastKeyRepeatTimeMs = 0L
     private var lastRepeatedKeyCode = -1
@@ -118,6 +132,44 @@ object Ps2ShellHost {
         }
     }
 
+    /** Set on a TV only. A remote's OK then acts when it is let go, or as the options key when it is held. */
+    fun setRemoteListener(listener: ((Boolean) -> Unit)?) {
+        remoteListener = listener
+        lastFromRemote = null
+        okHeld = false
+        mainHandler.removeCallbacks(okHoldReached)
+    }
+
+    private fun noteSource(fromRemote: Boolean) {
+        if (lastFromRemote == fromRemote) return
+        lastFromRemote = fromRemote
+        remoteListener?.invoke(fromRemote)
+    }
+
+    private fun isRemote(event: KeyEvent): Boolean {
+        val sources = event.device?.sources ?: return true
+        return (sources and InputDevice.SOURCE_GAMEPAD) != InputDevice.SOURCE_GAMEPAD &&
+            (sources and InputDevice.SOURCE_JOYSTICK) != InputDevice.SOURCE_JOYSTICK
+    }
+
+    /** The OK of a remote. False for every other key. */
+    private fun handleRemoteOk(event: KeyEvent, listener: (Int) -> Unit): Boolean {
+        val ok = event.keyCode == KeyEvent.KEYCODE_DPAD_CENTER || event.keyCode == KeyEvent.KEYCODE_ENTER ||
+            event.keyCode == KeyEvent.KEYCODE_NUMPAD_ENTER
+        if (!ok) return false
+        if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+            okHeld = true
+            mainHandler.removeCallbacks(okHoldReached)
+            mainHandler.postDelayed(okHoldReached, ViewConfiguration.getLongPressTimeout().toLong())
+        } else if (event.action == KeyEvent.ACTION_UP) {
+            mainHandler.removeCallbacks(okHoldReached)
+            // The OK that opened the shell is let go here, but was not pressed here.
+            if (okHeld && !event.isCanceled) listener(KEY_CONFIRM)
+            okHeld = false
+        }
+        return true
+    }
+
     @JvmStatic
     fun onGameLaunch(gamePath: String) {
         mainHandler.post { gameLaunchListener?.invoke(gamePath) }
@@ -162,6 +214,11 @@ object Ps2ShellHost {
 
     fun handleKeyEvent(event: KeyEvent): Boolean {
         val listener = keyListener ?: return false
+        if (remoteListener != null) {
+            val fromRemote = isRemote(event)
+            if (event.action == KeyEvent.ACTION_DOWN) noteSource(fromRemote)
+            if (fromRemote && handleRemoteOk(event, listener)) return true
+        }
         val mappedCode = mapKeyCode(event.keyCode) ?: return false
         if (event.action == KeyEvent.ACTION_UP) {
             if (event.keyCode == lastRepeatedKeyCode) {
@@ -215,6 +272,7 @@ object Ps2ShellHost {
         if (dir != activeAxisDirection || (now - lastAxisRepeatTimeMs) >= AXIS_REPEAT_INTERVAL_MS) {
             activeAxisDirection = dir
             lastAxisRepeatTimeMs = now
+            if (remoteListener != null) noteSource(false)
             listener(dir)
         }
         return true

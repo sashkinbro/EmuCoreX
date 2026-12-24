@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.sbro.emucorex.data.theme.UiStyle
+import com.sbro.emucorex.ui.common.tvDialogContent
 import com.sbro.emucorex.ui.common.focusFrame
 import com.sbro.emucorex.ui.theme.LocalThemeExtras
 import com.sbro.emucorex.ui.theme.neon.neonShape
@@ -199,7 +200,7 @@ fun DropdownMenu(
         androidx.compose.material3.DropdownMenu(
             expanded = expanded,
             onDismissRequest = onDismissRequest,
-            modifier = Modifier.themePattern(menuShape).then(modifier),
+            modifier = Modifier.themePattern(menuShape).then(modifier).tvDialogContent(),
             offset = offset,
             scrollState = scrollState,
             properties = properties,

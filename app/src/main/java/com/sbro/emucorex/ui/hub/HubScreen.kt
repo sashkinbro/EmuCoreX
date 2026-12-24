@@ -1,5 +1,10 @@
 package com.sbro.emucorex.ui.hub
 
+import com.sbro.emucorex.tv.LocalPageFocused
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.grid.LazyGridPrefetchStrategy
+import com.sbro.emucorex.tv.tvBackToTop
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
@@ -184,13 +189,27 @@ fun HubScreen(
         }
     }
 
+    // On a TV the search button leads straight to the field, and Back closes it.
+    val searchFocus = remember { FocusRequester() }
+    var searchOpening by remember { mutableStateOf(false) }
+    LaunchedEffect(searchOpening) {
+        if (!searchOpening) return@LaunchedEffect
+        withFrameNanos { }
+        val _ = runCatching { searchFocus.requestFocus() }
+        searchOpening = false
+    }
+    BackHandler(enabled = tvUiEnabled && searchVisible && backEnabled && LocalPageFocused.current) {
+        searchVisible = false
+        viewModel.clearSearch()
+    }
+
     ProvideGamepadShoulderActions(
         enabled = !searchVisible,
         onPrevious = viewModel::toggleMode,
         onNext = viewModel::toggleMode
     )
     LaunchedEffect(uiState.mode, shouldRequestGamepadFocus) {
-        if (shouldRequestGamepadFocus) {
+        if (shouldRequestGamepadFocus && !tvUiEnabled) {
             withFrameNanos { }
             val _ = runCatching { selectedTabFocusRequester.requestFocus() }
         }
@@ -222,9 +241,13 @@ fun HubScreen(
     ) {
         // Text without an explicit color must read on the screen background, not default to black.
         androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides MaterialTheme.colorScheme.onBackground) {
-        val gridState = rememberSaveable(saver = LazyGridState.Saver) { LazyGridState() }
+        // The newer prefetching of Compose 1.13 crashes on a grid with a sticky header.
+        @OptIn(ExperimentalFoundationApi::class)
+        @Suppress("DEPRECATION")
+        val gridState = rememberLazyGridState(prefetchStrategy = remember { LazyGridPrefetchStrategy() })
         val hubTabsPinned = rememberStickyTabHeaderPinned(gridState, "hub-tabs")
         val listMode = "${uiState.mode.name}:${section?.name}:${uiState.sortOrder.name}:${uiState.productFilter.name}:${uiState.featuredOnly}:${storeFilters.modeKey}"
+        val listShown = remember { booleanArrayOf(listActive) }
         var lastListMode by rememberSaveable { mutableStateOf(listMode) }
         val showScrollToTop by remember {
             derivedStateOf {
@@ -232,9 +255,16 @@ fun HubScreen(
             }
         }
         LaunchedEffect(listMode) {
+            val wasList = listShown[0]
+            listShown[0] = listActive
             if (lastListMode != listMode) {
                 gridState.scrollToItem(0)
                 lastListMode = listMode
+                // On a TV a closed section leaves the remote at the tabs, where the page starts.
+                if (tvUiEnabled && !storeActive && !listActive && wasList) {
+                    withFrameNanos { }
+                    val _ = runCatching { selectedTabFocusRequester.requestFocus() }
+                }
             }
         }
         val hubRefreshing = uiState.showRefreshIndicator || storeRefreshing
@@ -243,6 +273,8 @@ fun HubScreen(
             isRefreshing = hubRefreshing,
             onRefresh = refreshAll,
             state = pullState,
+            // Nothing can pull on a TV, but a press that scrolls the page would leave the circle half pulled out.
+            enabled = !tvUiEnabled,
             modifier = Modifier.fillMaxSize(),
             // The default container is surfaceContainerHigh, which reads as a lighter disc than every
             // card in the app; match the card surface instead.
@@ -285,6 +317,7 @@ fun HubScreen(
                             onBackClick = { if (!(storeActive && storeFilters.closeShelf()) && !viewModel.closeSection()) onBackClick() },
                             onSearchClick = {
                                 searchVisible = !searchVisible
+                                searchOpening = tvUiEnabled && searchVisible
                                 if (!searchVisible) viewModel.clearSearch()
                             },
                             onMoreClick = { panelVisible = true },
@@ -304,7 +337,7 @@ fun HubScreen(
                             OutlinedTextField(
                                 value = uiState.searchQuery,
                                 onValueChange = viewModel::setSearchQuery,
-                                modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp),
+                                modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp).focusRequester(searchFocus),
                                 singleLine = true,
                                 shape = neonShape(18.dp),
                                 label = { Text(stringResource(R.string.hub_search)) },
@@ -553,6 +586,7 @@ internal fun HubScrollToTopButton(
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
+    if (tvBackToTop(visible, onClick)) return
     AnimatedVisibility(
         visible = visible,
         enter = fadeIn(tween(180)) + scaleIn(tween(180)),

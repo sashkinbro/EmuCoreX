@@ -1,6 +1,13 @@
 package com.sbro.emucorex.ui.emulation
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import com.sbro.emucorex.core.LocalTvUiEnvironment
+import com.sbro.emucorex.ui.common.tvChosen
 import android.net.Uri
+import com.sbro.emucorex.ui.common.tvDialogContent
 import com.sbro.emucorex.ui.common.dialogCutoutPadding
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -255,7 +262,7 @@ private fun ShaderSelectionCard(
                 }
             }
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().tvFocusGroup(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
@@ -270,7 +277,7 @@ private fun ShaderSelectionCard(
                     checked = selection.effectiveEnabled,
                     onCheckedChange = onSetEnabled,
                     enabled = canEnable || selection.effectiveEnabled,
-                    modifier = Modifier.scale(0.85f),
+                    modifier = Modifier.tvChosen(true).scale(0.85f),
                     colors = androidx.compose.material3.SwitchDefaults.colors(
                         checkedThumbColor = MaterialTheme.colorScheme.primary,
                         checkedTrackColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)
@@ -615,6 +622,27 @@ private fun ShaderPresetPickerDialog(
         groups.firstOrNull { it.key == expandedCategoryKey }
     }
 
+    // On a TV the focus goes along: into a category to its chosen preset, and back to the category it came from.
+    val tv = LocalTvUiEnvironment.current.enabled
+    val rowFocus = remember { FocusRequester() }
+    var leftCategoryKey by remember { mutableStateOf<String?>(null) }
+    val focusedPath = expandedGroup?.options?.let { options ->
+        (options.firstOrNull { it.first == selectedPath } ?: options.firstOrNull())?.first
+    }
+    LaunchedEffect(expandedCategoryKey) {
+        if (!tv || expandedCategoryKey == null && leftCategoryKey == null) return@LaunchedEffect
+        expandedGroup?.let { group ->
+            leftCategoryKey = group.key
+            // The heading, the search field and the category's own row come before its presets.
+            val chosen = group.options.indexOfFirst { it.first == focusedPath }
+            listState.scrollToItem(if (chosen < 4) 2 else chosen + 1)
+        }
+        repeat(20) {
+            withFrameNanos { }
+            if (runCatching { rowFocus.requestFocus() }.getOrDefault(false)) return@LaunchedEffect
+        }
+    }
+
     LaunchedEffect(query) {
         expandedCategoryKey = null
         restoreCategoryScroll = false
@@ -628,7 +656,7 @@ private fun ShaderPresetPickerDialog(
             expandedCategoryKey != null -> {
                 // The header and the search field are the first two items.
                 // Scroll them out of the way so presets use the whole dialog.
-                listState.scrollToItem(2)
+                if (!tv) listState.scrollToItem(2)
             }
             restoreCategoryScroll -> {
                 restoreCategoryScroll = false
@@ -653,6 +681,10 @@ private fun ShaderPresetPickerDialog(
                 .padding(start = 12.dp, top = 10.dp, end = 12.dp, bottom = 8.dp),
             contentAlignment = Alignment.Center
         ) {
+            BackHandler(enabled = tv && expandedGroup != null) {
+                restoreCategoryScroll = true
+                expandedCategoryKey = null
+            }
             val isLandscape = maxWidth > maxHeight
             Surface(
                 modifier = Modifier
@@ -671,7 +703,7 @@ private fun ShaderPresetPickerDialog(
                         state = listState,
                         modifier = Modifier
                             .fillMaxSize()
-                            .tvFocusGroup(),
+                            .tvDialogContent(),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp)
                     ) {
@@ -765,6 +797,7 @@ private fun ShaderPresetPickerDialog(
                             }
                             items(items = groups, key = { "shader-group:" + it.key }) { group ->
                                 ShaderCategoryCard(
+                                    modifier = if (group.key == leftCategoryKey) Modifier.focusRequester(rowFocus) else Modifier,
                                     group = group,
                                     selected = group.options.any { (path, _) -> path == selectedPath },
                                     onClick = {
@@ -807,6 +840,7 @@ private fun ShaderPresetPickerDialog(
                                 key = { (path, _) -> "shader-option:" + path.ifEmpty { "none" } }
                             ) { (path, label) ->
                                 ShaderOptionRow(
+                                    modifier = if (path == focusedPath) Modifier.focusRequester(rowFocus) else Modifier,
                                     path = path,
                                     label = if (expandedGroup.stripsCategoryPrefix) {
                                         label.substringAfter('/')
@@ -842,6 +876,7 @@ private fun ShaderPresetPickerDialog(
 
 @Composable
 private fun ShaderCategoryCard(
+    modifier: Modifier = Modifier,
     group: ShaderPresetDialogGroup,
     selected: Boolean,
     onClick: () -> Unit
@@ -849,8 +884,9 @@ private fun ShaderCategoryCard(
     val shape = neonShape(16.dp)
     Surface(
         onClick = onClick,
-        modifier = Modifier
-            .fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .tvChosen(selected),
         shape = shape,
         color = if (selected) {
             MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.34f)
@@ -915,6 +951,7 @@ private fun ShaderCategoryCard(
 
 @Composable
 private fun ShaderOptionRow(
+    modifier: Modifier = Modifier,
     path: String,
     label: String,
     selected: Boolean,
@@ -923,8 +960,9 @@ private fun ShaderOptionRow(
     val shape = neonShape(14.dp)
     Surface(
         onClick = { onSelect(path) },
-        modifier = Modifier
-            .fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .tvChosen(selected),
         shape = shape,
         color = if (selected) {
             MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f)

@@ -6,6 +6,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
+import com.sbro.emucorex.ui.common.tvDialogContent
 import com.sbro.emucorex.ui.common.focusFrame
 import com.sbro.emucorex.ui.theme.style.IconButton
 import com.sbro.emucorex.ui.theme.style.TextButton
@@ -264,7 +265,7 @@ private fun TextureDialog(onDismiss: () -> Unit, content: @Composable ColumnScop
             Surface(modifier = Modifier.widthIn(max = 620.dp).fillMaxWidth().heightIn(max = maxHeight),
                 shape = neonShape(28.dp), color = MaterialTheme.colorScheme.surface,
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
-                Column(content = content)
+                Column(Modifier.tvDialogContent(), content = content)
             }
         }
     }

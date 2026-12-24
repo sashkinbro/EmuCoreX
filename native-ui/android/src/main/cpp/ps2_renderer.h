@@ -164,7 +164,8 @@ enum KeyCode {
     KEY_SECONDARY = 7,
     KEY_PREV_TAB = 8,
     KEY_NEXT_TAB = 9,
-    KEY_START = 10
+    KEY_START = 10,
+    KEY_HOLD_CONFIRM = 11  // OK held on a TV remote
 };
 
 enum McActionCode {
@@ -214,6 +215,7 @@ public:
     void Draw();
 
     void OnKey(int key);
+    void RunCardTool(int tool);
     void OnTouchDown(float normX, float normY);
     void OnTouchMove(float normX, float normY);
     void OnTouchUp(float normX, float normY);
@@ -241,6 +243,9 @@ public:
     void SetSettings(const ShellSettings& settings);
     void SetSystemStatus(const SystemStatus& status);
     void SetTouchMode(bool active, bool showTutorial);
+    // tv: a TV has no touch, and everything must be within reach of the arrows.
+    // remote: the last key came from a remote, which has no more than the arrows, OK and Back.
+    void SetTvMode(bool tv, bool remote);
     void SetGamesLoading(bool loading);
     void SetSavesLoading(bool loading);
     void TriggerTransition(int kind); // 0 = initial/boot, 1 = returned from game
@@ -723,7 +728,9 @@ private:
     int mc_focus_pane_ = 0;   // 0 = Grid / Cards, 1 = Action Buttons
     int mc_action_idx_ = 0;
     int mc_card_slot_idx_ = 0; // 0 = Slot 1, 1 = Slot 2
-    int mc_card_pane_ = 0;   // 0 = Top Slots (1 & 2), 1 = Available Card List
+    int mc_card_pane_ = 0;   // 0 = Top Slots (1 & 2), 1 = Available Card List, 2 = Toolbar (TV only)
+    int mc_tool_idx_ = 0;    // The button of the toolbar in focus (TV only)
+    bool mc_tabs_focused_ = false; // The focus is on the tabs above the page (TV only)
     int mc_card_list_idx_ = 0;
     float mc_card_scroll_y_ = 0.0f;
     float mc_card_scroll_target_y_ = 0.0f;
@@ -747,6 +754,8 @@ private:
 
     // Touch Tracking
     bool touch_mode_active_ = false;
+    bool tv_mode_ = false;
+    bool remote_mode_ = false;
     bool touch_dragging_ = false;
     bool touch_moved_ = false;
     float touch_down_vx_ = 0.0f;

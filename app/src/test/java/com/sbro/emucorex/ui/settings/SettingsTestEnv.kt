@@ -13,9 +13,11 @@ internal fun settingsTestEnv(
     app: Application,
     viewModel: SettingsViewModel,
     ui: SettingsUiState,
-    link: InternetLinkState = InternetLinkState()
+    link: InternetLinkState = InternetLinkState(),
+    absentRows: Set<String> = emptySet()
 ): SettingsTabEnv {
     return SettingsTabEnv(
+        absentRows = absentRows,
         viewModel = viewModel,
         context = app,
         callbacks = SettingsTabCallbacks(),

@@ -1,5 +1,8 @@
 package com.sbro.emucorex.ui.projects
 
+import com.sbro.emucorex.core.LocalTvUiEnvironment
+import androidx.compose.ui.platform.UriHandler
+import androidx.compose.ui.platform.LocalUriHandler
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
@@ -76,6 +79,10 @@ private fun openLink(context: Context, url: String, failedMessage: String) {
         Toast.makeText(context, failedMessage, Toast.LENGTH_SHORT).show()
     }
 }
+
+/** On a TV links go through the app's own handler: it shows a code for the phone. */
+@Composable
+private fun rememberTvLinks(): UriHandler? = LocalUriHandler.current.takeIf { LocalTvUiEnvironment.current.enabled }
 
 private fun openPlay(context: Context, project: OurProject, failedMessage: String) {
     val market = Intent(Intent.ACTION_VIEW, Uri.parse(project.playMarketUrl))
@@ -210,6 +217,7 @@ private fun ProjectCard(
     failedMessage: String,
     modifier: Modifier = Modifier
 ) {
+    val tvLinks = rememberTvLinks()
     val shape = neonShape(18.dp)
     Surface(
         modifier = modifier.focusFrame(shape).focusable(),
@@ -261,19 +269,19 @@ private fun ProjectCard(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 if (project.onGooglePlay) {
-                    Button(onClick = { openPlay(context, project, failedMessage) }, shape = neonButtonShape()) {
+                    Button(onClick = { if (tvLinks != null) tvLinks.openUri(project.playUrl) else openPlay(context, project, failedMessage) }, shape = neonButtonShape()) {
                         Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.size(6.dp))
                         Text(stringResource(R.string.projects_google_play))
                     }
                 }
-                Button(onClick = { openLink(context, project.githubUrl, failedMessage) }, shape = neonButtonShape(), colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = GitHubButtonColor, contentColor = Color.White), border = GitHubButtonBorder) {
+                Button(onClick = { if (tvLinks != null) tvLinks.openUri(project.githubUrl) else openLink(context, project.githubUrl, failedMessage) }, shape = neonButtonShape(), colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = GitHubButtonColor, contentColor = Color.White), border = GitHubButtonBorder) {
                     Icon(Icons.Rounded.Code, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.size(6.dp))
                     Text(stringResource(R.string.projects_github))
                 }
                 project.websiteUrl?.let { site ->
-                    OutlinedButton(onClick = { openLink(context, site, failedMessage) }, shape = neonButtonShape()) {
+                    OutlinedButton(onClick = { if (tvLinks != null) tvLinks.openUri(site) else openLink(context, site, failedMessage) }, shape = neonButtonShape()) {
                         Icon(Icons.Rounded.Language, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.size(6.dp))
                         Text(stringResource(R.string.projects_website))
@@ -287,6 +295,7 @@ private fun ProjectCard(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ProjectsFooter(context: Context, failedMessage: String) {
+    val tvLinks = rememberTvLinks()
     Surface(
         modifier = Modifier
             .widthIn(max = 1000.dp)
@@ -314,7 +323,7 @@ private fun ProjectsFooter(context: Context, failedMessage: String) {
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Button(
-                    onClick = { openLink(context, OUR_PROJECTS_PATREON_URL, failedMessage) },
+                    onClick = { if (tvLinks != null) tvLinks.openUri(OUR_PROJECTS_PATREON_URL) else openLink(context, OUR_PROJECTS_PATREON_URL, failedMessage) },
                     shape = neonButtonShape(),
                     colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = PatreonCoral, contentColor = Color.White)
                 ) {
@@ -323,7 +332,7 @@ private fun ProjectsFooter(context: Context, failedMessage: String) {
                     Text(stringResource(R.string.projects_patreon))
                 }
                 Button(
-                    onClick = { openLink(context, OUR_PROJECTS_GITHUB_PROFILE_URL, failedMessage) },
+                    onClick = { if (tvLinks != null) tvLinks.openUri(OUR_PROJECTS_GITHUB_PROFILE_URL) else openLink(context, OUR_PROJECTS_GITHUB_PROFILE_URL, failedMessage) },
                     shape = neonButtonShape(),
                     colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = GitHubButtonColor, contentColor = Color.White), border = GitHubButtonBorder
                 ) {

@@ -33,6 +33,7 @@ import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.FolderZip
 import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.Restore
+import com.sbro.emucorex.ui.common.tvDialogContent
 import com.sbro.emucorex.ui.theme.style.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -552,7 +553,7 @@ private fun ConverterProgressDialog(
             ) {
                 Column(
                     modifier = Modifier
-                        .fadingVerticalScroll(rememberScrollState())
+                        .tvDialogContent().fadingVerticalScroll(rememberScrollState())
                         .padding(20.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {

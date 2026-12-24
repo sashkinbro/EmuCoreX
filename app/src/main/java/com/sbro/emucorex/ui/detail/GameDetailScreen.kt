@@ -1,5 +1,11 @@
 package com.sbro.emucorex.ui.detail
 
+import com.sbro.emucorex.tv.TvPageStart
+import com.sbro.emucorex.ui.common.tvReadable
+import com.sbro.emucorex.data.ps2.Ps2CatalogDetails
+import androidx.compose.material.icons.rounded.Circle
+import com.sbro.emucorex.tv.TvVideoPlayer
+import com.sbro.emucorex.tv.TvImageViewer
 import com.sbro.emucorex.ui.common.FadingLazyRow
 import android.annotation.SuppressLint
 import android.app.Activity
@@ -136,7 +142,8 @@ fun GameDetailScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val configuration = LocalConfiguration.current
-    val isLandscape = configuration.screenWidthDp > configuration.screenHeightDp
+    val tv = LocalTvUiEnvironment.current.enabled
+    val isLandscape = !tv && configuration.screenWidthDp > configuration.screenHeightDp
     val topInset = appScreenTopPadding()
     val bottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val horizontalSystemBarPadding = navigationBarsHorizontalPaddingValues()
@@ -148,8 +155,8 @@ fun GameDetailScreen(
     val contentMaxWidth = if (isLandscape) 760.dp else Dp.Unspecified
     val heroMaxWidth = if (isLandscape) 240.dp else Dp.Unspecified
     val backFocusRequester = remember { FocusRequester() }
-    val shouldRequestGamepadFocus =
-        LocalTvUiEnvironment.current.enabled || remember { GamepadManager.isGamepadConnected() }
+    // On a TV the page starts at its first control, and there is no back button on it.
+    val shouldRequestGamepadFocus = !tv && remember { GamepadManager.isGamepadConnected() }
 
     LaunchedEffect(catalogGameId) {
         viewModel.loadGame(catalogGameId)
@@ -178,7 +185,8 @@ fun GameDetailScreen(
     ) {
         Spacer(modifier = Modifier.height(topInset))
         // The same top bar as every other screen, carrying the game's name once it has loaded.
-        ScreenTopBar(
+        // On a TV the name stands beside the cover.
+        if (tv && (uiState.isLoading || catalog != null)) Spacer(Modifier.height(8.dp)) else ScreenTopBar(
             title = catalog?.name.orEmpty(),
             onBackClick = debouncedBack,
             backButtonModifier = Modifier.focusRequester(backFocusRequester),
@@ -202,7 +210,7 @@ fun GameDetailScreen(
         } else {
             val title = catalog.name
 
-            Box(
+            if (tv) TvGameHead(title, heroImage, catalog) else Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = horizontalInset),
@@ -228,7 +236,7 @@ fun GameDetailScreen(
                 modifier = Modifier.padding(vertical = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                Text(
+                if (!tv) Text(
                     text = title,
                     style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
                     color = MaterialTheme.colorScheme.onBackground,
@@ -238,7 +246,7 @@ fun GameDetailScreen(
                         .padding(horizontal = horizontalInset)
                 )
 
-                Box(
+                if (!tv) Box(
                     modifier = Modifier
                         .then(if (isLandscape) Modifier.align(Alignment.CenterHorizontally) else Modifier)
                         .widthIn(max = contentMaxWidth)
@@ -251,7 +259,7 @@ fun GameDetailScreen(
                     )
                 }
 
-                catalog.compatibility?.let { compatibility ->
+                catalog.compatibility?.takeUnless { tv }?.let { compatibility ->
                     Box(
                         modifier = Modifier
                             .then(if (isLandscape) Modifier.align(Alignment.CenterHorizontally) else Modifier)
@@ -262,7 +270,7 @@ fun GameDetailScreen(
                     }
                 }
 
-                if (catalog.genres.isNotEmpty()) {
+                if (!tv && catalog.genres.isNotEmpty()) {
                     Box(
                         modifier = Modifier
                             .then(if (isLandscape) Modifier.align(Alignment.CenterHorizontally) else Modifier)
@@ -280,9 +288,8 @@ fun GameDetailScreen(
                     }
                 }
 
-                val description = catalog.storyline?.takeIf { it.isNotBlank() }
-                    ?: catalog.summary?.takeIf { it.isNotBlank() }
-                if (!description.isNullOrBlank()) {
+                val description = catalog.overviewText()
+                if (!tv && !description.isNullOrBlank()) {
                     Box(
                         modifier = Modifier
                             .then(if (isLandscape) Modifier.align(Alignment.CenterHorizontally) else Modifier)
@@ -429,6 +436,7 @@ private fun DetailSkeleton(
     isInstalledGame: Boolean,
     horizontalInset: Dp
 ) {
+    if (LocalTvUiEnvironment.current.enabled) return TvDetailSkeleton()
     Column(
         modifier = Modifier.padding(vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
@@ -573,11 +581,78 @@ private fun EmptyDetailState(
     }
 }
 
+private fun Ps2CatalogDetails.overviewText(): String? =
+    storyline?.takeIf { it.isNotBlank() } ?: summary?.takeIf { it.isNotBlank() }
+
+/** The top of the page on a TV: the cover, and beside it all there is to read. */
+@Composable
+private fun TvGameHead(title: String, cover: String?, catalog: Ps2CatalogDetails) {
+    val overviewFocus = remember { FocusRequester() }
+    TvPageStart { overviewFocus.requestFocus() }
+    Row(Modifier.fillMaxWidth().padding(horizontal = ScreenHorizontalPadding), horizontalArrangement = Arrangement.spacedBy(32.dp)) {
+        GameCoverArt(
+            coverPath = cover,
+            fallbackTitle = title,
+            modifier = Modifier.width(TV_COVER_WIDTH).aspectRatio(2f / 3f).clip(neonShape(24.dp)),
+            contentScale = ContentScale.Crop
+        )
+        Column(Modifier.weight(1f).padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.headlineLarge.copy(fontWeight = FontWeight.Bold),
+                color = MaterialTheme.colorScheme.onBackground
+            )
+            MetaRow(year = catalog.year, rating = catalog.rating, serial = catalog.primarySerial) {
+                catalog.compatibility?.let { compatibility ->
+                    MetaChip(
+                        icon = Icons.Rounded.Circle,
+                        text = listOfNotNull(
+                            stringResource(detailCompatibilityStatusRes(compatibility.status)),
+                            compatibility.region?.takeIf { it.isNotBlank() }
+                        ).joinToString(" · "),
+                        tint = compatibilityStatusColor(compatibility.status)
+                    )
+                }
+            }
+            if (catalog.genres.isNotEmpty()) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    catalog.genres.forEach { GenreChip(text = it) }
+                }
+            }
+            catalog.overviewText()?.let {
+                Box(Modifier.focusRequester(overviewFocus)) {
+                    ExpandableInfoSection(label = stringResource(R.string.detail_overview), value = it, collapsedMaxChars = 420)
+                }
+                Text(
+                    text = stringResource(R.string.detail_igdb_source_note),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun TvDetailSkeleton() {
+    Row(Modifier.fillMaxWidth().padding(horizontal = ScreenHorizontalPadding), horizontalArrangement = Arrangement.spacedBy(32.dp)) {
+        SkeletonBlock(Modifier.width(TV_COVER_WIDTH).aspectRatio(2f / 3f).clip(neonShape(24.dp)))
+        Column(Modifier.weight(1f).padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            SkeletonBlock(Modifier.fillMaxWidth(0.6f).height(36.dp).clip(neonShape(14.dp)))
+            SkeletonBlock(Modifier.fillMaxWidth(0.4f).height(32.dp).clip(neonShape(999.dp)))
+            SkeletonBlock(Modifier.fillMaxWidth().height(150.dp).clip(neonShape(18.dp)))
+        }
+    }
+}
+
+private val TV_COVER_WIDTH = 216.dp
+
 @Composable
 private fun MetaRow(
     year: Int?,
     rating: Double?,
-    serial: String?
+    serial: String?,
+    more: @Composable () -> Unit = {}
 ) {
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -601,13 +676,15 @@ private fun MetaRow(
                 text = it
             )
         }
+        more()
     }
 }
 
 @Composable
 private fun MetaChip(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
-    text: String
+    text: String,
+    tint: Color = MaterialTheme.colorScheme.primary
 ) {
     Surface(
         shape = neonShape(999.dp),
@@ -621,7 +698,7 @@ private fun MetaChip(
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
+                tint = tint,
                 modifier = Modifier.size(16.dp)
             )
             Text(
@@ -766,7 +843,7 @@ private fun ExpandableInfoSection(
                             onClick = { expanded = !expanded }
                         )
                 } else {
-                    Modifier
+                    Modifier.tvReadable(shape)
                 }
             )
             .animateContentSize(
@@ -963,6 +1040,12 @@ private fun ScreenshotViewerOverlay(
     onDismiss: () -> Unit
 ) {
     if (screenshots.isEmpty()) return
+    if (LocalTvUiEnvironment.current.enabled) {
+        TvImageViewer(title, screenshots.size, startIndex, onDismiss) { page ->
+            GameCoverArt(screenshots[page], title, Modifier.fillMaxSize(), ContentScale.Fit)
+        }
+        return
+    }
     val start = startIndex.coerceIn(0, screenshots.lastIndex)
     val pagerState = rememberPagerState(initialPage = start, pageCount = { screenshots.size })
     val context = LocalContext.current
@@ -1070,6 +1153,7 @@ private fun VideoPlayerOverlay(
 ) {
     if (videoIds.isEmpty()) return
     val normalizedIds = remember(videoIds) { videoIds.map(::normalizeYoutubeId) }
+    if (LocalTvUiEnvironment.current.enabled) return TvVideoPlayer(title, normalizedIds, startIndex, onDismiss)
     val start = startIndex.coerceIn(0, normalizedIds.lastIndex)
     val pagerState = rememberPagerState(initialPage = start, pageCount = { normalizedIds.size })
     val lifecycleOwner = LocalLifecycleOwner.current

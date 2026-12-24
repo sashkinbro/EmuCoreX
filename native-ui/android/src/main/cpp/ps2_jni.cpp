@@ -743,6 +743,14 @@ Java_com_sbro_emucorex_ps2ui_Ps2ShellNative_nativeSetTouchMode(
 }
 
 JNIEXPORT void JNICALL
+Java_com_sbro_emucorex_ps2ui_Ps2ShellNative_nativeSetTvMode(
+    JNIEnv* /*env*/, jobject /*thiz*/, jboolean tv, jboolean remote) {
+    if (g_renderer) {
+        g_renderer->SetTvMode(tv == JNI_TRUE, remote == JNI_TRUE);
+    }
+}
+
+JNIEXPORT void JNICALL
 Java_com_sbro_emucorex_ps2ui_Ps2ShellNative_nativeSetGamesLoading(
     JNIEnv* /*env*/, jobject /*thiz*/, jboolean loading) {
     if (g_renderer) g_renderer->SetGamesLoading(loading == JNI_TRUE);

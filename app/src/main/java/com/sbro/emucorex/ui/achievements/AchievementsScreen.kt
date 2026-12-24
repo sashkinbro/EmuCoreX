@@ -1,5 +1,6 @@
 package com.sbro.emucorex.ui.achievements
 
+import com.sbro.emucorex.tv.tvBackToTop
 import android.annotation.SuppressLint
 import android.content.Context
 import android.net.Uri
@@ -57,6 +58,7 @@ import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.Visibility
+import com.sbro.emucorex.ui.common.tvDialogContent
 import com.sbro.emucorex.ui.common.AppAlertDialog as AlertDialog
 import com.sbro.emucorex.ui.common.cardOutline
 import com.sbro.emucorex.ui.common.focusFrame
@@ -632,6 +634,7 @@ private fun ScrollToTopButton(
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
+    if (tvBackToTop(visible, onClick)) return
     AnimatedVisibility(
         visible = visible,
         enter = fadeIn(tween(180)) + scaleIn(tween(180)),
@@ -814,7 +817,7 @@ private fun AchievementDisplaySettingsDialog(
             ) {
                 Column(
                     modifier = Modifier
-                        .fadingVerticalScroll(rememberScrollState())
+                        .tvDialogContent().fadingVerticalScroll(rememberScrollState())
                         .padding(20.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {

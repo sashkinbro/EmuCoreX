@@ -1,10 +1,20 @@
 package com.sbro.emucorex.ui.settings
 
+import com.sbro.emucorex.ui.common.sliderHelp
+import com.sbro.emucorex.ui.common.SliderFocus
+import com.sbro.emucorex.ui.common.tvReadable
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.toggleable
+import com.sbro.emucorex.ui.common.tvDialogContent
 import com.sbro.emucorex.ui.common.FadingLazyRow
 import com.sbro.emucorex.ui.common.cardOutline
 import com.sbro.emucorex.ui.common.dialogCutoutPadding
 import com.sbro.emucorex.ui.common.focusFrame
 import com.sbro.emucorex.ui.common.focusText
+import com.sbro.emucorex.ui.common.NameAndChoices
+import com.sbro.emucorex.ui.common.nameFocus
+import com.sbro.emucorex.ui.common.sliderCardFocus
 import com.sbro.emucorex.ui.emulation.rememberSecondaryDisplay
 import androidx.compose.material.icons.rounded.OndemandVideo
 import com.sbro.emucorex.ui.theme.style.DropdownMenuItem
@@ -493,7 +503,7 @@ fun SettingsScreen(
     }
 
     LaunchedEffect(selectedTab, shouldRequestGamepadFocus) {
-        if (shouldRequestGamepadFocus) {
+        if (shouldRequestGamepadFocus && !tvUiEnabled) {
             selectedTabFocusRequester.requestFocus()
         }
     }
@@ -739,10 +749,14 @@ fun SettingsScreen(
         LaunchedEffect(searchQuery) {
             if (searchQuery.isNotBlank()) settingsListState.scrollToItem(0)
         }
+        // Back from another page a TV shows the tab where it was left, the remote stands there.
+        var shownTab by rememberSaveable { mutableStateOf("") }
         LaunchedEffect(selectedTab, searchJump) {
             val jump = searchJump
+            val returned = tvUiEnabled && shownTab == selectedTab.name
+            shownTab = selectedTab.name
             if (jump?.key == null) {
-                settingsListState.scrollToItem(0)
+                if (!returned) settingsListState.scrollToItem(0)
             } else {
                 val target = settingsJumpTarget(outlineSettings(settingsTabEnv, jump.tab), jump.key)
                 val tabRowHeight = settingsListState.layoutInfo.visibleItemsInfo
@@ -1801,7 +1815,7 @@ internal fun CustomizationSettingsTab(
         SettingsInlineNote(stringResource(R.string.settings_customization_drawer_required_note))
     }
 
-    SettingsSection(title = stringResource(R.string.settings_customization_touch_controls_section)) {
+    if (touchSettingsShown()) SettingsSection(title = stringResource(R.string.settings_customization_touch_controls_section)) {
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
@@ -2077,7 +2091,7 @@ internal fun GameMenuSettingsTab(
             onSelect = viewModel::setGameMenuLayoutStyle
         )
         GameMenuMotionPicker()
-        GameMenuEdgeHandleToggle()
+        if (touchSettingsShown()) GameMenuEdgeHandleToggle()
     }
 
     SettingsSection(title = stringResource(R.string.settings_game_menu_tabs_section)) {
@@ -2454,15 +2468,31 @@ private fun DrawerItemEditorRow(
     required: Boolean,
     onVisibleChange: (Boolean) -> Unit
 ) {
+    // With a remote the whole row is the switch.
+    val rowSwitch = LocalTvUiEnvironment.current.enabled && !required
+    val shape = neonShape(18.dp)
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp),
-        shape = neonShape(18.dp),
+            .padding(horizontal = 16.dp)
+            .then(
+                if (rowSwitch) {
+                    Modifier.focusFrame(shape).toggleable(
+                        value = visible,
+                        interactionSource = null,
+                        indication = null,
+                        role = Role.Switch,
+                        onValueChange = onVisibleChange
+                    )
+                } else {
+                    Modifier
+                }
+            ),
+        shape = shape,
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.32f)
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = if (rowSwitch) 13.dp else 9.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(
@@ -2488,7 +2518,7 @@ private fun DrawerItemEditorRow(
                         .size(20.dp)
                 )
             } else {
-                Switch(checked = visible, onCheckedChange = onVisibleChange)
+                Switch(checked = visible, onCheckedChange = onVisibleChange.takeUnless { rowSwitch })
             }
         }
     }
@@ -2949,7 +2979,8 @@ private fun ProFeatureRow(
     Surface(
         modifier = Modifier
             .fillMaxWidth().settingsJumpAnchor(title)
-            .padding(horizontal = 16.dp),
+            .padding(horizontal = 16.dp)
+            .tvReadable(neonShape(18.dp)),
         shape = neonShape(18.dp),
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.24f),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.62f))
@@ -3000,11 +3031,22 @@ internal fun AboutNote(
     linkUrl: String? = null
 ) {
     val context = LocalContext.current
+    val uriHandler = LocalUriHandler.current
+    // With a remote the whole card is the link.
+    val tv = LocalTvUiEnvironment.current.enabled
+    val shape = neonShape(18.dp)
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = ScreenHorizontalPadding, vertical = 4.dp),
-        shape = neonShape(18.dp),
+            .padding(horizontal = ScreenHorizontalPadding, vertical = 4.dp)
+            .then(
+                if (tv && linkUrl != null) {
+                    Modifier.focusFrame(shape).clickable(interactionSource = null, indication = null) { uriHandler.openUri(linkUrl) }
+                } else {
+                    Modifier.tvReadable(shape)
+                }
+            ),
+        shape = shape,
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.24f),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.62f))
     ) {
@@ -3028,7 +3070,7 @@ internal fun AboutNote(
                     style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
                     color = MaterialTheme.colorScheme.primary,
                     textDecoration = TextDecoration.Underline,
-                    modifier = Modifier.focusText().clickable { openUriInChrome(context, linkUrl) }
+                    modifier = if (tv) Modifier else Modifier.focusText().clickable { openUriInChrome(context, linkUrl) }
                 )
             }
         }
@@ -3563,6 +3605,7 @@ internal fun ToggleItem(
                         helpText = helpText,
                         focusRequester = helpFocusRequester,
                         returnFocusRequester = itemFocusRequester,
+                        onResetToDefault = onResetToDefault,
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.weight(1f)
@@ -3703,11 +3746,9 @@ internal fun SliderItem(
     onResetToDefault: (() -> Unit)? = null
 ) {
     var sliderValue by remember { mutableFloatStateOf(value) }
+    val sliderFocus = remember { SliderFocus() }
     val interactionSource = remember { MutableInteractionSource() }
     val context = LocalContext.current
-    val tvUiEnabled = LocalTvUiEnvironment.current.enabled
-    val itemFocusRequester = remember { FocusRequester() }
-    val helpFocusRequester = remember { FocusRequester() }
     val resetToast = stringResource(R.string.settings_reset_to_default_toast)
 
     LaunchedEffect(value) {
@@ -3719,15 +3760,7 @@ internal fun SliderItem(
             .fillMaxWidth()
             .padding(horizontal = com.sbro.emucorex.ui.common.LocalSettingItemInset.current)
             .settingsJumpAnchor(title)
-            .then(
-                if (tvUiEnabled && helpText != null) {
-                    Modifier
-                        .focusRequester(itemFocusRequester)
-                        .focusProperties { right = helpFocusRequester }
-                } else {
-                    Modifier
-                }
-            )
+            .sliderCardFocus(sliderFocus)
             .focusFrame(neonShape(18.dp))
             .combinedClickable(
                 interactionSource = interactionSource,
@@ -3771,11 +3804,10 @@ internal fun SliderItem(
                         TitleWithHelp(
                             text = title,
                             helpText = helpText,
-                            focusRequester = helpFocusRequester,
-                            returnFocusRequester = itemFocusRequester,
+                            onResetToDefault = onResetToDefault,
                             style = MaterialTheme.typography.bodyLarge,
                             color = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.weight(1f).sliderHelp(sliderFocus)
                         )
                     }
                     Text(
@@ -3947,7 +3979,7 @@ internal fun ShaderPresetSelector(
                         MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.72f)
                     )
                 ) {
-                    Column(modifier = Modifier.fillMaxSize()) {
+                    Column(modifier = Modifier.fillMaxSize().tvDialogContent()) {
                         Row(
                             modifier = Modifier.padding(horizontal = 22.dp, vertical = 18.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -4433,7 +4465,7 @@ private fun SideArtworkPicker(
     onSelect: (Int) -> Unit,
     helpText: String
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    NameAndChoices(8.dp) {
         Row(
             modifier = Modifier.padding(horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -4514,24 +4546,12 @@ internal fun ChoiceSection(
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val context = LocalContext.current
-    val tvUiEnabled = LocalTvUiEnvironment.current.enabled
-    val titleFocusRequester = remember { FocusRequester() }
-    val helpFocusRequester = remember { FocusRequester() }
     val resetToast = stringResource(R.string.settings_reset_to_default_toast)
-    Column(modifier = Modifier.settingsJumpAnchor(title, inset = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    NameAndChoices(8.dp, Modifier.settingsJumpAnchor(title, inset = 8.dp)) {
         Row(
             modifier = Modifier
                 .padding(horizontal = 16.dp)
-                .then(
-                    if (tvUiEnabled && helpText != null) {
-                        Modifier
-                            .focusRequester(titleFocusRequester)
-                            .focusProperties { right = helpFocusRequester }
-                    } else {
-                        Modifier
-                    }
-                )
-                .focusText()
+                .nameFocus(helpText)
                 .combinedClickable(
                     interactionSource = interactionSource,
                     indication = null,
@@ -4549,8 +4569,7 @@ internal fun ChoiceSection(
             TitleWithHelp(
                 text = title,
                 helpText = helpText,
-                focusRequester = helpFocusRequester,
-                returnFocusRequester = titleFocusRequester,
+                onResetToDefault = onResetToDefault,
                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Medium),
                 color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.weight(1f)
@@ -4587,24 +4606,12 @@ internal fun BitmaskChoiceSection(
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val context = LocalContext.current
-    val tvUiEnabled = LocalTvUiEnvironment.current.enabled
-    val titleFocusRequester = remember { FocusRequester() }
-    val helpFocusRequester = remember { FocusRequester() }
     val resetToast = stringResource(R.string.settings_reset_to_default_toast)
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    NameAndChoices(8.dp) {
         Row(
             modifier = Modifier
                 .padding(horizontal = 16.dp)
-                .then(
-                    if (tvUiEnabled && helpText != null) {
-                        Modifier
-                            .focusRequester(titleFocusRequester)
-                            .focusProperties { right = helpFocusRequester }
-                    } else {
-                        Modifier
-                    }
-                )
-                .focusText()
+                .nameFocus(helpText)
                 .combinedClickable(
                     interactionSource = interactionSource,
                     indication = null,
@@ -4622,8 +4629,7 @@ internal fun BitmaskChoiceSection(
             TitleWithHelp(
                 text = title,
                 helpText = helpText,
-                focusRequester = helpFocusRequester,
-                returnFocusRequester = titleFocusRequester,
+                onResetToDefault = onResetToDefault,
                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Medium),
                 color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.weight(1f)

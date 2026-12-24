@@ -1,5 +1,11 @@
 package com.sbro.emucorex.ui.home
 
+import com.sbro.emucorex.tv.LocalTvFilePicker
+import androidx.compose.runtime.mutableIntStateOf
+import kotlinx.coroutines.flow.first
+import androidx.compose.runtime.withFrameNanos
+import androidx.core.content.pm.ShortcutManagerCompat
+import com.sbro.emucorex.tv.tvBackToTop
 import com.sbro.emucorex.ui.common.FadingLazyRow
 import com.sbro.emucorex.ui.common.cardOutline
 import com.sbro.emucorex.ui.common.focusFrame
@@ -213,6 +219,13 @@ fun HomeScreen(
     viewModel: HomeViewModel = viewModel()
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    // Games sent to the TV from its menu show up without asking for a refresh.
+    val filesManaged = LocalTvFilePicker.current?.managed ?: 0
+    var filesShown by rememberSaveable { mutableIntStateOf(filesManaged) }
+    LaunchedEffect(filesManaged) {
+        if (filesShown != filesManaged) viewModel.refreshGames()
+        filesShown = filesManaged
+    }
     val gameSerialEditingEnabled by viewModel.gameSerialEditingEnabled.collectAsState()
     var showHiddenGames by rememberSaveable { mutableStateOf(false) }
     val onShowHiddenGames: (() -> Unit)? = if (uiState.hiddenGames.isNotEmpty()) {
@@ -461,6 +474,7 @@ fun HomeScreen(
         registry = libraryFocusRegistry,
         gridState = gridState,
         enabled = shouldRequestGamepadFocus && !isShelfView && !uiState.isLoading && uiState.games.isNotEmpty(),
+        loading = uiState.isLoading,
         entryKey = standardViewMode
     )
 
@@ -579,7 +593,15 @@ fun HomeScreen(
         } else if (isShelfView) {
             // Replace only the 3D carousel shelf with the native GLES 3.0 PS2 BIOS shell
             // without slide/scale animations that can freeze SurfaceView BLAST crop on resize.
-            Ps2ShellScreen(
+            // On a TV it is opened from the menu, so the page is still coming in: the surface waits until it has.
+            val lifecycle = LocalLifecycleOwner.current.lifecycle
+            var arrived by remember { mutableStateOf(!tvUiEnabled) }
+            LaunchedEffect(lifecycle) {
+                lifecycle.currentStateFlow.first { it.isAtLeast(Lifecycle.State.RESUMED) }
+                withFrameNanos { }
+                arrived = true
+            }
+            if (arrived) Ps2ShellScreen(
                 games = uiState.games,
                 isLoadingGames = uiState.isLoading || uiState.isBootstrapping,
                 isCoverArtDisabled = uiState.isCoverArtDisabled,
@@ -1197,8 +1219,10 @@ private fun HomeHeader(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
+                    val count = stringResource(R.string.home_game_count, gamesCount)
+                    val menuHint = stringResource(R.string.tv_hold_ok_options)
                     Text(
-                        text = stringResource(R.string.home_game_count, gamesCount),
+                        text = if (LocalTvUiEnvironment.current.enabled && gamesCount > 0) "$count  ·  $menuHint" else count,
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
@@ -1402,6 +1426,7 @@ private fun ScrollToTopButton(
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
+    if (tvBackToTop(visible, onClick)) return
     AnimatedVisibility(
         visible = visible,
         enter = fadeIn(tween(180)) + scaleIn(tween(180)),
@@ -2361,7 +2386,10 @@ internal fun GameCardContextMenu(
             onClick = onChangeSerial
         )
         GameContextMenuDivider()
-        GameContextMenuItem(
+        // The home screen of a TV may have no place for shortcuts.
+        val shortcuts = !LocalTvUiEnvironment.current.enabled ||
+            remember(context) { ShortcutManagerCompat.isRequestPinShortcutSupported(context) }
+        if (shortcuts) GameContextMenuItem(
             text = stringResource(R.string.home_game_menu_shortcut),
             icon = Icons.Rounded.Link,
             onClick = onCreateShortcut

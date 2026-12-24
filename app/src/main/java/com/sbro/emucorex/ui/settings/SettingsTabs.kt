@@ -97,6 +97,7 @@ import com.sbro.emucorex.network.InternetLinkSession
 import com.sbro.emucorex.network.InternetLinkState
 import com.sbro.emucorex.data.theme.ThemePackageRepository
 import com.sbro.emucorex.ui.common.FadingLazyRow
+import com.sbro.emucorex.core.LocalTvUiEnvironment
 import com.sbro.emucorex.ui.common.ProPromoCard
 import com.sbro.emucorex.ui.common.ProPromoVariant
 import com.sbro.emucorex.ui.common.gamepadActionLabel
@@ -140,8 +141,9 @@ internal class SettingsTabEnv(
     private val touchscreenLeftStickSensitivityState: State<Int>,
     private val selectedGamepadPadIndexState: MutableIntState,
     private val customGpuDriversSupportedState: State<Boolean>,
-    private val internetLinkState: State<InternetLinkState>
-) {
+    private val internetLinkState: State<InternetLinkState>,
+    override val absentRows: Set<String>
+) : RowsAbsent {
     val uiState: SettingsUiState get() = state.value
     val secondaryDisplay: Display? get() = secondaryDisplayState.value
     val gamepadDeviceAssignments: Map<Int, String> get() = gamepadDeviceAssignmentsState.value
@@ -341,7 +343,8 @@ internal fun rememberSettingsTabEnv(
     val internetLink = InternetLinkSession.state.collectAsState()
     // An Internet Link session keeps the PS2 network mode in step while settings are open.
     InternetLinkModeSync(internetLink.value, viewModel)
-    return remember(viewModel, context) {
+    val tv = LocalTvUiEnvironment.current
+    return remember(viewModel, context, tv) {
         SettingsTabEnv(
             viewModel = viewModel,
             context = context,
@@ -362,7 +365,12 @@ internal fun rememberSettingsTabEnv(
             touchscreenLeftStickSensitivityState = touchscreenLeftStickSensitivity,
             selectedGamepadPadIndexState = selectedGamepadPadIndex,
             customGpuDriversSupportedState = gpuDriversSupported,
-            internetLinkState = internetLink
+            internetLinkState = internetLink,
+            absentRows = if (tv.enabled) {
+                tvAbsentRows(tv.launchedFromTv, hasTouchscreen(), context.hasGyroscope())
+            } else {
+                emptySet()
+            }
         )
     }
 }
@@ -1591,7 +1599,8 @@ private fun SettingsListBuilder<SettingsTabEnv>.controlsTab() {
             onLearnMore = onOpenProTab
         )
     }
-    section("touch-controls", R.string.settings_touch_controls) {
+    val touch = "edit-global-controls" !in env.absentRows
+    section("touch-controls", if (touch) R.string.settings_touch_controls else R.string.settings_controls_tab) {
         with(env) {
             row(
                 "edit-global-controls",

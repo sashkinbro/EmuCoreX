@@ -9,6 +9,11 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.displayCutout
 import com.sbro.emucorex.ui.theme.style.TextButton
+import android.widget.Toast
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Box
@@ -77,13 +82,16 @@ fun TitleWithHelp(
     overflow: androidx.compose.ui.text.style.TextOverflow = androidx.compose.ui.text.style.TextOverflow.Clip,
     helpTitle: String = text,
     focusRequester: FocusRequester? = null,
-    returnFocusRequester: FocusRequester? = null
+    returnFocusRequester: FocusRequester? = null,
+    onResetToDefault: (() -> Unit)? = null
 ) {
     if (helpText == null) {
         Text(text = text, modifier = modifier, style = style, color = color, fontWeight = fontWeight, maxLines = maxLines, overflow = overflow)
         return
     }
     val dot = if (LocalTvUiEnvironment.current.enabled) 32.dp else 18.dp
+    val reset by rememberUpdatedState(onResetToDefault)
+    val canReset = onResetToDefault != null
     val density = LocalDensity.current
     // A no-break space ties the dot to the last word, so it wraps together with it. Both are remembered: a
     // settings page has dozens of these, and rebuilding them on every recomposition is wasted work.
@@ -94,7 +102,7 @@ fun TitleWithHelp(
             appendInlineContent(HELP_DOT_ID, "(?)")
         }
     }
-    val inline = remember(dot, density, helpTitle, helpText, focusRequester, returnFocusRequester) { mapOf(
+    val inline = remember(dot, density, helpTitle, helpText, focusRequester, returnFocusRequester, canReset) { mapOf(
         HELP_DOT_ID to androidx.compose.foundation.text.InlineTextContent(
             androidx.compose.ui.text.Placeholder(
                 width = with(density) { (dot + 2.dp).toSp() },
@@ -107,7 +115,8 @@ fun TitleWithHelp(
                     title = helpTitle,
                     description = helpText,
                     focusRequester = focusRequester,
-                    returnFocusRequester = returnFocusRequester
+                    returnFocusRequester = returnFocusRequester,
+                    onResetToDefault = if (canReset) ({ reset?.invoke() }) else null
                 )
             }
         }
@@ -132,7 +141,8 @@ fun SettingHelpButton(
     description: String,
     modifier: Modifier = Modifier,
     focusRequester: FocusRequester? = null,
-    returnFocusRequester: FocusRequester? = null
+    returnFocusRequester: FocusRequester? = null,
+    onResetToDefault: (() -> Unit)? = null
 ) {
     val showDialog = remember(title, description) { mutableStateOf(false) }
     val interactionSource = remember { MutableInteractionSource() }
@@ -188,6 +198,11 @@ fun SettingHelpButton(
                 com.sbro.emucorex.ui.common.helppreview.HelpPreviewPanel(spec)
             }
 
+            // With a remote there is no long press on the name to tell about: the button is right here.
+            if (tvUiEnabled) {
+                TvHelpActions(onResetToDefault) { showDialog.value = false }
+                return@SettingsStyledDialog
+            }
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 shape = neonShape(18.dp),
@@ -241,6 +256,29 @@ fun SettingHelpButton(
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun TvHelpActions(onResetToDefault: (() -> Unit)?, onClose: () -> Unit) {
+    val context = LocalContext.current
+    val resetToast = stringResource(R.string.settings_reset_to_default_toast)
+    val closeFocus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { runCatching { closeFocus.requestFocus() } }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End)) {
+        if (onResetToDefault != null) {
+            TextButton(
+                onClick = {
+                    onResetToDefault()
+                    Toast.makeText(context, resetToast, Toast.LENGTH_SHORT).show()
+                    onClose()
+                }
+            ) {
+                Icon(Icons.Rounded.Restore, contentDescription = null, modifier = Modifier.size(20.dp))
+                Text(stringResource(R.string.tv_reset_to_default), modifier = Modifier.padding(start = 8.dp))
+            }
+        }
+        Button(onClick = onClose, modifier = Modifier.focusRequester(closeFocus)) { Text(stringResource(R.string.close)) }
     }
 }
 
@@ -425,7 +463,10 @@ private fun StyledDialogScaffold(
         isLandscape -> 0.98f
         else -> 0.94f
     }
+    val tvUiEnabled = LocalTvUiEnvironment.current.enabled
     val dialogMaxWidth = when {
+        // Read from the sofa, a dialog is a card in the middle, not a banner across the screen.
+        tvUiEnabled -> if (compact) 560.dp else 720.dp
         compact && isLandscape -> 600.dp
         compact -> 520.dp
         // Phones in landscape are short, so dialogs go wide to avoid scrolling. Tablets have the
@@ -509,6 +550,7 @@ private fun StyledDialogScaffold(
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(max = maxDialogHeight)
+                        .tvDialogContent()
                         .fadingVerticalScroll(rememberScrollState())
                         .padding(
                             start = if (edgeToEdgeContent) 0.dp else contentHorizontalPadding,
@@ -518,10 +560,12 @@ private fun StyledDialogScaffold(
                         ),
                     verticalArrangement = Arrangement.spacedBy(contentSpacing)
                 ) {
+                    // On a TV the heading starts on the same line as the text under it.
+                    val headerPadding = if (tvUiEnabled && !edgeToEdgeContent) 0.dp else contentHorizontalPadding
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = contentHorizontalPadding),
+                            .padding(horizontal = headerPadding),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         if (showIconContainer) {
@@ -573,7 +617,7 @@ private fun StyledDialogScaffold(
                     }
 
                     HorizontalDivider(
-                        modifier = Modifier.padding(horizontal = contentHorizontalPadding),
+                        modifier = Modifier.padding(horizontal = headerPadding),
                         color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.72f)
                     )
                     content()

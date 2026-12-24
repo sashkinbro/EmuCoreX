@@ -1,5 +1,16 @@
 package com.sbro.emucorex.ui.common
 
+import androidx.compose.ui.focus.FocusManager
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.focus.focusRestorer
+import android.os.SystemClock
+import com.sbro.emucorex.tv.LocalLastOk
+import android.view.KeyEvent
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import com.sbro.emucorex.tv.OK_KEYS
+import com.sbro.emucorex.tv.TvPageStart
 import androidx.compose.foundation.focusGroup
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -18,14 +29,172 @@ import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.unit.dp
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalInputModeManager
+import com.sbro.emucorex.tv.remoteScroll
+import com.sbro.emucorex.tv.requestFirstFocus
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.FocusRequesterModifierNode
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.requestFocus
+import androidx.compose.ui.node.ModifierNodeElement
+import androidx.compose.ui.node.TraversableNode
+import androidx.compose.ui.node.TraversableNode.Companion.TraverseDescendantsAction
+import androidx.compose.ui.node.traverseDescendants
+import androidx.compose.ui.platform.InspectorInfo
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.sbro.emucorex.core.LocalTvUiEnvironment
 
-/** Keeps D-pad traversal inside a horizontal/vertical control group on TV. */
+/**
+ * Keeps D-pad traversal inside a horizontal/vertical control group on TV. Up and down, and a request for the
+ * group, come into it at its chosen option, see [tvChosen].
+ */
 fun Modifier.tvFocusGroup(): Modifier = composed {
-    if (LocalTvUiEnvironment.current.enabled) focusGroup() else this
+    if (!LocalTvUiEnvironment.current.enabled) return@composed this
+    val group = remember { TvGroup() }
+    then(TvGroupElement(group))
+        .focusProperties {
+            onEnter = {
+                if (requestedFocusDirection in listOf(FocusDirection.Up, FocusDirection.Down, FocusDirection.Enter)) {
+                    group.focusChosen()
+                }
+            }
+        }
+        .focusGroup()
+}
+
+/**
+ * A pane beside a row of tabs. Coming from the tabs the focus goes to where it was in the pane, or else to its
+ * first control, and not to what happens to lie nearest to the tab. Each [content] of the pane counts by itself.
+ */
+fun Modifier.tvPane(content: Any): Modifier = composed {
+    if (!LocalTvUiEnvironment.current.enabled) return@composed this
+    val inside = remember { FocusRequester() }
+    val focusManager = LocalFocusManager.current
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    // Whether the focus has been here with what is shown now, and whether it is being put in place.
+    val visited = remember(content) { booleanArrayOf(false) }
+    val placing = remember { booleanArrayOf(false) }
+    focusProperties {
+        onEnter = {
+            if (requestedFocusDirection != FocusDirection.Enter && inside.requestFocus() && !visited[0]) {
+                placing[0] = true
+                focusManager.toRowStart(rtl)
+                placing[0] = false
+            }
+            visited[0] = true
+        }
+        onExit = { if (placing[0]) cancelFocusChange() }
+    }
+        .focusGroup()
+        .focusRequester(inside)
+        .focusRestorer()
+        .focusGroup()
+}
+
+/**
+ * What a dialog or a menu holds. On a TV the focus is in it as soon as it opens, at its chosen option if there
+ * is one, or else at the first control: nothing would show where the remote is otherwise.
+ */
+fun Modifier.tvDialogContent(): Modifier = composed {
+    if (!LocalTvUiEnvironment.current.enabled) return@composed this
+    val group = remember { TvGroup() }
+    val first = remember { FocusRequester() }
+    var inside by remember { mutableStateOf(false) }
+    val inputMode = LocalInputModeManager.current
+    // Opened by holding OK, it gets the end of that press, which must not choose what is in focus here.
+    val pressedHere = remember { booleanArrayOf(false) }
+    val lastOk = LocalLastOk.current
+    val used = remember { booleanArrayOf(false) }
+    val focusManager = LocalFocusManager.current
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    LaunchedEffect(Unit) {
+        // Android puts the focus of a new window on whatever comes first; the chosen option is better than that.
+        requestFirstFocus(inputMode, settled = { used[0] }) {
+            group.focusChosen() || (inside || first.requestFocus()).also { if (it) focusManager.toRowStart(rtl) }
+        }
+    }
+    onFocusChanged { inside = it.hasFocus }
+        .onPreviewKeyEvent { event ->
+            val key = event.nativeKeyEvent
+            if (key.action == KeyEvent.ACTION_DOWN) used[0] = true
+            // A dialog has a window of its own, so what counts the presses in the activity's does not see these.
+            if (key.keyCode in OK_KEYS && pressedHere[0]) lastOk?.time = SystemClock.uptimeMillis()
+            if (key.keyCode !in OK_KEYS || pressedHere[0]) return@onPreviewKeyEvent false
+            pressedHere[0] = key.action == KeyEvent.ACTION_DOWN && key.repeatCount == 0
+            !pressedHere[0]
+        }
+        .remoteScroll()
+        .then(TvGroupElement(group))
+        .focusRequester(first)
+        .focusGroup()
+}
+
+/** Compose takes the leftmost control for the first one, but in right-to-left languages a row starts at the right. */
+private fun FocusManager.toRowStart(rtl: Boolean) {
+    if (rtl) repeat(ROW_CONTROLS) { if (!moveFocus(FocusDirection.Right)) return }
+}
+
+private const val ROW_CONTROLS = 6
+
+/** Marks the [chosen] option of a [tvFocusGroup]. */
+fun Modifier.tvChosen(chosen: Boolean): Modifier = if (chosen) then(TvChosenElement) else this
+
+private class TvGroup {
+    var node: TraversableNode? = null
+
+    fun focusChosen(): Boolean {
+        var focused = false
+        node?.traverseDescendants(TvChosenKey) { chosen ->
+            // The options of a group inside this one are chosen among themselves only.
+            if (chosen is TvGroupNode) return@traverseDescendants TraverseDescendantsAction.SkipSubtreeAndContinueTraversal
+            focused = (chosen as TvChosenNode).requestFocus()
+            if (focused) TraverseDescendantsAction.CancelTraversal else TraverseDescendantsAction.ContinueTraversal
+        }
+        return focused
+    }
+}
+
+private data class TvGroupElement(private val group: TvGroup) : ModifierNodeElement<TvGroupNode>() {
+    override fun create() = TvGroupNode(group)
+    override fun update(node: TvGroupNode) = Unit
+    override fun InspectorInfo.inspectableProperties() {
+        name = "tvFocusGroup"
+    }
+}
+
+private class TvGroupNode(private val group: TvGroup) : Modifier.Node(), TraversableNode {
+    override val traverseKey: Any = TvChosenKey
+
+    override fun onAttach() {
+        group.node = this
+    }
+
+    override fun onDetach() {
+        group.node = null
+    }
+}
+
+private object TvChosenKey
+
+private data object TvChosenElement : ModifierNodeElement<TvChosenNode>() {
+    override fun create() = TvChosenNode()
+    override fun update(node: TvChosenNode) = Unit
+    override fun InspectorInfo.inspectableProperties() {
+        name = "tvChosen"
+    }
+}
+
+private class TvChosenNode : Modifier.Node(), TraversableNode, FocusRequesterModifierNode {
+    override val traverseKey: Any = TvChosenKey
 }
 
 @Composable
@@ -33,9 +202,13 @@ fun RequestFocusOnResume(
     focusRequester: FocusRequester,
     enabled: Boolean = true
 ) {
-    val lifecycleOwner = LocalLifecycleOwner.current
-
     ProvideGamepadFirstFocus(focusRequester, enabled)
+    if (LocalTvUiEnvironment.current.enabled) {
+        // The frame around the page keeps the focus where the user left it.
+        if (enabled) TvPageStart { focusRequester.requestFocus() }
+        return
+    }
+    val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner, focusRequester, enabled) {
         if (!enabled) {
             onDispose { }

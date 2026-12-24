@@ -389,7 +389,29 @@ fun OnboardingScreen(
                 .background(MaterialTheme.colorScheme.secondary.copy(alpha = 0.1f))
         )
 
-        if (isLandscape) {
+        if (tvUiEnabled) {
+            TvOnboarding(
+                uiState = uiState,
+                actions = TvOnboardingActions(
+                    onPage = viewModel::setCurrentPage,
+                    onFinish = continueClick,
+                    onProfile = viewModel::setPerformanceProfile,
+                    onBuyPro = { (context as? Activity)?.let { viewModel.purchasePro(it, source = "onboarding") } },
+                    onSupport = { showProSupportOptions = true }.takeIf { supportOffers.isNotEmpty() },
+                    onBios = launchBiosPicker,
+                    onGames = launchGamePicker,
+                    onRemoveGames = viewModel::removeGamePath,
+                    onDataLocation = openEmulatorDataLocationDialog
+                ),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = tvSafeHorizontal, vertical = tvSafeVertical)
+                    .graphicsLayer {
+                        alpha = contentAlpha
+                        translationY = contentOffset
+                    }
+            )
+        } else if (isLandscape) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()

@@ -7,6 +7,8 @@
     <cloud-backup>
         <!-- A loopback proxy is device-local transient state and must never migrate. -->
         <exclude domain="sharedpref" path="retroachievements_host_override.xml" />
+        <!-- Games and other files put here by the TV file browser. -->
+        <exclude domain="external" path="tv/" />
         <!-- TODO: Use <include> and <exclude> to control what is backed up.
         <include .../>
         <exclude .../>

@@ -41,6 +41,9 @@ double MonotonicMs() {
 constexpr size_t kOrbVboVerts = 1536;
 constexpr size_t kMaxImageCache = 64;
 constexpr int kSettingsCount = 16;
+// The two rows about touch, which a TV does not show.
+constexpr int kTouchSettingsFirst = 9;
+constexpr int kTouchSettingsLast = 10;
 constexpr int kThemeCount = 6;
 constexpr float kPi = 3.1415926535f;
 
@@ -1664,13 +1667,16 @@ void Ps2Renderer::DrawStatusBar(float alpha) {
             }
 
             char batBuf[24] = {};
-            std::snprintf(batBuf, sizeof(batBuf), "%s%d%%", status_.batteryCharging ? "⚡" : "", status_.batteryLevel);
+            // Below zero: the device has no battery.
+            if (status_.batteryLevel >= 0) {
+                std::snprintf(batBuf, sizeof(batBuf), "%s%d%%   ", status_.batteryCharging ? "⚡" : "", status_.batteryLevel);
+            }
 
             std::string icons;
             if (status_.wifiConnected) icons += "Wi-Fi  ";
             if (status_.bluetoothConnected) icons += "BT  ";
             if (status_.audioMuted) icons += "MUTE  ";
-            cached_status_line_ = icons + std::string(batBuf) + "   " + std::string(dateBuf) + "  " + std::string(timeBuf);
+            cached_status_line_ = icons + std::string(batBuf) + std::string(dateBuf) + "  " + std::string(timeBuf);
         }
         statusLine = cached_status_line_;
         biosOk = status_.biosValid;
@@ -1702,15 +1708,45 @@ void Ps2Renderer::DrawBottomBar(float alpha) {
         RgbaColor col;
     };
     std::vector<BtnHint> btns;
-    const std::string confirmSym = settings_.swapConfirm ? "○" : "×";
-    const std::string backSym = settings_.swapConfirm ? "×" : "○";
+    const std::string confirmSym = remote_mode_ ? "OK" : (settings_.swapConfirm ? "○" : "×");
+    const std::string backSym = remote_mode_ ? "↩" : (settings_.swapConfirm ? "×" : "○");
     // PS2 controller symbol colours as the BIOS draws them.
     const RgbaColor crossCol{0.56f, 0.58f, 1.0f, alpha};
     const RgbaColor circleCol{1.0f, 0.36f, 0.40f, alpha};
-    const RgbaColor confirmCol = settings_.swapConfirm ? circleCol : crossCol;
-    const RgbaColor backCol = settings_.swapConfirm ? crossCol : circleCol;
+    const RgbaColor remoteCol = PrimaryTextColor(alpha);
+    const RgbaColor confirmCol = remote_mode_ ? SecondaryTextColor(alpha) : (settings_.swapConfirm ? circleCol : crossCol);
+    const RgbaColor backCol = remote_mode_ ? remoteCol : (settings_.swapConfirm ? crossCol : circleCol);
 
-    if (screen_ == SCREEN_MAIN_MENU) {
+    if (remote_mode_) {
+        const std::string holdOk = TextOr("ps2ui_hint_hold_ok", "Hold OK");
+        const std::string tabKeys = "◄ ►";
+        const RgbaColor tagCol = SecondaryTextColor(alpha);
+        if (screen_ == SCREEN_MAIN_MENU) {
+            btns.push_back({confirmSym, TextOr("ps2ui_hint_select", "Enter"), KEY_CONFIRM, confirmCol});
+            btns.push_back({holdOk, TextOr("ps2ui_hint_version", "Version"), KEY_OPTIONS, tagCol});
+            btns.push_back({backSym, TextOr("ps2ui_hint_exit", "Exit"), KEY_BACK, backCol});
+        } else if (screen_ == SCREEN_GAMES) {
+            btns.push_back({confirmSym, TextOr("ps2ui_btn_start", "Start"), KEY_CONFIRM, confirmCol});
+            btns.push_back({holdOk, TextOr("ps2ui_btn_options", "Options"), KEY_OPTIONS, tagCol});
+            if (GameTabsShown()) {
+                btns.push_back({tabKeys, TextOr("ps2ui_hint_tab", "Tab"), KEY_NEXT_TAB, tagCol});
+            }
+            btns.push_back({backSym, TextOr("ps2ui_hint_back", "Back"), KEY_BACK, backCol});
+        } else {
+            const bool insideCard = (screen_ == SCREEN_BROWSER && mc_tab_ == 2 && mc_open_slot_ > 0);
+            if (screen_ == SCREEN_SETTINGS) {
+                btns.push_back({tabKeys, TextOr("ps2ui_hint_change", "Change"), KEY_CONFIRM, tagCol});
+            } else if (mc_tabs_focused_ && !insideCard) {
+                btns.push_back({tabKeys, TextOr("ps2ui_hint_tab", "Tab"), KEY_NEXT_TAB, tagCol});
+            } else if (!insideCard) {
+                std::string label = TextOr("ps2ui_hint_select", "Enter");
+                if (mc_tab_ == 2 && mc_card_pane_ == 0) label = TextOr("ps2ui_mc_open_card", "Open Card");
+                if (mc_tab_ == 2 && mc_card_pane_ == 1) label = TextOr("ps2ui_mc_actions", "Options");
+                btns.push_back({confirmSym, label, KEY_CONFIRM, confirmCol});
+            }
+            btns.push_back({backSym, TextOr("ps2ui_hint_back", "Back"), KEY_BACK, backCol});
+        }
+    } else if (screen_ == SCREEN_MAIN_MENU) {
         btns.push_back({confirmSym, TextOr("ps2ui_hint_select", "Enter"), KEY_CONFIRM, confirmCol});
         btns.push_back({"△", TextOr("ps2ui_hint_version", "Version"), KEY_OPTIONS, {0.36f, 0.94f, 0.68f, alpha}});
         btns.push_back({backSym, TextOr("ps2ui_hint_exit", "Exit"), KEY_BACK, backCol});
@@ -1767,7 +1803,7 @@ void Ps2Renderer::DrawBottomBar(float alpha) {
         glyphW.resize(btns.size());
         for (size_t i = 0; i < btns.size(); ++i) {
             float gw = 0.0f, gh = 0.0f, lw = 0.0f, lh = 0.0f;
-            const bool round = btns[i].glyph.size() <= 3;  // single PS symbol vs text tag ("L1/R1")
+            const bool round = btns[i].glyph.size() <= 3 && btns[i].glyph != "OK";  // single PS symbol vs text tag ("L1/R1")
             if (round) {
                 MeasureText(btns[i].glyph, glyphSize, STYLE_BODY_BOLD, 0.0f, 1, gw, gh);
                 glyphW[i] = glyphSize * 1.55f;            // round button diameter
@@ -1812,7 +1848,7 @@ void Ps2Renderer::DrawBottomBar(float alpha) {
     float curX = std::max(m.padX, (screen_width_ - totalW) * 0.5f);
     BeginQuadBatch();
     for (size_t i = 0; i < btns.size(); ++i) {
-        const bool roundBtn = btns[i].glyph.size() <= 3;  // single PS symbol (UTF-8), not "L1/R1"
+        const bool roundBtn = btns[i].glyph.size() <= 3 && btns[i].glyph != "OK";  // single PS symbol (UTF-8), not "L1/R1"
         if (roundBtn) {
             // Dark round button with the symbol centred on it.
             float dw = 0.0f, dh = 0.0f;
@@ -2592,7 +2628,7 @@ void Ps2Renderer::DrawGamesScreen(float alpha) {
     if (!selGame.serial.empty()) meta += " • " + selGame.serial;
     if (!selGame.sizeStr.empty()) meta += " • " + selGame.sizeStr;
     if (!selGame.compatStatus.empty()) meta += " • " + selGame.compatStatus;
-    DrawText(meta, rightX + 2.0f, infoY + 48.0f, 13.0f, STYLE_MONO,
+    DrawText(meta, rightX + 2.0f, infoY + (tv_mode_ ? 55.0f : 48.0f), 13.0f, STYLE_MONO,
              SecondaryTextColor(alpha * 0.88f), rightW - 4.0f, 1, 1, rightW - 4.0f);
     FlushQuadBatch();
 
@@ -2632,6 +2668,14 @@ void Ps2Renderer::DrawGamesScreen(float alpha) {
         bx += btnW + gap;
     };
 
+    if (remote_mode_) {
+        drawActionBtn("OK  " + TextOr("ps2ui_btn_start", "Start"), HIT_GAME_START, true);
+        if (hasCont) {
+            drawActionBtn(TextOr("ps2ui_btn_continue", "Continue"), HIT_GAME_CONTINUE, false);
+        }
+        drawActionBtn(TextOr("ps2ui_btn_options", "Options"), HIT_GAME_OPTIONS, false);
+        return;
+    }
     drawActionBtn(confirmSym + "  " + TextOr("ps2ui_btn_start", "Start"), HIT_GAME_START, true);
     if (hasCont) {
         drawActionBtn("□  " + TextOr("ps2ui_btn_continue", "Continue"), HIT_GAME_CONTINUE, false);
@@ -2775,6 +2819,10 @@ void Ps2Renderer::DrawBrowserScreen(float alpha) {
     for (int i = 0; i < 3; ++i) {
         const float tx = m.padX + static_cast<float>(i) * (tabW + 12.0f);
         const bool active = (mc_tab_ == i);
+        if (active && mc_tabs_focused_) {
+            DrawFocusBeam(tx, tabY - 4.0f, tabW, 32.0f, acc, alpha * 0.90f);
+            SetCursorTarget(tx + 2.0f, tabY + 11.0f);
+        }
         BeginQuadBatch();
         DrawText(tabLabels[i], tx, tabY + 1.0f, 16.0f, active ? STYLE_BODY_BOLD : STYLE_BODY,
                  active ? PrimaryTextColor(alpha) : SecondaryTextColor(alpha * 0.58f), tabW, 1, 1, tabW);
@@ -2809,7 +2857,7 @@ void Ps2Renderer::DrawBrowserScreen(float alpha) {
 
         auto drawSlot3D = [&](int slotIdx, float x, const std::string& name, const std::string& meta,
                               const McSlotContents& cnt) {
-            const bool focused = (mc_card_pane_ == 0 && mc_card_slot_idx_ == slotIdx);
+            const bool focused = (!mc_tabs_focused_ && mc_card_pane_ == 0 && mc_card_slot_idx_ == slotIdx);
             const bool empty = name.empty();
             bool isFolder = false;
             if (!empty) {
@@ -2858,7 +2906,7 @@ void Ps2Renderer::DrawBrowserScreen(float alpha) {
                 }
                 DrawText(capBuf, tx, contentTop + 74.0f, 13.5f, STYLE_MONO, SecondaryTextColor(alpha * 0.88f), tw, 1);
                 if (focused) {
-                    DrawText("×  " + TextOr("ps2ui_mc_open_card", "Open Card"), tx, contentTop + 106.0f, 14.0f,
+                    DrawText((remote_mode_ ? "OK  " : "×  ") + TextOr("ps2ui_mc_open_card", "Open Card"), tx, contentTop + 106.0f, 14.0f,
                              STYLE_BODY_BOLD, {0.42f, 0.96f, 0.72f, alpha}, tw, 1);
                 }
             }
@@ -2885,9 +2933,17 @@ void Ps2Renderer::DrawBrowserScreen(float alpha) {
         const float toolW = (screen_width_ - m.padX * 2.0f - 36.0f) / 4.0f;
         for (int i = 0; i < 4; ++i) {
             const float bx = m.padX + static_cast<float>(i) * (toolW + 12.0f);
-            DrawPanel(bx, toolY, toolW, toolH, 6.0f, 0.8f,
-                      PanelTopColor(0.38f * alpha), PanelBotColor(0.45f * alpha),
-                      {acc.r, acc.g, acc.b, (i == 3 ? 0.65f : 0.25f) * alpha});
+            if (!mc_tabs_focused_ && mc_card_pane_ == 2 && mc_tool_idx_ == i) {
+                DrawPanel(bx, toolY, toolW, toolH, 6.0f, 1.3f,
+                          {acc.r * 0.24f, acc.g * 0.34f, acc.b * 0.52f, 0.85f * alpha},
+                          {acc.r * 0.10f, acc.g * 0.16f, acc.b * 0.32f, 0.90f * alpha},
+                          {acc.r, acc.g, acc.b, 0.88f * alpha});
+                SetCursorTarget(bx - 4.0f, toolY + toolH * 0.5f);
+            } else {
+                DrawPanel(bx, toolY, toolW, toolH, 6.0f, 0.8f,
+                          PanelTopColor(0.38f * alpha), PanelBotColor(0.45f * alpha),
+                          {acc.r, acc.g, acc.b, (i == 3 ? 0.65f : 0.25f) * alpha});
+            }
             BeginQuadBatch();
             DrawText(tools[i].lbl, bx + 4.0f, toolY + 7.5f, 13.5f, STYLE_BODY_BOLD,
                      PrimaryTextColor(alpha), toolW - 8.0f, 1, 1, toolW - 8.0f);
@@ -2927,7 +2983,7 @@ void Ps2Renderer::DrawBrowserScreen(float alpha) {
             for (int i = 0; i < static_cast<int>(cards.size()); ++i) {
                 const float ry = listY + 4.0f + static_cast<float>(i) * rowStep - mc_card_scroll_y_;
                 if (ry + rowH < listY || ry > listY + listH) continue;
-                const bool sel = (mc_card_pane_ == 1 && mc_card_list_idx_ == i);
+                const bool sel = (!mc_tabs_focused_ && mc_card_pane_ == 1 && mc_card_list_idx_ == i);
                 const auto& c = cards[i];
                 const bool inS1 = (!s1n.empty() && c.name == s1n);
                 const bool inS2 = (!s2n.empty() && c.name == s2n);
@@ -3009,7 +3065,7 @@ void Ps2Renderer::DrawBrowserScreen(float alpha) {
             const float cy = contentTop + static_cast<float>(r) * (cellH + cellGap);
             const int fIdx = mc_page_ * perPage + idx;
             const bool occupied = (fIdx < totalFiltered);
-            const bool sel = (mc_focus_pane_ == 0 && mc_slot_index_ == idx);
+            const bool sel = (!mc_tabs_focused_ && mc_focus_pane_ == 0 && mc_slot_index_ == idx);
 
             if (sel) {
                 DrawFocusBeam(cx - 4.0f, cy - 4.0f, cellW + 8.0f, cellH + 8.0f, acc, alpha * 0.65f);
@@ -3132,7 +3188,7 @@ void Ps2Renderer::DrawBrowserScreen(float alpha) {
         FlushQuadBatch();
     }
 
-    if (overlay_ == OVERLAY_NONE && mc_focus_pane_ == 1) {
+    if (overlay_ == OVERLAY_NONE && (mc_focus_pane_ == 1 || mc_tabs_focused_)) {
         DrawAnimatedCursor(cursor_x_, cursor_y_, 11.0f, alpha);
     }
 }
@@ -3254,7 +3310,8 @@ void Ps2Renderer::DrawSettingsScreen(float alpha) {
 
     const float rowH = 44.0f;
     const float rowStep = 48.0f;
-    const float maxSc = std::max(0.0f, static_cast<float>(kSettingsCount) * rowStep - (listH - 8.0f));
+    const int hiddenRows = tv_mode_ ? kTouchSettingsLast - kTouchSettingsFirst + 1 : 0;
+    const float maxSc = std::max(0.0f, static_cast<float>(kSettingsCount - hiddenRows) * rowStep - (listH - 8.0f));
     settings_scroll_target_y_ = std::clamp(settings_scroll_target_y_, 0.0f, maxSc);
     settings_scroll_y_ = std::clamp(settings_scroll_y_, 0.0f, maxSc);
 
@@ -3269,7 +3326,9 @@ void Ps2Renderer::DrawSettingsScreen(float alpha) {
 
     const RgbaColor acc = AccentColor(alpha);
     for (int i = 0; i < kSettingsCount; ++i) {
-        const float ry = listTop + 4.0f + static_cast<float>(i) * rowStep - settings_scroll_y_;
+        if (tv_mode_ && i >= kTouchSettingsFirst && i <= kTouchSettingsLast) continue;
+        const int shownIdx = (tv_mode_ && i > kTouchSettingsLast) ? i - hiddenRows : i;
+        const float ry = listTop + 4.0f + static_cast<float>(shownIdx) * rowStep - settings_scroll_y_;
         if (ry + rowH < listTop || ry > listTop + listH) continue;
         const bool sel = (i == settings_index_);
 
@@ -3855,6 +3914,8 @@ void Ps2Renderer::SwitchScreen(int nextScreen) {
         if (nextScreen == SCREEN_GAMES) {
             SnapGameScrollToSelected();
         }
+        // With nothing on the page to stand on, the arrows start at the tabs.
+        mc_tabs_focused_ = tv_mode_ && nextScreen == SCREEN_BROWSER && mc_tab_ != 2 && FilteredSaveIndices().empty();
         // Persist right away, so a process kill can't reopen the shell on an older screen.
         HostNotifyNavigation(screen_, main_index_, game_index_, mc_slot_index_);
     }
@@ -4164,6 +4225,12 @@ void Ps2Renderer::SnapGameScrollToSelected() {
 }
 
 void Ps2Renderer::OnKey(int key) {
+    if (key == KEY_HOLD_CONFIRM) {
+        // OK held on a remote: the options where there are some, and a plain OK everywhere else.
+        const bool hasOptions = !boot_active_ && overlay_ == OVERLAY_NONE &&
+            (screen_ == SCREEN_MAIN_MENU || screen_ == SCREEN_GAMES);
+        key = hasOptions ? KEY_OPTIONS : KEY_CONFIRM;
+    }
     if (launching_) return;
     if (boot_active_) {
         if (key == KEY_CONFIRM || key == KEY_BACK || key == KEY_START) {
@@ -4519,6 +4586,29 @@ void Ps2Renderer::OnKey(int key) {
             HostPlaySfx(SFX_MOVE);
             return;
         }
+        if (mc_tabs_focused_) {
+            if (key == KEY_LEFT || key == KEY_RIGHT) {
+                OnKey(key == KEY_LEFT ? KEY_PREV_TAB : KEY_NEXT_TAB);
+            } else if (key == KEY_DOWN || key == KEY_CONFIRM || key == KEY_START) {
+                if (mc_tab_ == 2 || !FilteredSaveIndices().empty()) {
+                    mc_tabs_focused_ = false;
+                    mc_card_pane_ = 0;
+                    mc_slot_index_ = 0;
+                    HostPlaySfx(SFX_MOVE);
+                }
+            }
+            return;
+        }
+        if (tv_mode_ && key == KEY_UP) {
+            const int gridCols = (screen_width_ >= 780.0f) ? 4 : 3;
+            const bool atTop = (mc_tab_ == 2) ? mc_card_pane_ == 0
+                : (mc_focus_pane_ == 0 && mc_slot_index_ < gridCols);
+            if (atTop) {
+                mc_tabs_focused_ = true;
+                HostPlaySfx(SFX_MOVE);
+                return;
+            }
+        }
         if (mc_tab_ == 2) {
             int cardCount = 0;
             bool slot1Mounted = false, slot2Mounted = false;
@@ -4539,8 +4629,25 @@ void Ps2Renderer::OnKey(int key) {
                 HostPlaySfx(SFX_CONFIRM);
                 return;
             }
-            if (mc_card_pane_ == 0) {
+            if (mc_card_pane_ == 2) {
                 if (key == KEY_LEFT || key == KEY_RIGHT) {
+                    mc_tool_idx_ = (mc_tool_idx_ + (key == KEY_LEFT ? 3 : 1)) % 4;
+                    HostPlaySfx(SFX_MOVE);
+                } else if (key == KEY_UP) {
+                    mc_card_pane_ = 0;
+                    HostPlaySfx(SFX_MOVE);
+                } else if (key == KEY_DOWN && cardCount > 0) {
+                    mc_card_pane_ = 1;
+                    mc_card_list_idx_ = 0;
+                    HostPlaySfx(SFX_MOVE);
+                } else if (key == KEY_CONFIRM || key == KEY_START) {
+                    RunCardTool(mc_tool_idx_);
+                }
+            } else if (mc_card_pane_ == 0) {
+                if (tv_mode_ && key == KEY_DOWN) {
+                    mc_card_pane_ = 2;
+                    HostPlaySfx(SFX_MOVE);
+                } else if (key == KEY_LEFT || key == KEY_RIGHT) {
                     mc_card_slot_idx_ = 1 - mc_card_slot_idx_;
                     HostPlaySfx(SFX_MOVE);
                 } else if (key == KEY_DOWN && cardCount > 0) {
@@ -4565,7 +4672,7 @@ void Ps2Renderer::OnKey(int key) {
                         mc_card_list_idx_--;
                         HostPlaySfx(SFX_MOVE);
                     } else {
-                        mc_card_pane_ = 0;
+                        mc_card_pane_ = tv_mode_ ? 2 : 0;
                         HostPlaySfx(SFX_MOVE);
                     }
                 } else if (key == KEY_DOWN && cardCount > 0) {
@@ -4649,17 +4756,21 @@ void Ps2Renderer::OnKey(int key) {
         auto ensureSettingVisible = [&]() {
             const float rowStep = 48.0f;
             const float viewH = ComputeMetrics().bodyH - 40.0f;
-            const float top = static_cast<float>(settings_index_) * rowStep;
+            const int shownIdx = (tv_mode_ && settings_index_ > kTouchSettingsLast)
+                ? settings_index_ - (kTouchSettingsLast - kTouchSettingsFirst + 1) : settings_index_;
+            const float top = static_cast<float>(shownIdx) * rowStep;
             const float bot = top + 44.0f;
             if (top < settings_scroll_target_y_) settings_scroll_target_y_ = top;
             else if (bot > settings_scroll_target_y_ + viewH) settings_scroll_target_y_ = bot - viewH;
         };
         if (key == KEY_UP) {
             settings_index_ = (settings_index_ - 1 + kSettingsCount) % kSettingsCount;
+            if (tv_mode_ && settings_index_ == kTouchSettingsLast) settings_index_ = kTouchSettingsFirst - 1;
             ensureSettingVisible();
             HostPlaySfx(SFX_MOVE);
         } else if (key == KEY_DOWN) {
             settings_index_ = (settings_index_ + 1) % kSettingsCount;
+            if (tv_mode_ && settings_index_ == kTouchSettingsFirst) settings_index_ = kTouchSettingsLast + 1;
             ensureSettingVisible();
             HostPlaySfx(SFX_MOVE);
         } else if (key == KEY_LEFT) {
@@ -4667,6 +4778,21 @@ void Ps2Renderer::OnKey(int key) {
         } else if (key == KEY_RIGHT || key == KEY_CONFIRM) {
             CycleSetting(settings_index_, 1);
         }
+    }
+}
+
+void Ps2Renderer::RunCardTool(int tool) {
+    if (tool < 0 || tool > 3) return;
+    HostPlaySfx(SFX_CONFIRM);
+    if (tool == 0) {
+        HostNotifyMemoryCardAction(MC_ACTION_CYCLE_SLOT, mc_card_slot_idx_ + 1, 0, 0);
+    } else if (tool == 1) {
+        HostNotifyMemoryCardAction(MC_ACTION_SWAP_SLOTS, 0, 0, 0);
+    } else if (tool == 2) {
+        HostNotifyMemoryCardAction(MC_ACTION_EJECT_SLOT, mc_card_slot_idx_ + 1, 0, 0);
+    } else {
+        create_card_idx_ = 0;
+        overlay_ = OVERLAY_CREATE_CARD;
     }
 }
 
@@ -4925,20 +5051,7 @@ void Ps2Renderer::OnTouchUp(float normX, float normY) {
         }
 
         case HIT_CARD_TOOL:
-            if (hit->index == 0) {
-                HostPlaySfx(SFX_CONFIRM);
-                HostNotifyMemoryCardAction(MC_ACTION_CYCLE_SLOT, mc_card_slot_idx_ + 1, 0, 0);
-            } else if (hit->index == 1) {
-                HostPlaySfx(SFX_CONFIRM);
-                HostNotifyMemoryCardAction(MC_ACTION_SWAP_SLOTS, 0, 0, 0);
-            } else if (hit->index == 2) {
-                HostPlaySfx(SFX_CONFIRM);
-                HostNotifyMemoryCardAction(MC_ACTION_EJECT_SLOT, mc_card_slot_idx_ + 1, 0, 0);
-            } else if (hit->index == 3) {
-                create_card_idx_ = 0;
-                overlay_ = OVERLAY_CREATE_CARD;
-                HostPlaySfx(SFX_CONFIRM);
-            }
+            RunCardTool(hit->index);
             break;
 
         case HIT_CARD_ROW:
@@ -5167,6 +5280,15 @@ void Ps2Renderer::SetTouchMode(bool active, bool showTutorial) {
     }
 }
 
+void Ps2Renderer::SetTvMode(bool tv, bool remote) {
+    if (tv && !tv_mode_) {
+        if (settings_index_ >= kTouchSettingsFirst && settings_index_ <= kTouchSettingsLast) settings_index_ = 0;
+        mc_tabs_focused_ = screen_ == SCREEN_BROWSER && mc_tab_ != 2 && FilteredSaveIndices().empty();
+    }
+    tv_mode_ = tv;
+    remote_mode_ = tv && remote;
+}
+
 void Ps2Renderer::SetGamesLoading(bool loading) {
     std::lock_guard<std::mutex> lock(data_mutex_);
     games_loading_ = loading;
@@ -5204,6 +5326,7 @@ void Ps2Renderer::SetState(int screen, int mainIndex, int gameIndex, int saveInd
     pending_restore_game_index_ = std::max(0, gameIndex);
     game_index_ = pending_restore_game_index_;
     mc_slot_index_ = std::max(0, saveIndex);
+    mc_tabs_focused_ = tv_mode_ && screen_ == SCREEN_BROWSER && mc_tab_ != 2 && FilteredSaveIndices().empty();
     ClampSelectionIndices();
     if (!FilteredGameIndices().empty()) {
         pending_restore_game_index_ = -1;

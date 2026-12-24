@@ -8,6 +8,8 @@
 <full-backup-content>
     <!-- A loopback proxy is device-local transient state and must never migrate. -->
     <exclude domain="sharedpref" path="retroachievements_host_override.xml" />
+    <!-- Games and other files put here by the TV file browser. -->
+    <exclude domain="external" path="tv/" />
     <!--
    <include domain="sharedpref" path="."/>
    <exclude domain="sharedpref" path="device.xml"/>

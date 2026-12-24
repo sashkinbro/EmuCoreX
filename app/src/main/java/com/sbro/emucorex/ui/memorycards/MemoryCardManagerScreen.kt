@@ -1,6 +1,7 @@
 package com.sbro.emucorex.ui.memorycards
 
 import android.annotation.SuppressLint
+import com.sbro.emucorex.ui.common.tvDialogContent
 import com.sbro.emucorex.ui.common.dialogCutoutPadding
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -735,7 +736,7 @@ private fun MemoryCardCreateDialog(
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(max = maxDialogHeight)
-                        .fadingVerticalScroll(scrollState)
+                        .tvDialogContent().fadingVerticalScroll(scrollState)
                         .padding(22.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {

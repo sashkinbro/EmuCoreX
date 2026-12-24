@@ -83,7 +83,7 @@ internal fun ControlsRemapSettingsSection() {
             onClick = { showRemap = true },
             helpText = stringResource(R.string.controls_remap_help)
         )
-        ControlFeelEditor(
+        if (touchSettingsShown()) ControlFeelEditor(
             feel = ControlFeelOverride(floatingLeft, floatingRight, deadzone, response, snap8, autoDim, dimOpacity),
             onChange = { next ->
                 scope.launch {
@@ -197,6 +197,7 @@ private fun ControlFeelEditor(feel: ControlFeelOverride, onChange: (ControlFeelO
 /** Game manager entry: the selected game's own stick feel and idle dimming. */
 @Composable
 internal fun PerGameControlFeelItem(gameKey: String) {
+    if (!touchSettingsShown()) return
     var show by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val repository = remember(context) { InputRemapRepository(context.applicationContext) }
