@@ -1747,6 +1747,7 @@ fun EmulationScreen(
 
         // Native ECX OSD will handle drawing performance stats natively
         // Toast notifications: read in the HUD host's own scope (plan B1).
+        val stateLoadCoverHeld = remember { mutableStateOf(false) }
         EmulationHudHost(hudState) { hud ->
         AnimatedVisibility(
             visible = showOverlayShortcut && !hud.showMenu,
@@ -1783,7 +1784,7 @@ fun EmulationScreen(
 
         // Toast notifications
         AnimatedVisibility(
-            visible = hud.toastMessage != null,
+            visible = hud.toastMessage != null && !(stateLoadCoverHeld.value && hud.toastMessage == "loaded"),
             enter = fadeIn(tween(150)) + scaleIn(initialScale = 0.85f, animationSpec = tween(150)),
             exit = fadeOut(tween(150)) + scaleOut(targetScale = 0.85f, animationSpec = tween(150)),
             modifier = Modifier
@@ -1961,9 +1962,25 @@ fun EmulationScreen(
         }
 
         EmulationHudHost(hudState) { hud ->
-        // Full screen loading overlay specifically for loading save state
+        // Full screen loading overlay specifically for loading save state. The first picture after a load can be
+        // plain green, so the cover stays until the game has drawn a real one.
+        val loadingState = (hud.isActionInProgress && hud.actionLabel?.startsWith("loading") == true) ||
+            hud.statusMessage == "status_loading_state"
+        // A game started from a save reports success only through its status.
+        val stateLoaded = rememberUpdatedState(hud.toastMessage == "loaded" || hud.statusMessage == "status_running")
+        LaunchedEffect(loadingState) {
+            if (loadingState) {
+                stateLoadCoverHeld.value = true
+            } else if (stateLoadCoverHeld.value) {
+                try {
+                    if (stateLoaded.value) awaitPictureAfterLoad { secondDisplaySession.gameplaySurface }
+                } finally {
+                    stateLoadCoverHeld.value = false
+                }
+            }
+        }
         AnimatedVisibility(
-            visible = (hud.isActionInProgress && hud.actionLabel?.startsWith("loading") == true) || hud.statusMessage == "status_loading_state",
+            visible = loadingState || stateLoadCoverHeld.value,
             enter = fadeIn(tween(200)),
             exit = fadeOut(tween(200)),
             modifier = Modifier.fillMaxSize()
@@ -1971,7 +1988,7 @@ fun EmulationScreen(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(Color.Black.copy(alpha = 0.85f))
+                    .background(Color.Black)
                     .clickableBackdrop {},
                 contentAlignment = Alignment.Center
             ) {
@@ -1998,7 +2015,8 @@ fun EmulationScreen(
         }
 
         AnimatedVisibility(
-            visible = hud.statusMessage != null && !hud.isActionInProgress && hud.statusMessage != "status_loading_state",
+            visible = hud.statusMessage != null && !hud.isActionInProgress && hud.statusMessage != "status_loading_state" &&
+                !stateLoadCoverHeld.value,
             enter = fadeIn(tween(250)) + scaleIn(initialScale = 0.9f, animationSpec = tween(250)),
             exit = fadeOut(tween(200)) + scaleOut(targetScale = 0.9f, animationSpec = tween(200)),
             modifier = Modifier

@@ -9,13 +9,19 @@ import android.provider.MediaStore
 import android.view.PixelCopy
 import android.view.SurfaceView
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.util.Locale
 import kotlin.coroutines.resume
+import kotlin.math.abs
+import kotlin.time.Duration.Companion.milliseconds
 
 /** Folder under Pictures where in-game screenshots go. */
 internal const val GAME_SCREENSHOT_FOLDER = "Pictures/EmuCoreX"
+
+private const val LOADED_PICTURE_TIMEOUT_MILLIS = 1200
 
 /**
  * Copies the game frame currently shown on [surface] (only the emulator output, never the touch
@@ -48,6 +54,57 @@ internal suspend fun captureGameScreenshot(context: Context, surface: SurfaceVie
             bitmap.recycle()
         }
     }
+}
+
+/**
+ * Waits after a state load until the game has drawn a picture of its own: one that differs from the picture on
+ * [surface] now and is not one plain colour (the first picture after a load can be all green; a black one is fine).
+ * Gives up after [LOADED_PICTURE_TIMEOUT_MILLIS], as a paused game or a still scene brings no new picture.
+ */
+internal suspend fun awaitPictureAfterLoad(surface: () -> SurfaceView?) {
+    val bitmap = Bitmap.createBitmap(48, 27, Bitmap.Config.ARGB_8888)
+    bitmap.setHasAlpha(false)
+    withTimeoutOrNull(LOADED_PICTURE_TIMEOUT_MILLIS.milliseconds) {
+        var before: IntArray? = null
+        while (true) {
+            val now = surface()?.let { samplePicture(it, bitmap) }
+            delay(24.milliseconds)
+            if (now == null) continue
+            if (before == null) {
+                before = now
+                continue
+            }
+            if (!now.contentEquals(before) && !isPlainColour(now)) break
+        }
+    }
+    // Not recycled: a copy cut off by the timeout may still be writing into it.
+}
+
+private suspend fun samplePicture(surface: SurfaceView, bitmap: Bitmap): IntArray? {
+    if (!surface.holder.surface.isValid) return null
+    val copied = suspendCancellableCoroutine { continuation ->
+        runCatching {
+            PixelCopy.request(surface, bitmap, { result ->
+                if (continuation.isActive) continuation.resume(result == PixelCopy.SUCCESS)
+            }, Handler(Looper.getMainLooper()))
+        }.onFailure { if (continuation.isActive) continuation.resume(false) }
+    }
+    if (!copied) return null
+    return IntArray(bitmap.width * bitmap.height).also {
+        bitmap.getPixels(it, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
+    }
+}
+
+/**
+ * One colour fills the picture. The black bars around it do not count, nor do the few pixels where the scaled copy
+ * mixes the two, so a mostly black picture is never plain.
+ */
+internal fun isPlainColour(pixels: IntArray): Boolean {
+    fun near(a: Int, b: Int) = (0..16 step 8).all { abs((a shr it and 0xFF) - (b shr it and 0xFF)) < 16 }
+    val lit = pixels.filterNot { near(it, 0) }
+    if (lit.isEmpty() || lit.size < pixels.size / 4) return false
+    val colour = lit[lit.size / 2]
+    return lit.count { near(it, colour) } >= lit.size * 4 / 5
 }
 
 /** A file name like `emucorex_shadow_of_the_colossus_1765890000000.png`. */

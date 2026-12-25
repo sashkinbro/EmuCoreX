@@ -2412,6 +2412,9 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
                         return@launch
                     }
 
+                    if (!isRetroAchievementsHardcoreRestricted()) {
+                        _uiState.update { it.copy(statusMessage = "status_loading_state") }
+                    }
                     delay(500.milliseconds)
                     val hardcoreBlocked = isRetroAchievementsHardcoreRestricted()
                     val loaded = if (hardcoreBlocked) {
