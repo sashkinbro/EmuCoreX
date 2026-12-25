@@ -226,7 +226,7 @@ fun HubScreen(
     }
     var articleWasOpen by remember { mutableStateOf(false) }
     LaunchedEffect(backEnabled) {
-        if (backEnabled && articleWasOpen && GamepadManager.isGamepadConnected()) {
+        if (backEnabled && articleWasOpen && (tvUiEnabled || GamepadManager.isGamepadConnected())) {
             withFrameNanos { }
             val _ = runCatching { openedCard.focus.requestFocus() }
         }

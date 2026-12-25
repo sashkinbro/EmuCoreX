@@ -1,5 +1,7 @@
 package com.sbro.emucorex.ui.settings
 
+import com.sbro.emucorex.ui.common.tvFocusGroup
+import com.sbro.emucorex.ui.common.tvChosen
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -100,7 +102,7 @@ internal fun GameMenuEdgeHandleToggle() {
             modifier = Modifier.settingsJumpAnchor(stringResource(R.string.game_menu_handle_style)).padding(horizontal = 16.dp)
         )
         FadingLazyRow(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().tvFocusGroup(),
             contentPadding = PaddingValues(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
@@ -215,6 +217,7 @@ private fun HandleStylePreview(
         Surface(
             modifier = Modifier
                 .size(width = 76.dp, height = 96.dp)
+                .tvChosen(selected)
                 .focusFrame(shape, outlined = selected)
                 .selectable(selected = selected, role = Role.RadioButton, onClick = onClick),
             shape = shape,

@@ -134,8 +134,9 @@ fun HubDetailScreen(
     val articleFocus = remember { FocusRequester() }
     ProvideGamepadFirstFocus(articleFocus)
     val loaded = !minimumSkeletonVisible && !uiState.isLoading
+    val tvUi = LocalTvUiEnvironment.current.enabled
     LaunchedEffect(contentId, loaded) {
-        if (GamepadManager.isGamepadConnected()) {
+        if (tvUi || GamepadManager.isGamepadConnected()) {
             withFrameNanos { }
             val _ = runCatching { articleFocus.requestFocus() }
         }
