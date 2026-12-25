@@ -174,6 +174,7 @@ internal fun PageFocusArea(
             onNothing = onNothing
         )
     }
+    val fromMenu = awayFromMenu()
     Box(
         modifier
             .semantics { set(PageKey, key) }
@@ -196,7 +197,7 @@ internal fun PageFocusArea(
             .remoteScroll()
             .focusRequester(focus)
             // From the menu back to where the page was left, not to what lies beside the menu.
-            .focusProperties { onEnter = { if (requestedFocusDirection == FocusDirection.Right && left[2] > 0) view.focusControlAt(key, left, exactly = true) } }
+            .focusProperties { onEnter = { if (requestedFocusDirection == fromMenu && left[2] > 0) view.focusControlAt(key, left, exactly = true) } }
             .focusRestorer()
             .focusGroup()
     ) {

@@ -1,5 +1,7 @@
 package com.sbro.emucorex.tv
 
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.activity.compose.BackHandler
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedVisibility
@@ -248,11 +250,17 @@ private fun TvMenu(
     }
 }
 
+/** The menu is on the side the text starts from; this is the way from it to the page. */
+@Composable
+internal fun awayFromMenu(): FocusDirection =
+    if (LocalLayoutDirection.current == LayoutDirection.Rtl) FocusDirection.Left else FocusDirection.Right
+
 @Composable
 private fun TvMenuRow(item: TvMenuItem, expanded: Boolean, shape: Shape, modifier: Modifier) {
     val focusManager = LocalFocusManager.current
+    val fromMenu = awayFromMenu()
     // The row of the open page leads back to it.
-    val onClick = { if (item.selected) { val _ = focusManager.moveFocus(FocusDirection.Right) } else item.onClick() }
+    val onClick = { if (item.selected) { val _ = focusManager.moveFocus(fromMenu) } else item.onClick() }
     val colors = MaterialTheme.colorScheme
     val tint = when {
         item.destructive -> colors.error
