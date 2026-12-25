@@ -1616,8 +1616,8 @@ fun EmulationScreen(
                 pause = togglePauseClick,
                 openMenu = toggleMenuClick,
                 exit = requestExitClick,
-                save = requestQuickSaveClick.takeUnless { uiState.isActionInProgress },
-                load = requestQuickLoadClick.takeUnless { uiState.isActionInProgress },
+                save = requestQuickSaveClick,
+                load = requestQuickLoadClick,
                 toggleControls = toggleControlsClick,
                 controlsVisible = uiState.controlsVisible,
                 changeSlot = viewModel::setSlot,
@@ -1642,8 +1642,8 @@ fun EmulationScreen(
                 },
                 loadSlots = viewModel::companionSaveSlots,
                 selectSlot = viewModel::setSlot,
-                save = viewModel::quickSave.takeUnless { uiState.isActionInProgress },
-                load = viewModel::quickLoad.takeUnless { uiState.isActionInProgress || retroAchievementsState.hardcoreActive },
+                save = viewModel::quickSave,
+                load = viewModel::quickLoad.takeUnless { retroAchievementsState.hardcoreActive },
                 slotsRevision = { saveSlotMetadataState.value.currentSlotLastModified }
             ),
             gamepad = {
@@ -1963,7 +1963,7 @@ fun EmulationScreen(
         EmulationHudHost(hudState) { hud ->
         // Full screen loading overlay specifically for loading save state
         AnimatedVisibility(
-            visible = (hud.isActionInProgress && hud.actionLabel == "loading") || hud.statusMessage == "status_loading_state",
+            visible = (hud.isActionInProgress && hud.actionLabel?.startsWith("loading") == true) || hud.statusMessage == "status_loading_state",
             enter = fadeIn(tween(200)),
             exit = fadeOut(tween(200)),
             modifier = Modifier.fillMaxSize()
@@ -2199,8 +2199,7 @@ fun EmulationScreen(
                 icon = quickDockIcon(id, paused),
                 label = quickDockLabel(id, paused),
                 enabled = when (id) {
-                    com.sbro.emucorex.data.QuickDockActionId.SAVE -> !uiState.isActionInProgress
-                    com.sbro.emucorex.data.QuickDockActionId.LOAD -> !uiState.isActionInProgress && !retroAchievementsState.hardcoreActive
+                    com.sbro.emucorex.data.QuickDockActionId.LOAD -> !retroAchievementsState.hardcoreActive
                     com.sbro.emucorex.data.QuickDockActionId.SCREENSHOT,
                     com.sbro.emucorex.data.QuickDockActionId.GUIDE -> uiState.isRunning
                     else -> true
@@ -2388,8 +2387,8 @@ fun EmulationScreen(
                         persistedFloatingQuickLoadPosition.first,
                         persistedFloatingQuickLoadPosition.second
                     ),
-                saveEnabled = !uiState.isActionInProgress,
-                loadEnabled = !uiState.isActionInProgress && !retroAchievementsState.hardcoreActive,
+                saveEnabled = true,
+                loadEnabled = !retroAchievementsState.hardcoreActive,
                 saveInProgress = uiState.actionLabel == "saving",
                 loadInProgress = uiState.actionLabel == "loading",
                 onSavePositionChange = { floatingQuickSavePosition = it },
@@ -4555,6 +4554,9 @@ internal fun EmulationSidebarMenu(
             when (selectedMenuTab) {
                     EmulationMenuTab.Session -> {
                         val uiState by sessionTab
+                        // What does not fit while a state is saved or loaded waits for it without going grey: only the
+                        // pressed button shows that something happens.
+                        val whenIdle: (() -> Unit) -> () -> Unit = { action -> { if (!uiState.isActionInProgress) action() } }
                         item {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -4565,8 +4567,7 @@ internal fun EmulationSidebarMenu(
                                     modifier = Modifier.focusRequester(firstMenuFocusRequester),
                                     icon = if (uiState.isPaused) Icons.Rounded.PlayArrow else Icons.Rounded.Pause,
                                     text = stringResource(if (uiState.isPaused) R.string.emulation_resume else R.string.emulation_pause),
-                                    onClick = onPauseToggle,
-                                    enabled = !uiState.isActionInProgress,
+                                    onClick = whenIdle(onPauseToggle),
                                     containerColor = if (!uiState.isPaused) {
                                         MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.46f)
                                     } else {
@@ -4578,9 +4579,9 @@ internal fun EmulationSidebarMenu(
                                 MenuButton(
                                     icon = Icons.AutoMirrored.Rounded.ExitToApp,
                                     text = stringResource(R.string.emulation_exit),
-                                    onClick = onExit,
-                                    enabled = !uiState.isActionInProgress,
+                                    onClick = whenIdle(onExit),
                                     isDestructive = true,
+                                    showProgress = uiState.actionLabel == "exiting",
                                     containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.28f)
                                 )
                             }
@@ -4591,8 +4592,7 @@ internal fun EmulationSidebarMenu(
                         MenuButton(
                             icon = Icons.Rounded.Album,
                             text = stringResource(R.string.emulation_swap_disc),
-                            onClick = onSwapDisc,
-                            enabled = !uiState.isActionInProgress,
+                            onClick = whenIdle(onSwapDisc),
                             showProgress = uiState.actionLabel == "swapping_disc",
                             containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.34f)
                         )
@@ -4724,8 +4724,7 @@ internal fun EmulationSidebarMenu(
                                     }
                                     Switch(
                                         checked = uiState.autoSaveEnabled,
-                                        onCheckedChange = actions::setAutoSaveEnabled,
-                                        enabled = !uiState.isActionInProgress
+                                        onCheckedChange = actions::setAutoSaveEnabled
                                     )
                                 }
 
@@ -4750,7 +4749,6 @@ internal fun EmulationSidebarMenu(
                                                     actions.setAutoSaveIntervalMinutes(minutes)
                                                 }
                                             },
-                                            enabled = !uiState.isActionInProgress,
                                             singleLine = true,
                                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                             shape = neonShape(16.dp),
@@ -4822,9 +4820,9 @@ internal fun EmulationSidebarMenu(
                                         icon = Icons.Rounded.Restore,
                                         contentDescription = stringResource(R.string.emulation_quick_load_desc),
                                         onClick = onLoadAutoSave,
-                                        enabled = !uiState.isActionInProgress && slotMetadata.autoSaveLastModified > 0L &&
+                                        enabled = slotMetadata.autoSaveLastModified > 0L &&
                                             !retroState.hardcoreActive,
-                                        showProgress = uiState.actionLabel == "loading"
+                                        showProgress = uiState.actionLabel == "loading_auto"
                                     )
                                 }
                             }
@@ -4842,7 +4840,7 @@ internal fun EmulationSidebarMenu(
                                     icon = Icons.Rounded.Save,
                                     contentDescription = stringResource(R.string.emulation_quick_save_desc),
                                     onClick = onQuickSave,
-                                    enabled = !uiState.isActionInProgress,
+                                    enabled = true,
                                     showProgress = uiState.actionLabel == "saving",
                                     containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.42f),
                                     label = stringResource(R.string.emulation_quick_save)
@@ -4854,7 +4852,7 @@ internal fun EmulationSidebarMenu(
                                     contentDescription = stringResource(R.string.emulation_quick_load_desc),
                                     onClick = onQuickLoad,
                                     // RetroAchievements Hardcore: loading states is never allowed (saving is).
-                                    enabled = !uiState.isActionInProgress && !retroState.hardcoreActive,
+                                    enabled = !retroState.hardcoreActive,
                                     showProgress = uiState.actionLabel == "loading",
                                     containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.42f),
                                     label = stringResource(R.string.emulation_quick_load)
@@ -4875,7 +4873,6 @@ internal fun EmulationSidebarMenu(
                         SettingsToggle(
                             title = stringResource(R.string.emulation_auto_save_on_exit),
                             checked = uiState.autoSaveOnExit,
-                            enabled = !uiState.isActionInProgress,
                             onCheckedChange = actions::setAutoSaveOnExit,
                             helpText = stringResource(R.string.emulation_auto_save_on_exit_desc)
                         )
@@ -4883,7 +4880,6 @@ internal fun EmulationSidebarMenu(
                         SettingsToggle(
                             title = stringResource(R.string.emulation_auto_load_on_start),
                             checked = uiState.autoLoadOnStart,
-                            enabled = !uiState.isActionInProgress,
                             onCheckedChange = actions::setAutoLoadOnStart,
                             helpText = stringResource(R.string.emulation_auto_load_on_start_desc)
                         )
@@ -4936,8 +4932,8 @@ internal fun EmulationSidebarMenu(
                                 MenuButton(
                                     icon = Icons.Rounded.Restore,
                                     text = stringResource(R.string.game_settings_overlay_reset),
-                                    onClick = actions::resetCurrentGameSettingsProfile,
-                                    enabled = !uiState.isActionInProgress && uiState.gameSettingsProfileActive,
+                                    onClick = whenIdle(actions::resetCurrentGameSettingsProfile),
+                                    enabled = uiState.gameSettingsProfileActive,
                                     unavailable = !uiState.gameSettingsProfileActive,
                                     containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f)
                                 )
