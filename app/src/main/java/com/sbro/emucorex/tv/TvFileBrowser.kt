@@ -343,6 +343,8 @@ private fun DriveContent(
     var marked by remember(source) { mutableStateOf(emptySet<File>()) }
     var deleting by remember { mutableStateOf<File?>(null) }
     var inside by remember { mutableStateOf(false) }
+    // The row that opened a folder goes away with the old list, and the focus with it.
+    var moved by remember(source) { mutableStateOf(false) }
     val list = rememberLazyListState()
     val rowFocus = remember { FocusRequester() }
     val hasAction = request.mode == TvFileMode.FOLDER || request.mode == TvFileMode.FILES || request.mode == TvFileMode.SAVE
@@ -350,6 +352,7 @@ private fun DriveContent(
     fun up() {
         if (folder == source.root) return back.toPlaces()
         cameFrom = folder
+        moved = true
         folder = folder.parentFile ?: source.root
     }
 
@@ -370,7 +373,8 @@ private fun DriveContent(
     }
     val focusIndex = remember(entries) { entries?.indexOfFirst { it.file == cameFrom }?.coerceAtLeast(0) ?: 0 }
     LaunchedEffect(entries) {
-        if (entries == null || !inside) return@LaunchedEffect
+        if (entries == null || !inside && !moved) return@LaunchedEffect
+        moved = false
         if (entries.isNotEmpty()) list.scrollToItem(focusIndex)
         withFrameNanos { }
         if (runCatching { rowFocus.requestFocus() }.getOrDefault(false)) return@LaunchedEffect
@@ -443,6 +447,7 @@ private fun DriveContent(
                         onClick = {
                             if (entry.directory) {
                                 cameFrom = null
+                                moved = true
                                 folder = entry.file
                             } else {
                                 choose(entry.file)

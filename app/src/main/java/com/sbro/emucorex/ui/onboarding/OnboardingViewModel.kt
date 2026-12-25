@@ -23,8 +23,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -58,6 +60,8 @@ class OnboardingViewModel(application: Application) : AndroidViewModel(applicati
 
     private val preferences = AppPreferences(application)
     private val proPurchaseManager = ProPurchaseManager.getInstance(application)
+    private val biosRecheck = MutableStateFlow(0)
+    private val gameFolderRecheck = MutableStateFlow(0)
     private val _uiState = MutableStateFlow(OnboardingUiState())
     val uiState: StateFlow<OnboardingUiState> = _uiState.asStateFlow()
 
@@ -84,7 +88,8 @@ class OnboardingViewModel(application: Application) : AndroidViewModel(applicati
                 }
             }
             launch {
-                preferences.biosPath.distinctUntilChanged().collect { path ->
+                // A folder chosen again may hold a BIOS by now, though its path is the same.
+                combine(preferences.biosPath.distinctUntilChanged(), biosRecheck) { path, _ -> path }.collect { path ->
                     val biosValid = withContext(Dispatchers.IO) {
                         BiosValidator.hasUsableBiosFiles(getApplication(), path)
                     }
@@ -95,7 +100,8 @@ class OnboardingViewModel(application: Application) : AndroidViewModel(applicati
                 }
             }
             launch {
-                preferences.gamePaths.distinctUntilChanged().collect { paths ->
+                // Choosing the same folder again does not change its path, so the check has its own trigger.
+                combine(preferences.gamePaths.distinctUntilChanged(), gameFolderRecheck) { paths, _ -> paths }.collect { paths ->
                     val (gameFolderReady, hasGames) = withContext(Dispatchers.IO) {
                         val ready = SetupValidator.isAnyGameFolderAccessible(getApplication(), paths)
                         ready to (ready && SetupValidator.hasCoreReadableGameFile(getApplication(), paths))
@@ -138,6 +144,7 @@ class OnboardingViewModel(application: Application) : AndroidViewModel(applicati
             // the BIOS validation collector below must see the prepared result on its first pass.
             DocumentPathResolver.prepareBiosSelection(application, uri.toString())
             preferences.setBiosPath(uri.toString())
+            biosRecheck.update { it + 1 }
             if (previousPath != uri.toString()) {
                 StorageAccess.releasePersistedPermission(application, previousPath)
             }
@@ -175,6 +182,7 @@ class OnboardingViewModel(application: Application) : AndroidViewModel(applicati
             // Persist the user's valid SAF selection immediately. Game discovery runs in
             // the gamePaths collector on Dispatchers.IO and must not make the selection vanish.
             preferences.addGamePath(rawPath)
+            gameFolderRecheck.update { it + 1 }
         }
     }
 
