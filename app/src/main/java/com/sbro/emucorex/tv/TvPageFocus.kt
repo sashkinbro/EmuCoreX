@@ -1,5 +1,9 @@
 package com.sbro.emucorex.tv
 
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalFocusManager
+import com.sbro.emucorex.ui.common.toRowStart
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.flow.first
@@ -135,9 +139,23 @@ internal fun PageFocusArea(
     val left = rememberSaveable { IntArray(4) }
     var inside by remember { mutableStateOf(false) }
     var wasInside by remember { mutableStateOf(false) }
+    val pressed = remember { booleanArrayOf(false) }
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val focusManager = LocalFocusManager.current
+    // While the focus goes to the start of a row it must not go on to the menu beside the page.
+    val stayHere = remember { booleanArrayOf(false) }
+    val first = {
+        focus.requestFocus().also {
+            if (it && rtl) {
+                stayHere[0] = true
+                focusManager.toRowStart(true)
+                stayHere[0] = false
+            }
+        }
+    }
     start.goThere = {
         inputMode.requestInputMode(InputMode.Keyboard)
-        val _ = runCatching { start.request?.invoke() == true || focus.requestFocus() }
+        val _ = runCatching { start.request?.invoke() == true || first() }
     }
     val lastOk = LocalLastOk.current
     LaunchedEffect(windowFocused) {
@@ -148,10 +166,12 @@ internal fun PageFocusArea(
         focusPage(
             inputMode = inputMode,
             settled = { inside || elsewhere() },
+            given = { inside && !pressed[0] && !elsewhere() },
+            rtl = rtl,
             loading = { start.loading },
             back = back?.let { { exactly -> view.focusControlAt(key, it, exactly) } },
             start = { start.request },
-            first = { focus.requestFocus() },
+            first = first,
             onNothing = onNothing
         )
     }
@@ -170,7 +190,7 @@ internal fun PageFocusArea(
             loading = { start.loading },
             back = back?.let { { exactly -> view.focusControlAt(key, it, exactly) } },
             start = { start.request },
-            first = { focus.requestFocus() },
+            first = first,
             onNothing = onNothing
         )
     }
@@ -185,6 +205,7 @@ internal fun PageFocusArea(
             }
             .onPreviewKeyEvent { event ->
                 if (event.type == KeyEventType.KeyDown) {
+                    pressed[0] = true
                     val rect = Rect()
                     view.getFocusedRect(rect)
                     left[0] = rect.left - origin[0].x.toInt()
@@ -197,7 +218,10 @@ internal fun PageFocusArea(
             .remoteScroll()
             .focusRequester(focus)
             // From the menu back to where the page was left, not to what lies beside the menu.
-            .focusProperties { onEnter = { if (requestedFocusDirection == fromMenu && left[2] > 0) view.focusControlAt(key, left, exactly = true) } }
+            .focusProperties {
+                onEnter = { if (requestedFocusDirection == fromMenu && left[2] > 0) view.focusControlAt(key, left, exactly = true) }
+                onExit = { if (stayHere[0]) cancelFocusChange() }
+            }
             .focusRestorer()
             .focusGroup()
     ) {
@@ -240,7 +264,9 @@ private suspend fun focusPage(
     back: ((exactly: Boolean) -> Boolean)?,
     start: () -> (() -> Boolean)?,
     first: () -> Boolean,
-    onNothing: () -> Unit
+    onNothing: () -> Unit,
+    given: () -> Boolean = { false },
+    rtl: Boolean = false
 ) {
     fun ask(request: () -> Boolean): Boolean {
         inputMode.requestInputMode(InputMode.Keyboard)
@@ -254,9 +280,11 @@ private suspend fun focusPage(
     var tries = 0
     var ready = 0
     var starting = 0
+    // Android gives a new window's focus to its leftmost control. In right-to-left languages that is one of the
+    // page, and it is not where the page starts.
     while (true) {
         withFrameNanos { }
-        if (settled()) return
+        if (settled() && (!given() || (!rtl && back == null && start() == null))) return
         if (!loading()) {
             // A page is not at its place until it has faded in, so the control may not be found at once.
             if (back != null && ready++ < BACK_TRIES) {

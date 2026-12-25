@@ -142,7 +142,7 @@ fun Modifier.tvDialogContent(): Modifier = composed {
 }
 
 /** Compose takes the leftmost control for the first one, but in right-to-left languages a row starts at the right. */
-private fun FocusManager.toRowStart(rtl: Boolean) {
+internal fun FocusManager.toRowStart(rtl: Boolean) {
     if (rtl) repeat(ROW_CONTROLS) { if (!moveFocus(FocusDirection.Right)) return }
 }
 
