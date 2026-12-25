@@ -1,5 +1,7 @@
 package com.sbro.emucorex.ui.settings
 
+import com.sbro.emucorex.ui.common.helpAside
+import com.sbro.emucorex.ui.common.HelpAside
 import com.sbro.emucorex.ui.common.sliderGroup
 import com.sbro.emucorex.ui.common.sliderHelp
 import com.sbro.emucorex.ui.common.SliderFocus
@@ -2209,6 +2211,7 @@ private fun ToggleRow(
     onResetToDefault: (() -> Unit)? = null,
     enabled: Boolean = true
 ) {
+    val aside = remember { HelpAside() }
     val interactionSource = remember { MutableInteractionSource() }
     val context = LocalContext.current
     val resetToast = stringResource(R.string.settings_reset_to_default_toast)
@@ -2216,6 +2219,7 @@ private fun ToggleRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .helpAside(aside, helpText != null)
             .graphicsLayer { alpha = if (enabled) 1f else 0.45f }
             .focusFrame(shape)
             .border(cardOutline(), shape)
@@ -2242,6 +2246,8 @@ private fun ToggleRow(
             TitleWithHelp(
                 text = title,
                 helpText = helpText,
+                focusRequester = aside.button,
+                returnFocusRequester = aside.row,
                 onResetToDefault = onResetToDefault,
                 style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
                 modifier = Modifier.weight(1f),

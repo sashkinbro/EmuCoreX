@@ -1,5 +1,7 @@
 package com.sbro.emucorex.ui.achievements
 
+import com.sbro.emucorex.ui.common.helpAside
+import com.sbro.emucorex.ui.common.HelpAside
 import com.sbro.emucorex.tv.tvBackToTop
 import android.annotation.SuppressLint
 import android.content.Context
@@ -1580,11 +1582,13 @@ private fun ToggleRow(
     onCheckedChange: (Boolean) -> Unit,
     helpText: String? = null
 ) {
+    val aside = remember { HelpAside() }
     val interactionSource = remember { MutableInteractionSource() }
     val shape = neonShape(16.dp)
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .helpAside(aside, helpText != null)
             .focusFrame(shape)
             .border(cardOutline(), shape)
             .combinedClickable(
@@ -1616,6 +1620,8 @@ private fun ToggleRow(
                 com.sbro.emucorex.ui.common.TitleWithHelp(
                     text = title,
                     helpText = helpText,
+                    focusRequester = aside.button,
+                    returnFocusRequester = aside.row,
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                     color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.weight(1f)
