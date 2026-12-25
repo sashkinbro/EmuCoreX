@@ -102,7 +102,7 @@ internal fun Modifier.remoteScroll(): Modifier {
             else -> return@onKeyEvent false
         }
         if (event.type != KeyEventType.KeyDown) return@onKeyEvent false
-        focusManager.moveFocus(if (up) FocusDirection.Up else FocusDirection.Down) ||
+        val _ = focusManager.moveFocus(if (up) FocusDirection.Up else FocusDirection.Down) ||
             view.scrollPage(if (up) GamepadUiDirection.Up else GamepadUiDirection.Down, leaves = true)
         true
     }

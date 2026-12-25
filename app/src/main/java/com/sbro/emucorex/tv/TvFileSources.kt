@@ -55,7 +55,7 @@ object TvFileSources {
             source.copy(root = root, own = false).takeIf { !root.listFiles().isNullOrEmpty() }
         }
         own.forEach { source ->
-            TvFilePurpose.entries.forEach { runCatching { File(source.root, it.folder).mkdirs() } }
+            TvFilePurpose.entries.forEach { val _ = runCatching { File(source.root, it.folder).mkdirs() } }
         }
         return whole.sortedBy { it.drive == null } + own.filter { it.root.isDirectory }
     }

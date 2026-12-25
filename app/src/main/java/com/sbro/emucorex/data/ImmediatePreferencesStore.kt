@@ -71,7 +71,7 @@ internal class ImmediatePreferencesStore(
                             ?: memory.value
                     }
                 }
-                batch.forEach { write -> result.fold(write.done::complete, write.done::completeExceptionally) }
+                batch.forEach { write -> val _ = result.fold(write.done::complete, write.done::completeExceptionally) }
                 batch.clear()
             }
         }

@@ -263,7 +263,7 @@ private fun TvHelpActions(onResetToDefault: (() -> Unit)?, onClose: () -> Unit) 
     val context = LocalContext.current
     val resetToast = stringResource(R.string.settings_reset_to_default_toast)
     val closeFocus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { runCatching { closeFocus.requestFocus() } }
+    LaunchedEffect(Unit) { val _ = runCatching { closeFocus.requestFocus() } }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End)) {
         if (onResetToDefault != null) {
             TextButton(
