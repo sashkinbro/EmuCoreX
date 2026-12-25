@@ -144,6 +144,7 @@ private const val MAX_PAD_SLOTS = 2
     const val ACTION_FAST_FORWARD = "fast_forward"
     const val ACTION_PAUSE = "pause"
     const val ACTION_OPEN_MENU = "open_menu"
+    const val ACTION_OPEN_GUIDE = "open_guide"
     /** Bindable "turbo_<button>" actions: the bound physical button auto-fires that PS2 button. */
     private const val TURBO_ACTION_PREFIX = "turbo_"
     private const val TURBO_HALF_PERIOD_MS = 42L
@@ -406,6 +407,7 @@ private const val MAX_PAD_SLOTS = 2
         MappableButtonAction(ACTION_FAST_FORWARD, null, emptyList()),
         MappableButtonAction(ACTION_PAUSE, null, emptyList()),
         MappableButtonAction(ACTION_OPEN_MENU, null, emptyList()),
+        MappableButtonAction(ACTION_OPEN_GUIDE, null, emptyList()),
         MappableButtonAction("turbo_cross", PadKey.Cross, emptyList()),
         MappableButtonAction("turbo_circle", PadKey.Circle, emptyList()),
         MappableButtonAction("turbo_square", PadKey.Square, emptyList()),
@@ -428,7 +430,7 @@ private const val MAX_PAD_SLOTS = 2
         MappableButtonAction("right_stick_right", PadKey.RightStickRight, emptyList())
     )
     private val actionsById = mappableActions.associateBy { it.id }
-    private val shortcutActionIds = setOf(ACTION_QUICK_SAVE, ACTION_QUICK_LOAD, ACTION_FAST_FORWARD, ACTION_PAUSE, ACTION_OPEN_MENU)
+    private val shortcutActionIds = setOf(ACTION_QUICK_SAVE, ACTION_QUICK_LOAD, ACTION_FAST_FORWARD, ACTION_PAUSE, ACTION_OPEN_MENU, ACTION_OPEN_GUIDE)
     // Gun cabinet actions must not permanently steal a controller button from the normal
     // pad mapping: their custom bindings only win while a light-gun context is active.
     private val gunActionIds = setOf(
@@ -907,10 +909,10 @@ private const val MAX_PAD_SLOTS = 2
         KeyboardMouseManager.setEmulationInputEnabled(enabled)
     }
 
-    /** Allows keyboard/mouse mappings to reuse the existing quick save/load flow. */
+    /** Allows keyboard/mouse mappings and touch buttons to reuse the existing shortcut flow. */
     fun triggerShortcutAction(padIndex: Int, actionId: String) {
         if (!emulationInputEnabled) return
-        if (actionId != ACTION_QUICK_SAVE && actionId != ACTION_QUICK_LOAD) return
+        if (actionId != ACTION_QUICK_SAVE && actionId != ACTION_QUICK_LOAD && actionId != ACTION_OPEN_GUIDE) return
         _gamepadShortcutActions.tryEmit(GamepadShortcutAction(normalizePadIndex(padIndex), actionId))
     }
 

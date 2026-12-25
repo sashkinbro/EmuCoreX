@@ -116,6 +116,7 @@ class GameMenuSliceRecompositionTest {
                         onClose = {},
                         onPauseToggle = {},
                         onSwapDisc = {},
+                        onOpenGuide = {},
                         onQuickSave = {},
                         onQuickLoad = {},
                         onLoadAutoSave = {},

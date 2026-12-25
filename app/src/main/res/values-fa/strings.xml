@@ -3280,7 +3280,7 @@
     <string name="controls_overlay_auto_dim_help">پس از مدت انتخاب‌شده بدون لمس صفحه، کنترل‌های صفحه کم‌رنگ می‌شوند تا بازی بیشتر دیده شود. هر لمسی فوراً آن‌ها را برمی‌گرداند.</string>
     <string name="controls_overlay_dim_opacity">شفافیت در حالت بی‌کار</string>
     <string name="controls_hotkeys">میان‌برهای دسته</string>
-    <string name="controls_hotkeys_desc">Select را نگه دارید و دکمه‌ای را بزنید تا ذخیره، بارگذاری، تسریع، توقف یا باز کردن منو انجام شود</string>
+    <string name="controls_hotkeys_desc">Select را نگه دارید و دکمه‌ای را بزنید تا ذخیره، بارگذاری، تسریع، توقف، باز کردن راهنما یا منو انجام شود</string>
     <string name="controls_hotkeys_help">وقتی دسته دکمه آزاد ندارد مفید است. وقتی میان‌بر اجرا شود بازی این ترکیب را دریافت نمی‌کند، پس Select به‌تنهایی در بازی‌ها کار می‌کند.</string>
     <string name="controls_hotkeys_configure">تنظیم میان‌برها</string>
     <string name="controls_hotkeys_configure_desc">برای هر کار دکمه همراه Select را انتخاب کنید</string>
@@ -3496,4 +3496,28 @@
     <string name="help_input_light_gun_aim">چه چیزی مکان‌نمای تفنگ نوری را حرکت می‌دهد: کج کردن گوشی (ژیروسکوپ)، یا آنالوگ چپ یا راست کنترل‌های روی صفحه یا دسته. نشانه‌گیری با آنالوگ به حسگر حرکت نیازی ندارد.</string>
     <string name="help_input_gyro_invert_x">حرکت افقی را وارونه می‌کند: چرخاندن گوشی به راست، نشانه یا فرمان را به چپ می‌برد. اگر بازی به چرخش‌ها برعکس واکنش نشان می‌دهد روشنش کنید.</string>
     <string name="help_input_gyro_invert_y">حرکت عمودی را وارونه می‌کند: کج کردن گوشی به بالا، به پایین نشانه می‌رود. اگر به کنترل دید وارونه عادت دارید روشنش کنید.</string>
+    <string name="guide_open">راهنمای بازی</string>
+    <string name="guide_list">راهنماهای بازی</string>
+    <string name="guide_empty">هنوز راهنمایی نیست</string>
+    <string name="guide_empty_text">راهنمای بازی را اضافه کنید: یک فایل متنی (TXT، MD، HTML) یا PDF. روی بازیِ متوقف‌شده باز می‌شود و جایی را که خواندن را رها کردید به یاد می‌سپارد.</string>
+    <string name="guide_add">افزودن فایل</string>
+    <string name="guide_read_percent">%1$d%% خوانده شده</string>
+    <string name="guide_place">%1$s · %2$d%%</string>
+    <string name="guide_close">بستن</string>
+    <string name="guide_delete">حذف راهنما</string>
+    <string name="guide_delete_text">«%1$s» از برنامه حذف می‌شود. فایل اصلی سر جایش می‌ماند.</string>
+    <string name="guide_delete_confirm">حذف</string>
+    <string name="guide_too_large">این فایل برای راهنما بیش از حد بزرگ است.</string>
+    <string name="guide_unreadable">این فایل را نمی‌توان به‌عنوان راهنما خواند. یک فایل متنی یا PDF انتخاب کنید.</string>
+    <string name="guide_search">جستجو</string>
+    <string name="guide_search_hint">متن مورد نظر</string>
+    <string name="guide_search_none">پیدا نشد</string>
+    <string name="guide_search_next">نتیجهٔ بعدی</string>
+    <string name="guide_search_previous">نتیجهٔ قبلی</string>
+    <string name="guide_search_close">بستن جستجو</string>
+    <string name="guide_smaller">متن کوچک‌تر</string>
+    <string name="guide_larger">متن بزرگ‌تر</string>
+    <string name="guide_encoding">رمزگذاری متن</string>
+    <string name="guide_encoding_auto">خودکار</string>
+    <string name="guide_encoding_text">اگر حروف راهنما نادرست نمایش داده می‌شوند، رمزگذاری‌ای را که با آن نوشته شده انتخاب کنید.</string>
 </resources>

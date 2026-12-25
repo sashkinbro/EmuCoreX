@@ -3267,7 +3267,7 @@
     <string name="controls_overlay_auto_dim_help">Após o tempo escolhido sem tocar no ecrã, os controlos esbatem-se para mostrar mais do jogo. Qualquer toque devolve-os de imediato.</string>
     <string name="controls_overlay_dim_opacity">Opacidade em repouso</string>
     <string name="controls_hotkeys">Atalhos do comando</string>
-    <string name="controls_hotkeys_desc">Mantenha Select e prima um botão para guardar, carregar, acelerar, pausar ou abrir o menu</string>
+    <string name="controls_hotkeys_desc">Mantenha Select e prima um botão para guardar, carregar, acelerar, pausar, abrir o guia ou o menu</string>
     <string name="controls_hotkeys_help">Útil quando o comando não tem botões livres. Quando um atalho é ativado, o jogo não recebe a combinação, por isso Select sozinho continua a funcionar.</string>
     <string name="controls_hotkeys_configure">Configurar atalhos</string>
     <string name="controls_hotkeys_configure_desc">Escolha o botão a usar com Select em cada ação</string>
@@ -3483,4 +3483,28 @@
     <string name="help_input_light_gun_aim">O que move o cursor da pistola de luz: inclinar o telefone (giroscópio), ou o analógico esquerdo ou direito dos controles na tela ou de um controle. Mirar com um analógico não precisa de sensor de movimento.</string>
     <string name="help_input_gyro_invert_x">Inverte o movimento horizontal: girar o telefone para a direita move a mira ou o volante para a esquerda. Ative se o jogo reage para o lado errado.</string>
     <string name="help_input_gyro_invert_y">Inverte o movimento vertical: inclinar o telefone para cima mira para baixo. Ative se você está acostumado à visão invertida.</string>
+    <string name="guide_open">Guia</string>
+    <string name="guide_list">Guias</string>
+    <string name="guide_empty">Nenhum guia ainda</string>
+    <string name="guide_empty_text">Adicione um detonado: um arquivo de texto (TXT, MD, HTML) ou um PDF. Ele abre sobre o jogo em pausa e lembra onde você parou de ler.</string>
+    <string name="guide_add">Adicionar arquivo</string>
+    <string name="guide_read_percent">%1$d%% lido</string>
+    <string name="guide_place">%1$s · %2$d%%</string>
+    <string name="guide_close">Fechar</string>
+    <string name="guide_delete">Excluir guia</string>
+    <string name="guide_delete_text">“%1$s” será removido do aplicativo. O arquivo original continua onde está.</string>
+    <string name="guide_delete_confirm">Excluir</string>
+    <string name="guide_too_large">Este arquivo é grande demais para um guia.</string>
+    <string name="guide_unreadable">Este arquivo não pode ser lido como guia. Escolha um arquivo de texto ou um PDF.</string>
+    <string name="guide_search">Buscar</string>
+    <string name="guide_search_hint">Texto a procurar</string>
+    <string name="guide_search_none">Não encontrado</string>
+    <string name="guide_search_next">Próximo resultado</string>
+    <string name="guide_search_previous">Resultado anterior</string>
+    <string name="guide_search_close">Fechar busca</string>
+    <string name="guide_smaller">Texto menor</string>
+    <string name="guide_larger">Texto maior</string>
+    <string name="guide_encoding">Codificação do texto</string>
+    <string name="guide_encoding_auto">Automática</string>
+    <string name="guide_encoding_text">Se o guia mostrar letras erradas, escolha a codificação em que foi escrito.</string>
 </resources>

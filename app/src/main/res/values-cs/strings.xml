@@ -3285,7 +3285,7 @@
     <string name="controls_overlay_auto_dim_help">Po zvolené době bez dotyku ovládání na obrazovce zeslábne, abyste viděli víc ze hry. Jakýkoli dotyk ho hned vrátí.</string>
     <string name="controls_overlay_dim_opacity">Krytí v klidu</string>
     <string name="controls_hotkeys">Klávesové zkratky ovladače</string>
-    <string name="controls_hotkeys_desc">Podržte Select a stiskněte tlačítko pro uložení, načtení, zrychlení, pauzu nebo menu</string>
+    <string name="controls_hotkeys_desc">Podržte Select a stiskněte tlačítko pro uložení, načtení, zrychlení, pauzu, návod nebo menu</string>
     <string name="controls_hotkeys_help">Hodí se, když ovladač nemá volná tlačítka. Při použití zkratky hra kombinaci nedostane, takže samotný Select ve hrách funguje dál.</string>
     <string name="controls_hotkeys_configure">Nastavit zkratky</string>
     <string name="controls_hotkeys_configure_desc">Vyberte tlačítko k Selectu pro každou akci</string>
@@ -3501,4 +3501,28 @@
     <string name="help_input_light_gun_aim">Co hýbe kurzorem světelné pistole: naklánění telefonu (gyroskop), nebo levá či pravá páčka dotykového ovládání nebo gamepadu. Míření páčkou nepotřebuje snímač pohybu.</string>
     <string name="help_input_gyro_invert_x">Obrátí vodorovný pohyb: otočení telefonu doprava posune zaměřovač nebo řízení doleva. Zapněte, pokud hra reaguje na otočení na špatnou stranu.</string>
     <string name="help_input_gyro_invert_y">Obrátí svislý pohyb: naklonění telefonu nahoru míří dolů. Zapněte, pokud jste zvyklí na obrácené rozhlížení.</string>
+    <string name="guide_open">Návod</string>
+    <string name="guide_list">Návody</string>
+    <string name="guide_empty">Zatím žádný návod</string>
+    <string name="guide_empty_text">Přidejte návod ke hře: textový soubor (TXT, MD, HTML) nebo PDF. Otevře se nad pozastavenou hrou a pamatuje si, kde jste přestali číst.</string>
+    <string name="guide_add">Přidat soubor</string>
+    <string name="guide_read_percent">Přečteno %1$d %%</string>
+    <string name="guide_place">%1$s · %2$d %%</string>
+    <string name="guide_close">Zavřít</string>
+    <string name="guide_delete">Smazat návod</string>
+    <string name="guide_delete_text">„%1$s“ se odebere z aplikace. Původní soubor zůstane na svém místě.</string>
+    <string name="guide_delete_confirm">Smazat</string>
+    <string name="guide_too_large">Tento soubor je na návod příliš velký.</string>
+    <string name="guide_unreadable">Tento soubor nelze přečíst jako návod. Vyberte textový soubor nebo PDF.</string>
+    <string name="guide_search">Hledat</string>
+    <string name="guide_search_hint">Hledaný text</string>
+    <string name="guide_search_none">Nenalezeno</string>
+    <string name="guide_search_next">Další výskyt</string>
+    <string name="guide_search_previous">Předchozí výskyt</string>
+    <string name="guide_search_close">Zavřít hledání</string>
+    <string name="guide_smaller">Menší text</string>
+    <string name="guide_larger">Větší text</string>
+    <string name="guide_encoding">Kódování textu</string>
+    <string name="guide_encoding_auto">Automaticky</string>
+    <string name="guide_encoding_text">Pokud návod zobrazuje špatná písmena, vyberte kódování, ve kterém byl napsán.</string>
 </resources>

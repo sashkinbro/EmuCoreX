@@ -3269,7 +3269,7 @@
     <string name="controls_overlay_auto_dim_help">После выбранного времени без касаний экранные кнопки тускнеют, чтобы было видно больше игры. Любое касание сразу возвращает их.</string>
     <string name="controls_overlay_dim_opacity">Прозрачность в покое</string>
     <string name="controls_hotkeys">Горячие клавиши геймпада</string>
-    <string name="controls_hotkeys_desc">Зажмите Select и нажмите кнопку, чтобы сохранить, загрузить, ускорить, поставить паузу или открыть меню</string>
+    <string name="controls_hotkeys_desc">Зажмите Select и нажмите кнопку, чтобы сохранить, загрузить, ускорить, поставить паузу, открыть гайд или меню</string>
     <string name="controls_hotkeys_help">Полезно, когда на контроллере нет свободных кнопок. Когда срабатывает горячая клавиша, игра не получает эту комбинацию, поэтому Select отдельно в играх работает как раньше.</string>
     <string name="controls_hotkeys_configure">Настроить горячие клавиши</string>
     <string name="controls_hotkeys_configure_desc">Выберите кнопку в паре с Select для каждого действия</string>
@@ -3485,4 +3485,28 @@
     <string name="help_input_light_gun_aim">Что двигает прицел светового пистолета: наклон телефона (гироскоп) или левый либо правый стик экранных кнопок или геймпада. Для прицеливания стиком датчик движения не нужен.</string>
     <string name="help_input_gyro_invert_x">Инвертирует горизонтальное движение: поворот телефона вправо сдвигает прицел или руль влево. Включите, если игра реагирует на повороты не в ту сторону.</string>
     <string name="help_input_gyro_invert_y">Инвертирует вертикальное движение: наклон телефона вверх опускает прицел. Включите, если привыкли к инвертированному обзору.</string>
+    <string name="guide_open">Гайд</string>
+    <string name="guide_list">Гайды</string>
+    <string name="guide_empty">Гайдов пока нет</string>
+    <string name="guide_empty_text">Добавьте прохождение: текстовый файл (TXT, MD, HTML) или PDF. Он откроется поверх игры на паузе и запомнит, где вы остановились.</string>
+    <string name="guide_add">Добавить файл</string>
+    <string name="guide_read_percent">Прочитано %1$d%%</string>
+    <string name="guide_place">%1$s · %2$d%%</string>
+    <string name="guide_close">Закрыть</string>
+    <string name="guide_delete">Удалить гайд</string>
+    <string name="guide_delete_text">«%1$s» будет удалён из приложения. Сам файл останется там, где был.</string>
+    <string name="guide_delete_confirm">Удалить</string>
+    <string name="guide_too_large">Этот файл слишком большой для гайда.</string>
+    <string name="guide_unreadable">Этот файл не удалось прочитать как гайд. Выберите текстовый файл или PDF.</string>
+    <string name="guide_search">Поиск</string>
+    <string name="guide_search_hint">Что искать</string>
+    <string name="guide_search_none">Не найдено</string>
+    <string name="guide_search_next">Следующее совпадение</string>
+    <string name="guide_search_previous">Предыдущее совпадение</string>
+    <string name="guide_search_close">Закрыть поиск</string>
+    <string name="guide_smaller">Мельче текст</string>
+    <string name="guide_larger">Крупнее текст</string>
+    <string name="guide_encoding">Кодировка текста</string>
+    <string name="guide_encoding_auto">Автоматически</string>
+    <string name="guide_encoding_text">Если гайд показывает не те буквы, выберите кодировку, в которой он написан.</string>
 </resources>

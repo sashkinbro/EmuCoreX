@@ -3267,7 +3267,7 @@
     <string name="controls_overlay_auto_dim_help">Nach der gewählten Zeit ohne Berührung blendet die Bildschirmsteuerung aus, damit du mehr vom Spiel siehst. Jede Berührung holt sie sofort zurück.</string>
     <string name="controls_overlay_dim_opacity">Deckkraft im Leerlauf</string>
     <string name="controls_hotkeys">Gamepad-Schnelltasten</string>
-    <string name="controls_hotkeys_desc">Select halten und eine Taste drücken: speichern, laden, vorspulen, pausieren oder Menü öffnen</string>
+    <string name="controls_hotkeys_desc">Select halten und eine Taste drücken: speichern, laden, vorspulen, pausieren, Lösung oder Menü öffnen</string>
     <string name="controls_hotkeys_help">Praktisch, wenn der Controller keine freien Tasten hat. Löst eine Schnelltaste aus, erhält das Spiel die Kombination nicht – Select allein funktioniert in Spielen weiter.</string>
     <string name="controls_hotkeys_configure">Schnelltasten festlegen</string>
     <string name="controls_hotkeys_configure_desc">Wähle für jede Aktion die Taste zu Select</string>
@@ -3483,4 +3483,28 @@
     <string name="help_input_light_gun_aim">Was den Lichtpistolen-Cursor bewegt: das Neigen des Handys (Gyroskop) oder der linke bzw. rechte Stick der Bildschirmsteuerung oder eines Gamepads. Zielen mit einem Stick braucht keinen Bewegungssensor.</string>
     <string name="help_input_gyro_invert_x">Kehrt die waagerechte Bewegung um: Drehst du das Handy nach rechts, wandert das Ziel bzw. die Lenkung nach links. Schalte es ein, wenn das Spiel seitlich falsch herum reagiert.</string>
     <string name="help_input_gyro_invert_y">Kehrt die senkrechte Bewegung um: Kippst du das Handy nach oben, zielst du stattdessen nach unten. Schalte es ein, wenn du invertierte Blicksteuerung gewohnt bist.</string>
+    <string name="guide_open">Lösung</string>
+    <string name="guide_list">Lösungen</string>
+    <string name="guide_empty">Noch keine Lösung</string>
+    <string name="guide_empty_text">Füge eine Komplettlösung hinzu: eine Textdatei (TXT, MD, HTML) oder ein PDF. Sie öffnet sich über dem pausierten Spiel und merkt sich, wo du aufgehört hast.</string>
+    <string name="guide_add">Datei hinzufügen</string>
+    <string name="guide_read_percent">%1$d %% gelesen</string>
+    <string name="guide_place">%1$s · %2$d %%</string>
+    <string name="guide_close">Schließen</string>
+    <string name="guide_delete">Lösung löschen</string>
+    <string name="guide_delete_text">„%1$s“ wird aus der App entfernt. Die ursprüngliche Datei bleibt, wo sie ist.</string>
+    <string name="guide_delete_confirm">Löschen</string>
+    <string name="guide_too_large">Diese Datei ist für eine Lösung zu groß.</string>
+    <string name="guide_unreadable">Diese Datei lässt sich nicht als Lösung lesen. Wähle eine Textdatei oder ein PDF.</string>
+    <string name="guide_search">Suchen</string>
+    <string name="guide_search_hint">Gesuchter Text</string>
+    <string name="guide_search_none">Nicht gefunden</string>
+    <string name="guide_search_next">Nächster Treffer</string>
+    <string name="guide_search_previous">Vorheriger Treffer</string>
+    <string name="guide_search_close">Suche schließen</string>
+    <string name="guide_smaller">Kleinerer Text</string>
+    <string name="guide_larger">Größerer Text</string>
+    <string name="guide_encoding">Textkodierung</string>
+    <string name="guide_encoding_auto">Automatisch</string>
+    <string name="guide_encoding_text">Zeigt die Lösung falsche Buchstaben, wähle die Kodierung, in der sie geschrieben wurde.</string>
 </resources>

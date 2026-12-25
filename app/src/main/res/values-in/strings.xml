@@ -3279,7 +3279,7 @@
     <string name="controls_overlay_auto_dim_help">Setelah waktu yang dipilih tanpa menyentuh layar, kontrol layar memudar agar game lebih terlihat. Sentuhan apa pun langsung memunculkannya lagi.</string>
     <string name="controls_overlay_dim_opacity">Opasitas saat diam</string>
     <string name="controls_hotkeys">Pintasan gamepad</string>
-    <string name="controls_hotkeys_desc">Tahan Select lalu tekan tombol untuk simpan, muat, percepat, jeda, atau buka menu</string>
+    <string name="controls_hotkeys_desc">Tahan Select lalu tekan tombol untuk simpan, muat, percepat, jeda, buka panduan, atau buka menu</string>
     <string name="controls_hotkeys_help">Berguna jika kontroler tidak punya tombol cadangan. Saat pintasan aktif, game tidak menerima kombinasi itu, jadi Select saja tetap berfungsi di game.</string>
     <string name="controls_hotkeys_configure">Atur pintasan</string>
     <string name="controls_hotkeys_configure_desc">Pilih tombol pasangan Select untuk tiap aksi</string>
@@ -3495,4 +3495,28 @@
     <string name="help_input_light_gun_aim">Apa yang menggerakkan kursor pistol cahaya: memiringkan ponsel (giroskop), atau stik kiri atau kanan dari kontrol layar maupun gamepad. Membidik dengan stik tidak memerlukan sensor gerak.</string>
     <string name="help_input_gyro_invert_x">Membalik gerakan horizontal: memutar ponsel ke kanan menggerakkan bidikan atau kemudi ke kiri. Nyalakan jika game bereaksi ke arah samping yang salah.</string>
     <string name="help_input_gyro_invert_y">Membalik gerakan vertikal: memiringkan ponsel ke atas justru membidik ke bawah. Nyalakan jika Anda terbiasa dengan kontrol pandangan terbalik.</string>
+    <string name="guide_open">Panduan</string>
+    <string name="guide_list">Panduan</string>
+    <string name="guide_empty">Belum ada panduan</string>
+    <string name="guide_empty_text">Tambahkan panduan permainan: berkas teks (TXT, MD, HTML) atau PDF. Panduan terbuka di atas game yang dijeda dan mengingat tempat terakhir Anda membaca.</string>
+    <string name="guide_add">Tambah berkas</string>
+    <string name="guide_read_percent">%1$d%% dibaca</string>
+    <string name="guide_place">%1$s · %2$d%%</string>
+    <string name="guide_close">Tutup</string>
+    <string name="guide_delete">Hapus panduan</string>
+    <string name="guide_delete_text">“%1$s” akan dihapus dari aplikasi. Berkas aslinya tetap di tempatnya.</string>
+    <string name="guide_delete_confirm">Hapus</string>
+    <string name="guide_too_large">Berkas ini terlalu besar untuk panduan.</string>
+    <string name="guide_unreadable">Berkas ini tidak dapat dibaca sebagai panduan. Pilih berkas teks atau PDF.</string>
+    <string name="guide_search">Cari</string>
+    <string name="guide_search_hint">Teks yang dicari</string>
+    <string name="guide_search_none">Tidak ditemukan</string>
+    <string name="guide_search_next">Hasil berikutnya</string>
+    <string name="guide_search_previous">Hasil sebelumnya</string>
+    <string name="guide_search_close">Tutup pencarian</string>
+    <string name="guide_smaller">Teks lebih kecil</string>
+    <string name="guide_larger">Teks lebih besar</string>
+    <string name="guide_encoding">Enkode teks</string>
+    <string name="guide_encoding_auto">Otomatis</string>
+    <string name="guide_encoding_text">Jika panduan menampilkan huruf yang salah, pilih enkode yang dipakai saat menulisnya.</string>
 </resources>

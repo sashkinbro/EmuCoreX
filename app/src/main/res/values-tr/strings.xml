@@ -3265,7 +3265,7 @@
     <string name="controls_overlay_auto_dim_help">Seçilen süre boyunca ekrana dokunulmazsa ekran kontrolleri solarak oyunun daha çoğunu gösterir. Herhangi bir dokunuş onları hemen geri getirir.</string>
     <string name="controls_overlay_dim_opacity">Boştayken opaklık</string>
     <string name="controls_hotkeys">Kumanda kısayolları</string>
-    <string name="controls_hotkeys_desc">Select basılıyken bir düğmeye basarak kaydet, yükle, hızlandır, duraklat veya menüyü aç</string>
+    <string name="controls_hotkeys_desc">Select basılıyken bir düğmeye basarak kaydet, yükle, hızlandır, duraklat, rehberi veya menüyü aç</string>
     <string name="controls_hotkeys_help">Kumandada boş düğme yoksa kullanışlıdır. Kısayol tetiklendiğinde oyun bu kombinasyonu almaz; böylece tek başına Select oyunlarda çalışmaya devam eder.</string>
     <string name="controls_hotkeys_configure">Kısayolları ayarla</string>
     <string name="controls_hotkeys_configure_desc">Her işlem için Select ile birlikte basılacak düğmeyi seçin</string>
@@ -3481,4 +3481,28 @@
     <string name="help_input_light_gun_aim">Işık tabancası imlecini neyin hareket ettirdiği: telefonu eğmek (jiroskop) ya da ekran kontrollerinin veya bir oyun kumandasının sol veya sağ çubuğu. Çubukla nişan almak hareket sensörü gerektirmez.</string>
     <string name="help_input_gyro_invert_x">Yatay hareketi ters çevirir: telefonu sağa çevirmek nişanı veya direksiyonu sola götürür. Oyun yanlara ters tepki veriyorsa açın.</string>
     <string name="help_input_gyro_invert_y">Dikey hareketi ters çevirir: telefonu yukarı eğmek aşağı nişan aldırır. Ters bakış kontrollerine alışkınsanız açın.</string>
+    <string name="guide_open">Rehber</string>
+    <string name="guide_list">Rehberler</string>
+    <string name="guide_empty">Henüz rehber yok</string>
+    <string name="guide_empty_text">Bir oyun rehberi ekleyin: metin dosyası (TXT, MD, HTML) veya PDF. Duraklatılmış oyunun üzerinde açılır ve kaldığınız yeri hatırlar.</string>
+    <string name="guide_add">Dosya ekle</string>
+    <string name="guide_read_percent">%%%1$d okundu</string>
+    <string name="guide_place">%1$s · %%%2$d</string>
+    <string name="guide_close">Kapat</string>
+    <string name="guide_delete">Rehberi sil</string>
+    <string name="guide_delete_text">“%1$s” uygulamadan kaldırılacak. Asıl dosya olduğu yerde kalır.</string>
+    <string name="guide_delete_confirm">Sil</string>
+    <string name="guide_too_large">Bu dosya bir rehber için fazla büyük.</string>
+    <string name="guide_unreadable">Bu dosya rehber olarak okunamıyor. Bir metin dosyası veya PDF seçin.</string>
+    <string name="guide_search">Ara</string>
+    <string name="guide_search_hint">Aranacak metin</string>
+    <string name="guide_search_none">Bulunamadı</string>
+    <string name="guide_search_next">Sonraki sonuç</string>
+    <string name="guide_search_previous">Önceki sonuç</string>
+    <string name="guide_search_close">Aramayı kapat</string>
+    <string name="guide_smaller">Daha küçük metin</string>
+    <string name="guide_larger">Daha büyük metin</string>
+    <string name="guide_encoding">Metin kodlaması</string>
+    <string name="guide_encoding_auto">Otomatik</string>
+    <string name="guide_encoding_text">Rehber yanlış harfler gösteriyorsa yazıldığı kodlamayı seçin.</string>
 </resources>

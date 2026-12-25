@@ -3264,7 +3264,7 @@
     <string name="controls_overlay_auto_dim_help">選んだ時間だけ画面に触れないと、画面ボタンが薄くなりゲームが見やすくなります。触れるとすぐ元に戻ります。</string>
     <string name="controls_overlay_dim_opacity">待機時の不透明度</string>
     <string name="controls_hotkeys">ゲームパッドのホットキー</string>
-    <string name="controls_hotkeys_desc">Selectを押しながらボタンでセーブ・ロード・早送り・一時停止・メニュー</string>
+    <string name="controls_hotkeys_desc">Selectを押しながらボタンでセーブ・ロード・早送り・一時停止・攻略ガイド・メニュー</string>
     <string name="controls_hotkeys_help">空きボタンがないコントローラーで便利です。ホットキーが働くとゲームにはその組み合わせが送られないので、Select単体はゲーム内で通常どおり使えます。</string>
     <string name="controls_hotkeys_configure">ホットキーを設定</string>
     <string name="controls_hotkeys_configure_desc">各操作でSelectと組み合わせるボタンを選択</string>
@@ -3480,4 +3480,28 @@
     <string name="help_input_light_gun_aim">ガンコンのカーソルを動かす方法です。本体の傾き（ジャイロ）か、画面コントロールやゲームパッドの左右どちらかのスティックを選べます。スティックで狙う場合はモーションセンサーは不要です。</string>
     <string name="help_input_gyro_invert_x">左右の動きを反転します。本体を右に回すと照準やハンドルが左に動きます。ゲームが左右逆に反応するときにオンにします。</string>
     <string name="help_input_gyro_invert_y">上下の動きを反転します。本体を上に傾けると下を狙います。上下反転の視点操作に慣れている場合にオンにします。</string>
+    <string name="guide_open">攻略ガイド</string>
+    <string name="guide_list">攻略ガイド</string>
+    <string name="guide_empty">ガイドはまだありません</string>
+    <string name="guide_empty_text">攻略ガイドを追加できます。テキストファイル（TXT、MD、HTML）またはPDFに対応しています。一時停止したゲームの上に開き、読んだ位置を覚えています。</string>
+    <string name="guide_add">ファイルを追加</string>
+    <string name="guide_read_percent">%1$d%% 読了</string>
+    <string name="guide_place">%1$s・%2$d%%</string>
+    <string name="guide_close">閉じる</string>
+    <string name="guide_delete">ガイドを削除</string>
+    <string name="guide_delete_text">「%1$s」をアプリから削除します。元のファイルはそのまま残ります。</string>
+    <string name="guide_delete_confirm">削除</string>
+    <string name="guide_too_large">このファイルはガイドには大きすぎます。</string>
+    <string name="guide_unreadable">このファイルはガイドとして読めません。テキストファイルかPDFを選んでください。</string>
+    <string name="guide_search">検索</string>
+    <string name="guide_search_hint">検索する文字</string>
+    <string name="guide_search_none">見つかりません</string>
+    <string name="guide_search_next">次の一致</string>
+    <string name="guide_search_previous">前の一致</string>
+    <string name="guide_search_close">検索を閉じる</string>
+    <string name="guide_smaller">文字を小さく</string>
+    <string name="guide_larger">文字を大きく</string>
+    <string name="guide_encoding">文字コード</string>
+    <string name="guide_encoding_auto">自動</string>
+    <string name="guide_encoding_text">文字化けする場合は、ガイドが書かれた文字コードを選んでください。</string>
 </resources>

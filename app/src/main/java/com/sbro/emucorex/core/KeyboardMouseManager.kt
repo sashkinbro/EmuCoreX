@@ -86,7 +86,8 @@ private const val MOUSE_AIM_IDLE_RELEASE_MS = 70L
 
     private val SHORTCUT_ACTION_IDS = setOf(
         GamepadManager.ACTION_QUICK_SAVE,
-        GamepadManager.ACTION_QUICK_LOAD
+        GamepadManager.ACTION_QUICK_LOAD,
+        GamepadManager.ACTION_OPEN_GUIDE
     )
 
     private val SYSTEM_KEY_CODES = setOf(

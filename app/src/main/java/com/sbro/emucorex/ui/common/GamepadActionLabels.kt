@@ -33,6 +33,7 @@ fun gamepadActionLabelRes(actionId: String): Int = when (actionId) {
     GamepadManager.ACTION_FAST_FORWARD -> R.string.emulation_transport_fast_forward
     GamepadManager.ACTION_PAUSE -> R.string.emulation_pause
     GamepadManager.ACTION_OPEN_MENU -> R.string.emulation_sidebar_title
+    GamepadManager.ACTION_OPEN_GUIDE -> R.string.guide_open
     "dpad_up" -> R.string.settings_gamepad_action_dpad_up
     "dpad_down" -> R.string.settings_gamepad_action_dpad_down
     "dpad_left" -> R.string.settings_gamepad_action_dpad_left

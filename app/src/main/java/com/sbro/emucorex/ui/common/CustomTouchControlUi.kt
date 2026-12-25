@@ -65,6 +65,7 @@ fun actionLabel(actionId: String): String = when (actionId) {
     "service" -> stringResource(R.string.settings_gamepad_action_service)
     "fast_forward" -> stringResource(R.string.emulation_transport_fast_forward)
     "walk" -> stringResource(R.string.controls_action_walk)
+    "open_guide" -> stringResource(R.string.guide_open)
     else -> actionId.uppercase()
 }
 

@@ -3282,7 +3282,7 @@
     <string name="controls_overlay_auto_dim_help">After the chosen time without touching the screen, the on-screen controls fade so you see more of the game. Any touch brings them back at once.</string>
     <string name="controls_overlay_dim_opacity">Idle opacity</string>
     <string name="controls_hotkeys">Gamepad hotkeys</string>
-    <string name="controls_hotkeys_desc">Hold Select and press a button to save, load, fast-forward, pause or open the menu</string>
+    <string name="controls_hotkeys_desc">Hold Select and press a button to save, load, fast-forward, pause, open the guide or the menu</string>
     <string name="controls_hotkeys_help">Useful when your controller has no spare buttons. When a hotkey fires, the game does not receive the combo, so Select still works on its own in games.</string>
     <string name="controls_hotkeys_configure">Set up hotkeys</string>
     <string name="controls_hotkeys_configure_desc">Choose which button goes with Select for each action</string>
@@ -3499,4 +3499,28 @@
     <string name="help_input_light_gun_aim">What moves the light-gun cursor: tilting the phone (gyroscope), or the left or right stick of the on-screen controls or a gamepad. Aiming with a stick needs no motion sensor.</string>
     <string name="help_input_gyro_invert_x">Reverses horizontal motion: turning the phone to the right moves the aim or steering to the left. Turn it on if the game reacts the wrong way sideways.</string>
     <string name="help_input_gyro_invert_y">Reverses vertical motion: tilting the phone up aims down instead. Turn it on if you are used to inverted look controls.</string>
+    <string name="guide_open">Guide</string>
+    <string name="guide_list">Guides</string>
+    <string name="guide_empty">No guide yet</string>
+    <string name="guide_empty_text">Add a walkthrough: a text file (TXT, MD, HTML) or a PDF. It opens over the paused game and remembers where you stopped reading.</string>
+    <string name="guide_add">Add a file</string>
+    <string name="guide_read_percent">%1$d%% read</string>
+    <string name="guide_place">%1$s · %2$d%%</string>
+    <string name="guide_close">Close</string>
+    <string name="guide_delete">Delete guide</string>
+    <string name="guide_delete_text">“%1$s” will be removed from the app. The original file stays where it is.</string>
+    <string name="guide_delete_confirm">Delete</string>
+    <string name="guide_too_large">This file is too large for a guide.</string>
+    <string name="guide_unreadable">This file cannot be read as a guide. Choose a text file or a PDF.</string>
+    <string name="guide_search">Search</string>
+    <string name="guide_search_hint">Text to find</string>
+    <string name="guide_search_none">Not found</string>
+    <string name="guide_search_next">Next match</string>
+    <string name="guide_search_previous">Previous match</string>
+    <string name="guide_search_close">Close search</string>
+    <string name="guide_smaller">Smaller text</string>
+    <string name="guide_larger">Larger text</string>
+    <string name="guide_encoding">Text encoding</string>
+    <string name="guide_encoding_auto">Automatic</string>
+    <string name="guide_encoding_text">If the guide shows wrong letters, choose the encoding it was written in.</string>
 </resources>
