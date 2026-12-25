@@ -1882,6 +1882,7 @@
     <string name="settings_help_audio_backend">AAudioは低遅延を提供しますが、遅いデバイスや負荷の高いデバイスでは音が途切れる場合があります。OpenSL ESはよりシンプルなバッファキューを使用し、わずかに遅延が増加する代わりに、低スペックなハードウェアでも安定しています。この設定を変更すると、ゲームの再起動が必要になります。</string>
     <string name="settings_gpu_driver_detected_device">検出: %1$s · %2$s</string>
     <string name="settings_gpu_driver_device_hint">互換性のあるドライバーを先に表示します。カードをタップすると対応する Snapdragon チップを確認できます。</string>
+    <string name="settings_gpu_driver_device_hint_tv">互換性のあるドライバーを先に表示します。カードを開くと対応する Snapdragon チップを確認できます。</string>
     <string name="settings_gpu_driver_compatibility">Snapdragon 互換性</string>
     <string name="settings_gpu_driver_best_match">最適</string>
     <string name="settings_gpu_driver_compatible">互換</string>
@@ -2763,6 +2764,7 @@
     <string name="opcode_fam_vu_lower_efu">ロワー: 初等関数 (ESADD など)</string>
     <string name="opcode_fam_vu_lower_gif">ロワー: GIF 転送 (XGKICK)</string>
     <string name="settings_gpu_driver_device_hint_generic">互換性のあるドライバーが先に表示されます。詳細はドライバーカードをタップしてください。</string>
+    <string name="settings_gpu_driver_device_hint_generic_tv">互換性のあるドライバーが先に表示されます。詳細はドライバーカードを開いてください。</string>
     <string name="settings_gpu_driver_compatibility_mali">Mali 互換性</string>
     <string name="settings_gpu_driver_compatibility_xclipse">Xclipse 互換性</string>
     <string name="settings_gpu_driver_compatibility_generic">GPU 互換性</string>
@@ -2862,6 +2864,7 @@
     <string name="game_picker_search_hint">ゲームを検索…</string>
     <string name="game_picker_no_results">一致するゲームが見つかりません</string>
     <string name="game_picker_tap_to_select">タップしてゲームを選択</string>
+    <string name="game_picker_tap_to_select_tv">ゲームを選択</string>
     <string name="game_picker_change_game">ゲームを変更</string>
     <string name="game_picker_all_filter">すべて</string>
     <string name="game_picker_clear_search">検索をクリア</string>
@@ -3284,6 +3287,7 @@
     <string name="controls_stick_as_dpad_desc">十字キーしか読まないゲームやメニュー向け</string>
     <string name="controls_remap_buttons">ボタン</string>
     <string name="controls_remap_buttons_desc">ボタンをタップして、押したときにゲームへ送る入力を選びます。</string>
+    <string name="controls_remap_buttons_desc_tv">ボタンを選択して、押したときにゲームへ送る入力を選びます。</string>
     <string name="controls_turbo">連射</string>
     <string name="controls_turbo_desc">押している間、連続で入力されます。</string>
     <string name="controls_turbo_rate">連射速度</string>

@@ -1882,6 +1882,7 @@
     <string name="settings_help_audio_backend">AAudio는 지연 시간이 짧지만 느리거나 부하가 많은 기기에서는 오디오 끊김 현상이 발생할 수 있습니다. OpenSL ES는 더 단순한 버퍼 대기열을 사용하며 약간의 지연 시간이 늘어나는 대신 성능이 낮은 하드웨어에서 더 안정적입니다. 이 설정을 변경하려면 게임을 다시 시작해야 합니다.</string>
     <string name="settings_gpu_driver_detected_device">감지됨: %1$s · %2$s</string>
     <string name="settings_gpu_driver_device_hint">호환 드라이버가 먼저 표시됩니다. 드라이버 카드를 탭하면 지원되는 Snapdragon 칩을 볼 수 있습니다.</string>
+    <string name="settings_gpu_driver_device_hint_tv">호환 드라이버가 먼저 표시됩니다. 드라이버 카드를 열면 지원되는 Snapdragon 칩을 볼 수 있습니다.</string>
     <string name="settings_gpu_driver_compatibility">Snapdragon 호환성</string>
     <string name="settings_gpu_driver_best_match">가장 적합함</string>
     <string name="settings_gpu_driver_compatible">호환됨</string>
@@ -2763,6 +2764,7 @@
     <string name="opcode_fam_vu_lower_efu">로워: 초등 함수 (ESADD 등)</string>
     <string name="opcode_fam_vu_lower_gif">로워: GIF 전송 (XGKICK)</string>
     <string name="settings_gpu_driver_device_hint_generic">호환되는 드라이버가 먼저 표시됩니다. 자세한 내용은 드라이버 카드를 탭하세요.</string>
+    <string name="settings_gpu_driver_device_hint_generic_tv">호환되는 드라이버가 먼저 표시됩니다. 자세한 내용은 드라이버 카드를 여세요.</string>
     <string name="settings_gpu_driver_compatibility_mali">Mali 호환성</string>
     <string name="settings_gpu_driver_compatibility_xclipse">Xclipse 호환성</string>
     <string name="settings_gpu_driver_compatibility_generic">GPU 호환성</string>
@@ -2862,6 +2864,7 @@
     <string name="game_picker_search_hint">게임 검색…</string>
     <string name="game_picker_no_results">검색 결과와 일치하는 게임이 없습니다</string>
     <string name="game_picker_tap_to_select">게임을 선택하려면 탭하세요</string>
+    <string name="game_picker_tap_to_select_tv">게임을 선택하세요</string>
     <string name="game_picker_change_game">게임 변경</string>
     <string name="game_picker_all_filter">전체</string>
     <string name="game_picker_clear_search">검색 지우기</string>
@@ -3284,6 +3287,7 @@
     <string name="controls_stick_as_dpad_desc">방향키만 읽는 게임과 메뉴용</string>
     <string name="controls_remap_buttons">버튼</string>
     <string name="controls_remap_buttons_desc">버튼을 눌러 누를 때 게임이 받을 입력을 고르세요.</string>
+    <string name="controls_remap_buttons_desc_tv">버튼을 선택해 누를 때 게임이 받을 입력을 고르세요.</string>
     <string name="controls_turbo">연사</string>
     <string name="controls_turbo_desc">누르고 있는 동안 반복 입력됩니다.</string>
     <string name="controls_turbo_rate">연사 속도</string>

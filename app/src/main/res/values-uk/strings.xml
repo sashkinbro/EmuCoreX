@@ -1912,6 +1912,7 @@
     <string name="settings_help_audio_backend">AAudio забезпечує низьку затримку, але звук може заїкатися на повільних або сильно завантажених пристроях. OpenSL ES використовує простішу чергу буферизації та працює стабільніше на слабкому обладнанні ціною трохи вищої затримки. Зміна цього налаштування вимагає перезапуску гри.</string>
     <string name="settings_gpu_driver_detected_device">Виявлено: %1$s · %2$s</string>
     <string name="settings_gpu_driver_device_hint">Сумісні драйвери показано першими. Натисніть картку драйвера, щоб переглянути підтримувані чипи Snapdragon.</string>
+    <string name="settings_gpu_driver_device_hint_tv">Сумісні драйвери показано першими. Відкрийте картку драйвера, щоб переглянути підтримувані чипи Snapdragon.</string>
     <string name="settings_gpu_driver_compatibility">Сумісність зі Snapdragon</string>
     <string name="settings_gpu_driver_best_match">Найкращий вибір</string>
     <string name="settings_gpu_driver_compatible">Сумісний</string>
@@ -2011,6 +2012,7 @@
     <string name="game_picker_search_hint">Пошук ігор…</string>
     <string name="game_picker_no_results">Ігор не знайдено за вашим запитом</string>
     <string name="game_picker_tap_to_select">Натисніть, щоб вибрати гру</string>
+    <string name="game_picker_tap_to_select_tv">Виберіть гру</string>
     <string name="game_picker_change_game">Змінити гру</string>
     <string name="game_picker_all_filter">Всі</string>
     <string name="game_picker_clear_search">Очистити пошук</string>
@@ -2774,6 +2776,7 @@
     <string name="opcode_fam_vu_lower_efu">Нижні: елементарні функції (ESADD, …)</string>
     <string name="opcode_fam_vu_lower_gif">Нижні: передачі GIF (XGKICK)</string>
     <string name="settings_gpu_driver_device_hint_generic">Сумісні драйвери показано першими. Натисніть картку драйвера, щоб переглянути подробиці.</string>
+    <string name="settings_gpu_driver_device_hint_generic_tv">Сумісні драйвери показано першими. Відкрийте картку драйвера, щоб переглянути подробиці.</string>
     <string name="settings_gpu_driver_compatibility_mali">Сумісність з Mali</string>
     <string name="settings_gpu_driver_compatibility_xclipse">Сумісність з Xclipse</string>
     <string name="settings_gpu_driver_compatibility_generic">Сумісність GPU</string>
@@ -3289,6 +3292,7 @@
     <string name="controls_stick_as_dpad_desc">Для ігор і меню, що читають лише D-pad</string>
     <string name="controls_remap_buttons">Кнопки</string>
     <string name="controls_remap_buttons_desc">Торкніться кнопки, щоб вибрати, що отримає гра, коли ви її натиснете.</string>
+    <string name="controls_remap_buttons_desc_tv">Виберіть кнопку, щоб указати, що отримає гра, коли ви її натиснете.</string>
     <string name="controls_turbo">Турбо</string>
     <string name="controls_turbo_desc">Ці кнопки спрацьовують повторно, поки затиснуті.</string>
     <string name="controls_turbo_rate">Швидкість турбо</string>

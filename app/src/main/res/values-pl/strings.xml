@@ -1903,6 +1903,7 @@
     <string name="settings_dithering_force_32bit">Wymuś 32-bit</string>
     <string name="settings_gpu_driver_detected_device">Wykryto: %1$s · %2$s</string>
     <string name="settings_gpu_driver_device_hint">Kompatybilne sterowniki są wyświetlane w pierwszej kolejności. Stuknij w kartę sterownika, aby sprawdzić obsługiwane procesory Snapdragon.</string>
+    <string name="settings_gpu_driver_device_hint_tv">Kompatybilne sterowniki są wyświetlane w pierwszej kolejności. Otwórz kartę sterownika, aby sprawdzić obsługiwane procesory Snapdragon.</string>
     <string name="settings_gpu_driver_compatibility">Kompatybilność Snapdragon</string>
     <string name="settings_gpu_driver_best_match">Najlepsze dopasowanie</string>
     <string name="settings_gpu_driver_compatible">Kompatybilne</string>
@@ -2786,6 +2787,7 @@
     <string name="opcode_fam_vu_lower_efu">Dolne: funkcje elementarne (ESADD, …)</string>
     <string name="opcode_fam_vu_lower_gif">Dolne: transfery GIF (XGKICK)</string>
     <string name="settings_gpu_driver_device_hint_generic">Zgodne sterowniki są wyświetlane jako pierwsze. Dotknij karty sterownika, aby zobaczyć szczegóły.</string>
+    <string name="settings_gpu_driver_device_hint_generic_tv">Zgodne sterowniki są wyświetlane jako pierwsze. Otwórz kartę sterownika, aby zobaczyć szczegóły.</string>
     <string name="settings_gpu_driver_compatibility_mali">Zgodność z Mali</string>
     <string name="settings_gpu_driver_compatibility_xclipse">Zgodność z Xclipse</string>
     <string name="settings_gpu_driver_compatibility_generic">Zgodność GPU</string>
@@ -2885,6 +2887,7 @@
     <string name="game_picker_search_hint">Szukaj gier…</string>
     <string name="game_picker_no_results">Brak gier pasujących do wyszukiwania</string>
     <string name="game_picker_tap_to_select">Dotknij, aby wybrać grę</string>
+    <string name="game_picker_tap_to_select_tv">Wybierz grę</string>
     <string name="game_picker_change_game">Zmień grę</string>
     <string name="game_picker_all_filter">Wszystkie</string>
     <string name="game_picker_clear_search">Wyczyść wyszukiwanie</string>
@@ -3307,6 +3310,7 @@
     <string name="controls_stick_as_dpad_desc">Do gier i menu, które czytają tylko krzyżak</string>
     <string name="controls_remap_buttons">Przyciski</string>
     <string name="controls_remap_buttons_desc">Dotknij przycisku, by wybrać, co otrzyma gra po jego naciśnięciu.</string>
+    <string name="controls_remap_buttons_desc_tv">Zaznacz przycisk, by wybrać, co otrzyma gra po jego naciśnięciu.</string>
     <string name="controls_turbo">Turbo</string>
     <string name="controls_turbo_desc">Te przyciski powtarzają się, dopóki są przytrzymane.</string>
     <string name="controls_turbo_rate">Szybkość turbo</string>

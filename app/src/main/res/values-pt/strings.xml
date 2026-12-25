@@ -1885,6 +1885,7 @@
     <string name="settings_help_audio_backend">O AAudio oferece baixa latência, mas o som pode falhar em dispositivos mais lentos ou muito sobrecarregados. O OpenSL ES usa uma fila de buffer mais simples e é mais estável em hardware mais fraco, à custa de uma latência um pouco maior. A alteração dessa configuração requer a reinicialização do jogo.</string>
     <string name="settings_gpu_driver_detected_device">Detetado: %1$s · %2$s</string>
     <string name="settings_gpu_driver_device_hint">Os drivers compatíveis aparecem primeiro. Toque num cartão para ver os chips Snapdragon suportados.</string>
+    <string name="settings_gpu_driver_device_hint_tv">Os drivers compatíveis aparecem primeiro. Abra um cartão para ver os chips Snapdragon suportados.</string>
     <string name="settings_gpu_driver_compatibility">Compatibilidade com Snapdragon</string>
     <string name="settings_gpu_driver_best_match">Melhor opção</string>
     <string name="settings_gpu_driver_compatible">Compatível</string>
@@ -2766,6 +2767,7 @@
     <string name="opcode_fam_vu_lower_efu">Inferior: funções elementares (ESADD, …)</string>
     <string name="opcode_fam_vu_lower_gif">Inferior: transferências GIF (XGKICK)</string>
     <string name="settings_gpu_driver_device_hint_generic">Drivers compatíveis são mostrados primeiro. Toque em um cartão de driver para ver detalhes.</string>
+    <string name="settings_gpu_driver_device_hint_generic_tv">Drivers compatíveis são mostrados primeiro. Abra um cartão de driver para ver detalhes.</string>
     <string name="settings_gpu_driver_compatibility_mali">Compatibilidade com Mali</string>
     <string name="settings_gpu_driver_compatibility_xclipse">Compatibilidade com Xclipse</string>
     <string name="settings_gpu_driver_compatibility_generic">Compatibilidade de GPU</string>
@@ -2865,6 +2867,7 @@
     <string name="game_picker_search_hint">Pesquisar jogos…</string>
     <string name="game_picker_no_results">Nenhum jogo corresponde à sua pesquisa</string>
     <string name="game_picker_tap_to_select">Toque para selecionar um jogo</string>
+    <string name="game_picker_tap_to_select_tv">Selecione um jogo</string>
     <string name="game_picker_change_game">Alterar jogo</string>
     <string name="game_picker_all_filter">Todos</string>
     <string name="game_picker_clear_search">Limpar pesquisa</string>
@@ -3287,6 +3290,7 @@
     <string name="controls_stick_as_dpad_desc">Para jogos e menus que só leem o D-pad</string>
     <string name="controls_remap_buttons">Botões</string>
     <string name="controls_remap_buttons_desc">Toque num botão para escolher o que o jogo recebe ao premi-lo.</string>
+    <string name="controls_remap_buttons_desc_tv">Selecione um botão para escolher o que o jogo recebe ao premi-lo.</string>
     <string name="controls_turbo">Turbo</string>
     <string name="controls_turbo_desc">Estes botões repetem enquanto estiverem premidos.</string>
     <string name="controls_turbo_rate">Velocidade do turbo</string>

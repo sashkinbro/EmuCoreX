@@ -1,5 +1,6 @@
 package com.sbro.emucorex.ui.common
 
+import android.graphics.Rect
 import android.os.SystemClock
 import android.view.InputDevice
 import android.view.KeyEvent
@@ -343,7 +344,7 @@ internal fun View.scrollPage(direction: GamepadUiDirection, leaves: Boolean): Bo
     val now = SystemClock.uptimeMillis()
     val pointer = MotionEvent.PointerProperties().apply { toolType = MotionEvent.TOOL_TYPE_MOUSE }
     val place = MotionEvent.PointerCoords().apply {
-        x = width * 0.6f
+        x = if (leaves) focusedX() ?: (width * 0.6f) else width * 0.6f
         y = height * 0.5f
         setAxisValue(MotionEvent.AXIS_VSCROLL, ticks)
     }
@@ -357,6 +358,13 @@ internal fun View.scrollPage(direction: GamepadUiDirection, leaves: Boolean): Bo
     val scrolled = send(MotionEvent.ACTION_SCROLL)
     if (leaves) send(MotionEvent.ACTION_HOVER_EXIT)
     return scrolled
+}
+
+/** The middle of the control in focus: a narrow panel at the side is scrolled, not what is beside it. */
+private fun View.focusedX(): Float? {
+    val control = Rect()
+    getFocusedRect(control)
+    return control.exactCenterX().takeIf { !control.isEmpty }
 }
 
 private const val SCROLL_TICKS = 3f

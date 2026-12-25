@@ -1898,6 +1898,7 @@
     <string name="settings_help_audio_backend">موتور AAudio تأخیر کمی ارائه می‌دهد اما ممکن است در دستگاه‌های کندتر یا تحت بار سنگین با پرش صدا مواجه شود. OpenSL ES از یک صف بافر ساده‌تر استفاده می‌کند و در سخت‌افزارهای ضعیف‌تر پایدارتر است، اما به قیمت تأخیر کمی بیشتر. تغییر این تنظیمات نیاز به راه‌اندازی مجدد بازی دارد.</string>
     <string name="settings_gpu_driver_detected_device">شناسایی شد: %1$s · %2$s</string>
     <string name="settings_gpu_driver_device_hint">درایورهای سازگار ابتدا نمایش داده می‌شوند. برای دیدن تراشه‌های Snapdragon پشتیبانی‌شده، روی کارت درایور بزنید.</string>
+    <string name="settings_gpu_driver_device_hint_tv">درایورهای سازگار ابتدا نمایش داده می‌شوند. برای دیدن تراشه‌های Snapdragon پشتیبانی‌شده، کارت درایور را باز کنید.</string>
     <string name="settings_gpu_driver_compatibility">سازگاری Snapdragon</string>
     <string name="settings_gpu_driver_best_match">بهترین تطابق</string>
     <string name="settings_gpu_driver_compatible">سازگار</string>
@@ -2779,6 +2780,7 @@
     <string name="opcode_fam_vu_lower_efu">پایینی: توابع مقدماتی (ESADD و …)</string>
     <string name="opcode_fam_vu_lower_gif">پایینی: انتقال‌های GIF (XGKICK)</string>
     <string name="settings_gpu_driver_device_hint_generic">درایورهای سازگار ابتدا نمایش داده می‌شوند. برای جزئیات روی کارت درایور ضربه بزنید.</string>
+    <string name="settings_gpu_driver_device_hint_generic_tv">درایورهای سازگار ابتدا نمایش داده می‌شوند. برای جزئیات، کارت درایور را باز کنید.</string>
     <string name="settings_gpu_driver_compatibility_mali">سازگاری Mali</string>
     <string name="settings_gpu_driver_compatibility_xclipse">سازگاری Xclipse</string>
     <string name="settings_gpu_driver_compatibility_generic">سازگاری GPU</string>
@@ -2878,6 +2880,7 @@
     <string name="game_picker_search_hint">جستجوی بازی…</string>
     <string name="game_picker_no_results">هیچ بازی با جستجوی شما مطابقت ندارد</string>
     <string name="game_picker_tap_to_select">برای انتخاب بازی ضربه بزنید</string>
+    <string name="game_picker_tap_to_select_tv">یک بازی انتخاب کنید</string>
     <string name="game_picker_change_game">تغییر بازی</string>
     <string name="game_picker_all_filter">همه</string>
     <string name="game_picker_clear_search">پاک کردن جستجو</string>
@@ -3300,6 +3303,7 @@
     <string name="controls_stick_as_dpad_desc">برای بازی‌ها و منوهایی که فقط D-pad را می‌خوانند</string>
     <string name="controls_remap_buttons">دکمه‌ها</string>
     <string name="controls_remap_buttons_desc">روی دکمه بزنید تا انتخاب کنید بازی با فشردن آن چه دریافت کند.</string>
+    <string name="controls_remap_buttons_desc_tv">دکمه‌ای را انتخاب کنید تا تعیین کنید بازی با فشردن آن چه دریافت کند.</string>
     <string name="controls_turbo">توربو</string>
     <string name="controls_turbo_desc">این دکمه‌ها تا وقتی نگه داشته شوند پشت‌سرهم عمل می‌کنند.</string>
     <string name="controls_turbo_rate">سرعت توربو</string>

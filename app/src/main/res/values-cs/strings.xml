@@ -1903,6 +1903,7 @@
     <string name="settings_dithering_force_32bit">Vynutit 32bit</string>
     <string name="settings_gpu_driver_detected_device">Detekováno: %1$s · %2$s</string>
     <string name="settings_gpu_driver_device_hint">Kompatibilní ovladače se zobrazují jako první. Klepnutím na kartu ovladače zobrazíte podporované čipy Snapdragon.</string>
+    <string name="settings_gpu_driver_device_hint_tv">Kompatibilní ovladače se zobrazují jako první. Otevřením karty ovladače zobrazíte podporované čipy Snapdragon.</string>
     <string name="settings_gpu_driver_compatibility">Kompatibilita Snapdragon</string>
     <string name="settings_gpu_driver_best_match">Nejlepší shoda</string>
     <string name="settings_gpu_driver_compatible">Kompatibilní</string>
@@ -2784,6 +2785,7 @@
     <string name="opcode_fam_vu_lower_efu">Dolní: elementární funkce (ESADD, …)</string>
     <string name="opcode_fam_vu_lower_gif">Dolní: přenosy GIF (XGKICK)</string>
     <string name="settings_gpu_driver_device_hint_generic">Kompatibilní ovladače jsou zobrazeny první. Klepnutím na kartu ovladače zobrazíte podrobnosti.</string>
+    <string name="settings_gpu_driver_device_hint_generic_tv">Kompatibilní ovladače jsou zobrazeny první. Otevřením karty ovladače zobrazíte podrobnosti.</string>
     <string name="settings_gpu_driver_compatibility_mali">Kompatibilita Mali</string>
     <string name="settings_gpu_driver_compatibility_xclipse">Kompatibilita Xclipse</string>
     <string name="settings_gpu_driver_compatibility_generic">Kompatibilita GPU</string>
@@ -2883,6 +2885,7 @@
     <string name="game_picker_search_hint">Hledat hry…</string>
     <string name="game_picker_no_results">Hledání neodpovídají žádné hry</string>
     <string name="game_picker_tap_to_select">Klepnutím vyberte hru</string>
+    <string name="game_picker_tap_to_select_tv">Vyberte hru</string>
     <string name="game_picker_change_game">Změnit hru</string>
     <string name="game_picker_all_filter">Vše</string>
     <string name="game_picker_clear_search">Vymazat hledání</string>
@@ -3305,6 +3308,7 @@
     <string name="controls_stick_as_dpad_desc">Pro hry a menu, které čtou jen D-pad</string>
     <string name="controls_remap_buttons">Tlačítka</string>
     <string name="controls_remap_buttons_desc">Klepnutím na tlačítko zvolte, co hra dostane, když ho stisknete.</string>
+    <string name="controls_remap_buttons_desc_tv">Vyberte tlačítko a zvolte, co hra dostane, když ho stisknete.</string>
     <string name="controls_turbo">Turbo</string>
     <string name="controls_turbo_desc">Tato tlačítka se při držení opakovaně spouštějí.</string>
     <string name="controls_turbo_rate">Rychlost turba</string>

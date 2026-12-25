@@ -1883,6 +1883,7 @@
     <string name="settings_help_audio_backend">AAudio कम विलंबता (latency) प्रदान करता है लेकिन धीमे या भारी लोड वाले डिवाइस पर अटक सकता है। OpenSL ES एक सरल बफर कतार का उपयोग करता है और कमजोर हार्डवेयर पर अधिक स्थिर है, जिसकी कीमत थोड़ी अधिक विलंबता है। इस सेटिंग को बदलने के लिए गेम को पुनरारंभ (restart) करना आवश्यक है।</string>
     <string name="settings_gpu_driver_detected_device">पता चला: %1$s · %2$s</string>
     <string name="settings_gpu_driver_device_hint">संगत ड्राइवर पहले दिखाए जाते हैं। समर्थित Snapdragon चिप देखने के लिए ड्राइवर कार्ड पर टैप करें।</string>
+    <string name="settings_gpu_driver_device_hint_tv">संगत ड्राइवर पहले दिखाए जाते हैं। समर्थित Snapdragon चिप देखने के लिए ड्राइवर कार्ड खोलें।</string>
     <string name="settings_gpu_driver_compatibility">Snapdragon संगतता</string>
     <string name="settings_gpu_driver_best_match">सबसे अच्छा मेल</string>
     <string name="settings_gpu_driver_compatible">संगत</string>
@@ -2764,6 +2765,7 @@
     <string name="opcode_fam_vu_lower_efu">लोअर: मूल फ़ंक्शन (ESADD, …)</string>
     <string name="opcode_fam_vu_lower_gif">लोअर: GIF ट्रांसफ़र (XGKICK)</string>
     <string name="settings_gpu_driver_device_hint_generic">संगत ड्राइवर पहले दिखाए जाते हैं। विवरण के लिए ड्राइवर कार्ड पर टैप करें।</string>
+    <string name="settings_gpu_driver_device_hint_generic_tv">संगत ड्राइवर पहले दिखाए जाते हैं। विवरण के लिए ड्राइवर कार्ड खोलें।</string>
     <string name="settings_gpu_driver_compatibility_mali">Mali संगतता</string>
     <string name="settings_gpu_driver_compatibility_xclipse">Xclipse संगतता</string>
     <string name="settings_gpu_driver_compatibility_generic">GPU संगतता</string>
@@ -2863,6 +2865,7 @@
     <string name="game_picker_search_hint">गेम खोजें…</string>
     <string name="game_picker_no_results">आपकी खोज से कोई गेम मेल नहीं खाता</string>
     <string name="game_picker_tap_to_select">गेम चुनने के लिए टैप करें</string>
+    <string name="game_picker_tap_to_select_tv">गेम चुनें</string>
     <string name="game_picker_change_game">गेम बदलें</string>
     <string name="game_picker_all_filter">सभी</string>
     <string name="game_picker_clear_search">खोज साफ़ करें</string>
@@ -3285,6 +3288,7 @@
     <string name="controls_stick_as_dpad_desc">उन गेम और मेनू के लिए जो केवल D-pad पढ़ते हैं</string>
     <string name="controls_remap_buttons">बटन</string>
     <string name="controls_remap_buttons_desc">बटन टैप करके चुनें कि उसे दबाने पर गेम को क्या मिले।</string>
+    <string name="controls_remap_buttons_desc_tv">बटन चुनकर तय करें कि उसे दबाने पर गेम को क्या मिले।</string>
     <string name="controls_turbo">टर्बो</string>
     <string name="controls_turbo_desc">ये बटन दबाए रखने तक बार-बार चलते हैं।</string>
     <string name="controls_turbo_rate">टर्बो गति</string>

@@ -1883,6 +1883,7 @@
     <string name="settings_help_audio_backend">AAudio düşük gecikme sağlar ancak daha yavaş veya ağır yüklü cihazlarda seste takılmalar olabilir. OpenSL ES daha basit bir arabellek kuyruğu kullanır ve biraz daha yüksek gecikme pahasına zayıf donanımlarda daha kararlıdır. Bu ayarı değiştirmek oyunun yeniden başlatılmasını gerektirir.</string>
     <string name="settings_gpu_driver_detected_device">Algılandı: %1$s · %2$s</string>
     <string name="settings_gpu_driver_device_hint">Uyumlu sürücüler önce gösterilir. Desteklenen Snapdragon çiplerini görmek için sürücü kartına dokunun.</string>
+    <string name="settings_gpu_driver_device_hint_tv">Uyumlu sürücüler önce gösterilir. Desteklenen Snapdragon çiplerini görmek için sürücü kartını açın.</string>
     <string name="settings_gpu_driver_compatibility">Snapdragon uyumluluğu</string>
     <string name="settings_gpu_driver_best_match">En iyi eşleşme</string>
     <string name="settings_gpu_driver_compatible">Uyumlu</string>
@@ -2764,6 +2765,7 @@
     <string name="opcode_fam_vu_lower_efu">Alt: temel fonksiyonlar (ESADD, …)</string>
     <string name="opcode_fam_vu_lower_gif">Alt: GIF aktarımları (XGKICK)</string>
     <string name="settings_gpu_driver_device_hint_generic">Uyumlu sürücüler önce gösterilir. Ayrıntılar için bir sürücü kartına dokunun.</string>
+    <string name="settings_gpu_driver_device_hint_generic_tv">Uyumlu sürücüler önce gösterilir. Ayrıntılar için bir sürücü kartını açın.</string>
     <string name="settings_gpu_driver_compatibility_mali">Mali uyumluluğu</string>
     <string name="settings_gpu_driver_compatibility_xclipse">Xclipse uyumluluğu</string>
     <string name="settings_gpu_driver_compatibility_generic">GPU uyumluluğu</string>
@@ -2863,6 +2865,7 @@
     <string name="game_picker_search_hint">Oyun ara…</string>
     <string name="game_picker_no_results">Aramanızla eşleşen oyun bulunamadı</string>
     <string name="game_picker_tap_to_select">Oyun seçmek için dokunun</string>
+    <string name="game_picker_tap_to_select_tv">Bir oyun seçin</string>
     <string name="game_picker_change_game">Oyunu değiştir</string>
     <string name="game_picker_all_filter">Tümü</string>
     <string name="game_picker_clear_search">Aramayı temizle</string>
@@ -3285,6 +3288,7 @@
     <string name="controls_stick_as_dpad_desc">Yalnızca yön tuşlarını okuyan oyun ve menüler için</string>
     <string name="controls_remap_buttons">Düğmeler</string>
     <string name="controls_remap_buttons_desc">Bir düğmeye dokunarak basıldığında oyunun ne alacağını seçin.</string>
+    <string name="controls_remap_buttons_desc_tv">Bir düğme seçip basıldığında oyunun ne alacağını belirleyin.</string>
     <string name="controls_turbo">Turbo</string>
     <string name="controls_turbo_desc">Bu düğmeler basılı tutulduğu sürece tekrar eder.</string>
     <string name="controls_turbo_rate">Turbo hızı</string>

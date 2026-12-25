@@ -1887,6 +1887,7 @@
     <string name="settings_help_audio_backend">AAudio обеспечивает низкую задержку, но звук может заикаться на медленных или сильно загруженных устройствах. OpenSL ES использует более простую очередь буферизации и работает стабильнее на слабом оборудовании за счет немного большей задержки. Изменение этой настройки требует перезапуска игры.</string>
     <string name="settings_gpu_driver_detected_device">Обнаружено: %1$s · %2$s</string>
     <string name="settings_gpu_driver_device_hint">Совместимые драйверы показаны первыми. Нажмите карточку драйвера, чтобы увидеть поддерживаемые чипы Snapdragon.</string>
+    <string name="settings_gpu_driver_device_hint_tv">Совместимые драйверы показаны первыми. Откройте карточку драйвера, чтобы увидеть поддерживаемые чипы Snapdragon.</string>
     <string name="settings_gpu_driver_compatibility">Совместимость со Snapdragon</string>
     <string name="settings_gpu_driver_best_match">Лучший выбор</string>
     <string name="settings_gpu_driver_compatible">Совместим</string>
@@ -2768,6 +2769,7 @@
     <string name="opcode_fam_vu_lower_efu">Нижние: элементарные функции (ESADD, …)</string>
     <string name="opcode_fam_vu_lower_gif">Нижние: передачи GIF (XGKICK)</string>
     <string name="settings_gpu_driver_device_hint_generic">Совместимые драйверы показаны первыми. Нажмите на карточку драйвера, чтобы увидеть подробности.</string>
+    <string name="settings_gpu_driver_device_hint_generic_tv">Совместимые драйверы показаны первыми. Откройте карточку драйвера, чтобы увидеть подробности.</string>
     <string name="settings_gpu_driver_compatibility_mali">Совместимость с Mali</string>
     <string name="settings_gpu_driver_compatibility_xclipse">Совместимость с Xclipse</string>
     <string name="settings_gpu_driver_compatibility_generic">Совместимость GPU</string>
@@ -2867,6 +2869,7 @@
     <string name="game_picker_search_hint">Поиск игр…</string>
     <string name="game_picker_no_results">Игр не найдено по вашему запросу</string>
     <string name="game_picker_tap_to_select">Нажмите, чтобы выбрать игру</string>
+    <string name="game_picker_tap_to_select_tv">Выберите игру</string>
     <string name="game_picker_change_game">Сменить игру</string>
     <string name="game_picker_all_filter">Все</string>
     <string name="game_picker_clear_search">Очистить поиск</string>
@@ -3289,6 +3292,7 @@
     <string name="controls_stick_as_dpad_desc">Для игр и меню, которые читают только D-pad</string>
     <string name="controls_remap_buttons">Кнопки</string>
     <string name="controls_remap_buttons_desc">Коснитесь кнопки, чтобы выбрать, что получит игра при её нажатии.</string>
+    <string name="controls_remap_buttons_desc_tv">Выберите кнопку, чтобы указать, что получит игра при её нажатии.</string>
     <string name="controls_turbo">Турбо</string>
     <string name="controls_turbo_desc">Эти кнопки срабатывают повторно, пока зажаты.</string>
     <string name="controls_turbo_rate">Скорость турбо</string>

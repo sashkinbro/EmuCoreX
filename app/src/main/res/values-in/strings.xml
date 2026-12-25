@@ -1897,6 +1897,7 @@
     <string name="settings_help_audio_backend">AAudio memberikan latensi rendah tetapi suara mungkin patah-patah pada perangkat yang lebih lambat atau bermuatan berat. OpenSL ES menggunakan antrean buffering yang lebih sederhana dan lebih stabil pada perangkat keras yang lebih lemah, dengan konsekuensi latensi yang sedikit lebih tinggi. Mengubah pengaturan ini memerlukan mulai ulang game.</string>
     <string name="settings_gpu_driver_detected_device">Terdeteksi: %1$s · %2$s</string>
     <string name="settings_gpu_driver_device_hint">Driver yang kompatibel ditampilkan lebih dulu. Ketuk kartu driver untuk melihat chip Snapdragon yang didukung.</string>
+    <string name="settings_gpu_driver_device_hint_tv">Driver yang kompatibel ditampilkan lebih dulu. Buka kartu driver untuk melihat chip Snapdragon yang didukung.</string>
     <string name="settings_gpu_driver_compatibility">Kompatibilitas Snapdragon</string>
     <string name="settings_gpu_driver_best_match">Paling cocok</string>
     <string name="settings_gpu_driver_compatible">Kompatibel</string>
@@ -2778,6 +2779,7 @@
     <string name="opcode_fam_vu_lower_efu">Bawah: fungsi elementer (ESADD, …)</string>
     <string name="opcode_fam_vu_lower_gif">Bawah: transfer GIF (XGKICK)</string>
     <string name="settings_gpu_driver_device_hint_generic">Driver yang kompatibel ditampilkan lebih dulu. Ketuk kartu driver untuk detailnya.</string>
+    <string name="settings_gpu_driver_device_hint_generic_tv">Driver yang kompatibel ditampilkan lebih dulu. Buka kartu driver untuk detailnya.</string>
     <string name="settings_gpu_driver_compatibility_mali">Kompatibilitas Mali</string>
     <string name="settings_gpu_driver_compatibility_xclipse">Kompatibilitas Xclipse</string>
     <string name="settings_gpu_driver_compatibility_generic">Kompatibilitas GPU</string>
@@ -2877,6 +2879,7 @@
     <string name="game_picker_search_hint">Cari game…</string>
     <string name="game_picker_no_results">Tidak ada game yang cocok dengan pencarian Anda</string>
     <string name="game_picker_tap_to_select">Ketuk untuk memilih game</string>
+    <string name="game_picker_tap_to_select_tv">Pilih game</string>
     <string name="game_picker_change_game">Ganti game</string>
     <string name="game_picker_all_filter">Semua</string>
     <string name="game_picker_clear_search">Hapus pencarian</string>
@@ -3299,6 +3302,7 @@
     <string name="controls_stick_as_dpad_desc">Untuk game dan menu yang hanya membaca D-pad</string>
     <string name="controls_remap_buttons">Tombol</string>
     <string name="controls_remap_buttons_desc">Ketuk tombol untuk memilih apa yang diterima game saat ditekan.</string>
+    <string name="controls_remap_buttons_desc_tv">Pilih tombol untuk menentukan apa yang diterima game saat ditekan.</string>
     <string name="controls_turbo">Turbo</string>
     <string name="controls_turbo_desc">Tombol ini menembak berulang selama ditahan.</string>
     <string name="controls_turbo_rate">Kecepatan turbo</string>

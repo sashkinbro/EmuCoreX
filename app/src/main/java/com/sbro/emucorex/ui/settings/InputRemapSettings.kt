@@ -37,6 +37,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.sbro.emucorex.R
+import com.sbro.emucorex.core.LocalTvUiEnvironment
 import com.sbro.emucorex.data.AppPreferences
 import com.sbro.emucorex.data.ControlFeelOverride
 import com.sbro.emucorex.data.InputRemapProfile
@@ -411,7 +412,7 @@ private fun RemapProfileEditor(profile: InputRemapProfile, onChange: (InputRemap
         )
 
         RemapGroupTitle(stringResource(R.string.controls_remap_buttons), helpText = stringResource(R.string.controls_remap_help))
-        Text(stringResource(R.string.controls_remap_buttons_desc), style = MaterialTheme.typography.bodySmall,
+        Text(stringResource(if (LocalTvUiEnvironment.current.enabled) R.string.controls_remap_buttons_desc_tv else R.string.controls_remap_buttons_desc), style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = ItemInset))
         FlowRow(
             modifier = Modifier.padding(horizontal = ItemInset),

@@ -1887,6 +1887,7 @@
     <string name="settings_help_audio_backend">يوفر AAudio زمن انتقال منخفضًا ولكنه قد يتقطع على الأجهزة الأبطأ أو المحملة بشكل كبير. يستخدم OpenSL ES قائمة انتظار تخزين مؤقت أبسط ويكون أكثر استقرارًا على الأجهزة الأضعف، على حساب زمن انتقال أعلى قليلاً. يتطلب تغيير هذا الإعداد إعادة تشغيل اللعبة.</string>
     <string name="settings_gpu_driver_detected_device">تم الاكتشاف: %1$s · %2$s</string>
     <string name="settings_gpu_driver_device_hint">تظهر برامج التشغيل المتوافقة أولاً. اضغط على بطاقة برنامج التشغيل لرؤية شرائح Snapdragon المدعومة.</string>
+    <string name="settings_gpu_driver_device_hint_tv">تظهر برامج التشغيل المتوافقة أولاً. افتح بطاقة برنامج التشغيل لرؤية شرائح Snapdragon المدعومة.</string>
     <string name="settings_gpu_driver_compatibility">التوافق مع Snapdragon</string>
     <string name="settings_gpu_driver_best_match">أفضل تطابق</string>
     <string name="settings_gpu_driver_compatible">متوافق</string>
@@ -2768,6 +2769,7 @@
     <string name="opcode_fam_vu_lower_efu">سفلي: الدوال الأولية (ESADD, …)</string>
     <string name="opcode_fam_vu_lower_gif">سفلي: عمليات نقل GIF (XGKICK)</string>
     <string name="settings_gpu_driver_device_hint_generic">يتم عرض برامج التشغيل المتوافقة أولاً. اضغط على بطاقة برنامج التشغيل لعرض التفاصيل.</string>
+    <string name="settings_gpu_driver_device_hint_generic_tv">يتم عرض برامج التشغيل المتوافقة أولاً. افتح بطاقة برنامج التشغيل لعرض التفاصيل.</string>
     <string name="settings_gpu_driver_compatibility_mali">توافق Mali</string>
     <string name="settings_gpu_driver_compatibility_xclipse">توافق Xclipse</string>
     <string name="settings_gpu_driver_compatibility_generic">توافق GPU</string>
@@ -2867,6 +2869,7 @@
     <string name="game_picker_search_hint">بحث عن ألعاب…</string>
     <string name="game_picker_no_results">لا توجد ألعاب تطابق بحثك</string>
     <string name="game_picker_tap_to_select">انقر لاختيار لعبة</string>
+    <string name="game_picker_tap_to_select_tv">اختر لعبة</string>
     <string name="game_picker_change_game">تغيير اللعبة</string>
     <string name="game_picker_all_filter">الكل</string>
     <string name="game_picker_clear_search">مسح البحث</string>
@@ -3289,6 +3292,7 @@
     <string name="controls_stick_as_dpad_desc">للألعاب والقوائم التي تقرأ لوحة الاتجاهات فقط</string>
     <string name="controls_remap_buttons">الأزرار</string>
     <string name="controls_remap_buttons_desc">اضغط على زر لاختيار ما تستقبله اللعبة عند الضغط عليه.</string>
+    <string name="controls_remap_buttons_desc_tv">اختر زرًا لتحديد ما تستقبله اللعبة عند الضغط عليه.</string>
     <string name="controls_turbo">توربو</string>
     <string name="controls_turbo_desc">تتكرر هذه الأزرار ما دامت مضغوطة.</string>
     <string name="controls_turbo_rate">سرعة التوربو</string>

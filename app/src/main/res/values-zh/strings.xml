@@ -1884,6 +1884,7 @@
     <string name="settings_help_audio_backend">AAudio 提供低延迟，但在较慢或高负载的设备上声音可能会出现卡顿。OpenSL ES 使用更简单的缓冲队列，在性能较弱的硬件上更稳定，代价是延迟略高。更改此设置需要重新启动游戏。</string>
     <string name="settings_gpu_driver_detected_device">检测到：%1$s · %2$s</string>
     <string name="settings_gpu_driver_device_hint">兼容的驱动会优先显示。点按驱动卡片可查看支持的 Snapdragon 芯片。</string>
+    <string name="settings_gpu_driver_device_hint_tv">兼容的驱动会优先显示。打开驱动卡片可查看支持的 Snapdragon 芯片。</string>
     <string name="settings_gpu_driver_compatibility">Snapdragon 兼容性</string>
     <string name="settings_gpu_driver_best_match">最佳匹配</string>
     <string name="settings_gpu_driver_compatible">兼容</string>
@@ -2765,6 +2766,7 @@
     <string name="opcode_fam_vu_lower_efu">下位：初等函数 (ESADD 等)</string>
     <string name="opcode_fam_vu_lower_gif">下位：GIF 传输 (XGKICK)</string>
     <string name="settings_gpu_driver_device_hint_generic">兼容的驱动程序会优先显示。点击驱动程序卡片以查看详细信息。</string>
+    <string name="settings_gpu_driver_device_hint_generic_tv">兼容的驱动程序会优先显示。打开驱动程序卡片以查看详细信息。</string>
     <string name="settings_gpu_driver_compatibility_mali">Mali 相容性</string>
     <string name="settings_gpu_driver_compatibility_xclipse">Xclipse 相容性</string>
     <string name="settings_gpu_driver_compatibility_generic">GPU 相容性</string>
@@ -2864,6 +2866,7 @@
     <string name="game_picker_search_hint">搜索游戏…</string>
     <string name="game_picker_no_results">未找到匹配的游戏</string>
     <string name="game_picker_tap_to_select">点击选择游戏</string>
+    <string name="game_picker_tap_to_select_tv">选择游戏</string>
     <string name="game_picker_change_game">更换游戏</string>
     <string name="game_picker_all_filter">全部</string>
     <string name="game_picker_clear_search">清除搜索</string>
@@ -3286,6 +3289,7 @@
     <string name="controls_stick_as_dpad_desc">适用于只识别方向键的游戏和菜单</string>
     <string name="controls_remap_buttons">按键</string>
     <string name="controls_remap_buttons_desc">点按按键，选择按下时游戏收到的输入。</string>
+    <string name="controls_remap_buttons_desc_tv">选择按键，设置按下时游戏收到的输入。</string>
     <string name="controls_turbo">连发</string>
     <string name="controls_turbo_desc">按住时这些按键会连续触发。</string>
     <string name="controls_turbo_rate">连发速度</string>

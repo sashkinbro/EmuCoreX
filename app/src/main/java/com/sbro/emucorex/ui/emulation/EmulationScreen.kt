@@ -1,5 +1,6 @@
 package com.sbro.emucorex.ui.emulation
 
+import com.sbro.emucorex.ui.common.tvChosen
 import com.sbro.emucorex.ui.common.sliderGroup
 import com.sbro.emucorex.ui.common.sliderHelp
 import com.sbro.emucorex.ui.common.SliderFocus
@@ -7100,6 +7101,7 @@ private fun GameMenuVerticalNavigation(
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .tvFocusGroup(side = true)
                 // Same fade as the horizontal tab strips, only on the side that can still scroll.
                 .fadingVerticalScroll(railScrollState, fadeHeight = 32.dp, edgeAlpha = 0f)
                 .padding(vertical = 16.dp, horizontal = if (showLabels) 12.dp else 10.dp),
@@ -7109,7 +7111,7 @@ private fun GameMenuVerticalNavigation(
             menuTabs.forEach { tab ->
                 if (showLabels) {
                     GameMenuNavigationTile(
-                        modifier = Modifier.focusRequester(railFocusRequesters.getValue(tab)),
+                        modifier = Modifier.focusRequester(railFocusRequesters.getValue(tab)).tvChosen(selectedMenuTab == tab),
                         tab = tab,
                         selected = selectedMenuTab == tab,
                         iconOnly = false,
@@ -7117,7 +7119,7 @@ private fun GameMenuVerticalNavigation(
                     )
                 } else {
                     EmulationMenuRailButton(
-                        modifier = Modifier.focusRequester(railFocusRequesters.getValue(tab)),
+                        modifier = Modifier.focusRequester(railFocusRequesters.getValue(tab)).tvChosen(selectedMenuTab == tab),
                         icon = gameMenuTabIcon(tab),
                         contentDescription = gameMenuTabLabel(tab),
                         selected = selectedMenuTab == tab,
@@ -7161,20 +7163,18 @@ private fun GameMenuHorizontalNavigation(
     if (pinClose) {
         val tv = LocalTvUiEnvironment.current.enabled
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().tvFocusGroup(),
             verticalAlignment = Alignment.CenterVertically
         ) {
             FadingLazyRow(
-                modifier = Modifier
-                    .weight(1f)
-                    .tvFocusGroup(),
+                modifier = Modifier.weight(1f),
                 contentPadding = PaddingValues(start = 12.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 items(menuTabs, key = { it.name }) { tab ->
                     GameMenuNavigationTile(
-                        modifier = Modifier.focusRequester(railFocusRequesters.getValue(tab)),
+                        modifier = Modifier.focusRequester(railFocusRequesters.getValue(tab)).tvChosen(selectedMenuTab == tab),
                         tab = tab,
                         selected = selectedMenuTab == tab,
                         // From a sofa an icon alone does not tell which tab is open.
@@ -7208,7 +7208,7 @@ private fun GameMenuHorizontalNavigation(
     ) {
         items(menuTabs, key = { it.name }) { tab ->
             GameMenuNavigationTile(
-                modifier = Modifier.focusRequester(railFocusRequesters.getValue(tab)),
+                modifier = Modifier.focusRequester(railFocusRequesters.getValue(tab)).tvChosen(selectedMenuTab == tab),
                 tab = tab,
                 selected = selectedMenuTab == tab,
                 iconOnly = iconOnly,
@@ -9224,7 +9224,7 @@ private fun QuickIconActionButton(
 private const val FLOATING_QUICK_ACTION_SIZE_DP = 54
 
 /** The tabs of the game menu with their names, on a TV. */
-private val TV_RAIL_WIDTH = 176.dp
+private val TV_RAIL_WIDTH = 196.dp
 
 @Composable
 private fun FloatingQuickActionsLayer(

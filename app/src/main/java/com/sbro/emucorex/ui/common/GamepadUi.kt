@@ -56,15 +56,16 @@ import com.sbro.emucorex.core.LocalTvUiEnvironment
 /**
  * Keeps D-pad traversal inside a horizontal/vertical control group on TV. Up and down, and a request for the
  * group, come into it at its chosen option, see [tvChosen]. An option of a group inside it counts only when
- * [deep] is set.
+ * [deep] is set. A column of tabs is come into from the [side].
  */
-fun Modifier.tvFocusGroup(deep: Boolean = false): Modifier = composed {
+fun Modifier.tvFocusGroup(deep: Boolean = false, side: Boolean = false): Modifier = composed {
     if (!LocalTvUiEnvironment.current.enabled) return@composed this
     val group = remember { TvGroup(deep) }
     then(TvGroupElement(group))
         .focusProperties {
             onEnter = {
-                if (requestedFocusDirection in listOf(FocusDirection.Up, FocusDirection.Down, FocusDirection.Enter)) {
+                val across = if (side) SIDEWAYS else DOWN_AND_IN
+                if (requestedFocusDirection in across) {
                     group.focusChosen()
                 }
             }
@@ -95,6 +96,7 @@ fun Modifier.tvPane(content: Any): Modifier = composed {
         }
         onExit = { if (placing[0]) cancelFocusChange() }
     }
+        .remoteScroll()
         .focusGroup()
         .focusRequester(inside)
         .focusRestorer()
@@ -145,6 +147,9 @@ private fun FocusManager.toRowStart(rtl: Boolean) {
 }
 
 private const val ROW_CONTROLS = 6
+
+private val DOWN_AND_IN = listOf(FocusDirection.Up, FocusDirection.Down, FocusDirection.Enter)
+private val SIDEWAYS = listOf(FocusDirection.Left, FocusDirection.Right)
 
 /** Marks the [chosen] option of a [tvFocusGroup]. */
 fun Modifier.tvChosen(chosen: Boolean): Modifier = if (chosen) then(TvChosenElement) else this

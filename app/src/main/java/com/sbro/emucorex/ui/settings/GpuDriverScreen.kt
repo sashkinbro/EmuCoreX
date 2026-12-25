@@ -74,6 +74,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sbro.emucorex.R
+import com.sbro.emucorex.core.LocalTvUiEnvironment
 import com.sbro.emucorex.core.AdrenoFamily
 import com.sbro.emucorex.core.DeviceGpuInfoProvider
 import com.sbro.emucorex.core.InstalledGpuDriver
@@ -148,10 +149,11 @@ fun GpuDriverScreen(
         ?: SocGpuCatalog.forSoc(deviceSummary.socName)?.displayName
         ?: deviceSummary.gpuName
     val isAdrenoDevice = deviceVendor == GpuDriverVendor.ADRENO
+    val tv = LocalTvUiEnvironment.current.enabled
     val deviceHintRes = if (isAdrenoDevice) {
-        R.string.settings_gpu_driver_device_hint
+        if (tv) R.string.settings_gpu_driver_device_hint_tv else R.string.settings_gpu_driver_device_hint
     } else {
-        R.string.settings_gpu_driver_device_hint_generic
+        if (tv) R.string.settings_gpu_driver_device_hint_generic_tv else R.string.settings_gpu_driver_device_hint_generic
     }
     val compatibilityTitleRes = when (deviceVendor) {
         GpuDriverVendor.ADRENO -> R.string.settings_gpu_driver_compatibility

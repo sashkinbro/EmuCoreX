@@ -1976,6 +1976,7 @@
     <string name="settings_dithering_force_32bit">Force 32-bit</string>
     <string name="settings_gpu_driver_detected_device">Detected: %1$s · %2$s</string>
     <string name="settings_gpu_driver_device_hint">Compatible drivers are shown first. Tap a driver card to see supported Snapdragon chips.</string>
+    <string name="settings_gpu_driver_device_hint_tv">Compatible drivers are shown first. Open a driver card to see supported Snapdragon chips.</string>
     <string name="settings_gpu_driver_compatibility">Snapdragon compatibility</string>
     <string name="settings_gpu_driver_best_match">Best match</string>
     <string name="settings_gpu_driver_compatible">Compatible</string>
@@ -2075,6 +2076,7 @@
     <string name="game_picker_search_hint">Search games…</string>
     <string name="game_picker_no_results">No games match your search</string>
     <string name="game_picker_tap_to_select">Tap to select a game</string>
+    <string name="game_picker_tap_to_select_tv">Select a game</string>
     <string name="game_picker_change_game">Change game</string>
     <string name="game_picker_all_filter">All</string>
     <string name="game_picker_clear_search">Clear search</string>
@@ -2787,6 +2789,7 @@
     <string name="texture_opt_paused_hint">Progress is saved. Resume when you are ready.</string>
     <string name="texture_opt_original_required">To change compression, import the original pack again. Already compressed textures are not compressed a second time.</string>
     <string name="settings_gpu_driver_device_hint_generic">Compatible drivers are shown first. Tap a driver card for details.</string>
+    <string name="settings_gpu_driver_device_hint_generic_tv">Compatible drivers are shown first. Open a driver card for details.</string>
     <string name="settings_gpu_driver_compatibility_mali">Mali compatibility</string>
     <string name="settings_gpu_driver_compatibility_xclipse">Xclipse compatibility</string>
     <string name="settings_gpu_driver_compatibility_generic">GPU compatibility</string>
@@ -3302,6 +3305,7 @@
     <string name="controls_stick_as_dpad_desc">For games and menus that only read the D-pad</string>
     <string name="controls_remap_buttons">Buttons</string>
     <string name="controls_remap_buttons_desc">Tap a button to choose what the game receives when you press it.</string>
+    <string name="controls_remap_buttons_desc_tv">Select a button to choose what the game receives when you press it.</string>
     <string name="controls_turbo">Turbo</string>
     <string name="controls_turbo_desc">These buttons fire repeatedly while held.</string>
     <string name="controls_turbo_rate">Turbo speed</string>
