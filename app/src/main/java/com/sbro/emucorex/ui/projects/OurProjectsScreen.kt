@@ -1,5 +1,11 @@
 package com.sbro.emucorex.ui.projects
 
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import androidx.compose.foundation.layout.heightIn
 import com.sbro.emucorex.core.LocalTvUiEnvironment
 import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.platform.LocalUriHandler
@@ -17,7 +23,6 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -132,11 +137,14 @@ fun OurProjectsScreen(onBackClick: () -> Unit) {
                 )
             }
             items(rows) { row ->
+                // The cards of a row are as tall as the tallest one. Measured, because the height foreseen for
+                // buttons that go to a second line does not count that line and would cut a button off.
+                val density = LocalDensity.current
+                var tallest by remember(row, density) { mutableIntStateOf(0) }
                 Row(
                     modifier = Modifier
                         .widthIn(max = 1000.dp)
-                        .fillMaxWidth()
-                        .height(IntrinsicSize.Max),
+                        .fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     row.forEach { project ->
@@ -144,7 +152,10 @@ fun OurProjectsScreen(onBackClick: () -> Unit) {
                             project = project,
                             context = context,
                             failedMessage = failedMessage,
-                            modifier = Modifier.weight(1f).fillMaxSize()
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = with(density) { tallest.toDp() })
+                                .onSizeChanged { if (it.height > tallest) tallest = it.height }
                         )
                     }
                     if (row.size < columns) {
