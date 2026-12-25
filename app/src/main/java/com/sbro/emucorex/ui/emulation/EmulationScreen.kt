@@ -8336,7 +8336,7 @@ private fun LiveSelectionRow(
                 options.forEach { option ->
                     val selected = option.value == currentValue
                     Surface(
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.weight(1f).tvChosen(selected),
                         onClick = { onValueChange(option.value) },
                         shape = neonShape(12.dp),
                         color = if (selected) {
