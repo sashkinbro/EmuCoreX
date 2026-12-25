@@ -1254,12 +1254,10 @@ fun Ps2ShellScreen(
         }
     }
 
-    if (tv) {
-        // With no saves at all the list never changes, and the page would say for ever that it is reading them.
-        LaunchedEffect(saveStates, savesRevision) {
-            while (!Ps2ShellSessionCache.hasLoadedSaves) delay(200.milliseconds)
-            surface.queueEvent { Ps2ShellNative.nativeSetSavesLoading(false) }
-        }
+    // With no saves at all the list never changes, and the page would say for ever that it is reading them.
+    LaunchedEffect(saveStates, savesRevision) {
+        while (!Ps2ShellSessionCache.hasLoadedSaves) delay(200.milliseconds)
+        surface.queueEvent { Ps2ShellNative.nativeSetSavesLoading(false) }
     }
 
     LaunchedEffect(memoryCardBundle) {
