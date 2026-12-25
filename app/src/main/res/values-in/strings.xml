@@ -1688,6 +1688,8 @@
     <string name="settings_customization_custom_font_removed">Font kustom dihapus</string>
     <string name="settings_customization_font_size">Ukuran teks</string>
     <string name="settings_customization_font_size_help">Skala ini digabungkan dengan ukuran font aksesibilitas Android Anda, bukan menggantikannya.</string>
+    <string name="settings_customization_interface_scale">Skala antarmuka</string>
+    <string name="settings_customization_interface_scale_help">Memperbesar atau memperkecil semua yang ada di aplikasi sekaligus: teks, tombol, kartu, menu, dan jendela. Kontrol sentuh dalam game dan panel performa tetap memakai ukurannya sendiri. 100% adalah tampilan biasa.</string>
     <string name="settings_customization_music_section">Musik latar</string>
     <string name="settings_customization_music_desc">Putar musik saat aplikasi terbuka</string>
     <string name="settings_customization_music_help">Memutar satu lagu berulang saat Anda menjelajahi EmuCoreX. Musik dijeda saat game berjalan dan saat aplikasi masuk ke latar belakang.</string>

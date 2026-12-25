@@ -1673,6 +1673,8 @@
     <string name="settings_customization_custom_font_removed">Özel yazı tipi kaldırıldı</string>
     <string name="settings_customization_font_size">Metin boyutu</string>
     <string name="settings_customization_font_size_help">Bu ölçek, Android erişilebilirlik yazı tipi boyutuyla birleştirilir.</string>
+    <string name="settings_customization_interface_scale">Arayüz ölçeği</string>
+    <string name="settings_customization_interface_scale_help">Uygulamadaki her şeyi aynı anda büyütür veya küçültür: metinler, düğmeler, kartlar, menüler ve pencereler. Oyundaki dokunmatik kontroller ve performans göstergesi kendi boyutlarını korur. %100 alışılmış görünümdür.</string>
     <string name="settings_customization_music_section">Arka plan müziği</string>
     <string name="settings_customization_music_desc">Uygulama açıkken müzik çal</string>
     <string name="settings_customization_music_help">EmuCoreX\'te gezinirken tek bir parçayı döngüde çalar. Oyun çalışırken ve uygulama arka plana geçtiğinde duraklatılır.</string>

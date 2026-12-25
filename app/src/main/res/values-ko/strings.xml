@@ -1673,6 +1673,8 @@
     <string name="settings_customization_custom_font_removed">커스텀 폰트가 제거되었습니다</string>
     <string name="settings_customization_font_size">텍스트 크기</string>
     <string name="settings_customization_font_size_help">이 비율은 덮어쓰지 않고 Android 접근성 폰트 크기와 결합됩니다.</string>
+    <string name="settings_customization_interface_scale">인터페이스 배율</string>
+    <string name="settings_customization_interface_scale_help">글자, 버튼, 카드, 메뉴, 창 등 앱 안의 모든 것을 한꺼번에 키우거나 줄입니다. 게임 중 터치 버튼과 성능 표시는 각자의 크기를 그대로 유지합니다. 100%가 평소 모습입니다.</string>
     <string name="settings_customization_music_section">배경 음악</string>
     <string name="settings_customization_music_desc">앱이 열려 있는 동안 음악 재생</string>
     <string name="settings_customization_music_help">EmuCoreX를 둘러보는 동안 한 곡을 반복 재생합니다. 게임이 실행 중이거나 앱이 백그라운드로 이동하면 일시정지됩니다.</string>

@@ -1753,6 +1753,8 @@
     <string name="settings_customization_custom_font_removed">Usunięto niestandardową czcionkę</string>
     <string name="settings_customization_font_size">Rozmiar tekstu</string>
     <string name="settings_customization_font_size_help">Ta skala łączy się z rozmiarem czcionki z ułatwień dostępu Androida, zamiast go zastępować.</string>
+    <string name="settings_customization_interface_scale">Skala interfejsu</string>
+    <string name="settings_customization_interface_scale_help">Powiększa lub pomniejsza jednocześnie wszystko w aplikacji: teksty, przyciski, karty, menu i okna. Przyciski dotykowe w grze i panel wydajności zachowują własne rozmiary. 100% to zwykły wygląd.</string>
     <string name="settings_customization_music_section">Muzyka w tle</string>
     <string name="settings_customization_music_desc">Odtwarzaj muzykę, gdy aplikacja jest otwarta</string>
     <string name="settings_customization_music_help">Odtwarza zapętlony utwór podczas przeglądania EmuCoreX. Zatrzymuje się, gdy działa gra i gdy aplikacja przechodzi w tło.</string>

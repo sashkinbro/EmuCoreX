@@ -34,6 +34,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.util.UUID
+import kotlin.math.roundToInt
 
 data class RecentGameEntry(
     val path: String,
@@ -598,6 +599,9 @@ class AppPreferences(private val context: Context) {
         const val DEFAULT_APP_FONT_SCALE = 1.0f
         const val MIN_APP_FONT_SCALE = 0.75f
         const val MAX_APP_FONT_SCALE = 1.50f
+        const val DEFAULT_INTERFACE_SCALE = 1.0f
+        const val MIN_INTERFACE_SCALE = 0.50f
+        const val MAX_INTERFACE_SCALE = 1.50f
         const val DEFAULT_HOME_GRID_SCALE = 1.0f
         const val MIN_HOME_GRID_SCALE = 0.60f
         const val MAX_HOME_GRID_SCALE = 1.60f
@@ -846,6 +850,7 @@ class AppPreferences(private val context: Context) {
         private val TV_INTERFACE_MODE = intPreferencesKey("tv_interface_mode")
         private val APP_FONT_CHOICE = intPreferencesKey("app_font_choice")
         private val APP_FONT_SCALE = floatPreferencesKey("app_font_scale")
+        private val INTERFACE_SCALE = floatPreferencesKey("interface_scale")
         private val CUSTOM_FONT_NAME = stringPreferencesKey("custom_font_name")
         private val STORE_FONT_ID = stringPreferencesKey("store_font_id")
         private val CUSTOM_FONT_REVISION = intPreferencesKey("custom_font_revision")
@@ -1322,6 +1327,10 @@ class AppPreferences(private val context: Context) {
         .map { prefs -> (prefs[APP_FONT_SCALE] ?: DEFAULT_APP_FONT_SCALE).coerceIn(MIN_APP_FONT_SCALE, MAX_APP_FONT_SCALE) }
         .distinctUntilChanged()
 
+    val interfaceScale: Flow<Float> = context.dataStore.data
+        .map { prefs -> readInterfaceScale(prefs) }
+        .distinctUntilChanged()
+
     val customFontName: Flow<String?> = context.dataStore.data
         .map { prefs -> prefs[CUSTOM_FONT_NAME]?.takeIf(String::isNotBlank) }
         .distinctUntilChanged()
@@ -1670,6 +1679,23 @@ class AppPreferences(private val context: Context) {
     }
     suspend fun setAppFontScale(scale: Float) {
         context.dataStore.edit { it[APP_FONT_SCALE] = scale.coerceIn(MIN_APP_FONT_SCALE, MAX_APP_FONT_SCALE) }
+    }
+
+    suspend fun setInterfaceScale(scale: Float) {
+        context.dataStore.edit { it[INTERFACE_SCALE] = safeInterfaceScale(scale) }
+    }
+
+    private fun readInterfaceScale(prefs: Preferences): Float = safeInterfaceScale(prefs[INTERFACE_SCALE] ?: DEFAULT_INTERFACE_SCALE)
+
+    /** In whole percent, so that 100% is exactly 1. */
+    private fun safeInterfaceScale(scale: Float): Float =
+        (scale.coerceIn(MIN_INTERFACE_SCALE, MAX_INTERFACE_SCALE) * 100).roundToInt() / 100f
+
+    /** A copy of [interfaceScale] for the moment an activity starts, when nothing may wait for the settings file. */
+    fun getInterfaceScaleSync(): Float = safeInterfaceScale(localePrefs.getFloat("interface_scale", DEFAULT_INTERFACE_SCALE))
+
+    fun rememberInterfaceScale(scale: Float) {
+        if (scale != getInterfaceScaleSync()) localePrefs.edit().putFloat("interface_scale", scale).apply()
     }
 
     suspend fun setHomeGridScale(scale: Float) {
@@ -5378,6 +5404,7 @@ class AppPreferences(private val context: Context) {
             put("tvInterfaceMode", TvInterfaceMode.fromPreference(prefs[TV_INTERFACE_MODE]).preferenceValue)
             put("appFontChoice", prefs[APP_FONT_CHOICE] ?: AppFontChoice.SYSTEM.preferenceValue)
             put("appFontScale", (prefs[APP_FONT_SCALE] ?: DEFAULT_APP_FONT_SCALE).toDouble())
+            put("interfaceScale", readInterfaceScale(prefs).toDouble())
             put("customFontName", prefs[CUSTOM_FONT_NAME])
             put("uiSounds", encodeUiSounds(readUiSoundSettings(prefs)))
             put("homeGridScale", (prefs[HOME_GRID_SCALE] ?: DEFAULT_HOME_GRID_SCALE).toDouble())
@@ -5833,6 +5860,7 @@ class AppPreferences(private val context: Context) {
             ).preferenceValue
             prefs[APP_FONT_SCALE] = json.optDouble("appFontScale", DEFAULT_APP_FONT_SCALE.toDouble())
                 .toFloat().coerceIn(MIN_APP_FONT_SCALE, MAX_APP_FONT_SCALE)
+            prefs[INTERFACE_SCALE] = safeInterfaceScale(json.optDouble("interfaceScale", DEFAULT_INTERFACE_SCALE.toDouble()).toFloat())
             json.optString("customFontName").trim().takeIf(String::isNotEmpty)?.let {
                 prefs[CUSTOM_FONT_NAME] = it
             } ?: prefs.remove(CUSTOM_FONT_NAME)

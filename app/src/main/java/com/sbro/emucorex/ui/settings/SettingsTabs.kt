@@ -800,6 +800,7 @@ private fun SettingsListBuilder<SettingsTabEnv>.customizationTab() {
         ),
         searchAs(R.string.settings_customization_remove_font, R.string.settings_customization_remove_font_desc),
         searchAs(R.string.settings_customization_font_size, R.string.settings_customization_font_size_help),
+        searchAs(R.string.settings_customization_interface_scale, R.string.settings_customization_interface_scale_help),
         searchAs(
             R.string.settings_customization_music_section, R.string.settings_customization_music_desc,
             R.string.settings_customization_music_help, R.string.settings_customization_sound_file,

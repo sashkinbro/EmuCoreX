@@ -1673,6 +1673,8 @@
     <string name="settings_customization_custom_font_removed">कस्टम फ़ॉन्ट रिमूव हो गया</string>
     <string name="settings_customization_font_size">टेक्स्ट साइज़</string>
     <string name="settings_customization_font_size_help">यह स्केल आपके Android एक्सेसिबिलिटी फ़ॉन्ट साइज़ को रिप्लेस करने के बजाय उसके साथ कंबाइन होता है।</string>
+    <string name="settings_customization_interface_scale">इंटरफ़ेस का आकार</string>
+    <string name="settings_customization_interface_scale_help">ऐप की हर चीज़ को एक साथ बड़ा या छोटा करता है: टेक्स्ट, बटन, कार्ड, मेन्यू और विंडो। गेम के टच बटन और परफ़ॉर्मेंस पैनल अपना आकार बनाए रखते हैं। 100% सामान्य रूप है।</string>
     <string name="settings_customization_music_section">बैकग्राउंड संगीत</string>
     <string name="settings_customization_music_desc">ऐप खुला होने पर संगीत चलाएँ</string>
     <string name="settings_customization_music_help">EmuCoreX ब्राउज़ करते समय एक ट्रैक लगातार दोहराकर चलाता है। गेम चलने पर और ऐप के बैकग्राउंड में जाने पर यह रुक जाता है।</string>

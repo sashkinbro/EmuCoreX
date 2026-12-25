@@ -1673,6 +1673,8 @@
     <string name="settings_customization_custom_font_removed">تمت إزالة الخط المخصص</string>
     <string name="settings_customization_font_size">حجم النص</string>
     <string name="settings_customization_font_size_help">يتم دمج هذا المقياس مع حجم خط إمكانية الوصول في Android بدلاً من استبداله.</string>
+    <string name="settings_customization_interface_scale">حجم الواجهة</string>
+    <string name="settings_customization_interface_scale_help">يكبّر أو يصغّر كل ما في التطبيق دفعة واحدة: النصوص والأزرار والبطاقات والقوائم والنوافذ. تحتفظ أزرار اللمس داخل اللعبة ولوحة الأداء بأحجامها الخاصة. القيمة 100% هي المظهر المعتاد.</string>
     <string name="settings_customization_music_section">موسيقى الخلفية</string>
     <string name="settings_customization_music_desc">تشغيل الموسيقى أثناء فتح التطبيق</string>
     <string name="settings_customization_music_help">تشغّل مقطعًا صوتيًا متكررًا أثناء تصفحك EmuCoreX. يتوقف مؤقتًا أثناء تشغيل لعبة وعند انتقال التطبيق إلى الخلفية.</string>

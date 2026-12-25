@@ -1752,6 +1752,8 @@
     <string name="settings_customization_custom_font_removed">Vlastní písmo bylo odstraněno</string>
     <string name="settings_customization_font_size">Velikost textu</string>
     <string name="settings_customization_font_size_help">Toto měřítko se kombinuje s velikostí písma pro usnadnění přístupu v systému Android, místo aby ho nahradilo.</string>
+    <string name="settings_customization_interface_scale">Měřítko rozhraní</string>
+    <string name="settings_customization_interface_scale_help">Zvětší nebo zmenší najednou všechno v aplikaci: texty, tlačítka, karty, nabídky i okna. Dotykové ovládání ve hře a panel výkonu mají vlastní velikost a nemění se. 100 % je obvyklý vzhled.</string>
     <string name="settings_customization_music_section">Hudba na pozadí</string>
     <string name="settings_customization_music_desc">Přehrávat hudbu, když je aplikace otevřená</string>
     <string name="settings_customization_music_help">Při procházení EmuCoreX přehrává zacyklenou skladbu. Pozastaví se, když běží hra a když aplikace přejde do pozadí.</string>

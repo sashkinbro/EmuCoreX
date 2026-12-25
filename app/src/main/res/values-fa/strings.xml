@@ -1688,6 +1688,8 @@
     <string name="settings_customization_custom_font_removed">فونت سفارشی حذف شد</string>
     <string name="settings_customization_font_size">اندازه متن</string>
     <string name="settings_customization_font_size_help">این مقیاس به جای جایگزینی، با اندازه فونت دسترسی‌پذیری Android شما ترکیب می‌شود.</string>
+    <string name="settings_customization_interface_scale">مقیاس رابط کاربری</string>
+    <string name="settings_customization_interface_scale_help">همه‌چیز را در برنامه یک‌باره بزرگ‌تر یا کوچک‌تر می‌کند: متن‌ها، دکمه‌ها، کارت‌ها، منوها و پنجره‌ها. دکمه‌های لمسی داخل بازی و نمایشگر کارایی اندازهٔ خودشان را نگه می‌دارند. ۱۰۰٪ همان ظاهر همیشگی است.</string>
     <string name="settings_customization_music_section">موسیقی پس‌زمینه</string>
     <string name="settings_customization_music_desc">پخش موسیقی در زمان باز بودن برنامه</string>
     <string name="settings_customization_music_help">هنگام مرور EmuCoreX یک قطعه را به‌صورت تکراری پخش می‌کند. هنگام اجرای بازی و رفتن برنامه به پس‌زمینه متوقف می‌شود.</string>

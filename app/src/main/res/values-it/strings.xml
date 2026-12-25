@@ -1673,6 +1673,8 @@
     <string name="settings_customization_custom_font_removed">Font personalizzato rimosso</string>
     <string name="settings_customization_font_size">Dimensione testo</string>
     <string name="settings_customization_font_size_help">Questa scala si combina con le dimensioni font di accessibilità di Android.</string>
+    <string name="settings_customization_interface_scale">Scala dell’interfaccia</string>
+    <string name="settings_customization_interface_scale_help">Ingrandisce o riduce insieme tutto ciò che c’è nell’app: testi, pulsanti, schede, menu e finestre. I comandi touch del gioco e il pannello delle prestazioni mantengono le proprie dimensioni. Il 100% è l’aspetto consueto.</string>
     <string name="settings_customization_music_section">Musica di sottofondo</string>
     <string name="settings_customization_music_desc">Riproduci musica mentre l\'app è aperta</string>
     <string name="settings_customization_music_help">Riproduce un brano in loop mentre navighi in EmuCoreX. Si mette in pausa mentre un gioco è in esecuzione e quando l\'app passa in background.</string>

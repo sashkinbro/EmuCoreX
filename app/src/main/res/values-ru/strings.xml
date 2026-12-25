@@ -1675,6 +1675,8 @@
     <string name="settings_customization_custom_font_removed">Пользовательский шрифт удален</string>
     <string name="settings_customization_font_size">Размер текста</string>
     <string name="settings_customization_font_size_help">Этот масштаб комбинируется с размером шрифта специальных возможностей Android, а не заменяет его.</string>
+    <string name="settings_customization_interface_scale">Масштаб интерфейса</string>
+    <string name="settings_customization_interface_scale_help">Увеличивает или уменьшает всё в приложении сразу: тексты, кнопки, карточки, меню и окна. Сенсорные кнопки в игре и панель производительности имеют свои размеры и не меняются. 100% — обычный вид.</string>
     <string name="settings_customization_music_section">Фоновая музыка</string>
     <string name="settings_customization_music_desc">Воспроизводить музыку, пока приложение открыто</string>
     <string name="settings_customization_music_help">Воспроизводит зацикленный трек, пока вы пользуетесь EmuCoreX. Ставится на паузу, когда запущена игра и когда приложение уходит в фон.</string>

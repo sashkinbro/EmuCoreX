@@ -1675,6 +1675,8 @@
     <string name="settings_customization_custom_font_removed">自定义字体已移除</string>
     <string name="settings_customization_font_size">字体大小</string>
     <string name="settings_customization_font_size_help">此缩放比例将与您安卓系统的无障碍字体大小设置相叠加，而不是直接替换它。</string>
+    <string name="settings_customization_interface_scale">界面缩放</string>
+    <string name="settings_customization_interface_scale_help">一次性放大或缩小应用中的所有内容：文字、按钮、卡片、菜单和窗口。游戏中的触控按键和性能面板有各自的大小设置，不受影响。100% 为平常的外观。</string>
     <string name="settings_customization_music_section">背景音乐</string>
     <string name="settings_customization_music_desc">应用打开时播放音乐</string>
     <string name="settings_customization_music_help">浏览 EmuCoreX 时循环播放一首曲目。游戏运行时以及应用进入后台时会暂停。</string>

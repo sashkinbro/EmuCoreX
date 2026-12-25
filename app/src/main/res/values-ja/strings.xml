@@ -1673,6 +1673,8 @@
     <string name="settings_customization_custom_font_removed">カスタムフォントが削除されました</string>
     <string name="settings_customization_font_size">テキストサイズ</string>
     <string name="settings_customization_font_size_help">このスケールは、置き換えるのではなく、Androidのアクセシビリティフォントサイズと組み合わされます。</string>
+    <string name="settings_customization_interface_scale">インターフェースの倍率</string>
+    <string name="settings_customization_interface_scale_help">文字、ボタン、カード、メニュー、ウィンドウなど、アプリ内のすべてをまとめて拡大・縮小します。ゲーム中のタッチ操作ボタンとパフォーマンス表示は、それぞれの大きさのまま変わりません。100%が通常の表示です。</string>
     <string name="settings_customization_music_section">BGM</string>
     <string name="settings_customization_music_desc">アプリを開いている間、音楽を再生します</string>
     <string name="settings_customization_music_help">EmuCoreXを操作している間、1曲をループ再生します。ゲームの実行中やアプリがバックグラウンドに移ったときは一時停止します。</string>

@@ -1,5 +1,7 @@
 package com.sbro.emucorex.ui.emulation
 
+import com.sbro.emucorex.core.inOwnSize
+import com.sbro.emucorex.core.ownSizeDensity
 import com.sbro.emucorex.ui.common.steadyBarsPadding
 import com.sbro.emucorex.ui.common.tvChosen
 import com.sbro.emucorex.ui.common.sliderGroup
@@ -1615,6 +1617,7 @@ fun EmulationScreen(
             gamepad = {
                 if (controlSkin.loaded) CompositionLocalProvider(
                     LocalLayoutDirection provides LayoutDirection.Ltr,
+                    LocalDensity provides ownSizeDensity(),
                     com.sbro.emucorex.ui.common.LocalControlSkin provides controlSkin.bitmaps,
                     LocalTouchStickFeel provides touchStickFeel
                 ) {
@@ -2252,6 +2255,8 @@ fun EmulationScreen(
             // stay aligned in Arabic, Persian, and every other RTL language.
             CompositionLocalProvider(
                 LocalLayoutDirection provides LayoutDirection.Ltr,
+                // Their layout has its own scale and must not move when the interface gets larger.
+                LocalDensity provides ownSizeDensity(),
                 com.sbro.emucorex.ui.common.LocalControlSkin provides controlSkin.bitmaps,
                 LocalTouchStickFeel provides touchStickFeel,
                 com.sbro.emucorex.ui.common.LocalOverlayAlpha provides overlayAlpha
@@ -2309,10 +2314,10 @@ fun EmulationScreen(
                     // Controls always avoid the camera cutout and system bars,
                     // independently of the game image cutout option.
                     safeInsets = PaddingValues(
-                        start = overlayLeftSafeInset,
-                        top = overlayTopSafeInset,
-                        end = overlayRightSafeInset,
-                        bottom = overlayBottomSafeInset
+                        start = overlayLeftSafeInset.inOwnSize(),
+                        top = overlayTopSafeInset.inOwnSize(),
+                        end = overlayRightSafeInset.inOwnSize(),
+                        bottom = overlayBottomSafeInset.inOwnSize()
                     )
                     )
                 } else {
@@ -2817,6 +2822,7 @@ private fun BoxScope.EmulationPerformanceOverlay(
             )
             .zIndex(30f)
     ) {
+        CompositionLocalProvider(LocalDensity provides ownSizeDensity()) {
         if (uiState.fpsOverlayMode == FPS_OVERLAY_MODE_SIMPLE) {
             SimpleFpsCounter(
                 fps = performance.fps,
@@ -2832,6 +2838,7 @@ private fun BoxScope.EmulationPerformanceOverlay(
                 fontScale = uiState.fpsOverlayScale / 100f,
                 metricsMask = uiState.fpsOverlayMetrics
             )
+        }
         }
     }
 }
