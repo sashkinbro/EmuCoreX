@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0+
-// SPDX-FileCopyrightText: 2026 EmuCoreX Team
+// SPDX-FileCopyrightText: 2026 EmuCore Team
 package com.sbro.emucorex.core
 
 /** Stable GS aspect IDs. Native GSOptions uses these exact persisted names. */
