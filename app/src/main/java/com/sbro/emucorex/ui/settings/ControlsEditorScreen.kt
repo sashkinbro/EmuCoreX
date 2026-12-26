@@ -87,6 +87,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -1068,7 +1069,7 @@ private fun ControlsEditorScreenContent(
         )
 
         // As large as in the game, whatever the scale of the interface.
-        CompositionLocalProvider(LocalDensity provides ownSizeDensity()) {
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr, LocalDensity provides ownSizeDensity()) {
             PreviewLayout(
                 state = state,
                 controlLayouts = editorControlLayouts,

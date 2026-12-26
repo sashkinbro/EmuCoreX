@@ -29,6 +29,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -281,8 +282,8 @@ fun HelpPreviewPanel(spec: HelpPreviewSpec, modifier: Modifier = Modifier) {
                                 PreviewTone.light = false
                             }
                         }
-                        PreviewChip(before, Modifier.align(Alignment.TopStart).padding(8.dp))
-                        PreviewChip(after, Modifier.align(Alignment.TopEnd).padding(8.dp))
+                        PreviewChip(before, Modifier.align(AbsoluteAlignment.TopLeft).padding(8.dp))
+                        PreviewChip(after, Modifier.align(AbsoluteAlignment.TopRight).padding(8.dp))
                     }
                 }
                 if (spec.usesScene) {

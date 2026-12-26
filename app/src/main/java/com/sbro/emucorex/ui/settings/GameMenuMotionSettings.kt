@@ -55,6 +55,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import com.sbro.emucorex.data.store.StoreKind
 import com.sbro.emucorex.data.store.StoreMotions
+import com.sbro.emucorex.ui.emulation.gameMenuSideIsRight
 
 private val MotionNames = listOf(
     GameMenuMotions.SLIDE to R.string.game_menu_motion_slide,
@@ -180,8 +181,8 @@ private fun MotionMiniature(spec: GameMenuMotionSpec, open: Boolean, selected: B
             ) {
                 AnimatedVisibility(
                     visible = open,
-                    enter = spec.enterTransition(),
-                    exit = spec.exitTransition(),
+                    enter = spec.enterTransition(gameMenuSideIsRight()),
+                    exit = spec.exitTransition(gameMenuSideIsRight()),
                     modifier = Modifier.fillMaxHeight()
                 ) {
                     Column(

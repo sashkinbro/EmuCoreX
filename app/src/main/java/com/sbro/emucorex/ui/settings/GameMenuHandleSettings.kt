@@ -57,6 +57,7 @@ import com.sbro.emucorex.data.store.StoreHandleSkins
 import com.sbro.emucorex.data.store.StoreKind
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.width
+import androidx.compose.ui.AbsoluteAlignment
 
 private val HandleStyleNames = listOf(
     AppPreferences.GAME_MENU_HANDLE_STYLE_PILL to R.string.game_menu_handle_style_pill,
@@ -233,7 +234,7 @@ private fun HandleStylePreview(
                     .background(
                         Brush.linearGradient(listOf(Color(0xFF1B2433), Color(0xFF0B0E14), Color(0xFF1E1A2B)))
                     ),
-                contentAlignment = if (look?.left == true) Alignment.CenterStart else Alignment.CenterEnd
+                contentAlignment = if (look?.left == true) AbsoluteAlignment.CenterLeft else AbsoluteAlignment.CenterRight
             ) {
                 // Previews draw at a fixed size so the cards stay comparable; the size slider still shows live.
                 if (look != null) GameMenuHandleGlyph(look = look.copy(sizePercent = look.sizePercent.coerceAtMost(110)), progress = 0f)

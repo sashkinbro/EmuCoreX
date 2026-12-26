@@ -153,6 +153,9 @@ import androidx.compose.ui.semantics.semantics
 import com.sbro.emucorex.core.UiTrace
 import androidx.compose.runtime.LaunchedEffect
 import androidx.collection.MutableLongObjectMap
+import androidx.compose.foundation.layout.absoluteOffset
+import androidx.compose.foundation.layout.absolutePadding
+import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.collectAsState
@@ -169,6 +172,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -645,10 +649,10 @@ private fun eeCycleSkipLiveOptions(): List<LiveSelectionOption> = listOf(
 )
 
 private fun Int.toOverlayAlignment(): Alignment = when (this) {
-    AppPreferences.FPS_OVERLAY_CORNER_TOP_LEFT -> Alignment.TopStart
-    AppPreferences.FPS_OVERLAY_CORNER_BOTTOM_LEFT -> Alignment.BottomStart
-    AppPreferences.FPS_OVERLAY_CORNER_BOTTOM_RIGHT -> Alignment.BottomEnd
-    else -> Alignment.TopEnd
+    AppPreferences.FPS_OVERLAY_CORNER_TOP_LEFT -> AbsoluteAlignment.TopLeft
+    AppPreferences.FPS_OVERLAY_CORNER_BOTTOM_LEFT -> AbsoluteAlignment.BottomLeft
+    AppPreferences.FPS_OVERLAY_CORNER_BOTTOM_RIGHT -> AbsoluteAlignment.BottomRight
+    else -> AbsoluteAlignment.TopRight
 }
 
 private fun Int.isTopOverlayCorner(): Boolean {
@@ -1905,9 +1909,9 @@ fun EmulationScreen(
             perf.showFps &&
             perf.fpsOverlayCorner == AppPreferences.FPS_OVERLAY_CORNER_TOP_LEFT
         ) {
-            Alignment.TopEnd
+            AbsoluteAlignment.TopRight
         } else {
-            Alignment.TopStart
+            AbsoluteAlignment.TopLeft
         }
         AnimatedVisibility(
             visible = retroAchievementsNotification != null && !uiState.showMenu && !showControlsEditor,
@@ -1915,17 +1919,17 @@ fun EmulationScreen(
             exit = fadeOut(tween(160)) + scaleOut(targetScale = 0.92f, animationSpec = tween(160)),
             modifier = Modifier
                 .align(raNotificationAlignment)
-                .padding(
-                    start = if (raNotificationAlignment == Alignment.TopStart) overlayHorizontalSafeInset + 12.dp else 0.dp,
+                .absolutePadding(
+                    left = if (raNotificationAlignment == AbsoluteAlignment.TopLeft) overlayHorizontalSafeInset + 12.dp else 0.dp,
                     top = overlayTopSafeInset + 12.dp,
-                    end = if (raNotificationAlignment == Alignment.TopEnd) overlayHorizontalSafeInset + 12.dp else 0.dp
+                    right = if (raNotificationAlignment == AbsoluteAlignment.TopRight) overlayHorizontalSafeInset + 12.dp else 0.dp
                 )
                 .zIndex(35f)
         ) {
             retroAchievementsNotification?.let { notification ->
                 RetroAchievementsNotificationToast(
                     notification = notification,
-                    isRightAligned = raNotificationAlignment == Alignment.TopEnd,
+                    isRightAligned = raNotificationAlignment == AbsoluteAlignment.TopRight,
                     onDismiss = { RetroAchievementsLiveStateManager.dismissNotification(notification.id) }
                 )
             }
@@ -1950,10 +1954,10 @@ fun EmulationScreen(
                 showTrackers = retroAchievementsSettings.leaderboardTrackers,
                 isRight = !osdBottomRight,
                 modifier = Modifier
-                    .align(if (osdBottomRight) Alignment.BottomStart else Alignment.BottomEnd)
-                    .padding(
-                        start = if (osdBottomRight) overlayHorizontalSafeInset + 12.dp else 0.dp,
-                        end = if (osdBottomRight) 0.dp else overlayHorizontalSafeInset + 12.dp,
+                    .align(if (osdBottomRight) AbsoluteAlignment.BottomLeft else AbsoluteAlignment.BottomRight)
+                    .absolutePadding(
+                        left = if (osdBottomRight) overlayHorizontalSafeInset + 12.dp else 0.dp,
+                        right = if (osdBottomRight) 0.dp else overlayHorizontalSafeInset + 12.dp,
                         bottom = overlayBottomSafeInset + 12.dp
                     )
                     .zIndex(34f)
@@ -2119,7 +2123,7 @@ fun EmulationScreen(
             val cursorDensity = LocalDensity.current
             Box(
                 modifier = Modifier
-                    .offset {
+                    .absoluteOffset {
                         val half = with(cursorDensity) { cursorSize.toPx() } / 2f
                         IntOffset(
                             (lightGunAimPosition.x * gyroView.width - half).roundToInt(),
@@ -2487,8 +2491,8 @@ fun EmulationScreen(
         val gameMenuMotion by controlPreferences.gameMenuMotion.collectAsState(initial = GameMenuMotionSpec())
         AnimatedVisibility(
             visible = uiState.showMenu && !showControlsEditor,
-            enter = gameMenuMotion.enterTransition(includeFade = false),
-            exit = gameMenuMotion.exitTransition(includeFade = false),
+            enter = gameMenuMotion.enterTransition(gameMenuSideIsRight(), includeFade = false),
+            exit = gameMenuMotion.exitTransition(gameMenuSideIsRight(), includeFade = false),
             modifier = Modifier.fillMaxHeight()
         ) {
             val menuFade = gameMenuFade(gameMenuMotion)
@@ -2874,15 +2878,15 @@ private fun BoxScope.EmulationPerformanceOverlay(
         exit = fadeOut(tween(160)),
         modifier = Modifier
             .align(uiState.fpsOverlayCorner.toOverlayAlignment())
-            .padding(
-                start = if (uiState.fpsOverlayCorner.isRightOverlayCorner()) 0.dp else overlayHorizontalSafeInset + 12.dp,
+            .absolutePadding(
+                left = if (uiState.fpsOverlayCorner.isRightOverlayCorner()) 0.dp else overlayHorizontalSafeInset + 12.dp,
                 top = if (uiState.fpsOverlayCorner.isTopOverlayCorner()) overlayTopSafeInset + 12.dp else 0.dp,
-                end = if (uiState.fpsOverlayCorner.isRightOverlayCorner()) overlayHorizontalSafeInset + 12.dp else 0.dp,
+                right = if (uiState.fpsOverlayCorner.isRightOverlayCorner()) overlayHorizontalSafeInset + 12.dp else 0.dp,
                 bottom = if (uiState.fpsOverlayCorner.isBottomOverlayCorner()) overlayBottomSafeInset + 12.dp else 0.dp
             )
             .zIndex(30f)
     ) {
-        CompositionLocalProvider(LocalDensity provides ownSizeDensity()) {
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr, LocalDensity provides ownSizeDensity()) {
         if (uiState.fpsOverlayMode == FPS_OVERLAY_MODE_SIMPLE) {
             SimpleFpsCounter(
                 fps = performance.fps,
@@ -3600,7 +3604,7 @@ private fun RetroAchievementsNotificationToast(
 
             Column(
                 modifier = Modifier.weight(1f),
-                horizontalAlignment = if (isRightAligned) Alignment.End else Alignment.Start,
+                horizontalAlignment = if (isRightAligned) AbsoluteAlignment.Right else AbsoluteAlignment.Left,
                 verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
                 Text(
@@ -3608,7 +3612,7 @@ private fun RetroAchievementsNotificationToast(
                     color = Color.White,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    textAlign = if (isRightAligned) TextAlign.End else TextAlign.Start,
+                    textAlign = if (isRightAligned) TextAlign.Right else TextAlign.Left,
                     style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold)
                 )
                 if (notification.message.isNotBlank()) {
@@ -3617,7 +3621,7 @@ private fun RetroAchievementsNotificationToast(
                         color = Color.White.copy(alpha = 0.78f),
                         maxLines = 3,
                         overflow = TextOverflow.Ellipsis,
-                        textAlign = if (isRightAligned) TextAlign.End else TextAlign.Start,
+                        textAlign = if (isRightAligned) TextAlign.Right else TextAlign.Left,
                         style = MaterialTheme.typography.bodySmall
                     )
                 }
@@ -3642,7 +3646,7 @@ private fun RetroAchievementsIndicatorsOverlay(
     val badgeSize = (minDp * 0.085f).dp.coerceIn(30.dp, 48.dp)
     val accent = Color(0xFFFFD35A)
     val pillColor = Color(0xD914151A)
-    val horizontal = if (isRight) Alignment.End else Alignment.Start
+    val horizontal = if (isRight) AbsoluteAlignment.Right else AbsoluteAlignment.Left
     val trackers = if (showTrackers) indicators.filter { it.kind == RetroAchievementsIndicatorKind.LEADERBOARD_TRACKER } else emptyList()
     val progress = if (showProgress) indicators.firstOrNull { it.kind == RetroAchievementsIndicatorKind.PROGRESS } else null
     val challenges = if (showChallenge) indicators.filter { it.kind == RetroAchievementsIndicatorKind.CHALLENGE } else emptyList()
@@ -3705,7 +3709,7 @@ private fun RetroAchievementsIndicatorsOverlay(
         }
         if (challenges.isNotEmpty()) {
             FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(6.dp, if (isRight) Alignment.End else Alignment.Start),
+                horizontalArrangement = Arrangement.spacedBy(6.dp, horizontal),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 challenges.forEach { item ->
@@ -4405,7 +4409,7 @@ internal fun EmulationSidebarMenu(
     val sectionLabelTopPadding = 8.dp
     val navPadding = steadyBarsPadding(WindowInsets.navigationBars)
     val animatedRightInset by animateDpAsState(
-        targetValue = navPadding.calculateRightPadding(androidx.compose.ui.unit.LayoutDirection.Ltr),
+        targetValue = navPadding.calculateEndPadding(LocalLayoutDirection.current),
         animationSpec = tween(durationMillis = 220),
         label = "emulation_menu_right_inset"
     )
@@ -9391,7 +9395,7 @@ private fun FloatingQuickActionButton(
     val interactionSource = remember { MutableInteractionSource() }
     Surface(
         modifier = Modifier
-            .offset {
+            .absoluteOffset {
                 IntOffset(
                     x = (currentPosition.x * widthPx - sizePx / 2f).roundToInt(),
                     y = (currentPosition.y * heightPx - sizePx / 2f).roundToInt()
