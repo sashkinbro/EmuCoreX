@@ -56,12 +56,12 @@ This repository contains the Android app, including its UI, settings, bridge cod
 
 ## Current App Scope
 
-EmuCoreX version `0.6.8` currently targets Android with:
+EmuCoreX version `0.6.9` currently targets Android with:
 
 - `minSdk 29`
 - `targetSdk 37`
 - package id `com.sbro.emucorex`
-- version `0.6.8`
+- version `0.6.9`
 
 ## Building Locally
 
