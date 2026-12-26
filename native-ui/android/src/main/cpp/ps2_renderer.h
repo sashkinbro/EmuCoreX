@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 EmuCore Team
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 #pragma once
 
 #include <GLES3/gl3.h>

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 EmuCore Team
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 package com.sbro.emucorex.data
 
 const val PER_GAME_TOUCH_CONTROLS_LAYOUT_KEY = "touchControlsLayout"

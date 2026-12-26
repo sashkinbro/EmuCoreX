@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 EmuCore Team
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 #include "ps2_renderer.h"
 #include "ps2_bios_assets.h"
 

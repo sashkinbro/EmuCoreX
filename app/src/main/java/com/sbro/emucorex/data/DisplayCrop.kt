@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 EmuCore Team
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 package com.sbro.emucorex.data
 
 /** Source-frame crop in native PS2 pixels, applied before aspect-ratio scaling. */

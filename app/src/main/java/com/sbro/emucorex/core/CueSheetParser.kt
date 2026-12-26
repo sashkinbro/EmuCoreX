@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 EmuCore Team
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 package com.sbro.emucorex.core
 
 /** One TRACK entry of a CUE sheet with its resolved INDEX 01 position. */
