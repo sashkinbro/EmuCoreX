@@ -220,6 +220,10 @@ private fun VideoBackground(file: File, modifier: Modifier) {
         modifier = modifier,
         factory = { context ->
             VideoView(context).apply {
+                // Only a picture behind the screen: it takes the focus by itself, and Android lights up what has it.
+                isFocusable = false
+                isFocusableInTouchMode = false
+                defaultFocusHighlightEnabled = false
                 layoutParams = ViewGroup.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.MATCH_PARENT
