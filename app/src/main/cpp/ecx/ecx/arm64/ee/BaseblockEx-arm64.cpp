@@ -25,7 +25,7 @@ int BaseBlocks::LastIndex(u32 startpc) const
 	{
 		const int imid = (imin + imax + 1) >> 1;
 
-		if (blocks[imid].startpc > startpc)
+		if (blocks.startpc(imid) > startpc)
 			imax = imid - 1;
 		else
 			imin = imid;

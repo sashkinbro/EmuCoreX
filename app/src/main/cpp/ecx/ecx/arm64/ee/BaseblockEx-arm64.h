@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <cstring>
 #include <map>
+#include <memory>
 #include <vector>
 
 #include "arm64/OaknutHelpers-arm64.h"
@@ -42,110 +43,129 @@ struct BASEBLOCKEX
 #endif
 };
 
+// Blocks ordered by startpc. Only small keys are moved to keep the order: a game that loads
+// new code compiles thousands of blocks in a row, and moving the records themselves for each
+// of them took longer than compiling. A record stays at its address until it is erased.
 class BaseBlockArray
 {
-	s32 mReserved;
-	s32 mSize;
-	BASEBLOCKEX* blocks;
-
-	__fi void resize(s32 size)
+	struct Key
 	{
-		pxAssert(size > 0);
-		auto* newMem = new BASEBLOCKEX[size];
-		if (blocks)
-		{
-			memcpy(newMem, blocks, mSize * sizeof(BASEBLOCKEX));
-			delete[] blocks;
-            blocks = nullptr;
-		}
-		blocks = newMem;
-		pxAssert(blocks != NULL);
+		u32 startpc;
+		u32 slot;
+	};
+
+	static constexpr u32 CHUNK_BLOCKS = 1024;
+
+	// The free part of the table (gap) stays where the last block went in: new code is mostly
+	// compiled close to it, so only the few keys in between are moved.
+	std::vector<Key> keys;
+	u32 count = 0;
+	u32 gap = 0;
+
+	std::vector<std::unique_ptr<BASEBLOCKEX[]>> chunks;
+	std::vector<u32> free_slots;
+	u32 used_slots = 0;
+
+	__fi BASEBLOCKEX& record(u32 slot) const
+	{
+		return chunks[slot / CHUNK_BLOCKS][slot % CHUNK_BLOCKS];
 	}
 
-	void reserve(s32 size)
+	__fi const Key& key(u32 idx) const
 	{
-		resize(size);
-        mReserved = size;
+		return keys[idx < gap ? idx : idx + (keys.size() - count)];
+	}
+
+	void moveGap(u32 idx)
+	{
+		const u32 gap_size = static_cast<u32>(keys.size()) - count;
+		if (idx < gap)
+			std::memmove(&keys[idx + gap_size], &keys[idx], (gap - idx) * sizeof(Key));
+		else if (idx > gap)
+			std::memmove(&keys[gap], &keys[gap + gap_size], (idx - gap) * sizeof(Key));
+		gap = idx;
+	}
+
+	u32 takeSlot()
+	{
+		if (!free_slots.empty())
+		{
+			const u32 slot = free_slots.back();
+			free_slots.pop_back();
+			return slot;
+		}
+
+		if (used_slots == chunks.size() * CHUNK_BLOCKS)
+			chunks.push_back(std::make_unique<BASEBLOCKEX[]>(CHUNK_BLOCKS));
+		return used_slots++;
 	}
 
 public:
-	~BaseBlockArray()
+	explicit BaseBlockArray(u32 size)
+		: keys(size)
 	{
-		if (blocks) {
-            delete[] blocks;
-            blocks = nullptr;
-        }
-	}
-
-	explicit BaseBlockArray(s32 size)
-		: mReserved(0)
-		, mSize(0)
-		, blocks(nullptr)
-	{
-		reserve(size);
 	}
 
 	BASEBLOCKEX* insert(u32 startpc, uptr fnptr)
 	{
-		if (mSize + 1 >= mReserved)
-		{
-			reserve(mReserved > 0 ? mReserved * 2 : 0x2000); // some games requires even more!
-		}
-
-		// Insert the the new BASEBLOCKEX by startpc order
-		int imin = 0, imax = mSize, imid;
-
+		u32 imin = 0, imax = count;
 		while (imin < imax)
 		{
-			imid = (imin + imax) >> 1;
-
-			if (blocks[imid].startpc > startpc)
+			const u32 imid = (imin + imax) >> 1;
+			if (key(imid).startpc > startpc)
 				imax = imid;
 			else
 				imin = imid + 1;
 		}
 
-		pxAssert(imin == mSize || blocks[imin].startpc > startpc);
-
-		if (imin < mSize)
+		if (count == keys.size())
 		{
-			// make a hole for a new block.
-			memmove(blocks + imin + 1, blocks + imin, (mSize - imin) * sizeof(BASEBLOCKEX));
+			moveGap(count);
+			keys.resize(keys.size() * 2);
 		}
 
-		memset((blocks + imin), 0, sizeof(BASEBLOCKEX));
-		blocks[imin].startpc = startpc;
-		blocks[imin].fnptr = fnptr;
+		const u32 slot = takeSlot();
+		moveGap(imin);
+		keys[gap++] = {startpc, slot};
+		count++;
 
-		mSize++;
-		return &blocks[imin];
+		BASEBLOCKEX& block = record(slot);
+		block = {};
+		block.startpc = startpc;
+		block.fnptr = fnptr;
+		return &block;
 	}
 
 	__fi BASEBLOCKEX& operator[](int idx) const
 	{
-		return *(blocks + idx);
+		return record(key(idx).slot);
+	}
+
+	[[nodiscard]] __fi u32 startpc(int idx) const
+	{
+		return key(idx).startpc;
 	}
 
 	void clear()
 	{
-		mSize = 0;
+		count = 0;
+		gap = 0;
+		free_slots.clear();
+		used_slots = 0;
 	}
 
 	[[nodiscard]] __fi u32 size() const
 	{
-		return mSize;
+		return count;
 	}
 
-	__fi void erase(s32 first, s32 last)
+	void erase(s32 first, s32 last)
 	{
-		int range = last - first;
-
-		if (last < mSize)
-		{
-			memmove(blocks + first, blocks + last, (mSize - last) * sizeof(BASEBLOCKEX));
-		}
-
-		mSize -= range;
+		for (s32 idx = first; idx < last; idx++)
+			free_slots.push_back(key(idx).slot);
+		moveGap(last);
+		gap = first;
+		count -= last - first;
 	}
 };
 
@@ -190,7 +210,7 @@ public:
 		if (idx < 0)
 			return -1;
 
-		const u32 block_startpc = blocks[idx].startpc;
+		const u32 block_startpc = blocks.startpc(idx);
 		const u32 block_size = blocks[idx].size;
 
 		if ((startpc < block_startpc) ||
