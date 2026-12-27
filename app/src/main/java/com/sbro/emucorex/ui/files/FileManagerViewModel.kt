@@ -93,13 +93,21 @@ internal class FileManagerViewModel(app: Application, private val saved: SavedSt
         }
     }
 
-    fun open(folder: File) = show(folder)
+    /** The folder that was opened from the first page. A place can also be reached through the folder it lies in. */
+    private var first: File?
+        get() = saved.get<String>(FIRST)?.let(::File)
+        set(value) { saved[FIRST] = value?.path }
+
+    fun open(folder: File) {
+        if (_state.value.folder == null) first = folder
+        show(folder)
+    }
 
     /** To the folder above; false on the first page. */
     fun up(): Boolean {
         val folder = _state.value.folder ?: return false
         val parent = folder.parentFile
-        show(if (places.placeOf(folder) != null || parent == null || parent == places.root) null else parent, focusOn = folder)
+        show(if (folder == first || parent == null || parent == places.root || !store.contains(parent)) null else parent, focusOn = folder)
         return true
     }
 
@@ -147,7 +155,7 @@ internal class FileManagerViewModel(app: Application, private val saved: SavedSt
         var at = folder
         while (at != null && at != places.root) {
             names.addFirst(at.name)
-            at = if (places.placeOf(at) != null) null else at.parentFile
+            at = if (at == first) null else at.parentFile?.takeIf(store::contains)
         }
         return names
     }
@@ -325,6 +333,7 @@ internal class FileManagerViewModel(app: Application, private val saved: SavedSt
     private companion object {
         const val TAG = "FileManager"
         const val FOLDER = "folder"
+        const val FIRST = "first"
         const val PROGRESS_EVERY = 100L
 
         /** One piece of work at a time, also when the screen is opened again while the last one still stops. */
