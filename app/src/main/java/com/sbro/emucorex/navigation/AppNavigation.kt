@@ -85,6 +85,7 @@ import com.sbro.emucorex.ui.gamedb.GameDbBrowserScreen
 import com.sbro.emucorex.ui.home.HomeScreen
 import com.sbro.emucorex.ui.hub.HubScreen
 import com.sbro.emucorex.ui.hub.detail.HubDetailScreen
+import com.sbro.emucorex.ui.files.FileManagerScreen
 import com.sbro.emucorex.ui.memorycards.MemoryCardManagerScreen
 import com.sbro.emucorex.ui.onboarding.OnboardingScreen
 import com.sbro.emucorex.ui.common.ProReminderHost
@@ -204,6 +205,9 @@ data class SaveManagerRoute(
 
 @Serializable
 object MemoryCardManagerRoute
+
+@Serializable
+object FileManagerRoute
 
 @Serializable
 data class GpuDriverSettingsRoute(val gamePath: String? = null)
@@ -412,6 +416,11 @@ fun AppNavigation(
     }
     val navigateMemoryCardManager: () -> Unit = {
         navController.navigate(MemoryCardManagerRoute) {
+            launchSingleTop = true
+        }
+    }
+    val navigateFileManager: () -> Unit = {
+        navController.navigate(FileManagerRoute) {
             launchSingleTop = true
         }
     }
@@ -1016,6 +1025,7 @@ fun AppNavigation(
                         initialTab = route.tab,
                         onBackClick = { navController.popBackStack() },
                         onOpenMemoryCardManager = navigateMemoryCardManager,
+                        onOpenFileManager = navigateFileManager,
                         onOpenLanguageScreen = {
                             navController.navigate(LanguageSettingsRoute) {
                                 launchSingleTop = true
@@ -1597,6 +1607,12 @@ fun AppNavigation(
 
             page<MemoryCardManagerRoute> {
                 MemoryCardManagerScreen(
+                    onBackClick = { navController.popBackStack() }
+                )
+            }
+
+            page<FileManagerRoute> {
+                FileManagerScreen(
                     onBackClick = { navController.popBackStack() }
                 )
             }

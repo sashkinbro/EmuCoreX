@@ -300,6 +300,7 @@ fun SettingsScreen(
     onBackClick: (() -> Unit)? = null,
     onOpenLanguageScreen: (() -> Unit)? = null,
     onOpenMemoryCardManager: (() -> Unit)? = null,
+    onOpenFileManager: (() -> Unit)? = null,
     onOpenGpuDriverManager: (() -> Unit)? = null,
     onOpenFrameGeneration: (() -> Unit)? = null,
     onOpenGameDbBrowser: (() -> Unit)? = null,
@@ -631,6 +632,7 @@ fun SettingsScreen(
             selectedTab = SettingsTab.Pro
         },
         onOpenMemoryCardManager = onOpenMemoryCardManager,
+        onOpenFileManager = onOpenFileManager,
         onOpenGpuDriverManager = onOpenGpuDriverManager,
         onOpenFrameGeneration = onOpenFrameGeneration,
         onOpenGameDbBrowser = onOpenGameDbBrowser,

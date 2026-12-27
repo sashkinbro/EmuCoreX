@@ -26,6 +26,7 @@ import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.CloudSync
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.FastForward
+import androidx.compose.material.icons.rounded.FolderCopy
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.FormatSize
 import androidx.compose.material.icons.rounded.Gamepad
@@ -202,6 +203,7 @@ internal class SettingsTabEnv(
     val onOpenGamepadAssignment get() = callbacks.onOpenGamepadAssignment
     val onOpenProTab get() = callbacks.onOpenProTab
     val onOpenMemoryCardManager get() = callbacks.onOpenMemoryCardManager
+    val onOpenFileManager get() = callbacks.onOpenFileManager
     val onOpenGpuDriverManager get() = callbacks.onOpenGpuDriverManager
     val onOpenFrameGeneration get() = callbacks.onOpenFrameGeneration
     val onOpenGameDbBrowser get() = callbacks.onOpenGameDbBrowser
@@ -243,6 +245,7 @@ internal class SettingsTabCallbacks {
         val onOpenGamepadAssignment: () -> Unit = {},
         val onOpenProTab: () -> Unit = {},
         val onOpenMemoryCardManager: (() -> Unit)? = null,
+        val onOpenFileManager: (() -> Unit)? = null,
         val onOpenGpuDriverManager: (() -> Unit)? = null,
         val onOpenFrameGeneration: (() -> Unit)? = null,
         val onOpenGameDbBrowser: (() -> Unit)? = null,
@@ -286,6 +289,7 @@ internal class SettingsTabCallbacks {
     val onOpenProTab: () -> Unit = { latest.onOpenProTab() }
 
     private val memoryCardManager: () -> Unit = { latest.onOpenMemoryCardManager?.invoke() }
+    private val fileManager: () -> Unit = { latest.onOpenFileManager?.invoke() }
     private val gpuDriverManager: () -> Unit = { latest.onOpenGpuDriverManager?.invoke() }
     private val frameGeneration: () -> Unit = { latest.onOpenFrameGeneration?.invoke() }
     private val gameDbBrowser: () -> Unit = { latest.onOpenGameDbBrowser?.invoke() }
@@ -298,6 +302,7 @@ internal class SettingsTabCallbacks {
     private val vu1OpcodeFamilies: () -> Unit = { latest.onOpenVu1OpcodeFamilies?.invoke() }
 
     val onOpenMemoryCardManager get() = forward(latest.onOpenMemoryCardManager != null, memoryCardManager)
+    val onOpenFileManager get() = forward(latest.onOpenFileManager != null, fileManager)
     val onOpenGpuDriverManager get() = forward(latest.onOpenGpuDriverManager != null, gpuDriverManager)
     val onOpenFrameGeneration get() = forward(latest.onOpenFrameGeneration != null, frameGeneration)
     val onOpenGameDbBrowser get() = forward(latest.onOpenGameDbBrowser != null, gameDbBrowser)
@@ -2755,6 +2760,15 @@ private fun SettingsListBuilder<SettingsTabEnv>.libraryTab() {
                     value = emulatorDataDisplayName,
                     onClick = openEmulatorDataLocationDialog,
                     helpText = stringResource(R.string.emulator_data_location_description)
+                )
+            }
+            row("file-manager", searchAs(R.string.files_title, R.string.files_desc, R.string.files_help)) {
+                SettingsItem(
+                    icon = Icons.Rounded.FolderCopy,
+                    label = stringResource(R.string.files_title),
+                    value = stringResource(R.string.files_desc),
+                    onClick = { onOpenFileManager?.invoke() },
+                    helpText = stringResource(R.string.files_help)
                 )
             }
         }
