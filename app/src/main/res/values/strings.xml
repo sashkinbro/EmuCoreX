@@ -805,7 +805,7 @@
     <string name="settings_help_renderer">Selects the graphics backend used for hardware rendering. Vulkan is usually the fastest on modern devices, OpenGL can be safer for compatibility on some GPUs, and Software is mainly a fallback for testing or games that break badly in hardware mode.</string>
     <string name="settings_help_upscale">Raises internal render resolution above native PS2 output. 3D scenes look much cleaner, but GPU load climbs fast and some games show extra seams, blur, or broken effects at higher values. If a game looks wrong, switch back to Native first.</string>
     <string name="settings_help_display_resolution">Lowers the resolution of the picture sent to the screen, and the display itself stretches it to full size. The GPU fills fewer pixels, so weak devices can run games faster, stay cooler and use less battery. “Screen” keeps full quality, 3x PS2 is close to it, 2x PS2 is a balance, and 1x PS2 is the fastest and the softest. Raising “Image Quality” above this value only adds load. Menus and touch controls stay sharp.</string>
-    <string name="settings_help_aspect_ratio">Controls how the final image is framed on your display. Auto follows the game, 4:3 keeps the original look for most PS2 titles, 16:9 suits widescreen-patched games, and Stretch should only be used if you do not mind geometric distortion.</string>
+    <string name="settings_help_aspect_ratio">Controls how the final image is framed on your display. Auto follows the game, 4:3 keeps the original look for most PS2 titles, 16:9 suits widescreen-patched games, and Fill should only be used if you do not mind geometric distortion.</string>
     <string name="settings_help_anisotropic_filtering">Sharpens textures viewed at steep angles, especially roads, floors, fields, and long walls. It usually has a smaller cost than raising resolution, so it is a good quality upgrade if the game already runs well.</string>
     <string name="settings_help_fxaa">Applies a lightweight post-process anti-aliasing pass after rendering. It can smooth jagged edges in games that shimmer, but it also softens UI text and fine detail, so use it only if the cleaner image is worth the blur.</string>
     <string name="settings_help_cas">Applies Contrast Adaptive Sharpening after rendering. It is useful if upscaling, FXAA, or bilinear filtering makes the image too soft, but strong sharpening can create halos or noisy edges in some games.</string>
@@ -925,7 +925,7 @@
     <string name="settings_fps_metric_gs">GS</string>
     <string name="settings_fps_metric_vu">VU</string>
     <string name="settings_fps_metric_iop">IOP</string>
-    <string name="settings_fps_metric_software_threads">Software threads</string>
+    <string name="settings_fps_metric_software_threads">Software renderer threads</string>
     <string name="shell_quick_actions">Quick actions</string>
     <string name="shell_executables_section">Executable Files</string>
     <string name="shell_launch_game">Launch Game</string>
@@ -1059,10 +1059,10 @@
     <string name="settings_ee_cycle_mild">Mild</string>
     <string name="settings_ee_cycle_moderate">Moderate</string>
     <string name="settings_ee_cycle_maximum">Maximum</string>
-    <string name="settings_mtvu_desc">Uses a second thread for VU1 - speeds up most games</string>
+    <string name="settings_mtvu_desc">Uses a second thread for VU1 — speeds up most games</string>
     <string name="settings_thread_pinning_desc">Keeps EE, VU1, and GS work on the fastest CPU cores when supported.</string>
-    <string name="settings_fast_boot_desc">Skips the BIOS disc boot - disable for games that hang before starting</string>
-    <string name="settings_fast_cdvd_desc">Faster disc access - may cause issues in some games</string>
+    <string name="settings_fast_boot_desc">Skips the BIOS disc boot — disable for games that hang before starting</string>
+    <string name="settings_fast_cdvd_desc">Faster disc access — may cause issues in some games</string>
     <string name="settings_wait_loop_speedhack_desc">Fast-forwards repeated EE wait loops</string>
     <string name="settings_intc_stat_speedhack_desc">Optimizes interrupt status polling</string>
     <string name="settings_vu_flag_hack_desc">Uses faster VU flag timing</string>
@@ -1323,7 +1323,7 @@
     <string name="catalog_filter_any_rating">Any rating</string>
     <string name="catalog_filters_clear">Clear filters</string>
     <string name="catalog_missing_title">Catalog database not found</string>
-    <string name="catalog_missing_body">The PS2 catalog is temporarily unavailable right now.</string>
+    <string name="catalog_missing_body">The PS2 catalog is temporarily unavailable.</string>
     <string name="catalog_empty_title">No matches found</string>
     <string name="catalog_empty_body">Try a different game name or a shorter search phrase.</string>
     <string name="formats_title">Supported Formats</string>
@@ -1716,7 +1716,7 @@
     <string name="settings_light_gun_cursor">Show aim cursor</string>
     <string name="settings_light_gun_cursor_desc">Draws a dot where the light gun points.</string>
     <string name="settings_help_light_gun_cursor">Turn off if the game already draws its own reticle.</string>
-    <string name="settings_gyro_aim_left">Aim - left stick</string>
+    <string name="settings_gyro_aim_left">Aim — left stick</string>
     <string name="settings_audio_tab">Audio</string>
     <string name="settings_audio_control">Audio control</string>
     <string name="settings_audio_processing">Audio processing</string>
@@ -2314,7 +2314,7 @@
     <string name="settings_clear_cover_cache_action">Clear</string>
     <string name="settings_clear_cover_cache_success">Cover cache cleared. Covers will download again automatically.</string>
     <string name="settings_clear_cover_cache_partial">Some cached covers could not be removed. Try again after current downloads finish.</string>
-    <string name="hub_title">EmuCore - Hub</string>
+    <string name="hub_title">EmuCore — Hub</string>
     <string name="hub_title_short">Hub</string>
     <string name="hub_tab_news">News</string>
     <string name="hub_tab_videos">Videos</string>
@@ -2541,11 +2541,11 @@
     <string name="network_guide_online_requirements">You need a supported game, an active community server and its current DNS address. Only one device is required for each player.</string>
     <string name="network_guide_online_steps">1. Enable Ethernet in the PS2 Online tab.\n2. Select the DNS preset recommended by the server community.\n3. Start the game and open its network configuration.\n4. Use automatic IP settings and the selected DNS.\n5. Open the game\'s Online mode and sign in there.</string>
     <string name="network_guide_online_limits">Availability depends on community servers and each game\'s original network code. EmuCoreX cannot restore a server that no longer exists. Some games require a community account or a game-specific patch.</string>
-    <string name="network_guide_local_purpose">Use Local Link when a PS2 game has LAN, Network or system-link multiplayer and both Android devices are on the same Wi‑Fi network or phone hotspot.</string>
-    <string name="network_guide_local_requirements">Both devices need the same game version. Connect them to the same Wi‑Fi or hotspot. One device is the host and the other joins using the host\'s local IP address, identical port and room code.</string>
+    <string name="network_guide_local_purpose">Use Local Link when a PS2 game has LAN, Network or system-link multiplayer and both Android devices are on the same Wi-Fi network or phone hotspot.</string>
+    <string name="network_guide_local_requirements">Both devices need the same game version. Connect them to the same Wi-Fi or hotspot. One device is the host and the other joins using the host\'s local IP address, identical port and room code.</string>
     <string name="network_guide_local_steps">1. On the first device choose Host and note its shown IP address.\n2. On the second device choose Join and enter that IP.\n3. Set the same port and room code on both devices.\n4. Start the same game on both.\n5. Open the game\'s LAN mode; create the match on the host and search or join on the guest.</string>
-    <string name="network_guide_local_limits">This mode only transports the game\'s emulated Ethernet traffic. The game must already support LAN play. Guest Wi‑Fi isolation, VPNs and restrictive hotspots can block device-to-device traffic.</string>
-    <string name="network_guide_internet_purpose">Use Internet Link for a game with PS2 LAN support when the other player is outside your local Wi‑Fi. EmuCoreX tunnels the emulated Ethernet frames through a secure room.</string>
+    <string name="network_guide_local_limits">This mode only transports the game\'s emulated Ethernet traffic. The game must already support LAN play. Guest Wi-Fi isolation, VPNs and restrictive hotspots can block device-to-device traffic.</string>
+    <string name="network_guide_internet_purpose">Use Internet Link for a game with PS2 LAN support when the other player is outside your local Wi-Fi. EmuCoreX tunnels the emulated Ethernet frames through a secure room.</string>
     <string name="network_guide_internet_requirements">Both players need the same game version and a stable internet connection. A TURN relay may be needed when direct peer-to-peer traffic is blocked.</string>
     <string name="network_guide_internet_steps">1. The host creates a room and shares the 8-character code.\n2. The guest enters the code and waits for Connected.\n3. Both players launch the same game.\n4. Open the game\'s LAN mode.\n5. The host creates a match; the guest searches for and joins it.</string>
     <string name="network_guide_internet_limits">The game must support LAN or system-link play. Internet latency is added to the game\'s own network protocol. Corporate, carrier-grade or heavily restricted networks may require a TURN relay.</string>
@@ -3011,7 +3011,7 @@
     <string name="ps2ui_btn_start">Start</string>
     <string name="ps2ui_btn_continue">Continue</string>
     <string name="ps2ui_btn_options">Options</string>
-    <string name="ps2ui_loading_games">Scanning library...</string>
+    <string name="ps2ui_loading_games">Scanning library…</string>
     <string name="ps2ui_no_games">No PS2 games found in library</string>
     <string name="ps2ui_discs">Discs</string>
     <string name="ps2ui_saves_word">Saves</string>
@@ -3038,7 +3038,7 @@
     <string name="ps2ui_mc_mount_1">Mount to Slot 1</string>
     <string name="ps2ui_mc_mount_2">Mount to Slot 2</string>
     <string name="ps2ui_mc_duplicate">Duplicate Card</string>
-    <string name="ps2ui_loading_saves">Reading saves...</string>
+    <string name="ps2ui_loading_saves">Reading saves…</string>
     <string name="ps2ui_mc_no_saves">No quick saves found</string>
     <string name="ps2ui_mc_empty_block">Select a save state block</string>
     <string name="ps2ui_mc_load">Load</string>
@@ -3086,8 +3086,8 @@
     <string name="ps2ui_set_keep_screen">Keep Screen On</string>
     <string name="ps2ui_set_sysinfo">Version Information</string>
     <string name="ps2ui_set_restore">Restore Defaults</string>
-    <string name="ps2ui_launching_save">Loading Quick Save...</string>
-    <string name="ps2ui_launching_disc">Reading PlayStation 2 Disc...</string>
+    <string name="ps2ui_launching_save">Loading Quick Save…</string>
+    <string name="ps2ui_launching_disc">Reading PlayStation 2 Disc…</string>
     <string name="ps2ui_exit_title">Exit</string>
     <string name="ps2ui_exit_msg">Return to game library?</string>
     <string name="ps2ui_del_title">Delete Quick Save</string>
@@ -3357,11 +3357,11 @@
     <string name="game_menu_handle_gestures_pull_dock">Tap: menu · Pull: quick actions</string>
     <string name="game_menu_handle_gestures_menu_only">Menu only</string>
     <string name="game_menu_handle_gestures_dock_only">Quick actions only</string>
-    <string name="game_menu_handle_gestures_help">Quick actions is a small panel next to the handle: quick save, quick load, fast-forward, screenshot and the menu, without pausing the game. Choose which gesture opens it and which opens the full game menu. With \"Quick actions only\", the menu is one button away in the panel. Screenshots go to Pictures/EmuCoreX.</string>
+    <string name="game_menu_handle_gestures_help">Quick actions is a small panel next to the handle: quick save, quick load, fast-forward, screenshot and the menu, without pausing the game. Choose which gesture opens it and which opens the full game menu. With “Quick actions only”, the menu is one button away in the panel. Screenshots go to Pictures/EmuCoreX.</string>
     <string name="game_dock_fast_forward">Turbo</string>
     <string name="game_dock_controls">Buttons</string>
     <string name="game_dock_actions_title">Quick-action buttons</string>
-    <string name="game_dock_actions_desc">Choose what the quick-actions panel shows and in which order. \"Buttons\" hides or shows the on-screen controls.</string>
+    <string name="game_dock_actions_desc">Choose what the quick-actions panel shows and in which order. “Buttons” hides or shows the on-screen controls.</string>
     <string name="game_dock_actions_reset">Reset buttons</string>
     <string name="game_dock_actions_count">Shown: %1$d of %2$d</string>
     <string name="store_tab_game_menu">Game menu</string>
