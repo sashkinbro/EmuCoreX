@@ -961,6 +961,11 @@
     <string name="achievements_library_games_section">包含成就的游戏</string>
     <string name="achievements_library_games_empty">扫描的库中暂无支持成就的游戏。</string>
     <string name="settings_gpu_driver_manager_title">GPU 驱动</string>
+    <string name="settings_gpu_driver_notice_title">更换驱动之前</string>
+    <string name="settings_gpu_driver_notice_first">请先用系统驱动运行游戏。只有出现画面错误或游戏速度不足时，才启用自定义驱动。</string>
+    <string name="settings_gpu_driver_notice_why">自定义驱动在某些设备上可能无法正常工作：游戏闪退、画面异常或速度下降。这是正常现象：驱动开发者不会在所有设备上测试，您的设备可能不兼容。</string>
+    <string name="settings_gpu_driver_notice_back">如果情况变差，请在此页面切换回系统驱动。</string>
+    <string name="settings_gpu_driver_notice_button">知道了</string>
     <string name="settings_gpu_driver_manage">管理 GPU 驱动</string>
     <string name="settings_gpu_driver_active_title">当前驱动</string>
     <string name="settings_gpu_driver_status_system">正在使用系统 GPU 驱动</string>

@@ -278,6 +278,11 @@
     <string name="settings_gpu_driver_system">النظام</string>
     <string name="settings_gpu_driver_custom">مخصص</string>
     <string name="settings_gpu_driver_manager_title">تعريفات GPU</string>
+    <string name="settings_gpu_driver_notice_title">قبل تغيير برنامج التشغيل</string>
+    <string name="settings_gpu_driver_notice_first">شغّل اللعبة أولًا ببرنامج تشغيل النظام. فعّل برنامج تشغيل مخصصًا فقط إذا ظهرت أخطاء في الرسوم أو كانت اللعبة بطيئة جدًا.</string>
+    <string name="settings_gpu_driver_notice_why">قد لا يعمل برنامج التشغيل المخصص جيدًا على بعض الأجهزة: قد تتوقف اللعبة أو تتشوه الصورة أو تنخفض السرعة. هذا طبيعي: المطورون لا يختبرون برامج التشغيل على كل الأجهزة، وقد يكون جهازك غير متوافق.</string>
+    <string name="settings_gpu_driver_notice_back">إذا ساء الأمر، فارجع إلى برنامج تشغيل النظام من هذه الشاشة نفسها.</string>
+    <string name="settings_gpu_driver_notice_button">فهمت</string>
     <string name="settings_gpu_driver_manage">إدارة تعريفات GPU</string>
     <string name="settings_gpu_driver_active_title">التعريف النشط</string>
     <string name="settings_gpu_driver_status_system">استخدام تعريف GPU الخاص بالنظام</string>

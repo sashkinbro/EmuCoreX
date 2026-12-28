@@ -961,6 +961,11 @@
     <string name="achievements_library_games_section">Spiele mit Erfolgen</string>
     <string name="achievements_library_games_empty">In der gescannten Bibliothek sind noch keine Spiele mit Erfolgen verfügbar.</string>
     <string name="settings_gpu_driver_manager_title">GPU-Treiber</string>
+    <string name="settings_gpu_driver_notice_title">Bevor du den Treiber wechselst</string>
+    <string name="settings_gpu_driver_notice_first">Starte das Spiel zuerst mit dem Systemtreiber. Aktiviere einen anderen Treiber nur, wenn du Grafikfehler siehst oder das Spiel zu langsam läuft.</string>
+    <string name="settings_gpu_driver_notice_why">Auf manchen Geräten funktioniert ein fremder Treiber nicht richtig: Das Spiel stürzt ab, das Bild ist fehlerhaft oder es läuft langsamer. Das ist normal: Die Entwickler testen ihre Treiber nicht auf allen Geräten, und deines ist vielleicht nicht kompatibel.</string>
+    <string name="settings_gpu_driver_notice_back">Wird es schlechter, wechsle auf diesem Bildschirm zurück zum Systemtreiber.</string>
+    <string name="settings_gpu_driver_notice_button">Verstanden</string>
     <string name="settings_gpu_driver_manage">GPU-Treiber verwalten</string>
     <string name="settings_gpu_driver_active_title">Aktiver Treiber</string>
     <string name="settings_gpu_driver_status_system">System-GPU-Treiber wird verwendet</string>

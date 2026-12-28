@@ -278,6 +278,11 @@
     <string name="settings_gpu_driver_system">Sistem</string>
     <string name="settings_gpu_driver_custom">Özel</string>
     <string name="settings_gpu_driver_manager_title">GPU Sürücüleri</string>
+    <string name="settings_gpu_driver_notice_title">Sürücüyü değiştirmeden önce</string>
+    <string name="settings_gpu_driver_notice_first">Önce oyunu sistem sürücüsüyle başlatın. Özel sürücüyü yalnızca grafik hataları görürseniz veya oyun çok yavaşsa açın.</string>
+    <string name="settings_gpu_driver_notice_why">Bazı cihazlarda özel sürücü düzgün çalışmayabilir: oyun kapanabilir, görüntü bozulabilir veya hız düşebilir. Bu normaldir: geliştiriciler sürücüleri her cihazda test etmez ve sizinki uyumlu olmayabilir.</string>
+    <string name="settings_gpu_driver_notice_back">Durum kötüleşirse aynı ekrandan sistem sürücüsüne dönün.</string>
+    <string name="settings_gpu_driver_notice_button">Anladım</string>
     <string name="settings_gpu_driver_manage">GPU sürücülerini yönet</string>
     <string name="settings_gpu_driver_active_title">Aktif sürücü</string>
     <string name="settings_gpu_driver_status_system">Sistem GPU sürücüsü kullanılıyor</string>

@@ -961,6 +961,11 @@
     <string name="achievements_library_games_section">Jogos com conquistas</string>
     <string name="achievements_library_games_empty">Ainda não há jogos com suporte a conquistas disponíveis na biblioteca verificada.</string>
     <string name="settings_gpu_driver_manager_title">Drivers GPU</string>
+    <string name="settings_gpu_driver_notice_title">Antes de trocar o driver</string>
+    <string name="settings_gpu_driver_notice_first">Primeiro, abra o jogo com o driver do sistema. Ative um driver personalizado só se notar falhas gráficas ou se o jogo estiver lento demais.</string>
+    <string name="settings_gpu_driver_notice_why">Em alguns aparelhos, um driver personalizado pode não funcionar bem: o jogo fecha, a imagem apresenta defeitos ou a velocidade cai. Isso é normal: os desenvolvedores não testam os drivers em todos os aparelhos, e o seu pode não ser compatível.</string>
+    <string name="settings_gpu_driver_notice_back">Se piorar, volte ao driver do sistema nesta mesma tela.</string>
+    <string name="settings_gpu_driver_notice_button">Entendi</string>
     <string name="settings_gpu_driver_manage">Gerenciar drivers de GPU</string>
     <string name="settings_gpu_driver_active_title">Driver ativo</string>
     <string name="settings_gpu_driver_status_system">Usando o driver de GPU do sistema</string>

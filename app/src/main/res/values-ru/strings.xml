@@ -965,6 +965,11 @@
     <string name="achievements_library_games_section">Игры с достижениями</string>
     <string name="achievements_library_games_empty">В отсканированной библиотеке пока нет игр с поддержкой достижений.</string>
     <string name="settings_gpu_driver_manager_title">Драйверы GPU</string>
+    <string name="settings_gpu_driver_notice_title">Прежде чем менять драйвер</string>
+    <string name="settings_gpu_driver_notice_first">Сначала запустите игру с системным драйвером. Включайте сторонний драйвер, только если видите графические ошибки или игре не хватает скорости.</string>
+    <string name="settings_gpu_driver_notice_why">На некоторых устройствах сторонний драйвер может работать некорректно: игра вылетает, изображение портится или скорость падает. Это нормально: разработчики драйверов не проверяют их на всех устройствах, и ваше может оказаться несовместимым.</string>
+    <string name="settings_gpu_driver_notice_back">Если стало хуже, вернитесь к системному драйверу на этом же экране.</string>
+    <string name="settings_gpu_driver_notice_button">Понятно</string>
     <string name="settings_gpu_driver_manage">Управление драйверами GPU</string>
     <string name="settings_gpu_driver_active_title">Активный драйвер</string>
     <string name="settings_gpu_driver_status_system">Используется системный драйвер GPU</string>
