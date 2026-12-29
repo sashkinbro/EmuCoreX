@@ -4,7 +4,6 @@
 package com.sbro.emucorex.ui.memorycards
 
 import android.graphics.Bitmap
-import android.provider.Settings
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.runtime.Composable
@@ -14,6 +13,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -23,12 +23,13 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
+import com.sbro.emucorex.core.AppMotion
+import com.sbro.emucorex.core.MotionKind
 import com.sbro.emucorex.data.memcard.SaveIcon
 import com.sbro.emucorex.data.memcard.SaveTitle
 import kotlin.math.PI
@@ -43,6 +44,9 @@ import kotlinx.coroutines.withContext
 /** A screen full of icons is drawn by no more than two threads, whatever the device. */
 private val iconPainters = Dispatchers.Default.limitedParallelism(2)
 private const val FRAME_MS = 33L
+
+/** In seconds: after a break the icon goes on, it does not jump. */
+private const val LONGEST_STEP = 0.25f
 private const val MOST_PIXELS = 512
 
 /**
@@ -128,8 +132,8 @@ internal fun SaveIconView(
     seed: Int = 0,
     spin: IconSpin? = null
 ) {
-    val resolver = LocalContext.current.contentResolver
-    val still = remember { runCatching { Settings.Global.getFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }.getOrDefault(false) }
+    val pace by rememberUpdatedState(AppMotion.total(MotionKind.DECORATIONS))
+    val still = pace == 0f
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     var size by remember { mutableIntStateOf(0) }
     var picture by remember(icon) { mutableStateOf<ImageBitmap?>(null) }
@@ -141,11 +145,15 @@ internal fun SaveIconView(
         val bitmaps = List(2) { Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888) }
         val pictures = bitmaps.map { it.asImageBitmap() }
         var next = 0
-        val start = System.nanoTime() - (seed and 0xFF) * 50_000_000L
+        var moved = (seed and 0xFF) * 0.05f
+        var last = System.nanoTime()
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             while (true) {
                 val began = System.nanoTime()
-                val seconds = if (still) 0f else (began - start) / 1e9f
+                // Counted by steps, so that another speed goes on from where the icon stands.
+                if (pace > 0f) moved += ((began - last) / 1e9f).coerceAtMost(LONGEST_STEP) / pace
+                last = began
+                val seconds = if (still) 0f else moved
                 spin?.step(began, still)
                 val angle = spin?.turn ?: if (still) 0.35f else sin(seconds * 0.9f) * 0.6f
                 val tilt = spin?.tilt ?: 0f
