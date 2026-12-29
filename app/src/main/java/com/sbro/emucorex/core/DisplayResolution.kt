@@ -21,7 +21,7 @@ object DisplayResolution {
 
     /** The choices in the order the lists show them, the screen first and then upwards; [SCREEN] takes a translated name. */
     fun options(screenLabel: String): List<Pair<Int, String>> =
-        listOf(SCREEN to screenLabel) + (1..MAX).map { it to "${it}x PS2" }
+        listOf(SCREEN to screenLabel) + (1..MAX).map { it to "${it}x" }
 
     fun coerce(value: Int): Int = value.coerceIn(SCREEN, MAX)
 

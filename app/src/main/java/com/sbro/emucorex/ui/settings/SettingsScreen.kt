@@ -129,7 +129,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import com.sbro.emucorex.ui.theme.style.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
+import com.sbro.emucorex.ui.theme.style.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import com.sbro.emucorex.ui.theme.style.IconButton
 import com.sbro.emucorex.ui.theme.style.OutlinedButton
@@ -179,6 +179,7 @@ import com.sbro.emucorex.ui.common.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.net.toUri
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.sbro.emucorex.ui.memorycards.MemoryCardIcon
 import com.sbro.emucorex.R
 import com.sbro.emucorex.core.AudioDefaults
 import com.sbro.emucorex.core.DocumentPathResolver
@@ -478,6 +479,8 @@ fun SettingsScreen(
     }
     fun selectRelativeTab(offset: Int) {
         val currentIndex = settingsTabs.indexOf(tabsState.aimedAt).coerceAtLeast(0)
+        // From inside a page the focus goes up first, so that its frame is on the highlight from the start.
+        if (look == SettingsLook.TABS) runCatching { selectedTabFocusRequester.requestFocus() }
         openTab(settingsTabs[(currentIndex + offset + settingsTabs.size) % settingsTabs.size])
         closeSearch()
     }
@@ -499,9 +502,9 @@ fun SettingsScreen(
 
     LaunchedEffect(tabsState, look, pages.sectionOpen, shouldRequestGamepadFocus) {
         if (!shouldRequestGamepadFocus || tvUiEnabled || look == SettingsLook.SECTIONS && pages.sectionOpen) return@LaunchedEffect
-        snapshotFlow { tabsState.settled }.collect {
+        snapshotFlow { tabsState.current }.collect {
             withFrameNanos { }
-            selectedTabFocusRequester.requestFocus()
+            runCatching { selectedTabFocusRequester.requestFocus() }
         }
     }
     RequestFocusOnResume(
@@ -1826,7 +1829,7 @@ internal fun drawerItemIcon(item: DrawerItemId): ImageVector = when (item) {
     DrawerItemId.GAME_SETTINGS -> Icons.Rounded.Tune
     DrawerItemId.DATA_TRANSFER -> Icons.Rounded.SwapVert
     DrawerItemId.RESET_SETTINGS -> Icons.Rounded.Restore
-    DrawerItemId.MEMORY_CARDS -> Icons.Rounded.Memory
+    DrawerItemId.MEMORY_CARDS -> MemoryCardIcon
     DrawerItemId.SUPPORTED_FORMATS -> Icons.Rounded.Description
     DrawerItemId.TEXTURE_MANAGER -> Icons.Rounded.FolderZip
     DrawerItemId.CHEAT_MANAGER -> Icons.Rounded.Gamepad

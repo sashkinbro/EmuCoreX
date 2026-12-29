@@ -76,27 +76,26 @@ class MemoryCardRepository(
         }.sortedBy { it.name.lowercase() }
     }
 
-    fun createPs2Card(name: String, sizeMb: Int): Boolean {
-        if (!NativeApp.hasNativeCore) return false
+    /** A new card of [sizeMb], or a folder card when that is null. Returns the name it got. */
+    fun createCard(name: String, sizeMb: Int?): String? {
+        if (!NativeApp.hasNativeCore) return null
         syncNativeMemoryCardDirectory()
         val normalized = buildUniqueCardName(name)
-        val resolvedSizeMb = sizeMb.toSupportedPs2CardSizeMb()
-        return NativeApp.createMemoryCard(
-            normalized,
-            MEMORY_CARD_TYPE_FILE,
-            resolvedSizeMb.toNativePs2FileType()
-        )
+        val created = if (sizeMb == null) {
+            NativeApp.createMemoryCard(normalized, MEMORY_CARD_TYPE_FOLDER, MEMORY_CARD_FILE_TYPE_UNKNOWN)
+        } else {
+            NativeApp.createMemoryCard(normalized, MEMORY_CARD_TYPE_FILE, sizeMb.toSupportedPs2CardSizeMb().toNativePs2FileType())
+        }
+        return normalized.takeIf { created }
     }
 
-    fun createFolderCard(name: String): Boolean {
-        if (!NativeApp.hasNativeCore) return false
-        syncNativeMemoryCardDirectory()
-        val normalized = buildUniqueCardName(name)
-        return NativeApp.createMemoryCard(
-            normalized,
-            MEMORY_CARD_TYPE_FOLDER,
-            MEMORY_CARD_FILE_TYPE_UNKNOWN
-        )
+    /** Two new cards at once, put into the first and the second slot. */
+    suspend fun createPairForSlots(name: String, sizeMb: Int?): Boolean {
+        val base = name.trim().removeSuffix(".ps2")
+        val first = createCard("$base 1", sizeMb) ?: return false
+        val second = createCard("$base 2", sizeMb) ?: return false
+        assignSlots(first, second)
+        return true
     }
 
     fun ensureGameCard(baseName: String): String? {

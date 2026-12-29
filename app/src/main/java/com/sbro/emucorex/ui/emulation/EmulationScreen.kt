@@ -5888,7 +5888,7 @@ internal fun EmulationSidebarMenu(
                                             row("frame_generation_multiplier", "LiveChipsSelectionRow") {
                                                 LiveChipsSelectionRow(
                                                     title = stringResource(R.string.frame_generation_multiplier),
-                                                    options = listOf(2 to "×2", 3 to "×3", 4 to "×4"),
+                                                    options = listOf(2 to "2x", 3 to "3x", 4 to "4x"),
                                                     helpText = stringResource(R.string.help_app_frame_gen_multiplier),
                                                     currentValue = uiState.frameGenerationMultiplier,
                                                     onValueChange = {

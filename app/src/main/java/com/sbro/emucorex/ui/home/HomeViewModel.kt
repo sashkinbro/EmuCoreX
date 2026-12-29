@@ -875,6 +875,10 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         ) }
     }
 
+    fun clearRecentGames() {
+        viewModelScope.launch { preferences.clearRecentGames() }
+    }
+
     fun setGameHidden(game: GameItem, hidden: Boolean) = updateVisibility {
         preferences.setGameHidden(game.path, hidden)
     }

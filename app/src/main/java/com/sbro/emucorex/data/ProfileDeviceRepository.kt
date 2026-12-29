@@ -22,7 +22,6 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.suspendCancellableCoroutine
 import java.security.MessageDigest
-import java.util.Locale
 import java.util.UUID
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
@@ -83,12 +82,7 @@ object ProfileDeviceInfoProvider {
         val ramMb = (memoryInfo.totalMem / (1024L * 1024L)).coerceAtLeast(0L)
         val manufacturer = Build.MANUFACTURER.orEmpty().trim().cleanDeviceLabel()
         val model = Build.MODEL.orEmpty().trim().cleanDeviceLabel()
-        val displayName = listOf(manufacturer, model)
-            .filter { it.isNotBlank() }
-            .distinctBy { it.lowercase(Locale.ROOT) }
-            .joinToString(" ")
-            .ifBlank { "Android device" }
-            .take(120)
+        val displayName = DeviceMarketName.current
         val gpuFamily = when (GpuHardwareProfiles.detectHardwareProfile()) {
             GpuHardwareProfiles.ADRENO -> "Adreno"
             GpuHardwareProfiles.POWERVR -> "PowerVR"
@@ -272,7 +266,7 @@ class ProfileDeviceRepository(context: Context) {
         if (!exists()) return null
         return PlayerDevice(
             deviceId = getString("deviceId") ?: id,
-            displayName = getString("displayName").orEmpty(),
+            displayName = DeviceMarketName.corrected(getString("displayName").orEmpty()),
             manufacturer = getString("manufacturer").orEmpty(),
             model = getString("model").orEmpty(),
             soc = getString("soc").orEmpty(),

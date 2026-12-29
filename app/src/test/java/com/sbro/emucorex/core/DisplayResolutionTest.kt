@@ -43,7 +43,7 @@ class DisplayResolutionTest {
 
     @Test
     fun everyOptionIsAStoredValue() {
-        assertEquals(listOf(0 to "Screen", 1 to "1x PS2", 2 to "2x PS2", 3 to "3x PS2"), DisplayResolution.options("Screen"))
+        assertEquals(listOf(0 to "Screen", 1 to "1x", 2 to "2x", 3 to "3x"), DisplayResolution.options("Screen"))
     }
 
     @Test

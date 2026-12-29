@@ -439,7 +439,7 @@ internal val extraAppMiscEntries: List<Pair<Int, CustomPreview>> by lazy {
         R.string.help_app_net_intercept_dhcp to CustomPreview(xmInterceptDhcp, layout = PreviewLayout.SideBySide, labels = offOn),
         R.string.help_app_net_log_dhcp to CustomPreview(xmLogDrawer(dns = false), layout = PreviewLayout.SideBySide, labels = offOn),
         R.string.help_app_net_log_dns to CustomPreview(xmLogDrawer(dns = true), layout = PreviewLayout.SideBySide, labels = offOn),
-        R.string.help_app_frame_gen_multiplier to CustomPreview(xmFrameMultiplier, labelText = previewTexts("×2", "×4")),
+        R.string.help_app_frame_gen_multiplier to CustomPreview(xmFrameMultiplier, labelText = previewTexts("2x", "4x")),
         R.string.help_app_frame_gen_target_rate to CustomPreview(xmTargetRate, labelText = PreviewLabelText {
             it.getString(R.string.frame_generation_fixed) to "60 Hz"
         }),

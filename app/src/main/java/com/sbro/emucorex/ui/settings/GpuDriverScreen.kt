@@ -52,7 +52,7 @@ import com.sbro.emucorex.ui.theme.style.Button
 import androidx.compose.material3.ButtonDefaults
 import com.sbro.emucorex.ui.theme.style.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
+import com.sbro.emucorex.ui.theme.style.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import com.sbro.emucorex.ui.theme.style.IconButton
 import com.sbro.emucorex.ui.theme.style.OutlinedButton
@@ -644,7 +644,7 @@ private fun InstalledDriverRow(
         modifier = Modifier
             .fillMaxWidth(),
         shape = shape,
-        color = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface,
+        color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.58f)),
         enabled = driver.isUsable,
         onClick = onSelect

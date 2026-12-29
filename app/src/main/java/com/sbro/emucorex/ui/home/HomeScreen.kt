@@ -168,6 +168,7 @@ import com.sbro.emucorex.ui.common.ProSupportOptionsDialog
 import com.sbro.emucorex.ui.common.TvStoragePickerHost
 import com.sbro.emucorex.ui.common.TvStorageRequest
 import com.sbro.emucorex.ui.common.isGenerated3dCover
+import com.sbro.emucorex.ui.common.AppAlertDialog
 import com.sbro.emucorex.ui.common.navigationBarsHorizontalPaddingValues
 import com.sbro.emucorex.ui.common.rememberDebouncedClick
 import com.sbro.emucorex.ui.common.safeLaunch
@@ -717,6 +718,7 @@ fun HomeScreen(
                                                     color = MaterialTheme.colorScheme.onSurface
                                                 )
                                                 HomeSectionDivider(modifier = Modifier.weight(1f))
+                                                ClearRecentGames(viewModel::clearRecentGames)
                                             }
                                             Spacer(modifier = Modifier.height(sectionInnerSpacing))
                                             FadingLazyRow(
@@ -935,6 +937,36 @@ fun HomeScreen(
         HomeActiveDialog.NONE -> Unit
     }
 
+}
+
+/** The button at the end of the "Recently opened" line; it asks first. */
+@Composable
+private fun ClearRecentGames(onClear: () -> Unit) {
+    var asking by remember { mutableStateOf(false) }
+    TextButton(
+        onClick = { asking = true },
+        contentPadding = PaddingValues(horizontal = 10.dp),
+        modifier = Modifier.heightIn(min = 36.dp)
+    ) {
+        Text(stringResource(R.string.settings_search_recent_clear), style = MaterialTheme.typography.labelLarge)
+    }
+    if (!asking) return
+    AppAlertDialog(
+        onDismissRequest = { asking = false },
+        icon = { Icon(Icons.Rounded.History, contentDescription = null) },
+        title = { Text(stringResource(R.string.home_recent_clear_title)) },
+        text = { Text(stringResource(R.string.home_recent_clear_text)) },
+        dismissButton = { TextButton(onClick = { asking = false }) { Text(stringResource(R.string.cancel)) } },
+        confirmButton = {
+            FilledTonalButton(
+                shape = neonButtonShape(),
+                onClick = {
+                    asking = false
+                    onClear()
+                }
+            ) { Text(stringResource(R.string.settings_search_recent_clear)) }
+        }
+    )
 }
 
 @Composable

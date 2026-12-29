@@ -92,7 +92,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import com.sbro.emucorex.ui.theme.style.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
+import com.sbro.emucorex.ui.theme.style.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import com.sbro.emucorex.ui.theme.style.IconButton
 import com.sbro.emucorex.ui.theme.style.OutlinedButton

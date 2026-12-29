@@ -9,6 +9,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -60,6 +61,9 @@ import kotlin.math.sin
  * swaps the border the control draws anyway; anything else takes [focusFrame].
  */
 
+/** Set where something else shows the focus for a control: true draws its frame, false hides it, null leaves it to the control. */
+internal val LocalFocusFrameShown = compositionLocalOf<Boolean?> { null }
+
 /** Whether a control has the focus. Costs nothing until the focus comes. */
 @Stable
 internal class ControlFocus {
@@ -74,7 +78,7 @@ internal class ControlFocus {
      */
     @Composable
     fun border(own: BorderStroke?, container: Color, content: Color, covered: Dp = 0.dp): BorderStroke? {
-        if (!focused || !isFocusShown()) return own
+        if (!(LocalFocusFrameShown.current ?: focused) || !isFocusShown()) return own
         return BorderStroke(focusFrameWidth() + covered, focusFrameColor(container, content, own))
     }
 }

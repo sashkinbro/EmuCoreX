@@ -3402,6 +3402,10 @@ class AppPreferences(private val context: Context) {
         decodeRecentGames(prefs[RECENT_GAMES])
     }.distinctUntilChanged()
 
+    suspend fun clearRecentGames() {
+        context.dataStore.edit { it.remove(RECENT_GAMES) }
+    }
+
     val homeLibrarySortOption: Flow<String> = context.dataStore.data.map { prefs ->
         prefs[HOME_LIBRARY_SORT_OPTION] ?: "TITLE_ASC"
     }.distinctUntilChanged()

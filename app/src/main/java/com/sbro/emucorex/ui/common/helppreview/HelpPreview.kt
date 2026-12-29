@@ -148,7 +148,7 @@ private val PREVIEW_BY_HELP_TEXT: List<KindPreview> = listOf(
         it.getString(R.string.settings_upscale_native) to "4x"
     }),
     KindPreview(R.string.settings_help_display_resolution, HelpPreviewKind.DisplayResolution, labelText = PreviewLabelText {
-        it.getString(R.string.settings_display_resolution_screen) to "1x PS2"
+        it.getString(R.string.settings_display_resolution_screen) to "1x"
     }),
     KindPreview(
         R.string.settings_help_texture_filtering, HelpPreviewKind.TextureFiltering,

@@ -25,7 +25,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.AttachFile
@@ -253,7 +252,6 @@ fun FeedbackScreen(onBackClick: () -> Unit) {
                 subtitle = stringResource(R.string.feedback_subtitle),
                 onBackClick = requestBack,
                 modifier = Modifier
-                    .widthIn(max = 760.dp)
                     .fillMaxWidth()
                     .padding(top = 12.dp, bottom = 2.dp),
                 titleMaxLines = 2,
@@ -261,12 +259,11 @@ fun FeedbackScreen(onBackClick: () -> Unit) {
             )
         }
         if (!FeedbackUploadScheduler.isConfigured) {
-            item { FeedbackConfigurationWarning(Modifier.widthIn(max = 760.dp)) }
+            item { FeedbackConfigurationWarning(Modifier.fillMaxWidth()) }
         }
         item {
             Surface(
                 modifier = Modifier
-                    .widthIn(max = 760.dp)
                     .fillMaxWidth(),
                 // The same card as the other content screens.
                 shape = neonShape(20.dp),
@@ -518,7 +515,6 @@ fun FeedbackScreen(onBackClick: () -> Unit) {
         item {
             Surface(
                 modifier = Modifier
-                    .widthIn(max = 760.dp)
                     .fillMaxWidth(),
                 // The same card as the other content screens.
                 shape = neonShape(20.dp),
@@ -563,7 +559,6 @@ fun FeedbackScreen(onBackClick: () -> Unit) {
                 onClick = submitFeedback,
                 enabled = !isQueueing && !isInspectingAttachments && FeedbackUploadScheduler.isConfigured,
                 modifier = Modifier
-                    .widthIn(max = 760.dp)
                     .fillMaxWidth()
                     .height(50.dp)
             ) {

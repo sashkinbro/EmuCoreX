@@ -925,7 +925,7 @@ class PlayerProfileRepository(context: Context) {
         if (getBoolean("deviceVisibility") != true) return null
         val device = get("primaryDevice") as? Map<*, *> ?: return null
         return PublicPlayerDevice(
-            displayName = device["displayName"] as? String ?: return null,
+            displayName = DeviceMarketName.corrected(device["displayName"] as? String ?: return null),
             soc = device["soc"] as? String ?: "",
             gpuFamily = device["gpuFamily"] as? String ?: "",
             gpuModel = device["gpuModel"] as? String ?: "",

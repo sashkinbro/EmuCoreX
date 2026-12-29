@@ -138,6 +138,8 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.runtime.snapshotFlow
 import com.sbro.emucorex.ui.common.CollapsingHeaderLayout
 import com.sbro.emucorex.ui.common.PagedTabStrip
+import com.sbro.emucorex.ui.common.ProvideGamepadShoulderActions
+import com.sbro.emucorex.ui.common.turn
 import com.sbro.emucorex.ui.common.SwipedPageList
 import com.sbro.emucorex.ui.common.SwipedPages
 import com.sbro.emucorex.ui.common.TabbedScreenState
@@ -862,6 +864,10 @@ private fun GameSettingsPages(
     val selectedFocus = remember { FocusRequester() }
     val rowHeights = remember { HashMap<String, Int>() }
     LaunchedEffect(state) { snapshotFlow { state.tabs.settled }.collect(state.tabs::rewindOthers) }
+    ProvideGamepadShoulderActions(
+        onPrevious = { state.tabs.turn(-1, scope, selectedFocus) },
+        onNext = { state.tabs.turn(1, scope, selectedFocus) }
+    )
     CollapsingHeaderLayout(
         state = state.bar,
         list = { state.tabs.list(state.tabs.current) },
@@ -2313,7 +2319,7 @@ private fun GpuBackendProfileControls(
         )
         SelectionRow(
             title = stringResource(R.string.frame_generation_multiplier),
-            options = listOf(2 to "×2", 3 to "×3", 4 to "×4"),
+            options = listOf(2 to "2x", 3 to "3x", 4 to "4x"),
             selectedValue = draft.frameGenerationMultiplier,
             onSelected = { onDraftChange(draft.copy(frameGenerationMultiplier = it)) },
             helpText = stringResource(R.string.help_app_frame_gen_multiplier),

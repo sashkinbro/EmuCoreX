@@ -73,6 +73,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.sbro.emucorex.ui.memorycards.MemoryCardIcon
 import com.sbro.emucorex.R
 import com.sbro.emucorex.core.AndroidGyroscopeInput
 import com.sbro.emucorex.core.AudioDefaults
@@ -2637,7 +2638,7 @@ private fun SettingsListBuilder<SettingsTabEnv>.libraryTab() {
         with(env) {
             row("memory-cards-open", searchAs(R.string.settings_memory_cards_open, R.string.settings_memory_cards_open_desc)) {
                 SettingsItem(
-                    icon = Icons.Rounded.Memory,
+                    icon = MemoryCardIcon,
                     label = stringResource(R.string.settings_memory_cards_open),
                     value = stringResource(R.string.settings_memory_cards_open_desc),
                     onClick = { onOpenMemoryCardManager?.invoke() }

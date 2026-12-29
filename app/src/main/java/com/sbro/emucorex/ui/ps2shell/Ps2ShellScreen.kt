@@ -1052,28 +1052,12 @@ fun Ps2ShellScreen(
                         cardRepo.assignCardToSlot(slot, null)
                     }
                     Ps2ShellHost.ACTION_CREATE_PS2_CARD -> {
-                        val before = cards.map { it.name }.toSet()
-                        val created = cardRepo.createPs2Card("MemoryCard", sizeMb)
-                        if (created) {
-                            val after = runCatching { cardRepo.listCards() }.getOrDefault(emptyList())
-                            val createdCard = after.firstOrNull { it.name !in before }
-                                ?: after.maxByOrNull { it.modifiedTime }
-                            if (createdCard != null && slot in 1..2) {
-                                cardRepo.assignCardToSlot(slot, createdCard.name)
-                            }
-                        }
+                        val created = cardRepo.createCard("MemoryCard", sizeMb)
+                        if (created != null && slot in 1..2) cardRepo.assignCardToSlot(slot, created)
                     }
                     Ps2ShellHost.ACTION_CREATE_FOLDER_CARD -> {
-                        val before = cards.map { it.name }.toSet()
-                        val created = cardRepo.createFolderCard("FolderCard")
-                        if (created) {
-                            val after = runCatching { cardRepo.listCards() }.getOrDefault(emptyList())
-                            val createdCard = after.firstOrNull { it.name !in before }
-                                ?: after.maxByOrNull { it.modifiedTime }
-                            if (createdCard != null && slot in 1..2) {
-                                cardRepo.assignCardToSlot(slot, createdCard.name)
-                            }
-                        }
+                        val created = cardRepo.createCard("FolderCard", null)
+                        if (created != null && slot in 1..2) cardRepo.assignCardToSlot(slot, created)
                     }
                     Ps2ShellHost.ACTION_MOUNT_CARD -> {
                         val target = cards.getOrNull(cardIndex)

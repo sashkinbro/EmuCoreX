@@ -3,7 +3,12 @@
 
 package com.sbro.emucorex.ui.memorycards
 
-import android.annotation.SuppressLint
+import android.icu.text.MeasureFormat
+import android.icu.text.NumberFormat
+import android.icu.util.Measure
+import android.icu.util.MeasureUnit
+import java.util.Locale
+import kotlin.math.ceil
 import com.sbro.emucorex.ui.common.tvDialogContent
 import com.sbro.emucorex.ui.common.dialogCutoutPadding
 import android.widget.Toast
@@ -40,7 +45,7 @@ import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Folder
-import androidx.compose.material.icons.rounded.Memory
+import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.RadioButtonChecked
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material.icons.rounded.Save
@@ -98,12 +103,15 @@ import com.sbro.emucorex.ui.theme.neon.neonShape
 import com.sbro.emucorex.ui.theme.neon.neonChipShape
 import com.sbro.emucorex.ui.theme.neon.neonButtonShape
 import com.sbro.emucorex.ui.common.FadingLazyColumn
+import com.sbro.emucorex.ui.common.fadingHorizontalScroll
 import com.sbro.emucorex.ui.common.fadingVerticalScroll
+import com.sbro.emucorex.ui.common.rememberDebouncedClick
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun MemoryCardManagerScreen(
-    onBackClick: () -> Unit
+    onBackClick: () -> Unit,
+    onOpenSaves: (String) -> Unit
 ) {
     val context = LocalContext.current
     val repository = remember(context) { MemoryCardRepository(context, AppPreferences(context)) }
@@ -254,14 +262,12 @@ fun MemoryCardManagerScreen(
             title = stringResource(R.string.memory_card_create_title),
             confirmLabel = stringResource(R.string.memory_card_create_action),
             onDismiss = { showCreateDialog.value = false },
-            onConfirm = { name, createType, sizeMb ->
+            onConfirm = { name, createType, sizeMb, pair ->
                 scope.launch {
                     isWorking = true
                     val success = withContext(Dispatchers.IO) {
-                        when (createType) {
-                            MemoryCardCreateType.Folder -> repository.createFolderCard(name)
-                            MemoryCardCreateType.File -> repository.createPs2Card(name, sizeMb)
-                        }
+                        val size = sizeMb.takeIf { createType == MemoryCardCreateType.File }
+                        if (pair) repository.createPairForSlots(name, size) else repository.createCard(name, size) != null
                     }
                     isWorking = false
                     showCreateDialog.value = false
@@ -354,10 +360,9 @@ fun MemoryCardManagerScreen(
             }
 
             item {
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                Row(
+                    modifier = Modifier.fillMaxWidth().fadingHorizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     FilledTonalButton(
                         shape = neonButtonShape(),
@@ -433,6 +438,7 @@ fun MemoryCardManagerScreen(
                                 refresh()
                             }
                         },
+                        onOpen = { onOpenSaves(card.name) },
                         onExport = {
                             pendingExport.value = card
                             exportLauncher.launch(card.exportFileName())
@@ -484,6 +490,7 @@ private fun MemoryCardItem(
     card: MemoryCardInfo,
     assignments: MemoryCardAssignments,
     onToggleSlot: (Int) -> Unit,
+    onOpen: () -> Unit,
     onExport: () -> Unit,
     onDuplicate: () -> Unit,
     onRename: () -> Unit,
@@ -492,6 +499,7 @@ private fun MemoryCardItem(
     val assignedSlot1 = assignments.slot1.equals(card.name, ignoreCase = true)
     val assignedSlot2 = assignments.slot2.equals(card.name, ignoreCase = true)
     Surface(
+        onClick = rememberDebouncedClick(onClick = onOpen),
         modifier = Modifier.fillMaxWidth(),
         shape = neonShape(20.dp),
         tonalElevation = 1.dp,
@@ -512,21 +520,7 @@ private fun MemoryCardItem(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.Top
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(54.dp)
-                        .background(
-                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f),
-                            shape = neonShape(16.dp)
-                        ),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Memory,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onPrimaryContainer
-                    )
-                }
+                MemoryCardArt(Modifier.size(width = 48.dp, height = 66.dp))
                 Column(
                     modifier = Modifier
                         .weight(1f)
@@ -563,9 +557,9 @@ private fun MemoryCardItem(
                 }
             }
 
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+            Row(
+                modifier = Modifier.fillMaxWidth().fadingHorizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 FilterChip(
                     shape = neonChipShape(),
@@ -583,10 +577,15 @@ private fun MemoryCardItem(
                 )
             }
 
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+            Row(
+                modifier = Modifier.fillMaxWidth().fadingHorizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
+                SmallActionButton(
+                    icon = Icons.Rounded.FolderOpen,
+                    label = stringResource(R.string.card_saves_open),
+                    onClick = onOpen
+                )
                 SmallActionButton(
                     icon = Icons.Rounded.Save,
                     label = stringResource(R.string.memory_card_export_action),
@@ -685,10 +684,11 @@ private fun MemoryCardCreateDialog(
     title: String,
     confirmLabel: String,
     onDismiss: () -> Unit,
-    onConfirm: (String, MemoryCardCreateType, Int) -> Unit
+    onConfirm: (String, MemoryCardCreateType, Int, Boolean) -> Unit
 ) {
     var value by remember { mutableStateOf("") }
     var selectedType by remember { mutableStateOf(MemoryCardCreateType.Folder) }
+    var pair by remember { mutableStateOf(false) }
     var selectedSize by remember { mutableIntStateOf(8) }
     val sizes = remember { listOf(8, 16, 32, 64) }
     val scrollState = rememberScrollState()
@@ -765,6 +765,35 @@ private fun MemoryCardCreateDialog(
                         label = { Text(stringResource(R.string.memory_card_name_field)) }
                     )
 
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            text = stringResource(R.string.memory_card_amount_title),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth().fadingHorizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            for (two in listOf(false, true)) {
+                                FilterChip(
+                                    shape = neonChipShape(),
+                                    selected = pair == two,
+                                    onClick = { pair = two },
+                                    colors = premiumFilterChipColors(),
+                                    label = { Text(stringResource(if (two) R.string.memory_card_amount_two else R.string.memory_card_amount_one)) }
+                                )
+                            }
+                        }
+                        if (pair) {
+                            Text(
+                                text = stringResource(R.string.memory_card_amount_two_desc),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text(
                             text = stringResource(R.string.memory_card_type_title),
@@ -826,7 +855,7 @@ private fun MemoryCardCreateDialog(
                             onClick = {
                                 val trimmed = value.trim()
                                 if (trimmed.isNotBlank()) {
-                                    onConfirm(trimmed, selectedType, selectedSize)
+                                    onConfirm(trimmed, selectedType, selectedSize, pair)
                                 }
                             }
                         ) {
@@ -974,14 +1003,17 @@ private fun MemoryCardNameDialog(
     )
 }
 
-@SuppressLint("DefaultLocale")
-private fun formatBytes(bytes: Long): String {
-    return when {
-        bytes >= 1_073_741_824L -> String.format("%.2f GB", bytes / 1_073_741_824.0)
-        bytes >= 1_048_576L -> String.format("%.1f MB", bytes / 1_048_576.0)
-        bytes >= 1024L -> String.format("%.0f KB", bytes / 1024.0)
-        else -> "$bytes B"
+/** In the units a card is sold in: one of 8 MB is 8 MB, though its file also holds the checks of every page. */
+internal fun cardSizeText(bytes: Long, ofFile: Boolean = false): String {
+    val room = if (ofFile && bytes % 528 == 0L) bytes / 528 * 512 else bytes
+    val locale = Locale.getDefault()
+    val number = NumberFormat.getInstance(locale).apply { maximumFractionDigits = 1 }
+    val (value, unit) = when {
+        room >= 1L shl 30 -> room / 1_073_741_824.0 to MeasureUnit.GIGABYTE
+        room >= 1L shl 20 -> room / 1_048_576.0 to MeasureUnit.MEGABYTE
+        else -> ceil(room / 1024.0) to MeasureUnit.KILOBYTE
     }
+    return MeasureFormat.getInstance(locale, MeasureFormat.FormatWidth.SHORT, number).format(Measure(value, unit))
 }
 
 @Composable
@@ -989,7 +1021,7 @@ private fun MemoryCardInfo.storageLabel(): String {
     return if (isFolder) {
         stringResource(R.string.memory_card_folder_unlimited)
     } else {
-        stringResource(R.string.memory_card_file_size, formatBytes(sizeBytes))
+        stringResource(R.string.memory_card_file_size, cardSizeText(sizeBytes, ofFile = true))
     }
 }
 

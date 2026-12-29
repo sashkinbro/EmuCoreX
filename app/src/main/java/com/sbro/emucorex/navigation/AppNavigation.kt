@@ -87,6 +87,7 @@ import com.sbro.emucorex.ui.hub.HubScreen
 import com.sbro.emucorex.ui.hub.detail.HubDetailScreen
 import com.sbro.emucorex.ui.files.FileManagerScreen
 import com.sbro.emucorex.ui.memorycards.MemoryCardManagerScreen
+import com.sbro.emucorex.ui.memorycards.MemoryCardSavesScreen
 import com.sbro.emucorex.ui.onboarding.OnboardingScreen
 import com.sbro.emucorex.ui.common.ProReminderHost
 import com.sbro.emucorex.ui.profile.ProfileScreen
@@ -205,6 +206,9 @@ data class SaveManagerRoute(
 
 @Serializable
 object MemoryCardManagerRoute
+
+@Serializable
+data class MemoryCardSavesRoute(val card: String)
 
 @Serializable
 object FileManagerRoute
@@ -1607,6 +1611,18 @@ fun AppNavigation(
 
             page<MemoryCardManagerRoute> {
                 MemoryCardManagerScreen(
+                    onBackClick = { navController.popBackStack() },
+                    onOpenSaves = { card ->
+                        navController.navigate(MemoryCardSavesRoute(card)) {
+                            launchSingleTop = true
+                        }
+                    }
+                )
+            }
+
+            page<MemoryCardSavesRoute> { backStackEntry ->
+                MemoryCardSavesScreen(
+                    cardName = backStackEntry.toRoute<MemoryCardSavesRoute>().card,
                     onBackClick = { navController.popBackStack() }
                 )
             }

@@ -286,7 +286,7 @@ private fun FrameGenerationControls(
                 values = listOf(2, 3, 4),
                 selected = settings.multiplier,
                 enabled = setup.isReady,
-                label = { "×$it" },
+                label = { "${it}x" },
                 onSelect = { onChange(settings.copy(multiplier = it)) },
                 helpText = stringResource(R.string.help_app_frame_gen_multiplier)
             )
