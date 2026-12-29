@@ -84,24 +84,24 @@ class GameplayProfilingDeviceTest {
                 preferences.setCustomDriverPath(driverPath)
                 preferences.setGpuDriverType(1)
             } else preferences.setGpuDriverType(0)
-            val intent = Intent("${context.packageName}.action.LAUNCH_GAME").apply {
-                setClassName(context.packageName, "${context.packageName}.MainActivity")
+            val intent = Intent("com.sbro.emucorex.action.LAUNCH_GAME").apply {
+                setClassName(context.packageName, "com.sbro.emucorex.MainActivity")
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                putExtra("${context.packageName}.extra.GAME_PATH", game)
-                putExtra("${context.packageName}.extra.RENDERER", renderer)
+                putExtra("com.sbro.emucorex.extra.GAME_PATH", game)
+                putExtra("com.sbro.emucorex.extra.RENDERER", renderer)
                 for (key in listOf("EE", "IOP", "VU0", "VU1"))
-                    putExtra("${context.packageName}.extra.ENABLE_${key}_RECOMPILER", true)
+                    putExtra("com.sbro.emucorex.extra.ENABLE_${key}_RECOMPILER", true)
                 // Optional: force MTVU on/off (debug builds); absent keeps the user setting (default on).
                 args.getString("mtvu")?.toBooleanStrict()?.let {
-                    putExtra("${context.packageName}.extra.ENABLE_MTVU", it)
+                    putExtra("com.sbro.emucorex.extra.ENABLE_MTVU", it)
                 }
                 // Optional A/B knob: run the IOP on its own thread or on the EE thread.
                 args.getString("iopThread")?.toBooleanStrict()?.let {
-                    putExtra("${context.packageName}.extra.ENABLE_IOP_THREAD", it)
+                    putExtra("com.sbro.emucorex.extra.ENABLE_IOP_THREAD", it)
                 }
                 // Optional A/B knob: enable/disable GS back thread (GSBackThreadMode=1/0).
                 args.getString("gsBackThread")?.toBooleanStrict()?.let {
-                    putExtra("${context.packageName}.extra.ENABLE_GS_BACK_THREAD", it)
+                    putExtra("com.sbro.emucorex.extra.ENABLE_GS_BACK_THREAD", it)
                 }
             }
             status("starting")
