@@ -6,19 +6,22 @@ package com.sbro.emucorex.ui.memorycards
 import android.graphics.Bitmap
 import android.provider.Settings
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.IntOffset
@@ -28,6 +31,8 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.sbro.emucorex.data.memcard.SaveIcon
 import com.sbro.emucorex.data.memcard.SaveTitle
+import kotlin.math.PI
+import kotlin.math.exp
 import kotlin.math.sin
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
@@ -41,8 +46,79 @@ private const val FRAME_MS = 33L
 private const val MOST_PIXELS = 512
 
 /**
- * The icon of a save, moving as on the console. It sways where it stands; with [turn] it is turned by that many
- * radians instead, asked for with every picture. [seed] keeps neighbours from moving in step.
+ * How a single icon stands. It turns by itself, as the chosen save on the console does. A finger turns and tips it
+ * and can throw it round; left alone, it slows down to its own pace and straightens up.
+ */
+@Stable
+internal class IconSpin {
+    var turn = 0f
+        private set
+    var tilt = 0f
+        private set
+    private var turnSpeed = OWN_SPEED
+    private var tiltSpeed = 0f
+    private var held = false
+    private var last = 0L
+
+    fun hold() {
+        held = true
+        turnSpeed = 0f
+        tiltSpeed = 0f
+    }
+
+    /** By radians: to the right and down. What is in front goes where the finger goes. */
+    fun drag(right: Float, down: Float) {
+        turn -= right
+        tilt = (tilt + down).coerceIn(-MOST_TILT, MOST_TILT)
+    }
+
+    /** With the speed the finger had, in radians a second. */
+    fun release(right: Float, down: Float) {
+        held = false
+        turnSpeed = (-right).coerceIn(-MOST_SPEED, MOST_SPEED)
+        tiltSpeed = down.coerceIn(-MOST_SPEED, MOST_SPEED)
+    }
+
+    /** Moves on to [now], in nanoseconds; [still] leaves only what the finger does. */
+    fun step(now: Long, still: Boolean) {
+        val seconds = if (last == 0L) 0f else ((now - last) / 1e9f).coerceIn(0f, 0.1f)
+        last = now
+        if (held) return
+        val own = if (still) 0f else OWN_SPEED
+        turnSpeed = own + (turnSpeed - own) * exp(-seconds * 2.2f)
+        tiltSpeed *= exp(-seconds * 5f)
+        turn = (turn + turnSpeed * seconds) % (2 * PI.toFloat())
+        tilt = ((tilt + tiltSpeed * seconds) * exp(-seconds * 0.7f)).coerceIn(-MOST_TILT, MOST_TILT)
+    }
+
+    private companion object {
+        const val OWN_SPEED = 0.8f
+        const val MOST_SPEED = 14f
+        const val MOST_TILT = 1.4f
+    }
+}
+
+/** Lets a finger turn the icon: its whole width is a bit more than half a turn. */
+internal fun Modifier.turnsIcon(spin: IconSpin): Modifier = pointerInput(spin) {
+    val pace = 3.5f / size.width.coerceAtLeast(1)
+    val speed = VelocityTracker()
+    detectDragGestures(
+        onDragStart = {
+            speed.resetTracking()
+            spin.hold()
+        },
+        onDragEnd = { speed.calculateVelocity().let { spin.release(it.x * pace, it.y * pace) } },
+        onDragCancel = { spin.release(0f, 0f) }
+    ) { change, amount ->
+        speed.addPosition(change.uptimeMillis, change.position)
+        change.consume()
+        spin.drag(amount.x * pace, amount.y * pace)
+    }
+}
+
+/**
+ * The icon of a save, moving as on the console. It sways where it stands; with [spin] it stands as that says instead.
+ * [seed] keeps neighbours from moving in step.
  */
 @Composable
 internal fun SaveIconView(
@@ -50,16 +126,15 @@ internal fun SaveIconView(
     light: SaveTitle?,
     modifier: Modifier = Modifier,
     seed: Int = 0,
-    turn: (() -> Float)? = null
+    spin: IconSpin? = null
 ) {
     val resolver = LocalContext.current.contentResolver
     val still = remember { runCatching { Settings.Global.getFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }.getOrDefault(false) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    val latestTurn = rememberUpdatedState(turn)
     var size by remember { mutableIntStateOf(0) }
     var picture by remember(icon) { mutableStateOf<ImageBitmap?>(null) }
 
-    LaunchedEffect(icon, light, size, still) {
+    LaunchedEffect(icon, light, size, still, spin) {
         if (size == 0) return@LaunchedEffect
         val painter = icon.Painter(size)
         // One is on the screen while the other is drawn.
@@ -71,15 +146,17 @@ internal fun SaveIconView(
             while (true) {
                 val began = System.nanoTime()
                 val seconds = if (still) 0f else (began - start) / 1e9f
-                val angle = latestTurn.value?.invoke() ?: if (still) 0.35f else sin(seconds * 0.9f) * 0.6f
+                spin?.step(began, still)
+                val angle = spin?.turn ?: if (still) 0.35f else sin(seconds * 0.9f) * 0.6f
+                val tilt = spin?.tilt ?: 0f
                 withContext(iconPainters) {
-                    painter.draw(seconds, angle, light)
+                    painter.draw(seconds, angle, light, tilt)
                     currentCoroutineContext().ensureActive()
                     bitmaps[next].setPixels(painter.pixels, 0, size, 0, 0, size, size)
                 }
                 picture = pictures[next]
                 next = 1 - next
-                if (still && latestTurn.value == null) break
+                if (still && spin == null) break
                 delay((FRAME_MS - (System.nanoTime() - began) / 1_000_000).coerceAtLeast(4))
             }
         }

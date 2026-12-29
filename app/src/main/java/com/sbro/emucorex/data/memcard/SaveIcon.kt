@@ -5,6 +5,7 @@ package com.sbro.emucorex.data.memcard
 
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.floor
@@ -45,6 +46,9 @@ class SaveIcon private constructor(
     private val middle = FloatArray(3)
     private val reach: Float
 
+    /** The same from the middle in every direction, for an icon that is turned over. */
+    private val reachAround: Float
+
     init {
         val low = FloatArray(3) { Float.MAX_VALUE }
         val high = FloatArray(3) { -Float.MAX_VALUE }
@@ -54,13 +58,16 @@ class SaveIcon private constructor(
         }
         for (i in 0 until 3) middle[i] = (low[i] + high[i]) / 2
         var far = 0f
+        var around = 0f
         for (shape in shapes) for (i in 0 until corners) {
             val x = shape[i * 3] - middle[0]
             val y = shape[i * 3 + 1] - middle[1]
             val z = shape[i * 3 + 2] - middle[2]
-            far = max(far, max(sqrt(x * x + z * z), kotlin.math.abs(y) + 0.2f * sqrt(x * x + z * z)))
+            far = max(far, max(sqrt(x * x + z * z), abs(y) + 0.2f * sqrt(x * x + z * z)))
+            around = max(around, sqrt(x * x + y * y + z * z))
         }
         reach = max(far, 0.001f)
+        reachAround = max(around, reach)
     }
 
     /** What drawing one icon over and over needs, so that it asks for no memory. Of one thread at a time. */
@@ -72,17 +79,18 @@ class SaveIcon private constructor(
         private val weights = FloatArray(shapes.size)
 
         /**
-         * Draws the icon [seconds] after its movement began, turned by [turn] radians, over nothing.
+         * Draws the icon [seconds] after its movement began, turned by [turn] radians and tipped
+         * towards the one who looks by [tilt], over nothing.
          * The colours are multiplied with the opacity already.
          */
-        fun draw(seconds: Float, turn: Float, light: SaveTitle?) {
+        fun draw(seconds: Float, turn: Float, light: SaveTitle?, tilt: Float = 0f) {
             pixels.fill(0)
             depth.fill(-Float.MAX_VALUE)
-            place(seconds, turn, light)
+            place(seconds, turn, tilt, light)
             for (i in 0 until corners - 2 step 3) triangle(i)
         }
 
-        private fun place(seconds: Float, turn: Float, light: SaveTitle?) {
+        private fun place(seconds: Float, turn: Float, tilt: Float, light: SaveTitle?) {
             var sum = 0f
             weights.fill(0f)
             if (moves) {
@@ -104,7 +112,12 @@ class SaveIcon private constructor(
             }
             val c = cos(turn)
             val s = sin(turn)
-            val scale = size * 0.47f / reach
+            val tiltCos = cos(tilt)
+            val tiltSin = sin(tilt)
+            // Seen from a little above, whatever else.
+            val viewCos = cos(tilt + VIEW_TILT)
+            val viewSin = sin(tilt + VIEW_TILT)
+            val scale = size * 0.47f / (reach + (reachAround - reach) * abs(tiltSin))
             for (i in 0 until corners) {
                 var x = 0f
                 var y = 0f
@@ -121,13 +134,14 @@ class SaveIcon private constructor(
                 z -= middle[2]
                 val across = x * c + z * s
                 val away = z * c - x * s
-                // Seen from a little above: the console's own y grows downwards, and so does the screen's.
+                // The console's own y grows downwards, and so does the screen's.
                 points[i * 3] = size / 2f + across * scale
-                points[i * 3 + 1] = size / 2f + (y * TILT_COS - away * TILT_SIN) * scale
-                points[i * 3 + 2] = -(away * TILT_COS + y * TILT_SIN)
+                points[i * 3 + 1] = size / 2f + (y * viewCos - away * viewSin) * scale
+                points[i * 3 + 2] = -(away * viewCos + y * viewSin)
                 val nx = normals[i * 3] * c + normals[i * 3 + 2] * s
                 val nz = normals[i * 3 + 2] * c - normals[i * 3] * s
-                shade(i, nx, normals[i * 3 + 1], nz, light)
+                val ny = normals[i * 3 + 1]
+                shade(i, nx, ny * tiltCos - nz * tiltSin, nz * tiltCos + ny * tiltSin, light)
             }
         }
 
@@ -194,8 +208,7 @@ class SaveIcon private constructor(
         private const val FRAMES_A_SECOND = 60f
         private const val MOST_CORNERS = 12000
         private const val MOST_KEYS = 4096
-        private const val TILT_SIN = 0.17f
-        private const val TILT_COS = 0.985f
+        private const val VIEW_TILT = 0.17f
 
         /** Null for anything that is not a whole icon. */
         fun of(bytes: ByteArray?): SaveIcon? = if (bytes == null) null else runCatching { read(bytes) }.getOrNull()

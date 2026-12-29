@@ -12,7 +12,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -56,7 +55,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -66,7 +64,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -419,7 +416,7 @@ private fun SaveTile(row: SaveRow, marked: Boolean?, onClick: () -> Unit, onLong
 
 /** The icon on the colours its save asks for. */
 @Composable
-private fun SaveStage(row: SaveRow, icon: SaveIcon?, modifier: Modifier = Modifier, turn: (() -> Float)? = null) {
+private fun SaveStage(row: SaveRow, icon: SaveIcon?, modifier: Modifier = Modifier, spin: IconSpin? = null) {
     val colors = MaterialTheme.colorScheme
     Box(
         modifier = modifier
@@ -428,7 +425,7 @@ private fun SaveStage(row: SaveRow, icon: SaveIcon?, modifier: Modifier = Modifi
         contentAlignment = Alignment.Center
     ) {
         if (icon != null) {
-            SaveIconView(icon, row.title, Modifier.fillMaxSize().padding(8.dp), seed = row.name.hashCode(), turn = turn)
+            SaveIconView(icon, row.title, Modifier.fillMaxSize().padding(8.dp), seed = row.name.hashCode(), spin = spin)
         } else {
             Icon(MemoryCardIcon, contentDescription = null, tint = colors.onSurfaceVariant.copy(alpha = 0.45f), modifier = Modifier.size(40.dp))
         }
@@ -439,9 +436,7 @@ private fun SaveStage(row: SaveRow, icon: SaveIcon?, modifier: Modifier = Modifi
 private fun SaveDialog(row: SaveRow, working: Boolean, onDismiss: () -> Unit, onCopy: () -> Unit, onExport: () -> Unit, onDelete: () -> Unit) {
     val context = LocalContext.current
     val colors = MaterialTheme.colorScheme
-    // Turns by itself, as the chosen save on the console does, and a finger turns it further.
-    var dragged by remember { mutableFloatStateOf(0f) }
-    val opened = remember { System.nanoTime() }
+    val spin = remember { IconSpin() }
     AppAlertDialog(
         onDismissRequest = onDismiss,
         showEyebrow = false,
@@ -452,10 +447,8 @@ private fun SaveDialog(row: SaveRow, working: Boolean, onDismiss: () -> Unit, on
                 val stage: @Composable (Modifier) -> Unit = { modifier ->
                     SaveStage(
                         row, row.icon,
-                        modifier
-                            .clip(neonShape(20.dp))
-                            .pointerInput(Unit) { detectHorizontalDragGestures { _, amount -> dragged += amount / size.width * 3.5f } },
-                        turn = { dragged + (System.nanoTime() - opened) / 1e9f * 0.8f }
+                        modifier.clip(neonShape(20.dp)).turnsIcon(spin),
+                        spin = spin
                     )
                 }
                 val facts: @Composable (Modifier) -> Unit = { modifier ->
