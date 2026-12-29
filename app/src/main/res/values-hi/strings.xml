@@ -152,7 +152,7 @@
     <string name="settings_search_recent">हाल में मिली सेटिंग्स</string>
     <string name="settings_search_recent_clear">साफ़ करें</string>
     <string name="settings_search_start_title">कोई भी विकल्प खोजें</string>
-    <string name="settings_search_start_hint">किसी विकल्प, मोड या सेक्शन का नाम लिखें। अंग्रेज़ी नाम भी चलते हैं।</string>
+    <string name="settings_search_start_hint">किसी विकल्प, मोड या सेक्शन का नाम लिखें। आप अंग्रेज़ी में भी खोज सकते हैं।</string>
     <string name="settings_theme">थीम</string>
     <string name="settings_theme_system">सिस्टम</string>
     <string name="settings_theme_light">लाइट</string>

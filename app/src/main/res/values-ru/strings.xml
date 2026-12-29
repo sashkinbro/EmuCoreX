@@ -759,7 +759,7 @@
     <string name="settings_search_recent">Недавно найденные</string>
     <string name="settings_search_recent_clear">Очистить</string>
     <string name="settings_search_start_title">Найдите любую опцию</string>
-    <string name="settings_search_start_hint">Введите название опции, режима или раздела. Английские названия тоже подходят.</string>
+    <string name="settings_search_start_hint">Введите название опции, режима или раздела. Можно искать и на английском.</string>
     <string name="settings_cover_art_style">Стиль обложки</string>
     <string name="settings_cover_art_style_off">Выкл.</string>
     <string name="settings_cover_art_style_flat">Плоская</string>

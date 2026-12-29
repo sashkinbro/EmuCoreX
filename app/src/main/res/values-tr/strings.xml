@@ -160,7 +160,7 @@
     <string name="settings_search_recent">Son bulunanlar</string>
     <string name="settings_search_recent_clear">Temizle</string>
     <string name="settings_search_start_title">İstediğiniz seçeneği bulun</string>
-    <string name="settings_search_start_hint">Bir seçenek, mod veya bölüm adı yazın. İngilizce adlar da olur.</string>
+    <string name="settings_search_start_hint">Bir seçenek, mod veya bölüm adı yazın. İngilizce de arayabilirsiniz.</string>
     <string name="settings_theme">Tema</string>
     <string name="settings_theme_system">Sistem</string>
     <string name="settings_theme_light">Açık</string>

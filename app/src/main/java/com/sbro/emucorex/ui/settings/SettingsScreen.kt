@@ -837,6 +837,7 @@ fun SettingsScreen(
             recent = remember(searchIndex, found) {
                 found.mapNotNull { ref -> searchIndex?.entries?.find { it.ref == ref } }
             },
+            names = remember(searchIndex) { searchIndex?.entries.orEmpty().filter { it.key != null }.map { it.title } },
             onForgetRecent = { viewModel.forgetFoundSettings() },
             onOpen = openSearchEntry,
             onDismiss = closeSearch

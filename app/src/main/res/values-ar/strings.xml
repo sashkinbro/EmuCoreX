@@ -160,7 +160,7 @@
     <string name="settings_search_recent">عُثر عليها مؤخرًا</string>
     <string name="settings_search_recent_clear">مسح</string>
     <string name="settings_search_start_title">ابحث عن أي خيار</string>
-    <string name="settings_search_start_hint">اكتب اسم خيار أو وضع أو قسم. الأسماء الإنجليزية تعمل أيضًا.</string>
+    <string name="settings_search_start_hint">اكتب اسم خيار أو وضع أو قسم. يمكنك البحث بالإنجليزية أيضًا.</string>
     <string name="settings_theme">السمة</string>
     <string name="settings_theme_system">النظام</string>
     <string name="settings_theme_light">فاتح</string>

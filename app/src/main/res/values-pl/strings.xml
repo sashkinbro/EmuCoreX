@@ -172,7 +172,7 @@
     <string name="settings_search_recent">Ostatnio znalezione</string>
     <string name="settings_search_recent_clear">Wyczyść</string>
     <string name="settings_search_start_title">Znajdź dowolną opcję</string>
-    <string name="settings_search_start_hint">Wpisz nazwę opcji, trybu lub sekcji. Angielskie nazwy też działają.</string>
+    <string name="settings_search_start_hint">Wpisz nazwę opcji, trybu lub sekcji. Możesz też szukać po angielsku.</string>
     <string name="settings_theme">Motyw</string>
     <string name="settings_theme_system">Systemowy</string>
     <string name="settings_theme_light">Jasny</string>

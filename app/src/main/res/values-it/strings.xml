@@ -152,7 +152,7 @@
     <string name="settings_search_recent">Trovate di recente</string>
     <string name="settings_search_recent_clear">Cancella</string>
     <string name="settings_search_start_title">Trova qualsiasi opzione</string>
-    <string name="settings_search_start_hint">Scrivi un’opzione, una modalità o una sezione. Vanno bene anche i nomi inglesi.</string>
+    <string name="settings_search_start_hint">Scrivi un’opzione, una modalità o una sezione. Puoi cercare anche in inglese.</string>
     <string name="settings_theme">Tema</string>
     <string name="settings_theme_system">Sistema</string>
     <string name="settings_theme_light">Chiaro</string>

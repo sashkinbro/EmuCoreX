@@ -807,7 +807,7 @@
     <string name="settings_search_recent">Нещодавно знайдені</string>
     <string name="settings_search_recent_clear">Очистити</string>
     <string name="settings_search_start_title">Знайдіть будь-яку опцію</string>
-    <string name="settings_search_start_hint">Введіть назву опції, режиму чи розділу. Англійські назви теж підходять.</string>
+    <string name="settings_search_start_hint">Введіть назву опції, режиму чи розділу. Можна шукати й англійською.</string>
     <string name="settings_cover_art_style">Стиль обкладинки</string>
     <string name="settings_cover_art_style_off">Вимкнено</string>
     <string name="settings_cover_art_style_flat">Пласка</string>

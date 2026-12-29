@@ -172,7 +172,7 @@
     <string name="settings_search_recent">پیداشده‌های اخیر</string>
     <string name="settings_search_recent_clear">پاک کردن</string>
     <string name="settings_search_start_title">هر گزینه‌ای را پیدا کنید</string>
-    <string name="settings_search_start_hint">نام یک گزینه، حالت یا بخش را بنویسید. نام‌های انگلیسی هم کار می‌کنند.</string>
+    <string name="settings_search_start_hint">نام یک گزینه، حالت یا بخش را بنویسید. به انگلیسی هم می‌توانید جستجو کنید.</string>
     <string name="settings_theme">تم</string>
     <string name="settings_theme_system">سیستم</string>
     <string name="settings_theme_light">روشن</string>

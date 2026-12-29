@@ -172,7 +172,7 @@
     <string name="settings_search_recent">Baru ditemukan</string>
     <string name="settings_search_recent_clear">Hapus</string>
     <string name="settings_search_start_title">Temukan opsi apa pun</string>
-    <string name="settings_search_start_hint">Ketik nama opsi, mode, atau bagian. Nama bahasa Inggris juga bisa.</string>
+    <string name="settings_search_start_hint">Ketik nama opsi, mode, atau bagian. Anda juga bisa mencari dalam bahasa Inggris.</string>
     <string name="settings_theme">Tema</string>
     <string name="settings_theme_system">Sistem</string>
     <string name="settings_theme_light">Terang</string>

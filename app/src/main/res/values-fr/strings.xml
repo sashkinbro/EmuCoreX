@@ -752,7 +752,7 @@
     <string name="settings_search_recent">Trouvés récemment</string>
     <string name="settings_search_recent_clear">Effacer</string>
     <string name="settings_search_start_title">Trouvez n\'importe quelle option</string>
-    <string name="settings_search_start_hint">Saisissez une option, un mode ou une section. Les noms anglais fonctionnent aussi.</string>
+    <string name="settings_search_start_hint">Saisissez une option, un mode ou une section. Vous pouvez aussi chercher en anglais.</string>
     <string name="settings_cover_art_style">Style des jaquettes</string>
     <string name="settings_cover_art_style_off">Désactivé</string>
     <string name="settings_cover_art_style_flat">Plat</string>
