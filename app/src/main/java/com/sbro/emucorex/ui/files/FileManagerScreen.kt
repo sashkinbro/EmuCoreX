@@ -58,7 +58,6 @@ import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.SaveAlt
 import androidx.compose.material.icons.rounded.SelectAll
 import androidx.compose.material.icons.rounded.Unarchive
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import com.sbro.emucorex.ui.theme.style.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -119,6 +118,7 @@ import com.sbro.emucorex.ui.common.stickyTabTopInset
 import com.sbro.emucorex.ui.theme.ScreenHorizontalPadding
 import com.sbro.emucorex.ui.theme.neon.neonButtonShape
 import com.sbro.emucorex.ui.theme.neon.neonShape
+import com.sbro.emucorex.ui.theme.style.CircularProgressIndicator
 import com.sbro.emucorex.ui.theme.style.FilledTonalButton
 import com.sbro.emucorex.ui.theme.style.IconButton
 import com.sbro.emucorex.ui.theme.style.OutlinedButton

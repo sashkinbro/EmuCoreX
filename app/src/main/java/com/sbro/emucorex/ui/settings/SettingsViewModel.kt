@@ -11,6 +11,7 @@ import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.sbro.emucorex.core.AndroidTouchHaptics
+import com.sbro.emucorex.core.AnimationSpeeds
 import com.sbro.emucorex.core.AudioDefaults
 import com.sbro.emucorex.core.AppUpdateRelease
 import com.sbro.emucorex.core.AppUpdateRepository
@@ -88,6 +89,7 @@ import kotlin.time.Duration.Companion.milliseconds
 import com.sbro.emucorex.core.GpuDriverCatalogRepository
 import com.sbro.emucorex.core.GpuDriverManager
 import com.sbro.emucorex.core.InstalledGpuDriver
+import com.sbro.emucorex.core.MotionKind
 import com.sbro.emucorex.core.RemoteGpuDriver
 import com.sbro.emucorex.core.vendor
 import kotlinx.coroutines.flow.first
@@ -121,6 +123,7 @@ data class SettingsUiState(
     val appFontChoice: AppFontChoice = AppFontChoice.SYSTEM,
     val appFontScale: Float = AppPreferences.DEFAULT_APP_FONT_SCALE,
     val interfaceScale: Float = AppPreferences.DEFAULT_INTERFACE_SCALE,
+    val animationSpeeds: AnimationSpeeds = AnimationSpeeds(),
     val customFontName: String? = null,
     val customFontRevision: Int = 0,
     val uiSounds: UiSoundSettings = UiSoundSettings(),
@@ -451,6 +454,9 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         refreshShaderPresets()
         viewModelScope.launch {
             preferences.interfaceScale.collect { scale -> _uiState.update { it.copy(interfaceScale = scale) } }
+        }
+        viewModelScope.launch {
+            preferences.animationSpeeds.collect { speeds -> _uiState.update { it.copy(animationSpeeds = speeds) } }
         }
         viewModelScope.launch {
             preferences.cleanupLegacyClampingPreferencesIfNeeded()
@@ -848,6 +854,15 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         ) }
     }
 
+    /** A ready-made speed takes the separate ones along; they are for those who want them different afterwards. */
+    fun setAnimationSpeed(scale: Float) = viewModelScope.launch {
+        preferences.setAnimationSpeeds(AnimationSpeeds(all = scale))
+    }
+
+    fun setAnimationSpeed(kind: MotionKind, scale: Float) = viewModelScope.launch {
+        preferences.setAnimationSpeeds(_uiState.value.animationSpeeds.with(kind, scale))
+    }
+
     fun setInterfaceScale(scale: Float) = viewModelScope.launch {
         preferences.setInterfaceScale(scale)
     }
@@ -1147,6 +1162,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         preferences.clearCustomFont()
         preferences.setAppFontScale(AppPreferences.DEFAULT_APP_FONT_SCALE)
         preferences.setInterfaceScale(AppPreferences.DEFAULT_INTERFACE_SCALE)
+        preferences.setAnimationSpeeds(AnimationSpeeds())
         preferences.setTouchControlVisualStyle(TouchControlVisualStyle.CLASSIC)
         preferences.setTouchControlSkinPack(null)
         preferences.setTouchControlPressEffect(TouchControlPressEffect.GROW)

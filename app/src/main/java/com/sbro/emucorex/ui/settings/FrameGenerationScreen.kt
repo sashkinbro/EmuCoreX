@@ -29,7 +29,6 @@ import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.WarningAmber
 import com.sbro.emucorex.ui.theme.style.Button
-import androidx.compose.material3.CircularProgressIndicator
 import com.sbro.emucorex.ui.theme.style.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -63,6 +62,7 @@ import com.sbro.emucorex.ui.theme.neon.neonShape
 import com.sbro.emucorex.ui.theme.neon.neonChipShape
 import com.sbro.emucorex.ui.theme.neon.neonButtonShape
 import com.sbro.emucorex.ui.common.FadingLazyColumn
+import com.sbro.emucorex.ui.theme.style.CircularProgressIndicator
 
 @Composable
 @OptIn(ExperimentalLayoutApi::class)

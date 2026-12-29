@@ -36,7 +36,6 @@ import androidx.compose.material.icons.rounded.Smartphone
 import androidx.compose.material.icons.rounded.SportsEsports
 import androidx.compose.material.icons.rounded.Update
 import com.sbro.emucorex.ui.theme.style.Button
-import androidx.compose.material3.CircularProgressIndicator
 import com.sbro.emucorex.ui.theme.style.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
@@ -80,6 +79,7 @@ import com.sbro.emucorex.ui.common.skipGamepadTextFieldFocus
 import com.sbro.emucorex.ui.theme.ScreenHorizontalPadding
 import com.sbro.emucorex.ui.theme.neon.neonButtonShape
 import com.sbro.emucorex.ui.theme.neon.neonShape
+import com.sbro.emucorex.ui.theme.style.CircularProgressIndicator
 import java.text.NumberFormat
 import java.util.Locale
 

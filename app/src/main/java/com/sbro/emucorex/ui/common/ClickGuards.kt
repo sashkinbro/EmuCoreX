@@ -6,6 +6,8 @@ package com.sbro.emucorex.ui.common
 import android.os.SystemClock
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import com.sbro.emucorex.core.AppMotion
+import com.sbro.emucorex.core.MotionKind
 import com.sbro.emucorex.core.UiSoundManager
 
 @Composable
@@ -32,7 +34,9 @@ private class ClickGate(
 
     fun tryAcquire(): Boolean {
         val now = SystemClock.elapsedRealtime()
-        if (now - lastClickTimestamp < debounceMillis) return false
+        // A slow change of screens leaves the old one under the finger for longer.
+        val pause = maxOf(debounceMillis, (debounceMillis * AppMotion.total(MotionKind.SCREENS)).toLong())
+        if (now - lastClickTimestamp < pause) return false
         lastClickTimestamp = now
         return true
     }

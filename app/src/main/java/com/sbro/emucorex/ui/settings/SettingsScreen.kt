@@ -130,7 +130,6 @@ import androidx.compose.material.icons.rounded.Wallpaper
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.Checkbox
 import com.sbro.emucorex.ui.theme.style.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import com.sbro.emucorex.ui.theme.style.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -260,6 +259,7 @@ import androidx.compose.foundation.border
 import androidx.compose.ui.unit.sp
 import com.sbro.emucorex.ui.common.FadingLazyColumn
 import com.sbro.emucorex.ui.common.fadingVerticalScroll
+import com.sbro.emucorex.ui.theme.style.CircularProgressIndicator
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 

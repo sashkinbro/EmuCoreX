@@ -6,6 +6,7 @@ package com.sbro.emucorex
 import android.app.Application
 import com.sbro.emucorex.core.AppAnalytics
 import com.sbro.emucorex.core.AppIconManager
+import com.sbro.emucorex.core.AppMotion
 import com.sbro.emucorex.core.CrashLogger
 import com.sbro.emucorex.core.NativeCrashArchive
 import com.sbro.emucorex.core.DeviceGpuInfoProvider
@@ -54,6 +55,7 @@ class EmuCoreXApp : Application() {
                 }
             }
         }
+        AppMotion.install(this, AppPreferences(this).getAnimationSpeedsSync())
         AppAnalytics.initialize(this)
         applicationScope.launch {
             try {

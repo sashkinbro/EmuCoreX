@@ -24,19 +24,23 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.FormatSize
 import androidx.compose.material.icons.rounded.Gamepad
 import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.Restore
+import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material.icons.rounded.Swipe
 import androidx.compose.material.icons.rounded.TouchApp
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.Wallpaper
 import androidx.compose.material.icons.rounded.ZoomOutMap
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -65,6 +69,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil3.compose.AsyncImage
 import com.sbro.emucorex.R
+import com.sbro.emucorex.core.AnimationSpeeds
+import com.sbro.emucorex.core.MotionKind
 import com.sbro.emucorex.core.UiSoundManager
 import com.sbro.emucorex.core.staysWhenScaled
 import com.sbro.emucorex.data.AppPreferences
@@ -97,6 +103,7 @@ import com.sbro.emucorex.ui.home.calculateHomeGridColumnCount
 import com.sbro.emucorex.ui.store.StoreEntryButton
 import com.sbro.emucorex.ui.theme.ScreenHorizontalPadding
 import com.sbro.emucorex.ui.theme.neon.neonShape
+import com.sbro.emucorex.ui.theme.style.CircularProgressIndicator
 import com.sbro.emucorex.ui.theme.style.Surface
 import kotlin.math.roundToInt
 
@@ -528,6 +535,63 @@ internal fun SettingsListBuilder<SettingsTabEnv>.customizationTab() {
             }
         }
     }
+    section("customization-animations", R.string.settings_animations_section) {
+        with(env) {
+            row(
+                "animation-speed",
+                searchAs(
+                    R.string.settings_animation_speed, R.string.settings_animation_speed_help,
+                    R.string.settings_animation_off, R.string.settings_animation_fast, R.string.settings_animation_slow
+                )
+            ) {
+                val names = listOf(
+                    R.string.settings_animation_off, R.string.settings_animation_very_fast, R.string.settings_animation_fast,
+                    R.string.settings_animation_normal, R.string.settings_animation_slow, R.string.settings_animation_very_slow
+                )
+                ChoiceSection(
+                    title = stringResource(R.string.settings_animation_speed),
+                    options = AnimationSpeeds.PRESETS.indices.map { it to stringResource(names[it]) },
+                    selectedValue = AnimationSpeeds.PRESETS.indexOf(uiState.animationSpeeds.all),
+                    onSelect = { viewModel.setAnimationSpeed(AnimationSpeeds.PRESETS[it]) },
+                    helpText = stringResource(R.string.settings_animation_speed_help),
+                    onResetToDefault = { viewModel.setAnimationSpeed(AnimationSpeeds.NORMAL) }
+                )
+            }
+            row(
+                "animation-separate",
+                searchAs(
+                    R.string.settings_animation_separate, R.string.settings_animation_screens, R.string.settings_animation_pages,
+                    R.string.settings_animation_windows, R.string.settings_animation_game_menu, R.string.settings_animation_decorations
+                )
+            ) {
+                val speeds = uiState.animationSpeeds
+                val changed = MotionKind.entries.count { speeds.of(it) != AnimationSpeeds.NORMAL }
+                FoldingListCard(
+                    key = "animation-separate",
+                    icon = Icons.Rounded.Speed,
+                    title = stringResource(R.string.settings_animation_separate),
+                    summary = if (changed == 0) stringResource(R.string.settings_animation_separate_none)
+                    else stringResource(R.string.settings_animation_separate_changed, changed)
+                ) {
+                    val off = stringResource(R.string.settings_animation_off)
+                    MotionKind.entries.forEach { kind ->
+                        SliderItem(
+                            icon = kind.icon,
+                            title = stringResource(kind.title),
+                            subtitle = "",
+                            value = speeds.of(kind),
+                            range = 0f..AnimationSpeeds.MAX,
+                            steps = 11,
+                            onValueChange = { viewModel.setAnimationSpeed(kind, it) },
+                            valueLabel = { if (it == 0f) off else "${formatTimes(it)}x" },
+                            helpText = stringResource(kind.help),
+                            onResetToDefault = { viewModel.setAnimationSpeed(kind, AnimationSpeeds.NORMAL) }
+                        )
+                    }
+                }
+            }
+        }
+    }
     soundSection(
         kind = UiSoundKind.BACKGROUND_MUSIC,
         icon = Icons.Rounded.GraphicEq,
@@ -565,6 +629,39 @@ internal fun SettingsListBuilder<SettingsTabEnv>.customizationTab() {
         }
     }
 }
+
+private val MotionKind.icon: ImageVector
+    get() = when (this) {
+        MotionKind.SCREENS -> Icons.Rounded.Layers
+        MotionKind.PAGES -> Icons.Rounded.Swipe
+        MotionKind.WINDOWS -> Icons.AutoMirrored.Rounded.OpenInNew
+        MotionKind.GAME_MENU -> Icons.Rounded.Gamepad
+        MotionKind.DECORATIONS -> Icons.Rounded.AutoAwesome
+    }
+
+@get:StringRes
+private val MotionKind.title: Int
+    get() = when (this) {
+        MotionKind.SCREENS -> R.string.settings_animation_screens
+        MotionKind.PAGES -> R.string.settings_animation_pages
+        MotionKind.WINDOWS -> R.string.settings_animation_windows
+        MotionKind.GAME_MENU -> R.string.settings_animation_game_menu
+        MotionKind.DECORATIONS -> R.string.settings_animation_decorations
+    }
+
+@get:StringRes
+private val MotionKind.help: Int
+    get() = when (this) {
+        MotionKind.SCREENS -> R.string.settings_animation_screens_help
+        MotionKind.PAGES -> R.string.settings_animation_pages_help
+        MotionKind.WINDOWS -> R.string.settings_animation_windows_help
+        MotionKind.GAME_MENU -> R.string.settings_animation_game_menu_help
+        MotionKind.DECORATIONS -> R.string.settings_animation_decorations_help
+    }
+
+/** 1, 1.5, 0.25: no zeros that say nothing. */
+private fun formatTimes(value: Float): String =
+    ((value * 100).roundToInt() / 100.0).toBigDecimal().stripTrailingZeros().toPlainString()
 
 private fun SettingsListBuilder<SettingsTabEnv>.soundSection(
     kind: UiSoundKind,

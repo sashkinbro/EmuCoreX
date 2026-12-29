@@ -93,7 +93,6 @@ import androidx.compose.material.icons.rounded.ViewModule
 import androidx.compose.material.icons.rounded.Warning
 import com.sbro.emucorex.ui.common.AppAlertDialog as AlertDialog
 import com.sbro.emucorex.ui.theme.style.Button
-import androidx.compose.material3.CircularProgressIndicator
 import com.sbro.emucorex.ui.theme.style.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -191,6 +190,7 @@ import com.sbro.emucorex.ui.theme.neon.neonButtonShape
 import com.sbro.emucorex.ui.common.FadingLazyColumn
 import com.sbro.emucorex.ui.common.FadingLazyVerticalGrid
 import com.sbro.emucorex.ui.common.fadingVerticalScroll
+import com.sbro.emucorex.ui.theme.style.CircularProgressIndicator
 
 @OptIn(ExperimentalLayoutApi::class)
 @SuppressLint("ConfigurationScreenWidthHeight", "FrequentlyChangingValue")

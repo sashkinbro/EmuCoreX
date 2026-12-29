@@ -113,6 +113,7 @@ import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.views.YouTube
 import com.sbro.emucorex.R
 import com.sbro.emucorex.core.GamepadManager
 import com.sbro.emucorex.core.LocalTvUiEnvironment
+import com.sbro.emucorex.core.motionPageFling
 import com.sbro.emucorex.data.compat.CompatibilityEntry
 import com.sbro.emucorex.data.compat.CompatibilityStatus
 import com.sbro.emucorex.ui.common.GameCoverArt
@@ -1100,6 +1101,7 @@ private fun ScreenshotViewerOverlay(
         ) {
             HorizontalPager(
                 state = pagerState,
+                flingBehavior = motionPageFling(pagerState),
                 modifier = Modifier.fillMaxSize()
             ) { page ->
                 Box(
@@ -1209,6 +1211,7 @@ private fun VideoPlayerOverlay(
         ) {
             HorizontalPager(
                 state = pagerState,
+                flingBehavior = motionPageFling(pagerState),
                 modifier = Modifier.fillMaxSize()
             ) { page ->
                 BoxWithConstraints(

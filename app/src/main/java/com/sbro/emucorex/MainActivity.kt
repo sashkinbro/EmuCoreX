@@ -36,6 +36,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.sbro.emucorex.core.AppLocaleManager
+import com.sbro.emucorex.core.AppMotion
 import com.sbro.emucorex.core.InterfaceScale
 import com.sbro.emucorex.core.GamepadManager
 import com.sbro.emucorex.core.KeyboardMouseManager
@@ -185,6 +186,15 @@ open class MainActivity : ComponentActivity() {
             preferences.interfaceScale.collect { scale ->
                 preferences.rememberInterfaceScale(scale)
                 InterfaceScale.apply(this@MainActivity, windowConfiguration, scale)
+            }
+        }
+
+        AppMotion.applyToDialogs(this)
+        lifecycleScope.launch {
+            preferences.animationSpeeds.collect { speeds ->
+                preferences.rememberAnimationSpeeds(speeds)
+                AppMotion.apply(speeds)
+                AppMotion.applyToDialogs(this@MainActivity)
             }
         }
 

@@ -31,6 +31,9 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
+import com.sbro.emucorex.core.AnimationSpeeds
+import com.sbro.emucorex.core.AppMotion
+import com.sbro.emucorex.core.MotionKind
 import com.sbro.emucorex.data.GameMenuMotionPart
 import com.sbro.emucorex.data.GameMenuMotionSpec
 import kotlin.math.roundToInt
@@ -44,7 +47,7 @@ internal fun gameMenuSideIsRight(): Boolean = LocalLayoutDirection.current == La
  * sits at, so "side" slides from that edge and "opposite" from the other one.
  */
 internal fun GameMenuMotionSpec.enterTransition(sideIsRight: Boolean = true, includeFade: Boolean = true): EnterTransition {
-    val part = enter
+    val part = enter.atPresentSpeed()
     if (part.durationMs <= 0) return EnterTransition.None
     var transition = EnterTransition.None
     when (part.from) {
@@ -61,7 +64,7 @@ internal fun GameMenuMotionSpec.enterTransition(sideIsRight: Boolean = true, inc
 }
 
 internal fun GameMenuMotionSpec.exitTransition(sideIsRight: Boolean = true, includeFade: Boolean = true): ExitTransition {
-    val part = exit
+    val part = exit.atPresentSpeed()
     if (part.durationMs <= 0) return ExitTransition.None
     var transition = ExitTransition.None
     when (part.from) {
@@ -89,7 +92,7 @@ internal fun GameMenuMotionSpec.exitTransition(sideIsRight: Boolean = true, incl
 internal fun AnimatedVisibilityScope.gameMenuFade(spec: GameMenuMotionSpec): Modifier {
     val alpha = transition.animateFloat(
         transitionSpec = {
-            val part = if (targetState == EnterExitState.Visible) spec.enter else spec.exit
+            val part = (if (targetState == EnterExitState.Visible) spec.enter else spec.exit).atPresentSpeed()
             if (part.fade && part.durationMs > 0) tween(part.fadeDurationMs()) else snap()
         },
         label = "gameMenuFade"
@@ -110,6 +113,11 @@ private fun horizontalSign(from: String, sideIsRight: Boolean): Int {
     val fromRight = (from == GameMenuMotionPart.FROM_SIDE) == sideIsRight
     return if (fromRight) 1 else -1
 }
+
+/** The part of [MotionKind.GAME_MENU]; the speed of all animations is added by Compose. */
+private fun GameMenuMotionPart.atPresentSpeed(): GameMenuMotionPart =
+    if (AppMotion.speeds.gameMenu == AnimationSpeeds.NORMAL) this
+    else copy(durationMs = AppMotion.millis(MotionKind.GAME_MENU, durationMs))
 
 /** The fade runs a little shorter than the movement, as the original slide did (170 ms slide, 120 ms fade). */
 private fun GameMenuMotionPart.fadeDurationMs(): Int =

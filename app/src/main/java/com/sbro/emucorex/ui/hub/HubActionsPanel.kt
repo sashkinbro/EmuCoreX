@@ -44,7 +44,6 @@ import androidx.compose.material.icons.rounded.BookmarkBorder
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Inventory2
 import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -74,6 +73,7 @@ import com.sbro.emucorex.ui.common.clickableBackdrop
 import com.sbro.emucorex.ui.common.fadingVerticalScroll
 import com.sbro.emucorex.ui.common.focusFrame
 import com.sbro.emucorex.ui.theme.neon.neonShape
+import com.sbro.emucorex.ui.theme.style.CircularProgressIndicator
 import com.sbro.emucorex.ui.theme.style.FilterChip
 import com.sbro.emucorex.ui.theme.style.IconButton
 import com.sbro.emucorex.ui.theme.style.Surface

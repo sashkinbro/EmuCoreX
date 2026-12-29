@@ -41,9 +41,11 @@ import com.sbro.emucorex.core.FrameGenerationManager
 import com.sbro.emucorex.core.FrameGenerationSettings
 import com.sbro.emucorex.core.GsHackDefaults
 import com.sbro.emucorex.core.MobileSocNameMapper
+import com.sbro.emucorex.core.MotionKind
 import com.sbro.emucorex.core.NativeApp
 import com.sbro.emucorex.core.PerformanceProfiles
 import com.sbro.emucorex.core.PerformancePresets
+import com.sbro.emucorex.core.motionDelay
 import com.sbro.emucorex.core.resolveAndroidGamePhase
 import com.sbro.emucorex.core.utils.RetroAchievementsHardcorePolicy
 import com.sbro.emucorex.core.utils.RetroAchievementsLiveStateManager
@@ -2755,7 +2757,7 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
         // keeps the game paused.
         resumeAfterMenuJob?.cancel()
         resumeAfterMenuJob = viewModelScope.launch {
-            delay(menuExitMillis.milliseconds)
+            motionDelay(MotionKind.GAME_MENU, menuExitMillis)
             synchronizePauseState()
             flushProfileWrites()
         }

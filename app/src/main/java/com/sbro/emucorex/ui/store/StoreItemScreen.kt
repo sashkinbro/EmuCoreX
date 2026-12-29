@@ -54,7 +54,6 @@ import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.Star
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import com.sbro.emucorex.ui.theme.style.LinearProgressIndicator
@@ -89,6 +88,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sbro.emucorex.R
+import com.sbro.emucorex.core.motionPageFling
 import com.sbro.emucorex.ui.common.SheetBackHandler
 import com.sbro.emucorex.data.store.InstalledStoreItem
 import com.sbro.emucorex.data.store.StoreFontPacks
@@ -111,6 +111,7 @@ import com.sbro.emucorex.ui.theme.style.OutlinedButton
 import com.sbro.emucorex.ui.theme.style.Surface
 import com.sbro.emucorex.ui.theme.style.TextButton
 import com.sbro.emucorex.ui.common.fadingVerticalScroll
+import com.sbro.emucorex.ui.theme.style.CircularProgressIndicator
 
 @Composable
 fun StoreItemScreen(
@@ -406,6 +407,7 @@ private fun StoreGallery(
             HorizontalPager(
                 state = pagerState,
                 pageSpacing = 10.dp,
+                flingBehavior = motionPageFling(pagerState),
                 modifier = Modifier.fillMaxWidth().height(height)
             ) { page ->
                 val file = images[page]

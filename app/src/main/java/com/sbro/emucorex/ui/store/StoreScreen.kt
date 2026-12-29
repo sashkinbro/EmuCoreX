@@ -75,6 +75,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sbro.emucorex.R
+import com.sbro.emucorex.core.AppMotion
+import com.sbro.emucorex.core.MotionKind
+import com.sbro.emucorex.core.motionPageFling
 import com.sbro.emucorex.data.store.InstalledStoreItem
 import com.sbro.emucorex.data.store.StoreCategory
 import com.sbro.emucorex.data.store.StoreItem
@@ -625,7 +628,7 @@ private fun StoreFeaturedCarousel(
                 delay(5000)
                 if (!held && !pagerState.isScrollInProgress) {
                     val next = (pagerState.currentPage + 1) % items.size
-                    if (motion) pagerState.animateScrollToPage(next, animationSpec = tween(650, easing = FastOutSlowInEasing))
+                    if (motion) pagerState.animateScrollToPage(next, animationSpec = tween(AppMotion.millis(MotionKind.PAGES, 650), easing = FastOutSlowInEasing))
                     else pagerState.scrollToPage(next)
                 }
             }
@@ -656,6 +659,7 @@ private fun StoreFeaturedCarousel(
                 state = pagerState,
                 pageSpacing = 10.dp,
                 pageSize = if (wide) PageSize.Fixed(pageWidth) else PageSize.Fill,
+                flingBehavior = motionPageFling(pagerState),
                 modifier = Modifier.fillMaxWidth()
             ) { page ->
                 val item = items[page]

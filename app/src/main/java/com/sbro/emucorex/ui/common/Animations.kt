@@ -41,6 +41,8 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
+import com.sbro.emucorex.core.AppMotion
+import com.sbro.emucorex.ui.theme.style.rememberWaitingClock
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -57,7 +59,7 @@ fun Modifier.shimmer(
         initialValue = -800f,
         targetValue = 1600f,
         animationSpec = infiniteRepeatable(
-            animation = tween(1500, easing = LinearEasing),
+            animation = tween(AppMotion.loopMillis(1500), easing = LinearEasing),
             repeatMode = RepeatMode.Restart
         ),
         label = "shimmerTranslate"
@@ -97,9 +99,8 @@ fun PremiumLoadingAnimation(
     size: Dp = 64.dp,
     color: Color = MaterialTheme.colorScheme.primary
 ) {
-    val transition = rememberInfiniteTransition(label = "EmuCoreXLoading")
     // One master clock in seconds; every part derives its motion from it.
-    val clock = transition.animateFloat(
+    val clock = if (AppMotion.off) rememberWaitingClock(12f) else rememberInfiniteTransition(label = "EmuCoreXLoading").animateFloat(
         initialValue = 0f,
         targetValue = 12f,
         animationSpec = infiniteRepeatable(tween(12_000, easing = LinearEasing), RepeatMode.Restart),

@@ -46,7 +46,6 @@ import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
 import com.sbro.emucorex.ui.theme.style.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import com.sbro.emucorex.ui.theme.style.IconButton
@@ -102,6 +101,7 @@ import kotlinx.coroutines.withContext
 import com.sbro.emucorex.ui.theme.neon.neonShape
 import com.sbro.emucorex.ui.theme.neon.neonButtonShape
 import com.sbro.emucorex.ui.common.FadingLazyColumn
+import com.sbro.emucorex.ui.theme.style.CircularProgressIndicator
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable

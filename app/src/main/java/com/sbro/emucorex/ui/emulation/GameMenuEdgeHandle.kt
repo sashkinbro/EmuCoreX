@@ -19,7 +19,6 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -32,7 +31,6 @@ import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -64,6 +62,10 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import com.sbro.emucorex.core.AppMotion
+import com.sbro.emucorex.core.MotionKind
+import com.sbro.emucorex.core.motionSpring
+import com.sbro.emucorex.core.runDecorationClock
 import com.sbro.emucorex.data.AppPreferences
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -155,9 +157,9 @@ internal fun GameMenuEdgeHandleHost(
         val gapPx = with(density) { (HandleTouchWidth + 4.dp).roundToPx() }
         AnimatedVisibility(
             visible = dockVisible,
-            enter = fadeIn(tween(160)) + scaleIn(tween(200), initialScale = 0.85f, transformOrigin = dockOrigin(look.left)) +
-                slideInHorizontally(tween(220)) { if (look.left) -it / 3 else it / 3 },
-            exit = fadeOut(tween(120)) + scaleOut(tween(140), targetScale = 0.9f, transformOrigin = dockOrigin(look.left)),
+            enter = fadeIn(tween(menuMillis(160))) + scaleIn(tween(menuMillis(200)), initialScale = 0.85f, transformOrigin = dockOrigin(look.left)) +
+                slideInHorizontally(tween(menuMillis(220))) { if (look.left) -it / 3 else it / 3 },
+            exit = fadeOut(tween(menuMillis(120))) + scaleOut(tween(menuMillis(140)), targetScale = 0.9f, transformOrigin = dockOrigin(look.left)),
             modifier = Modifier
                 .align(if (look.left) AbsoluteAlignment.TopLeft else AbsoluteAlignment.TopRight)
                 .layout { measurable, constraints ->
@@ -213,7 +215,7 @@ internal fun GameMenuEdgeHandle(
     var held by remember { mutableStateOf(false) }
     val shown by animateFloatAsState(
         targetValue = pulled,
-        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+        animationSpec = motionSpring(MotionKind.GAME_MENU, Spring.DampingRatioMediumBouncy, Spring.StiffnessMedium),
         label = "gameMenuHandlePull"
     )
     val progress = (shown / openDistancePx).coerceIn(0f, 1f)
@@ -321,8 +323,7 @@ internal fun GameMenuHandleGlyph(
             clock.floatValue = 0f
             return@LaunchedEffect
         }
-        val start = withFrameNanos { it }
-        while (true) withFrameNanos { clock.floatValue = (it - start) / 1_000_000_000f }
+        runDecorationClock { _, seconds -> clock.floatValue = seconds }
     }
     Canvas(modifier.size(width = (22f * scale).dp, height = (70f * scale).dp)) {
         if (skin != null) {
@@ -480,3 +481,5 @@ internal fun Modifier.closeQuickDockOnOutsideTap(guard: QuickDockTapGuard): Modi
             }
         }
     }
+
+private fun menuMillis(usual: Int): Int = AppMotion.millis(MotionKind.GAME_MENU, usual)

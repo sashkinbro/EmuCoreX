@@ -34,6 +34,7 @@ import androidx.compose.material3.Typography
 import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontFamily
+import com.sbro.emucorex.core.rememberMotionScheme
 import com.sbro.emucorex.data.theme.InstalledThemePackage
 import com.sbro.emucorex.data.theme.ThemeDecor
 import com.sbro.emucorex.data.theme.ThemeFont
@@ -249,6 +250,7 @@ fun EmuCoreXTheme(
     }.withTitleLetterSpacing(if (effectiveMode == ThemeMode.PACKAGE) extras.titleLetterSpacingSp else 0f)
     MaterialTheme(
         colorScheme = colorScheme,
+        motionScheme = rememberMotionScheme(),
         typography = typography,
         shapes = shapes
     ) {

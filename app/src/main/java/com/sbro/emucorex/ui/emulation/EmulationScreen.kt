@@ -129,7 +129,6 @@ import com.sbro.emucorex.ui.common.focusFrame
 import com.sbro.emucorex.ui.common.NameAndChoices
 import com.sbro.emucorex.ui.common.nameFocus
 import com.sbro.emucorex.ui.theme.style.Button
-import androidx.compose.material3.CircularProgressIndicator
 import com.sbro.emucorex.ui.theme.style.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -233,6 +232,7 @@ import com.sbro.emucorex.core.AndroidTouchHaptics
 import com.sbro.emucorex.core.UiSoundManager
 import com.sbro.emucorex.core.AndroidGyroscopeInput
 import com.sbro.emucorex.core.AndroidTouchHaptics.ButtonPhase
+import com.sbro.emucorex.core.AppMotion
 import com.sbro.emucorex.core.EmulatorBridge
 import com.sbro.emucorex.core.FrameGenerationPresentationMode
 import com.sbro.emucorex.core.FrameGenerationRefreshRate
@@ -243,7 +243,9 @@ import com.sbro.emucorex.core.GamepadManager
 import com.sbro.emucorex.core.LeftStickDpadMapper
 import com.sbro.emucorex.core.KeyboardMouseManager
 import com.sbro.emucorex.core.LocalTvUiEnvironment
+import com.sbro.emucorex.core.MotionKind
 import com.sbro.emucorex.core.buildUpscaleOptions
+import com.sbro.emucorex.core.motionDelay
 import com.sbro.emucorex.core.upscaleKeyToMultiplier
 import com.sbro.emucorex.core.upscaleMultiplierValue
 import com.sbro.emucorex.core.utils.RetroAchievementsLiveStateManager
@@ -314,6 +316,7 @@ import com.sbro.emucorex.ui.theme.neon.NeonCrtOverlay
 import com.sbro.emucorex.ui.theme.neon.neonShape
 import com.sbro.emucorex.ui.theme.neon.neonShapeCorners
 import com.sbro.emucorex.ui.theme.neon.neonChipShape
+import com.sbro.emucorex.ui.theme.style.CircularProgressIndicator
 
 private val DISC_SWAP_MIME_TYPES = arrayOf(
     "application/octet-stream",
@@ -2210,7 +2213,7 @@ fun EmulationScreen(
             scope.launch {
                 // Let the dock fade first; PixelCopy only reads the game surface, but a short
                 // pause keeps the feedback after the panel is gone.
-                kotlinx.coroutines.delay(160)
+                motionDelay(MotionKind.GAME_MENU, 160)
                 val saved = surface != null && captureGameScreenshot(context, surface, title)
                 Toast.makeText(context, if (saved) screenshotSaved else screenshotFailed, Toast.LENGTH_SHORT).show()
             }
@@ -2254,8 +2257,8 @@ fun EmulationScreen(
         }
         AnimatedVisibility(
             visible = gameMenuEdgeHandle && !uiState.showMenu && !showControlsEditor,
-            enter = fadeIn(tween(220)),
-            exit = fadeOut(tween(140)),
+            enter = fadeIn(tween(AppMotion.millis(MotionKind.GAME_MENU, 220))),
+            exit = fadeOut(tween(AppMotion.millis(MotionKind.GAME_MENU, 140))),
             // Above the performance stats (30), so the quick dock is never drawn under them; below toasts and the menu.
             modifier = Modifier.fillMaxSize().zIndex(31f)
         ) {

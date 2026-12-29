@@ -57,6 +57,7 @@ import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsPropertyKey
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.semantics.semantics
+import com.sbro.emucorex.core.AppMotion
 import kotlinx.coroutines.delay
 import kotlin.math.abs
 import kotlin.time.Duration.Companion.milliseconds
@@ -111,7 +112,7 @@ internal fun tvBackToTop(scrolled: Boolean, onTop: () -> Unit): Boolean {
     LaunchedEffect(scrolled) {
         if (scrolled || !going) return@LaunchedEffect
         going = false
-        delay(TOP_REACHED)
+        delay(TOP_REACHED * AppMotion.scaleFactor.toDouble().coerceAtLeast(1.0))
         page.goThere()
     }
     return true

@@ -51,7 +51,6 @@ import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material.icons.rounded.Save
 import com.sbro.emucorex.ui.common.AppAlertDialog as AlertDialog
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import com.sbro.emucorex.ui.common.focusFrame
 import com.sbro.emucorex.ui.theme.style.FilterChip
 import com.sbro.emucorex.ui.theme.style.FilledTonalButton
@@ -106,6 +105,7 @@ import com.sbro.emucorex.ui.common.FadingLazyColumn
 import com.sbro.emucorex.ui.common.fadingHorizontalScroll
 import com.sbro.emucorex.ui.common.fadingVerticalScroll
 import com.sbro.emucorex.ui.common.rememberDebouncedClick
+import com.sbro.emucorex.ui.theme.style.CircularProgressIndicator
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable

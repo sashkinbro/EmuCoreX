@@ -51,6 +51,7 @@ import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.crossfade
 import com.sbro.emucorex.R
+import com.sbro.emucorex.core.AppMotion
 import com.sbro.emucorex.data.hub.HubRepository
 import com.sbro.emucorex.data.store.StoreFile
 import com.sbro.emucorex.data.store.StoreItem
@@ -174,7 +175,7 @@ internal fun StoreImage(
             }
             if (model != null) {
                 AsyncImage(
-                    model = ImageRequest.Builder(context).data(model).crossfade(true).build(),
+                    model = ImageRequest.Builder(context).data(model).crossfade((200 * AppMotion.scaleFactor).toInt()).build(),
                     contentDescription = contentDescription,
                     contentScale = contentScale,
                     alignment = alignment,
@@ -189,7 +190,7 @@ internal fun StoreImage(
             val alpha = transition.animateFloat(
                 initialValue = 0.04f,
                 targetValue = 0.2f,
-                animationSpec = infiniteRepeatable(tween(900), RepeatMode.Reverse),
+                animationSpec = infiniteRepeatable(tween(AppMotion.loopMillis(900)), RepeatMode.Reverse),
                 label = "store-shimmer-alpha"
             )
             // Read in the draw phase: the shimmer redraws only, without recomposing the card every frame.
@@ -411,7 +412,7 @@ internal fun StoreSkeletonCard(modifier: Modifier = Modifier) {
     val alpha by transition.animateFloat(
         initialValue = 0.35f,
         targetValue = 0.8f,
-        animationSpec = infiniteRepeatable(tween(800), RepeatMode.Reverse),
+        animationSpec = infiniteRepeatable(tween(AppMotion.loopMillis(800)), RepeatMode.Reverse),
         label = "store-skeleton-alpha"
     )
     Surface(

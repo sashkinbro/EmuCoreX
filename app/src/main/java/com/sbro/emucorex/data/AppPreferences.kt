@@ -16,6 +16,7 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.sbro.emucorex.core.AnimationSpeeds
 import com.sbro.emucorex.core.AudioDefaults
 import com.sbro.emucorex.core.DisplayResolution
 import com.sbro.emucorex.core.EmulatorBridge
@@ -857,6 +858,7 @@ class AppPreferences(private val context: Context) {
         private val APP_FONT_CHOICE = intPreferencesKey("app_font_choice")
         private val APP_FONT_SCALE = floatPreferencesKey("app_font_scale")
         private val INTERFACE_SCALE = floatPreferencesKey("interface_scale")
+        private val ANIMATION_SPEEDS = stringPreferencesKey("animation_speeds")
         private val CUSTOM_FONT_NAME = stringPreferencesKey("custom_font_name")
         private val STORE_FONT_ID = stringPreferencesKey("store_font_id")
         private val CUSTOM_FONT_REVISION = intPreferencesKey("custom_font_revision")
@@ -1340,6 +1342,10 @@ class AppPreferences(private val context: Context) {
         .map { prefs -> readInterfaceScale(prefs) }
         .distinctUntilChanged()
 
+    val animationSpeeds: Flow<AnimationSpeeds> = context.dataStore.data
+        .map { prefs -> AnimationSpeeds.decode(prefs[ANIMATION_SPEEDS]) }
+        .distinctUntilChanged()
+
     val customFontName: Flow<String?> = context.dataStore.data
         .map { prefs -> prefs[CUSTOM_FONT_NAME]?.takeIf(String::isNotBlank) }
         .distinctUntilChanged()
@@ -1709,6 +1715,17 @@ class AppPreferences(private val context: Context) {
 
     fun rememberInterfaceScale(scale: Float) {
         if (scale != getInterfaceScaleSync()) localePrefs.edit().putFloat("interface_scale", scale).apply()
+    }
+
+    suspend fun setAnimationSpeeds(speeds: AnimationSpeeds) {
+        context.dataStore.edit { it[ANIMATION_SPEEDS] = speeds.encode() }
+    }
+
+    /** A copy of [animationSpeeds] for the start of the app: its first screen already moves at the chosen speed. */
+    fun getAnimationSpeedsSync(): AnimationSpeeds = AnimationSpeeds.decode(localePrefs.getString("animation_speeds", null))
+
+    fun rememberAnimationSpeeds(speeds: AnimationSpeeds) {
+        if (speeds != getAnimationSpeedsSync()) localePrefs.edit().putString("animation_speeds", speeds.encode()).apply()
     }
 
     suspend fun setHomeGridScale(scale: Float) {
@@ -5445,6 +5462,7 @@ class AppPreferences(private val context: Context) {
             put("appFontChoice", prefs[APP_FONT_CHOICE] ?: AppFontChoice.SYSTEM.preferenceValue)
             put("appFontScale", (prefs[APP_FONT_SCALE] ?: DEFAULT_APP_FONT_SCALE).toDouble())
             put("interfaceScale", readInterfaceScale(prefs).toDouble())
+            put("animationSpeeds", AnimationSpeeds.decode(prefs[ANIMATION_SPEEDS]).encode())
             put("customFontName", prefs[CUSTOM_FONT_NAME])
             put("uiSounds", encodeUiSounds(readUiSoundSettings(prefs)))
             put("homeGridScale", (prefs[HOME_GRID_SCALE] ?: DEFAULT_HOME_GRID_SCALE).toDouble())
@@ -5903,6 +5921,7 @@ class AppPreferences(private val context: Context) {
             prefs[APP_FONT_SCALE] = json.optDouble("appFontScale", DEFAULT_APP_FONT_SCALE.toDouble())
                 .toFloat().coerceIn(MIN_APP_FONT_SCALE, MAX_APP_FONT_SCALE)
             prefs[INTERFACE_SCALE] = safeInterfaceScale(json.optDouble("interfaceScale", DEFAULT_INTERFACE_SCALE.toDouble()).toFloat())
+            prefs[ANIMATION_SPEEDS] = AnimationSpeeds.decode(json.optString("animationSpeeds")).encode()
             json.optString("customFontName").trim().takeIf(String::isNotEmpty)?.let {
                 prefs[CUSTOM_FONT_NAME] = it
             } ?: prefs.remove(CUSTOM_FONT_NAME)

@@ -49,7 +49,6 @@ import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material3.CircularProgressIndicator
 import com.sbro.emucorex.ui.common.focusFrame
 import com.sbro.emucorex.ui.theme.style.FilterChip
 import androidx.compose.material3.Icon
@@ -105,6 +104,7 @@ import java.util.Locale
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import com.sbro.emucorex.ui.common.FadingLazyVerticalGrid
+import com.sbro.emucorex.ui.theme.style.CircularProgressIndicator
 
 private data class GameDbAddFixTarget(
     val serial: String,

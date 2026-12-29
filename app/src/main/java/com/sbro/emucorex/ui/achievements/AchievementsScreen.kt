@@ -77,7 +77,6 @@ import com.sbro.emucorex.ui.common.cardOutline
 import com.sbro.emucorex.ui.common.focusFrame
 import com.sbro.emucorex.ui.theme.style.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -145,6 +144,7 @@ import kotlin.time.Duration.Companion.milliseconds
 import com.sbro.emucorex.ui.theme.neon.neonShape
 import com.sbro.emucorex.ui.common.FadingLazyColumn
 import com.sbro.emucorex.ui.common.fadingVerticalScroll
+import com.sbro.emucorex.ui.theme.style.CircularProgressIndicator
 
 private data class HubContentState(
     val isLoading: Boolean = true,

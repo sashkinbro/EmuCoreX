@@ -21,13 +21,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import com.sbro.emucorex.core.runDecorationClock
 import com.sbro.emucorex.data.theme.LiveShader
 import java.io.File
 import kotlin.math.max
@@ -72,15 +72,12 @@ fun ShaderThemeBackground(
     if (mayAnimate) {
         LaunchedEffect(shader) {
             val frameNanos = 1_000_000_000L / shader.fps
-            val start = withFrameNanos { it }
-            var shown = start
-            while (true) {
-                withFrameNanos { now ->
-                    // Frames between theme ticks change nothing, so the background is not redrawn.
-                    if (now - shown >= frameNanos - 2_000_000L) {
-                        shown = now
-                        time.floatValue = THEME_SHADER_STILL_TIME + (now - start) / 1_000_000_000f * shader.speed
-                    }
+            var shown = 0L
+            runDecorationClock { now, seconds ->
+                // Frames between theme ticks change nothing, so the background is not redrawn.
+                if (now - shown >= frameNanos - 2_000_000L) {
+                    shown = now
+                    time.floatValue = THEME_SHADER_STILL_TIME + seconds * shader.speed
                 }
             }
         }
