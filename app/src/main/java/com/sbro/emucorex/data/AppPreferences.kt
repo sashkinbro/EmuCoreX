@@ -938,14 +938,14 @@ class AppPreferences(private val context: Context) {
             "memory_card_slot_1", "memory_card_slot_2",
             "age_signals_install_id", "welcome_dialog_shown", "hardware_warning_shown", "mediatek_settings_notice_shown",
             "in_app_review_qualifying_session_count", "in_app_review_total_active_play_time_ms",
-            "in_app_review_last_attempt_at_ms", "in_app_review_requested", "pro_reminder_last_shown_at_ms",
+            "in_app_review_last_attempt_at_ms", "in_app_review_requested", "pro_reminder_last_shown_at_ms", "pro_reminder_dismiss_streak",
             "fps_overlay_driver_metric_migrated",
             "achievements_account_progress_json", "achievements_account_progress_username",
             "achievements_account_progress_updated_at"
         )
 
         internal fun survivesSettingsReset(key: Preferences.Key<*>): Boolean =
-            key.name in SETTINGS_RESET_KEPT_NAMES || key.name.startsWith("pro_promo_hidden_until_")
+            key.name in SETTINGS_RESET_KEPT_NAMES || key.name.startsWith("pro_promo_")
         private val PERFORMANCE_PROFILE = intPreferencesKey("performance_profile")
         private val LANGUAGE_TAG = stringPreferencesKey("language_tag")
         private val ASPECT_RATIO = intPreferencesKey("aspect_ratio")
