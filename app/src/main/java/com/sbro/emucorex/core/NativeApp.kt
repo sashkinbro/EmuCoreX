@@ -788,38 +788,13 @@ object NativeApp {
             factory.init(null as java.security.KeyStore?)
             val trustManager = factory.trustManagers.filterIsInstance<X509TrustManager>().firstOrNull() ?: return
 
-            val pemBundle = buildString {
-                trustManager.acceptedIssuers
-                    .distinctBy { certificateFingerprint(it) }
-                    .forEachIndexed { index, certificate ->
-                        if (index > 0) append('\n')
-                        append(certificate.toPemBlock())
-                    }
-            }
+            val pemBundle = pemBundleOf(trustManager.acceptedIssuers.asList())
 
             if (pemBundle.isBlank()) return
             if (target.exists() && runCatching { target.readText() }.getOrNull() == pemBundle) return
             target.writeText(pemBundle)
         } catch (error: Exception) {
             Log.w(TAG, "Failed to export Android CA bundle", error)
-        }
-    }
-
-    private fun certificateFingerprint(certificate: X509Certificate): String =
-        runCatching { certificate.encoded.joinToString(separator = "") { "%02x".format(it) } }
-            .getOrDefault(certificate.subjectX500Principal.name)
-
-    private fun X509Certificate.toPemBlock(): String {
-        val encoded = try {
-            encoded
-        } catch (_: CertificateEncodingException) {
-            return ""
-        }
-        val base64 = Base64.getMimeEncoder(64, "\n".toByteArray()).encodeToString(encoded)
-        return buildString {
-            appendLine("-----BEGIN CERTIFICATE-----")
-            appendLine(base64)
-            append("-----END CERTIFICATE-----")
         }
     }
 }
@@ -833,3 +808,21 @@ data class NativeMemoryCardInfo(
     val sizeBytes: Long,
     val formatted: Boolean
 )
+
+/** Runs at every start before the first frame: the ready blocks are compared, never formatted byte by byte. */
+internal fun pemBundleOf(certificates: List<X509Certificate>): String =
+    certificates.map { it.toPemBlock() }.filter { it.isNotEmpty() }.distinct().joinToString("\n")
+
+private fun X509Certificate.toPemBlock(): String {
+    val encoded = try {
+        encoded
+    } catch (_: CertificateEncodingException) {
+        return ""
+    }
+    val base64 = Base64.getMimeEncoder(64, "\n".toByteArray()).encodeToString(encoded)
+    return buildString {
+        appendLine("-----BEGIN CERTIFICATE-----")
+        appendLine(base64)
+        append("-----END CERTIFICATE-----")
+    }
+}
