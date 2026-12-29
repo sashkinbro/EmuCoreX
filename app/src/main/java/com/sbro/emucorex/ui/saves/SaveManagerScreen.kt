@@ -47,6 +47,7 @@ import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.FolderZip
 import androidx.compose.material.icons.rounded.Gamepad
 import androidx.compose.material.icons.rounded.PhoneAndroid
+import androidx.compose.material.icons.rounded.SportsEsports
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material.icons.rounded.Tune
@@ -822,12 +823,20 @@ private fun SaveGameCard(
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                GameCoverArt(
-                    coverPath = game.cover,
-                    fallbackTitle = game.title,
-                    modifier = Modifier.width(46.dp).aspectRatio(GameCoverAspectRatio).clip(neonShape(8.dp)),
-                    contentScale = ContentScale.Fit
-                )
+                val coverModifier = Modifier.width(46.dp).aspectRatio(GameCoverAspectRatio).clip(neonShape(8.dp))
+                if (game.cover.isNullOrBlank()) {
+                    // The title does not fit here and stands beside it anyway.
+                    Box(coverModifier.background(MaterialTheme.colorScheme.primary.copy(alpha = 0.10f)), contentAlignment = Alignment.Center) {
+                        Icon(Icons.Rounded.SportsEsports, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp))
+                    }
+                } else {
+                    GameCoverArt(
+                        coverPath = game.cover,
+                        fallbackTitle = game.title,
+                        modifier = coverModifier,
+                        contentScale = ContentScale.Fit
+                    )
+                }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text(
                         text = game.title,
@@ -919,33 +928,17 @@ private fun SaveTile(
                         .padding(horizontal = 10.dp, vertical = 4.dp)
                 )
             }
-            Column(Modifier.padding(horizontal = 10.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Column {
-                    Text(
-                        text = formatSaveEntryDate(entry.lastModified),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = scheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text(cardSizeText(entry.sizeBytes), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    FilledTonalButton(
-                        onClick = onLoadClick,
-                        enabled = entry.canLoad,
-                        shape = neonButtonShape(),
-                        contentPadding = PaddingValues(horizontal = 8.dp),
-                        modifier = Modifier.weight(1f).height(40.dp)
-                    ) {
-                        Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(4.dp))
+            Column(Modifier.padding(horizontal = 10.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
                         Text(
-                            text = stringResource(R.string.save_manager_load_action),
-                            style = MaterialTheme.typography.labelMedium,
+                            text = formatSaveEntryDate(entry.lastModified),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = scheme.onSurface,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
+                        Text(cardSizeText(entry.sizeBytes), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
                     }
                     IconButton(onClick = onDeleteClick, modifier = Modifier.size(40.dp)) {
                         Icon(
@@ -953,6 +946,22 @@ private fun SaveTile(
                             tint = scheme.error, modifier = Modifier.size(20.dp)
                         )
                     }
+                }
+                FilledTonalButton(
+                    onClick = onLoadClick,
+                    enabled = entry.canLoad,
+                    shape = neonButtonShape(),
+                    contentPadding = PaddingValues(horizontal = 8.dp),
+                    modifier = Modifier.fillMaxWidth().height(40.dp)
+                ) {
+                    Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text(
+                        text = stringResource(R.string.save_manager_load_action),
+                        style = MaterialTheme.typography.labelLarge,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
             }
         }
