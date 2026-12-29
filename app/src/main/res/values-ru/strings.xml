@@ -1764,6 +1764,8 @@
     <string name="settings_game_menu_preview_section">Предварительный просмотр меню</string>
     <string name="settings_game_menu_tabs_section">Вкладки и их порядок</string>
     <string name="settings_game_menu_required">Обязательно</string>
+    <string name="settings_move_up">Переместить вверх</string>
+    <string name="settings_move_down">Переместить вниз</string>
     <string name="settings_game_menu_session_safety_note">«Пауза / Продолжить» и «Выход» убрать нельзя, чтобы из игрового меню всегда можно было вернуться или выйти.</string>
     <string name="settings_game_menu_section_save_states">Панель слотов сохранения</string>
     <string name="settings_game_menu_section_auto_save">Панель автосохранения</string>
@@ -1780,7 +1782,6 @@
     </plurals>
     <string name="settings_customization_drawer_section">Боковое меню</string>
     <string name="settings_customization_drawer_summary">Выберите, какие пункты показывать в боковом меню. Скрытые разделы останутся доступны в других местах приложения.</string>
-    <string name="settings_customization_drawer_other">Навигация и сообщество</string>
     <string name="settings_customization_drawer_required_note">«Библиотека» и «Настройки приложения» доступны всегда, чтобы вы не потеряли доступ к разделам.</string>
     <string name="settings_customization_touch_style_arcade">Аркадный</string>
     <string name="settings_customization_touch_style_minimal">Минималистичный</string>

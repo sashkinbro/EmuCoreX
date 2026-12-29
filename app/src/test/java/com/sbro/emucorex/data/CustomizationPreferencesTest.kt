@@ -171,4 +171,17 @@ class CustomizationPreferencesTest {
             hidden
         )
     }
+
+    @Test
+    fun drawerOrderKeepsEveryItemOnceAndPutsNewOnesInTheirPlace() {
+        assertEquals(DefaultDrawerItemOrder, sanitizeDrawerItemOrder(null))
+        assertEquals(DrawerItemId.entries.toSet(), DefaultDrawerItemOrder.toSet())
+        val moved = DefaultDrawerItemOrder.toMutableList().apply { add(0, removeAt(indexOf(DrawerItemId.HUB))) }
+        assertEquals(moved, sanitizeDrawerItemOrder(moved.joinToString(",") { it.name }))
+        val unknown = (moved - DrawerItemId.PROJECTS).joinToString(",") { it.name }
+        val filled = sanitizeDrawerItemOrder("$unknown,HUB,NOTHING")
+        assertEquals(DrawerItemId.entries.size, filled.size)
+        assertEquals(DrawerItemId.DATA_TRANSFER, filled[filled.indexOf(DrawerItemId.PROJECTS) - 1])
+        assertEquals(DrawerItemId.HUB, DrawerGroupId.QUICK.ordered(filled).first())
+    }
 }

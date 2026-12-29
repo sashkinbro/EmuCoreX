@@ -151,8 +151,37 @@ enum class DrawerItemId(val required: Boolean = false) {
     APP_SETTINGS(required = true),
     SUPPORTED_FORMATS,
     FEEDBACK,
-    DISCORD
+    DISCORD,
+    PROJECTS(required = true)
 }
+
+/** The parts of the drawer, with their items in the order they have until the user changes it. */
+enum class DrawerGroupId(val items: List<DrawerItemId>) {
+    QUICK(
+        listOf(
+            DrawerItemId.LIBRARY, DrawerItemId.CATALOG_SEARCH, DrawerItemId.HUB, DrawerItemId.ACHIEVEMENTS,
+            DrawerItemId.PROFILE, DrawerItemId.PLAY_TIME, DrawerItemId.DISCORD
+        )
+    ),
+    LAUNCH(listOf(DrawerItemId.LAUNCH_GAME, DrawerItemId.LAUNCH_BIOS, DrawerItemId.PS2_MODE)),
+    TOOLS(
+        listOf(
+            DrawerItemId.MEMORY_CARDS, DrawerItemId.GAME_SETTINGS, DrawerItemId.TEXTURE_MANAGER,
+            DrawerItemId.CHEAT_MANAGER, DrawerItemId.SAVE_STATES
+        )
+    ),
+    APP(
+        listOf(
+            DrawerItemId.APP_SETTINGS, DrawerItemId.SUPPORTED_FORMATS, DrawerItemId.DATA_TRANSFER,
+            DrawerItemId.PROJECTS, DrawerItemId.FEEDBACK, DrawerItemId.RESET_SETTINGS
+        )
+    );
+
+    /** Its items as [order] has them. */
+    fun ordered(order: List<DrawerItemId>): List<DrawerItemId> = items.sortedBy(order::indexOf)
+}
+
+val DefaultDrawerItemOrder: List<DrawerItemId> = DrawerGroupId.entries.flatMap(DrawerGroupId::items)
 
 enum class GameMenuSectionId(val tab: GameMenuTabId) {
     SAVE_STATES(GameMenuTabId.SESSION),
@@ -210,6 +239,19 @@ fun sanitizeHiddenDrawerItems(raw: String?): Set<DrawerItemId> = raw.orEmpty()
     }
     .filterNot(DrawerItemId::required)
     .toSet()
+
+/** Every item once; one that the stored order does not know yet stands after the one it follows by default. */
+fun sanitizeDrawerItemOrder(raw: String?): List<DrawerItemId> {
+    val order = raw.orEmpty()
+        .split(',')
+        .mapNotNull { token -> DrawerItemId.entries.firstOrNull { it.name == token.trim().uppercase() } }
+        .distinct()
+        .toMutableList()
+    DefaultDrawerItemOrder.forEachIndexed { index, item ->
+        if (item !in order) order.add(if (index == 0) 0 else order.indexOf(DefaultDrawerItemOrder[index - 1]) + 1, item)
+    }
+    return order
+}
 
 fun sanitizeGameMenuSectionOrder(raw: String?): List<GameMenuSectionId> {
     val stored = raw.orEmpty()

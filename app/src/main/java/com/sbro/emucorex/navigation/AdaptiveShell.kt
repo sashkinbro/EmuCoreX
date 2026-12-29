@@ -3,6 +3,11 @@
 
 package com.sbro.emucorex.navigation
 
+import com.sbro.emucorex.data.DefaultDrawerItemOrder
+import com.sbro.emucorex.data.DrawerGroupId
+import com.sbro.emucorex.ui.settings.drawerItemIcon
+import com.sbro.emucorex.ui.settings.drawerItemLabel
+import com.sbro.emucorex.ui.settings.title
 import android.annotation.SuppressLint
 import android.view.KeyEvent as AndroidKeyEvent
 import androidx.activity.compose.BackHandler
@@ -33,26 +38,9 @@ import androidx.compose.foundation.gestures.BringIntoViewSpec
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Home
-import androidx.compose.material.icons.rounded.Apps
-import androidx.compose.material.icons.rounded.Restore
-import androidx.compose.material.icons.rounded.Description
-import androidx.compose.material.icons.rounded.DeveloperBoard
-import androidx.compose.material.icons.rounded.FolderZip
-import androidx.compose.material.icons.rounded.Forum
-import androidx.compose.material.icons.rounded.Gamepad
-import androidx.compose.material.icons.rounded.RateReview
 import androidx.compose.material.icons.rounded.Menu
-import androidx.compose.material.icons.rounded.Newspaper
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Person
-import androidx.compose.material.icons.rounded.Timer
-import androidx.compose.material.icons.rounded.ViewCarousel
-import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material.icons.rounded.Star
-import androidx.compose.material.icons.rounded.SwapVert
-import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.DrawerState
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.HorizontalDivider
@@ -101,7 +89,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
-import com.sbro.emucorex.ui.memorycards.MemoryCardIcon
 import com.sbro.emucorex.R
 import com.sbro.emucorex.core.GamepadManager
 import com.sbro.emucorex.core.LocalTvUiEnvironment
@@ -181,12 +168,14 @@ fun AdaptiveShell(
     val tvUiEnabled = LocalTvUiEnvironment.current.enabled
     val preferences = remember(context) { AppPreferences(context) }
     val hiddenDrawerItems by preferences.hiddenDrawerItems.collectAsState(initial = emptySet())
+    val drawerItemOrder by preferences.drawerItemOrder.collectAsState(initial = DefaultDrawerItemOrder)
     val drawerVisualStyle by preferences.drawerVisualStyle.collectAsState(initial = DrawerVisualStyle.CLASSIC)
     val navContent: @Composable () -> Unit = {
         SideNavigation(
             selected = selected,
             isProUnlocked = isProUnlocked,
             hiddenDrawerItems = hiddenDrawerItems,
+            drawerItemOrder = drawerItemOrder,
             drawerVisualStyle = drawerVisualStyle,
             onNavigateHome = onNavigateHome,
             onNavigateSearch = onNavigateSearch,
@@ -220,57 +209,41 @@ fun AdaptiveShell(
     }
     if (tvUiEnabled) {
         var showResetDialog by remember { mutableStateOf(false) }
-        fun item(id: DrawerItemId, icon: ImageVector, label: String, onClick: (() -> Unit)?, destination: PrimaryDestination? = null, destructive: Boolean = false) =
-            onClick?.takeIf { id.required || id !in hiddenDrawerItems }?.let {
-                TvMenuItem(icon, label, selected = destination == selected, destructive = destructive, onClick = it)
-            }
+        val actions = mapOf(
+            DrawerItemId.LIBRARY to onNavigateHome,
+            DrawerItemId.CATALOG_SEARCH to onNavigateSearch,
+            DrawerItemId.HUB to onNavigateHub,
+            DrawerItemId.ACHIEVEMENTS to onNavigateAchievements,
+            DrawerItemId.PROFILE to onNavigateProfile,
+            DrawerItemId.PLAY_TIME to onNavigatePlayTime,
+            DrawerItemId.DISCORD to onNavigateDiscord,
+            DrawerItemId.LAUNCH_GAME to onLaunchGame,
+            DrawerItemId.LAUNCH_BIOS to onLaunchBios,
+            DrawerItemId.PS2_MODE to onOpenPs2Mode,
+            DrawerItemId.MEMORY_CARDS to onNavigateMemoryCardManager,
+            DrawerItemId.GAME_SETTINGS to onNavigateGameSettingsManager,
+            DrawerItemId.TEXTURE_MANAGER to onNavigateTextureManager,
+            DrawerItemId.CHEAT_MANAGER to onNavigateCheatManager,
+            DrawerItemId.SAVE_STATES to onNavigateSaveManager,
+            DrawerItemId.APP_SETTINGS to onNavigateSettings,
+            DrawerItemId.SUPPORTED_FORMATS to onNavigateFormats,
+            DrawerItemId.DATA_TRANSFER to onNavigateDataTransfer,
+            DrawerItemId.PROJECTS to onNavigateProjects,
+            DrawerItemId.FEEDBACK to onNavigateFeedback,
+            DrawerItemId.RESET_SETTINGS to onResetAllSettings?.let { { showResetDialog = true } }
+        )
         TvShell(
-            sections = listOf(
+            sections = DrawerGroupId.entries.map { group ->
                 TvMenuSection(
-                    stringResource(R.string.shell_quick_actions),
-                    listOfNotNull(
-                        item(DrawerItemId.LIBRARY, Icons.Rounded.Home, stringResource(R.string.shell_library), onNavigateHome, PrimaryDestination.Home),
-                        item(DrawerItemId.CATALOG_SEARCH, Icons.Rounded.Search, stringResource(R.string.shell_catalog_search), onNavigateSearch, PrimaryDestination.Search),
-                        item(DrawerItemId.HUB, Icons.Rounded.Newspaper, stringResource(R.string.hub_title), onNavigateHub, PrimaryDestination.Hub),
-                        item(DrawerItemId.ACHIEVEMENTS, Icons.Rounded.Star, stringResource(R.string.settings_achievements_tab), onNavigateAchievements, PrimaryDestination.Achievements),
-                        item(DrawerItemId.PROFILE, Icons.Rounded.Person, stringResource(R.string.profile_title), onNavigateProfile, PrimaryDestination.Profile),
-                        item(DrawerItemId.PLAY_TIME, Icons.Rounded.Timer, stringResource(R.string.nav_play_time), onNavigatePlayTime, PrimaryDestination.PlayTime),
-                        item(DrawerItemId.DISCORD, Icons.Rounded.Forum, stringResource(R.string.discord_title), onNavigateDiscord, PrimaryDestination.Discord)
-                    )
-                ),
-                TvMenuSection(
-                    stringResource(R.string.shell_executables_section),
-                    listOfNotNull(
-                        item(DrawerItemId.LAUNCH_GAME, Icons.Rounded.PlayArrow, stringResource(R.string.shell_launch_game), onLaunchGame),
-                        item(DrawerItemId.LAUNCH_BIOS, Icons.Rounded.DeveloperBoard, stringResource(R.string.shell_launch_bios), onLaunchBios),
-                        item(DrawerItemId.PS2_MODE, Icons.Rounded.ViewCarousel, stringResource(R.string.shell_ps2_mode), onOpenPs2Mode)
-                    )
-                ),
-                TvMenuSection(
-                    stringResource(R.string.shell_tools_section),
-                    listOfNotNull(
-                        item(DrawerItemId.MEMORY_CARDS, MemoryCardIcon, stringResource(R.string.shell_memory_cards), onNavigateMemoryCardManager),
-                        item(DrawerItemId.GAME_SETTINGS, Icons.Rounded.Tune, stringResource(R.string.shell_game_settings_manager), onNavigateGameSettingsManager),
-                        item(DrawerItemId.TEXTURE_MANAGER, Icons.Rounded.FolderZip, stringResource(R.string.shell_texture_manager), onNavigateTextureManager),
-                        item(DrawerItemId.CHEAT_MANAGER, Icons.Rounded.Gamepad, stringResource(R.string.shell_cheat_manager), onNavigateCheatManager),
-                        item(DrawerItemId.SAVE_STATES, Icons.Rounded.Save, stringResource(R.string.shell_save_states), onNavigateSaveManager),
-                        rememberTvFilesMenuItem()
-                    )
-                ),
-                TvMenuSection(
-                    stringResource(R.string.shell_app_section),
-                    listOfNotNull(
-                        item(DrawerItemId.APP_SETTINGS, Icons.Rounded.Settings, stringResource(R.string.shell_app_settings), onNavigateSettings, PrimaryDestination.Settings),
-                        item(DrawerItemId.SUPPORTED_FORMATS, Icons.Rounded.Description, stringResource(R.string.shell_supported_formats), onNavigateFormats, PrimaryDestination.Formats),
-                        item(DrawerItemId.DATA_TRANSFER, Icons.Rounded.SwapVert, stringResource(R.string.shell_data_transfer), onNavigateDataTransfer),
-                        onNavigateProjects?.let { TvMenuItem(Icons.Rounded.Apps, stringResource(R.string.projects_title), selected == PrimaryDestination.Projects, onClick = it) },
-                        item(DrawerItemId.FEEDBACK, Icons.Rounded.RateReview, stringResource(R.string.feedback_title), onNavigateFeedback, PrimaryDestination.Feedback),
-                        onResetAllSettings?.let {
-                            item(DrawerItemId.RESET_SETTINGS, Icons.Rounded.Restore, stringResource(R.string.settings_reset_all_action), { showResetDialog = true }, destructive = true)
-                        }
-                    )
+                    stringResource(group.title),
+                    group.shown(drawerItemOrder, hiddenDrawerItems, actions).map { (id, action) ->
+                        TvMenuItem(
+                            drawerItemIcon(id), drawerItemLabel(id), selected = id.destination == selected,
+                            destructive = id == DrawerItemId.RESET_SETTINGS, onClick = action
+                        )
+                    } + if (group == DrawerGroupId.TOOLS) listOfNotNull(rememberTvFilesMenuItem()) else emptyList()
                 )
-            ).filter { it.items.isNotEmpty() },
+            }.filter { it.items.isNotEmpty() },
             menuEnabled = drawerEnabled,
             logo = if (isProUnlocked) R.drawable.ic_drawer_app_pro else R.drawable.ic_drawer_app,
             itemShape = drawerItemShape(drawerVisualStyle),
@@ -325,6 +298,7 @@ fun AdaptiveShell(
             selected = selected,
             isProUnlocked = isProUnlocked,
             hiddenDrawerItems = hiddenDrawerItems,
+            drawerItemOrder = drawerItemOrder,
             drawerVisualStyle = drawerVisualStyle,
             drawerEnabled = drawerEnabled,
             onNavigateHome = onNavigateHome,
@@ -361,6 +335,7 @@ private fun CompactAdaptiveShell(
     selected: PrimaryDestination,
     isProUnlocked: Boolean,
     hiddenDrawerItems: Set<DrawerItemId>,
+    drawerItemOrder: List<DrawerItemId>,
     drawerVisualStyle: DrawerVisualStyle,
     drawerEnabled: Boolean,
     onNavigateHome: () -> Unit,
@@ -576,6 +551,7 @@ private fun CompactAdaptiveShell(
                     selected = selected,
                     isProUnlocked = isProUnlocked,
                     hiddenDrawerItems = hiddenDrawerItems,
+                    drawerItemOrder = drawerItemOrder,
                     drawerVisualStyle = drawerVisualStyle,
                     onNavigateHome = onNavigateHome,
                     onNavigateSearch = onNavigateSearch,
@@ -615,6 +591,7 @@ private fun SideNavigation(
     selected: PrimaryDestination,
     isProUnlocked: Boolean,
     hiddenDrawerItems: Set<DrawerItemId>,
+    drawerItemOrder: List<DrawerItemId>,
     drawerVisualStyle: DrawerVisualStyle,
     onNavigateHome: () -> Unit,
     onNavigateSearch: () -> Unit,
@@ -756,16 +733,32 @@ private fun SideNavigation(
             closeDrawerThen(it)
         }
     }
-    val showExecutables =
-        (launchGame != null && DrawerItemId.LAUNCH_GAME !in hiddenDrawerItems) ||
-            (launchBios != null && DrawerItemId.LAUNCH_BIOS !in hiddenDrawerItems) ||
-            (openPs2Mode != null && DrawerItemId.PS2_MODE !in hiddenDrawerItems)
-    val showTools =
-        (navigateMemoryCardManager != null && DrawerItemId.MEMORY_CARDS !in hiddenDrawerItems) ||
-            (navigateGameSettingsManager != null && DrawerItemId.GAME_SETTINGS !in hiddenDrawerItems) ||
-            (navigateTextureManager != null && DrawerItemId.TEXTURE_MANAGER !in hiddenDrawerItems) ||
-            (navigateCheatManager != null && DrawerItemId.CHEAT_MANAGER !in hiddenDrawerItems) ||
-            (navigateSaveManager != null && DrawerItemId.SAVE_STATES !in hiddenDrawerItems)
+    val actions = mapOf(
+        DrawerItemId.LIBRARY to navigateHome,
+        DrawerItemId.CATALOG_SEARCH to navigateSearch,
+        DrawerItemId.HUB to navigateHub,
+        DrawerItemId.ACHIEVEMENTS to navigateAchievements,
+        DrawerItemId.PROFILE to navigateProfile,
+        DrawerItemId.PLAY_TIME to navigatePlayTime,
+        DrawerItemId.DISCORD to navigateDiscord,
+        DrawerItemId.LAUNCH_GAME to launchGame,
+        DrawerItemId.LAUNCH_BIOS to launchBios,
+        DrawerItemId.PS2_MODE to openPs2Mode,
+        DrawerItemId.MEMORY_CARDS to navigateMemoryCardManager,
+        DrawerItemId.GAME_SETTINGS to navigateGameSettingsManager,
+        DrawerItemId.TEXTURE_MANAGER to navigateTextureManager,
+        DrawerItemId.CHEAT_MANAGER to navigateCheatManager,
+        DrawerItemId.SAVE_STATES to navigateSaveManager,
+        DrawerItemId.APP_SETTINGS to navigateSettings,
+        DrawerItemId.SUPPORTED_FORMATS to navigateFormats,
+        DrawerItemId.DATA_TRANSFER to navigateDataTransfer,
+        DrawerItemId.PROJECTS to navigateProjects,
+        DrawerItemId.FEEDBACK to navigateFeedback,
+        DrawerItemId.RESET_SETTINGS to resetAllSettings
+    )
+    val groups = DrawerGroupId.entries
+        .map { it to it.shown(drawerItemOrder, hiddenDrawerItems, actions) }
+        .filter { (_, items) -> items.isNotEmpty() }
 
     // With a remote or a gamepad, focus scrolls the drawer only until the focused row touches the edge, so the
     // last row sat flush against the bottom with its padding out of view. Rows come into view with a margin
@@ -810,225 +803,25 @@ private fun SideNavigation(
                         .padding(start = 14.dp)
                 )
             }
-            DrawerSectionTitle(stringResource(R.string.shell_quick_actions))
-            ShellItem(
-                icon = Icons.Rounded.Home,
-                label = stringResource(R.string.shell_library),
-                selected = selected == PrimaryDestination.Home,
-                modifier = if (selected == PrimaryDestination.Home && selectedItemFocusRequester != null) {
-                    Modifier.focusRequester(selectedItemFocusRequester)
-                } else Modifier,
-                onClick = navigateHome
-            )
-            if (DrawerItemId.CATALOG_SEARCH !in hiddenDrawerItems) {
-                ShellItem(
-                    icon = Icons.Rounded.Search,
-                    label = stringResource(R.string.shell_catalog_search),
-                    selected = selected == PrimaryDestination.Search,
-                    modifier = if (selected == PrimaryDestination.Search && selectedItemFocusRequester != null) {
-                        Modifier.focusRequester(selectedItemFocusRequester)
-                    } else Modifier,
-                    onClick = navigateSearch
-                )
-            }
-            if (DrawerItemId.HUB !in hiddenDrawerItems) {
-                ShellItem(
-                    icon = Icons.Rounded.Newspaper,
-                    label = stringResource(R.string.hub_title),
-                    selected = selected == PrimaryDestination.Hub,
-                    modifier = if (selected == PrimaryDestination.Hub && selectedItemFocusRequester != null) {
-                        Modifier.focusRequester(selectedItemFocusRequester)
-                    } else Modifier,
-                    onClick = navigateHub
-                )
-            }
-            if (DrawerItemId.ACHIEVEMENTS !in hiddenDrawerItems) {
-                ShellItem(
-                    icon = Icons.Rounded.Star,
-                    label = stringResource(R.string.settings_achievements_tab),
-                    selected = selected == PrimaryDestination.Achievements,
-                    modifier = if (selected == PrimaryDestination.Achievements && selectedItemFocusRequester != null) {
-                        Modifier.focusRequester(selectedItemFocusRequester)
-                    } else Modifier,
-                    onClick = navigateAchievements
-                )
-            }
-            if (navigateProfile != null && DrawerItemId.PROFILE !in hiddenDrawerItems) {
-                ShellItem(
-                    icon = Icons.Rounded.Person,
-                    label = stringResource(R.string.profile_title),
-                    selected = selected == PrimaryDestination.Profile,
-                    modifier = if (selected == PrimaryDestination.Profile && selectedItemFocusRequester != null) {
-                        Modifier.focusRequester(selectedItemFocusRequester)
-                    } else Modifier,
-                    onClick = navigateProfile
-                )
-            }
-            if (navigatePlayTime != null && DrawerItemId.PLAY_TIME !in hiddenDrawerItems) {
-                ShellItem(
-                    icon = Icons.Rounded.Timer,
-                    label = stringResource(R.string.nav_play_time),
-                    selected = selected == PrimaryDestination.PlayTime,
-                    modifier = if (selected == PrimaryDestination.PlayTime && selectedItemFocusRequester != null) {
-                        Modifier.focusRequester(selectedItemFocusRequester)
-                    } else Modifier,
-                    onClick = navigatePlayTime
-                )
-            }
-            if (navigateDiscord != null && DrawerItemId.DISCORD !in hiddenDrawerItems) {
-                ShellItem(
-                    icon = Icons.Rounded.Forum,
-                    label = stringResource(R.string.discord_title),
-                    selected = selected == PrimaryDestination.Discord,
-                    modifier = if (selected == PrimaryDestination.Discord && selectedItemFocusRequester != null) {
-                        Modifier.focusRequester(selectedItemFocusRequester)
-                    } else Modifier,
-                    onClick = navigateDiscord
-                )
-            }
-
-            if (showExecutables) {
-            HorizontalDivider(
-                thickness = 1.dp,
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
-            )
-            Column(
-                verticalArrangement = Arrangement.spacedBy(drawerSectionSpacing)
-            ) {
-                DrawerSectionTitle(stringResource(R.string.shell_executables_section))
-                if (launchGame != null && DrawerItemId.LAUNCH_GAME !in hiddenDrawerItems) {
-                    ShellAction(
-                        icon = Icons.Rounded.PlayArrow,
-                        label = stringResource(R.string.shell_launch_game),
-                        onClick = launchGame
+            groups.forEachIndexed { index, (group, items) ->
+                if (index > 0) {
+                    HorizontalDivider(
+                        thickness = 1.dp,
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
                     )
                 }
-                if (launchBios != null && DrawerItemId.LAUNCH_BIOS !in hiddenDrawerItems) {
-                    ShellAction(
-                        icon = Icons.Rounded.DeveloperBoard,
-                        label = stringResource(R.string.shell_launch_bios),
-                        onClick = launchBios
-                    )
-                }
-                if (openPs2Mode != null && DrawerItemId.PS2_MODE !in hiddenDrawerItems) {
-                    ShellAction(
-                        icon = Icons.Rounded.ViewCarousel,
-                        label = stringResource(R.string.shell_ps2_mode),
-                        onClick = openPs2Mode
-                    )
-                }
-            }
-            }
-            if (showTools) {
-            HorizontalDivider(
-                thickness = 1.dp,
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
-            )
-            Column(
-                verticalArrangement = Arrangement.spacedBy(drawerSectionSpacing)
-            ) {
-                DrawerSectionTitle(stringResource(R.string.shell_tools_section))
-                if (navigateMemoryCardManager != null && DrawerItemId.MEMORY_CARDS !in hiddenDrawerItems) {
-                    ShellAction(
-                        icon = MemoryCardIcon,
-                        label = stringResource(R.string.shell_memory_cards),
-                        onClick = navigateMemoryCardManager
-                    )
-                }
-                // Per-game settings sit with the other library tools, right under the memory cards.
-                if (navigateGameSettingsManager != null && DrawerItemId.GAME_SETTINGS !in hiddenDrawerItems) {
-                    ShellAction(
-                        icon = Icons.Rounded.Tune,
-                        label = stringResource(R.string.shell_game_settings_manager),
-                        onClick = navigateGameSettingsManager
-                    )
-                }
-                if (navigateTextureManager != null && DrawerItemId.TEXTURE_MANAGER !in hiddenDrawerItems) {
-                    ShellAction(
-                        icon = Icons.Rounded.FolderZip,
-                        label = stringResource(R.string.shell_texture_manager),
-                        onClick = navigateTextureManager
-                    )
-                }
-                if (navigateCheatManager != null && DrawerItemId.CHEAT_MANAGER !in hiddenDrawerItems) {
-                    ShellAction(
-                        icon = Icons.Rounded.Gamepad,
-                        label = stringResource(R.string.shell_cheat_manager),
-                        onClick = navigateCheatManager
-                    )
-                }
-                if (navigateSaveManager != null && DrawerItemId.SAVE_STATES !in hiddenDrawerItems) {
-                    ShellAction(
-                        icon = Icons.Rounded.Save,
-                        label = stringResource(R.string.shell_save_states),
-                        onClick = navigateSaveManager
-                    )
-                }
-            }
-            }
-            HorizontalDivider(
-                thickness = 1.dp,
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
-            )
-            Column(
-                verticalArrangement = Arrangement.spacedBy(drawerSectionSpacing)
-            ) {
-                DrawerSectionTitle(stringResource(R.string.shell_app_section))
-                ShellItem(
-                    icon = Icons.Rounded.Settings,
-                    label = stringResource(R.string.shell_app_settings),
-                    selected = selected == PrimaryDestination.Settings,
-                    modifier = if (selected == PrimaryDestination.Settings && selectedItemFocusRequester != null) {
-                        Modifier.focusRequester(selectedItemFocusRequester)
-                    } else Modifier,
-                    onClick = navigateSettings
-                )
-                if (DrawerItemId.SUPPORTED_FORMATS !in hiddenDrawerItems) {
+                DrawerSectionTitle(stringResource(group.title))
+                items.forEach { (id, action) ->
+                    val open = id.destination == selected
                     ShellItem(
-                        icon = Icons.Rounded.Description,
-                        label = stringResource(R.string.shell_supported_formats),
-                        selected = selected == PrimaryDestination.Formats,
-                        modifier = if (selected == PrimaryDestination.Formats && selectedItemFocusRequester != null) {
+                        icon = drawerItemIcon(id),
+                        label = drawerItemLabel(id),
+                        selected = open,
+                        destructive = id == DrawerItemId.RESET_SETTINGS,
+                        modifier = if (open && selectedItemFocusRequester != null) {
                             Modifier.focusRequester(selectedItemFocusRequester)
                         } else Modifier,
-                        onClick = navigateFormats
-                    )
-                }
-                if (navigateDataTransfer != null && DrawerItemId.DATA_TRANSFER !in hiddenDrawerItems) {
-                    ShellAction(
-                        icon = Icons.Rounded.SwapVert,
-                        label = stringResource(R.string.shell_data_transfer),
-                        onClick = navigateDataTransfer
-                    )
-                }
-                if (navigateProjects != null) {
-                    ShellItem(
-                        icon = Icons.Rounded.Apps,
-                        label = stringResource(R.string.projects_title),
-                        selected = selected == PrimaryDestination.Projects,
-                        modifier = if (selected == PrimaryDestination.Projects && selectedItemFocusRequester != null) {
-                            Modifier.focusRequester(selectedItemFocusRequester)
-                        } else Modifier,
-                        onClick = navigateProjects
-                    )
-                }
-                if (navigateFeedback != null && DrawerItemId.FEEDBACK !in hiddenDrawerItems) {
-                    ShellItem(
-                        icon = Icons.Rounded.RateReview,
-                        label = stringResource(R.string.feedback_title),
-                        selected = selected == PrimaryDestination.Feedback,
-                        modifier = if (selected == PrimaryDestination.Feedback && selectedItemFocusRequester != null) {
-                            Modifier.focusRequester(selectedItemFocusRequester)
-                        } else Modifier,
-                        onClick = navigateFeedback
-                    )
-                }
-                if (resetAllSettings != null && DrawerItemId.RESET_SETTINGS !in hiddenDrawerItems) {
-                    ShellAction(
-                        icon = Icons.Rounded.Restore,
-                        label = stringResource(R.string.settings_reset_all_action),
-                        destructive = true,
-                        onClick = resetAllSettings
+                        onClick = action
                     )
                 }
             }
@@ -1089,16 +882,30 @@ private fun ResetSettingsDialog(onReset: () -> Unit, onClose: () -> Unit) {
     )
 }
 
-/** An action row in the drawer: the same row as a destination, so every entry has one look. */
-@Composable
-private fun ShellAction(
-    modifier: Modifier = Modifier,
-    icon: ImageVector,
-    label: String,
-    destructive: Boolean = false,
-    onClick: () -> Unit
-) {
-    ShellItem(modifier = modifier, icon = icon, label = label, selected = false, destructive = destructive, onClick = onClick)
+/** The screen of the shell that an item opens; null for one that leads elsewhere. */
+private val DrawerItemId.destination: PrimaryDestination?
+    get() = when (this) {
+        DrawerItemId.LIBRARY -> PrimaryDestination.Home
+        DrawerItemId.CATALOG_SEARCH -> PrimaryDestination.Search
+        DrawerItemId.HUB -> PrimaryDestination.Hub
+        DrawerItemId.ACHIEVEMENTS -> PrimaryDestination.Achievements
+        DrawerItemId.PROFILE -> PrimaryDestination.Profile
+        DrawerItemId.PLAY_TIME -> PrimaryDestination.PlayTime
+        DrawerItemId.DISCORD -> PrimaryDestination.Discord
+        DrawerItemId.APP_SETTINGS -> PrimaryDestination.Settings
+        DrawerItemId.SUPPORTED_FORMATS -> PrimaryDestination.Formats
+        DrawerItemId.PROJECTS -> PrimaryDestination.Projects
+        DrawerItemId.FEEDBACK -> PrimaryDestination.Feedback
+        else -> null
+    }
+
+/** What of a group is on the screen: not hidden, and with something to do here. */
+private fun DrawerGroupId.shown(
+    order: List<DrawerItemId>,
+    hidden: Set<DrawerItemId>,
+    actions: Map<DrawerItemId, (() -> Unit)?>
+): List<Pair<DrawerItemId, () -> Unit>> = ordered(order).mapNotNull { id ->
+    actions[id]?.takeIf { id.required || id !in hidden }?.let { id to it }
 }
 
 /** A section heading in the drawer; one style for every section. */

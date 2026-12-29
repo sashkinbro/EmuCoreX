@@ -1762,6 +1762,8 @@
     <string name="settings_game_menu_preview_section">معاينة القائمة</string>
     <string name="settings_game_menu_tabs_section">التبويبات وترتيبها</string>
     <string name="settings_game_menu_required">مطلوب</string>
+    <string name="settings_move_up">نقل لأعلى</string>
+    <string name="settings_move_down">نقل لأسفل</string>
     <string name="settings_game_menu_session_safety_note">لا يمكن إزالة «إيقاف مؤقت / متابعة» و«خروج»، لتبقى هناك دائمًا طريقة للعودة أو الخروج من قائمة اللعبة.</string>
     <string name="settings_game_menu_section_save_states">لوحة خانات الحفظ</string>
     <string name="settings_game_menu_section_auto_save">لوحة الحفظ التلقائي</string>
@@ -1780,7 +1782,6 @@
     </plurals>
     <string name="settings_customization_drawer_section">القائمة الجانبية</string>
     <string name="settings_customization_drawer_summary">اختر الاختصارات التي تظهر في القائمة الجانبية. تبقى الأقسام المخفية متاحة من أماكن أخرى في التطبيق.</string>
-    <string name="settings_customization_drawer_other">التنقل والمجتمع</string>
     <string name="settings_customization_drawer_required_note">«المكتبة» و«إعدادات التطبيق» ظاهرتان دائمًا كي لا تفقد طريق التنقل.</string>
     <string name="settings_customization_touch_style_arcade">أركيد</string>
     <string name="settings_customization_touch_style_minimal">بسيط</string>

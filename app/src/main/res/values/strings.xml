@@ -1850,7 +1850,6 @@
     <string name="settings_customization_library_section">Library layout</string>
     <string name="settings_customization_drawer_section">Navigation drawer</string>
     <string name="settings_customization_drawer_summary">Choose which shortcuts appear in the navigation drawer. Hidden destinations remain available elsewhere in the app.</string>
-    <string name="settings_customization_drawer_other">Navigation and community</string>
     <string name="settings_customization_drawer_required_note">Library and App settings are always available so navigation cannot become locked.</string>
     <string name="settings_customization_grid_size">Game cover size</string>
     <string name="settings_customization_grid_size_help">Smaller covers fit more games on screen. The grid remains adaptive in portrait, landscape, tablets, and foldables.</string>
@@ -1932,6 +1931,8 @@
     <string name="settings_game_menu_tabs_section">Tabs and order</string>
     <string name="settings_game_menu_tab_content_format">%1$s content</string>
     <string name="settings_game_menu_required">Required</string>
+    <string name="settings_move_up">Move up</string>
+    <string name="settings_move_down">Move down</string>
     <string name="settings_game_menu_session_safety_note">Pause / Resume and Exit cannot be removed, so the game menu always has a safe recovery path.</string>
     <string name="settings_game_menu_section_save_states">Save slot panel</string>
     <string name="settings_game_menu_section_auto_save">Auto-save panel</string>

@@ -1789,6 +1789,8 @@
     <string name="settings_game_menu_preview_section">Попередній перегляд меню</string>
     <string name="settings_game_menu_tabs_section">Вкладки та їхній порядок</string>
     <string name="settings_game_menu_required">Обов’язково</string>
+    <string name="settings_move_up">Перемістити вгору</string>
+    <string name="settings_move_down">Перемістити вниз</string>
     <string name="settings_game_menu_session_safety_note">«Пауза / Продовжити» та «Вийти» прибрати не можна, щоб з ігрового меню завжди можна було повернутися або вийти.</string>
     <string name="settings_game_menu_section_save_states">Панель слотів збереження</string>
     <string name="settings_game_menu_section_auto_save">Панель автозбереження</string>
@@ -1805,7 +1807,6 @@
     </plurals>
     <string name="settings_customization_drawer_section">Бічне меню</string>
     <string name="settings_customization_drawer_summary">Виберіть, які пункти показувати в бічному меню. Приховані розділи залишаться доступними в інших місцях застосунку.</string>
-    <string name="settings_customization_drawer_other">Навігація та спільнота</string>
     <string name="settings_customization_drawer_required_note">«Бібліотека» та «Налаштування застосунку» доступні завжди, щоб ви не втратили доступ до розділів.</string>
     <string name="settings_customization_touch_style_arcade">Аркадний</string>
     <string name="settings_customization_touch_style_minimal">Мінімалістичний</string>

@@ -1776,7 +1776,6 @@
     <string name="settings_customization_library_section">Rozložení knihovny</string>
     <string name="settings_customization_drawer_section">Boční menu</string>
     <string name="settings_customization_drawer_summary">Zvolte, které položky se zobrazí v bočním menu. Skryté sekce zůstanou dostupné na jiných místech aplikace.</string>
-    <string name="settings_customization_drawer_other">Navigace a komunita</string>
     <string name="settings_customization_drawer_required_note">„Knihovna“ a „Nastavení aplikace“ jsou dostupné vždy, abyste neztratili přístup k ostatním sekcím.</string>
     <string name="settings_customization_grid_size">Velikost obalů her</string>
     <string name="settings_customization_grid_size_help">S menšími obaly se na obrazovku vejde víc her. Mřížka se přizpůsobí orientaci na výšku i na šířku, tabletům a skládacím zařízením.</string>
@@ -1858,6 +1857,8 @@
     <string name="settings_game_menu_tabs_section">Karty a pořadí</string>
     <string name="settings_game_menu_tab_content_format">Obsah: %1$s</string>
     <string name="settings_game_menu_required">Povinné</string>
+    <string name="settings_move_up">Posunout nahoru</string>
+    <string name="settings_move_down">Posunout dolů</string>
     <string name="settings_game_menu_session_safety_note">„Pozastavit / Pokračovat“ a „Ukončit“ nelze odebrat, abyste se z herního menu vždy mohli vrátit do hry nebo ji ukončit.</string>
     <string name="settings_game_menu_section_save_states">Panel slotů uložených pozic</string>
     <string name="settings_game_menu_section_auto_save">Panel automatického ukládání</string>

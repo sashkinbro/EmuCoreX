@@ -1762,6 +1762,8 @@
     <string name="settings_game_menu_preview_section">メニューのプレビュー</string>
     <string name="settings_game_menu_tabs_section">タブと順番</string>
     <string name="settings_game_menu_required">必須</string>
+    <string name="settings_move_up">上へ移動</string>
+    <string name="settings_move_down">下へ移動</string>
     <string name="settings_game_menu_session_safety_note">「一時停止／再開」と「終了」は外せません。いつでもゲームに戻るか、終了できるようにするためです。</string>
     <string name="settings_game_menu_section_save_states">セーブスロット</string>
     <string name="settings_game_menu_section_auto_save">オートセーブ</string>
@@ -1775,7 +1777,6 @@
     </plurals>
     <string name="settings_customization_drawer_section">サイドメニュー</string>
     <string name="settings_customization_drawer_summary">サイドメニューに表示する項目を選びます。非表示にした画面も、アプリのほかの場所から開けます。</string>
-    <string name="settings_customization_drawer_other">画面とコミュニティ</string>
     <string name="settings_customization_drawer_required_note">「ライブラリ」と「アプリの設定」は常に表示されるので、画面を開けなくなることはありません。</string>
     <string name="settings_customization_touch_style_arcade">アーケード</string>
     <string name="settings_customization_touch_style_minimal">シンプル</string>

@@ -1764,6 +1764,8 @@
     <string name="settings_game_menu_preview_section">Aperçu du menu</string>
     <string name="settings_game_menu_tabs_section">Onglets et ordre</string>
     <string name="settings_game_menu_required">Obligatoire</string>
+    <string name="settings_move_up">Monter</string>
+    <string name="settings_move_down">Descendre</string>
     <string name="settings_game_menu_session_safety_note">Pause / Reprendre et Quitter ne peuvent pas être retirés, pour que vous puissiez toujours sortir du menu en jeu.</string>
     <string name="settings_game_menu_section_save_states">Panneau des emplacements de sauvegarde</string>
     <string name="settings_game_menu_section_auto_save">Panneau de la sauvegarde automatique</string>
@@ -1778,7 +1780,6 @@
     </plurals>
     <string name="settings_customization_drawer_section">Menu latéral</string>
     <string name="settings_customization_drawer_summary">Choisissez les sections affichées dans le menu latéral. Celles que vous masquez restent accessibles ailleurs dans l\'application.</string>
-    <string name="settings_customization_drawer_other">Navigation et communauté</string>
     <string name="settings_customization_drawer_required_note">La bibliothèque et les paramètres de l\'application restent toujours accessibles, pour que vous puissiez revenir partout.</string>
     <string name="settings_customization_touch_style_arcade">Arcade</string>
     <string name="settings_customization_touch_style_minimal">Minimaliste</string>

@@ -3,6 +3,7 @@
 
 package com.sbro.emucorex.ui.settings
 
+import androidx.compose.material.icons.rounded.Bolt
 import com.sbro.emucorex.ui.common.tvFocusGroup
 import com.sbro.emucorex.ui.common.tvChosen
 import androidx.compose.foundation.BorderStroke
@@ -263,25 +264,18 @@ private fun QuickDockActionsEditor(
     menuLocked: Boolean,
     onChange: (List<QuickDockEntry>) -> Unit
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(
-            text = stringResource(R.string.game_dock_actions_title),
-            style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.settingsJumpAnchor(stringResource(R.string.game_dock_actions_title)).padding(horizontal = 16.dp)
-        )
-        val enabledCount = entries.count { it.enabled }
+    val enabledCount = entries.count { it.enabled }
+    FoldingListCard(
+        key = "quick-dock",
+        icon = Icons.Rounded.Bolt,
+        title = stringResource(R.string.game_dock_actions_title),
+        summary = stringResource(R.string.game_dock_actions_count, enabledCount, QuickDockConfig.MAX_VISIBLE),
+        modifier = Modifier.settingsJumpAnchor(stringResource(R.string.game_dock_actions_title))
+    ) {
         Text(
             text = stringResource(R.string.game_dock_actions_desc),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 16.dp)
-        )
-        Text(
-            text = stringResource(R.string.game_dock_actions_count, enabledCount, QuickDockConfig.MAX_VISIBLE),
-            style = MaterialTheme.typography.labelMedium,
-            color = if (enabledCount >= QuickDockConfig.MAX_VISIBLE) MaterialTheme.colorScheme.primary
-            else MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = 16.dp)
         )
         entries.forEachIndexed { index, entry ->

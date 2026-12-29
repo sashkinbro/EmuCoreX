@@ -1777,6 +1777,8 @@
     <string name="settings_game_menu_preview_section">Pratinjau menu</string>
     <string name="settings_game_menu_tabs_section">Tab dan urutannya</string>
     <string name="settings_game_menu_required">Wajib</string>
+    <string name="settings_move_up">Pindah ke atas</string>
+    <string name="settings_move_down">Pindah ke bawah</string>
     <string name="settings_game_menu_session_safety_note">“Jeda / Lanjutkan” dan “Keluar” tidak bisa dihapus, agar Anda selalu bisa kembali ke game atau keluar dari menu game.</string>
     <string name="settings_game_menu_section_save_states">Panel slot simpanan</string>
     <string name="settings_game_menu_section_auto_save">Panel simpanan otomatis</string>
@@ -1790,7 +1792,6 @@
     </plurals>
     <string name="settings_customization_drawer_section">Menu samping</string>
     <string name="settings_customization_drawer_summary">Pilih item yang tampil di menu samping. Bagian yang disembunyikan tetap bisa dibuka dari tempat lain di aplikasi.</string>
-    <string name="settings_customization_drawer_other">Navigasi dan komunitas</string>
     <string name="settings_customization_drawer_required_note">“Pustaka” dan “Pengaturan Aplikasi” selalu tersedia agar Anda tidak kehilangan akses ke bagian lain.</string>
     <string name="settings_customization_touch_style_arcade">Arcade</string>
     <string name="settings_customization_touch_style_minimal">Minimalis</string>

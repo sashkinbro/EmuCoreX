@@ -1762,6 +1762,8 @@
     <string name="settings_game_menu_preview_section">मेनू की झलक</string>
     <string name="settings_game_menu_tabs_section">टैब और उनका क्रम</string>
     <string name="settings_game_menu_required">ज़रूरी</string>
+    <string name="settings_move_up">ऊपर ले जाएँ</string>
+    <string name="settings_move_down">नीचे ले जाएँ</string>
     <string name="settings_game_menu_session_safety_note">“रोकें / जारी रखें” और “बाहर निकलें” नहीं हटाए जा सकते, ताकि गेम मेनू से लौटने या निकलने का रास्ता हमेशा रहे।</string>
     <string name="settings_game_menu_section_save_states">सेव स्लॉट का पैनल</string>
     <string name="settings_game_menu_section_auto_save">ऑटोसेव का पैनल</string>
@@ -1776,7 +1778,6 @@
     </plurals>
     <string name="settings_customization_drawer_section">साइड मेनू</string>
     <string name="settings_customization_drawer_summary">चुनें कि साइड मेनू में कौन से शॉर्टकट दिखें। छिपाए गए हिस्से ऐप में दूसरी जगहों से खुल सकते हैं।</string>
-    <string name="settings_customization_drawer_other">मेनू और कम्युनिटी</string>
     <string name="settings_customization_drawer_required_note">“लाइब्रेरी” और “ऐप सेटिंग्स” हमेशा दिखती हैं, ताकि मेनू से रास्ता बंद न हो।</string>
     <string name="settings_customization_touch_style_arcade">आर्केड</string>
     <string name="settings_customization_touch_style_minimal">सादा</string>

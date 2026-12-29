@@ -1764,6 +1764,8 @@
     <string name="settings_game_menu_preview_section">菜单预览</string>
     <string name="settings_game_menu_tabs_section">标签与顺序</string>
     <string name="settings_game_menu_required">必需</string>
+    <string name="settings_move_up">上移</string>
+    <string name="settings_move_down">下移</string>
     <string name="settings_game_menu_session_safety_note">“暂停/继续”和“退出”无法移除，这样总能恢复游戏或退出。</string>
     <string name="settings_game_menu_section_save_states">存档位面板</string>
     <string name="settings_game_menu_section_auto_save">自动存档面板</string>
@@ -1777,7 +1779,6 @@
     </plurals>
     <string name="settings_customization_drawer_section">侧边菜单</string>
     <string name="settings_customization_drawer_summary">选择侧边菜单中显示的快捷入口。隐藏的页面仍可从应用的其他地方打开。</string>
-    <string name="settings_customization_drawer_other">页面与社区</string>
     <string name="settings_customization_drawer_required_note">“游戏库”和“应用设置”始终显示，这样总能打开所需页面。</string>
     <string name="settings_customization_touch_style_arcade">街机</string>
     <string name="settings_customization_touch_style_minimal">简约</string>

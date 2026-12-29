@@ -1777,6 +1777,8 @@
     <string name="settings_game_menu_preview_section">پیش‌نمایش منو</string>
     <string name="settings_game_menu_tabs_section">زبانه‌ها و ترتیب آن‌ها</string>
     <string name="settings_game_menu_required">الزامی</string>
+    <string name="settings_move_up">انتقال به بالا</string>
+    <string name="settings_move_down">انتقال به پایین</string>
     <string name="settings_game_menu_session_safety_note">«مکث / ادامه» و «خروج» را نمی‌توان برداشت تا همیشه راهی برای برگشتن یا خارج شدن از منوی بازی باشد.</string>
     <string name="settings_game_menu_section_save_states">پنل اسلات‌های ذخیره</string>
     <string name="settings_game_menu_section_auto_save">پنل ذخیرهٔ خودکار</string>
@@ -1791,7 +1793,6 @@
     </plurals>
     <string name="settings_customization_drawer_section">منوی کناری</string>
     <string name="settings_customization_drawer_summary">انتخاب کنید کدام میانبرها در منوی کناری باشند. بخش‌های پنهان از جاهای دیگر برنامه در دسترس می‌مانند.</string>
-    <string name="settings_customization_drawer_other">پیمایش و جامعه</string>
     <string name="settings_customization_drawer_required_note">«کتابخانه» و «تنظیمات برنامه» همیشه نمایش داده می‌شوند تا راه پیمایش بسته نشود.</string>
     <string name="settings_customization_touch_style_arcade">آرکید</string>
     <string name="settings_customization_touch_style_minimal">مینیمال</string>

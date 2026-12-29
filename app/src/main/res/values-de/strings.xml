@@ -1764,6 +1764,8 @@
     <string name="settings_game_menu_preview_section">Vorschau des Menüs</string>
     <string name="settings_game_menu_tabs_section">Tabs und Reihenfolge</string>
     <string name="settings_game_menu_required">Erforderlich</string>
+    <string name="settings_move_up">Nach oben</string>
+    <string name="settings_move_down">Nach unten</string>
     <string name="settings_game_menu_session_safety_note">„Pause / Fortsetzen“ und „Beenden“ lassen sich nicht entfernen, damit du aus dem Spielmenü immer zurück ins Spiel oder hinaus kommst.</string>
     <string name="settings_game_menu_section_save_states">Leiste mit Speicherslots</string>
     <string name="settings_game_menu_section_auto_save">Leiste für automatisches Speichern</string>
@@ -1778,7 +1780,6 @@
     </plurals>
     <string name="settings_customization_drawer_section">Seitenmenü</string>
     <string name="settings_customization_drawer_summary">Wähle, welche Einträge im Seitenmenü erscheinen. Ausgeblendete Bereiche erreichst du weiterhin an anderen Stellen der App.</string>
-    <string name="settings_customization_drawer_other">Navigation und Community</string>
     <string name="settings_customization_drawer_required_note">„Bibliothek“ und „App-Einstellungen“ sind immer verfügbar, damit du dich nicht aussperrst.</string>
     <string name="settings_customization_touch_style_arcade">Arcade</string>
     <string name="settings_customization_touch_style_minimal">Minimalistisch</string>
