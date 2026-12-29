@@ -3,6 +3,8 @@
 
 package com.sbro.emucorex.ui.store
 
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import com.sbro.emucorex.ui.common.focusFrame
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -14,9 +16,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -57,37 +57,64 @@ import com.sbro.emucorex.data.store.StoreItem
 import com.sbro.emucorex.data.store.StoreSnapshot
 import com.sbro.emucorex.ui.common.cardOutline
 import com.sbro.emucorex.ui.common.rememberDebouncedClick
-import com.sbro.emucorex.ui.common.tvFocusGroup
 import com.sbro.emucorex.ui.hub.HubImageSpec
 import com.sbro.emucorex.ui.hub.pressScale
 import com.sbro.emucorex.ui.theme.LocalThemeExtras
-import com.sbro.emucorex.ui.theme.neon.neonButtonShape
 import com.sbro.emucorex.ui.theme.neon.neonShape
-import com.sbro.emucorex.ui.theme.style.FilledTonalButton
 import com.sbro.emucorex.ui.theme.style.Surface
 
 /** Opens the Store on a tab key ("themes", "wallpapers", "sounds", "controls", "gamemenu", "fonts"); null where there is no Store. */
 val LocalOpenStore = staticCompositionLocalOf<((String?) -> Unit)?> { null }
 
-/** Compact "Get more in Store" button used by the Settings sections; renders nothing without a Store host. */
+/** The way from a section of the settings to its shelf in the Store; nothing without a Store host. */
 @Composable
 fun StoreEntryButton(tab: String, modifier: Modifier = Modifier) {
     val open = LocalOpenStore.current ?: return
-    Row(modifier = modifier.fillMaxWidth().tvFocusGroup().padding(horizontal = 16.dp, vertical = 6.dp)) {
-        FilledTonalButton(
-            onClick = { open(tab) },
-            shape = neonButtonShape(),
-            colors = androidx.compose.material3.ButtonDefaults.filledTonalButtonColors(containerColor = MaterialTheme.colorScheme.primaryContainer, contentColor = MaterialTheme.colorScheme.onPrimaryContainer),
-            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
+    val scheme = MaterialTheme.colorScheme
+    val shape = neonShape(20.dp)
+    val touches = remember { MutableInteractionSource() }
+    val shelf = when (tab) {
+        "wallpapers" -> R.string.store_tab_wallpapers
+        "sounds" -> R.string.store_tab_sounds
+        "controls" -> R.string.store_tab_controls
+        "fonts" -> R.string.store_tab_fonts
+        "gamemenu" -> R.string.store_tab_game_menu
+        else -> R.string.store_tab_themes
+    }
+    Surface(
+        onClick = { open(tab) },
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 6.dp)
+            .pressScale(touches)
+            .focusFrame(shape),
+        shape = shape,
+        color = Color.Transparent,
+        border = BorderStroke(1.dp, scheme.primary.copy(alpha = 0.45f)),
+        interactionSource = touches
+    ) {
+        Row(
+            modifier = Modifier
+                .background(Brush.linearGradient(listOf(scheme.primary.copy(alpha = 0.26f), scheme.primary.copy(alpha = 0.08f))))
+                .padding(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(Icons.Rounded.Storefront, contentDescription = null, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(8.dp))
-            Text(
-                stringResource(R.string.store_get_more),
-                style = MaterialTheme.typography.labelLarge,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+            Box(
+                modifier = Modifier.size(42.dp).background(scheme.primary, neonShape(14.dp)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(Icons.Rounded.Storefront, contentDescription = null, tint = scheme.onPrimary, modifier = Modifier.size(24.dp))
+            }
+            Column(Modifier.weight(1f)) {
+                Text(
+                    stringResource(R.string.store_get_more),
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                    color = scheme.onSurface
+                )
+                Text(stringResource(shelf), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+            }
+            Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = null, tint = scheme.primary, modifier = Modifier.size(22.dp))
         }
     }
 }
