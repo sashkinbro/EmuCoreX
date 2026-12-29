@@ -105,6 +105,9 @@ extern "C" void EmuCoreXOracleHWSoftwareCopies(void (*check)(bool, const char*),
 #include <deque>
 #include <random>
 #include <thread>
+
+extern "C" void EmuCoreXOracleOpenMtgsQueue(void (*packet)(const u128* data, u32 size), u32 position);
+extern "C" void EmuCoreXOracleCloseMtgsQueue();
 #include <sys/resource.h>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -12754,6 +12757,7 @@ extern "C" __attribute__((visibility("default"))) int EmuCoreXReplayVU1Fallback(
 #include "jit_oracle_ee_wave4_retstack.inl"
 #include "jit_oracle_ee_retstack_rand.inl"
 #include "jit_oracle_ee_event_rand.inl"
+#include "jit_oracle_mtgs_queue.inl"
 #include "jit_oracle_ee_wave4_superblock.inl"
 #include "jit_oracle_ee_slab_limits.inl"
 #include "jit_oracle_cop2_pool.inl"
@@ -13171,6 +13175,8 @@ extern "C" __attribute__((visibility("default"))) int EmuCoreXRunJitOracle(const
         EeWave4RetStackTests();
     else if (std::strcmp(suite, "ee-retstack-rand") == 0)
         eeretrand::Run();
+    else if (std::strcmp(suite, "mtgs-queue") == 0)
+        mtgsqueue::Run();
     else if (std::strcmp(suite, "ee-event-rand") == 0)
         eeeventrand::Run();
     else if (std::strcmp(suite, "ee-wave4-superblock") == 0)

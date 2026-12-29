@@ -339,6 +339,11 @@ union PacketTagType
 	};
 };
 
+#if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
+// The queue alone, without a GS: the packets go to this function.
+static void (*s_oraclePacket)(const u128* data, u32 size) = nullptr;
+#endif
+
 static void TransferGIFPacketFromRing(MTGS::Command command, u32 datapos, u32 qsize)
 {
 	if (qsize == 0)
@@ -467,6 +472,14 @@ void MTGS::MainLoop()
 					Gif_Path& path = gifUnit.gifPath[tag.data[2]];
 					u32 offset = tag.data[0];
 					u32 size = tag.data[1];
+#if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
+					if (s_oraclePacket)
+					{
+						if (offset != ~0u)
+							s_oraclePacket(reinterpret_cast<const u128*>(&path.mtvu.pathBuffer[offset]), size / 16);
+					}
+					else
+#endif
 					if (offset != ~0u)
 					{
 						GSgifTransfer(&path.mtvu.pathBuffer[offset], size / 16);
@@ -1072,6 +1085,29 @@ void MTGS::WaitForClose()
 	// and wait for it to finish up..
 	s_open_or_close_done.Wait();
 }
+
+#if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
+extern "C" void EmuCoreXOracleOpenMtgsQueue(void (*packet)(const u128* data, u32 size), u32 position)
+{
+	s_oraclePacket = packet;
+	MTGS::s_ReadPos = position;
+	MTGS::s_WritePos = position;
+	MTGS::s_CachedReadPos = position;
+	MTGS::s_sem_event.Reset();
+	MTGS::s_open_flag = true;
+	MTGS::s_thread.Start([] {
+		MTGS::MainLoop();
+		MTGS::s_open_or_close_done.Post();
+	});
+}
+
+extern "C" void EmuCoreXOracleCloseMtgsQueue()
+{
+	MTGS::WaitForClose();
+	MTGS::s_thread.Join();
+	s_oraclePacket = nullptr;
+}
+#endif
 
 void MTGS::Freeze(FreezeAction mode, MTGS::FreezeData& data)
 {
