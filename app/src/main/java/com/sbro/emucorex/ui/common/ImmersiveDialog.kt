@@ -8,7 +8,10 @@ import android.view.View
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.activity.OnBackPressedCallback
+import androidx.activity.findViewTreeOnBackPressedDispatcherOwner
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -60,6 +63,23 @@ internal fun rememberHiddenBars(vararg keys: Any?): Int {
         listOf(WindowInsetsCompat.Type.statusBars(), navigation)
             .filterNot(insets::isVisible)
             .fold(0) { all, bar -> all or bar }
+    }
+}
+
+/**
+ * Called inside a sheet, which has a window of its own: Back there calls [onBack]. A sheet listens for Back in the
+ * window under it, which does not get the press while the sheet is open.
+ */
+@Composable
+internal fun SheetBackHandler(onBack: () -> Unit) {
+    val view = LocalView.current
+    val latest = rememberUpdatedState(onBack)
+    DisposableEffect(view) {
+        val callback = object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() = latest.value()
+        }
+        view.findViewTreeOnBackPressedDispatcherOwner()?.onBackPressedDispatcher?.addCallback(callback)
+        onDispose { callback.remove() }
     }
 }
 

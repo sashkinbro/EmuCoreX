@@ -167,6 +167,10 @@
     <string name="settings_search_results_title">Hasil pencarian</string>
     <string name="settings_search_no_results">Pengaturan seperti itu tidak ditemukan.</string>
     <string name="settings_search_no_results_hint">Coba kata yang lebih pendek atau nama lain opsi itu.</string>
+    <string name="settings_search_recent">Baru ditemukan</string>
+    <string name="settings_search_recent_clear">Hapus</string>
+    <string name="settings_search_start_title">Temukan opsi apa pun</string>
+    <string name="settings_search_start_hint">Ketik nama opsi, mode, atau bagian. Nama bahasa Inggris juga bisa.</string>
     <string name="settings_theme">Tema</string>
     <string name="settings_theme_system">Sistem</string>
     <string name="settings_theme_light">Terang</string>
@@ -3579,4 +3583,22 @@
     <string name="files_place_patches">Patch</string>
     <string name="files_place_logs">Log</string>
     <string name="files_place_service">File sistem aplikasi</string>
+    <string name="settings_look_tabs">Tampilkan sebagai tab</string>
+    <string name="settings_look_sections">Tampilkan sebagai bagian</string>
+    <string name="settings_sections_hint">Pilih bagian</string>
+    <string name="settings_section_general_desc">Bahasa, tema, orientasi layar, dan opsi dasar lainnya</string>
+    <string name="settings_section_graphics_desc">Renderer, resolusi, filter, dan shader</string>
+    <string name="settings_section_dual_screen_desc">Apa yang ditampilkan di layar kedua</string>
+    <string name="settings_section_controls_desc">Tombol di layar, kontroler, dan pemetaan tombol</string>
+    <string name="settings_section_emulation_desc">Kecepatan, mode CPU, dan statistik di layar</string>
+    <string name="settings_section_audio_desc">Volume, latensi, dan pemrosesan suara</string>
+    <string name="settings_section_fixes_desc">Patch dan perbaikan untuk game bermasalah</string>
+    <string name="settings_section_library_desc">Folder game, kartu memori, sampul, dan cadangan</string>
+    <string name="settings_section_network_desc">Multipemain dan adaptor jaringan</string>
+    <string name="settings_section_customization_desc">Latar belakang, font, suara, dan skala antarmuka</string>
+    <string name="settings_section_game_menu_desc">Menu yang terbuka di atas game</string>
+    <string name="settings_section_updates_desc">Versi aplikasi dan pemeriksaan pembaruan</string>
+    <string name="settings_section_pro_desc">Kelebihan Pro dan cara mendukung proyek</string>
+    <string name="settings_section_arcade_desc">Game Namco System 246 dan 256: BIOS dan sampul</string>
+    <string name="settings_section_about_desc">Versi, tautan, dan kebijakan privasi</string>
 </resources>

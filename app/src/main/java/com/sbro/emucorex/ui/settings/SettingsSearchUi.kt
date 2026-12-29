@@ -3,6 +3,14 @@
 
 package com.sbro.emucorex.ui.settings
 
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.shape.CircleShape
+import com.sbro.emucorex.ui.common.premiumFilterChipColors
+import com.sbro.emucorex.ui.theme.style.FilterChip
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -67,6 +75,38 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.sbro.emucorex.R
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.core.view.WindowInsetsCompat
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material.icons.rounded.CloudSync
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Language
+import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.RestartAlt
+import androidx.compose.material.icons.rounded.Save
+import androidx.compose.material.icons.rounded.SettingsBackupRestore
+import androidx.compose.material.icons.rounded.SystemUpdateAlt
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.graphics.vector.ImageVector
+import com.sbro.emucorex.ui.common.AppMenu
+import com.sbro.emucorex.ui.common.AppMenuDivider
+import com.sbro.emucorex.ui.common.AppMenuItem
+import com.sbro.emucorex.ui.common.FadingLazyColumn
+import com.sbro.emucorex.ui.common.KeepBarsHidden
+import com.sbro.emucorex.ui.common.SheetBackHandler
+import com.sbro.emucorex.ui.common.rememberHiddenBars
+import com.sbro.emucorex.ui.theme.ScreenHorizontalPadding
+import com.sbro.emucorex.ui.theme.style.TextButton
+import kotlinx.coroutines.launch
+import com.sbro.emucorex.ui.theme.style.themePattern
 import com.sbro.emucorex.ui.common.cardOutline
 import com.sbro.emucorex.ui.common.rememberDebouncedClick
 import com.sbro.emucorex.ui.theme.neon.neonShape
@@ -74,7 +114,175 @@ import com.sbro.emucorex.ui.theme.style.Surface
 import kotlinx.coroutines.delay
 import com.sbro.emucorex.ui.theme.style.IconButton
 
-/** The search box in the settings top bar: ready to type in as soon as it opens. */
+/** What the menu of the settings leads to; what a screen cannot open here is null. */
+internal class SettingsMenuActions(
+    val themes: (() -> Unit)?,
+    val language: (() -> Unit)?,
+    val backup: () -> Unit,
+    val restore: () -> Unit,
+    val drive: () -> Unit,
+    val updates: () -> Unit,
+    val about: () -> Unit,
+    val resetAll: () -> Unit
+)
+
+/** What concerns the settings as a whole, wherever in them one is. */
+@Composable
+internal fun SettingsMenu(expanded: Boolean, onDismiss: () -> Unit, actions: SettingsMenuActions) {
+    AppMenu(expanded = expanded, onDismissRequest = onDismiss) {
+        @Composable
+        fun line(text: Int, icon: ImageVector, action: () -> Unit, danger: Boolean = false) = AppMenuItem(
+            text = stringResource(text),
+            icon = icon,
+            danger = danger,
+            onClick = {
+                onDismiss()
+                action()
+            }
+        )
+        actions.themes?.let { line(R.string.settings_theme_manager, Icons.Rounded.Palette, it) }
+        actions.language?.let { line(R.string.settings_language, Icons.Rounded.Language, it) }
+        if (actions.themes != null || actions.language != null) AppMenuDivider()
+        line(R.string.settings_backup_export_title, Icons.Rounded.Save, actions.backup)
+        line(R.string.settings_backup_restore_title, Icons.Rounded.SettingsBackupRestore, actions.restore)
+        line(R.string.drive_title, Icons.Rounded.CloudSync, actions.drive)
+        AppMenuDivider()
+        line(R.string.settings_updates_tab, Icons.Rounded.SystemUpdateAlt, actions.updates)
+        line(R.string.settings_about, Icons.Rounded.Info, actions.about)
+        AppMenuDivider()
+        line(R.string.settings_reset_all_action, Icons.Rounded.RestartAlt, actions.resetAll, danger = true)
+    }
+}
+
+/** The search of the settings: comes up from the bottom, with what was found the last times until one types. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun SettingsSearchSheet(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    hits: List<SettingsSearchHit>?,
+    recent: List<SettingsSearchEntry>,
+    onForgetRecent: () -> Unit,
+    onOpen: (SettingsSearchEntry) -> Unit,
+    onDismiss: () -> Unit
+) {
+    // Deprecated factory kept: the replacement is not a verified drop-in for skipPartiallyExpanded = true.
+    val sheet = @Suppress("DEPRECATION") rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val scope = rememberCoroutineScope()
+    val keyboard = LocalSoftwareKeyboardController.current
+    val hiddenBars = rememberHiddenBars()
+    val list = rememberLazyListState()
+    LaunchedEffect(query) { list.requestScrollToItem(0) }
+    // The option is opened under the sheet, and the sheet goes down over it.
+    val open: (SettingsSearchEntry) -> Unit = { entry ->
+        keyboard?.hide()
+        onOpen(entry)
+        scope.launch { sheet.hide() }.invokeOnCompletion { onDismiss() }
+    }
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        modifier = Modifier.themePattern(RectangleShape),
+        sheetState = sheet,
+        // Over the whole screen: cut words of the settings beside it would only be in the way.
+        sheetMaxWidth = Dp.Unspecified,
+        shape = RectangleShape,
+        containerColor = MaterialTheme.colorScheme.background
+    ) {
+        KeepBarsHidden(hiddenBars or WindowInsetsCompat.Type.statusBars())
+        SheetBackHandler { scope.launch { sheet.hide() }.invokeOnCompletion { onDismiss() } }
+        Column(
+            modifier = Modifier
+                .fillMaxHeight()
+                .align(Alignment.CenterHorizontally)
+                .widthIn(max = 840.dp)
+                .fillMaxWidth()
+        ) {
+            SettingsSearchField(
+                query = query,
+                onQueryChange = onQueryChange,
+                modifier = Modifier.padding(horizontal = ScreenHorizontalPadding)
+            )
+            FadingLazyColumn(
+                state = list,
+                modifier = Modifier.fillMaxWidth().weight(1f).imePadding(),
+                contentPadding = PaddingValues(top = 12.dp, bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                when {
+                    query.isNotBlank() && hits == null -> Unit
+                    query.isNotBlank() && hits!!.isEmpty() -> item(key = "empty") { SettingsSearchCard { SettingsSearchEmpty() } }
+                    query.isNotBlank() -> items(hits!!, key = { it.entry.id }) { SettingsSearchResult(it, open) }
+                    recent.isEmpty() -> item(key = "hint") { SettingsSearchHint(onTry = onQueryChange) }
+                    else -> {
+                        item(key = "recent") {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.settings_search_recent),
+                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                                    color = MaterialTheme.colorScheme.onBackground,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                TextButton(onClick = onForgetRecent) { Text(stringResource(R.string.settings_search_recent_clear)) }
+                            }
+                        }
+                        items(recent, key = { it.id }) { entry ->
+                            SettingsSearchResult(SettingsSearchHit(entry, 0, emptyList(), null), open)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Before anything is typed or was ever found. */
+/** Before anything is typed: what can be looked for, with a few names to start from. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun SettingsSearchHint(onTry: (String) -> Unit) {
+    SettingsSearchCard {
+        SettingsSearchMessage(
+            icon = Icons.Rounded.Search,
+            title = stringResource(R.string.settings_search_start_title),
+            text = stringResource(R.string.settings_search_start_hint)
+        )
+        FlowRow(
+            modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 20.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)
+        ) {
+            for (name in listOf(
+                R.string.settings_renderer, R.string.settings_widescreen_patches,
+                R.string.settings_vsync, R.string.settings_customization_font_size
+            )) {
+                val text = stringResource(name)
+                FilterChip(
+                    selected = false,
+                    onClick = { onTry(text) },
+                    label = { Text(text, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    colors = premiumFilterChipColors()
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SettingsSearchCard(content: @Composable ColumnScope.() -> Unit) {
+    Surface(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = ScreenHorizontalPadding),
+        shape = neonShape(24.dp),
+        color = MaterialTheme.colorScheme.surface,
+        tonalElevation = 2.dp,
+        border = cardOutline()
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, content = content)
+    }
+}
+
+/** The search box: ready to type in as soon as it opens. */
 @Composable
 internal fun SettingsSearchField(query: String, onQueryChange: (String) -> Unit, modifier: Modifier = Modifier) {
     val focus = remember { FocusRequester() }
@@ -85,9 +293,15 @@ internal fun SettingsSearchField(query: String, onQueryChange: (String) -> Unit,
         keyboard?.show()
     }
     val colors = MaterialTheme.colorScheme
+    // A query put in from outside has the cursor after it, ready for more letters.
+    var field by remember { mutableStateOf(TextFieldValue(query, TextRange(query.length))) }
+    if (field.text != query) field = TextFieldValue(query, TextRange(query.length))
     OutlinedTextField(
-        value = query,
-        onValueChange = onQueryChange,
+        value = field,
+        onValueChange = {
+            field = it
+            if (it.text != query) onQueryChange(it.text)
+        },
         modifier = modifier
             .fillMaxWidth()
             .focusRequester(focus)
@@ -191,27 +405,42 @@ internal fun markMatches(text: String, marks: List<IntRange>, style: SpanStyle):
 
 @Composable
 internal fun SettingsSearchEmpty() {
+    SettingsSearchMessage(
+        icon = Icons.Rounded.SearchOff,
+        title = stringResource(R.string.settings_search_no_results),
+        text = stringResource(R.string.settings_search_no_results_hint)
+    )
+}
+
+@Composable
+private fun SettingsSearchMessage(icon: ImageVector, title: String, text: String) {
+    val colors = MaterialTheme.colorScheme
     Column(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 28.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Icon(
-            Icons.Rounded.SearchOff,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.7f),
-            modifier = Modifier.size(44.dp)
-        )
+        Box(
+            modifier = Modifier
+                .padding(bottom = 8.dp)
+                .size(88.dp)
+                .background(colors.primary.copy(alpha = 0.07f), CircleShape)
+                .padding(12.dp)
+                .background(colors.primary.copy(alpha = 0.13f), CircleShape),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(icon, contentDescription = null, tint = colors.primary, modifier = Modifier.size(32.dp))
+        }
         Text(
-            text = stringResource(R.string.settings_search_no_results),
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurface,
+            text = title,
+            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+            color = colors.onSurface,
             textAlign = TextAlign.Center
         )
         Text(
-            text = stringResource(R.string.settings_search_no_results_hint),
+            text = text,
             style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = colors.onSurfaceVariant,
             textAlign = TextAlign.Center
         )
     }

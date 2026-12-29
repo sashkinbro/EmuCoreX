@@ -155,6 +155,10 @@
     <string name="settings_search_results_title">검색 결과</string>
     <string name="settings_search_no_results">일치하는 설정을 찾을 수 없습니다.</string>
     <string name="settings_search_no_results_hint">더 짧은 단어나 다른 이름으로 검색해 보세요.</string>
+    <string name="settings_search_recent">최근 찾은 설정</string>
+    <string name="settings_search_recent_clear">지우기</string>
+    <string name="settings_search_start_title">원하는 옵션 찾기</string>
+    <string name="settings_search_start_hint">옵션, 모드 또는 섹션 이름을 입력하세요. 영어 이름도 됩니다.</string>
     <string name="settings_theme">테마</string>
     <string name="settings_theme_system">시스템</string>
     <string name="settings_theme_light">라이트</string>
@@ -3564,4 +3568,22 @@
     <string name="files_place_patches">패치</string>
     <string name="files_place_logs">로그</string>
     <string name="files_place_service">내부 파일</string>
+    <string name="settings_look_tabs">탭으로 보기</string>
+    <string name="settings_look_sections">섹션으로 보기</string>
+    <string name="settings_sections_hint">섹션을 선택하세요</string>
+    <string name="settings_section_general_desc">언어, 테마, 화면 방향 등 기본 설정</string>
+    <string name="settings_section_graphics_desc">렌더러, 해상도, 필터, 셰이더</string>
+    <string name="settings_section_dual_screen_desc">두 번째 화면에 표시할 내용</string>
+    <string name="settings_section_controls_desc">화면 버튼, 컨트롤러, 버튼 지정</string>
+    <string name="settings_section_emulation_desc">속도, CPU 모드, 화면 통계</string>
+    <string name="settings_section_audio_desc">음량, 지연 시간, 소리 처리</string>
+    <string name="settings_section_fixes_desc">문제가 있는 게임을 위한 패치와 수정</string>
+    <string name="settings_section_library_desc">게임 폴더, 메모리 카드, 커버, 백업</string>
+    <string name="settings_section_network_desc">멀티플레이와 네트워크 어댑터</string>
+    <string name="settings_section_customization_desc">배경, 글꼴, 효과음, 인터페이스 크기</string>
+    <string name="settings_section_game_menu_desc">게임 위에 열리는 메뉴</string>
+    <string name="settings_section_updates_desc">앱 버전과 업데이트 확인</string>
+    <string name="settings_section_pro_desc">Pro에서 제공하는 기능과 프로젝트 후원 방법</string>
+    <string name="settings_section_arcade_desc">Namco System 246/256 게임: BIOS와 커버</string>
+    <string name="settings_section_about_desc">버전, 링크, 개인정보 처리방침</string>
 </resources>

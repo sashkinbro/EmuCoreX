@@ -57,6 +57,8 @@ import com.sbro.emucorex.ui.theme.neon.neonChipShape
 import com.sbro.emucorex.ui.theme.neon.neonShape
 import com.sbro.emucorex.ui.theme.style.FilterChip
 import com.sbro.emucorex.ui.theme.style.Surface
+import java.lang.ref.SoftReference
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
@@ -69,6 +71,8 @@ internal const val HUB_CHOICE_BASE = 1000
 /** A preference that holds the id of a Hub item and has not been read yet; no real id is empty. */
 internal const val HUB_ID_UNKNOWN = ""
 
+private val readChoices = ConcurrentHashMap<Any, SoftReference<List<HubChoice<*>>>>()
+
 /** Something installed from the Hub, offered in a settings row next to the built-in choices. */
 @Immutable
 internal data class HubChoice<out T>(val id: String, val name: String, val item: StoreItem?, val content: T)
@@ -76,12 +80,17 @@ internal data class HubChoice<out T>(val id: String, val name: String, val item:
 /**
  * The installed Hub items of [kind] that [load] can use, by name; null until they have been read. Follows
  * installing and removing. [load] runs off the main thread and returns null for an item that does not fit.
+ * A row that comes back on the screen has what was read last at once; [part] tells rows with a [load] of their
+ * own for the same [kind] apart.
  */
 @Composable
-internal fun <T : Any> rememberHubChoices(kind: StoreKind, load: (Context, String) -> T?): List<HubChoice<T>>? {
+internal fun <T : Any> rememberHubChoices(kind: StoreKind, part: Any? = null, load: (Context, String) -> T?): List<HubChoice<T>>? {
     val context = LocalContext.current.applicationContext
     val locale = HubLocaleResolver.current()
-    val choices by produceState<List<HubChoice<T>>?>(initialValue = null, context, kind, locale) {
+    val key = Triple(kind, part, locale)
+    @Suppress("UNCHECKED_CAST")
+    val known = remember(key) { readChoices[key]?.get() as List<HubChoice<T>>? }
+    val choices by produceState(initialValue = known, context, key) {
         withContext(Dispatchers.IO) {
             combine(StoreInstalls.getInstance(context).installed, StoreRepository.get(context).catalog, ::Pair)
                 .collectLatest { (installed, catalog) ->
@@ -96,6 +105,7 @@ internal fun <T : Any> rememberHubChoices(kind: StoreKind, load: (Context, Strin
                             HubChoice(pack.id, name, item, content)
                         }
                         .sortedBy { it.name.lowercase() }
+                        .also { readChoices[key] = SoftReference(it) }
                 }
         }
     }

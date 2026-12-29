@@ -147,6 +147,10 @@
     <string name="settings_search_results_title">Risultati ricerca</string>
     <string name="settings_search_no_results">Nessuna impostazione corrispondente trovata.</string>
     <string name="settings_search_no_results_hint">Prova una parola più breve o un altro nome dell\'opzione.</string>
+    <string name="settings_search_recent">Trovate di recente</string>
+    <string name="settings_search_recent_clear">Cancella</string>
+    <string name="settings_search_start_title">Trova qualsiasi opzione</string>
+    <string name="settings_search_start_hint">Scrivi un’opzione, una modalità o una sezione. Vanno bene anche i nomi inglesi.</string>
     <string name="settings_theme">Tema</string>
     <string name="settings_theme_system">Sistema</string>
     <string name="settings_theme_light">Chiaro</string>
@@ -3565,4 +3569,22 @@
     <string name="files_place_patches">Patch</string>
     <string name="files_place_logs">Log</string>
     <string name="files_place_service">File interni</string>
+    <string name="settings_look_tabs">Mostra come schede</string>
+    <string name="settings_look_sections">Mostra come sezioni</string>
+    <string name="settings_sections_hint">Scegli una sezione</string>
+    <string name="settings_section_general_desc">Lingua, tema, orientamento dello schermo e altre opzioni di base</string>
+    <string name="settings_section_graphics_desc">Renderer, risoluzione, filtri e shader</string>
+    <string name="settings_section_dual_screen_desc">Cosa mostrare sul secondo schermo</string>
+    <string name="settings_section_controls_desc">Pulsanti sullo schermo, gamepad e mappatura dei pulsanti</string>
+    <string name="settings_section_emulation_desc">Velocità, modalità della CPU e statistiche sullo schermo</string>
+    <string name="settings_section_audio_desc">Volume, latenza ed elaborazione del suono</string>
+    <string name="settings_section_fixes_desc">Patch e correzioni per i giochi problematici</string>
+    <string name="settings_section_library_desc">Cartelle dei giochi, memory card, copertine e backup</string>
+    <string name="settings_section_network_desc">Multigiocatore e scheda di rete</string>
+    <string name="settings_section_customization_desc">Sfondo, carattere, suoni e scala dell’interfaccia</string>
+    <string name="settings_section_game_menu_desc">Il menu che si apre sopra il gioco</string>
+    <string name="settings_section_updates_desc">Versione dell’app e ricerca di aggiornamenti</string>
+    <string name="settings_section_pro_desc">Cosa offre Pro e come sostenere il progetto</string>
+    <string name="settings_section_arcade_desc">Giochi Namco System 246 e 256: BIOS e copertine</string>
+    <string name="settings_section_about_desc">Versione, link e informativa sulla privacy</string>
 </resources>

@@ -3,7 +3,10 @@
 
 package com.sbro.emucorex.ui.settings
 
-import com.sbro.emucorex.core.staysWhenScaled
+import androidx.compose.material.icons.rounded.ViewAgenda
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import com.sbro.emucorex.tv.TvPageStart
 import com.sbro.emucorex.ui.common.tvChosen
 import com.sbro.emucorex.ui.common.sliderHelp
@@ -23,7 +26,6 @@ import com.sbro.emucorex.ui.common.nameFocus
 import com.sbro.emucorex.ui.common.sliderCardFocus
 import com.sbro.emucorex.ui.emulation.rememberSecondaryDisplay
 import androidx.compose.material.icons.rounded.OndemandVideo
-import com.sbro.emucorex.ui.theme.style.DropdownMenuItem
 import com.sbro.emucorex.ui.theme.style.HeaderSurface
 import androidx.compose.ui.platform.LocalConfiguration
 import com.sbro.emucorex.data.theme.InstalledThemePackage
@@ -36,7 +38,6 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -77,7 +78,6 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.EmojiEvents
@@ -87,8 +87,6 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.FolderOpen
-import androidx.compose.material.icons.rounded.FormatSize
-import androidx.compose.material.icons.rounded.ZoomOutMap
 import androidx.compose.material.icons.rounded.Forum
 import androidx.compose.material.icons.rounded.Gamepad
 import androidx.compose.material.icons.rounded.Gradient
@@ -121,16 +119,12 @@ import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material.icons.rounded.SystemUpdateAlt
-import androidx.compose.material.icons.rounded.TouchApp
 import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.Wallpaper
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.Checkbox
-import com.sbro.emucorex.ui.store.StoreEntryButton
 import com.sbro.emucorex.ui.theme.style.Button
 import androidx.compose.material3.CircularProgressIndicator
-import com.sbro.emucorex.ui.theme.style.DropdownMenu
 import androidx.compose.material3.ExperimentalMaterial3Api
 import com.sbro.emucorex.ui.theme.style.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -174,8 +168,6 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.platform.LocalWindowInfo
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -196,11 +188,8 @@ import com.sbro.emucorex.core.GamepadManager
 import com.sbro.emucorex.core.LocalTvUiEnvironment
 import com.sbro.emucorex.core.ProPurchaseTier
 import com.sbro.emucorex.core.availableProSupportOffers
-import com.sbro.emucorex.data.AppFontChoice
 import com.sbro.emucorex.data.AppPreferences
 import com.sbro.emucorex.data.UiSoundKind
-import com.sbro.emucorex.data.UiSoundPresets
-import com.sbro.emucorex.data.UiSoundSettings
 import com.sbro.emucorex.data.CheatRepository
 import com.sbro.emucorex.data.CoverArtRepository
 import com.sbro.emucorex.data.CustomThemeConfig
@@ -209,13 +198,10 @@ import com.sbro.emucorex.data.CustomTouchControlLibrary
 import com.sbro.emucorex.data.DrawerItemId
 import com.sbro.emucorex.data.DrawerVisualStyle
 import com.sbro.emucorex.data.EmulationSideArtwork
-import com.sbro.emucorex.data.EmulationSideArtworkRepository
 import com.sbro.emucorex.data.GameMenuLayoutStyle
 import com.sbro.emucorex.data.GameMenuSectionId
 import com.sbro.emucorex.data.GameMenuTabId
 import com.sbro.emucorex.data.HomeBackgroundPreset
-import com.sbro.emucorex.data.HomeBackgroundRepository
-import com.sbro.emucorex.data.HomeBackgroundType
 import com.sbro.emucorex.data.PerGameSettingsRepository
 import com.sbro.emucorex.data.PerformanceOverlayMetrics
 import com.sbro.emucorex.data.RetroArchShaderPreset
@@ -223,10 +209,7 @@ import com.sbro.emucorex.data.SettingsBackupRepository
 import com.sbro.emucorex.ui.profile.CloudProfilesDialog
 import com.sbro.emucorex.data.ShaderPackInstallProgress
 import com.sbro.emucorex.data.ShaderPackInstallStage
-import com.sbro.emucorex.data.TouchControlPressEffect
-import com.sbro.emucorex.data.TouchControlVisualStyle
 import com.sbro.emucorex.data.formatDownloadBytes
-import com.sbro.emucorex.ui.common.EmulationSideArtworkOverlay
 import com.sbro.emucorex.ui.common.EmulationSideArtworkThumbnail
 import com.sbro.emucorex.ui.common.EmulatorDataLocationDialog
 import com.sbro.emucorex.ui.common.NavigationBackButton
@@ -243,10 +226,7 @@ import com.sbro.emucorex.ui.common.stickyTabTopInset
 import com.sbro.emucorex.ui.common.SettingsStyledDialog
 import com.sbro.emucorex.ui.common.TvStoragePickerHost
 import com.sbro.emucorex.ui.common.TvStorageRequest
-import com.sbro.emucorex.ui.common.VectorAnalogStick
-import com.sbro.emucorex.ui.common.VectorOverlayButton
 import com.sbro.emucorex.ui.common.appScreenTopPadding
-import com.sbro.emucorex.ui.common.calculateSideArtworkPreviewLayout
 import com.sbro.emucorex.ui.common.gamepadActionLabel
 import com.sbro.emucorex.ui.common.navigationBarsHorizontalPaddingValues
 import com.sbro.emucorex.ui.common.premiumFilterChipColors
@@ -255,8 +235,6 @@ import com.sbro.emucorex.ui.common.safeLaunch
 import com.sbro.emucorex.ui.common.showNoDocumentPickerMessage
 import com.sbro.emucorex.ui.common.skipGamepadTextFieldFocus
 import com.sbro.emucorex.ui.common.tvFocusGroup
-import com.sbro.emucorex.ui.customization.HomeBackgroundMedia
-import com.sbro.emucorex.ui.home.calculateHomeGridColumnCount
 import com.sbro.emucorex.ui.theme.ScreenHorizontalPadding
 import com.sbro.emucorex.ui.theme.ThemeMode
 import kotlinx.coroutines.Dispatchers
@@ -277,13 +255,6 @@ import com.sbro.emucorex.ui.common.FadingLazyColumn
 import com.sbro.emucorex.ui.common.fadingVerticalScroll
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
-import coil3.compose.AsyncImage
-import com.sbro.emucorex.data.store.StoreKind
-import com.sbro.emucorex.data.store.StoreSoundPacks
-import com.sbro.emucorex.data.store.StoreWallpapers
-import com.sbro.emucorex.ui.common.LocalControlSkin
-import com.sbro.emucorex.ui.common.rememberAppliedControlSkin
-import androidx.compose.ui.layout.ContentScale
 
 internal enum class SettingsTab {
     General, Graphics, DualScreen, Controls, Emulation, Audio, Fixes, Library, Network, Customization, GameMenu, Updates, Pro, Arcade, About
@@ -333,7 +304,11 @@ fun SettingsScreen(
     val bottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val horizontalSystemBarPadding = navigationBarsHorizontalPaddingValues()
     val secondaryDisplay = rememberSecondaryDisplay()
-    var selectedTab by rememberSaveable(initialTab) { mutableStateOf(initialTab.toSettingsTab()) }
+    // The pager's position is the only record of the open tab, on a TV too, where nothing is swiped.
+    val pages = rememberSettingsPagesState(initialTab.toSettingsTab(), direct = initialTab != "general")
+    val tabsState = pages.tabs
+    val savedLook by viewModel.settingsLook.collectAsState()
+    val look = if (tvUiEnabled) SettingsLook.TABS else savedLook ?: SettingsLook.TABS
     val pendingGamepadActionId = remember { mutableStateOf<String?>(null) }
     var pendingGamepadPadIndex by rememberSaveable { mutableIntStateOf(0) }
     var showTopBarMenu by remember { mutableStateOf(false) }
@@ -406,7 +381,7 @@ fun SettingsScreen(
         // Recovery path when the first snapshot was lost to a concurrent state write.
         if (!settingsLoaded) viewModel.ensureSettingsLoaded()
     }
-    if (!settingsLoaded) {
+    if (!settingsLoaded || savedLook == null) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -483,15 +458,27 @@ fun SettingsScreen(
     )
     val openLanguageSheet = rememberDebouncedClick(onClick = { onOpenLanguageScreen?.invoke() })
     val settingsTabs = remember(secondaryDisplay != null) {
-        SettingsTab.entries.filter { it != SettingsTab.DualScreen || secondaryDisplay != null }
+        // The pages get them before they are laid out, so that a tab this device does not have never shows.
+        SettingsTab.entries.filter { it != SettingsTab.DualScreen || secondaryDisplay != null }.also(tabsState::update)
     }
-    LaunchedEffect(settingsTabs) {
-        if (selectedTab !in settingsTabs) selectedTab = SettingsTab.General
+    fun openTab(tab: SettingsTab) {
+        searchJump = null
+        if (tvUiEnabled) tabsState.snapTo(tab) else tabsState.goTo(tab, scope)
+    }
+    /** From outside the tabs: in the list of sections it opens the section too. */
+    fun openSection(tab: SettingsTab) {
+        if (look == SettingsLook.SECTIONS && !pages.sectionOpen) {
+            searchJump = null
+            tabsState.snapTo(tab)
+            pages.openedDirectly = false
+            pages.sectionOpen = true
+        } else {
+            openTab(tab)
+        }
     }
     fun selectRelativeTab(offset: Int) {
-        val currentIndex = settingsTabs.indexOf(selectedTab).coerceAtLeast(0)
-        searchJump = null
-        selectedTab = settingsTabs[(currentIndex + offset + settingsTabs.size) % settingsTabs.size]
+        val currentIndex = settingsTabs.indexOf(tabsState.aimedAt).coerceAtLeast(0)
+        openTab(settingsTabs[(currentIndex + offset + settingsTabs.size) % settingsTabs.size])
         closeSearch()
     }
 
@@ -510,8 +497,10 @@ fun SettingsScreen(
         )
     }
 
-    LaunchedEffect(selectedTab, shouldRequestGamepadFocus) {
-        if (shouldRequestGamepadFocus && !tvUiEnabled) {
+    LaunchedEffect(tabsState, look, pages.sectionOpen, shouldRequestGamepadFocus) {
+        if (!shouldRequestGamepadFocus || tvUiEnabled || look == SettingsLook.SECTIONS && pages.sectionOpen) return@LaunchedEffect
+        snapshotFlow { tabsState.settled }.collect {
+            withFrameNanos { }
             selectedTabFocusRequester.requestFocus()
         }
     }
@@ -568,7 +557,7 @@ fun SettingsScreen(
         }
     }
     ProvideGamepadShoulderActions(
-        enabled = !searchEnabled,
+        enabled = !searchEnabled && (look == SettingsLook.TABS || pages.sectionOpen),
         onPrevious = { selectRelativeTab(-1) },
         onNext = { selectRelativeTab(1) }
     )
@@ -627,10 +616,7 @@ fun SettingsScreen(
             pendingGamepadActionId.value = actionId
         },
         onOpenGamepadAssignment = { showGamepadAssignmentDialog = true },
-        onOpenProTab = {
-            searchJump = null
-            selectedTab = SettingsTab.Pro
-        },
+        onOpenProTab = { openTab(SettingsTab.Pro) },
         onOpenMemoryCardManager = onOpenMemoryCardManager,
         onOpenFileManager = onOpenFileManager,
         onOpenGpuDriverManager = onOpenGpuDriverManager,
@@ -659,11 +645,21 @@ fun SettingsScreen(
         { entry ->
             val key = entry.key?.let { settingsJumpTarget(outlineSettings(settingsTabEnv, entry.tab), it)?.value }
             searchJump = SettingsJump(entry.tab, key, entry.title)
-            selectedTab = entry.tab
-            closeSearch()
+            tabsState.snapTo(entry.tab)
+            pages.sectionOpen = true
+            pages.openedDirectly = false
+            viewModel.rememberFoundSetting(entry.ref)
+            if (tvUiEnabled) closeSearch()
         }
     }
-    BackHandler(enabled = searchEnabled) { closeSearch() }
+    // A section another screen led to goes back to that screen; one opened here goes back to the list.
+    val toSections = look == SettingsLook.SECTIONS && pages.sectionOpen && !pages.openedDirectly
+    val closeSection = {
+        searchJump = null
+        pages.sectionOpen = false
+    }
+    BackHandler(enabled = toSections) { closeSection() }
+    BackHandler(enabled = searchEnabled && tvUiEnabled) { closeSearch() }
 
     Box(
         modifier = Modifier
@@ -671,98 +667,121 @@ fun SettingsScreen(
             .background(MaterialTheme.colorScheme.background)
             .padding(horizontalSystemBarPadding)
     ) {
-        CompositionLocalProvider(LocalSettingsJump provides searchJump) {
-        FadingLazyColumn(
-            state = settingsListState,
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(top = stickyTabInset)
-        ) {
-            item(key = "settings-top-bar") {
+        val sectionList = look == SettingsLook.SECTIONS && !pages.sectionOpen
+        val topBar = @Composable {
             SettingsCompactTopBar(
-                title = stringResource(R.string.settings_title),
-                subtitle = selectedTab.label(),
+                title = if (look == SettingsLook.SECTIONS && !sectionList) tabsState.current.label() else stringResource(R.string.settings_title),
+                subtitle = when {
+                    sectionList -> stringResource(R.string.settings_sections_hint)
+                    look == SettingsLook.SECTIONS -> stringResource(R.string.settings_title)
+                    else -> tabsState.current.label()
+                },
                 topInset = (topInset - stickyTabInset).coerceAtLeast(0.dp),
-                onBackClick = onBackClick,
+                onBackClick = if (toSections) closeSection else onBackClick,
                 menuExpanded = showTopBarMenu,
                 onMenuExpandedChange = { showTopBarMenu = it },
-                onResetAllSettingsClick = {
-                    showTopBarMenu = false
-                    showResetAllSettingsDialog.value = true
-                },
-                searchEnabled = searchEnabled,
+                menu = SettingsMenuActions(
+                    themes = onOpenThemeManager,
+                    language = openLanguageSheet.takeIf { onOpenLanguageScreen != null },
+                    backup = settingsTabEnv.launchSettingsBackupExport,
+                    restore = settingsTabEnv.launchSettingsBackupImport,
+                    drive = settingsTabEnv.launchCloudBackup,
+                    updates = { openSection(SettingsTab.Updates) },
+                    about = { openSection(SettingsTab.About) },
+                    resetAll = { showResetAllSettingsDialog.value = true }
+                ),
+                // On a phone the search comes up in a sheet of its own.
+                searchEnabled = searchEnabled && tvUiEnabled,
                 searchQuery = searchQuery,
                 onOpenSearch = { searchEnabled = true },
                 onCloseSearch = closeSearch,
-                onSearchQueryChange = { searchQuery = it }
+                onSearchQueryChange = { searchQuery = it },
+                look = if (tvUiEnabled) null else look,
+                onLookChange = { chosen ->
+                    // From the tabs to the list of sections, and back to the tab that was open in it.
+                    pages.sectionOpen = false
+                    pages.bar.show()
+                    viewModel.setSettingsLook(chosen)
+                }
             )
-            }
+        }
+        if (tvUiEnabled) {
+            val selectedTab = tabsState.current
+            CompositionLocalProvider(LocalSettingsJump provides searchJump) {
+            FadingLazyColumn(
+                state = settingsListState,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(top = stickyTabInset)
+            ) {
+                item(key = "settings-top-bar") { topBar() }
 
-            stickyHeader(key = "settings-tabs") {
-                StickyTabHeader(
-                    showDivider = settingsTabsPinned
-                ) {
-                    SettingsTabRow(
-                        tabs = settingsTabs,
-                        selectedTab = selectedTab,
-                        onSelected = { tab ->
-                            // While searching, the open tab's button leads back to the tab.
-                            if (searchEnabled) closeSearch() else if (selectedTab == tab) return@SettingsTabRow
-                            searchJump = null
-                            selectedTab = tab
-                        },
-                        selectedTabFocusRequester = selectedTabFocusRequester
-                    )
-                }
-            }
-
-            if (searchQuery.isBlank()) {
-                // One list item per row: only the rows on screen are composed.
-                item(key = "settings-content-top") { Spacer(modifier = Modifier.height(12.dp)) }
-                SettingsListBuilder(this, settingsTabEnv, cardRowHeights).tab(selectedTab)
-                item(key = "settings-content-bottom") {
-                    Spacer(modifier = Modifier.imePadding().height(24.dp + bottomInset))
-                }
-            } else {
-                item(key = "settings-content-top") { Spacer(modifier = Modifier.height(12.dp)) }
-                val hits = searchHits
-                if (hits != null) {
-                    item(key = "settings-search-title") {
-                        SettingsSectionTitle(
-                            stringResource(R.string.settings_search_results_title) +
-                                if (hits.isEmpty()) "" else " · ${hits.size}"
+                stickyHeader(key = "settings-tabs") {
+                    StickyTabHeader(
+                        showDivider = settingsTabsPinned
+                    ) {
+                        SettingsTabRow(
+                            tabs = settingsTabs,
+                            selectedTab = selectedTab,
+                            onSelected = { tab ->
+                                // While searching, the open tab's button leads back to the tab.
+                                if (searchEnabled) closeSearch() else if (selectedTab == tab) return@SettingsTabRow
+                                openTab(tab)
+                            },
+                            selectedTabFocusRequester = selectedTabFocusRequester
                         )
                     }
-                    if (hits.isEmpty()) {
-                        item(key = "settings-search-empty") {
-                            SettingsCardSlice(CardSlice.Whole) { SettingsSearchEmpty() }
-                        }
-                    }
-                    val hitKeys = hits.map { "settings-search:${it.entry.id}" }
-                    itemsIndexed(
-                        hits,
-                        key = { index, _ -> hitKeys[index] },
-                        contentType = { _, _ -> "settings-search-hit" }
-                    ) { index, hit ->
-                        SettingsCardSlice(CardSlice.of(index, hits.size), place = CardPlace(hitKeys, index, cardRowHeights)) {
-                            SettingsSearchResult(hit, onOpen = openSearchEntry)
-                        }
-                    }
                 }
-                item(key = "settings-content-bottom") {
-                    Spacer(modifier = Modifier.imePadding().height(24.dp + bottomInset))
+
+                if (searchQuery.isBlank()) {
+                    // One list item per row: only the rows on screen are composed.
+                    item(key = "settings-content-top") { Spacer(modifier = Modifier.height(12.dp)) }
+                    SettingsListBuilder(this, settingsTabEnv, cardRowHeights).tab(selectedTab)
+                    item(key = "settings-content-bottom") {
+                        Spacer(modifier = Modifier.imePadding().height(24.dp + bottomInset))
+                    }
+                } else {
+                    item(key = "settings-content-top") { Spacer(modifier = Modifier.height(12.dp)) }
+                    settingsSearchHits(searchHits, cardRowHeights, openSearchEntry)
+                    item(key = "settings-content-bottom") {
+                        Spacer(modifier = Modifier.imePadding().height(24.dp + bottomInset))
+                    }
                 }
             }
-        }
+            }
+        } else {
+            SettingsPages(
+                state = pages,
+                look = look,
+                env = settingsTabEnv,
+                rowHeights = cardRowHeights,
+                jump = searchJump,
+                onTab = ::openTab,
+                onOpenSection = { tab ->
+                    searchJump = null
+                    if (tab != tabsState.current) tabsState.snapTo(tab)
+                    pages.openedDirectly = false
+                    pages.sectionOpen = true
+                },
+                swipe = look == SettingsLook.TABS,
+                focusRequester = selectedTabFocusRequester,
+                bottomInset = bottomInset,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(top = stickyTabInset),
+                topBar = topBar
+            )
         }
         LaunchedEffect(searchQuery) {
-            if (searchQuery.isNotBlank()) settingsListState.scrollToItem(0)
+            if (searchQuery.isBlank()) return@LaunchedEffect
+            if (tvUiEnabled) settingsListState.scrollToItem(0)
         }
         // Back from another page a TV shows the tab where it was left, the remote stands there.
         var shownTab by rememberSaveable { mutableStateOf("") }
-        LaunchedEffect(selectedTab, searchJump) {
+        if (tvUiEnabled) LaunchedEffect(tabsState.current, searchJump) {
+            val selectedTab = tabsState.current
             val jump = searchJump
-            val returned = tvUiEnabled && shownTab == selectedTab.name
+            val returned = shownTab == selectedTab.name
             shownTab = selectedTab.name
             if (jump?.key == null) {
                 if (!returned) settingsListState.scrollToItem(0)
@@ -779,13 +798,40 @@ fun SettingsScreen(
                 jump.done()
             }
         }
-        LaunchedEffect(selectedTab) {
+        LaunchedEffect(searchJump) {
+            val jump = searchJump
+            if (tvUiEnabled || jump?.key == null) return@LaunchedEffect
+            val target = settingsJumpTarget(outlineSettings(settingsTabEnv, jump.tab), jump.key)
+            tabsState.list(jump.tab).scrollToItem(
+                index = SETTINGS_ITEMS_ABOVE_PAGE + (target?.index ?: 0),
+                scrollOffset = -with(density) { SETTINGS_PAGE_TOP.roundToPx() }
+            )
+            // An option that is off has no row to point out; do not wait for it to appear.
+            delay(SETTINGS_JUMP_TIME_MS)
+            jump.done()
+        }
+        LaunchedEffect(tabsState) {
             // A shader pack can be downloaded from the in-game Shaders tab;
             // re-read presets when the Graphics tab opens so both stay in sync.
-            if (selectedTab == SettingsTab.Graphics) {
-                viewModel.refreshShaderPresets()
+            snapshotFlow { tabsState.settled }.collect { tab ->
+                if (tab == SettingsTab.Graphics) viewModel.refreshShaderPresets()
             }
         }
+    }
+
+    if (searchEnabled && !tvUiEnabled) {
+        val found by viewModel.settingsFound.collectAsState()
+        SettingsSearchSheet(
+            query = searchQuery,
+            onQueryChange = { searchQuery = it },
+            hits = searchHits,
+            recent = remember(searchIndex, found) {
+                found.mapNotNull { ref -> searchIndex?.entries?.find { it.ref == ref } }
+            },
+            onForgetRecent = { viewModel.forgetFoundSettings() },
+            onOpen = openSearchEntry,
+            onDismiss = closeSearch
+        )
     }
 
     if (showNamcoArcadeGuide) {
@@ -1240,12 +1286,14 @@ private fun SettingsCompactTopBar(
     onBackClick: (() -> Unit)?,
     menuExpanded: Boolean,
     onMenuExpandedChange: (Boolean) -> Unit,
-    onResetAllSettingsClick: () -> Unit,
+    menu: SettingsMenuActions,
     searchEnabled: Boolean,
     searchQuery: String,
     onOpenSearch: () -> Unit,
     onCloseSearch: () -> Unit,
-    onSearchQueryChange: (String) -> Unit
+    onSearchQueryChange: (String) -> Unit,
+    look: SettingsLook? = null,
+    onLookChange: (SettingsLook) -> Unit = {}
 ) {
     HeaderSurface(
         modifier = Modifier
@@ -1297,6 +1345,12 @@ private fun SettingsCompactTopBar(
                     style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
+                    // Next to three buttons a long word is made smaller rather than cut.
+                    autoSize = if (look == null) null else TextAutoSize.StepBased(
+                        minFontSize = 13.sp,
+                        maxFontSize = MaterialTheme.typography.titleLarge.fontSize,
+                        stepSize = 1.sp
+                    ),
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
@@ -1314,6 +1368,18 @@ private fun SettingsCompactTopBar(
                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
+            if (look != null) {
+                val other = if (look == SettingsLook.TABS) SettingsLook.SECTIONS else SettingsLook.TABS
+                IconButton(onClick = { onLookChange(other) }) {
+                    Icon(
+                        imageVector = if (other == SettingsLook.SECTIONS) Icons.Rounded.ViewAgenda else Icons.Rounded.ViewCarousel,
+                        contentDescription = stringResource(
+                            if (other == SettingsLook.SECTIONS) R.string.settings_look_sections else R.string.settings_look_tabs
+                        ),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
             Box {
                 IconButton(onClick = { onMenuExpandedChange(true) }) {
                     Icon(
@@ -1322,16 +1388,11 @@ private fun SettingsCompactTopBar(
                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                DropdownMenu(
+                SettingsMenu(
                     expanded = menuExpanded,
-                    onDismissRequest = { onMenuExpandedChange(false) },
-                    shape = neonShape(20.dp)
-                ) {
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.settings_reset_all_action)) },
-                        onClick = onResetAllSettingsClick
-                    )
-                }
+                    onDismiss = { onMenuExpandedChange(false) },
+                    actions = menu
+                )
             }
         }
     }
@@ -1357,7 +1418,7 @@ private fun SettingsTabRow(
 }
 
 @Composable
-private fun homeBackgroundPresetLabel(preset: HomeBackgroundPreset): String = stringResource(
+internal fun homeBackgroundPresetLabel(preset: HomeBackgroundPreset): String = stringResource(
     when (preset) {
         HomeBackgroundPreset.OLYMPUS -> R.string.settings_customization_background_preset_olympus
         HomeBackgroundPreset.NEON_RACING -> R.string.settings_customization_background_preset_neon_racing
@@ -1372,806 +1433,7 @@ private fun homeBackgroundPresetLabel(preset: HomeBackgroundPreset): String = st
 )
 
 @Composable
-internal fun CustomizationSettingsTab(
-    uiState: SettingsUiState,
-    onPickBackground: () -> Unit,
-    onPickSideArtwork: () -> Unit,
-    onPickCustomFont: () -> Unit,
-    onPickCustomSound: (UiSoundKind) -> Unit,
-    onOpenTouchControlCreator: (() -> Unit)?,
-    viewModel: SettingsViewModel
-) {
-    val context = LocalContext.current
-    val density = LocalDensity.current
-    val windowSize = LocalWindowInfo.current.containerSize
-    val windowWidthDp = with(density) { windowSize.width.toDp().value.roundToInt() }.coerceAtLeast(1)
-    val windowHeightDp = with(density) { windowSize.height.toDp().value.roundToInt() }.coerceAtLeast(1)
-    val previewColumns = calculateHomeGridColumnCount(
-        screenWidthDp = windowWidthDp,
-        screenHeightDp = windowHeightDp,
-        smallestScreenWidthDp = minOf(windowWidthDp, windowHeightDp),
-        gridScale = uiState.homeGridScale
-    )
-    val sideArtworkPreviewLayout = calculateSideArtworkPreviewLayout(windowWidthDp, windowHeightDp)
-    val backgroundRepository = remember(context) { HomeBackgroundRepository(context) }
-    val sideArtworkRepository = remember(context) { EmulationSideArtworkRepository(context) }
-    val backgroundFile = backgroundRepository.existingFile(uiState.homeBackgroundType)
-    val backgroundLabel = when (uiState.homeBackgroundType) {
-        HomeBackgroundType.NONE -> stringResource(R.string.settings_customization_background_none)
-        HomeBackgroundType.IMAGE -> stringResource(R.string.settings_customization_background_image)
-        HomeBackgroundType.GIF -> stringResource(R.string.settings_customization_background_gif)
-        HomeBackgroundType.VIDEO -> stringResource(R.string.settings_customization_background_video)
-        HomeBackgroundType.BUILT_IN -> homeBackgroundPresetLabel(uiState.homeBackgroundPreset)
-    }
-    val hasCustomSideArtwork = sideArtworkRepository.existingCustomFile() != null
-    val sideArtworkOptions = listOf(
-        EmulationSideArtwork.NONE.preferenceValue to stringResource(R.string.settings_customization_side_artwork_none),
-        EmulationSideArtwork.OLYMPUS.preferenceValue to stringResource(R.string.settings_customization_side_artwork_olympus),
-        EmulationSideArtwork.NIGHT_RACING.preferenceValue to stringResource(R.string.settings_customization_side_artwork_night_racing),
-        EmulationSideArtwork.JUNGLE.preferenceValue to stringResource(R.string.settings_customization_side_artwork_jungle),
-        EmulationSideArtwork.COLOSSUS.preferenceValue to stringResource(R.string.settings_customization_side_artwork_colossus),
-        EmulationSideArtwork.GOTHIC.preferenceValue to stringResource(R.string.settings_customization_side_artwork_gothic),
-        EmulationSideArtwork.STEALTH.preferenceValue to stringResource(R.string.settings_customization_side_artwork_stealth),
-        EmulationSideArtwork.SAMURAI.preferenceValue to stringResource(R.string.settings_customization_side_artwork_samurai),
-        EmulationSideArtwork.WEST_COAST.preferenceValue to stringResource(R.string.settings_customization_side_artwork_west_coast),
-        EmulationSideArtwork.CRYSTAL.preferenceValue to stringResource(R.string.settings_customization_side_artwork_crystal)
-    ) + if (hasCustomSideArtwork) {
-        listOf(EmulationSideArtwork.CUSTOM.preferenceValue to stringResource(R.string.settings_customization_side_artwork_custom))
-    } else {
-        emptyList()
-    }
-
-    SettingsSection(title = stringResource(R.string.settings_customization_preview)) {
-        Surface(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp)
-                .height(210.dp),
-            shape = neonShape(22.dp),
-            color = MaterialTheme.colorScheme.background,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f))
-        ) {
-            Box(modifier = Modifier.fillMaxSize()) {
-                HomeBackgroundMedia(
-                    type = uiState.homeBackgroundType,
-                    file = backgroundFile,
-                    preset = uiState.homeBackgroundPreset,
-                    revision = uiState.homeBackgroundRevision,
-                    modifier = Modifier.fillMaxSize()
-                )
-                if (uiState.homeBackgroundType != HomeBackgroundType.NONE) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(
-                                MaterialTheme.colorScheme.background.copy(
-                                    alpha = uiState.homeBackgroundDim / 100f
-                                )
-                            )
-                    )
-                }
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = stringResource(R.string.app_name),
-                            modifier = Modifier.weight(1f),
-                            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                            color = MaterialTheme.colorScheme.onBackground,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Surface(
-                            shape = neonShape(999.dp),
-                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.9f),
-                            border = BorderStroke(
-                                1.dp,
-                                MaterialTheme.colorScheme.primary.copy(alpha = 0.38f)
-                            )
-                        ) {
-                            Text(
-                                text = pluralStringResource(
-                                    R.plurals.settings_customization_games_per_row,
-                                    previewColumns,
-                                    previewColumns
-                                ),
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                color = MaterialTheme.colorScheme.onPrimaryContainer
-                            )
-                        }
-                    }
-                    Text(
-                        text = stringResource(R.string.settings_customization_preview_caption),
-                        modifier = Modifier.fillMaxWidth(),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.78f),
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Row(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
-                        verticalAlignment = Alignment.Bottom
-                    ) {
-                        repeat(previewColumns) { index ->
-                            Surface(
-                                modifier = Modifier
-                                    .width(52.dp * uiState.homeGridScale)
-                                    .aspectRatio(0.72f),
-                                shape = neonShape(10.dp),
-                                color = when (index % 3) {
-                                    0 -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.92f)
-                                    1 -> MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.92f)
-                                    else -> MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.92f)
-                                },
-                                border = BorderStroke(
-                                    1.dp,
-                                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)
-                                )
-                            ) {
-                                Column(
-                                    modifier = Modifier.padding(6.dp),
-                                    verticalArrangement = Arrangement.Bottom
-                                ) {
-                                    Spacer(modifier = Modifier.weight(1f))
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxWidth(0.78f)
-                                            .height(3.dp)
-                                            .clip(RoundedCornerShape(50))
-                                            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.32f))
-                                    )
-                                    Spacer(modifier = Modifier.height(3.dp))
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxWidth(0.52f)
-                                            .height(2.dp)
-                                            .clip(RoundedCornerShape(50))
-                                            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.2f))
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-                if (uiState.isBackgroundImporting) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.35f)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        CircularProgressIndicator()
-                    }
-                }
-            }
-        }
-    }
-
-    SettingsSection(title = stringResource(R.string.settings_customization_library_section)) {
-        SliderItem(
-            icon = Icons.Rounded.Wallpaper,
-            title = stringResource(R.string.settings_customization_grid_size),
-            subtitle = "",
-            value = uiState.homeGridScale,
-            range = AppPreferences.MIN_HOME_GRID_SCALE..AppPreferences.MAX_HOME_GRID_SCALE,
-            steps = 19,
-            onValueChange = viewModel::setHomeGridScale,
-            valueLabel = { "${(it * 100).roundToInt()}%" },
-            helpText = stringResource(R.string.settings_customization_grid_size_help),
-            onResetToDefault = {
-                viewModel.setHomeGridScale(AppPreferences.DEFAULT_HOME_GRID_SCALE)
-            }
-        )
-    }
-
-    val chooseHubItem = rememberHubChooser()
-    val wallpapers = rememberHubChoices(StoreKind.WALLPAPER) { app, id -> StoreWallpapers.image(app, id) }
-    val appliedWallpaperId by produceState<String?>(null, wallpapers, uiState.homeBackgroundType, uiState.homeBackgroundRevision) {
-        value = StoreWallpapers.appliedId(context, uiState.homeBackgroundType)
-    }
-    SettingsSection(title = stringResource(R.string.settings_customization_background_section)) {
-        Text(
-            text = stringResource(R.string.settings_customization_background_presets),
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-            color = MaterialTheme.colorScheme.onSurface
-        )
-        FadingLazyRow(
-            modifier = Modifier.fillMaxWidth().tvFocusGroup(),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            // No keys: with them the row would keep the first built-in picture in place and hide the Hub ones before it.
-            items(wallpapers.orEmpty()) { wallpaper ->
-                HomeBackgroundCard(
-                    label = wallpaper.name,
-                    selected = wallpaper.id == appliedWallpaperId,
-                    onClick = { chooseHubItem(wallpaper, null) }
-                ) {
-                    AsyncImage(
-                        model = wallpaper.content,
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize()
-                    )
-                }
-            }
-            items(HomeBackgroundPreset.entries) { preset ->
-                HomeBackgroundCard(
-                    label = homeBackgroundPresetLabel(preset),
-                    selected = uiState.homeBackgroundType == HomeBackgroundType.BUILT_IN &&
-                        uiState.homeBackgroundPreset == preset,
-                    onClick = { viewModel.setHomeBackgroundPreset(preset) }
-                ) {
-                    HomeBackgroundMedia(
-                        type = HomeBackgroundType.BUILT_IN,
-                        file = null,
-                        preset = preset,
-                        modifier = Modifier.fillMaxSize()
-                    )
-                }
-            }
-        }
-        StoreEntryButton(tab = "wallpapers")
-        SettingsItem(
-            icon = Icons.Rounded.Wallpaper,
-            label = stringResource(R.string.settings_customization_background),
-            value = backgroundLabel,
-            onClick = onPickBackground,
-            helpText = stringResource(R.string.settings_customization_background_help)
-        )
-        if (uiState.homeBackgroundType != HomeBackgroundType.NONE) {
-            SliderItem(
-                icon = Icons.Rounded.Visibility,
-                title = stringResource(R.string.settings_customization_background_dim),
-                subtitle = "",
-                value = uiState.homeBackgroundDim.toFloat(),
-                range = 0f..85f,
-                steps = 16,
-                onValueChange = { viewModel.setHomeBackgroundDim(it.roundToInt()) },
-                valueLabel = { "${it.roundToInt()}%" },
-                helpText = stringResource(R.string.help_app_background_dim),
-                onResetToDefault = {
-                    viewModel.setHomeBackgroundDim(AppPreferences.DEFAULT_HOME_BACKGROUND_DIM)
-                }
-            )
-            SettingsItem(
-                icon = Icons.Rounded.DeleteOutline,
-                label = stringResource(R.string.settings_customization_remove_background),
-                value = stringResource(R.string.settings_customization_remove_background_desc),
-                onClick = viewModel::clearHomeBackground
-            )
-        }
-    }
-
-    SettingsSection(title = stringResource(R.string.settings_customization_side_artwork_section)) {
-        Surface(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp)
-                .height(sideArtworkPreviewLayout.heightDp.dp),
-            shape = neonShape(18.dp),
-            color = Color.Black,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f))
-        ) {
-            Box(modifier = Modifier.fillMaxSize()) {
-                EmulationSideArtworkOverlay(
-                    artwork = uiState.emulationSideArtwork,
-                    revision = uiState.emulationSideArtworkRevision,
-                    aspectRatioMode = 2,
-                    modifier = Modifier.fillMaxSize(),
-                    preview = true,
-                    previewContentFraction = sideArtworkPreviewLayout.contentFraction,
-                    dimPercent = uiState.emulationSideArtworkDim
-                )
-                Box(
-                    modifier = Modifier
-                        .fillMaxHeight()
-                        .fillMaxWidth(sideArtworkPreviewLayout.contentFraction)
-                        .align(Alignment.Center)
-                        .background(
-                            Brush.linearGradient(
-                                listOf(Color(0xFF071A33), Color(0xFF142B46), Color(0xFF301B46), Color(0xFF081524))
-                            )
-                        )
-                        .background(
-                            Brush.radialGradient(
-                                colors = listOf(Color(0xFF4A86E8).copy(alpha = 0.24f), Color.Transparent)
-                            )
-                        ),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Column(
-                        modifier = Modifier.padding(horizontal = 12.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Gamepad,
-                            contentDescription = null,
-                            modifier = Modifier.size(30.dp),
-                            tint = Color.White.copy(alpha = 0.72f)
-                        )
-                        Text(
-                            text = stringResource(R.string.settings_customization_side_artwork_preview),
-                            textAlign = TextAlign.Center,
-                            color = Color.White.copy(alpha = 0.88f),
-                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold)
-                        )
-                    }
-                }
-                if (uiState.isSideArtworkImporting) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.45f)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        CircularProgressIndicator()
-                    }
-                }
-            }
-        }
-        SideArtworkPicker(
-            title = stringResource(R.string.settings_customization_side_artwork),
-            options = sideArtworkOptions,
-            selectedValue = uiState.emulationSideArtwork.preferenceValue,
-            revision = uiState.emulationSideArtworkRevision,
-            onSelect = { value ->
-                viewModel.setEmulationSideArtwork(EmulationSideArtwork.fromPreference(value))
-            },
-            helpText = stringResource(R.string.settings_customization_side_artwork_help)
-        )
-        if (uiState.emulationSideArtwork != EmulationSideArtwork.NONE) {
-            SliderItem(
-                icon = Icons.Rounded.Visibility,
-                title = stringResource(R.string.settings_customization_background_dim),
-                subtitle = "",
-                value = uiState.emulationSideArtworkDim.toFloat(),
-                range = 0f..85f,
-                steps = 16,
-                onValueChange = { viewModel.setEmulationSideArtworkDim(it.roundToInt()) },
-                valueLabel = { "${it.roundToInt()}%" },
-                helpText = stringResource(R.string.help_app_side_artwork_dim),
-                onResetToDefault = {
-                    viewModel.setEmulationSideArtworkDim(AppPreferences.DEFAULT_EMULATION_SIDE_ARTWORK_DIM)
-                }
-            )
-        }
-        SettingsItem(
-            icon = Icons.Rounded.Wallpaper,
-            label = stringResource(R.string.settings_customization_side_artwork_import),
-            value = stringResource(R.string.settings_customization_side_artwork_import_desc),
-            onClick = onPickSideArtwork
-        )
-        if (hasCustomSideArtwork) {
-            SettingsItem(
-                icon = Icons.Rounded.DeleteOutline,
-                label = stringResource(R.string.settings_customization_side_artwork_remove),
-                value = stringResource(R.string.settings_customization_side_artwork_remove_desc),
-                onClick = viewModel::clearCustomEmulationSideArtwork
-            )
-        }
-    }
-
-    SettingsSection(title = stringResource(R.string.settings_customization_drawer_section)) {
-        SettingsInlineNote(stringResource(R.string.settings_customization_drawer_summary))
-        DrawerVisualStylePicker(
-            selected = uiState.drawerVisualStyle,
-            onSelect = viewModel::setDrawerVisualStyle
-        )
-        val groups = listOf(
-            stringResource(R.string.shell_quick_actions) to listOf(
-                DrawerItemId.LIBRARY,
-                DrawerItemId.CATALOG_SEARCH,
-                DrawerItemId.HUB,
-                DrawerItemId.ACHIEVEMENTS,
-                DrawerItemId.PROFILE,
-                DrawerItemId.PLAY_TIME
-            ),
-            stringResource(R.string.shell_executables_section) to listOf(
-                DrawerItemId.LAUNCH_GAME,
-                DrawerItemId.LAUNCH_BIOS,
-                DrawerItemId.PS2_MODE
-            ),
-            stringResource(R.string.shell_app_section) to listOf(
-                DrawerItemId.DATA_TRANSFER,
-                DrawerItemId.RESET_SETTINGS
-            ),
-            stringResource(R.string.shell_tools_section) to listOf(
-                DrawerItemId.MEMORY_CARDS,
-                DrawerItemId.GAME_SETTINGS,
-                DrawerItemId.TEXTURE_MANAGER,
-                DrawerItemId.CHEAT_MANAGER,
-                DrawerItemId.SAVE_STATES
-            ),
-            stringResource(R.string.settings_customization_drawer_other) to listOf(
-                DrawerItemId.APP_SETTINGS,
-                DrawerItemId.SUPPORTED_FORMATS,
-                DrawerItemId.FEEDBACK,
-                DrawerItemId.DISCORD
-            )
-        )
-        groups.forEach { (title, items) ->
-            Text(
-                text = title,
-                modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 6.dp),
-                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                color = MaterialTheme.colorScheme.primary
-            )
-            items.forEach { item ->
-                DrawerItemEditorRow(
-                    icon = drawerItemIcon(item),
-                    title = drawerItemLabel(item),
-                    visible = item !in uiState.hiddenDrawerItems,
-                    required = item.required,
-                    onVisibleChange = { viewModel.setDrawerItemVisible(item, it) }
-                )
-            }
-        }
-        SettingsInlineNote(stringResource(R.string.settings_customization_drawer_required_note))
-    }
-
-    if (touchSettingsShown()) SettingsSection(title = stringResource(R.string.settings_customization_touch_controls_section)) {
-        Surface(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp)
-                .height(124.dp),
-            shape = neonShape(22.dp),
-            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.34f),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(horizontal = 22.dp, vertical = 18.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                val controlSkin = rememberAppliedControlSkin()
-                if (controlSkin.loaded) CompositionLocalProvider(LocalControlSkin provides controlSkin.bitmaps) {
-                VectorAnalogStick(
-                    analogSize = 76.dp,
-                    visualStyle = uiState.touchControlVisualStyle,
-                    pressEffect = uiState.touchControlPressEffect,
-                    pressed = true,
-                    interactive = false
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    VectorOverlayButton(
-                        drawableRes = R.drawable.ic_controller_square_button,
-                        width = 44.dp,
-                        height = 44.dp,
-                        visualStyle = uiState.touchControlVisualStyle,
-                        pressEffect = uiState.touchControlPressEffect,
-                    )
-                    VectorOverlayButton(
-                        drawableRes = R.drawable.ic_controller_cross_button,
-                        width = 44.dp,
-                        height = 44.dp,
-                        visualStyle = uiState.touchControlVisualStyle,
-                        pressEffect = uiState.touchControlPressEffect,
-                        pressed = true,
-                    )
-                }
-                }
-            }
-        }
-        TouchControlStyleChoice(
-            style = uiState.touchControlVisualStyle,
-            onSelectStyle = { viewModel.setTouchControlVisualStyle(it) }
-        )
-        StoreEntryButton(tab = "controls")
-        ChoiceSection(
-            title = stringResource(R.string.settings_customization_touch_press_effect),
-            options = listOf(
-                TouchControlPressEffect.GROW.preferenceValue to stringResource(R.string.settings_customization_touch_press_effect_grow),
-                TouchControlPressEffect.SHRINK.preferenceValue to stringResource(R.string.settings_customization_touch_press_effect_shrink),
-                TouchControlPressEffect.SPRING.preferenceValue to stringResource(R.string.settings_customization_touch_press_effect_spring),
-                TouchControlPressEffect.GLOW.preferenceValue to stringResource(R.string.settings_customization_touch_press_effect_glow)
-            ),
-            selectedValue = uiState.touchControlPressEffect.preferenceValue,
-            onSelect = { value ->
-                viewModel.setTouchControlPressEffect(TouchControlPressEffect.fromPreference(value))
-            },
-            helpText = stringResource(R.string.settings_customization_touch_press_effect_help),
-            onResetToDefault = { viewModel.setTouchControlPressEffect(TouchControlPressEffect.GROW) }
-        )
-        if (uiState.customTouchControls.controls.isNotEmpty()) {
-            CustomControlsQuickSelector(
-                library = uiState.customTouchControls,
-                onEnabledChange = { controlId, enabled ->
-                    viewModel.saveCustomTouchControls(
-                        uiState.customTouchControls.copy(
-                            controls = uiState.customTouchControls.controls.map { control ->
-                                if (control.id == controlId) {
-                                    control.copy(enabled = enabled)
-                                } else {
-                                    control
-                                }
-                            }
-                        )
-                    )
-                }
-            )
-        }
-        ActionItem(
-            icon = Icons.Rounded.Gamepad,
-            title = stringResource(R.string.touch_control_creator_settings_entry),
-            subtitle = stringResource(R.string.touch_control_creator_settings_desc),
-            actionIcon = Icons.Rounded.Tune,
-            actionLabel = stringResource(R.string.touch_control_creator_open),
-            onClick = { onOpenTouchControlCreator?.invoke() },
-            enabled = onOpenTouchControlCreator != null
-        )
-    }
-
-    SettingsSection(title = stringResource(R.string.settings_customization_text_section)) {
-        AppFontChoiceRow(
-            font = uiState.appFontChoice,
-            customFontName = uiState.customFontName,
-            onSelectFont = { viewModel.setAppFontChoice(it) }
-        )
-        SettingsItem(
-            icon = Icons.Rounded.FolderOpen,
-            label = stringResource(R.string.settings_customization_import_font),
-            value = uiState.customFontName
-                ?: stringResource(R.string.settings_customization_import_font_desc),
-            onClick = onPickCustomFont,
-            helpText = stringResource(R.string.settings_customization_import_font_help)
-        )
-        StoreEntryButton(tab = "fonts")
-        if (uiState.customFontName != null) {
-            SettingsItem(
-                icon = Icons.Rounded.DeleteOutline,
-                label = stringResource(R.string.settings_customization_remove_font),
-                value = stringResource(R.string.settings_customization_remove_font_desc),
-                onClick = viewModel::clearCustomFont
-            )
-        }
-        SliderItem(
-            icon = Icons.Rounded.FormatSize,
-            title = stringResource(R.string.settings_customization_font_size),
-            subtitle = "",
-            value = uiState.appFontScale,
-            range = AppPreferences.MIN_APP_FONT_SCALE..AppPreferences.MAX_APP_FONT_SCALE,
-            steps = 14,
-            onValueChange = viewModel::setAppFontScale,
-            valueLabel = { "${(it * 100).roundToInt()}%" },
-            helpText = stringResource(R.string.settings_customization_font_size_help),
-            onResetToDefault = {
-                viewModel.setAppFontScale(AppPreferences.DEFAULT_APP_FONT_SCALE)
-            }
-        )
-        Box(Modifier.staysWhenScaled()) {
-            SliderItem(
-                icon = Icons.Rounded.ZoomOutMap,
-                title = stringResource(R.string.settings_customization_interface_scale),
-                subtitle = "",
-                value = uiState.interfaceScale,
-                range = AppPreferences.MIN_INTERFACE_SCALE..AppPreferences.MAX_INTERFACE_SCALE,
-                steps = 19,
-                onValueChange = viewModel::setInterfaceScale,
-                valueLabel = { "${(it * 100).roundToInt()}%" },
-                helpText = stringResource(R.string.settings_customization_interface_scale_help),
-                onResetToDefault = {
-                    viewModel.setInterfaceScale(AppPreferences.DEFAULT_INTERFACE_SCALE)
-                }
-            )
-        }
-    }
-
-    UiSoundSettingsSection(
-        kind = UiSoundKind.BACKGROUND_MUSIC,
-        icon = Icons.Rounded.GraphicEq,
-        sectionTitle = stringResource(R.string.settings_customization_music_section),
-        enableSubtitle = stringResource(R.string.settings_customization_music_desc),
-        helpText = stringResource(R.string.settings_customization_music_help),
-        uiState = uiState,
-        viewModel = viewModel,
-        onPickSound = onPickCustomSound
-    )
-
-    UiSoundSettingsSection(
-        kind = UiSoundKind.BUTTON_CLICK,
-        icon = Icons.Rounded.TouchApp,
-        sectionTitle = stringResource(R.string.settings_customization_click_sound_section),
-        enableSubtitle = stringResource(R.string.settings_customization_click_sound_desc),
-        helpText = stringResource(R.string.settings_customization_click_sound_help),
-        uiState = uiState,
-        viewModel = viewModel,
-        onPickSound = onPickCustomSound
-    )
-
-    UiSoundSettingsSection(
-        kind = UiSoundKind.GAME_MENU,
-        icon = Icons.Rounded.Gamepad,
-        sectionTitle = stringResource(R.string.settings_customization_menu_sound_section),
-        enableSubtitle = stringResource(R.string.settings_customization_menu_sound_desc),
-        helpText = stringResource(R.string.settings_customization_menu_sound_help),
-        uiState = uiState,
-        viewModel = viewModel,
-        onPickSound = onPickCustomSound
-    )
-    SettingsSection(title = stringResource(R.string.settings_customization_reset_section)) {
-        SettingsItem(
-            icon = Icons.Rounded.Restore,
-            label = stringResource(R.string.settings_customization_reset),
-            value = stringResource(R.string.settings_customization_reset_desc),
-            onClick = viewModel::resetCustomization
-        )
-    }
-}
-
-@Composable
-private fun UiSoundSettingsSection(
-    kind: UiSoundKind,
-    icon: ImageVector,
-    sectionTitle: String,
-    enableSubtitle: String,
-    helpText: String,
-    uiState: SettingsUiState,
-    viewModel: SettingsViewModel,
-    onPickSound: (UiSoundKind) -> Unit
-) {
-    val setting = uiState.uiSounds[kind]
-    SettingsSection(title = sectionTitle) {
-        ToggleItem(
-            icon = icon,
-            title = sectionTitle,
-            subtitle = enableSubtitle,
-            checked = setting.enabled,
-            onCheckedChange = { viewModel.setUiSoundEnabled(kind, it) },
-            helpText = helpText,
-            onResetToDefault = { viewModel.setUiSoundEnabled(kind, false) }
-        )
-        val presets = UiSoundPresets.forKind(kind)
-        val customIndex = presets.size
-        val packs = rememberHubChoices(StoreKind.SOUNDS) { app, id ->
-            val part = when (kind) {
-                UiSoundKind.BACKGROUND_MUSIC -> "music"
-                UiSoundKind.BUTTON_CLICK -> "click"
-                UiSoundKind.GAME_MENU -> "menu"
-            }
-            id.takeIf { part in StoreSoundPacks.contents(app, id) }
-        }
-        val chooseHubItem = rememberHubChooser()
-        fun selectPreset(presetId: String) {
-            viewModel.selectUiSoundPreset(kind, presetId)
-            UiSoundManager.previewPreset(kind, presetId, setting.volume)
-        }
-        ChoiceSection(
-            title = stringResource(R.string.settings_customization_sound_file),
-            options = packs.asOptions() +
-                presets.mapIndexed { index, preset -> index to stringResource(preset.labelRes) } +
-                (customIndex to stringResource(R.string.ui_sound_preset_custom)),
-            selectedValue = if (setting.usesCustom) {
-                customIndex
-            } else {
-                packs.selectedValue(
-                    id = UiSoundPresets.packIdOf(setting.preset),
-                    builtIn = presets.indexOfFirst { it.id == setting.preset }.coerceAtLeast(0)
-                )
-            },
-            onSelect = { index ->
-                val pack = packs?.getOrNull(index - HUB_CHOICE_BASE)
-                when {
-                    pack != null -> chooseHubItem(pack) { selectPreset(UiSoundPresets.packPresetId(pack.id)) }
-                    index >= customIndex -> onPickSound(kind)
-                    else -> selectPreset(presets[index].id)
-                }
-            },
-            helpText = stringResource(R.string.settings_customization_sound_file_help),
-            onResetToDefault = { viewModel.selectUiSoundPreset(kind, UiSoundPresets.DEFAULT_ID) }
-        )
-        StoreEntryButton(tab = "sounds")
-        if (setting.usesCustom) {
-            SettingsItem(
-                icon = Icons.Rounded.FolderOpen,
-                label = stringResource(R.string.ui_sound_preset_custom),
-                value = setting.customName ?: stringResource(R.string.settings_customization_sound_custom_unnamed),
-                onClick = { onPickSound(kind) }
-            )
-        }
-        SliderItem(
-            icon = Icons.AutoMirrored.Rounded.VolumeUp,
-            title = stringResource(R.string.settings_customization_sound_volume),
-            subtitle = "",
-            value = setting.volume.toFloat(),
-            range = UiSoundSettings.MIN_VOLUME.toFloat()..UiSoundSettings.MAX_VOLUME.toFloat(),
-            steps = 19,
-            onValueChange = { viewModel.setUiSoundVolume(kind, it.roundToInt()) },
-            onValueChangeFinished = { UiSoundManager.preview(kind, it.roundToInt()) },
-            valueLabel = { "${it.roundToInt()}%" },
-            helpText = stringResource(R.string.help_app_ui_sound_volume),
-            onResetToDefault = {
-                viewModel.setUiSoundVolume(kind, UiSoundSettings.DEFAULT_VOLUME)
-            }
-        )
-    }
-}
-@Composable
-internal fun GameMenuSettingsTab(
-    uiState: SettingsUiState,
-    viewModel: SettingsViewModel
-) {
-    SettingsSection(title = stringResource(R.string.settings_game_menu_preview_section)) {
-        SettingsInlineNote(stringResource(R.string.settings_game_menu_content_summary))
-        GameMenuLayoutStylePicker(
-            selected = uiState.gameMenuLayoutStyle,
-            visibleTabs = uiState.gameMenuTabOrder.filterNot(uiState.hiddenGameMenuTabs::contains),
-            onSelect = viewModel::setGameMenuLayoutStyle
-        )
-        GameMenuMotionPicker()
-        if (touchSettingsShown()) GameMenuEdgeHandleToggle()
-    }
-
-    SettingsSection(title = stringResource(R.string.settings_game_menu_tabs_section)) {
-        uiState.gameMenuTabOrder.forEachIndexed { index, tab ->
-            GameMenuEditorRow(
-                icon = gameMenuTabIcon(tab),
-                title = gameMenuTabLabel(tab),
-                visible = tab !in uiState.hiddenGameMenuTabs,
-                required = tab == GameMenuTabId.SESSION,
-                canMoveUp = index > 0,
-                canMoveDown = index < uiState.gameMenuTabOrder.lastIndex,
-                onVisibleChange = { viewModel.setGameMenuTabVisible(tab, it) },
-                onMoveUp = { viewModel.moveGameMenuTab(tab, -1) },
-                onMoveDown = { viewModel.moveGameMenuTab(tab, 1) }
-            )
-        }
-    }
-
-    uiState.gameMenuTabOrder.forEach { tab ->
-        val sections = uiState.gameMenuSectionOrder.filter { it.tab == tab }
-        SettingsSection(
-            title = stringResource(
-                R.string.settings_game_menu_tab_content_format,
-                gameMenuTabLabel(tab)
-            )
-        ) {
-            sections.forEachIndexed { index, section ->
-                GameMenuSectionRow(
-                    title = gameMenuSectionLabel(section),
-                    visible = section !in uiState.hiddenGameMenuSections,
-                    canMoveUp = index > 0,
-                    canMoveDown = index < sections.lastIndex,
-                    onVisibleChange = { viewModel.setGameMenuSectionVisible(section, it) },
-                    onMoveUp = { viewModel.moveGameMenuSection(section, -1) },
-                    onMoveDown = { viewModel.moveGameMenuSection(section, 1) }
-                )
-            }
-            if (tab == GameMenuTabId.SESSION) {
-                SettingsInlineNote(stringResource(R.string.settings_game_menu_session_safety_note))
-            }
-        }
-    }
-
-    SettingsSection(title = stringResource(R.string.settings_game_menu_reset_section)) {
-        SettingsItem(
-            icon = Icons.Rounded.Restore,
-            label = stringResource(R.string.settings_game_menu_reset),
-            value = stringResource(R.string.settings_game_menu_full_reset_desc),
-            onClick = viewModel::resetGameMenuCustomization
-        )
-    }
-}
-
-@Composable
-private fun GameMenuLayoutStylePicker(
+internal fun GameMenuLayoutStylePicker(
     selected: GameMenuLayoutStyle,
     visibleTabs: List<GameMenuTabId>,
     onSelect: (GameMenuLayoutStyle) -> Unit
@@ -2205,7 +1467,7 @@ private fun GameMenuLayoutStylePicker(
 }
 
 @Composable
-private fun DrawerVisualStylePicker(
+internal fun DrawerVisualStylePicker(
     selected: DrawerVisualStyle,
     onSelect: (DrawerVisualStyle) -> Unit
 ) {
@@ -2487,7 +1749,7 @@ private fun drawerVisualStyleLabel(style: DrawerVisualStyle): String = stringRes
 )
 
 @Composable
-private fun DrawerItemEditorRow(
+internal fun DrawerItemEditorRow(
     icon: ImageVector,
     title: String,
     visible: Boolean,
@@ -2550,7 +1812,7 @@ private fun DrawerItemEditorRow(
     }
 }
 
-private fun drawerItemIcon(item: DrawerItemId): ImageVector = when (item) {
+internal fun drawerItemIcon(item: DrawerItemId): ImageVector = when (item) {
     // The same icons as the drawer itself, so the list to customise it matches what it shows.
     DrawerItemId.LIBRARY -> Icons.Rounded.Home
     DrawerItemId.CATALOG_SEARCH -> Icons.Rounded.Search
@@ -2575,7 +1837,7 @@ private fun drawerItemIcon(item: DrawerItemId): ImageVector = when (item) {
 }
 
 @Composable
-private fun drawerItemLabel(item: DrawerItemId): String = when (item) {
+internal fun drawerItemLabel(item: DrawerItemId): String = when (item) {
     DrawerItemId.LIBRARY -> stringResource(R.string.shell_library)
     DrawerItemId.CATALOG_SEARCH -> stringResource(R.string.shell_catalog_search)
     DrawerItemId.HUB -> stringResource(R.string.hub_title)
@@ -2634,7 +1896,7 @@ internal fun GameMenuEditorRow(
 }
 
 @Composable
-private fun GameMenuSectionRow(
+internal fun GameMenuSectionRow(
     title: String,
     visible: Boolean,
     canMoveUp: Boolean,
@@ -2665,7 +1927,7 @@ private fun GameMenuSectionRow(
 }
 
 @Composable
-private fun gameMenuTabLabel(tab: GameMenuTabId): String = when (tab) {
+internal fun gameMenuTabLabel(tab: GameMenuTabId): String = when (tab) {
     GameMenuTabId.SESSION -> stringResource(R.string.emulation_session_tab)
     GameMenuTabId.CONTROLS -> stringResource(R.string.settings_controls_tab)
     GameMenuTabId.EMULATION -> stringResource(R.string.settings_emulation_tab)
@@ -2677,7 +1939,7 @@ private fun gameMenuTabLabel(tab: GameMenuTabId): String = when (tab) {
     GameMenuTabId.ACHIEVEMENTS -> stringResource(R.string.emulation_achievements_tab)
 }
 
-private fun gameMenuTabIcon(tab: GameMenuTabId): ImageVector = when (tab) {
+internal fun gameMenuTabIcon(tab: GameMenuTabId): ImageVector = when (tab) {
     GameMenuTabId.SESSION -> Icons.Rounded.MoreVert
     GameMenuTabId.CONTROLS -> Icons.Rounded.Gamepad
     GameMenuTabId.EMULATION -> Icons.Rounded.SettingsSuggest
@@ -2690,7 +1952,7 @@ private fun gameMenuTabIcon(tab: GameMenuTabId): ImageVector = when (tab) {
 }
 
 @Composable
-private fun gameMenuSectionLabel(section: GameMenuSectionId): String = when (section) {
+internal fun gameMenuSectionLabel(section: GameMenuSectionId): String = when (section) {
     GameMenuSectionId.SAVE_STATES -> stringResource(R.string.settings_game_menu_section_save_states)
     GameMenuSectionId.AUTO_SAVE -> stringResource(R.string.settings_game_menu_section_auto_save)
     GameMenuSectionId.QUICK_ACTIONS -> stringResource(R.string.settings_game_menu_section_quick_actions)
@@ -3207,7 +2469,7 @@ internal fun ThemeSelector(
 }
 
 @Composable
-private fun CustomControlsQuickSelector(
+internal fun CustomControlsQuickSelector(
     library: CustomTouchControlLibrary,
     onEnabledChange: (controlId: String, enabled: Boolean) -> Unit
 ) {
@@ -3233,7 +2495,7 @@ private fun CustomControlsQuickSelector(
                 FilterChip(
                     shape = neonChipShape(),
                     selected = control.enabled,
-                    onClick = { onEnabledChange(control.id, !control.enabled) },
+                    onClick = { onEnabledChange(control.id, !control.enabled) },
                     colors = premiumFilterChipColors(),
                     label = {
                         Text(
@@ -4483,7 +3745,7 @@ private fun ShaderPresetDialogOption(
 }
 
 @Composable
-private fun SideArtworkPicker(
+internal fun SideArtworkPicker(
     title: String,
     options: List<Pair<Int, String>>,
     selectedValue: Int,
@@ -4613,7 +3875,7 @@ internal fun ChoiceSection(
                 FilterChip(
                     shape = neonChipShape(),
                     selected = selectedValue == value,
-                    onClick = { onSelect(value) },
+                    onClick = { onSelect(value) },
                     colors = premiumFilterChipColors(),
                     label = { Text(text = label) }
                 )
@@ -4673,7 +3935,7 @@ internal fun BitmaskChoiceSection(
                 FilterChip(
                     shape = neonChipShape(),
                     selected = PerformanceOverlayMetrics.isEnabled(selectedMask, metric),
-                    onClick = { onToggle(metric) },
+                    onClick = { onToggle(metric) },
                     colors = premiumFilterChipColors(),
                     label = { Text(text = label) }
                 )
@@ -5171,7 +4433,7 @@ private fun GamepadAssignmentChip(
     FilterChip(
         shape = neonChipShape(),
         selected = selected,
-        onClick = onClick,
+        onClick = onClick,
         colors = premiumFilterChipColors(),
         label = { Text(label) }
     )
@@ -5366,7 +4628,7 @@ internal fun languageLabel(tag: String?): String {
 }
 
 @Composable
-private fun SettingsTab.label(): String = stringResource(labelRes)
+internal fun SettingsTab.label(): String = stringResource(labelRes)
 
 @get:StringRes
 internal val SettingsTab.labelRes: Int

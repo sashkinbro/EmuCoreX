@@ -90,9 +90,11 @@ import com.sbro.emucorex.core.RemoteGpuDriver
 import com.sbro.emucorex.core.vendor
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 private const val GS_SETTING_OVERRIDE_HW_DOWNLOAD_MODE = 1
+private const val FOUND_SETTINGS_KEPT = 8
 private const val GS_SETTING_OVERRIDE_BLENDING_ACCURACY = 1 shl 1
 
 internal fun settingsGsOverrideFlags(hwDownloadMode: Boolean, blendingAccuracy: Boolean): Int =
@@ -415,6 +417,22 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AppPreferences.DEFAULT_LIGHT_GUN_AIM)
     val lightGunCursorEnabled: StateFlow<Boolean> = preferences.lightGunCursorEnabled
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), true)
+    /** Null until read: the screen waits for it, so that it never opens in one look and turns into the other. */
+    val settingsLook: StateFlow<SettingsLook?> = preferences.settingsLook.map { SettingsLook.of(it) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    fun setSettingsLook(look: SettingsLook) = viewModelScope.launch { preferences.setSettingsLook(look.preferenceValue) }
+
+    val settingsFound: StateFlow<List<String>> = preferences.settingsFound
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** Remembers an option opened from the search; [ref] is SettingsSearchEntry.ref. */
+    fun rememberFoundSetting(ref: String) = viewModelScope.launch {
+        preferences.setSettingsFound((listOf(ref) + preferences.settingsFound.first().minus(ref)).take(FOUND_SETTINGS_KEPT))
+    }
+
+    fun forgetFoundSettings() = viewModelScope.launch { preferences.setSettingsFound(emptyList()) }
+
     val floatingQuickActionsEnabled: StateFlow<Boolean> = preferences.floatingQuickActionsEnabled
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
     val orientationLock: StateFlow<Int> = preferences.orientationLock

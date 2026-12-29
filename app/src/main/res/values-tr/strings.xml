@@ -155,6 +155,10 @@
     <string name="settings_search_results_title">Arama sonuçları</string>
     <string name="settings_search_no_results">Böyle bir ayar bulunamadı.</string>
     <string name="settings_search_no_results_hint">Daha kısa bir kelime veya seçeneğin başka bir adını deneyin.</string>
+    <string name="settings_search_recent">Son bulunanlar</string>
+    <string name="settings_search_recent_clear">Temizle</string>
+    <string name="settings_search_start_title">İstediğiniz seçeneği bulun</string>
+    <string name="settings_search_start_hint">Bir seçenek, mod veya bölüm adı yazın. İngilizce adlar da olur.</string>
     <string name="settings_theme">Tema</string>
     <string name="settings_theme_system">Sistem</string>
     <string name="settings_theme_light">Açık</string>
@@ -3565,4 +3569,22 @@
     <string name="files_place_patches">Yamalar</string>
     <string name="files_place_logs">Günlükler</string>
     <string name="files_place_service">Hizmet dosyaları</string>
+    <string name="settings_look_tabs">Sekmeler olarak göster</string>
+    <string name="settings_look_sections">Bölümler olarak göster</string>
+    <string name="settings_sections_hint">Bir bölüm seçin</string>
+    <string name="settings_section_general_desc">Dil, tema, ekran yönü ve diğer temel seçenekler</string>
+    <string name="settings_section_graphics_desc">Renderer, çözünürlük, filtreler ve shader’lar</string>
+    <string name="settings_section_dual_screen_desc">İkinci ekranda ne gösterileceği</string>
+    <string name="settings_section_controls_desc">Ekrandaki tuşlar, oyun kolu ve tuş atamaları</string>
+    <string name="settings_section_emulation_desc">Hız, CPU modları ve ekrandaki istatistikler</string>
+    <string name="settings_section_audio_desc">Ses düzeyi, gecikme ve ses işleme</string>
+    <string name="settings_section_fixes_desc">Sorunlu oyunlar için yamalar ve düzeltmeler</string>
+    <string name="settings_section_library_desc">Oyun klasörleri, hafıza kartları, kapaklar ve yedekler</string>
+    <string name="settings_section_network_desc">Çok oyunculu mod ve ağ bağdaştırıcısı</string>
+    <string name="settings_section_customization_desc">Arka plan, yazı tipi, sesler ve arayüz ölçeği</string>
+    <string name="settings_section_game_menu_desc">Oyunun üzerinde açılan menü</string>
+    <string name="settings_section_updates_desc">Uygulama sürümü ve güncelleme denetimi</string>
+    <string name="settings_section_pro_desc">Pro’nun sundukları ve projeyi destekleme</string>
+    <string name="settings_section_arcade_desc">Namco System 246 ve 256 oyunları: BIOS ve kapaklar</string>
+    <string name="settings_section_about_desc">Sürüm, bağlantılar ve gizlilik politikası</string>
 </resources>

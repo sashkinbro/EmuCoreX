@@ -90,8 +90,8 @@ import com.sbro.emucorex.ui.hub.pressScale
 import com.sbro.emucorex.ui.hub.rememberMotionEnabled
 import com.sbro.emucorex.ui.theme.neon.neonButtonShape
 import com.sbro.emucorex.ui.theme.neon.neonShape
-import com.sbro.emucorex.ui.theme.style.DropdownMenu
-import com.sbro.emucorex.ui.theme.style.DropdownMenuItem
+import com.sbro.emucorex.ui.common.AppMenu
+import com.sbro.emucorex.ui.common.AppMenuItem
 import com.sbro.emucorex.ui.theme.style.FilledTonalButton
 import com.sbro.emucorex.ui.theme.style.Surface
 import com.sbro.emucorex.ui.theme.style.TextButton
@@ -593,15 +593,11 @@ private fun <T> StoreMenuButton(
             Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
             Text(label, modifier = Modifier.padding(start = 6.dp), maxLines = 1)
         }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+        AppMenu(expanded = open, onDismissRequest = { open = false }, minWidth = 180.dp) {
             options.forEach { option ->
-                DropdownMenuItem(
-                    text = {
-                        Text(
-                            optionLabel(option),
-                            fontWeight = if (option == selected) FontWeight.Bold else FontWeight.Normal
-                        )
-                    },
+                AppMenuItem(
+                    text = optionLabel(option),
+                    selected = option == selected,
                     onClick = {
                         open = false
                         onSelect(option)

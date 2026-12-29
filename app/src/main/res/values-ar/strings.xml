@@ -155,6 +155,10 @@
     <string name="settings_search_results_title">نتائج البحث</string>
     <string name="settings_search_no_results">لا توجد إعدادات مطابقة.</string>
     <string name="settings_search_no_results_hint">جرّب كلمة أقصر أو اسمًا آخر للخيار.</string>
+    <string name="settings_search_recent">عُثر عليها مؤخرًا</string>
+    <string name="settings_search_recent_clear">مسح</string>
+    <string name="settings_search_start_title">ابحث عن أي خيار</string>
+    <string name="settings_search_start_hint">اكتب اسم خيار أو وضع أو قسم. الأسماء الإنجليزية تعمل أيضًا.</string>
     <string name="settings_theme">السمة</string>
     <string name="settings_theme_system">النظام</string>
     <string name="settings_theme_light">فاتح</string>
@@ -3569,4 +3573,22 @@
     <string name="files_place_patches">التصحيحات</string>
     <string name="files_place_logs">السجلات</string>
     <string name="files_place_service">ملفات التطبيق</string>
+    <string name="settings_look_tabs">عرض كعلامات تبويب</string>
+    <string name="settings_look_sections">عرض كأقسام</string>
+    <string name="settings_sections_hint">اختر قسمًا</string>
+    <string name="settings_section_general_desc">اللغة والسمة واتجاه الشاشة وخيارات أساسية أخرى</string>
+    <string name="settings_section_graphics_desc">محرك الرسم والدقة والفلاتر والشيدر</string>
+    <string name="settings_section_dual_screen_desc">ما يظهر على الشاشة الثانية</string>
+    <string name="settings_section_controls_desc">أزرار الشاشة ويد التحكم وتعيين الأزرار</string>
+    <string name="settings_section_emulation_desc">السرعة وأوضاع CPU والإحصاءات على الشاشة</string>
+    <string name="settings_section_audio_desc">مستوى الصوت والتأخير ومعالجة الصوت</string>
+    <string name="settings_section_fixes_desc">تصحيحات وإصلاحات للألعاب التي تواجه مشكلات</string>
+    <string name="settings_section_library_desc">مجلدات الألعاب وبطاقات الذاكرة والأغلفة والنسخ الاحتياطية</string>
+    <string name="settings_section_network_desc">اللعب الجماعي ومحوّل الشبكة</string>
+    <string name="settings_section_customization_desc">الخلفية والخط والأصوات وحجم الواجهة</string>
+    <string name="settings_section_game_menu_desc">القائمة التي تُفتح فوق اللعبة</string>
+    <string name="settings_section_updates_desc">إصدار التطبيق والبحث عن تحديثات</string>
+    <string name="settings_section_pro_desc">ما يقدمه Pro وكيفية دعم المشروع</string>
+    <string name="settings_section_arcade_desc">ألعاب Namco System 246 و256: BIOS والأغلفة</string>
+    <string name="settings_section_about_desc">الإصدار والروابط وسياسة الخصوصية</string>
 </resources>

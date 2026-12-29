@@ -167,6 +167,10 @@
     <string name="settings_search_results_title">Search Results</string>
     <string name="settings_search_no_results">No matching settings found.</string>
     <string name="settings_search_no_results_hint">Try a shorter word or another name for the option.</string>
+    <string name="settings_search_recent">Recently found</string>
+    <string name="settings_search_recent_clear">Clear</string>
+    <string name="settings_search_start_title">Find any option</string>
+    <string name="settings_search_start_hint">Type an option, a mode or a section. English names work too.</string>
     <string name="settings_theme">Theme</string>
     <string name="settings_theme_system">System</string>
     <string name="settings_theme_light">Light</string>
@@ -3583,4 +3587,22 @@
     <string name="files_place_patches">Patches</string>
     <string name="files_place_logs">Logs</string>
     <string name="files_place_service">Service files</string>
+    <string name="settings_look_tabs">Show as tabs</string>
+    <string name="settings_look_sections">Show as sections</string>
+    <string name="settings_sections_hint">Choose a section</string>
+    <string name="settings_section_general_desc">Language, theme, screen orientation and other basics</string>
+    <string name="settings_section_graphics_desc">Renderer, resolution, filters and shaders</string>
+    <string name="settings_section_dual_screen_desc">What to show on the second display</string>
+    <string name="settings_section_controls_desc">On-screen buttons, gamepad and button mapping</string>
+    <string name="settings_section_emulation_desc">Speed, CPU modes and on-screen statistics</string>
+    <string name="settings_section_audio_desc">Volume, latency and sound processing</string>
+    <string name="settings_section_fixes_desc">Patches and fixes for problem games</string>
+    <string name="settings_section_library_desc">Game folders, memory cards, covers and backups</string>
+    <string name="settings_section_network_desc">Multiplayer and the network adapter</string>
+    <string name="settings_section_customization_desc">Background, font, sounds and interface scale</string>
+    <string name="settings_section_game_menu_desc">The menu that opens over a running game</string>
+    <string name="settings_section_updates_desc">App version and checking for updates</string>
+    <string name="settings_section_pro_desc">What Pro adds and how to support the project</string>
+    <string name="settings_section_arcade_desc">Namco System 246 and 256 games: BIOS and covers</string>
+    <string name="settings_section_about_desc">Version, links and privacy policy</string>
 </resources>

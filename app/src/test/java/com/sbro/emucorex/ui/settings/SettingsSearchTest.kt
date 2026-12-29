@@ -37,7 +37,7 @@ class SettingsSearchTest {
         val named = Regex("""\b(?:title|label)\s*=\s*stringResource\(\s*R\.string\.(\w+)\s*\)""")
         val resource = Regex("""R\.string\.(\w+)""")
         var rows = 0
-        for (file in listOf("SettingsTabs.kt", "MultiplayerSettings.kt")) {
+        for (file in listOf("SettingsTabs.kt", "CustomizationTabs.kt", "MultiplayerSettings.kt")) {
             for ((header, body) in rowsOf(File("src/main/java/com/sbro/emucorex/ui/settings/$file").readText())) {
                 rows++
                 val declared = resource.findAll(header).map { it.groupValues[1] }.toSet()
@@ -54,13 +54,14 @@ class SettingsSearchTest {
     fun everyPanelIsFoundByTheNamesItShows() {
         val folder = "src/main/java/com/sbro/emucorex/ui"
         val declared = Regex("""R\.string\.(\w+)""")
-            .findAll(Regex("""searchAs\([^)]*\)""").findAll(File("$folder/settings/SettingsTabs.kt").readText()).joinToString { it.value })
+            .findAll(
+                listOf("SettingsTabs.kt", "CustomizationTabs.kt").joinToString { file ->
+                    Regex("""searchAs\([^)]*\)""").findAll(File("$folder/settings/$file").readText()).joinToString { it.value }
+                }
+            )
             .map { it.groupValues[1] }.toSet()
         val named = Regex("""(?<!Section\()\b(?:title|label)\s*=\s*stringResource\(\s*R\.string\.(\w+)\s*\)""")
         for ((file, function) in listOf(
-            "settings/SettingsScreen.kt" to "CustomizationSettingsTab",
-            "settings/SettingsScreen.kt" to "UiSoundSettingsSection",
-            "settings/SettingsScreen.kt" to "GameMenuSettingsTab",
             "settings/SettingsScreen.kt" to "ProSettingsTab",
             "settings/InputRemapSettings.kt" to "ControlsRemapSettingsSection",
             "settings/InputRemapSettings.kt" to "ControlFeelEditor",

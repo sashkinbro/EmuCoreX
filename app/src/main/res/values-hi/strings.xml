@@ -147,6 +147,10 @@
     <string name="settings_search_results_title">खोज के नतीजे</string>
     <string name="settings_search_no_results">ऐसी कोई सेटिंग नहीं मिली।</string>
     <string name="settings_search_no_results_hint">कोई छोटा शब्द या विकल्प का दूसरा नाम आज़माएँ।</string>
+    <string name="settings_search_recent">हाल में मिली सेटिंग्स</string>
+    <string name="settings_search_recent_clear">साफ़ करें</string>
+    <string name="settings_search_start_title">कोई भी विकल्प खोजें</string>
+    <string name="settings_search_start_hint">किसी विकल्प, मोड या सेक्शन का नाम लिखें। अंग्रेज़ी नाम भी चलते हैं।</string>
     <string name="settings_theme">थीम</string>
     <string name="settings_theme_system">सिस्टम</string>
     <string name="settings_theme_light">लाइट</string>
@@ -3565,4 +3569,22 @@
     <string name="files_place_patches">पैच</string>
     <string name="files_place_logs">लॉग</string>
     <string name="files_place_service">ऐप की ज़रूरी फ़ाइलें</string>
+    <string name="settings_look_tabs">टैब में दिखाएँ</string>
+    <string name="settings_look_sections">सेक्शन में दिखाएँ</string>
+    <string name="settings_sections_hint">कोई सेक्शन चुनें</string>
+    <string name="settings_section_general_desc">भाषा, थीम, स्क्रीन की दिशा और बाकी बुनियादी विकल्प</string>
+    <string name="settings_section_graphics_desc">रेंडरर, रिज़ॉल्यूशन, फ़िल्टर और शेडर</string>
+    <string name="settings_section_dual_screen_desc">दूसरी स्क्रीन पर क्या दिखाना है</string>
+    <string name="settings_section_controls_desc">स्क्रीन के बटन, गेमपैड और बटन मैपिंग</string>
+    <string name="settings_section_emulation_desc">स्पीड, CPU मोड और स्क्रीन पर आँकड़े</string>
+    <string name="settings_section_audio_desc">वॉल्यूम, लेटेंसी और साउंड प्रोसेसिंग</string>
+    <string name="settings_section_fixes_desc">समस्या वाले गेम के लिए पैच और सुधार</string>
+    <string name="settings_section_library_desc">गेम फ़ोल्डर, मेमोरी कार्ड, कवर और बैकअप</string>
+    <string name="settings_section_network_desc">मल्टीप्लेयर और नेटवर्क अडैप्टर</string>
+    <string name="settings_section_customization_desc">बैकग्राउंड, फ़ॉन्ट, साउंड और इंटरफ़ेस का आकार</string>
+    <string name="settings_section_game_menu_desc">गेम के ऊपर खुलने वाला मेन्यू</string>
+    <string name="settings_section_updates_desc">ऐप का वर्शन और अपडेट की जाँच</string>
+    <string name="settings_section_pro_desc">Pro में क्या मिलता है और प्रोजेक्ट को सपोर्ट कैसे करें</string>
+    <string name="settings_section_arcade_desc">Namco System 246 और 256 के गेम: BIOS और कवर</string>
+    <string name="settings_section_about_desc">वर्शन, लिंक और प्राइवेसी पॉलिसी</string>
 </resources>

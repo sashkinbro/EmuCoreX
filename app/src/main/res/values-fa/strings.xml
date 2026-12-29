@@ -167,6 +167,10 @@
     <string name="settings_search_results_title">نتایج جست‌وجو</string>
     <string name="settings_search_no_results">تنظیمی با این نام پیدا نشد.</string>
     <string name="settings_search_no_results_hint">یک واژهٔ کوتاه‌تر یا نام دیگری برای گزینه امتحان کنید.</string>
+    <string name="settings_search_recent">پیداشده‌های اخیر</string>
+    <string name="settings_search_recent_clear">پاک کردن</string>
+    <string name="settings_search_start_title">هر گزینه‌ای را پیدا کنید</string>
+    <string name="settings_search_start_hint">نام یک گزینه، حالت یا بخش را بنویسید. نام‌های انگلیسی هم کار می‌کنند.</string>
     <string name="settings_theme">تم</string>
     <string name="settings_theme_system">سیستم</string>
     <string name="settings_theme_light">روشن</string>
@@ -3580,4 +3584,22 @@
     <string name="files_place_patches">پچ‌ها</string>
     <string name="files_place_logs">گزارش‌ها</string>
     <string name="files_place_service">فایل‌های برنامه</string>
+    <string name="settings_look_tabs">نمایش به شکل زبانه</string>
+    <string name="settings_look_sections">نمایش به شکل بخش</string>
+    <string name="settings_sections_hint">یک بخش را انتخاب کنید</string>
+    <string name="settings_section_general_desc">زبان، تم، جهت صفحه و گزینه‌های پایهٔ دیگر</string>
+    <string name="settings_section_graphics_desc">رندرر، وضوح، فیلترها و شیدرها</string>
+    <string name="settings_section_dual_screen_desc">آنچه روی صفحهٔ دوم نشان داده می‌شود</string>
+    <string name="settings_section_controls_desc">دکمه‌های روی صفحه، دستهٔ بازی و نگاشت دکمه‌ها</string>
+    <string name="settings_section_emulation_desc">سرعت، حالت‌های CPU و آمار روی صفحه</string>
+    <string name="settings_section_audio_desc">بلندی صدا، تأخیر و پردازش صدا</string>
+    <string name="settings_section_fixes_desc">پچ‌ها و اصلاح‌ها برای بازی‌های مشکل‌دار</string>
+    <string name="settings_section_library_desc">پوشه‌های بازی، کارت‌های حافظه، کاورها و پشتیبان‌ها</string>
+    <string name="settings_section_network_desc">بازی چندنفره و آداپتور شبکه</string>
+    <string name="settings_section_customization_desc">پس‌زمینه، قلم، صداها و اندازهٔ رابط</string>
+    <string name="settings_section_game_menu_desc">منویی که روی بازی باز می‌شود</string>
+    <string name="settings_section_updates_desc">نسخهٔ برنامه و بررسی به‌روزرسانی</string>
+    <string name="settings_section_pro_desc">امکانات Pro و راه حمایت از پروژه</string>
+    <string name="settings_section_arcade_desc">بازی‌های Namco System 246 و 256: BIOS و کاورها</string>
+    <string name="settings_section_about_desc">نسخه، پیوندها و سیاست حریم خصوصی</string>
 </resources>

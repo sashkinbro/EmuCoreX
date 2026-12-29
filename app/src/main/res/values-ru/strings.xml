@@ -754,6 +754,10 @@
     <string name="settings_search_results_title">Результаты поиска</string>
     <string name="settings_search_no_results">Подходящих настроек не найдено.</string>
     <string name="settings_search_no_results_hint">Попробуйте слово покороче или другое название опции.</string>
+    <string name="settings_search_recent">Недавно найденные</string>
+    <string name="settings_search_recent_clear">Очистить</string>
+    <string name="settings_search_start_title">Найдите любую опцию</string>
+    <string name="settings_search_start_hint">Введите название опции, режима или раздела. Английские названия тоже подходят.</string>
     <string name="settings_cover_art_style">Стиль обложки</string>
     <string name="settings_cover_art_style_off">Выкл.</string>
     <string name="settings_cover_art_style_flat">Плоская</string>
@@ -3569,4 +3573,22 @@
     <string name="files_place_patches">Патчи</string>
     <string name="files_place_logs">Журналы</string>
     <string name="files_place_service">Служебные файлы</string>
+    <string name="settings_look_tabs">Показать вкладками</string>
+    <string name="settings_look_sections">Показать разделами</string>
+    <string name="settings_sections_hint">Выберите раздел</string>
+    <string name="settings_section_general_desc">Язык, тема, ориентация экрана и другие основные параметры</string>
+    <string name="settings_section_graphics_desc">Рендерер, разрешение, фильтры и шейдеры</string>
+    <string name="settings_section_dual_screen_desc">Что показывать на втором экране</string>
+    <string name="settings_section_controls_desc">Кнопки на экране, геймпад и назначение кнопок</string>
+    <string name="settings_section_emulation_desc">Скорость, режимы CPU и статистика на экране</string>
+    <string name="settings_section_audio_desc">Громкость, задержка и обработка звука</string>
+    <string name="settings_section_fixes_desc">Патчи и исправления для проблемных игр</string>
+    <string name="settings_section_library_desc">Папки с играми, карты памяти, обложки и резервные копии</string>
+    <string name="settings_section_network_desc">Мультиплеер и сетевой адаптер</string>
+    <string name="settings_section_customization_desc">Фон, шрифт, звуки и масштаб интерфейса</string>
+    <string name="settings_section_game_menu_desc">Меню, которое открывается поверх игры</string>
+    <string name="settings_section_updates_desc">Версия приложения и проверка обновлений</string>
+    <string name="settings_section_pro_desc">Что даёт Pro и как поддержать проект</string>
+    <string name="settings_section_arcade_desc">Игры Namco System 246 и 256: BIOS и обложки</string>
+    <string name="settings_section_about_desc">Версия, ссылки и политика конфиденциальности</string>
 </resources>

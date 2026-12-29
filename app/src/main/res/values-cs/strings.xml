@@ -167,6 +167,10 @@
     <string name="settings_search_results_title">Výsledky hledání</string>
     <string name="settings_search_no_results">Žádné takové nastavení nebylo nalezeno.</string>
     <string name="settings_search_no_results_hint">Zkuste kratší slovo nebo jiný název volby.</string>
+    <string name="settings_search_recent">Naposledy nalezené</string>
+    <string name="settings_search_recent_clear">Vymazat</string>
+    <string name="settings_search_start_title">Najděte jakoukoli možnost</string>
+    <string name="settings_search_start_hint">Napište název volby, režimu nebo sekce. Fungují i anglické názvy.</string>
     <string name="settings_theme">Motiv</string>
     <string name="settings_theme_system">Systémový</string>
     <string name="settings_theme_light">Světlý</string>
@@ -3585,4 +3589,22 @@
     <string name="files_place_patches">Patche</string>
     <string name="files_place_logs">Logy</string>
     <string name="files_place_service">Provozní soubory</string>
+    <string name="settings_look_tabs">Zobrazit jako karty</string>
+    <string name="settings_look_sections">Zobrazit jako sekce</string>
+    <string name="settings_sections_hint">Vyberte sekci</string>
+    <string name="settings_section_general_desc">Jazyk, motiv, orientace obrazovky a další základní volby</string>
+    <string name="settings_section_graphics_desc">Renderer, rozlišení, filtry a shadery</string>
+    <string name="settings_section_dual_screen_desc">Co zobrazit na druhém displeji</string>
+    <string name="settings_section_controls_desc">Tlačítka na obrazovce, gamepad a přiřazení tlačítek</string>
+    <string name="settings_section_emulation_desc">Rychlost, režimy CPU a statistiky na obrazovce</string>
+    <string name="settings_section_audio_desc">Hlasitost, latence a zpracování zvuku</string>
+    <string name="settings_section_fixes_desc">Patche a opravy pro problémové hry</string>
+    <string name="settings_section_library_desc">Složky s hrami, paměťové karty, obaly a zálohy</string>
+    <string name="settings_section_network_desc">Hra více hráčů a síťový adaptér</string>
+    <string name="settings_section_customization_desc">Pozadí, písmo, zvuky a velikost rozhraní</string>
+    <string name="settings_section_game_menu_desc">Nabídka, která se otevírá nad hrou</string>
+    <string name="settings_section_updates_desc">Verze aplikace a hledání aktualizací</string>
+    <string name="settings_section_pro_desc">Co přináší Pro a jak podpořit projekt</string>
+    <string name="settings_section_arcade_desc">Hry pro Namco System 246 a 256: BIOS a obaly</string>
+    <string name="settings_section_about_desc">Verze, odkazy a zásady ochrany soukromí</string>
 </resources>

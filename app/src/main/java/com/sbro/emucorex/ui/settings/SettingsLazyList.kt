@@ -133,15 +133,18 @@ internal fun SettingsCardSlice(
     slice: CardSlice,
     jumpKey: String? = null,
     place: CardPlace? = null,
+    radius: Dp = 24.dp,
+    outline: BorderStroke? = if (LocalNeonTheme.current) BorderStroke(1.dp, LocalThemeExtras.current.accent1.copy(alpha = 0.14f)) else null,
+    /** Room at the sides of the rows, for rows that bring none of their own. */
+    sidePadding: Dp = 0.dp,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    val neon = LocalNeonTheme.current
-    val shape = neonShape(24.dp)
+    val shape = neonShape(radius)
     // The theme's own card (glass, bevel, pixel frame, ...), as the styled Surface asks for it.
     val look = panelLook(
         shape = shape,
         color = MaterialTheme.colorScheme.surface,
-        border = if (neon) BorderStroke(1.dp, LocalThemeExtras.current.accent1.copy(alpha = 0.14f)) else null,
+        border = outline,
         tonalElevation = CARD_TONAL_ELEVATION,
         shadowElevation = 0.dp
     )
@@ -154,7 +157,7 @@ internal fun SettingsCardSlice(
     }
     val border = look.border
     if (!look.sameAtAnyHeight()) {
-        DecoratedCardSlice(slice, jumpKey, place, shape, look, color, elevation, content)
+        DecoratedCardSlice(slice, jumpKey, place, shape, look, color, elevation, sidePadding, content)
         return
     }
     Box(
@@ -172,6 +175,8 @@ internal fun SettingsCardSlice(
                     .fillMaxWidth()
                     .clip(if (slice == CardSlice.Whole) shape else SliceShape(shape, slice))
                     .padding(
+                        start = sidePadding,
+                        end = sidePadding,
                         top = if (slice.top) CARD_PADDING else 0.dp,
                         bottom = if (slice.bottom) CARD_PADDING else CARD_ROW_GAP
                     )
@@ -203,6 +208,7 @@ private fun DecoratedCardSlice(
     look: PanelLook,
     color: Color,
     elevation: Dp,
+    sidePadding: Dp,
     content: @Composable ColumnScope.() -> Unit
 ) {
     CompositionLocalProvider(
@@ -231,6 +237,8 @@ private fun DecoratedCardSlice(
                     layout(row.width, above + row.height + rowsBelow(slice, place)) { row.place(0, above) }
                 }
                 .padding(
+                    start = sidePadding,
+                    end = sidePadding,
                     top = if (slice.top) CARD_PADDING else 0.dp,
                     bottom = if (slice.bottom) CARD_PADDING else CARD_ROW_GAP
                 )
@@ -323,12 +331,21 @@ internal class SettingsListBuilder<E> private constructor(
 
     private var blocks = 0
 
-    /** A section: its title and a card with [rows]; only rows added by [rows] exist. */
-    fun section(key: String, @StringRes title: Int, rows: SectionRows<E>.() -> Unit) {
+    /**
+     * A section: its title and a card with [rows]; only rows added by [rows] exist. A [heading] is shown
+     * in place of [title], which then only tells the search where the rows are.
+     */
+    fun section(
+        key: String,
+        @StringRes title: Int,
+        heading: (@Composable () -> String)? = null,
+        rows: SectionRows<E>.() -> Unit
+    ) {
         val added = SectionRows(env, withHidden = outline != null).apply(rows).rows
         gap(key)
-        item("$key$SECTION_TITLE_KEY", "settings-section-title", title, terms = arrayOf(searchAs(title))) {
-            SettingsSectionTitle(stringResource(title))
+        val terms = if (heading == null) arrayOf(searchAs(title)) else NO_TERMS
+        item("$key$SECTION_TITLE_KEY", "settings-section-title", title, terms = terms) {
+            SettingsSectionTitle(heading?.invoke() ?: stringResource(title))
         }
         if (added.none { it.shown }) {
             item("$key:empty", "settings-card-empty", title) { SettingsCardSlice(CardSlice.Whole) {} }
