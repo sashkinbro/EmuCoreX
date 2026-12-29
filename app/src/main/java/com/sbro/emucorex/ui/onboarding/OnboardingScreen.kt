@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.displayCutoutPadding
@@ -1186,14 +1187,18 @@ private fun OnboardingProContent(
             } else {
             // Kept short on purpose: name and price on one line, one line of why, then the button, so the button
             // fits on a phone screen in every orientation without scrolling.
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            // A long line in the place of the price goes under the name instead of squeezing it.
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
                 Text(
                     text = stringResource(R.string.pro_theme_name),
                     style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                     color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.align(Alignment.CenterVertically)
                 )
-                Spacer(modifier = Modifier.width(12.dp))
                 Text(
                     text = when {
                         isProUnlocked -> stringResource(R.string.pro_status_active)
@@ -1203,7 +1208,7 @@ private fun OnboardingProContent(
                     },
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                     color = MaterialTheme.colorScheme.primary,
-                    textAlign = TextAlign.End
+                    modifier = Modifier.align(Alignment.CenterVertically)
                 )
             }
             Text(
