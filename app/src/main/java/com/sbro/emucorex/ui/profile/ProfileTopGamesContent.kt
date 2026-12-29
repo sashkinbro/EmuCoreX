@@ -258,7 +258,7 @@ internal fun ProfileTopGamesHeader(
                 )
                 TopGamesTotal(
                     value = playTime,
-                    label = stringResource(R.string.profile_top_games_label_hours),
+                    label = stringResource(R.string.profile_total_time),
                     modifier = Modifier.weight(1f)
                 )
                 TopGamesTotal(

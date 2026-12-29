@@ -1280,11 +1280,10 @@
     <string name="profile_top_games_period_week">Тиждень</string>
     <string name="profile_top_games_period_month">Місяць</string>
     <string name="profile_top_games_label_games">ігор</string>
-    <string name="profile_top_games_label_hours">годин</string>
     <string name="profile_top_games_label_players">гравців</string>
     <string name="profile_top_games_players_format">Гравців: %1$s</string>
     <string name="profile_top_games_your_time_format">Ваш час: %1$s</string>
-    <string name="profile_top_games_empty">Даних ще немає — пограйте в щось, і топ з’явиться.</string>
+    <string name="profile_top_games_empty">Даних ще немає. Пограйте в щось, і топ буде тут.</string>
     <string name="profile_top_games_load_failed">Не вдалося завантажити топ ігор спільноти.</string>
     <string name="profile_top_games_refresh">Оновити</string>
     <string name="profile_top_games_search_hint">Пошук у топі</string>
@@ -1664,7 +1663,7 @@
     <string name="achievements_measured_progress">Прогрес: %1$s</string>
     <string name="achievements_status_primed">Готово</string>
     <string name="profile_leaderboard_search_hint">Ім’я або ID</string>
-    <string name="profile_leaderboard_search_help">Введіть щонайменше 2 символи або повний ID, наприклад EX-A7K4P2.</string>
+    <string name="profile_leaderboard_search_help">Введіть щонайменше 2 символи або повний ID, наприклад EX-A7C40F2.</string>
     <string name="profile_leaderboard_no_results">Відповідних гравців не знайдено.</string>
     <string name="profile_leaderboard_refresh">Оновити рейтинг</string>
     <string name="profile_player_id_format">ID гравця: %1$s</string>

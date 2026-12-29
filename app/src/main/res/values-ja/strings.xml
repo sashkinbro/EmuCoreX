@@ -1250,7 +1250,6 @@
     <string name="profile_top_games_period_week">週</string>
     <string name="profile_top_games_period_month">月</string>
     <string name="profile_top_games_label_games">ゲーム</string>
-    <string name="profile_top_games_label_hours">時間</string>
     <string name="profile_top_games_label_players">プレイヤー</string>
     <string name="profile_top_games_players_format">プレイヤー: %1$s</string>
     <string name="profile_top_games_your_time_format">あなたのプレイ時間: %1$s</string>
@@ -1637,7 +1636,7 @@
     <string name="achievements_measured_progress">進行状況: %1$s</string>
     <string name="achievements_status_primed">挑戦中</string>
     <string name="profile_leaderboard_search_hint">名前またはID</string>
-    <string name="profile_leaderboard_search_help">2文字以上、または完全なID（例: EX-A7K4P2）を入力してください。</string>
+    <string name="profile_leaderboard_search_help">2文字以上、または完全なID（例: EX-A7C40F2）を入力してください。</string>
     <string name="profile_leaderboard_no_results">一致するプレイヤーがいません。</string>
     <string name="profile_leaderboard_refresh">ランキングを更新</string>
     <string name="profile_player_id_format">プレイヤーID: %1$s</string>

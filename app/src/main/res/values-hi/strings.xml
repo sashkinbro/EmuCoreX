@@ -1250,7 +1250,6 @@
     <string name="profile_top_games_period_week">हफ़्ता</string>
     <string name="profile_top_games_period_month">महीना</string>
     <string name="profile_top_games_label_games">गेम</string>
-    <string name="profile_top_games_label_hours">घंटे</string>
     <string name="profile_top_games_label_players">प्लेयर</string>
     <string name="profile_top_games_players_format">प्लेयर: %1$s</string>
     <string name="profile_top_games_your_time_format">आपका समय: %1$s</string>
@@ -1637,7 +1636,7 @@
     <string name="achievements_measured_progress">प्रगति: %1$s</string>
     <string name="achievements_status_primed">तैयार है</string>
     <string name="profile_leaderboard_search_hint">नाम या ID</string>
-    <string name="profile_leaderboard_search_help">कम से कम 2 अक्षर या पूरी ID लिखें, जैसे EX-A7K4P2।</string>
+    <string name="profile_leaderboard_search_help">कम से कम 2 अक्षर या पूरी ID लिखें, जैसे EX-A7C40F2।</string>
     <string name="profile_leaderboard_no_results">ऐसा कोई प्लेयर नहीं मिला।</string>
     <string name="profile_leaderboard_refresh">रैंकिंग रिफ़्रेश करें</string>
     <string name="profile_player_id_format">प्लेयर ID: %1$s</string>

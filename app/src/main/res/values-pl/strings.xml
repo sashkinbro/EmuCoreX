@@ -1535,7 +1535,6 @@
     <string name="profile_top_games_period_week">Tydzień</string>
     <string name="profile_top_games_period_month">Miesiąc</string>
     <string name="profile_top_games_label_games">gier</string>
-    <string name="profile_top_games_label_hours">godzin</string>
     <string name="profile_top_games_label_players">graczy</string>
     <string name="profile_top_games_players_format">Gracze: %1$s</string>
     <string name="profile_top_games_your_time_format">Twój czas: %1$s</string>
@@ -1554,7 +1553,7 @@
     <string name="profile_game_sessions_format">Sesje: %1$d</string>
     <string name="profile_game_last_played_format">Ostatnio grano: %1$s</string>
     <string name="profile_leaderboard_search_hint">Nazwa lub ID</string>
-    <string name="profile_leaderboard_search_help">Wpisz co najmniej 2 znaki lub pełne ID, np. EX-A7K4P2.</string>
+    <string name="profile_leaderboard_search_help">Wpisz co najmniej 2 znaki lub pełne ID, np. EX-A7C40F2.</string>
     <string name="profile_leaderboard_no_results">Nie znaleziono pasujących graczy.</string>
     <string name="profile_leaderboard_refresh">Odśwież ranking</string>
     <string name="profile_player_id_format">ID gracza: %1$s</string>

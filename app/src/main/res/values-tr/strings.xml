@@ -1250,7 +1250,6 @@
     <string name="profile_top_games_period_week">Hafta</string>
     <string name="profile_top_games_period_month">Ay</string>
     <string name="profile_top_games_label_games">oyun</string>
-    <string name="profile_top_games_label_hours">saat</string>
     <string name="profile_top_games_label_players">oyuncu</string>
     <string name="profile_top_games_players_format">Oyuncu: %1$s</string>
     <string name="profile_top_games_your_time_format">Süreniz: %1$s</string>
@@ -1637,7 +1636,7 @@
     <string name="achievements_measured_progress">İlerleme: %1$s</string>
     <string name="achievements_status_primed">Hazır</string>
     <string name="profile_leaderboard_search_hint">Ad veya ID</string>
-    <string name="profile_leaderboard_search_help">En az 2 karakter veya EX-A7K4P2 gibi tam bir ID girin.</string>
+    <string name="profile_leaderboard_search_help">En az 2 karakter veya EX-A7C40F2 gibi tam bir ID girin.</string>
     <string name="profile_leaderboard_no_results">Eşleşen oyuncu bulunamadı.</string>
     <string name="profile_leaderboard_refresh">Sıralamayı yenile</string>
     <string name="profile_player_id_format">Oyuncu ID\'si: %1$s</string>

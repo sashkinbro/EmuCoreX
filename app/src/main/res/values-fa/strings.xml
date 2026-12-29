@@ -1457,7 +1457,6 @@
     <string name="profile_top_games_period_week">هفته</string>
     <string name="profile_top_games_period_month">ماه</string>
     <string name="profile_top_games_label_games">بازی</string>
-    <string name="profile_top_games_label_hours">ساعت</string>
     <string name="profile_top_games_label_players">بازیکن</string>
     <string name="profile_top_games_players_format">بازیکنان: %1$s</string>
     <string name="profile_top_games_your_time_format">زمان شما: %1$s</string>
@@ -1652,7 +1651,7 @@
     <string name="achievements_measured_progress">پیشرفت: %1$s</string>
     <string name="achievements_status_primed">آماده</string>
     <string name="profile_leaderboard_search_hint">نام یا ID</string>
-    <string name="profile_leaderboard_search_help">دست‌کم 2 نویسه یا ID کامل را وارد کنید، مثل EX-A7K4P2.</string>
+    <string name="profile_leaderboard_search_help">دست‌کم 2 نویسه یا ID کامل را وارد کنید، مثل EX-A7C40F2.</string>
     <string name="profile_leaderboard_no_results">بازیکنی با این مشخصات پیدا نشد.</string>
     <string name="profile_leaderboard_refresh">به‌روزرسانی رتبه‌بندی</string>
     <string name="profile_player_id_format">ID بازیکن: %1$s</string>

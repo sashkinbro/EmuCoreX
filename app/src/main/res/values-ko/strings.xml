@@ -1250,7 +1250,6 @@
     <string name="profile_top_games_period_week">주</string>
     <string name="profile_top_games_period_month">월</string>
     <string name="profile_top_games_label_games">게임</string>
-    <string name="profile_top_games_label_hours">시간</string>
     <string name="profile_top_games_label_players">플레이어</string>
     <string name="profile_top_games_players_format">플레이어: %1$s</string>
     <string name="profile_top_games_your_time_format">내 플레이 시간: %1$s</string>
@@ -1637,7 +1636,7 @@
     <string name="achievements_measured_progress">진행도: %1$s</string>
     <string name="achievements_status_primed">준비 완료</string>
     <string name="profile_leaderboard_search_hint">이름 또는 ID</string>
-    <string name="profile_leaderboard_search_help">2자 이상 입력하거나 전체 ID(예: EX-A7K4P2)를 입력하세요.</string>
+    <string name="profile_leaderboard_search_help">2자 이상 입력하거나 전체 ID(예: EX-A7C40F2)를 입력하세요.</string>
     <string name="profile_leaderboard_no_results">일치하는 플레이어가 없습니다.</string>
     <string name="profile_leaderboard_refresh">순위 새로 고침</string>
     <string name="profile_player_id_format">플레이어 ID: %1$s</string>

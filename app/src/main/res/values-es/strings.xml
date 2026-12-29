@@ -1252,7 +1252,6 @@
     <string name="profile_top_games_period_week">Semana</string>
     <string name="profile_top_games_period_month">Mes</string>
     <string name="profile_top_games_label_games">juegos</string>
-    <string name="profile_top_games_label_hours">horas</string>
     <string name="profile_top_games_label_players">jugadores</string>
     <string name="profile_top_games_players_format">Jugadores: %1$s</string>
     <string name="profile_top_games_your_time_format">Tu tiempo: %1$s</string>
@@ -1639,7 +1638,7 @@
     <string name="achievements_measured_progress">Progreso: %1$s</string>
     <string name="achievements_status_primed">Casi listo</string>
     <string name="profile_leaderboard_search_hint">Nombre o ID</string>
-    <string name="profile_leaderboard_search_help">Escribe al menos 2 caracteres o un ID completo, por ejemplo EX-A7K4P2.</string>
+    <string name="profile_leaderboard_search_help">Escribe al menos 2 caracteres o un ID completo, por ejemplo EX-A7C40F2.</string>
     <string name="profile_leaderboard_no_results">No se encontraron jugadores.</string>
     <string name="profile_leaderboard_refresh">Actualizar clasificación</string>
     <string name="profile_player_id_format">ID de jugador: %1$s</string>

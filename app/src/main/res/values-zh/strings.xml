@@ -1252,7 +1252,6 @@
     <string name="profile_top_games_period_week">周</string>
     <string name="profile_top_games_period_month">月</string>
     <string name="profile_top_games_label_games">游戏</string>
-    <string name="profile_top_games_label_hours">小时</string>
     <string name="profile_top_games_label_players">玩家</string>
     <string name="profile_top_games_players_format">玩家：%1$s</string>
     <string name="profile_top_games_your_time_format">你的时长：%1$s</string>
@@ -1639,7 +1638,7 @@
     <string name="achievements_measured_progress">进度：%1$s</string>
     <string name="achievements_status_primed">已就绪</string>
     <string name="profile_leaderboard_search_hint">昵称或 ID</string>
-    <string name="profile_leaderboard_search_help">至少输入 2 个字符，或输入完整 ID，例如 EX-A7K4P2。</string>
+    <string name="profile_leaderboard_search_help">至少输入 2 个字符，或输入完整 ID，例如 EX-A7C40F2。</string>
     <string name="profile_leaderboard_no_results">未找到匹配的玩家。</string>
     <string name="profile_leaderboard_refresh">刷新排行榜</string>
     <string name="profile_player_id_format">玩家 ID：%1$s</string>

@@ -1611,7 +1611,6 @@
     <string name="profile_top_games_period_week">Week</string>
     <string name="profile_top_games_period_month">Month</string>
     <string name="profile_top_games_label_games">games</string>
-    <string name="profile_top_games_label_hours">hours</string>
     <string name="profile_top_games_label_players">players</string>
     <string name="profile_top_games_players_format">%1$s players</string>
     <string name="profile_top_games_your_time_format">Your time: %1$s</string>
@@ -1630,7 +1629,7 @@
     <string name="profile_game_sessions_format">%1$d sessions</string>
     <string name="profile_game_last_played_format">Last played %1$s</string>
     <string name="profile_leaderboard_search_hint">Name or ID</string>
-    <string name="profile_leaderboard_search_help">Enter at least 2 characters, or a full ID such as EX-A7K4P2.</string>
+    <string name="profile_leaderboard_search_help">Enter at least 2 characters, or a full ID such as EX-A7C40F2.</string>
     <string name="profile_leaderboard_no_results">No matching players found.</string>
     <string name="profile_leaderboard_refresh">Refresh ranking</string>
     <string name="profile_player_id_format">Player ID: %1$s</string>
