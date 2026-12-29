@@ -3,6 +3,8 @@
 
 package com.sbro.emucorex.ui.onboarding
 
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.foundation.layout.ColumnScope
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.net.Uri
@@ -1211,7 +1213,7 @@ private fun OnboardingProContent(
                     enabled = !isPurchaseInProgress && !isProductLoading,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .focusRequester(purchaseFocusRequester),
+                        .focusRequester(purchaseFocusRequester),
                 ) {
                     Text(
                         text = if (isPurchaseInProgress) {
@@ -1349,7 +1351,7 @@ private fun OnboardingNavigation(
                     modifier = Modifier
                         .height(44.dp)
                         .focusRequester(backActionFocusRequester),
-                    shape = actionShape,
+                    shape = actionShape,
                     border = androidx.compose.foundation.BorderStroke(
                         1.dp, 
                         MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)
@@ -1499,7 +1501,7 @@ private fun OnboardingSetupContent(
                 },
                 onClick = launchBiosPicker,
                 modifier = Modifier.focusRequester(firstSetupFocusRequester),
-                caption = listOf(
+                formats = listOf(
                     stringResource(R.string.bios_formats_label, BiosValidator.displayImageFormats),
                     stringResource(R.string.bios_archives_label, BiosArchiveExtractor.displayArchiveFormats)
                 )
@@ -1896,7 +1898,7 @@ private fun ProfileCard(
             1.dp,
             if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.6f)
             else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
-        ),
+        ),
         onClick = onClick
     ) {
         Row(
@@ -1966,7 +1968,7 @@ private fun SetupCard(
     statusColor: Color,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    caption: List<String> = emptyList()
+    formats: List<String> = emptyList()
 ) {
     Surface(
         modifier = modifier
@@ -1975,7 +1977,7 @@ private fun SetupCard(
         shape = neonShape(32.dp),
         color = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f),
         tonalElevation = 2.dp,
-        onClick = onClick,
+        onClick = onClick,
         border = androidx.compose.foundation.BorderStroke(
             1.dp, 
             MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
@@ -2013,14 +2015,6 @@ private fun SetupCard(
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    caption.forEach { line ->
-                        Spacer(modifier = Modifier.height(3.dp))
-                        Text(
-                            text = line,
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.82f)
-                        )
-                    }
                 }
             }
 
@@ -2048,14 +2042,57 @@ private fun SetupCard(
                     )
                 }
             }
+            if (formats.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(12.dp))
+                FormatsFold {
+                    formats.forEach { line ->
+                        Text(
+                            text = line,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
         }
     }
 }
 
+/** What a card takes, behind a button: the lists are long and wanted once. */
+@Composable
+private fun FormatsFold(content: @Composable ColumnScope.() -> Unit) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    Column {
+        OutlinedButton(
+            onClick = { open = !open },
+            shape = neonShape(18.dp),
+            colors = ButtonDefaults.outlinedButtonColors(
+                contentColor = MaterialTheme.colorScheme.primary,
+                containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.10f)
+            ),
+            border = androidx.compose.foundation.BorderStroke(
+                1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
+            )
+        ) {
+            Text(
+                text = stringResource(R.string.formats_title),
+                modifier = Modifier.weight(1f, fill = false)
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            NeonChevron(expanded = open, modifier = Modifier.size(16.dp))
+        }
+        AnimatedVisibility(visible = open) {
+            Column(
+                modifier = Modifier.padding(top = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                content = content
+            )
+        }
+    }
+}
 
 @Composable
 internal fun SupportedConsolesCard() {
-    var showFormats by remember { mutableStateOf(false) }
     Surface(
         modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
         shape = neonShape(32.dp),
@@ -2094,40 +2131,17 @@ internal fun SupportedConsolesCard() {
                 }
             }
             Spacer(modifier = Modifier.height(12.dp))
-            OutlinedButton(
-                onClick = { showFormats = !showFormats },
-                shape = neonShape(18.dp),
-                colors = ButtonDefaults.outlinedButtonColors(
-                    contentColor = MaterialTheme.colorScheme.primary,
-                    containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.10f)
-                ),
-                border = androidx.compose.foundation.BorderStroke(
-                    1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
-                )
-            ) {
-                Text(
-                    text = stringResource(R.string.formats_title),
-                    modifier = Modifier.weight(1f, fill = false)
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                NeonChevron(
-                    expanded = showFormats,
-                    modifier = Modifier.size(16.dp)
-                )
-            }
-            AnimatedVisibility(visible = showFormats) {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    listOf(
-                        R.string.home_platform_ps2 to ".bin  .chd  .cso  .elf  .gz  .img  .iso  .mdf  .zso",
-                        R.string.home_platform_arcade to ".acgame"
-                    ).forEach { (platform, formats) ->
-                        Column {
-                            Text(stringResource(platform),
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.onSurface)
-                            Text(formats, style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
+            FormatsFold {
+                listOf(
+                    R.string.home_platform_ps2 to ".bin  .chd  .cso  .elf  .gz  .img  .iso  .mdf  .zso",
+                    R.string.home_platform_arcade to ".acgame"
+                ).forEach { (platform, formats) ->
+                    Column {
+                        Text(stringResource(platform),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurface)
+                        Text(formats, style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
