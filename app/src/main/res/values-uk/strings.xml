@@ -635,7 +635,7 @@
     <string name="save_manager_backup_failed">Не вдалося створити резервну копію збережень.</string>
     <string name="save_manager_restore_failed">Не вдалося відновити збереження.</string>
     <string name="save_manager_empty_title">Збережень ще немає</string>
-    <string name="save_manager_empty_body_all">Спершу створіть збереження в грі, і воно з’явиться тут.</string>
+    <string name="save_manager_empty_body_all">Створіть збереження в грі, і воно буде тут.</string>
     <string name="save_manager_empty_body_game">Для цієї гри збережень поки немає.</string>
     <string name="save_manager_unknown_game">Невідома гра</string>
     <string name="save_manager_entry_meta">%1$s • Слот %2$d</string>
@@ -914,7 +914,7 @@
     <string name="card_saves_unreadable_title">Карту не вдалося прочитати</string>
     <string name="card_saves_unreadable_text">Це не карта пам’яті PS2, або її файл пошкоджений. На ній нічого не змінилося.</string>
     <string name="card_saves_empty_title">Збережень поки немає</string>
-    <string name="card_saves_empty_text">Збережіться в грі, і збереження з’явиться тут. Ще можна додати готове збереження .psu з пристрою.</string>
+    <string name="card_saves_empty_text">Збережіться в грі, і збереження буде тут. Ще можна додати готове збереження .psu з пристрою.</string>
     <string name="card_saves_format">Форматувати</string>
     <string name="card_saves_formatted">Карту відформатовано</string>
     <string name="card_saves_deleted">Видалено</string>
