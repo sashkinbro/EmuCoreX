@@ -72,6 +72,7 @@ import com.sbro.emucorex.R
 import com.sbro.emucorex.ui.common.clickableBackdrop
 import com.sbro.emucorex.ui.common.fadingVerticalScroll
 import com.sbro.emucorex.ui.common.focusFrame
+import com.sbro.emucorex.ui.common.premiumFilterChipColors
 import com.sbro.emucorex.ui.theme.neon.neonShape
 import com.sbro.emucorex.ui.theme.style.CircularProgressIndicator
 import com.sbro.emucorex.ui.theme.style.FilterChip
@@ -211,6 +212,7 @@ internal fun BoxScope.HubActionsPanel(
                     ) {
                         HubSortOrder.entries.forEach { option ->
                             FilterChip(
+                                colors = premiumFilterChipColors(),
                                 selected = actions.sortOrder == option,
                                 onClick = { actions.onSortOrderSelected(option) },
                                 label = { Text(option.label()) },
@@ -242,6 +244,7 @@ internal fun BoxScope.HubActionsPanel(
                     ) {
                         HubProductFilter.entries.forEach { option ->
                             FilterChip(
+                                colors = premiumFilterChipColors(),
                                 selected = actions.productFilter == option,
                                 onClick = { actions.onProductFilterSelected(option) },
                                 label = { Text(option.label()) },
