@@ -972,7 +972,7 @@
     <string name="settings_gamepad_assignment_note">Consejo: en algunas consolas portátiles, los controles integrados aparecen como varios mandos. Si el juego no responde al Jugador 1, asigna aquí al Jugador 1 el mando que de verdad funciona.</string>
     <string name="settings_gamepad_assignment_reset">Volver a la asignación automática</string>
     <string name="settings_help_gamepad_external_player_one">Déjalo activado si conectas la consola portátil a un televisor: el mando Bluetooth o USB pasa a ser el Jugador 1 y los controles integrados, el Jugador 2. Desactívalo si en el multijugador local quieres que los controles integrados sigan siendo el Jugador 1.</string>
-    <string name="settings_emulation_tab">Vídeo</string>
+    <string name="settings_emulation_tab">Emulación</string>
     <string name="settings_fixes_tab">Correcciones</string>
     <string name="settings_library_tab">Biblioteca</string>
     <string name="settings_rendering_section">Renderizado</string>
