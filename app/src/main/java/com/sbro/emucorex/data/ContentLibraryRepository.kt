@@ -22,8 +22,7 @@ class ContentLibraryRepository(context: Context) {
         val paths = preferences.gamePaths.first()
         if (paths.isEmpty()) return emptyList()
         val preferEnglish = preferences.preferEnglishGameTitles.first()
-        return cache.loadSnapshot(GameLibraryCacheRepository.libraryKey(paths), preferEnglish)
-            .games
+        return cache.loadLibrary(paths, preferEnglish)
             .filter { !it.serial.isNullOrBlank() }
             .sortedBy { it.title.lowercase(Locale.getDefault()) }
     }

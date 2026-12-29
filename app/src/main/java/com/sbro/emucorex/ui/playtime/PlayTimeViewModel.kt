@@ -180,8 +180,7 @@ class PlayTimeViewModel(application: Application) : AndroidViewModel(application
         if (roots.isEmpty()) return@runCatching emptyMap()
         val preferEnglish = preferences.preferEnglishGameTitles.first()
         libraryCacheRepository
-            .loadSnapshot(GameLibraryCacheRepository.libraryKey(roots), preferEnglish)
-            .games
+            .loadLibrary(roots, preferEnglish)
             .associateBy { game -> profilePlayTimeGameKey(game.serial?.takeIf(String::isNotBlank), game.path) }
     }.getOrDefault(emptyMap())
 

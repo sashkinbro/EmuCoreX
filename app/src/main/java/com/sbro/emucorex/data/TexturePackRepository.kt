@@ -428,8 +428,7 @@ class TexturePackRepository(
         val paths = preferences.gamePaths.first()
         if (paths.isEmpty()) return emptyMap()
         return libraryCacheRepository
-            .loadSnapshot(GameLibraryCacheRepository.libraryKey(paths))
-            .games
+            .loadLibrary(paths)
             .mapNotNull { game ->
                 val serial = game.serial?.let(::normalizeSerial) ?: return@mapNotNull null
                 val title = game.title.trim().takeIf { it.isNotBlank() && !it.equals(serial, ignoreCase = true) }

@@ -137,10 +137,7 @@ fun FeedbackScreen(onBackClick: () -> Unit) {
         libraryGames = withContext(Dispatchers.IO) {
             libraryPaths.takeIf { it.isNotEmpty() }
                 ?.let { paths ->
-                    libraryCacheRepository.loadSnapshot(
-                        GameLibraryCacheRepository.libraryKey(paths),
-                        preferEnglishTitles
-                    ).games
+                    libraryCacheRepository.loadLibrary(paths, preferEnglishTitles)
                 }
                 .orEmpty()
                 .distinctBy { it.path }

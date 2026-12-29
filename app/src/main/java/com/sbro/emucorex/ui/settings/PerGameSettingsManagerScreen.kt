@@ -296,7 +296,7 @@ fun PerGameSettingsManagerScreen(
     LaunchedEffect(rootPaths, preferEnglishTitles) {
         libraryGames = withContext(Dispatchers.IO) {
             rootPaths.takeIf { it.isNotEmpty() }
-                ?.let { libraryCacheRepository.loadSnapshot(GameLibraryCacheRepository.libraryKey(it), preferEnglishTitles).games }
+                ?.let { libraryCacheRepository.loadLibrary(it, preferEnglishTitles) }
                 .orEmpty()
         }
     }
