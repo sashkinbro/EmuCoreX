@@ -203,6 +203,7 @@ fun GameCoverArt(
             if (!isLoading || showTitleWhileLoading) {
                 Text(
                     text = fallbackTitle,
+                    autoSize = WholeWords(MaterialTheme.typography.bodySmall.fontSize),
                     style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
                     color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.78f),
                     textAlign = TextAlign.Center,
@@ -210,7 +211,7 @@ fun GameCoverArt(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(12.dp)
+                        .padding(8.dp)
                         .wrapContentSize(Alignment.Center)
                 )
             }

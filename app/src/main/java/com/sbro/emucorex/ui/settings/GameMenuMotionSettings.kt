@@ -72,7 +72,7 @@ private val MotionNames = listOf(
     GameMenuMotions.INSTANT to R.string.game_menu_motion_instant
 )
 
-/** Settings -> Game menu: how the menu opens and closes, each choice playing in its own miniature. */
+/** Settings -> Game menu: how the menu opens and closes, each choice in its own miniature. */
 @Composable
 internal fun GameMenuMotionPicker() {
     val context = LocalContext.current
@@ -129,19 +129,23 @@ internal fun GameMenuMotionPicker() {
     }
 }
 
-/** A miniature game screen whose menu panel keeps opening and closing with [spec]. */
+/**
+ * A miniature game screen. The menu panel of the chosen one keeps opening and closing with [spec], the others stand
+ * open: all of them at once would only distract.
+ */
 @Composable
 private fun MotionPreview(spec: GameMenuMotionSpec, label: String, selected: Boolean, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val shape = neonShape(16.dp)
-    var open by remember { mutableStateOf(false) }
-    LaunchedEffect(spec) {
-        while (true) {
-            open = true
-            delay(1000 + (500 * AppMotion.total(MotionKind.GAME_MENU)).toLong())
+    var open by remember { mutableStateOf(true) }
+    LaunchedEffect(spec, selected) {
+        while (selected) {
             open = false
             delay(500 + (400 * AppMotion.total(MotionKind.GAME_MENU)).toLong())
+            open = true
+            delay(1500 + (500 * AppMotion.total(MotionKind.GAME_MENU)).toLong())
         }
+        open = true
     }
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
