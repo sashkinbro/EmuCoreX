@@ -23,6 +23,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.concurrent.atomic.AtomicLong
 
@@ -234,6 +235,21 @@ object RetroAchievementsStateManager {
                 }
             }
                 .onFailure { handleNativeFailure(it) }
+        }
+    }
+
+    /**
+     * For the achievements screen: the core gets the saved login only with a game otherwise.
+     * Returns when the server has answered or could not be reached.
+     */
+    suspend fun confirmSession() {
+        if (!EmulatorBridge.isNativeLoaded || state.value.sessionStatus != RetroAchievementsSessionStatus.OFFLINE) return
+        withContext(Dispatchers.IO) {
+            val preferences = EmulatorBridge.getContext()?.let(::AppPreferences) ?: return@withContext
+            val username = preferences.getAchievementsUsernameSync().orEmpty()
+            val token = preferences.getAchievementsTokenSync().orEmpty()
+            if (username.isBlank() || token.isBlank() || !loadStoredEnabled()) return@withContext
+            runCatching { RetroAchievementsBridge.nativeConfirmSession(username, token) }.onFailure { handleNativeFailure(it) }
         }
     }
 

@@ -86,6 +86,15 @@ namespace Achievements
 	// Some API calls are really slow. Set a longer timeout.
 	static constexpr float SERVER_CALL_TIMEOUT = 60.0f;
 
+	// Without internet the calls above only end by that timeout. The game and the menus wait for the
+	// lock meanwhile, so whoever has to wait for the server under it waits only this long.
+	static constexpr float SHUTDOWN_REQUESTS_TIMEOUT = 3.0f;
+	static constexpr float LOAD_STATE_REQUESTS_TIMEOUT = 10.0f;
+
+	// The saved login is tried again after these times when the server could not be reached.
+	static constexpr float LOGIN_RETRY_MIN_TIME = 15.0f;
+	static constexpr float LOGIN_RETRY_MAX_TIME = 120.0f;
+
 	// Chrome uses 10 server calls per domain, seems reasonable.
 	static constexpr u32 MAX_CONCURRENT_SERVER_CALLS = 10;
 
@@ -184,6 +193,14 @@ namespace Achievements
 	static std::string GetGameHash(const std::string& elf_path);
 	static void SetHardcoreMode(bool enabled, bool force_display_message);
 	static bool IsLoggedInOrLoggingIn();
+	static bool IsLoginRefused(int result);
+	static bool BeginLoginWithSavedToken(const char* what);
+	static void BeginTokenLogin(const std::string& username, const std::string& token);
+	static void ScheduleLoginRetry();
+	static void CancelLoginRetry();
+	static void RetryLoginIfDue();
+	template <typename Done>
+	static bool PollRequestsUntil(std::unique_lock<std::recursive_mutex>& lock, float max_seconds, const Done& done);
 	static bool CanEnableHardcoreMode();
 	static void ShowLoginSuccess(const rc_client_t* client);
 	static void IdentifyGame(u32 disc_crc, u32 crc);
@@ -281,6 +298,10 @@ namespace Achievements
 	static Common::Timer s_rich_presence_poll_time;
 
 	static rc_client_async_handle_t* s_login_request;
+	static Common::Timer s_login_retry_timer;
+	static float s_login_retry_time = 0.0f; // 0 when there is nothing to retry
+	static std::string s_login_username;
+	static std::string s_login_token;
 	static rc_client_async_handle_t* s_load_game_request;
 
 	static rc_client_achievement_list_t* s_achievement_list;
@@ -507,15 +528,8 @@ bool Achievements::Initialize()
 	pxAssertRel(EmuConfig.Achievements.Enabled, "Achievements are enabled");
 	if (s_client && s_http_downloader)
 	{
-		const bool has_base_settings = (Host::Internal::GetBaseSettingsLayer() != nullptr);
-		const std::string username = has_base_settings ? Host::GetBaseStringSettingValue("Achievements", "Username") : std::string();
-		const std::string api_token = Host::GetStringSettingValue("Achievements", "Token");
-		if (!GetLoggedInUserName() && !username.empty() && !api_token.empty() && !s_login_request)
-		{
-			Console.WriteLn("Achievements: Attempting deferred login with user '%s'...", username.c_str());
-			s_login_request =
-				rc_client_begin_login_with_token(s_client, username.c_str(), api_token.c_str(), ClientLoginWithTokenCallback, nullptr);
-		}
+		if (!GetLoggedInUserName() && !s_login_request)
+			BeginLoginWithSavedToken("deferred login");
 
 		if (VMManager::HasValidVM())
 			IdentifyGame(VMManager::GetDiscCRC(), VMManager::GetCurrentCRC());
@@ -541,7 +555,6 @@ bool Achievements::Initialize()
 		IdentifyGame(VMManager::GetDiscCRC(), VMManager::GetCurrentCRC());
 
 	const bool has_base_settings = (Host::Internal::GetBaseSettingsLayer() != nullptr);
-	const std::string username = has_base_settings ? Host::GetBaseStringSettingValue("Achievements", "Username") : std::string();
 
 	// Check the base settings file to see if the token is defined inside. Move if found.
 	std::string oldToken = has_base_settings ? Host::GetBaseStringSettingValue("Achievements", "Token") : std::string();
@@ -566,13 +579,7 @@ bool Achievements::Initialize()
 		}
 	}
 
-	const std::string api_token = Host::GetStringSettingValue("Achievements", "Token");
-	if (!username.empty() && !api_token.empty())
-	{
-		Console.WriteLn("Achievements: Attempting login with user '%s'...", username.c_str());
-		s_login_request =
-			rc_client_begin_login_with_token(s_client, username.c_str(), api_token.c_str(), ClientLoginWithTokenCallback, nullptr);
-	}
+	BeginLoginWithSavedToken("login");
 
 	// Hardcore mode isn't enabled when achievements first starts, if a game is already running.
 	if (VMManager::HasValidVM() && IsLoggedInOrLoggingIn() && EmuConfig.Achievements.HardcoreMode)
@@ -634,7 +641,12 @@ bool Achievements::CreateClient(rc_client_t** client, std::unique_ptr<HTTPDownlo
 
 void Achievements::DestroyClient(rc_client_t** client, std::unique_ptr<HTTPDownloader>* http)
 {
-	(*http)->WaitForAllRequests();
+	if (!(*http)->WaitForAllRequests(SHUTDOWN_REQUESTS_TIMEOUT))
+	{
+		Console.Warning("Achievements: The server does not answer, dropping the unfinished requests.");
+		rc_client_set_event_handler(*client, [](const rc_client_event_t*, rc_client_t*) {});
+		(*http)->CancelAllRequests();
+	}
 
 	rc_client_destroy(*client);
 	*client = nullptr;
@@ -711,6 +723,7 @@ void Achievements::UpdateSettings(const EcxConfig::AchievementsOptions& old_conf
 		return;
 	}
 
+	const auto lock = GetLock();
 	if (!IsActive())
 	{
 		// we just got enabled
@@ -768,8 +781,13 @@ bool Achievements::Shutdown(bool allow_cancel)
 	if (!IsActive())
 		return true;
 
+	// The app and the emulation thread can both get here, and whoever waited for the lock finds the
+	// client gone. The same goes for every check of IsActive() below.
 	auto lock = GetLock();
-	pxAssertRel(s_client && s_http_downloader, "Has client and downloader");
+	if (!s_client || !s_http_downloader)
+		return true;
+
+	CancelLoginRetry();
 
 	DisableHardcoreMode();
 	ClearGameInfo();
@@ -872,8 +890,11 @@ void Achievements::IdleUpdate()
 		return;
 
 	const auto lock = GetLock();
+	if (!IsActive())
+		return;
 
 	s_http_downloader->PollRequests();
+	RetryLoginIfDue();
 	rc_client_idle(s_client);
 }
 
@@ -883,8 +904,11 @@ void Achievements::FrameUpdate()
 		return;
 
 	auto lock = GetLock();
+	if (!IsActive())
+		return;
 
 	s_http_downloader->PollRequests();
+	RetryLoginIfDue();
 
 	// Don't update the actual achievements until an ELF has loaded.
 	if (VMManager::Internal::HasBootedELF())
@@ -1037,12 +1061,16 @@ void Achievements::IdentifyGame(u32 disc_crc, u32 crc)
 	s_game_crc = crc_to_use;
 	s_game_hash = std::move(game_hash);
 
-	// shouldn't have a load game request when we're not logged in.
-	pxAssertRel(IsLoggedInOrLoggingIn() || !s_load_game_request, "Logged in with load game request");
-
 	// bail out if we're not logged in, just save the hash
 	if (!IsLoggedInOrLoggingIn())
 	{
+		// A logout in the middle of the previous game's download can leave its request behind.
+		if (s_load_game_request)
+		{
+			rc_client_abort_async(s_client, s_load_game_request);
+			s_load_game_request = nullptr;
+		}
+
 		Console.WriteLn(Color_StrongYellow, "Achievements: Skipping load game because we're not logged in.");
 		DisableHardcoreMode();
 		return;
@@ -1628,6 +1656,10 @@ void Achievements::ResetClient()
 	if (!IsActive())
 		return;
 
+	const auto lock = GetLock();
+	if (!IsActive())
+		return;
+
 	Console.WriteLn("Achievements: Reset client");
 	rc_client_reset(s_client);
 }
@@ -1641,6 +1673,10 @@ void Achievements::DisableHardcoreMode()
 	if (!IsActive())
 		return;
 
+	const auto lock = GetLock();
+	if (!IsActive())
+		return;
+
 	if (s_hardcore_mode)
 		SetHardcoreMode(false, true);
 }
@@ -1651,6 +1687,8 @@ bool Achievements::ResetHardcoreMode(bool is_booting)
 		return false;
 
 	const auto lock = GetLock();
+	if (!IsActive())
+		return false;
 
 	// If we're not logged in, don't apply hardcore mode restrictions.
 	// If we later log in, we'll start with it off anyway.
@@ -1704,7 +1742,7 @@ void Achievements::SetHardcoreMode(bool enabled, bool force_display_message)
 
 void Achievements::LoadState(std::span<const u8> data)
 {
-	const auto lock = GetLock();
+	auto lock = GetLock();
 
 	if (!IsActive())
 		return;
@@ -1718,8 +1756,11 @@ void Achievements::LoadState(std::span<const u8> data)
 	{
 		bool was_running_idle;
 		BeginLoadingScreen("Downloading achievements data...", &was_running_idle);
-		s_http_downloader->WaitForAllRequests();
+		if (!PollRequestsUntil(lock, LOAD_STATE_REQUESTS_TIMEOUT, []() { return !s_http_downloader->HasAnyRequests(); }))
+			Console.Warning("Achievements: The server does not answer, loading the state without waiting for it.");
 		EndLoadingScreen(was_running_idle);
+		if (!IsActive())
+			return;
 	}
 
 	if (data.empty())
@@ -2063,9 +2104,15 @@ std::string Achievements::GetAccountProgressJSON()
 	if (!progress_params.request)
 		return {};
 
-	s_http_downloader->WaitForAllRequests();
+	// Not under the lock: the game takes it every frame and would stand still until the answer.
+	PollRequestsUntil(lock, 0.0f, [&progress_params]() { return !progress_params.request; });
 	if (!progress_params.list)
 		return {};
+	if (!s_client)
+	{
+		rc_client_destroy_all_user_progress(progress_params.list);
+		return {};
+	}
 
 	std::vector<u32> game_ids;
 	game_ids.reserve(progress_params.list->num_entries);
@@ -2078,7 +2125,7 @@ std::string Achievements::GetAccountProgressJSON()
 		titles_params.request = rc_client_begin_fetch_game_titles(
 			s_client, game_ids.data(), static_cast<u32>(game_ids.size()), ClientFetchGameTitlesCallback, &titles_params);
 		if (titles_params.request)
-			s_http_downloader->WaitForAllRequests();
+			PollRequestsUntil(lock, 0.0f, [&titles_params]() { return !titles_params.request; });
 
 		// Never cache a half-built account list. A transient title request failure used
 		// to serialize every entry with an empty title; Android then treated that JSON
@@ -2135,6 +2182,94 @@ bool Achievements::IsLoggedInOrLoggingIn()
 	return (rc_client_get_user_info(s_client) != nullptr || s_login_request);
 }
 
+// Only these answers mean that the saved login is no good. Without internet the request fails as well.
+bool Achievements::IsLoginRefused(int result)
+{
+	return (result == RC_INVALID_CREDENTIALS || result == RC_EXPIRED_TOKEN || result == RC_ACCESS_DENIED);
+}
+
+bool Achievements::BeginLoginWithSavedToken(const char* what)
+{
+	const bool has_base_settings = (Host::Internal::GetBaseSettingsLayer() != nullptr);
+	const std::string username = has_base_settings ? Host::GetBaseStringSettingValue("Achievements", "Username") : std::string();
+	const std::string api_token = Host::GetStringSettingValue("Achievements", "Token");
+	if (username.empty() || api_token.empty())
+		return false;
+
+	Console.WriteLn("Achievements: Attempting %s with user '%s'...", what, username.c_str());
+	BeginTokenLogin(username, api_token);
+	return true;
+}
+
+void Achievements::BeginTokenLogin(const std::string& username, const std::string& token)
+{
+	// Kept for the next attempt, in the library the settings do not have them.
+	s_login_username = username;
+	s_login_token = token;
+	s_login_request = rc_client_begin_login_with_token(s_client, username.c_str(), token.c_str(), ClientLoginWithTokenCallback, nullptr);
+}
+
+void Achievements::ConfirmSession(const char* username, const char* token)
+{
+	auto lock = GetLock();
+	if (!IsActive() || VMManager::HasValidVM() || s_login_request || rc_client_get_user_info(s_client))
+		return;
+
+	// Nothing else polls the requests while no game is running.
+	BeginTokenLogin(username, token);
+	PollRequestsUntil(lock, 0.0f, []() { return !s_login_request; });
+}
+
+void Achievements::ScheduleLoginRetry()
+{
+	s_login_retry_time = (s_login_retry_time > 0.0f) ? std::min(s_login_retry_time * 2.0f, LOGIN_RETRY_MAX_TIME) : LOGIN_RETRY_MIN_TIME;
+	s_login_retry_timer.Reset();
+}
+
+void Achievements::CancelLoginRetry()
+{
+	s_login_retry_time = 0.0f;
+	s_login_username.clear();
+	s_login_token.clear();
+}
+
+void Achievements::RetryLoginIfDue()
+{
+	if (s_login_retry_time <= 0.0f || s_login_request || s_login_retry_timer.GetTimeSeconds() < s_login_retry_time)
+		return;
+
+	if (rc_client_get_user_info(s_client) || s_login_token.empty())
+	{
+		CancelLoginRetry();
+		return;
+	}
+
+	Console.WriteLn("Achievements: Trying to log in again...");
+	BeginTokenLogin(std::string(s_login_username), std::string(s_login_token));
+}
+
+// Polls under the lock and sleeps outside of it. False when the time is up or the client was shut down,
+// which finishes its requests first.
+template <typename Done>
+bool Achievements::PollRequestsUntil(std::unique_lock<std::recursive_mutex>& lock, float max_seconds, const Done& done)
+{
+	const rc_client_t* const client = s_client;
+	const Common::Timer timer;
+	while (s_client && s_client == client && s_http_downloader)
+	{
+		s_http_downloader->PollRequests();
+		if (done())
+			return true;
+		if (max_seconds > 0.0f && timer.GetTimeSeconds() >= max_seconds)
+			return false;
+
+		lock.unlock();
+		std::this_thread::sleep_for(std::chrono::milliseconds(1));
+		lock.lock();
+	}
+	return false;
+}
+
 bool Achievements::CanEnableHardcoreMode()
 {
 	return (s_load_game_request || s_has_achievements || s_has_leaderboards);
@@ -2161,6 +2296,19 @@ bool Achievements::Login(const char* username, const char* password, Error* erro
 			return false;
 		}
 		http = temporary_downloader.get();
+	}
+
+	// The library takes one login at a time, and the saved one may still be waiting for the network.
+	if (!is_temporary_client)
+	{
+		CancelLoginRetry();
+		if (s_login_request && !PollRequestsUntil(lock, 0.0f, []() { return !s_login_request; }))
+		{
+			Error::SetString(error, "Achievements client was shut down during login.");
+			return false;
+		}
+		CancelLoginRetry();
+		http = s_http_downloader.get();
 	}
 
 	LoginWithPasswordParameters params = {username, error, nullptr, false};
@@ -2277,11 +2425,27 @@ void Achievements::ClientLoginWithTokenCallback(int result, const char* error_me
 	if (result != RC_OK)
 	{
 		s_login_request = nullptr;
-		ReportFmtError("Login failed: {}", error_message);
-		Host::OnAchievementsLoginRequested(LoginRequestReason::TokenInvalid);
+		if (IsLoginRefused(result))
+		{
+			CancelLoginRetry();
+			ReportFmtError("Login failed: {}", error_message ? error_message : "");
+			Host::OnAchievementsLoginRequested(LoginRequestReason::TokenInvalid);
+			return;
+		}
+
+		// Logged out or shut down meanwhile.
+		if (result == RC_ABORTED)
+			return;
+
+		// The server could not be reached, the saved login stays.
+		ScheduleLoginRetry();
+		Console.Warning("Achievements: Login did not reach the server (%s), trying again in %d seconds.",
+			error_message ? error_message : "", static_cast<int>(s_login_retry_time));
+		Host::OnAchievementsRefreshed();
 		return;
 	}
 
+	CancelLoginRetry();
 	ShowLoginSuccess(client);
 
 	if (VMManager::HasValidVM())
@@ -2449,11 +2613,11 @@ bool Achievements::CanUserPause(u32* frames_remaining)
 
 void Achievements::Logout()
 {
-	if (IsActive())
+	if (const auto lock = GetLock(); IsActive())
 	{
-		const auto lock = GetLock();
+		CancelLoginRetry();
 
-		if (HasActiveGame())
+		if (HasActiveGame() || s_load_game_request)
 			ClearGameInfo();
 
 		Console.WriteLn("Achievements: Logging out...");
@@ -2646,6 +2810,8 @@ void Achievements::DrawGameOverlays()
 		return;
 
 	const auto lock = GetLock();
+	if (!HasActiveGame())
+		return;
 
 	const float spacing = LayoutScale(10.0f);
 	const float padding = LayoutScale(10.0f);
@@ -2822,6 +2988,8 @@ void Achievements::DrawPauseMenuOverlays()
 		return;
 
 	const auto lock = GetLock();
+	if (!HasActiveGame())
+		return;
 
 	if (s_active_challenge_indicators.empty() && !s_active_progress_indicator.has_value())
 		return;

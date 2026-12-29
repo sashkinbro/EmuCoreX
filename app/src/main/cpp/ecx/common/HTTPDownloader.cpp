@@ -37,6 +37,12 @@ void HTTPDownloader::SetMaxActiveRequests(u32 max_active_requests)
 void HTTPDownloader::CreateRequest(std::string url, Request::Callback callback, ProgressCallback* progress)
 {
 	Request* req = InternalCreateRequest();
+	if (!req)
+	{
+		callback(HTTP_STATUS_ERROR, std::string(), Request::Data());
+		return;
+	}
+
 	req->parent = this;
 	req->type = Request::Type::Get;
 	req->url = std::move(url);
@@ -57,6 +63,12 @@ void HTTPDownloader::CreateRequest(std::string url, Request::Callback callback, 
 void HTTPDownloader::CreatePostRequest(std::string url, std::string post_data, Request::Callback callback, ProgressCallback* progress)
 {
 	Request* req = InternalCreateRequest();
+	if (!req)
+	{
+		callback(HTTP_STATUS_ERROR, std::string(), Request::Data());
+		return;
+	}
+
 	req->parent = this;
 	req->type = Request::Type::Post;
 	req->url = std::move(url);
@@ -196,12 +208,41 @@ void HTTPDownloader::PollRequests()
 
 void HTTPDownloader::WaitForAllRequests()
 {
+	WaitForAllRequests(0.0f);
+}
+
+bool HTTPDownloader::WaitForAllRequests(float max_seconds)
+{
+	const Common::Timer timer;
 	std::unique_lock<std::mutex> lock(m_pending_http_request_lock);
 	while (!m_pending_http_requests.empty())
 	{
+		if (max_seconds > 0.0f && timer.GetTimeSeconds() >= max_seconds)
+			return false;
+
 		// Don't burn too much CPU.
 		Threading::Sleep(1);
 		LockedPollRequests(lock);
+	}
+
+	return true;
+}
+
+void HTTPDownloader::CancelAllRequests()
+{
+	std::unique_lock<std::mutex> lock(m_pending_http_request_lock);
+
+	// A callback may answer with another request, that one is cancelled as well.
+	while (!m_pending_http_requests.empty())
+	{
+		Request* req = m_pending_http_requests.back();
+		m_pending_http_requests.pop_back();
+		req->state.store(Request::State::Cancelled);
+
+		lock.unlock();
+		req->callback(HTTP_STATUS_CANCELLED, std::string(), Request::Data());
+		CloseRequest(req);
+		lock.lock();
 	}
 }
 

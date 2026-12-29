@@ -10,15 +10,64 @@
 #include "fmt/format.h"
 
 #include <algorithm>
+#include <cerrno>
 #include <cstring>
 #include <functional>
 #include <pthread.h>
 #include <signal.h>
+#include <time.h>
 #include <string_view>
 
 #ifdef __ANDROID__
 #include <unistd.h>
 #endif
+
+namespace
+{
+	// OpenSSL writes to its socket with write(), so a connection which the network has already
+	// dropped raises SIGPIPE, and that ends the process. The signal stays pending on the thread while
+	// it is blocked, so it has to be taken away before the old mask comes back: restoring the mask
+	// first would deliver it. The old mask is restored as it was, ART keeps SIGPIPE blocked.
+	class ScopedSigpipeBlock
+	{
+	public:
+		ScopedSigpipeBlock()
+		{
+			sigemptyset(&m_pipe);
+			sigaddset(&m_pipe, SIGPIPE);
+			sigset_t pending;
+			sigemptyset(&pending);
+			sigpending(&pending);
+			m_was_pending = (sigismember(&pending, SIGPIPE) == 1);
+			m_blocked = (pthread_sigmask(SIG_BLOCK, &m_pipe, &m_old_mask) == 0);
+			if (!m_blocked)
+				Console.Warning("Failed to block SIGPIPE");
+		}
+
+		~ScopedSigpipeBlock()
+		{
+			if (!m_blocked)
+				return;
+
+			if (!m_was_pending)
+			{
+				const timespec no_wait = {};
+				while (sigtimedwait(&m_pipe, nullptr, &no_wait) < 0 && errno == EINTR)
+					;
+			}
+			pthread_sigmask(SIG_SETMASK, &m_old_mask, nullptr);
+		}
+
+		ScopedSigpipeBlock(const ScopedSigpipeBlock&) = delete;
+		ScopedSigpipeBlock& operator=(const ScopedSigpipeBlock&) = delete;
+
+	private:
+		sigset_t m_pipe;
+		sigset_t m_old_mask;
+		bool m_was_pending = false;
+		bool m_blocked = false;
+	};
+} // namespace
 
 HTTPDownloaderCurl::HTTPDownloaderCurl()
 	: HTTPDownloader()
@@ -27,6 +76,14 @@ HTTPDownloaderCurl::HTTPDownloaderCurl()
 
 HTTPDownloaderCurl::~HTTPDownloaderCurl()
 {
+	// Closing a TLS connection writes to it too.
+	const ScopedSigpipeBlock sigpipe_block;
+
+	// Nobody is left to hear about these.
+	for (HTTPDownloader::Request* request : m_pending_http_requests)
+		CloseRequest(request);
+	m_pending_http_requests.clear();
+
 	if (m_multi_handle)
 		curl_multi_cleanup(m_multi_handle);
 }
@@ -127,14 +184,7 @@ HTTPDownloader::Request* HTTPDownloaderCurl::InternalCreateRequest()
 
 void HTTPDownloaderCurl::InternalPollRequests()
 {
-	// Apparently OpenSSL can fire SIGPIPE...
-	sigset_t old_block_mask = {};
-	sigset_t new_block_mask = {};
-	sigemptyset(&old_block_mask);
-	sigemptyset(&new_block_mask);
-	sigaddset(&new_block_mask, SIGPIPE);
-	if (pthread_sigmask(SIG_BLOCK, &new_block_mask, &old_block_mask) != 0)
-		Console.Warning("Failed to block SIGPIPE");
+	const ScopedSigpipeBlock sigpipe_block;
 
 	int running_handles;
 	const CURLMcode err = curl_multi_perform(m_multi_handle, &running_handles);
@@ -191,9 +241,6 @@ void HTTPDownloaderCurl::InternalPollRequests()
 
 		req->state.store(Request::State::Complete, std::memory_order_release);
 	}
-
-	if (pthread_sigmask(SIG_UNBLOCK, &new_block_mask, &old_block_mask) != 0)
-		Console.Warning("Failed to unblock SIGPIPE");
 }
 
 bool HTTPDownloaderCurl::StartRequest(HTTPDownloader::Request* request)
@@ -244,10 +291,11 @@ bool HTTPDownloaderCurl::StartRequest(HTTPDownloader::Request* request)
 	if (err != CURLM_OK)
 	{
 		Console.Error(fmt::format("curl_multi_add_handle() returned {}", static_cast<int>(err)));
-		req->callback(HTTP_STATUS_ERROR, std::string(), req->data);
-		curl_easy_cleanup(req->handle);
-		delete req;
-		return false;
+
+		// The request lock is held here, so the callback can't be called: it may start a new request.
+		// The next poll reports the failure and closes the request like any other finished one.
+		req->status_code = HTTP_STATUS_ERROR;
+		req->state.store(Request::State::Complete, std::memory_order_release);
 	}
 
 	return true;
@@ -257,6 +305,7 @@ void HTTPDownloaderCurl::CloseRequest(HTTPDownloader::Request* request)
 {
 	Request* req = static_cast<Request*>(request);
 	pxAssert(req->handle);
+	const ScopedSigpipeBlock sigpipe_block;
 	curl_multi_remove_handle(m_multi_handle, req->handle);
 	curl_easy_cleanup(req->handle);
 	if (req->headers)

@@ -61,6 +61,10 @@ namespace Achievements
 	/// If the login is successful, the token returned by the server will be saved.
 	bool Login(const char* username, const char* password, Error* error);
 
+	/// Logs in with the given saved token and waits for the answer, unless somebody is logged in already
+	/// or a game is running, which logs in by itself. Does nothing while achievements are off.
+	void ConfirmSession(const char* username, const char* token);
+
 	/// Logs out of RetroAchievements, clearing any credentials.
 	void Logout();
 

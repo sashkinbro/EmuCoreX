@@ -300,6 +300,20 @@ extern "C" JNIEXPORT void JNICALL Java_com_sbro_emucorex_core_utils_RetroAchieve
 	QueryAndNotifyAchievementsState();
 }
 
+// The saved login otherwise reaches the core only together with a game, so the library could not
+// confirm it. Blocks until the server answers or the request times out.
+extern "C" JNIEXPORT void JNICALL Java_com_sbro_emucorex_core_utils_RetroAchievementsBridge_nativeConfirmSession(
+	JNIEnv* env, jclass clazz, jstring username, jstring token)
+{
+	InitializeJniIfNeeded(env, clazz);
+	const std::string user = JStringToString(env, username);
+	const std::string saved_token = JStringToString(env, token);
+	if (user.empty() || saved_token.empty())
+		return;
+
+	Achievements::ConfirmSession(user.c_str(), saved_token.c_str());
+}
+
 extern "C" JNIEXPORT void JNICALL Java_com_sbro_emucorex_core_utils_RetroAchievementsBridge_nativeSetEnabled(JNIEnv* env, jclass clazz, jboolean enabled)
 {
 	InitializeJniIfNeeded(env, clazz);

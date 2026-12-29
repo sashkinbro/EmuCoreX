@@ -75,6 +75,13 @@ public:
 	void CreatePostRequest(std::string url, std::string post_data, Request::Callback callback, ProgressCallback* progress = nullptr);
 	void PollRequests();
 	void WaitForAllRequests();
+
+	/// Waits at most the given time, returns false if some requests are still not finished.
+	bool WaitForAllRequests(float max_seconds);
+
+	/// Ends every request at once, the callbacks get HTTP_STATUS_CANCELLED.
+	void CancelAllRequests();
+
 	bool HasAnyRequests();
 
 	static const char DEFAULT_USER_AGENT[];

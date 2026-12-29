@@ -240,6 +240,14 @@ fun AchievementsHubScreen(
         RetroAchievementsStateManager.initialize()
     }
 
+    val sessionStatus = retroState.sessionStatus
+    LaunchedEffect(sessionStatus) {
+        while (sessionStatus == RetroAchievementsSessionStatus.OFFLINE) {
+            RetroAchievementsStateManager.confirmSession()
+            delay(15_000.milliseconds)
+        }
+    }
+
     if (hubState.isLoading && retroState.user != null) {
         AchievementsHubSkeleton(onBackClick = onBackClick)
         return

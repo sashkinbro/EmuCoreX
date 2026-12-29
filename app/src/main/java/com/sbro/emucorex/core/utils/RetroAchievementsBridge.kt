@@ -28,6 +28,10 @@ object RetroAchievementsBridge {
     @JvmStatic
     external fun nativeSetEnabled(enabled: Boolean)
 
+    /** Logs in with the saved token outside of a game and waits for the answer: never on the main thread. */
+    @JvmStatic
+    external fun nativeConfirmSession(username: String, token: String)
+
     @JvmStatic
     external fun nativeSetHardcore(enabled: Boolean)
 
