@@ -3,6 +3,14 @@
 
 package com.sbro.emucorex.ui.achievements
 
+import com.sbro.emucorex.ui.theme.style.LinearProgressIndicator
+import com.sbro.emucorex.ui.theme.style.FilterChip
+import com.sbro.emucorex.ui.theme.neon.neonChipShape
+import com.sbro.emucorex.ui.common.premiumFilterChipColors
+import com.sbro.emucorex.core.LocalTvUiEnvironment
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.horizontalScroll
+import androidx.annotation.StringRes
 import com.sbro.emucorex.ui.common.helpAside
 import com.sbro.emucorex.ui.common.HelpAside
 import com.sbro.emucorex.tv.tvBackToTop
@@ -237,42 +245,9 @@ fun AchievementsHubScreen(
         return
     }
 
-    val earnedGames = hubState.games.size
     val totalGameAchievements = hubState.games.sumOf { it.gameData.totalCount }
     val earnedGameAchievements = hubState.games.sumOf { it.gameData.earnedCount }
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .padding(horizontalSystemBarPadding)
-            .fadingVerticalScroll(rememberScrollState())
-            .padding(bottom = 28.dp + bottomInset),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
-        AchievementsTopBar(
-            title = androidx.compose.ui.res.stringResource(R.string.achievements_title),
-            subtitle = "",
-            onBackClick = onBackClick,
-            actions = {
-                if (retroState.user != null) {
-                    IconButton(onClick = { RetroAchievementsStateManager.refreshState() }) {
-                        Icon(
-                            imageVector = Icons.Rounded.Refresh,
-                            contentDescription = androidx.compose.ui.res.stringResource(R.string.settings_ra_refresh),
-                            tint = MaterialTheme.colorScheme.primary
-                        )
-                    }
-                    IconButton(onClick = { RetroAchievementsStateManager.logout() }) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.Logout,
-                            contentDescription = androidx.compose.ui.res.stringResource(R.string.settings_ra_logout),
-                            tint = MaterialTheme.colorScheme.error
-                        )
-                    }
-                }
-            }
-        )
-        AchievementToggleCard(retroState = retroState)
+    val accountCard: @Composable () -> Unit = {
         AchievementAccountCard(
             retroState = retroState,
             username = username,
@@ -302,46 +277,108 @@ fun AchievementsHubScreen(
                     password = ""
                 }
             },
+            earned = earnedGameAchievements,
+            total = totalGameAchievements,
             onOpenUnlockedAchievements = if (retroState.user != null) onOpenUnlockedAchievements else null
         )
-        SummaryRow(
-            firstLabel = androidx.compose.ui.res.stringResource(R.string.achievements_earned_total),
-            firstValue = if (totalGameAchievements > 0) "$earnedGameAchievements/$totalGameAchievements" else hubState.unlocked.size.toString(),
-            secondLabel = androidx.compose.ui.res.stringResource(R.string.achievements_games_with_unlocks),
-            secondValue = earnedGames.toString()
-        )
-        SectionTitle(
-            text = androidx.compose.ui.res.stringResource(R.string.achievements_library_games_section),
-            topPadding = 2.dp,
-            bottomPadding = 0.dp
-        )
-        when {
-            !retroState.enabled -> {
-                NoticeCard(text = androidx.compose.ui.res.stringResource(R.string.settings_ra_empty_disabled), isError = false)
-            }
-            retroState.user == null -> {
-                NoticeCard(text = androidx.compose.ui.res.stringResource(R.string.achievements_login_to_sync), isError = false)
-            }
-            hubState.games.isEmpty() -> {
-                CompactHintRow(text = androidx.compose.ui.res.stringResource(R.string.achievements_library_games_empty))
-            }
-            else -> {
-                Column(
-                    modifier = Modifier.padding(horizontal = ScreenHorizontalPadding),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    hubState.games.forEach { game ->
-                        LibraryAchievementGameCard(
-                            item = game,
-                            onClick = {
-                                if (game.gamePath.isNotBlank()) {
-                                    onOpenGameAchievements(game.gamePath, game.gameTitle)
-                                }
-                            }
+    }
+    val openGame: (LibraryAchievementGame) -> Unit = { game ->
+        if (game.gamePath.isNotBlank()) onOpenGameAchievements(game.gamePath, game.gameTitle)
+    }
+    val tv = LocalTvUiEnvironment.current.enabled
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .padding(horizontalSystemBarPadding)
+    ) {
+        AchievementsTopBar(
+            title = androidx.compose.ui.res.stringResource(R.string.achievements_title),
+            subtitle = "",
+            onBackClick = onBackClick,
+            actions = {
+                if (retroState.user != null) {
+                    IconButton(onClick = { RetroAchievementsStateManager.refreshState() }) {
+                        Icon(
+                            imageVector = Icons.Rounded.Refresh,
+                            contentDescription = androidx.compose.ui.res.stringResource(R.string.settings_ra_refresh),
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                    IconButton(onClick = { RetroAchievementsStateManager.logout() }) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.Logout,
+                            contentDescription = androidx.compose.ui.res.stringResource(R.string.settings_ra_logout),
+                            tint = MaterialTheme.colorScheme.error
                         )
                     }
                 }
             }
+        )
+        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+            if (maxWidth >= HUB_TWO_COLUMNS_WIDTH && !tv) {
+                // The account and the switches on one side, the games on the other: both are in sight at once.
+                Row(modifier = Modifier.fillMaxSize()) {
+                    Column(
+                        modifier = Modifier
+                            .weight(0.45f)
+                            .fadingVerticalScroll(rememberScrollState())
+                            .padding(bottom = 28.dp + bottomInset),
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        accountCard()
+                        AchievementToggleCard(retroState = retroState)
+                    }
+                    FadingLazyColumn(
+                        modifier = Modifier.weight(0.55f).fillMaxSize(),
+                        contentPadding = PaddingValues(bottom = 28.dp + bottomInset),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        achievementGames(retroState, hubState.games, openGame)
+                    }
+                }
+            } else {
+                FadingLazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(bottom = 28.dp + bottomInset),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    item(key = "account") { accountCard() }
+                    item(key = "switches") { AchievementToggleCard(retroState = retroState) }
+                    achievementGames(retroState, hubState.games, openGame)
+                }
+            }
+        }
+    }
+}
+
+private val HUB_TWO_COLUMNS_WIDTH = 720.dp
+
+private fun LazyListScope.achievementGames(
+    retroState: RetroAchievementsUiState,
+    games: List<LibraryAchievementGame>,
+    onOpen: (LibraryAchievementGame) -> Unit
+) {
+    item(key = "games-title") {
+        val title = androidx.compose.ui.res.stringResource(R.string.achievements_library_games_section)
+        SectionTitle(text = if (games.isEmpty()) title else "$title · ${games.size}", topPadding = 2.dp, bottomPadding = 0.dp)
+    }
+    when {
+        !retroState.enabled -> item(key = "disabled") {
+            NoticeCard(text = androidx.compose.ui.res.stringResource(R.string.settings_ra_empty_disabled), isError = false)
+        }
+        retroState.user == null -> item(key = "signed-out") {
+            NoticeCard(text = androidx.compose.ui.res.stringResource(R.string.achievements_login_to_sync), isError = false)
+        }
+        games.isEmpty() -> item(key = "none") {
+            CompactHintRow(text = androidx.compose.ui.res.stringResource(R.string.achievements_library_games_empty))
+        }
+        else -> items(games) { game ->
+            LibraryAchievementGameCard(
+                item = game,
+                onClick = { onOpen(game) },
+                modifier = Modifier.padding(horizontal = ScreenHorizontalPadding)
+            )
         }
     }
 }
@@ -500,6 +537,11 @@ fun GameAchievementsScreen(
     }
 
     val gameData = contentState.gameData
+    var filter by rememberSaveable(gamePath) { mutableStateOf(AchievementFilter.ALL) }
+    val shown = remember(gameData, filter) {
+        // The ones that can be earned right now stand first, the rest keep the order of the set.
+        gameData?.achievements.orEmpty().filter(filter.takes).sortedByDescending { it.isPrimed }
+    }
     val resolvedSubtitle = remember(context, gamePath, gameTitle, gameData?.title) {
         gameData?.title
             ?: gameTitle.takeIf { it.isUsableAchievementTitle() }
@@ -515,65 +557,66 @@ fun GameAchievementsScreen(
             .background(MaterialTheme.colorScheme.background)
             .padding(horizontalSystemBarPadding)
     ) {
-        FadingLazyColumn(
-            state = listState,
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(bottom = 100.dp + bottomInset),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
-            item {
-                AchievementsTopBar(
-                    title = androidx.compose.ui.res.stringResource(R.string.achievements_game_title),
-                    subtitle = resolvedSubtitle,
-                    onBackClick = onBackClick
-                )
-            }
-
-            if (gameData == null) {
-                item {
-                    NoticeCard(
-                        text = androidx.compose.ui.res.stringResource(R.string.achievements_game_unavailable),
-                        isError = true
-                    )
-                }
-            } else {
-                item {
-                    SummaryRow(
-                        firstLabel = androidx.compose.ui.res.stringResource(R.string.achievements_earned_progress),
-                        firstValue = "${gameData.earnedCount}/${gameData.totalCount}",
-                        secondLabel = androidx.compose.ui.res.stringResource(R.string.achievements_points_progress),
-                        secondValue = "${gameData.earnedPoints}/${gameData.totalPoints}"
-                    )
-                }
-
-                if (retroState.user == null) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            AchievementsTopBar(
+                title = androidx.compose.ui.res.stringResource(R.string.achievements_game_title),
+                subtitle = resolvedSubtitle,
+                onBackClick = onBackClick
+            )
+            FadingLazyColumn(
+                state = listState,
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(bottom = 100.dp + bottomInset),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                if (gameData == null) {
                     item {
                         NoticeCard(
-                            text = androidx.compose.ui.res.stringResource(R.string.achievements_game_logged_out_hint),
-                            isError = false
-                        )
-                    }
-                }
-
-                if (gameData.achievements.isEmpty()) {
-                    item {
-                        NoticeCard(
-                            text = androidx.compose.ui.res.stringResource(
-                                if (gameData.resolvedOnly) {
-                                    R.string.achievements_game_resolved_only
-                                } else {
-                                    R.string.achievements_game_empty
-                                }
-                            ),
-                            isError = false
+                            text = androidx.compose.ui.res.stringResource(R.string.achievements_game_unavailable),
+                            isError = true
                         )
                     }
                 } else {
-                    items(gameData.achievements, key = { it.id }) { achievement ->
-                        AchievementCard(
-                            achievement = achievement,
-                            modifier = Modifier.padding(horizontal = ScreenHorizontalPadding)
-                        )
+                    item(key = "header") {
+                        GameAchievementsHeader(gameData)
+                    }
+
+                    if (retroState.user == null) {
+                        item {
+                            NoticeCard(
+                                text = androidx.compose.ui.res.stringResource(R.string.achievements_game_logged_out_hint),
+                                isError = false
+                            )
+                        }
+                    }
+
+                    if (gameData.achievements.isEmpty()) {
+                        item {
+                            NoticeCard(
+                                text = androidx.compose.ui.res.stringResource(
+                                    if (gameData.resolvedOnly) {
+                                        R.string.achievements_game_resolved_only
+                                    } else {
+                                        R.string.achievements_game_empty
+                                    }
+                                ),
+                                isError = false
+                            )
+                        }
+                    } else {
+                        item(key = "filter") {
+                            AchievementFilterRow(
+                                selected = filter,
+                                counts = AchievementFilter.entries.associateWith { gameData.achievements.count(it.takes) },
+                                onSelect = { filter = it }
+                            )
+                        }
+                        items(shown, key = { it.id }) { achievement ->
+                            AchievementCard(
+                                achievement = achievement,
+                                modifier = Modifier.padding(horizontal = ScreenHorizontalPadding)
+                            )
+                        }
                     }
                 }
             }
@@ -590,6 +633,77 @@ fun GameAchievementsScreen(
                 }
             }
         )
+    }
+}
+
+private enum class AchievementFilter(@param:StringRes val label: Int, val takes: (RetroAchievementEntry) -> Boolean) {
+    ALL(R.string.achievement_filter_all, { true }),
+    EARNED(R.string.achievements_status_earned, { it.isEarned }),
+    LOCKED(R.string.achievements_status_locked, { !it.isEarned })
+}
+
+@Composable
+private fun AchievementFilterRow(
+    selected: AchievementFilter,
+    counts: Map<AchievementFilter, Int>,
+    onSelect: (AchievementFilter) -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = ScreenHorizontalPadding),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        AchievementFilter.entries.forEach { filter ->
+            FilterChip(
+                shape = neonChipShape(),
+                selected = selected == filter,
+                onClick = { onSelect(filter) },
+                label = { Text("${androidx.compose.ui.res.stringResource(filter.label)} · ${counts[filter] ?: 0}", maxLines = 1) },
+                colors = premiumFilterChipColors()
+            )
+        }
+    }
+}
+
+/** The picture of the game and how far it is done, over the list; its name stands in the bar above. */
+@Composable
+private fun GameAchievementsHeader(gameData: RetroAchievementGameData) {
+    Surface(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = ScreenHorizontalPadding),
+        shape = neonShape(26.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.18f))
+    ) {
+        Row(
+            modifier = Modifier.padding(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            BitmapPathImage(
+                imagePath = gameData.gameImageUrl,
+                contentDescription = null,
+                modifier = Modifier.size(72.dp).clip(neonShape(18.dp)),
+                fallback = {
+                    Icon(
+                        imageVector = Icons.Rounded.EmojiEvents,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(36.dp)
+                    )
+                }
+            )
+            EarnedProgress(
+                label = if (gameData.totalPoints > 0) {
+                    "${androidx.compose.ui.res.stringResource(R.string.achievements_points_progress)}: ${gameData.earnedPoints}/${gameData.totalPoints}"
+                } else {
+                    androidx.compose.ui.res.stringResource(R.string.achievements_earned_progress)
+                },
+                earned = gameData.earnedCount,
+                total = gameData.totalCount
+            )
+        }
     }
 }
 
@@ -1144,6 +1258,8 @@ private fun AchievementAccountCard(
     onPasswordChange: (String) -> Unit,
     onRememberPasswordChange: (Boolean) -> Unit,
     onLogin: () -> Unit,
+    earned: Int,
+    total: Int,
     onOpenUnlockedAchievements: (() -> Unit)? = null
 ) {
     val hardcorePending = retroState.hardcoreSessionPreference && !retroState.hardcoreActive
@@ -1175,30 +1291,12 @@ private fun AchievementAccountCard(
                 .padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
+            if (retroState.user == null) {
                 Text(
                     text = androidx.compose.ui.res.stringResource(R.string.settings_ra_profile),
                     style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.weight(1f, fill = false).padding(end = 8.dp)
+                    color = MaterialTheme.colorScheme.onSurface
                 )
-                if (retroState.user != null) {
-                    Surface(
-                        shape = neonShape(99.dp),
-                        color = hardcoreStatusColor.copy(alpha = 0.2f)
-                    ) {
-                        Text(
-                            text = hardcoreStatusText,
-                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                            color = hardcoreStatusColor,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
-                        )
-                    }
-                }
             }
 
             retroState.loginRequestReason?.let {
@@ -1226,10 +1324,10 @@ private fun AchievementAccountCard(
             }
 
             retroState.user?.let { user ->
-                Column(
+                Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
                     Box(
                         modifier = Modifier
@@ -1266,7 +1364,7 @@ private fun AchievementAccountCard(
                         )
                     }
                     Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier.weight(1f),
                         verticalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
                         Text(
@@ -1277,8 +1375,22 @@ private fun AchievementAccountCard(
                         Text(
                             text = "@${user.username}",
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
+                        Surface(
+                            modifier = Modifier.padding(top = 4.dp),
+                            shape = neonShape(99.dp),
+                            color = hardcoreStatusColor.copy(alpha = 0.2f)
+                        ) {
+                            Text(
+                                text = hardcoreStatusText,
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                color = hardcoreStatusColor,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                            )
+                        }
                     }
                 }
                 Row(
@@ -1299,6 +1411,9 @@ private fun AchievementAccountCard(
                         icon = Icons.Rounded.EmojiEvents,
                         modifier = Modifier.weight(1f),
                     )
+                }
+                if (total > 0) {
+                    EarnedProgress(label = androidx.compose.ui.res.stringResource(R.string.achievements_earned_total), earned = earned, total = total)
                 }
                 if (onOpenUnlockedAchievements != null) {
                     ActionBadgeButton(
@@ -1568,7 +1683,7 @@ private fun UnlockedGameGroupCard(
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
-                        MiniBadge(text = "${unlocked.achievement.points} pts")
+                        MiniBadge(text = androidx.compose.ui.res.stringResource(R.string.achievement_points_format, unlocked.achievement.points))
                     }
                 }
             }
@@ -1641,52 +1756,6 @@ private fun ToggleRow(
 }
 
 @Composable
-private fun SummaryRow(
-    firstLabel: String,
-    firstValue: String,
-    secondLabel: String,
-    secondValue: String,
-    compact: Boolean = false
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = ScreenHorizontalPadding),
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        SummaryCard(label = firstLabel, value = firstValue, modifier = Modifier.weight(1f), compact = compact)
-        SummaryCard(label = secondLabel, value = secondValue, modifier = Modifier.weight(1f), compact = compact)
-    }
-}
-
-@Composable
-private fun SummaryCard(label: String, value: String, modifier: Modifier = Modifier, compact: Boolean = false) {
-    Surface(
-        modifier = modifier,
-        shape = neonShape(26.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = androidx.compose.foundation.BorderStroke(
-            1.dp,
-            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
-        )
-    ) {
-        Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = if (compact) 16.dp else 20.dp)) {
-            Text(
-                text = value,
-                style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Black),
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                text = label,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-    }
-}
-
-@Composable
 private fun SectionTitle(text: String, topPadding: androidx.compose.ui.unit.Dp = 12.dp, bottomPadding: androidx.compose.ui.unit.Dp = 12.dp) {
     Text(
         text = text,
@@ -1744,11 +1813,37 @@ private fun CompactHintRow(text: String) {
     }
 }
 
+/** How much of it is done: the words and the numbers over one line. */
 @Composable
-private fun LibraryAchievementGameCard(item: LibraryAchievementGame, onClick: () -> Unit) {
+private fun EarnedProgress(label: String, earned: Int, total: Int, modifier: Modifier = Modifier) {
+    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = label,
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = "$earned/$total",
+                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                color = MaterialTheme.colorScheme.onSurface
+            )
+        }
+        LinearProgressIndicator(
+            progress = { if (total > 0) (earned.toFloat() / total).coerceIn(0f, 1f) else 0f },
+            modifier = Modifier.fillMaxWidth()
+        )
+    }
+}
+
+@Composable
+private fun LibraryAchievementGameCard(item: LibraryAchievementGame, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val imagePath = item.coverArtPath ?: item.gameData.gameImageUrl
     Surface(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         shape = neonShape(24.dp),
         color = MaterialTheme.colorScheme.surface,
         border = androidx.compose.foundation.BorderStroke(
@@ -1814,20 +1909,25 @@ private fun LibraryAchievementGameCard(item: LibraryAchievementGame, onClick: ()
                         overflow = TextOverflow.Ellipsis
                     )
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    MiniBadge(text = "${item.gameData.earnedCount}/${item.gameData.totalCount}")
-                    // Point totals are unknown until resolved; never show a misleading "0/0 pts".
-                    if (item.gameData.totalPoints > 0) {
-                        MiniBadge(text = "${item.gameData.earnedPoints}/${item.gameData.totalPoints} pts")
-                    }
-                }
+                // Point totals are unknown until resolved; never show a misleading "0/0".
+                EarnedProgress(
+                    label = if (item.gameData.totalPoints > 0) {
+                        "${androidx.compose.ui.res.stringResource(R.string.achievements_points_progress)}: ${item.gameData.earnedPoints}/${item.gameData.totalPoints}"
+                    } else {
+                        androidx.compose.ui.res.stringResource(R.string.achievements_earned_progress)
+                    },
+                    earned = item.gameData.earnedCount,
+                    total = item.gameData.totalCount
+                )
             }
-            Icon(
-                imageVector = Icons.Rounded.EmojiEvents,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(22.dp)
-            )
+            if (item.gameData.totalCount > 0 && item.gameData.earnedCount >= item.gameData.totalCount) {
+                Icon(
+                    imageVector = Icons.Rounded.EmojiEvents,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(24.dp)
+                )
+            }
         }
     }
 }
@@ -1846,13 +1946,13 @@ private fun AchievementCard(
 
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = neonShape(26.dp),
+        shape = neonShape(22.dp),
         color = MaterialTheme.colorScheme.surface,
         border = androidx.compose.foundation.BorderStroke(1.dp, cardBorderColor)
     ) {
         Row(
-            modifier = Modifier.padding(18.dp),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            modifier = Modifier.padding(14.dp),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             AchievementBadge(imagePath = imagePath, earned = achievement.isEarned)
@@ -1866,7 +1966,7 @@ private fun AchievementCard(
                         fontWeight = FontWeight.Bold,
                         color = if (achievement.isEarned) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
                     ),
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
@@ -1874,7 +1974,7 @@ private fun AchievementCard(
                     style = MaterialTheme.typography.bodyMedium.copy(
                         color = if (achievement.isEarned) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
                     ),
-                    maxLines = 2,
+                    maxLines = 4,
                     overflow = TextOverflow.Ellipsis
                 )
                 if (achievement.hasMeasuredProgress) {
@@ -1886,24 +1986,25 @@ private fun AchievementCard(
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.primary
                     )
+                    LinearProgressIndicator(
+                        progress = { (achievement.measuredPercent / 100f).coerceIn(0f, 1f) },
+                        modifier = Modifier.fillMaxWidth()
+                    )
                 }
                 Row(
-                    modifier = Modifier.padding(top = 4.dp),
+                    modifier = Modifier.padding(top = 2.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    MiniBadge(text = "${achievement.points} pts")
+                    MiniBadge(text = androidx.compose.ui.res.stringResource(R.string.achievement_points_format, achievement.points))
                     if (achievement.isPrimed) {
-                        MiniBadge(
-                            text = androidx.compose.ui.res.stringResource(R.string.achievements_status_primed),
-                            isHardcore = true
-                        )
+                        MiniBadge(text = androidx.compose.ui.res.stringResource(R.string.achievements_status_primed), isHardcore = true)
                     } else if (achievement.isEarned) {
                         MiniBadge(
-                            text = if (achievement.earnedHardcore) "HARDCORE" else "EARNED",
+                            text = if (achievement.earnedHardcore) "Hardcore" else androidx.compose.ui.res.stringResource(R.string.achievements_status_earned),
                             isHardcore = achievement.earnedHardcore
                         )
                     } else {
-                        MiniBadge(text = "LOCKED", isLocked = true)
+                        MiniBadge(text = androidx.compose.ui.res.stringResource(R.string.achievements_status_locked), isLocked = true)
                     }
                 }
             }
@@ -1915,7 +2016,7 @@ private fun AchievementCard(
 private fun AchievementBadge(imagePath: String?, earned: Boolean) {
     Box(
         modifier = Modifier
-            .size(76.dp)
+            .size(64.dp)
             .clip(neonShape(20.dp))
             .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
             .border(
@@ -1929,7 +2030,7 @@ private fun AchievementBadge(imagePath: String?, earned: Boolean) {
             imagePath = imagePath,
             contentDescription = null,
             modifier = Modifier
-                .size(76.dp)
+                .size(64.dp)
                 .clip(neonShape(20.dp)),
             fallback = {
                 Icon(
