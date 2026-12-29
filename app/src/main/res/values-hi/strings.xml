@@ -1381,6 +1381,9 @@
     <string name="pro_promo_profile_body">हफ़्ते और महीने के आँकड़े, लगातार दिन, रैंक और शेयर करने लायक प्लेयर कार्ड।</string>
     <string name="pro_promo_hide">अभी छिपाएँ</string>
     <string name="pro_reminder_title">EmuCoreX Pro पाएँ</string>
+    <string name="pro_reminder_themes_body">ऐप को अपनी पसंद का रूप दें: रंग, बैकग्राउंड, कंट्रास्ट और कोने चुनें और नतीजा तुरंत देखें। आप कई थीम सेव कर सकते हैं और जब चाहें बदल सकते हैं।</string>
+    <string name="pro_reminder_controls_body">गेम की स्क्रीन पर अपने बटन जोड़ें। हर बटन का काम, आकार, जगह, रंग और छूने पर उसकी प्रतिक्रिया आप चुनते हैं।</string>
+    <string name="pro_reminder_profile_body">देखें कि आप क्या और कितना खेलते हैं: हफ़्ते और महीने का समय, लगातार दिन और रैंकिंग में आपकी जगह। दोस्तों को दिखाने के लिए प्लेयर कार्ड भी बनाएँ।</string>
     <string name="pro_reminder_later">बाद में</string>
     <string name="settings_pro_support_same_features">हर स्तर पर Pro की वही सुविधाएँ हमेशा के लिए खुलती हैं। ऊँचा स्तर तभी चुनें जब आप विकास में ज़्यादा मदद करना चाहें।</string>
     <string name="settings_pro_apply_theme">Crimson लगाएँ</string>

@@ -1383,6 +1383,9 @@
     <string name="pro_promo_profile_body">Estatísticas semanais e mensais, sequências, ranking e um cartão de jogador para compartilhar.</string>
     <string name="pro_promo_hide">Ocultar por enquanto</string>
     <string name="pro_reminder_title">Desbloqueie o EmuCoreX Pro</string>
+    <string name="pro_reminder_themes_body">Deixe o aplicativo com a sua cara: escolha as cores, o fundo, o contraste e os cantos e veja o resultado na hora. Você pode salvar vários temas e trocar quando quiser.</string>
+    <string name="pro_reminder_controls_body">Coloque seus próprios botões na tela do jogo. Em cada um, você escolhe o que ele faz, a forma, o lugar, a cor e como ele reage ao toque.</string>
+    <string name="pro_reminder_profile_body">Veja o que você joga e quanto: o tempo da semana e do mês, as sequências de dias e seu lugar no ranking. E crie um cartão de jogador para mostrar aos amigos.</string>
     <string name="pro_reminder_later">Mais tarde</string>
     <string name="settings_pro_support_same_features">Todos os níveis desbloqueiam permanentemente os mesmos recursos Pro. Escolha um nível maior apenas se quiser apoiar mais o desenvolvimento.</string>
     <string name="settings_pro_apply_theme">Usar Crimson</string>

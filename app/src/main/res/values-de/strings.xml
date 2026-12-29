@@ -1383,6 +1383,9 @@
     <string name="pro_promo_profile_body">Wochen- und Monatsstatistik, Serien, Rang und eine Spielerkarte zum Teilen.</string>
     <string name="pro_promo_hide">Vorerst ausblenden</string>
     <string name="pro_reminder_title">EmuCoreX Pro freischalten</string>
+    <string name="pro_reminder_themes_body">Gib der App dein eigenes Aussehen: Wähle Farben, Hintergrund, Kontrast und Ecken und sieh das Ergebnis sofort. Du kannst mehrere Designs speichern und jederzeit wechseln.</string>
+    <string name="pro_reminder_controls_body">Lege eigene Tasten auf den Spielbildschirm. Bei jeder bestimmst du, was sie tut, welche Form, Farbe und Position sie hat und wie sie auf Berührung reagiert.</string>
+    <string name="pro_reminder_profile_body">Sieh, was und wie viel du spielst: Zeit pro Woche und Monat, Tagesserien und deinen Platz in der Rangliste. Dazu gibt es eine Spielerkarte, die du Freunden zeigen kannst.</string>
     <string name="pro_reminder_later">Später</string>
     <string name="settings_pro_support_same_features">Alle Stufen schalten dauerhaft dieselben Pro-Funktionen frei. Wähle eine höhere nur, wenn du die Entwicklung stärker unterstützen möchtest.</string>
     <string name="settings_pro_apply_theme">Crimson verwenden</string>

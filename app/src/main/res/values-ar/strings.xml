@@ -1381,6 +1381,9 @@
     <string name="pro_promo_profile_body">إحصاءات الأسبوع والشهر والأيام المتتالية والترتيب وبطاقة لاعب للمشاركة.</string>
     <string name="pro_promo_hide">إخفاء الآن</string>
     <string name="pro_reminder_title">احصل على EmuCoreX Pro</string>
+    <string name="pro_reminder_themes_body">اجعل التطبيق بالشكل الذي يعجبك: اختر الألوان والخلفية والتباين والزوايا وشاهد النتيجة فورًا. يمكنك حفظ عدة سمات والتبديل بينها متى شئت.</string>
+    <string name="pro_reminder_controls_body">أضف أزرارك الخاصة إلى شاشة اللعبة. تختار لكل زر وظيفته وشكله وموضعه ولونه وكيف يستجيب للمس.</string>
+    <string name="pro_reminder_profile_body">اعرف ماذا تلعب وكم تلعب: الوقت في الأسبوع والشهر والأيام المتتالية وترتيبك بين اللاعبين. وأنشئ بطاقة لاعب لتريها لأصدقائك.</string>
     <string name="pro_reminder_later">لاحقًا</string>
     <string name="settings_pro_support_same_features">كل المستويات تفتح ميزات Pro نفسها إلى الأبد. اختر مستوى أعلى فقط إذا أردت دعم التطوير أكثر.</string>
     <string name="settings_pro_apply_theme">استخدام Crimson</string>

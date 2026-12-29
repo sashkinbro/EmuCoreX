@@ -229,6 +229,9 @@
     <string name="pro_promo_profile_body">Týdenní a měsíční statistiky, série, pořadí a karta hráče ke sdílení.</string>
     <string name="pro_promo_hide">Zatím skrýt</string>
     <string name="pro_reminder_title">Odemkněte EmuCoreX Pro</string>
+    <string name="pro_reminder_themes_body">Dejte aplikaci vlastní vzhled: vyberte barvy, pozadí, kontrast a zaoblení a výsledek hned uvidíte. Můžete si uložit více motivů a přepínat je, kdy chcete.</string>
+    <string name="pro_reminder_controls_body">Přidejte si na herní obrazovku vlastní tlačítka. U každého určíte, co dělá, jaký má tvar, místo a barvu a jak reaguje na dotyk.</string>
+    <string name="pro_reminder_profile_body">Podívejte se, co a kolik hrajete: čas za týden a měsíc, série dnů a místo v žebříčku. A vytvořte si kartu hráče, kterou ukážete přátelům.</string>
     <string name="pro_reminder_later">Později</string>
     <string name="settings_pro_support_same_features">Všechny úrovně natrvalo odemknou stejné funkce Pro. Vyšší zvolte jen tehdy, pokud chcete vývoj podpořit víc.</string>
     <string name="settings_pro_apply_theme">Použít Crimson</string>

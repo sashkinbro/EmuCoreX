@@ -223,6 +223,9 @@
     <string name="pro_promo_profile_body">آمار هفتگی و ماهانه، روزهای پیاپی، رتبه و کارت بازیکن برای هم‌رسانی.</string>
     <string name="pro_promo_hide">فعلاً پنهان شود</string>
     <string name="pro_reminder_title">باز کردن EmuCoreX Pro</string>
+    <string name="pro_reminder_themes_body">ظاهر برنامه را به سلیقهٔ خودتان بسازید: رنگ‌ها، پس‌زمینه، کنتراست و گوشه‌ها را انتخاب کنید و نتیجه را همان لحظه ببینید. می‌توانید چند تم ذخیره کنید و هر وقت خواستید عوضشان کنید.</string>
+    <string name="pro_reminder_controls_body">دکمه‌های خودتان را به صفحهٔ بازی اضافه کنید. کار، شکل، جا، رنگ و واکنش هر دکمه به لمس را خودتان انتخاب می‌کنید.</string>
+    <string name="pro_reminder_profile_body">ببینید چه بازی می‌کنید و چقدر: زمان هفته و ماه، روزهای پیاپی و جایگاهتان در رتبه‌بندی. یک کارت بازیکن هم بسازید تا به دوستانتان نشان دهید.</string>
     <string name="pro_reminder_later">بعداً</string>
     <string name="settings_pro_support_same_features">همهٔ سطح‌ها همان امکانات Pro را برای همیشه باز می‌کنند. سطح بالاتر را فقط برای حمایت بیشتر انتخاب کنید.</string>
     <string name="settings_pro_apply_theme">استفاده از Crimson</string>

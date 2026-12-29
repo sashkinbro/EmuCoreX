@@ -1383,6 +1383,9 @@
     <string name="pro_promo_profile_body">每周和每月统计、连续天数、排名，以及可分享的玩家卡片。</string>
     <string name="pro_promo_hide">暂时隐藏</string>
     <string name="pro_reminder_title">解锁 EmuCoreX Pro</string>
+    <string name="pro_reminder_themes_body">按自己的喜好打造应用外观：选择颜色、背景、对比度和圆角，效果立即可见。可以保存多个主题，随时切换。</string>
+    <string name="pro_reminder_controls_body">在游戏画面上添加自己的按键。每个按键的功能、形状、位置、颜色和触摸反馈都由你决定。</string>
+    <string name="pro_reminder_profile_body">看看自己玩了什么、玩了多久：每周和每月的时长、连续天数和排名。还可以制作玩家卡片，展示给朋友看。</string>
     <string name="pro_reminder_later">稍后</string>
     <string name="settings_pro_support_same_features">所有档位都会永久解锁相同的 Pro 功能。只有想给开发更多支持时，才需要选择更高的档位。</string>
     <string name="settings_pro_apply_theme">使用 Crimson</string>

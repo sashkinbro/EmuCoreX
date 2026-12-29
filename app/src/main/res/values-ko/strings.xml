@@ -1381,6 +1381,9 @@
     <string name="pro_promo_profile_body">주간·월간 통계, 연속 일수, 순위, 공유할 수 있는 플레이어 카드.</string>
     <string name="pro_promo_hide">지금은 숨기기</string>
     <string name="pro_reminder_title">EmuCoreX Pro 잠금 해제</string>
+    <string name="pro_reminder_themes_body">색상, 배경, 대비, 모서리를 골라 앱을 원하는 모습으로 꾸미고 결과를 바로 확인하세요. 테마를 여러 개 저장해 두고 언제든지 바꿀 수 있습니다.</string>
+    <string name="pro_reminder_controls_body">게임 화면에 나만의 버튼을 추가하세요. 버튼마다 동작, 모양, 위치, 색상, 터치할 때의 반응을 직접 고를 수 있습니다.</string>
+    <string name="pro_reminder_profile_body">무엇을 얼마나 플레이했는지 확인하세요. 주간·월간 플레이 시간, 연속 일수, 순위를 볼 수 있습니다. 친구에게 보여 줄 플레이어 카드도 만들 수 있습니다.</string>
     <string name="pro_reminder_later">나중에</string>
     <string name="settings_pro_support_same_features">어느 단계를 선택해도 같은 Pro 기능을 계속 사용할 수 있습니다. 개발을 더 후원하고 싶을 때만 높은 단계를 선택하세요.</string>
     <string name="settings_pro_apply_theme">Crimson 사용</string>

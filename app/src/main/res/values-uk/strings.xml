@@ -1411,6 +1411,9 @@
     <string name="pro_promo_profile_body">Статистика за тиждень і місяць, серії днів, місце в рейтингу та картка гравця, якою можна поділитися.</string>
     <string name="pro_promo_hide">Поки сховати</string>
     <string name="pro_reminder_title">Відкрийте EmuCoreX Pro</string>
+    <string name="pro_reminder_themes_body">Зробіть застосунок таким, як подобається вам: виберіть кольори, фон, контраст і заокруглення та одразу побачте результат. Можна зберегти кілька тем і перемикати їх під настрій.</string>
+    <string name="pro_reminder_controls_body">Додайте на екран гри власні кнопки. Для кожної ви самі вибираєте дію, форму, місце, колір і те, як вона реагує на дотик.</string>
+    <string name="pro_reminder_profile_body">Дивіться, у що й скільки ви граєте: час за тиждень і місяць, серії днів, місце в рейтингу. А ще створіть картку гравця, щоб показати її друзям.</string>
     <string name="pro_reminder_later">Пізніше</string>
     <string name="settings_pro_support_same_features">Усі рівні назавжди відкривають однакові функції Pro. Обирайте вищий рівень, лише якщо хочете сильніше підтримати розробку.</string>
     <string name="settings_pro_apply_theme">Використовувати Crimson</string>

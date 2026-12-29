@@ -229,6 +229,9 @@
     <string name="pro_promo_profile_body">Statystyki tygodnia i miesiąca, serie, miejsce w rankingu i karta gracza do udostępniania.</string>
     <string name="pro_promo_hide">Na razie ukryj</string>
     <string name="pro_reminder_title">Odblokuj EmuCoreX Pro</string>
+    <string name="pro_reminder_themes_body">Nadaj aplikacji własny wygląd: wybierz kolory, tło, kontrast i zaokrąglenia i od razu zobacz efekt. Możesz zapisać kilka motywów i zmieniać je, kiedy chcesz.</string>
+    <string name="pro_reminder_controls_body">Dodaj na ekran gry własne przyciski. Dla każdego wybierasz, co robi, jaki ma kształt, miejsce i kolor oraz jak reaguje na dotyk.</string>
+    <string name="pro_reminder_profile_body">Sprawdź, w co i ile grasz: czas w tygodniu i miesiącu, serie dni i miejsce w rankingu. Stwórz też kartę gracza, żeby pokazać ją znajomym.</string>
     <string name="pro_reminder_later">Później</string>
     <string name="settings_pro_support_same_features">Wszystkie poziomy na stałe odblokowują te same funkcje Pro. Wybierz wyższy tylko wtedy, gdy chcesz mocniej wesprzeć rozwój.</string>
     <string name="settings_pro_apply_theme">Użyj Crimson</string>

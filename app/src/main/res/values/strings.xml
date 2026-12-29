@@ -229,6 +229,9 @@
     <string name="pro_promo_profile_body">Weekly and monthly stats, streaks, rank and a shareable Player Card.</string>
     <string name="pro_promo_hide">Hide for now</string>
     <string name="pro_reminder_title">Unlock EmuCoreX Pro</string>
+    <string name="pro_reminder_themes_body">Give the app a look of your own: pick the colors, background, contrast and corners and see the result right away. Save several themes and switch between them whenever you like.</string>
+    <string name="pro_reminder_controls_body">Put your own buttons on the game screen. For each one you choose what it does, its shape, place and color, and how it reacts to a press.</string>
+    <string name="pro_reminder_profile_body">See what you play and how much: time for the week and the month, day streaks and your place in the ranking. And make a Player Card to show your friends.</string>
     <string name="pro_reminder_later">Later</string>
     <string name="settings_pro_support_same_features">All levels permanently unlock the same Pro features. Choose a higher level only if you want to support development more.</string>
     <string name="settings_pro_apply_theme">Use Crimson</string>

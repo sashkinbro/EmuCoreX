@@ -1381,6 +1381,9 @@
     <string name="pro_promo_profile_body">週と月の統計、連続日数、順位、共有できるプレイヤーカード。</string>
     <string name="pro_promo_hide">今は表示しない</string>
     <string name="pro_reminder_title">EmuCoreX Proを解除</string>
+    <string name="pro_reminder_themes_body">色、背景、コントラスト、角の丸みを選んで、アプリを好みの見た目にできます。結果はその場で確認できます。テーマはいくつでも保存でき、いつでも切り替えられます。</string>
+    <string name="pro_reminder_controls_body">ゲーム画面に自分だけのボタンを追加できます。動作、形、位置、色、触れたときの反応をボタンごとに選べます。</string>
+    <string name="pro_reminder_profile_body">何をどれだけ遊んだかがわかります。週と月のプレイ時間、連続日数、ランキングの順位を確認できます。友だちに見せられるプレイヤーカードも作れます。</string>
     <string name="pro_reminder_later">あとで</string>
     <string name="settings_pro_support_same_features">どれを選んでも、同じPro機能がずっと使えます。開発をもっと応援したい場合だけ、上のものを選んでください。</string>
     <string name="settings_pro_apply_theme">Crimsonを使う</string>
