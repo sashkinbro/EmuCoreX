@@ -608,6 +608,7 @@ extern "C" const u64* EmuCoreXOracleGetEeRetCounts()
 
 #if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
 extern "C" int EmuCoreXOracleSkipEvents();
+static constexpr u32 kOracleSpoiledPc = 0x0bad0bac;
 static void (*s_oracleCompileCallback)(u32) = nullptr;
 extern "C" void EmuCoreXEEOracleSetCompileCallback(void (*callback)(u32))
 {
@@ -3315,12 +3316,15 @@ static bool skipMPEG_By_Pattern(u32 sPC)
 	return 0;
 }
 
-static u8* recSkipTimeoutLoop_emit_oaknut(s32 reg)
+static u8* recSkipTimeoutLoop_emit_oaknut(u32 startpc, s32 reg)
 {
 	const s64 v0_offset = static_cast<s64>(offsetof(cpuRegistersPack, cpuRegs.GPR.r[0].UL[0]) + reg * sizeof(GPR_reg));
 	u8* link_patch = nullptr;
 
 	recBeginOaknutEmit();
+	// Events come in the middle of the loop, which then goes on from its start. An interrupt returns to the pc in memory,
+	// and a block that was jumped to does not have its own there.
+	recStoreGuestPc_emit_oaknut(startpc);
 	// Flush RECCYCLE to memory so cycle is up-to-date
 	recFlushReccycle();
 	oakLoad32(oak::util::W0, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, cpuRegs.cycle))});
@@ -3355,7 +3359,7 @@ static u8* recSkipTimeoutLoop_emit_oaknut(s32 reg)
 	return link_patch;
 }
 
-static bool recSkipTimeoutLoop(s32 reg, bool is_timeout_loop)
+static bool recSkipTimeoutLoop(u32 startpc, s32 reg, bool is_timeout_loop)
 {
 	if (!EmuConfig.Speedhacks.WaitLoop || !is_timeout_loop)
 		return false;
@@ -3377,7 +3381,7 @@ static bool recSkipTimeoutLoop(s32 reg, bool is_timeout_loop)
 //	not_dispatcher.SetTarget();
 
 //	recBlocks.Link(HWADDR(s_nEndBlock), xJcc32());
-	u8* link_patch = recSkipTimeoutLoop_emit_oaknut(reg);
+	u8* link_patch = recSkipTimeoutLoop_emit_oaknut(startpc, reg);
 	recBlocks.Link(HWADDR(s_nEndBlock), reinterpret_cast<s32*>(link_patch));
 
 	g_branch = 1;
@@ -4132,6 +4136,17 @@ static bool recTryCompileBlock(const u32 startpc)
 
 	pxAssert(s_pCurBlockEx);
 
+#if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
+	// A block that was jumped to finds the pc of some earlier block in memory. In the tests every block spoils it first,
+	// so that code which reads it without storing it goes wrong at once, not only when an event comes at the right moment.
+	if (EmuCoreXOracleSkipEvents())
+	{
+		recBeginOaknutEmit();
+		recStoreGuestPc_emit_oaknut(kOracleSpoiledPc);
+		recEndOaknutEmit();
+	}
+#endif
+
 	if (HangTrace::IsActive())
 	{
 		const u32 first_code = memRead32(startpc);
@@ -4641,7 +4656,7 @@ StartRecomp:
 	const vtlb_ProtectionMode page_prot = memory_protect_recompiled_code(startpc, (s_nEndBlock - startpc) >> 2);
 
 	// Skip Recompilation if sceMpegIsEnd Pattern detected
-	const bool doRecompilation = !skipMPEG_By_Pattern(startpc) && !recSkipTimeoutLoop(timeout_reg, is_timeout_loop);
+	const bool doRecompilation = !skipMPEG_By_Pattern(startpc) && !recSkipTimeoutLoop(startpc, timeout_reg, is_timeout_loop);
 
 	if (doRecompilation)
 	{

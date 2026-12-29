@@ -5,6 +5,7 @@
 // another register than $ra, while event tests come at random calls and returns. An event may take an interrupt, clear
 // the code of a function or ask for a reset of the code cache. Every call and return site mixes its own number into
 // $s0, so a program that goes on in a wrong place ends with another value.
+// There are also loops that only count down, which the recompiler skips up to the next event (the WaitLoop speedhack).
 // Included from jit_oracle.cpp's anonymous namespace.
 #if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS) && !defined(NDEBUG)
 
@@ -148,7 +149,8 @@ static Program Build(u32 seed)
         {
             const u32 target = Function(rnd(kFuncs));
             const u32 mask = 1u << rnd(8);
-            const u32 kind = rnd(16);
+            const u32 kind = rnd(18);
+            const u32 turns = 1 + rnd(120);
             const u32 up = 1 + rnd(6);
             const u32 bit = rnd(10);
             p.Maybe(a == 0 ? 0xffff : mask, [&]() {
@@ -200,6 +202,16 @@ static Program Build(u32 seed)
                             std::abort();
                         break;
                     }
+                    case 16: case 17: // a timeout loop
+                        mix();
+                        p.Op(Addiu(T1, 0, static_cast<s32>(turns)));
+                        p.Op(Addiu(T1, T1, -1));
+                        p.Op(0);
+                        p.Op(0);
+                        p.Op(I(5, T1, 0, -4));
+                        p.Op(0);
+                        mix();
+                        break;
                     default: // a return that does not look like one
                         p.Op(Lw(T1, 0, SP));
                         p.Op(Addiu(SP, SP, 32));
@@ -295,7 +307,7 @@ static bool RunOne(u32 seed, int break_rule, std::array<u64, 7>* counts, bool pr
     Load(p);
     Cpu = &intCpu;
     Cpu->Reset();
-    for (u32 i = 0; i < 400 && cpuRegs.pc != kHalt; ++i)
+    for (u32 i = 0; i < 4000 && cpuRegs.pc != kHalt; ++i)
         EmuCoreXOracleEESteps(1000);
     const Result ref = Take();
     if (ref.pc != kHalt && ref.pc != kHalt + 4)
@@ -308,6 +320,8 @@ static bool RunOne(u32 seed, int break_rule, std::array<u64, 7>* counts, bool pr
     s_rng.seed(seed ^ 0x5bd1e995);
     s_events = s_irqs = 0;
     s_plain = (seed & 3) == 0;
+    const bool saved_wait_loop = EmuConfig.Speedhacks.WaitLoop;
+    EmuConfig.Speedhacks.WaitLoop = (seed & 1) != 0;
     EmuCoreXOracleSetEeEventCallback(Event, break_rule);
     Cpu = &recCpu;
     Cpu->Reset();
@@ -320,6 +334,7 @@ static bool RunOne(u32 seed, int break_rule, std::array<u64, 7>* counts, bool pr
             (*counts)[i] += EmuCoreXOracleGetEeRetCounts()[i];
     }
     EmuCoreXOracleSetEeEventCallback(nullptr, 0);
+    EmuConfig.Speedhacks.WaitLoop = saved_wait_loop;
 
     bool ok = jit.pc == kHalt && jit.irqs == s_irqs && s_events <= kMaxEvents;
     for (u32 i = 0; i < 32; ++i)
