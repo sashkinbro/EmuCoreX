@@ -100,6 +100,16 @@ namespace IopThread
 	/// thread and the audio callback.
 	IopThreadMode ResolveMode(const EcxConfig& config, const HostCpuInfo& host, const VmConditions& vm);
 
+	/// An atomic with a cache line to itself. The two values below hardly ever change but are read all the
+	/// time, and as plain variables they landed beside iopEventTestIsActive and iopEventAction, which the IOP
+	/// thread writes at every event: each read on the EE then waited for the line to come from the other core.
+	template <typename T>
+	struct alignas(64) OwnLineAtomic : std::atomic<T>
+	{
+		using std::atomic<T>::atomic;
+		using std::atomic<T>::operator=;
+	};
+
 	/// The mode in effect, atomically published by the CPU thread. The EE
 	/// core reads it only where it builds something for the mode (the JIT dispatcher at a recompiler
 	/// reset, the interpreter's event test pointer). No event-frequency path reads it.
@@ -108,9 +118,9 @@ namespace IopThread
 	// read through the GOT in position-independent code (two loads for one byte). The ownership
 	// asserts read it at event frequency in Off, so they are an adrp, a byte load and a branch.
 #if defined(__GNUC__) || defined(__clang__)
-	extern std::atomic<IopThreadMode> s_mode __attribute__((visibility("hidden")));
+	extern OwnLineAtomic<IopThreadMode> s_mode __attribute__((visibility("hidden")));
 #else
-	extern std::atomic<IopThreadMode> s_mode;
+	extern OwnLineAtomic<IopThreadMode> s_mode;
 #endif
 	inline IopThreadMode GetMode() { return s_mode.load(std::memory_order_relaxed); }
 

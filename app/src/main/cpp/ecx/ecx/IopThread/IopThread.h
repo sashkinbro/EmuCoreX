@@ -140,7 +140,7 @@ namespace IopThread
 		Yield,
 		Isb,
 	};
-	inline std::atomic<SpinHintKind> g_spin_hint{SpinHintKind::Yield};
+	inline OwnLineAtomic<SpinHintKind> g_spin_hint{SpinHintKind::Yield};
 
 	// The CPU's spin-wait hint, for the loops that wait for the other thread. It does not sleep or
 	// give the core away.

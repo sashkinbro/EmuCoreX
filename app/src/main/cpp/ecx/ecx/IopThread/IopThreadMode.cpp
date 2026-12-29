@@ -9,7 +9,7 @@
 
 #include <algorithm>
 
-std::atomic<IopThreadMode> IopThread::s_mode{IopThreadMode::Off};
+IopThread::OwnLineAtomic<IopThreadMode> IopThread::s_mode{IopThreadMode::Off};
 
 namespace
 {
