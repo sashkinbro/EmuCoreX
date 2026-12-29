@@ -128,6 +128,8 @@ private fun ImageBackground(file: File, modifier: Modifier, stretch: Boolean = f
 
     DisposableEffect(lifecycleOwner, drawable, allowAnimation) {
         val animatedDrawable = drawable as? AnimatedImageDrawable
+        // Switching the movement on or off starts this effect again; leaving the old one took the picture away.
+        imageView?.let { if (it.drawable !== drawable) it.setImageDrawable(drawable) }
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
                 Lifecycle.Event.ON_RESUME -> if (allowAnimation) animatedDrawable?.start()

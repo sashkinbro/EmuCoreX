@@ -46,6 +46,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -335,7 +336,8 @@ internal fun SettingsListBuilder<SettingsTabEnv>.customizationTab() {
             }
             DrawerGroupId.entries.forEachIndexed { place, group ->
                 row("drawer-${group.name}", *(if (place == 0) arrayOf(DRAWER_WORDS) else emptyArray())) {
-                    val items = group.ordered(uiState.drawerItemOrder)
+                    val order by viewModel.drawerItemOrder.collectAsState()
+                    val items = group.ordered(order)
                     FoldingListCard(
                         key = group.name,
                         icon = group.icon,
@@ -548,10 +550,11 @@ internal fun SettingsListBuilder<SettingsTabEnv>.customizationTab() {
                     R.string.settings_animation_off, R.string.settings_animation_very_fast, R.string.settings_animation_fast,
                     R.string.settings_animation_normal, R.string.settings_animation_slow, R.string.settings_animation_very_slow
                 )
+                val speeds by viewModel.animationSpeeds.collectAsState()
                 ChoiceSection(
                     title = stringResource(R.string.settings_animation_speed),
                     options = AnimationSpeeds.PRESETS.indices.map { it to stringResource(names[it]) },
-                    selectedValue = AnimationSpeeds.PRESETS.indexOf(uiState.animationSpeeds.all),
+                    selectedValue = AnimationSpeeds.PRESETS.indexOf(speeds.all),
                     onSelect = { viewModel.setAnimationSpeed(AnimationSpeeds.PRESETS[it]) },
                     helpText = stringResource(R.string.settings_animation_speed_help),
                     onResetToDefault = { viewModel.setAnimationSpeed(AnimationSpeeds.NORMAL) }
@@ -564,7 +567,7 @@ internal fun SettingsListBuilder<SettingsTabEnv>.customizationTab() {
                     R.string.settings_animation_windows, R.string.settings_animation_game_menu, R.string.settings_animation_decorations
                 )
             ) {
-                val speeds = uiState.animationSpeeds
+                val speeds by viewModel.animationSpeeds.collectAsState()
                 val changed = MotionKind.entries.count { speeds.of(it) != AnimationSpeeds.NORMAL }
                 FoldingListCard(
                     key = "animation-separate",

@@ -80,6 +80,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sbro.emucorex.R
 import com.sbro.emucorex.data.MemoryCardInfo
 import com.sbro.emucorex.data.memcard.SaveIcon
+import com.sbro.emucorex.ui.common.EmptyStateCard
 import com.sbro.emucorex.ui.common.AppAlertDialog
 import com.sbro.emucorex.ui.common.AppMenu
 import com.sbro.emucorex.ui.common.AppMenuDivider
@@ -174,7 +175,7 @@ fun MemoryCardSavesScreen(cardName: String, onBackClick: () -> Unit) {
         if (state.saves.isNotEmpty()) {
             item(key = "actions", span = whole) {
                 Row(
-                    modifier = Modifier.fillMaxWidth().fadingHorizontalScroll(rememberScrollState()),
+                    modifier = Modifier.fillMaxWidth().fadingHorizontalScroll(rememberScrollState(), inset = ScreenHorizontalPadding),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     if (marked == null) {
@@ -306,8 +307,8 @@ private fun SavesMenu(state: CardSavesState, viewModel: MemoryCardSavesViewModel
 }
 
 @Composable
-private fun ActionButton(icon: ImageVector, label: Int, enabled: Boolean = true, onClick: () -> Unit) {
-    OutlinedButton(onClick = onClick, enabled = enabled, shape = neonButtonShape()) {
+private fun ActionButton(icon: ImageVector, label: Int, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) {
+    OutlinedButton(onClick = onClick, modifier = modifier, enabled = enabled, shape = neonButtonShape()) {
         Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(8.dp))
         Text(stringResource(label), maxLines = 1)
@@ -577,38 +578,26 @@ private fun DeleteDialog(rows: List<SaveRow>, iconOf: suspend (SaveRow) -> SaveI
 
 @Composable
 private fun EmptyCard(state: CardSavesState, onImport: () -> Unit, onFormat: () -> Unit) {
-    val colors = MaterialTheme.colorScheme
     val (title, text) = when (state.problem) {
         CardProblem.NEW -> R.string.card_saves_new_title to R.string.card_saves_new_text
         CardProblem.UNREADABLE -> R.string.card_saves_unreadable_title to R.string.card_saves_unreadable_text
         null -> R.string.card_saves_empty_title to R.string.card_saves_empty_text
     }
-    Surface(modifier = Modifier.fillMaxWidth(), shape = neonShape(24.dp), color = colors.surface, tonalElevation = 1.dp, border = cardOutline()) {
-        Column(
-            Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 28.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Box(
-                Modifier.padding(bottom = 8.dp).size(88.dp).background(colors.primary.copy(alpha = 0.1f), CircleShape),
-                contentAlignment = Alignment.Center
-            ) { Icon(MemoryCardIcon, contentDescription = null, tint = colors.primary, modifier = Modifier.size(42.dp)) }
-            Text(
-                stringResource(title), style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-                color = colors.onSurface, textAlign = TextAlign.Center
-            )
-            Text(
-                stringResource(text), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant,
-                textAlign = TextAlign.Center, modifier = Modifier.widthIn(max = 460.dp)
-            )
-            if (state.problem != CardProblem.UNREADABLE) {
-                Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    if (state.problem == CardProblem.NEW) {
-                        FilledTonalButton(shape = neonButtonShape(), enabled = !state.working, onClick = onFormat) { Text(stringResource(R.string.card_saves_format)) }
-                    }
-                    ActionButton(Icons.Rounded.FileDownload, R.string.card_saves_import, enabled = !state.working, onClick = onImport)
+    EmptyStateCard(
+        icon = MemoryCardIcon,
+        title = stringResource(title),
+        text = stringResource(text),
+        actions = if (state.problem == CardProblem.UNREADABLE) null else {
+            {
+                if (state.problem == CardProblem.NEW) {
+                    FilledTonalButton(
+                        shape = neonButtonShape(), enabled = !state.working, onClick = onFormat, modifier = Modifier.fillMaxWidth()
+                    ) { Text(stringResource(R.string.card_saves_format)) }
                 }
+                ActionButton(
+                    Icons.Rounded.FileDownload, R.string.card_saves_import, Modifier.fillMaxWidth(), enabled = !state.working, onClick = onImport
+                )
             }
         }
-    }
+    )
 }

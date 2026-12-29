@@ -123,7 +123,6 @@ data class SettingsUiState(
     val appFontChoice: AppFontChoice = AppFontChoice.SYSTEM,
     val appFontScale: Float = AppPreferences.DEFAULT_APP_FONT_SCALE,
     val interfaceScale: Float = AppPreferences.DEFAULT_INTERFACE_SCALE,
-    val animationSpeeds: AnimationSpeeds = AnimationSpeeds(),
     val customFontName: String? = null,
     val customFontRevision: Int = 0,
     val uiSounds: UiSoundSettings = UiSoundSettings(),
@@ -148,7 +147,6 @@ data class SettingsUiState(
     val gameMenuLayoutStyle: GameMenuLayoutStyle = GameMenuLayoutStyle.SIDEBAR,
     val drawerVisualStyle: DrawerVisualStyle = DrawerVisualStyle.CLASSIC,
     val hiddenDrawerItems: Set<DrawerItemId> = emptySet(),
-    val drawerItemOrder: List<DrawerItemId> = DefaultDrawerItemOrder,
     val gameMenuTabOrder: List<GameMenuTabId> = DefaultGameMenuTabOrder,
     val hiddenGameMenuTabs: Set<GameMenuTabId> = emptySet(),
     val gameMenuSectionOrder: List<GameMenuSectionId> = DefaultGameMenuSectionOrder,
@@ -429,6 +427,12 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
 
     fun setSettingsLook(look: SettingsLook) = viewModelScope.launch { preferences.setSettingsLook(look.preferenceValue) }
 
+    // Apart from the big state, whose constructor has no room left for more.
+    val animationSpeeds: StateFlow<AnimationSpeeds> = preferences.animationSpeeds
+        .stateIn(viewModelScope, SharingStarted.Eagerly, AnimationSpeeds())
+    val drawerItemOrder: StateFlow<List<DrawerItemId>> = preferences.drawerItemOrder
+        .stateIn(viewModelScope, SharingStarted.Eagerly, DefaultDrawerItemOrder)
+
     val settingsFound: StateFlow<List<String>> = preferences.settingsFound
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
@@ -454,9 +458,6 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         refreshShaderPresets()
         viewModelScope.launch {
             preferences.interfaceScale.collect { scale -> _uiState.update { it.copy(interfaceScale = scale) } }
-        }
-        viewModelScope.launch {
-            preferences.animationSpeeds.collect { speeds -> _uiState.update { it.copy(animationSpeeds = speeds) } }
         }
         viewModelScope.launch {
             preferences.cleanupLegacyClampingPreferencesIfNeeded()
@@ -524,7 +525,6 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
             gameMenuLayoutStyle = snapshot.gameMenuLayoutStyle,
             drawerVisualStyle = snapshot.drawerVisualStyle,
             hiddenDrawerItems = snapshot.hiddenDrawerItems,
-            drawerItemOrder = snapshot.drawerItemOrder,
             gameMenuTabOrder = snapshot.gameMenuTabOrder,
             hiddenGameMenuTabs = snapshot.hiddenGameMenuTabs,
             gameMenuSectionOrder = snapshot.gameMenuSectionOrder,
@@ -860,7 +860,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun setAnimationSpeed(kind: MotionKind, scale: Float) = viewModelScope.launch {
-        preferences.setAnimationSpeeds(_uiState.value.animationSpeeds.with(kind, scale))
+        preferences.setAnimationSpeeds(preferences.animationSpeeds.first().with(kind, scale))
     }
 
     fun setInterfaceScale(scale: Float) = viewModelScope.launch {
@@ -906,7 +906,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
 
     /** Changes places with the item before or after it in its part of the drawer. */
     fun moveDrawerItem(item: DrawerItemId, direction: Int) = viewModelScope.launch {
-        val order = _uiState.value.drawerItemOrder
+        val order = preferences.drawerItemOrder.first()
         val group = DrawerGroupId.entries.first { item in it.items }.ordered(order)
         val other = group.getOrNull(group.indexOf(item) + direction) ?: return@launch
         preferences.setDrawerItemOrder(order.map { if (it == item) other else if (it == other) item else it })

@@ -2010,7 +2010,7 @@ fun EmulationScreen(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
-                    androidx.compose.material3.CircularProgressIndicator(
+                    com.sbro.emucorex.ui.theme.style.CircularProgressIndicator(
                         modifier = Modifier.size(48.dp),
                         color = MaterialTheme.colorScheme.primary,
                         strokeWidth = 4.dp
@@ -2073,7 +2073,7 @@ fun EmulationScreen(
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     if (!isRunningStatus) {
-                        androidx.compose.material3.CircularProgressIndicator(
+                        com.sbro.emucorex.ui.theme.style.CircularProgressIndicator(
                             modifier = Modifier.size(16.dp),
                             color = Color.White.copy(alpha = 0.85f),
                             strokeWidth = 2.dp
@@ -9088,7 +9088,7 @@ private fun MenuButton(
                 )
             }
             if (showProgress) {
-                androidx.compose.material3.CircularProgressIndicator(
+                com.sbro.emucorex.ui.theme.style.CircularProgressIndicator(
                     modifier = Modifier.size(16.dp),
                     strokeWidth = 2.dp,
                     color = MaterialTheme.colorScheme.primary
@@ -9209,7 +9209,7 @@ private fun SaveSlotPreview(
                     .background(Color.Black.copy(alpha = 0.35f)),
                 contentAlignment = Alignment.Center
             ) {
-                androidx.compose.material3.CircularProgressIndicator(
+                com.sbro.emucorex.ui.theme.style.CircularProgressIndicator(
                     modifier = Modifier.size(26.dp),
                     strokeWidth = 2.dp,
                     color = MaterialTheme.colorScheme.primary
@@ -9289,7 +9289,7 @@ private fun QuickIconActionButton(
             contentAlignment = Alignment.Center
         ) {
             if (showProgress) {
-                androidx.compose.material3.CircularProgressIndicator(
+                com.sbro.emucorex.ui.theme.style.CircularProgressIndicator(
                     modifier = Modifier.size(20.dp),
                     strokeWidth = 2.dp,
                     color = MaterialTheme.colorScheme.primary
@@ -9438,7 +9438,7 @@ private fun FloatingQuickActionButton(
     ) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             if (showProgress) {
-                androidx.compose.material3.CircularProgressIndicator(
+                com.sbro.emucorex.ui.theme.style.CircularProgressIndicator(
                     modifier = Modifier.size(24.dp),
                     strokeWidth = 2.dp,
                     color = MaterialTheme.colorScheme.primary
@@ -9498,7 +9498,7 @@ private fun CompactIconActionButton(
     ) {
         Box(contentAlignment = Alignment.Center) {
             if (showProgress) {
-                androidx.compose.material3.CircularProgressIndicator(
+                com.sbro.emucorex.ui.theme.style.CircularProgressIndicator(
                     modifier = Modifier.size(20.dp),
                     strokeWidth = 2.dp,
                     color = MaterialTheme.colorScheme.primary

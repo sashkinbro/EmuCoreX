@@ -2,7 +2,7 @@
 <!-- How fast dialogs open and close, see AppMotion.applyToDialogs. -->
 <resources>
     <style name="DialogMotion.Normal" parent="">
-        <item name="android:dialogTheme">@android:style/Theme.Material.Dialog</item>
+        <item name="android:dialogTheme">@android:style/ThemeOverlay.Material.Dialog</item>
     </style>
     <style name="DialogMotion.Off" parent="">
         <item name="android:dialogTheme">@style/DialogMotion.Off.Dialog</item>
@@ -14,13 +14,13 @@
         <item name="android:dialogTheme">@style/DialogMotion.Slow.Dialog</item>
     </style>
 
-    <style name="DialogMotion.Off.Dialog" parent="android:Theme.Material.Dialog">
+    <style name="DialogMotion.Off.Dialog" parent="android:ThemeOverlay.Material.Dialog">
         <item name="android:windowAnimationStyle">@null</item>
     </style>
-    <style name="DialogMotion.Fast.Dialog" parent="android:Theme.Material.Dialog">
+    <style name="DialogMotion.Fast.Dialog" parent="android:ThemeOverlay.Material.Dialog">
         <item name="android:windowAnimationStyle">@style/DialogMotion.Fast.Window</item>
     </style>
-    <style name="DialogMotion.Slow.Dialog" parent="android:Theme.Material.Dialog">
+    <style name="DialogMotion.Slow.Dialog" parent="android:ThemeOverlay.Material.Dialog">
         <item name="android:windowAnimationStyle">@style/DialogMotion.Slow.Window</item>
     </style>
 

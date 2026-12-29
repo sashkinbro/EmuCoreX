@@ -37,6 +37,8 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.Velocity
@@ -77,17 +79,33 @@ fun FadingLazyRow(
     )
 }
 
-/** [horizontalScroll] with the same edge fade as [FadingLazyRow]. */
+/**
+ * [horizontalScroll] with the same edge fade as [FadingLazyRow]. A row that stands [inset] from the edges of its
+ * card scrolls up to those edges, and only what is in it keeps the distance.
+ */
 @Composable
-fun Modifier.fadingHorizontalScroll(state: ScrollState, enabled: Boolean = true): Modifier {
+fun Modifier.fadingHorizontalScroll(state: ScrollState, enabled: Boolean = true, inset: Dp = 0.dp): Modifier {
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     return this
+        .then(if (inset > 0.dp) Modifier.reachingOut(inset) else Modifier)
         .keepsSwipe(state)
         .scrollEdgeFade(
             fadeStart = { if (rtl) state.canScrollForward else state.canScrollBackward },
             fadeEnd = { if (rtl) state.canScrollBackward else state.canScrollForward }
         )
         .horizontalScroll(state, enabled)
+        .padding(horizontal = inset)
+}
+
+/** Takes [inset] more on both sides than it is given, and tells the parent nothing of it. */
+private fun Modifier.reachingOut(inset: Dp): Modifier = layout { measurable, constraints ->
+    if (!constraints.hasBoundedWidth) {
+        val row = measurable.measure(constraints)
+        return@layout layout(row.width, row.height) { row.placeRelative(0, 0) }
+    }
+    val extra = inset.roundToPx()
+    val row = measurable.measure(constraints.copy(minWidth = constraints.maxWidth + extra * 2, maxWidth = constraints.maxWidth + extra * 2))
+    layout(constraints.maxWidth, row.height) { row.placeRelative(-extra, 0) }
 }
 
 /** Whether this is on a page that is turned by a swipe. */
