@@ -557,7 +557,8 @@ static void dyna_page_reset(u32 start, u32 sz);
 
 static const void* DispatcherEvent = nullptr;
 static const void* DispatcherReg = nullptr;
-static const void* DispatcherEventOrReg = nullptr;
+static const void* ExitEventOrReg = nullptr;
+static const void* ExitEvent = nullptr;
 static const void* JITCompile = nullptr;
 static const void* EnterRecompiledCode = nullptr;
 static const void* DispatchBlockDiscard = nullptr;
@@ -751,12 +752,28 @@ static const void* _DynGen_DispatcherEventOaknut()
 	return retval;
 }
 
-// By the flags of the cycle count: PL runs the events first.
-static const void* _DynGen_DispatcherEventOrRegOaknut()
+// Called by a block's exit with its target in memory and in W16, everything flushed. By the flags of the cycle count: MI
+// looks the target up, for it has no code yet; PL runs the events. If they left the guest pc alone it returns to the exit,
+// whose own jump the host predicts, unlike the one all lookups share. It returns with MI: should the events have removed
+// the target, the exit's jump leads here again and must not run them twice.
+static const void* _DynGen_ExitEventOrRegOaknut()
 {
+	using namespace oak::util;
 	u8* retval = oakGetCurrentCodePointer();
-	oakEmitCondBranch(oak::Cond::PL, DispatcherEvent);
-	oakEmitJmp(DispatcherReg);
+	oakEmitCondBranch(oak::Cond::MI, DispatcherReg);
+	ExitEvent = oakGetCurrentCodePointer(); // for an exit that always runs the events
+	oakAsm->MOV(X20, X30);
+	oakAsm->MOV(W21, OAK_WSCRATCH);
+	oakEmitDispatcherEventTest();
+	oakLoadCurrentPc();
+	oakAsm->CMP(W0, W21);
+	oak::Label moved;
+	oakAsm->B(oak::Cond::NE, moved);
+	oakAsm->MOV(OAK_WSCRATCH, -1);
+	oakAsm->TST(OAK_WSCRATCH, OAK_WSCRATCH);
+	oakAsm->RET(X20);
+	oakAsm->l(moved);
+	oakEmitDispatcherRegBodyFromW0();
 	return retval;
 }
 
@@ -964,7 +981,7 @@ static void _DynGen_DispatchersOaknut()
 
 	DispatcherEvent = _DynGen_DispatcherEventOaknut();
 	DispatcherReg = _DynGen_DispatcherRegOaknut();
-	DispatcherEventOrReg = _DynGen_DispatcherEventOrRegOaknut();
+	ExitEventOrReg = _DynGen_ExitEventOrRegOaknut();
 
 	JITCompile = _DynGen_JITCompileOaknut();
 	EnterRecompiledCode = _DynGen_EnterRecompiledCodeOaknut();
@@ -2231,8 +2248,9 @@ static void iBranchTest(u32 newpc, bool pc_in_w0)
 
 		recBeginOaknutEmit();
 		recStoreGuestPc_emit_oaknut(newpc);
+		oakEmitCall(ExitEvent);
 		recEndOaknutEmit();
-		recJumpDispatcherEvent_emit_oaknut();
+		recBlocks.Link(HWADDR(newpc), reinterpret_cast<s32*>(recBlockLinkPatchpoint_emit_oaknut()), DispatcherReg);
 	}
 	else
 	{
@@ -2261,8 +2279,13 @@ static void iBranchTest(u32 newpc, bool pc_in_w0)
 			u8* link_patch = recBlockLinkPatchpoint_emit_oaknut();
 
 			// The next block gets its pc from the code. Only an event, or a target without code yet, needs it in memory;
-			// the flags of the cycle count still tell the two apart.
-			const void* const stub = recUnlinkedStub_emit_oaknut(newpc, DispatcherEventOrReg);
+			// the flags of the cycle count still tell the two apart. After the events the exit goes on from link_patch.
+			recBeginOaknutEmit();
+			const u8* const stub = oakGetCurrentCodePointer();
+			recStoreGuestPc_emit_oaknut(newpc);
+			oakEmitCall(ExitEventOrReg);
+			oakEmitJmp(link_patch);
+			recEndOaknutEmit();
 			oakPatchCondBranch(event_branch, stub, oak::Cond::PL, false);
 			recBlocks.Link(HWADDR(newpc), reinterpret_cast<s32*>(link_patch), stub);
         }
