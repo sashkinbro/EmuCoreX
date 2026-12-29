@@ -3510,6 +3510,7 @@
     <string name="companion_monitor_clock">Godzina</string>
     <string name="companion_monitor_battery">Bateria</string>
     <string name="companion_monitor_temperature">Temperatura</string>
+    <string name="game_menu_case">Obudowa</string>
     <string name="companion_touchpad_hint">Przesuwaj palcem, aby się rozglądać</string>
     <string name="companion_touchpad_gun_hint">Dotknij miejsca, w które chcesz strzelić</string>
 

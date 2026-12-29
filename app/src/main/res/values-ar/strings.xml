@@ -3492,6 +3492,7 @@
     <string name="companion_monitor_clock">الوقت</string>
     <string name="companion_monitor_battery">البطارية</string>
     <string name="companion_monitor_temperature">الحرارة</string>
+    <string name="game_menu_case">الهيكل</string>
     <string name="companion_touchpad_hint">اسحب للنظر حولك</string>
     <string name="companion_touchpad_gun_hint">انقر حيث تريد أن تطلق</string>
 

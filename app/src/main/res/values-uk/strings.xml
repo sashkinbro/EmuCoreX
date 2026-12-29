@@ -3492,6 +3492,7 @@
     <string name="companion_monitor_clock">Час</string>
     <string name="companion_monitor_battery">Батарея</string>
     <string name="companion_monitor_temperature">Температура</string>
+    <string name="game_menu_case">Корпус</string>
     <string name="companion_touchpad_hint">Проводьте пальцем, щоб оглядатися</string>
     <string name="companion_touchpad_gun_hint">Торкніться там, куди хочете вистрілити</string>
 
