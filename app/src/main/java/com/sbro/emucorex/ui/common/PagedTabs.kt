@@ -18,6 +18,8 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
@@ -336,9 +338,17 @@ internal fun <T : Any> SwipedPages(
 
 /** The list of one page. With keys the page is turned by the shoulder buttons, not by running out of a row. */
 @Composable
-internal fun SwipedPageList(list: LazyListState, modifier: Modifier = Modifier, content: LazyListScope.() -> Unit) {
+internal fun SwipedPageList(
+    list: LazyListState,
+    modifier: Modifier = Modifier,
+    contentPadding: PaddingValues = PaddingValues(0.dp),
+    verticalArrangement: Arrangement.Vertical = Arrangement.Top,
+    content: LazyListScope.() -> Unit
+) {
     FadingLazyColumn(
         state = list,
+        contentPadding = contentPadding,
+        verticalArrangement = verticalArrangement,
         modifier = modifier
             .fillMaxSize()
             .focusProperties {

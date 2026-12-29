@@ -3,6 +3,32 @@
 
 package com.sbro.emucorex.ui.profile
 
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.absoluteOffset
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.AbsoluteAlignment
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.LayoutDirection
+import com.sbro.emucorex.ui.common.CollapsingHeaderLayout
+import com.sbro.emucorex.ui.common.PagedTabsState
+import com.sbro.emucorex.ui.common.ProvideGamepadShoulderActions
+import com.sbro.emucorex.ui.common.SwipedPageList
+import com.sbro.emucorex.ui.common.SwipedPages
+import com.sbro.emucorex.ui.common.TabBounds
+import com.sbro.emucorex.ui.common.rememberTabbedScreen
+import com.sbro.emucorex.ui.common.scrollEdgeFade
+import com.sbro.emucorex.ui.common.turn
+import kotlin.math.abs
+import kotlin.math.roundToInt
 import com.sbro.emucorex.core.LocalTvUiEnvironment
 import com.sbro.emucorex.ui.common.tvDialogContent
 import com.sbro.emucorex.ui.common.FadingLazyRow
@@ -28,7 +54,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.automirrored.rounded.Login
@@ -56,7 +81,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
@@ -127,6 +151,7 @@ import androidx.compose.ui.text.input.ImeAction
 import com.sbro.emucorex.ui.common.SyncedOutlinedSecureTextField
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.sbro.emucorex.ui.common.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -195,9 +220,10 @@ fun ProfileScreen(
     val context = LocalContext.current
     val topInset = appScreenTopPadding()
     val bottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    val selectedTab = rememberSaveable { mutableIntStateOf(0) }
-    // Preserve scroll position for leaderboard/top-1000 list when navigating to a profile and back
-    val mainListState = rememberLazyListState()
+    // Every tab has a list, and with it a place, of its own; all of it outlives a look at another player.
+    val pages = rememberTabbedScreen(ProfileTab.entries)
+    val scope = rememberCoroutineScope()
+    val tabFocus = remember { FocusRequester() }
     val ownGamesByKey = remember(uiState.games) { uiState.games.associateBy { it.gameKey } }
     val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     var showProCustomization by rememberSaveable { mutableStateOf(false) }
@@ -209,11 +235,13 @@ fun ProfileScreen(
     var achievementFilter by rememberSaveable { mutableStateOf("all") }
     val isViewingLeaderboardProfile = uiState.viewedProfile != null || uiState.isViewedProfileLoading
 
-    LaunchedEffect(selectedTab.intValue, uiState.account?.uid) {
-        if (uiState.account != null && selectedTab.intValue == ProfileTab.Achievements.ordinal &&
+    var askedToNotify by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(pages.tabs.settled, uiState.account?.uid) {
+        if (!askedToNotify && uiState.account != null && pages.tabs.settled == ProfileTab.Achievements &&
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) {
+            askedToNotify = true
             notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
     }
@@ -334,9 +362,8 @@ fun ProfileScreen(
                 modifier = Modifier.weight(1f)
             )
         } else {
-            val tabs = ProfileTab.entries
-            LaunchedEffect(uiState.account?.uid, selectedTab.intValue) {
-                viewModel.onProfileTabSelected(tabs[selectedTab.intValue].name)
+            LaunchedEffect(uiState.account?.uid, pages.tabs.current) {
+                viewModel.onProfileTabSelected(pages.tabs.current.name)
             }
             if (isViewingLeaderboardProfile) {
                 ViewedPlayerProfile(
@@ -358,21 +385,21 @@ fun ProfileScreen(
                 )
             } else {
                 Box(modifier = Modifier.weight(1f)) {
-                    FadingLazyColumn(
-                        state = mainListState,
+                    ProvideGamepadShoulderActions(
+                        onPrevious = { pages.tabs.turn(-1, scope, tabFocus) },
+                        onNext = { pages.tabs.turn(1, scope, tabFocus) }
+                    )
+                    CollapsingHeaderLayout(
+                        state = pages.bar,
+                        list = { pages.tabs.list(pages.tabs.current) },
                         modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(
-                            start = ScreenHorizontalPadding,
-                            end = ScreenHorizontalPadding,
-                            top = topInset,
-                            bottom = bottomInset + 110.dp
-                        ),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        item {
+                        bar = {
                             ScreenTopBar(
                                 title = stringResource(R.string.profile_title),
                                 onBackClick = onBackClick,
+                                modifier = Modifier
+                                    .padding(horizontal = ScreenHorizontalPadding)
+                                    .padding(top = topInset, bottom = 4.dp),
                                 actions = {
                                     ProfileNotificationButton(
                                         pendingCount = uiState.friendships.count {
@@ -382,234 +409,252 @@ fun ProfileScreen(
                                     )
                                 }
                             )
-                        }
-                        when (tabs[selectedTab.intValue]) {
-                            ProfileTab.Overview -> {
-                                item {
-                                    ProPromoCard(
-                                        variant = ProPromoVariant.PROFILE,
-                                        onLearnMore = onOpenProSettings
-                                    )
-                                }
-                                item {
-                                    RevealOnEnter(revealKey = "overview-${uiState.account?.uid}") {
-                                        ProfileOverview(
-                                            profile = uiState.profile,
-                                            isLoading = uiState.isProfileLoading,
-                                            photoURL = uiState.account?.photoURL,
-                                            email = uiState.account?.email,
-                                            isActionLoading = uiState.isAuthLoading,
-                                            isProUnlocked = uiState.isProUnlocked,
-                                            rankInsights = uiState.rankInsights,
-                                            onCustomizePro = { showProCustomization = true },
-                                            onShareCard = {
-                                                uiState.profile?.let { profile ->
-                                                    PlayerCardSharer.share(context, profile, uiState.rankInsights)
-                                                }
-                                            },
-                                            onUpdateName = viewModel::updateDisplayName,
-                                            onSignOut = {
-                                                viewModel.signOut()
-                                            }
-                                        )
-                                    }
-                                }
-                                item {
-                                    ProfileFeatureHubCard(
-                                        deviceCount = uiState.devices.size,
-                                        cloudProfileCount = uiState.cloudProfiles.size,
-                                        friendCount = uiState.friendships.count { it.status == FriendshipStatus.Accepted },
-                                        blockedCount = uiState.blockedUids.size,
-                                        onDevices = { showDevices = true },
-                                        onCloudProfiles = { showCloudProfiles = true },
-                                        onFriends = { showFriends = true },
-                                        onBlocked = { showBlockedPlayers = true }
-                                    )
-                                }
-                                if (uiState.isProfileLoading && uiState.profile == null) {
-                                    item { RecentGamesSkeletonCard() }
-                                } else {
-                                    uiState.profile?.games
-                                        .orEmpty()
-                                        .filter { (it.lastPlayedAtMs ?: 0L) > 0L }
-                                        .sortedByDescending { it.lastPlayedAtMs ?: 0L }
-                                        .take(8)
-                                        .takeIf { it.isNotEmpty() }
-                                        ?.let { recentGames ->
+                        },
+                        strip = {},
+                        pages = {
+                            SwipedPages(pages.tabs, swipe = !LocalTvUiEnvironment.current.enabled) { tab, pageModifier ->
+                                SwipedPageList(
+                                    list = pages.tabs.list(tab),
+                                    // Ends behind the bar of tabs, so that nothing looks out from under it.
+                                    modifier = pageModifier.drawWithContent {
+                                        clipRect(bottom = size.height - (bottomInset + NAV_MARGIN + NAV_TAB_HEIGHT / 2).toPx()) {
+                                            this@drawWithContent.drawContent()
+                                        }
+                                    },
+                                    contentPadding = PaddingValues(
+                                        start = ScreenHorizontalPadding,
+                                        end = ScreenHorizontalPadding,
+                                        top = 8.dp,
+                                        bottom = bottomInset + 110.dp
+                                    ),
+                                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    when (tab) {
+                                        ProfileTab.Overview -> {
                                             item {
-                                                RevealOnEnter(revealKey = "recent-${recentGames.first().gameKey}") {
-                                                    RecentGamesCard(
-                                                        games = recentGames,
-                                                        onGameClick = { game -> viewModel.openGameDetails(game, onOpenGameDetails) }
+                                                ProPromoCard(
+                                                    variant = ProPromoVariant.PROFILE,
+                                                    onLearnMore = onOpenProSettings
+                                                )
+                                            }
+                                            item {
+                                                RevealOnEnter(revealKey = "overview-${uiState.account?.uid}") {
+                                                    ProfileOverview(
+                                                        profile = uiState.profile,
+                                                        isLoading = uiState.isProfileLoading,
+                                                        photoURL = uiState.account?.photoURL,
+                                                        email = uiState.account?.email,
+                                                        isActionLoading = uiState.isAuthLoading,
+                                                        isProUnlocked = uiState.isProUnlocked,
+                                                        rankInsights = uiState.rankInsights,
+                                                        onCustomizePro = { showProCustomization = true },
+                                                        onShareCard = {
+                                                            uiState.profile?.let { profile ->
+                                                                PlayerCardSharer.share(context, profile, uiState.rankInsights)
+                                                            }
+                                                        },
+                                                        onUpdateName = viewModel::updateDisplayName,
+                                                        onSignOut = {
+                                                            viewModel.signOut()
+                                                        }
+                                                    )
+                                                }
+                                            }
+                                            item {
+                                                ProfileFeatureHubCard(
+                                                    deviceCount = uiState.devices.size,
+                                                    cloudProfileCount = uiState.cloudProfiles.size,
+                                                    friendCount = uiState.friendships.count { it.status == FriendshipStatus.Accepted },
+                                                    blockedCount = uiState.blockedUids.size,
+                                                    onDevices = { showDevices = true },
+                                                    onCloudProfiles = { showCloudProfiles = true },
+                                                    onFriends = { showFriends = true },
+                                                    onBlocked = { showBlockedPlayers = true }
+                                                )
+                                            }
+                                            if (uiState.isProfileLoading && uiState.profile == null) {
+                                                item { RecentGamesSkeletonCard() }
+                                            } else {
+                                                uiState.profile?.games
+                                                    .orEmpty()
+                                                    .filter { (it.lastPlayedAtMs ?: 0L) > 0L }
+                                                    .sortedByDescending { it.lastPlayedAtMs ?: 0L }
+                                                    .take(8)
+                                                    .takeIf { it.isNotEmpty() }
+                                                    ?.let { recentGames ->
+                                                        item {
+                                                            RevealOnEnter(revealKey = "recent-${recentGames.first().gameKey}") {
+                                                                RecentGamesCard(
+                                                                    games = recentGames,
+                                                                    onGameClick = { game -> viewModel.openGameDetails(game, onOpenGameDetails) }
+                                                                )
+                                                            }
+                                                        }
+                                                    }
+                                            }
+                                        }
+
+                                        ProfileTab.Games -> {
+                                            val showGamesSkeleton = uiState.isProfileLoading && uiState.games.isEmpty()
+                                            if (showGamesSkeleton) {
+                                                items(4, key = { "game-skeleton-$it" }) { GamePlayStatSkeletonRow() }
+                                            } else if (uiState.games.isEmpty()) {
+                                                item { EmptyProfileState(text = stringResource(R.string.profile_games_empty)) }
+                                            } else {
+                                                items(uiState.games, key = { it.gameKey }) { game ->
+                                                    GamePlayStatRow(
+                                                        game = game,
+                                                        onClick = { viewModel.openGameDetails(game, onOpenGameDetails) }
                                                     )
                                                 }
                                             }
                                         }
-                                }
-                            }
 
-                            ProfileTab.Games -> {
-                                val showGamesSkeleton = uiState.isProfileLoading && uiState.games.isEmpty()
-                                if (showGamesSkeleton) {
-                                    items(4, key = { "game-skeleton-$it" }) { GamePlayStatSkeletonRow() }
-                                } else if (uiState.games.isEmpty()) {
-                                    item { EmptyProfileState(text = stringResource(R.string.profile_games_empty)) }
-                                } else {
-                                    items(uiState.games, key = { it.gameKey }) { game ->
-                                        GamePlayStatRow(
-                                            game = game,
-                                            onClick = { viewModel.openGameDetails(game, onOpenGameDetails) }
-                                        )
-                                    }
-                                }
-                            }
-
-                            ProfileTab.Achievements -> {
-                                item {
-                                    AchievementSummaryCard(uiState.achievements)
-                                }
-                                item {
-                                    AchievementFilterRow(achievementFilter) { achievementFilter = it }
-                                }
-                                if (!uiState.hasLoadedAchievements && uiState.achievements.isEmpty()) {
-                                    items(4, key = { "achievement-skeleton-$it" }) { GamePlayStatSkeletonRow() }
-                                } else {
-                                    val visibleAchievements = when (achievementFilter) {
-                                        "unlocked" -> uiState.achievements.filter { it.unlocked }
-                                        "hidden" -> uiState.achievements.filter { it.definition.hidden }
-                                        else -> uiState.achievements
-                                    }.sortedWith(compareByDescending<EmuAchievementState> { it.unlocked }.thenBy { it.definition.id })
-                                    items(visibleAchievements, key = { it.definition.id }) { achievement ->
-                                        AchievementRow(achievement)
-                                    }
-                                }
-                            }
-
-                            ProfileTab.Leaderboard -> {
-                                item {
-                                    RevealOnEnter(revealKey = "leaderboard-search") {
-                                        PlayerSearchField(
-                                            query = uiState.leaderboardSearchQuery,
-                                            isLoading = uiState.isPlayerSearchLoading,
-                                            onQueryChange = viewModel::updatePlayerSearch,
-                                            onRefresh = viewModel::refreshLeaderboard
-                                        )
-                                    }
-                                }
-                                val isSearching = uiState.leaderboardSearchQuery.trim().length >= 2
-                                val visibleEntries = if (isSearching) uiState.searchResults else uiState.leaderboard
-                                val showLeaderboardSkeleton = visibleEntries.isEmpty() && (
-                                    if (isSearching) uiState.isPlayerSearchLoading
-                                    else uiState.isLeaderboardLoading || !uiState.hasLoadedLeaderboard
-                                )
-                                if (showLeaderboardSkeleton) {
-                                    items(if (isSearching) 3 else 6, key = { "leaderboard-skeleton-$it" }) {
-                                        LeaderboardRowSkeleton()
-                                    }
-                                } else if (isSearching && !uiState.isPlayerSearchLoading && visibleEntries.isEmpty()) {
-                                    item { EmptyProfileState(text = stringResource(R.string.profile_leaderboard_no_results)) }
-                                } else if (!isSearching && visibleEntries.isEmpty()) {
-                                    item { EmptyProfileState(text = stringResource(R.string.profile_leaderboard_empty)) }
-                                } else {
-                                    items(visibleEntries, key = { it.uid }) { entry ->
-                                        LeaderboardRow(
-                                            entry = entry,
-                                            currentUid = uiState.account?.uid,
-                                            onClick = {
-                                                if (entry.uid == uiState.account?.uid) {
-                                                    selectedTab.intValue = ProfileTab.Overview.ordinal
-                                                    viewModel.onProfileTabSelected(ProfileTab.Overview.name)
-                                                } else {
-                                                    viewModel.viewLeaderboardProfile(entry)
+                                        ProfileTab.Achievements -> {
+                                            item {
+                                                AchievementSummaryCard(uiState.achievements)
+                                            }
+                                            item {
+                                                AchievementFilterRow(achievementFilter) { achievementFilter = it }
+                                            }
+                                            if (!uiState.hasLoadedAchievements && uiState.achievements.isEmpty()) {
+                                                items(4, key = { "achievement-skeleton-$it" }) { GamePlayStatSkeletonRow() }
+                                            } else {
+                                                val visibleAchievements = when (achievementFilter) {
+                                                    "unlocked" -> uiState.achievements.filter { it.unlocked }
+                                                    "hidden" -> uiState.achievements.filter { it.definition.hidden }
+                                                    else -> uiState.achievements
+                                                }.sortedWith(compareByDescending<EmuAchievementState> { it.unlocked }.thenBy { it.definition.id })
+                                                items(visibleAchievements, key = { it.definition.id }) { achievement ->
+                                                    AchievementRow(achievement)
                                                 }
                                             }
-                                        )
-                                    }
-                                }
-                                if (!isSearching && uiState.hasMoreLeaderboard && uiState.leaderboard.isNotEmpty()) {
-                                    item {
-                                        LaunchedEffect(uiState.leaderboard.size) { viewModel.loadMoreLeaderboard() }
-                                        LeaderboardRowSkeleton()
-                                    }
-                                }
-                            }
+                                        }
 
-                            ProfileTab.TopGames -> {
-                                item {
-                                    RevealOnEnter(revealKey = "top-games-header-${uiState.account?.uid}") {
-                                        ProfileTopGamesHeader(
-                                            period = uiState.topGamesPeriod,
-                                            totalGames = uiState.topGamesTotalGames,
-                                            totalPlayTimeMs = uiState.topGamesTotalPlayTimeMs,
-                                            totalPlayers = uiState.topGamesTotalPlayers,
-                                            updatedAtMs = uiState.topGamesUpdatedAtMs,
-                                            isLoading = uiState.isTopGamesLoading,
-                                            query = uiState.topGamesQuery,
-                                            onPeriodChange = viewModel::selectTopGamesPeriod,
-                                            onQueryChange = viewModel::updateTopGamesQuery,
-                                            onRefresh = { viewModel.refreshTopGames(forceRefresh = true) }
-                                        )
-                                    }
-                                }
-                                item {
-                                    RevealOnEnter(revealKey = "top-games-controls") {
-                                        TopGamesSortRow(
-                                            sort = uiState.topGamesSort,
-                                            onSortChange = viewModel::updateTopGamesSort
-                                        )
-                                    }
-                                }
-                                val visibleTopGames = sortedTopGames(
-                                    entries = uiState.topGames,
-                                    sort = uiState.topGamesSort,
-                                    query = uiState.topGamesQuery
-                                )
-                                if (uiState.isTopGamesLoading && uiState.topGames.isEmpty()) {
-                                    items(6, key = { "top-games-skeleton-$it" }) { TopGameStatSkeletonRow() }
-                                } else if (visibleTopGames.isEmpty()) {
-                                    item { EmptyProfileState(text = stringResource(R.string.profile_top_games_empty)) }
-                                } else {
-                                    itemsIndexed(visibleTopGames, key = { _, game -> game.key }) { index, game ->
-                                        TopGameStatRow(
-                                            game = game,
-                                            rank = index + 1,
-                                            ownStat = ownGamesByKey[game.key],
-                                            onDevicesClick = { viewModel.openDeviceStats(game) },
-                                            onClick = { viewModel.openTopGameDetails(game, onOpenGameDetails) }
-                                        )
-                                    }
-                                }
-                            }
+                                        ProfileTab.Leaderboard -> {
+                                            item {
+                                                RevealOnEnter(revealKey = "leaderboard-search") {
+                                                    PlayerSearchField(
+                                                        query = uiState.leaderboardSearchQuery,
+                                                        isLoading = uiState.isPlayerSearchLoading,
+                                                        onQueryChange = viewModel::updatePlayerSearch,
+                                                        onRefresh = viewModel::refreshLeaderboard
+                                                    )
+                                                }
+                                            }
+                                            val isSearching = uiState.leaderboardSearchQuery.trim().length >= 2
+                                            val visibleEntries = if (isSearching) uiState.searchResults else uiState.leaderboard
+                                            val showLeaderboardSkeleton = visibleEntries.isEmpty() && (
+                                                if (isSearching) uiState.isPlayerSearchLoading
+                                                else uiState.isLeaderboardLoading || !uiState.hasLoadedLeaderboard
+                                            )
+                                            if (showLeaderboardSkeleton) {
+                                                items(if (isSearching) 3 else 6, key = { "leaderboard-skeleton-$it" }) {
+                                                    LeaderboardRowSkeleton()
+                                                }
+                                            } else if (isSearching && !uiState.isPlayerSearchLoading && visibleEntries.isEmpty()) {
+                                                item { EmptyProfileState(text = stringResource(R.string.profile_leaderboard_no_results)) }
+                                            } else if (!isSearching && visibleEntries.isEmpty()) {
+                                                item { EmptyProfileState(text = stringResource(R.string.profile_leaderboard_empty)) }
+                                            } else {
+                                                items(visibleEntries, key = { it.uid }) { entry ->
+                                                    LeaderboardRow(
+                                                        entry = entry,
+                                                        currentUid = uiState.account?.uid,
+                                                        onClick = {
+                                                            if (entry.uid == uiState.account?.uid) {
+                                                                pages.tabs.goTo(ProfileTab.Overview, scope)
+                                                            } else {
+                                                                viewModel.viewLeaderboardProfile(entry)
+                                                            }
+                                                        }
+                                                    )
+                                                }
+                                            }
+                                            if (!isSearching && uiState.hasMoreLeaderboard && uiState.leaderboard.isNotEmpty()) {
+                                                item {
+                                                    LaunchedEffect(uiState.leaderboard.size) { viewModel.loadMoreLeaderboard() }
+                                                    LeaderboardRowSkeleton()
+                                                }
+                                            }
+                                        }
 
-                            ProfileTab.Stats -> {
-                                item {
-                                    RevealOnEnter(revealKey = "profile-stats-${uiState.account?.uid}") {
-                                        AdvancedStatsContent(
-                                            isProUnlocked = uiState.isProUnlocked,
-                                            isLoading = uiState.isActivityLoading,
-                                            hasAttemptedLoad = uiState.hasAttemptedActivityLoad,
-                                            isProfileLoading = uiState.isProfileLoading,
-                                            activity = uiState.activity,
-                                            rankInsights = uiState.rankInsights,
-                                            profile = uiState.profile,
-                                            onRefresh = viewModel::loadActivity
-                                        )
+                                        ProfileTab.TopGames -> {
+                                            item {
+                                                RevealOnEnter(revealKey = "top-games-header-${uiState.account?.uid}") {
+                                                    ProfileTopGamesHeader(
+                                                        period = uiState.topGamesPeriod,
+                                                        totalGames = uiState.topGamesTotalGames,
+                                                        totalPlayTimeMs = uiState.topGamesTotalPlayTimeMs,
+                                                        totalPlayers = uiState.topGamesTotalPlayers,
+                                                        updatedAtMs = uiState.topGamesUpdatedAtMs,
+                                                        isLoading = uiState.isTopGamesLoading || !uiState.hasLoadedTopGames,
+                                                        query = uiState.topGamesQuery,
+                                                        onPeriodChange = viewModel::selectTopGamesPeriod,
+                                                        onQueryChange = viewModel::updateTopGamesQuery,
+                                                        onRefresh = { viewModel.refreshTopGames(forceRefresh = true) }
+                                                    )
+                                                }
+                                            }
+                                            item {
+                                                RevealOnEnter(revealKey = "top-games-controls") {
+                                                    TopGamesSortRow(
+                                                        sort = uiState.topGamesSort,
+                                                        onSortChange = viewModel::updateTopGamesSort
+                                                    )
+                                                }
+                                            }
+                                            val visibleTopGames = sortedTopGames(
+                                                entries = uiState.topGames,
+                                                sort = uiState.topGamesSort,
+                                                query = uiState.topGamesQuery
+                                            )
+                                            if (uiState.topGames.isEmpty() && (uiState.isTopGamesLoading || !uiState.hasLoadedTopGames)) {
+                                                items(6, key = { "top-games-skeleton-$it" }) { TopGameStatSkeletonRow() }
+                                            } else if (visibleTopGames.isEmpty()) {
+                                                item { EmptyProfileState(text = stringResource(R.string.profile_top_games_empty)) }
+                                            } else {
+                                                itemsIndexed(visibleTopGames, key = { _, game -> game.key }) { index, game ->
+                                                    TopGameStatRow(
+                                                        game = game,
+                                                        rank = index + 1,
+                                                        ownStat = ownGamesByKey[game.key],
+                                                        onDevicesClick = { viewModel.openDeviceStats(game) },
+                                                        onClick = { viewModel.openTopGameDetails(game, onOpenGameDetails) }
+                                                    )
+                                                }
+                                            }
+                                        }
+
+                                        ProfileTab.Stats -> {
+                                            item {
+                                                RevealOnEnter(revealKey = "profile-stats-${uiState.account?.uid}") {
+                                                    AdvancedStatsContent(
+                                                        isProUnlocked = uiState.isProUnlocked,
+                                                        isLoading = uiState.isActivityLoading,
+                                                        hasAttemptedLoad = uiState.hasAttemptedActivityLoad,
+                                                        isProfileLoading = uiState.isProfileLoading,
+                                                        activity = uiState.activity,
+                                                        rankInsights = uiState.rankInsights,
+                                                        profile = uiState.profile,
+                                                        onRefresh = viewModel::loadActivity
+                                                    )
+                                                }
+                                            }
+                                        }
                                     }
                                 }
                             }
                         }
-                    }
+                    )
                     ProfileBottomNav(
-                        tabs = tabs,
-                        selectedIndex = selectedTab.intValue,
-                        onSelect = {
-                            selectedTab.intValue = it
-                            viewModel.onProfileTabSelected(tabs[it].name)
-                        },
+                        state = pages.tabs,
+                        focus = tabFocus,
+                        onSelect = { pages.tabs.goTo(it, scope) },
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
                             .padding(horizontal = ScreenHorizontalPadding)
-                            .padding(bottom = bottomInset + 12.dp)
+                            .padding(bottom = bottomInset + NAV_MARGIN)
                     )
                 }
             }
@@ -617,17 +662,17 @@ fun ProfileScreen(
     }
 }
 
+/**
+ * The tabs over the foot of the pages: a row of icons on a phone, and on a tablet the whole width with the names. One
+ * highlight goes along with the pages, as in the strips of the other screens.
+ */
 @Composable
 private fun ProfileBottomNav(
-    tabs: List<ProfileTab>,
-    selectedIndex: Int,
-    onSelect: (Int) -> Unit,
+    state: PagedTabsState<ProfileTab>,
+    focus: FocusRequester,
+    onSelect: (ProfileTab) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val listState = rememberLazyListState()
-    LaunchedEffect(selectedIndex, tabs.size) {
-        listState.animateScrollToItem(selectedIndex.coerceIn(0, tabs.lastIndex))
-    }
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = neonShape(28.dp),
@@ -635,43 +680,111 @@ private fun ProfileBottomNav(
         tonalElevation = 4.dp,
         border = profileCardBorder()
     ) {
-        FadingLazyRow(
-            state = listState,
-            modifier = Modifier.fillMaxWidth(),
-            contentPadding = PaddingValues(6.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            items(tabs.size) { index ->
-                val tab = tabs[index]
-                val selected = selectedIndex == index
-                val interactionSource = remember(tab) { MutableInteractionSource() }
-                Surface(
-                    onClick = { onSelect(index) },
-                    modifier = Modifier
-                        .width(60.dp)
-                        .height(56.dp),
-                    shape = neonShape(22.dp),
-                    interactionSource = interactionSource,
-                    color = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f) else Color.Transparent
-                ) {
-                    Column(
-                        modifier = Modifier.fillMaxSize(),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center
-                    ) {
-                        Icon(
-                            imageVector = tab.icon(),
-                            contentDescription = stringResource(tab.titleRes()),
-                            tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(26.dp)
-                        )
+        BoxWithConstraints(contentAlignment = Alignment.Center) {
+            val tablet = LocalConfiguration.current.smallestScreenWidthDp >= 600
+            val density = LocalDensity.current
+            val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+            val tabs = state.tabs
+            val tabWidth = if (tablet) {
+                ((maxWidth - NAV_PADDING * 2 - NAV_TAB_GAP * tabs.lastIndex) / tabs.size).coerceAtLeast(NAV_TAB_WIDTH)
+            } else {
+                NAV_TAB_WIDTH
+            }
+            val scroll = rememberScrollState()
+            val bounds = remember(tabs, density, rtl, tabWidth) {
+                with(density) {
+                    val step = (tabWidth + NAV_TAB_GAP).toPx()
+                    TabBounds(
+                        FloatArray(tabs.size) { step * if (rtl) tabs.lastIndex - it else it },
+                        FloatArray(tabs.size) { tabWidth.toPx() }
+                    )
+                }
+            }
+            SideEffect { if (state.bounds != bounds) state.bounds = bounds }
+            LaunchedEffect(state.current, scroll.maxValue, bounds) {
+                val at = tabs.indexOf(state.current).coerceAtLeast(0)
+                val centre = with(density) { NAV_PADDING.toPx() + (tabWidth + NAV_TAB_GAP).toPx() * at + tabWidth.toPx() / 2 }
+                scroll.animateScrollTo((centre - scroll.viewportSize / 2f).roundToInt().coerceIn(0, scroll.maxValue))
+            }
+            Box(
+                modifier = Modifier
+                    .scrollEdgeFade(
+                        fadeStart = { if (rtl) scroll.canScrollForward else scroll.canScrollBackward },
+                        fadeEnd = { if (rtl) scroll.canScrollBackward else scroll.canScrollForward }
+                    )
+                    .horizontalScroll(scroll)
+                    .padding(NAV_PADDING)
+            ) {
+                Box(
+                    Modifier
+                        .align(AbsoluteAlignment.TopLeft)
+                        .absoluteOffset { IntOffset(state.mark(bounds).left.roundToInt(), 0) }
+                        .size(width = tabWidth, height = NAV_TAB_HEIGHT)
+                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f), neonShape(22.dp))
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(NAV_TAB_GAP)) {
+                    tabs.forEachIndexed { index, tab ->
+                        Surface(
+                            selected = tab == state.current,
+                            onClick = { onSelect(tab) },
+                            modifier = Modifier
+                                .size(width = tabWidth, height = NAV_TAB_HEIGHT)
+                                .then(if (tab == state.current) Modifier.focusRequester(focus) else Modifier),
+                            shape = neonShape(22.dp),
+                            color = Color.Transparent
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                NavTabFace(tab, tabWidth, MaterialTheme.colorScheme.onSurfaceVariant)
+                                NavTabFace(
+                                    tab, tabWidth, MaterialTheme.colorScheme.primary,
+                                    Modifier
+                                        .clearAndSetSemantics { }
+                                        .graphicsLayer {
+                                            val away = abs(state.mark(bounds).left - bounds.left[index]) / bounds.width[index]
+                                            alpha = (1f - away).coerceIn(0f, 1f)
+                                        }
+                                )
+                            }
+                        }
                     }
                 }
             }
         }
     }
 }
+
+@Composable
+private fun NavTabFace(tab: ProfileTab, width: Dp, color: Color, modifier: Modifier = Modifier) {
+    val title = stringResource(tab.titleRes())
+    when {
+        width >= NAV_TAB_WIDE_WIDTH -> Row(
+            modifier = modifier.padding(horizontal = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(tab.icon(), null, tint = color, modifier = Modifier.size(22.dp))
+            Text(title, color = color, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        width >= NAV_TAB_NAMED_WIDTH -> Column(
+            modifier = modifier.padding(horizontal = 4.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Icon(tab.icon(), null, tint = color, modifier = Modifier.size(22.dp))
+            Text(title, color = color, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        else -> Icon(tab.icon(), title, tint = color, modifier = modifier.size(26.dp))
+    }
+}
+
+private val NAV_TAB_WIDTH = 60.dp
+/** From here on a tab has its name under the icon, and from the next one beside it. */
+private val NAV_TAB_NAMED_WIDTH = 84.dp
+private val NAV_TAB_WIDE_WIDTH = 140.dp
+private val NAV_TAB_HEIGHT = 56.dp
+private val NAV_TAB_GAP = 6.dp
+private val NAV_MARGIN = 12.dp
+private val NAV_PADDING = 6.dp
 
 @Composable
 private fun AuthContent(
@@ -3415,6 +3528,7 @@ internal fun SkeletonBlock(modifier: Modifier = Modifier) {
     Box(modifier = modifier.shimmer())
 }
 
+/** Fades in once. Its room is taken from the start, so that nothing below it moves. */
 @Composable
 private fun RevealOnEnter(
     revealKey: Any,
@@ -3422,12 +3536,8 @@ private fun RevealOnEnter(
 ) {
     var visible by rememberSaveable(revealKey) { mutableStateOf(false) }
     LaunchedEffect(revealKey) { visible = true }
-    AnimatedVisibility(
-        visible = visible,
-        enter = fadeIn(tween(160, easing = FastOutSlowInEasing)),
-        exit = fadeOut(tween(100)),
-        content = { content() }
-    )
+    val shown by animateFloatAsState(if (visible) 1f else 0f, tween(160, easing = FastOutSlowInEasing), label = "reveal")
+    Box(Modifier.graphicsLayer { alpha = shown }) { content() }
 }
 
 @Composable
@@ -3593,13 +3703,14 @@ private fun playTimeWithinDays(activity: List<PlayerActivityDay>, days: Int): Lo
     }
 }
 
+@Composable
 private fun formatDuration(durationMs: Long): String {
     val totalMinutes = (durationMs / 60_000L).coerceAtLeast(0L)
     val hours = totalMinutes / 60L
     val minutes = totalMinutes % 60L
     return when {
-        hours > 0L -> String.format(Locale.US, "%dh %02dm", hours, minutes)
-        else -> String.format(Locale.US, "%dm", minutes)
+        hours > 0L -> stringResource(R.string.profile_duration_hours_minutes_format, hours, minutes)
+        else -> stringResource(R.string.profile_duration_minutes_format, minutes)
     }
 }
 
