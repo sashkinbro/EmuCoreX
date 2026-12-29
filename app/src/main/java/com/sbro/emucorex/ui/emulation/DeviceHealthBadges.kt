@@ -11,7 +11,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.BatteryChargingFull
 import androidx.compose.material.icons.rounded.BatteryStd
 import androidx.compose.material.icons.rounded.Memory
-import androidx.compose.material.icons.rounded.Thermostat
 import androidx.compose.material.icons.rounded.VideogameAsset
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -93,25 +92,20 @@ internal fun DeviceHealthBadges(modifier: Modifier = Modifier) {
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         val now = health ?: return@FlowRow
-        now.battery?.let {
+        val temperature = stringResource(R.string.companion_monitor_temperature)
+        // One badge for the battery: four of them would take a second row on a phone.
+        now.battery?.let { battery ->
+            val degrees = battery.celsius?.roundToInt()
+            val name = stringResource(R.string.companion_monitor_battery)
             HealthBadge(
-                icon = if (it.charging) Icons.Rounded.BatteryChargingFull else Icons.Rounded.BatteryStd,
-                text = "${it.percent}%",
-                description = "${stringResource(R.string.companion_monitor_battery)}: ${it.percent}%",
-                alarming = it.percent <= 15 && !it.charging
+                icon = if (battery.charging) Icons.Rounded.BatteryChargingFull else Icons.Rounded.BatteryStd,
+                text = "${battery.percent}%" + degrees?.let { " · $it°" }.orEmpty(),
+                description = "$name: ${battery.percent}%" + degrees?.let { ", $temperature: $it °C" }.orEmpty(),
+                alarming = (battery.percent <= 15 && !battery.charging) || (degrees != null && degrees >= 45)
             )
         }
-        val temperature = stringResource(R.string.companion_monitor_temperature)
         now.cpu?.let { HealthBadge(Icons.Rounded.Memory, "CPU $it°", "$temperature, CPU: $it °C", it >= 90) }
         now.gpu?.let { HealthBadge(Icons.Rounded.VideogameAsset, "GPU $it°", "$temperature, GPU: $it °C", it >= 90) }
-        now.battery?.celsius?.roundToInt()?.let {
-            HealthBadge(
-                icon = Icons.Rounded.Thermostat,
-                text = "$it°",
-                description = "$temperature, ${stringResource(R.string.companion_monitor_battery)}: $it °C",
-                alarming = it >= 45
-            )
-        }
     }
 }
 
