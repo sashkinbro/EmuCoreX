@@ -769,7 +769,8 @@ static const void* _DynGen_ExitEventOrRegOaknut()
 	oakLoadCurrentPc();
 	oakAsm->CMP(W0, W21);
 	oak::Label moved;
-	oakAsm->B(oak::Cond::NE, moved);
+	if (!RETSTACK_ORACLE_BREAK(4))
+		oakAsm->B(oak::Cond::NE, moved);
 	oakAsm->MOV(OAK_WSCRATCH, -1);
 	oakAsm->TST(OAK_WSCRATCH, OAK_WSCRATCH);
 	oakAsm->RET(X20);
@@ -3324,7 +3325,8 @@ static u8* recSkipTimeoutLoop_emit_oaknut(u32 startpc, s32 reg)
 	recBeginOaknutEmit();
 	// Events come in the middle of the loop, which then goes on from its start. An interrupt returns to the pc in memory,
 	// and a block that was jumped to does not have its own there.
-	recStoreGuestPc_emit_oaknut(startpc);
+	if (!RETSTACK_ORACLE_BREAK(3))
+		recStoreGuestPc_emit_oaknut(startpc);
 	// Flush RECCYCLE to memory so cycle is up-to-date
 	recFlushReccycle();
 	oakLoad32(oak::util::W0, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, cpuRegs.cycle))});

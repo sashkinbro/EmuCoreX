@@ -12753,6 +12753,7 @@ extern "C" __attribute__((visibility("default"))) int EmuCoreXReplayVU1Fallback(
 #include "jit_oracle_ee_wave4_selfloop.inl"
 #include "jit_oracle_ee_wave4_retstack.inl"
 #include "jit_oracle_ee_retstack_rand.inl"
+#include "jit_oracle_ee_event_rand.inl"
 #include "jit_oracle_ee_wave4_superblock.inl"
 #include "jit_oracle_ee_slab_limits.inl"
 #include "jit_oracle_cop2_pool.inl"
@@ -13170,6 +13171,8 @@ extern "C" __attribute__((visibility("default"))) int EmuCoreXRunJitOracle(const
         EeWave4RetStackTests();
     else if (std::strcmp(suite, "ee-retstack-rand") == 0)
         eeretrand::Run();
+    else if (std::strcmp(suite, "ee-event-rand") == 0)
+        eeeventrand::Run();
     else if (std::strcmp(suite, "ee-wave4-superblock") == 0)
         EeWave4SuperblockTests();
     else if (std::strcmp(suite, "ee-slab-limits") == 0)
