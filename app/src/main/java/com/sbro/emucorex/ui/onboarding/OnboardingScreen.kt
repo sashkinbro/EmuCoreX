@@ -916,7 +916,9 @@ private fun OnboardingLandscapePicture(scene: OnboardingScene, title: String?, m
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
-                    .height((maxHeight - pictureHeight) / 2),
+                    .height((maxHeight - pictureHeight) / 2)
+                    // The picture stays centred on the whole screen, the title keeps clear of the navigation buttons.
+                    .padding(bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
