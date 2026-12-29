@@ -8,7 +8,7 @@ BASEBLOCKEX* BaseBlocks::New(u32 startpc, uptr fnptr)
 	std::pair<linkiter_t, linkiter_t> range = links.equal_range(startpc);
 	for (auto i = range.first; i != range.second; ++i) {
 //        *(u32 *) i->second = fnptr - (i->second + 4);
-        oakPatchBranchPreserveLink((void*)(i->second), (void*)fnptr, true);
+        oakPatchBranchPreserveLink((void*)(i->second.site), (void*)fnptr, true);
     }
 
 	return blocks.insert(startpc, fnptr);
@@ -59,7 +59,7 @@ BASEBLOCKEX* BaseBlocks::GetByX86(uptr ip)
 }
 #endif
 
-void BaseBlocks::Link(u32 pc, s32* jumpptr)
+void BaseBlocks::Link(u32 pc, s32* jumpptr, const void* unlinked)
 {
 	BASEBLOCKEX* targetblock = Get(pc);
 	if (targetblock && targetblock->startpc == pc) {
@@ -68,19 +68,19 @@ void BaseBlocks::Link(u32 pc, s32* jumpptr)
     }
 	else {
 //        *jumpptr = (s32) (recompiler - (sptr) (jumpptr + 1));
-        oakEmitJmpPtr(jumpptr, (void*)recompiler);
+        oakEmitJmpPtr(jumpptr, unlinked ? unlinked : (void*)recompiler);
     }
-	const auto link = links.emplace(pc, reinterpret_cast<uptr>(jumpptr));
+	const auto link = links.emplace(pc, LinkSite{reinterpret_cast<uptr>(jumpptr), reinterpret_cast<uptr>(unlinked)});
 	source_links.emplace(reinterpret_cast<uptr>(jumpptr), link);
 }
 
-void BaseBlocks::LinkCall(u32 pc, s32* jumpptr)
+void BaseBlocks::LinkCall(u32 pc, s32* jumpptr, const void* unlinked)
 {
 	BASEBLOCKEX* targetblock = Get(pc);
 	if (targetblock && targetblock->startpc == pc)
 		oakEmitCallPtr(jumpptr, (void*)targetblock->fnptr);
 	else
-		oakEmitCallPtr(jumpptr, (void*)recompiler);
-	const auto link = links.emplace(pc, reinterpret_cast<uptr>(jumpptr));
+		oakEmitCallPtr(jumpptr, unlinked ? unlinked : (void*)recompiler);
+	const auto link = links.emplace(pc, LinkSite{reinterpret_cast<uptr>(jumpptr), reinterpret_cast<uptr>(unlinked)});
 	source_links.emplace(reinterpret_cast<uptr>(jumpptr), link);
 }

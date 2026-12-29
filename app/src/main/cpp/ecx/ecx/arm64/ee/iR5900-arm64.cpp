@@ -380,6 +380,8 @@ static EEINST* s_psaveInstInfo = nullptr;
 static u32 s_savenBlockCycles = 0;
 
 static void iBranchTest(u32 newpc = 0xffffffff, bool pc_in_w0 = false);
+static void recStoreGuestPc_emit_oaknut(u32 guest_pc);
+static const void* recUnlinkedStub_emit_oaknut(u32 guest_pc, const void* dispatcher);
 static void ClearRecLUT(BASEBLOCK* base, int count);
 static u32 scaleblockcycles();
 static u8* recEventBranchPatchpoint_emit_oaknut();
@@ -555,6 +557,7 @@ static void dyna_page_reset(u32 start, u32 sz);
 
 static const void* DispatcherEvent = nullptr;
 static const void* DispatcherReg = nullptr;
+static const void* DispatcherEventOrReg = nullptr;
 static const void* JITCompile = nullptr;
 static const void* EnterRecompiledCode = nullptr;
 static const void* DispatchBlockDiscard = nullptr;
@@ -748,6 +751,15 @@ static const void* _DynGen_DispatcherEventOaknut()
 	return retval;
 }
 
+// By the flags of the cycle count: PL runs the events first.
+static const void* _DynGen_DispatcherEventOrRegOaknut()
+{
+	u8* retval = oakGetCurrentCodePointer();
+	oakEmitCondBranch(oak::Cond::PL, DispatcherEvent);
+	oakEmitJmp(DispatcherReg);
+	return retval;
+}
+
 static const void* _DynGen_EnterRecompiledCodeOaknut()
 {
 	using namespace oak::util;
@@ -793,9 +805,11 @@ static const void* _DynGen_EnterRecompiledCodeOaknut()
 	return retval;
 }
 
+// A block that checks its own code brings its guest pc in W5: a block that was jumped to does not have it in memory.
 static const void* _DynGen_DispatchBlockDiscardOaknut()
 {
 	u8* retval = oakGetCurrentCodePointer();
+	oakStore32(oak::util::W5, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, cpuRegs.pc))});
 	oakEmitCall(reinterpret_cast<const void*>(dyna_block_discard));
 	oakEmitJmp(DispatcherReg);
 	return retval;
@@ -804,6 +818,7 @@ static const void* _DynGen_DispatchBlockDiscardOaknut()
 static const void* _DynGen_DispatchPageResetOaknut()
 {
 	u8* retval = oakGetCurrentCodePointer();
+	oakStore32(oak::util::W5, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, cpuRegs.pc))});
 	oakEmitCall(reinterpret_cast<const void*>(dyna_page_reset));
 	oakEmitJmp(DispatcherReg);
 	return retval;
@@ -949,6 +964,7 @@ static void _DynGen_DispatchersOaknut()
 
 	DispatcherEvent = _DynGen_DispatcherEventOaknut();
 	DispatcherReg = _DynGen_DispatcherRegOaknut();
+	DispatcherEventOrReg = _DynGen_DispatcherEventOrRegOaknut();
 
 	JITCompile = _DynGen_JITCompileOaknut();
 	EnterRecompiledCode = _DynGen_EnterRecompiledCodeOaknut();
@@ -1505,10 +1521,6 @@ void SetBranchImm(u32 imm)
 
 	// end the current block
 	iFlushCall(FLUSH_EVERYTHING);
-	recBeginOaknutEmit();
-	oakAsm->MOV(OAK_WSCRATCH, imm);
-	oakStore32(OAK_WSCRATCH, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, cpuRegs.pc))});
-	recEndOaknutEmit();
 	iBranchTest(imm);
 }
 
@@ -1528,10 +1540,6 @@ void SetBranchCallImm(u32 imm, u32 ret_pc)
 	pxAssert(imm);
 
 	iFlushCall(FLUSH_EVERYTHING);
-	recBeginOaknutEmit();
-	oakAsm->MOV(OAK_WSCRATCH, imm);
-	oakStore32(OAK_WSCRATCH, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, cpuRegs.pc))});
-	recEndOaknutEmit();
 
 	iBranchTestUpdateCycleAndCompareEvent_emit_oaknut(scaleblockcycles());
 	u8* event_branch = recEventBranchPatchpoint_emit_oaknut();
@@ -1549,7 +1557,6 @@ void SetBranchCallImm(u32 imm, u32 ret_pc)
 	recEndOaknutEmit();
 
 	u8* call_patch = recBlockLinkPatchpoint_emit_oaknut();
-	recBlocks.LinkCall(HWADDR(imm), reinterpret_cast<s32*>(call_patch));
 
 	recBeginOaknutEmit();
 	oakAsm->l(resume_label);
@@ -1561,10 +1568,13 @@ void SetBranchCallImm(u32 imm, u32 ret_pc)
 	oakAsm->l(plain_link);
 	recEndOaknutEmit();
 	u8* plain_patch = recBlockLinkPatchpoint_emit_oaknut();
-	recBlocks.Link(HWADDR(imm), reinterpret_cast<s32*>(plain_patch));
+	const void* const unlinked = recUnlinkedStub_emit_oaknut(imm, DispatcherReg);
+	recBlocks.LinkCall(HWADDR(imm), reinterpret_cast<s32*>(call_patch), unlinked);
+	recBlocks.Link(HWADDR(imm), reinterpret_cast<s32*>(plain_patch), unlinked);
 
 	oakPatchCondBranch(event_branch, oakGetCurrentCodePointer(), oak::Cond::PL, false);
 	recBeginOaknutEmit();
+	recStoreGuestPc_emit_oaknut(imm);
 	oakEmitCall(CallEvent);
 	oakAsm->MOV(OAK_WSCRATCH2, imm);
 	oakAsm->CMP(oak::util::W0, OAK_WSCRATCH2);
@@ -2150,6 +2160,23 @@ static u8* recBlockLinkPatchpoint_emit_oaknut()
 	return link_patch;
 }
 
+static void recStoreGuestPc_emit_oaknut(u32 guest_pc)
+{
+	oakAsm->MOV(OAK_WSCRATCH, guest_pc);
+	oakStore32(OAK_WSCRATCH, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, cpuRegs.pc))});
+}
+
+// Stores the guest pc and goes to `dispatcher`. Leaves the flags alone.
+static const void* recUnlinkedStub_emit_oaknut(u32 guest_pc, const void* dispatcher)
+{
+	recBeginOaknutEmit();
+	const u8* const stub = oakGetCurrentCodePointer();
+	recStoreGuestPc_emit_oaknut(guest_pc);
+	oakEmitJmp(dispatcher);
+	recEndOaknutEmit();
+	return stub;
+}
+
 static void recJumpDispatcherEvent_emit_oaknut()
 {
 	recBeginOaknutEmit();
@@ -2202,6 +2229,9 @@ static void iBranchTest(u32 newpc, bool pc_in_w0)
 	{
 		iBranchTestWaitLoopCycles_emit_oaknut(scaleblockcycles());
 
+		recBeginOaknutEmit();
+		recStoreGuestPc_emit_oaknut(newpc);
+		recEndOaknutEmit();
 		recJumpDispatcherEvent_emit_oaknut();
 	}
 	else
@@ -2222,16 +2252,20 @@ static void iBranchTest(u32 newpc, bool pc_in_w0)
 			else
 				oakEmitDispatcherRegBody();
 			recEndOaknutEmit();
+
+			oakPatchCondBranch(event_branch, oakGetCurrentCodePointer(), oak::Cond::PL, false);
+			recJumpDispatcherEvent_emit_oaknut();
         }
 		else {
 //            recBlocks.Link(HWADDR(newpc), xJcc32(Jcc_Signed));
 			u8* link_patch = recBlockLinkPatchpoint_emit_oaknut();
-			recBlocks.Link(HWADDR(newpc), reinterpret_cast<s32*>(link_patch));
+
+			// The next block gets its pc from the code. Only an event, or a target without code yet, needs it in memory;
+			// the flags of the cycle count still tell the two apart.
+			const void* const stub = recUnlinkedStub_emit_oaknut(newpc, DispatcherEventOrReg);
+			oakPatchCondBranch(event_branch, stub, oak::Cond::PL, false);
+			recBlocks.Link(HWADDR(newpc), reinterpret_cast<s32*>(link_patch), stub);
         }
-
-		oakPatchCondBranch(event_branch, oakGetCurrentCodePointer(), oak::Cond::PL, false);
-
-		recJumpDispatcherEvent_emit_oaknut();
 	}
 }
 
@@ -2482,9 +2516,10 @@ static u8* recMemcheckCompareStart_emit_oaknut(u32 start)
 	return branch;
 }
 
-static void recManualPageInitArgsAndPmap_emit_oaknut(u32 inpage_ptr, u32 inpage_words)
+static void recManualPageInitArgsAndPmap_emit_oaknut(u32 startpc, u32 inpage_ptr, u32 inpage_words)
 {
 	recBeginOaknutEmit();
+	oakAsm->MOV(oak::util::W5, startpc);
 	oakAsm->MOV(oak::util::W0, inpage_ptr);
 	oakAsm->MOV(oak::util::W1, inpage_words);
 	oakLoad64(oak::util::X17, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, vtlbdata.pmap))});
@@ -2647,22 +2682,6 @@ void encodeMemcheck()
 			recMemcheck(op, 128, store);
 			break;
 	}
-}
-
-static void recompileDelaySlotBegin_emit_oaknut()
-{
-	recBeginOaknutEmit();
-	oakAsm->MOV(OAK_WSCRATCH, 1);
-	oakStore32(OAK_WSCRATCH, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, cpuRegs.IsDelaySlot))});
-	recEndOaknutEmit();
-}
-
-static void recompileDelaySlotEnd_emit_oaknut()
-{
-	recBeginOaknutEmit();
-	oakAsm->MOV(OAK_WSCRATCH, 0);
-	oakStore32(OAK_WSCRATCH, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, cpuRegs.IsDelaySlot))});
-	recEndOaknutEmit();
 }
 
 void recEmitExceptionExit()
@@ -2840,13 +2859,7 @@ void recompileNextInstruction(bool delayslot, bool swapped_delay_slot)
 			return;
 		}
 	}
-	// Only memory operations need the vtlb IsDelaySlot marker. Keeping it off
-	// ordinary ALU/move/NOP delay slots removes four emitted instructions from
-	// the common path without weakening the current immediate vtlb exception
-	// exit. Other exception behavior remains unchanged from this core.
-	const bool delay_slot_memory = delayslot && cpuRegs.code != 0 && (opcode.flags & IS_MEMORY);
-	if (delay_slot_memory)
-		recompileDelaySlotBegin_emit_oaknut();
+	// cpuRegs.IsDelaySlot stays 0 here: nothing reads it, exceptions get the branch state as an argument.
 
 	if (cpuRegs.code == 0x00000000)
 	{
@@ -2911,8 +2924,6 @@ void recompileNextInstruction(bool delayslot, bool swapped_delay_slot)
 
 	if (delayslot)
 	{
-		if (delay_slot_memory)
-			recompileDelaySlotEnd_emit_oaknut();
 		pc += 4;
 		g_cpuFlushedPC = false;
 		g_cpuFlushedCode = false;
@@ -2995,7 +3006,7 @@ static vtlb_ProtectionMode memory_protect_recompiled_code(u32 startpc, u32 size)
 			break;
 
 		case ProtMode_Manual:
-			recManualPageInitArgsAndPmap_emit_oaknut(inpage_ptr, inpage_sz >> 2);
+			recManualPageInitArgsAndPmap_emit_oaknut(startpc, inpage_ptr, inpage_sz >> 2);
 
             u32 lpc_addr;
 			u32 lpc = inpage_ptr;
@@ -3385,12 +3396,10 @@ static void recGoemonUnloadTlb_emit_oaknut()
 	recEndOaknutEmit();
 }
 
-static u8* recShortBlockLink_emit_oaknut(u32 next_pc, u32 scaled_cycles)
+static u8* recShortBlockLink_emit_oaknut(u32 scaled_cycles)
 {
 	u8* link_patch = nullptr;
 	recBeginOaknutEmit();
-	oakAsm->MOV(OAK_WSCRATCH, next_pc);
-	oakStore32(OAK_WSCRATCH, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, cpuRegs.pc))});
 	// Update RECCYCLE for the linked block (JITCompile / event handlers call recFlushReccycle).
 	if (scaled_cycles <= 4095)
 		oakAsm->ADD(oak::util::W24, oak::util::W24, (int)scaled_cycles);
@@ -4740,8 +4749,8 @@ StartRecomp:
 			else
 			{
 //				recBlocks.Link(HWADDR(pc), xJcc32());
-				u8* link_patch = recShortBlockLink_emit_oaknut(pc, scaleblockcycles());
-				recBlocks.Link(HWADDR(pc), reinterpret_cast<s32*>(link_patch));
+				u8* link_patch = recShortBlockLink_emit_oaknut(scaleblockcycles());
+				recBlocks.Link(HWADDR(pc), reinterpret_cast<s32*>(link_patch), recUnlinkedStub_emit_oaknut(pc, DispatcherReg));
 			}
 		}
 	}

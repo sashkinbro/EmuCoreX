@@ -172,10 +172,17 @@ public:
 class BaseBlocks
 {
 protected:
-	typedef std::multimap<u32, uptr>::iterator linkiter_t;
+	// `unlinked` is where the jump at `site` goes while its target has no code: a stub that stores the target in
+	// the guest pc first, or 0 for a jump whose block has stored it already.
+	struct LinkSite
+	{
+		uptr site;
+		uptr unlinked;
+	};
+	typedef std::multimap<u32, LinkSite>::iterator linkiter_t;
 
 	// switch to a hash map later?
-	std::multimap<u32, uptr> links;
+	std::multimap<u32, LinkSite> links;
 	// Keep target lookup for relinking and source lookup for retiring patch records.
 	std::multimap<uptr, linkiter_t> source_links;
 	uptr recompiler;
@@ -193,6 +200,12 @@ public:
 	void SetJITCompile(const void *recompiler_)
 	{
 		recompiler = reinterpret_cast<uptr>(recompiler_);
+	}
+
+	// Where a jump of a removed block goes, should the block still be running.
+	[[nodiscard]] uptr RetiredTarget(const LinkSite& link) const
+	{
+		return link.unlinked ? link.unlinked : dispatcher_reg ? dispatcher_reg : recompiler;
 	}
 
 	void SetDispatcherReg(const void *dispatcher_reg_)
@@ -250,7 +263,7 @@ public:
 			auto range = links.equal_range(blocks[idx].startpc);
 			for (auto i = range.first; i != range.second; ++i) {
 //                *(u32 *) i->second = recompiler - (i->second + 4);
-                oakPatchBranchPreserveLink((void*)i->second, (void*)recompiler, true);
+                oakPatchBranchPreserveLink((void*)i->second.site, (void*)(i->second.unlinked ? i->second.unlinked : recompiler), true);
             }
 
 			if (blocks[idx].backedge_site && blocks[idx].backedge_stub)
@@ -286,7 +299,7 @@ public:
 				// dispatches cpuRegs.pc instead of jumping to a stale target or tripping
 				// recRecompile's JITCompile assert.
 				oakPatchBranchPreserveLink(reinterpret_cast<void*>(link->first),
-					reinterpret_cast<const void*>(dispatcher_reg ? dispatcher_reg : recompiler), true);
+					reinterpret_cast<const void*>(RetiredTarget(link->second->second)), true);
 				links.erase(link->second);
 				link = source_links.erase(link);
 			}
@@ -298,7 +311,7 @@ public:
 					link != source_links.end() && link->first < cold_end;)
 				{
 					oakPatchBranchPreserveLink(reinterpret_cast<void*>(link->first),
-						reinterpret_cast<const void*>(dispatcher_reg ? dispatcher_reg : recompiler), true);
+						reinterpret_cast<const void*>(RetiredTarget(link->second->second)), true);
 					links.erase(link->second);
 					link = source_links.erase(link);
 				}
@@ -307,8 +320,8 @@ public:
 		blocks.erase(first, last + 1);
 	}
 
-	void Link(u32 pc, s32* jumpptr);
-	void LinkCall(u32 pc, s32* jumpptr);
+	void Link(u32 pc, s32* jumpptr, const void* unlinked = nullptr);
+	void LinkCall(u32 pc, s32* jumpptr, const void* unlinked = nullptr);
 
 	__fi void Reset()
 	{
