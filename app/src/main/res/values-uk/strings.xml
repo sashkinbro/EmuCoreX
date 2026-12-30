@@ -1107,6 +1107,9 @@
     <string name="settings_updates_parallel_package">Окремий пакет застосунку</string>
     <string name="settings_updates_parallel_download">Завантажити</string>
     <string name="settings_updates_parallel_unavailable">Для цього релізу немає окремого APK.</string>
+    <string name="settings_updates_regular_title">Звичайна версія</string>
+    <string name="settings_updates_regular_package">Основний застосунок EmuCoreX</string>
+    <string name="settings_updates_regular_hint">Не знаєте, яка потрібна? Обирайте цю.</string>
     <string name="common_close">Закрити</string>
     <string name="settings_language_arabic">Арабська</string>
     <string name="settings_language_japanese">Японська</string>

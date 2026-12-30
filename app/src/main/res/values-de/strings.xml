@@ -1075,6 +1075,9 @@
     <string name="settings_updates_parallel_package">Eigenes App-Paket</string>
     <string name="settings_updates_parallel_download">Herunterladen</string>
     <string name="settings_updates_parallel_unavailable">Für dieses Release gibt es keine separate APK.</string>
+    <string name="settings_updates_regular_title">Normale Version</string>
+    <string name="settings_updates_regular_package">EmuCoreX-Haupt-App</string>
+    <string name="settings_updates_regular_hint">Nicht sicher, welche Version die richtige ist? Dann diese wählen.</string>
     <string name="common_close">Schließen</string>
     <string name="settings_language_arabic">Arabisch</string>
     <string name="settings_language_japanese">Japanisch</string>

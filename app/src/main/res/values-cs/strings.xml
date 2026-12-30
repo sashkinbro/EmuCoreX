@@ -562,6 +562,9 @@
     <string name="settings_updates_parallel_package">Samostatný balíček aplikace</string>
     <string name="settings_updates_parallel_download">Stáhnout</string>
     <string name="settings_updates_parallel_unavailable">Pro toto vydání není k dispozici samostatné APK.</string>
+    <string name="settings_updates_regular_title">Běžná verze</string>
+    <string name="settings_updates_regular_package">Hlavní aplikace EmuCoreX</string>
+    <string name="settings_updates_regular_hint">Nevíte, kterou potřebujete? Zvolte tuto.</string>
     <string name="common_close">Zavřít</string>
     <string name="settings_ra_overview">RetroAchievements</string>
     <string name="settings_ra_enabled">Zapnout RetroAchievements</string>

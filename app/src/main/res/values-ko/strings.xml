@@ -337,6 +337,9 @@
     <string name="settings_updates_parallel_package">별도 앱 패키지</string>
     <string name="settings_updates_parallel_download">다운로드</string>
     <string name="settings_updates_parallel_unavailable">이 릴리스에는 별도 APK가 없습니다.</string>
+    <string name="settings_updates_regular_title">일반 버전</string>
+    <string name="settings_updates_regular_package">EmuCoreX 기본 앱</string>
+    <string name="settings_updates_regular_hint">어떤 버전이 필요한지 모르겠다면 이 버전을 선택하세요.</string>
     <string name="common_close">닫기</string>
     <string name="settings_ra_overview">RetroAchievements</string>
     <string name="settings_ra_enabled">RetroAchievements 켜기</string>

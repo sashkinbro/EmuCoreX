@@ -1075,6 +1075,9 @@
     <string name="settings_updates_parallel_package">独立应用包</string>
     <string name="settings_updates_parallel_download">下载</string>
     <string name="settings_updates_parallel_unavailable">此版本没有提供独立 APK。</string>
+    <string name="settings_updates_regular_title">普通版本</string>
+    <string name="settings_updates_regular_package">EmuCoreX 主应用</string>
+    <string name="settings_updates_regular_hint">不确定需要哪个？选这个即可。</string>
     <string name="common_close">关闭</string>
     <string name="settings_language_arabic">阿拉伯语</string>
     <string name="settings_language_japanese">日语</string>

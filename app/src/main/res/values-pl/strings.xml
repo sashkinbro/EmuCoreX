@@ -560,6 +560,9 @@
     <string name="settings_updates_parallel_package">Osobny pakiet aplikacji</string>
     <string name="settings_updates_parallel_download">Pobierz</string>
     <string name="settings_updates_parallel_unavailable">To wydanie nie ma osobnego pliku APK.</string>
+    <string name="settings_updates_regular_title">Zwykła wersja</string>
+    <string name="settings_updates_regular_package">Główna aplikacja EmuCoreX</string>
+    <string name="settings_updates_regular_hint">Nie wiesz, której potrzebujesz? Wybierz tę.</string>
     <string name="common_close">Zamknij</string>
     <string name="settings_ra_overview">RetroAchievements</string>
     <string name="settings_ra_enabled">Włącz RetroAchievements</string>

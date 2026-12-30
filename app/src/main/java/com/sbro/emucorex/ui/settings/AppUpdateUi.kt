@@ -300,6 +300,32 @@ private fun ReleaseDetails(release: AppUpdateRelease) {
             }
         }
 
+        if (!release.apkDownloadUrl.isNullOrBlank()) {
+            UpdateDetailCard(title = stringResource(R.string.settings_updates_regular_title)) {
+                UpdateInfoRow(
+                    icon = Icons.Rounded.CloudDownload,
+                    title = stringResource(R.string.settings_updates_regular_package),
+                    body = formatBytes(release.apkSizeBytes) + "\n" +
+                        stringResource(R.string.settings_updates_regular_hint)
+                )
+                Button(
+                    shape = neonButtonShape(),
+                    onClick = { uriHandler.openUri(release.apkDownloadUrl) },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.CloudDownload,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Text(
+                        text = stringResource(R.string.settings_updates_parallel_download),
+                        modifier = Modifier.padding(start = 8.dp)
+                    )
+                }
+            }
+        }
+
         Button(
             shape = neonButtonShape(),
             onClick = { release.htmlUrl.takeIf(String::isNotBlank)?.let(uriHandler::openUri) },

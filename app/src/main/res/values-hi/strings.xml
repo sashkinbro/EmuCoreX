@@ -1073,6 +1073,9 @@
     <string name="settings_updates_parallel_package">अलग ऐप पैकेज</string>
     <string name="settings_updates_parallel_download">डाउनलोड करें</string>
     <string name="settings_updates_parallel_unavailable">इस रिलीज़ के लिए अलग APK नहीं है।</string>
+    <string name="settings_updates_regular_title">सामान्य संस्करण</string>
+    <string name="settings_updates_regular_package">मुख्य EmuCoreX ऐप</string>
+    <string name="settings_updates_regular_hint">पता नहीं कौन सा चाहिए? यही चुनें।</string>
     <string name="common_close">बंद करें</string>
     <string name="settings_language_arabic">अरबी</string>
     <string name="settings_language_japanese">जापानी</string>

@@ -337,6 +337,9 @@
     <string name="settings_updates_parallel_package">別アプリとして入るAPK</string>
     <string name="settings_updates_parallel_download">ダウンロード</string>
     <string name="settings_updates_parallel_unavailable">このリリースには、別アプリ用のAPKがありません。</string>
+    <string name="settings_updates_regular_title">通常版</string>
+    <string name="settings_updates_regular_package">EmuCoreX 本体アプリ</string>
+    <string name="settings_updates_regular_hint">どちらか迷ったら、こちらを選んでください。</string>
     <string name="common_close">閉じる</string>
     <string name="settings_ra_overview">RetroAchievements</string>
     <string name="settings_ra_enabled">RetroAchievementsをオンにする</string>

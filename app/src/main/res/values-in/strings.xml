@@ -547,6 +547,9 @@
     <string name="settings_updates_parallel_package">Paket aplikasi terpisah</string>
     <string name="settings_updates_parallel_download">Unduh</string>
     <string name="settings_updates_parallel_unavailable">Rilis ini tidak punya APK terpisah.</string>
+    <string name="settings_updates_regular_title">Versi biasa</string>
+    <string name="settings_updates_regular_package">Aplikasi utama EmuCoreX</string>
+    <string name="settings_updates_regular_hint">Tidak yakin perlu yang mana? Pilih yang ini.</string>
     <string name="common_close">Tutup</string>
     <string name="settings_ra_overview">RetroAchievements</string>
     <string name="settings_ra_enabled">Aktifkan RetroAchievements</string>

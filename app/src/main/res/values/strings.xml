@@ -613,6 +613,9 @@
     <string name="settings_updates_parallel_package">Separate app package</string>
     <string name="settings_updates_parallel_download">Download</string>
     <string name="settings_updates_parallel_unavailable">Separate APK is not available for this release.</string>
+    <string name="settings_updates_regular_title">Regular version</string>
+    <string name="settings_updates_regular_package">Main EmuCoreX app</string>
+    <string name="settings_updates_regular_hint">Not sure which one you need? Choose this one.</string>
     <string name="common_close">Close</string>
     <string name="settings_ra_overview">RetroAchievements</string>
     <string name="settings_ra_enabled">Enable RetroAchievements</string>

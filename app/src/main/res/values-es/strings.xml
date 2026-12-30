@@ -1075,6 +1075,9 @@
     <string name="settings_updates_parallel_package">Paquete de aplicación aparte</string>
     <string name="settings_updates_parallel_download">Descargar</string>
     <string name="settings_updates_parallel_unavailable">Esta versión no tiene un APK aparte.</string>
+    <string name="settings_updates_regular_title">Versión normal</string>
+    <string name="settings_updates_regular_package">Aplicación principal EmuCoreX</string>
+    <string name="settings_updates_regular_hint">¿No sabes cuál necesitas? Elige esta.</string>
     <string name="common_close">Cerrar</string>
     <string name="settings_language_arabic">Árabe</string>
     <string name="settings_language_japanese">Japonés</string>

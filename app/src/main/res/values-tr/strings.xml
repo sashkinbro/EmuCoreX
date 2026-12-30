@@ -337,6 +337,9 @@
     <string name="settings_updates_parallel_package">Ayrı uygulama paketi</string>
     <string name="settings_updates_parallel_download">İndir</string>
     <string name="settings_updates_parallel_unavailable">Bu sürüm için ayrı APK yok.</string>
+    <string name="settings_updates_regular_title">Normal sürüm</string>
+    <string name="settings_updates_regular_package">Ana EmuCoreX uygulaması</string>
+    <string name="settings_updates_regular_hint">Hangisine ihtiyacınız olduğundan emin değil misiniz? Bunu seçin.</string>
     <string name="common_close">Kapat</string>
     <string name="settings_ra_overview">RetroAchievements</string>
     <string name="settings_ra_enabled">RetroAchievements\'ı aç</string>
