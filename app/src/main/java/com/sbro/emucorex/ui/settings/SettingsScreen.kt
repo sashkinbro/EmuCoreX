@@ -2406,7 +2406,8 @@ internal fun AboutNote(
     title: String,
     body: String,
     linkLabel: String? = null,
-    linkUrl: String? = null
+    linkUrl: String? = null,
+    onClick: (() -> Unit)? = null // without any sign that the card can be tapped
 ) {
     val context = LocalContext.current
     val uriHandler = LocalUriHandler.current
@@ -2420,6 +2421,10 @@ internal fun AboutNote(
             .then(
                 if (tv && linkUrl != null) {
                     Modifier.focusFrame(shape).clickable(interactionSource = null, indication = null) { uriHandler.openUri(linkUrl) }
+                } else if (tv && onClick != null) {
+                    Modifier.focusFrame(shape).clickable(interactionSource = null, indication = null, onClick = onClick)
+                } else if (onClick != null) {
+                    Modifier.clickable(interactionSource = null, indication = null, onClick = onClick)
                 } else {
                     Modifier.tvReadable(shape)
                 }

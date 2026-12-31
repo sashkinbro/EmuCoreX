@@ -2970,6 +2970,10 @@
     <string name="settings_vu_aot">Kompilátor VU1 AOT</string>
     <string name="settings_vu_aot_desc">Optimalizuje nejčastěji používaný kód VU1</string>
     <string name="settings_help_vu_aot">Může zvýšit rychlost, když je zapnutý rekompilátor VU1. Nepodporovaný kód zpracuje běžný kompilátor.</string>
+    <string name="settings_ee_precompile">Připravený kód hry</string>
+    <string name="settings_ee_precompile_desc">Kompiluje známý kód hry dříve, než bude potřeba</string>
+    <string name="settings_help_ee_precompile">Emulátor si pamatuje, jaký kód hra spouští, a kompiluje ho předem: při spuštění a ve volném čase mezi snímky. Od druhého spuštění to může odstranit krátká zaseknutí. Experimentální funkce.</string>
+    <string name="settings_ee_precompile_unlocked">„%1$s“ je nyní k dispozici na kartě „%2$s“</string>
     <string name="settings_gs_back_thread">GS Back Thread</string>
     <string name="settings_gs_back_thread_desc">Spouští vykreslování GS přes Vulkan ve druhém grafickém vlákně</string>
     <string name="settings_help_gs_back_thread">Rozdělí zpracování příkazů GS a vykreslování přes Vulkan do dvou vláken. Vyžaduje Vulkan (nebo Software) a nefunguje s režimem čtení „Unsynchronized“. Může zrychlit hry na zařízeních s 5 a více výkonnými jádry, na čtyřjádrových čipech je může zpomalit.</string>

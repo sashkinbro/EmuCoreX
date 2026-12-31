@@ -2967,6 +2967,10 @@
     <string name="settings_vu_aot">VU1 AOT Compiler</string>
     <string name="settings_vu_aot_desc">Optimize frequently used VU1 code</string>
     <string name="settings_help_vu_aot">May improve speed with the VU1 recompiler enabled. Unsupported code uses the normal compiler automatically.</string>
+    <string name="settings_ee_precompile">Prepared game code</string>
+    <string name="settings_ee_precompile_desc">Compiles known game code before it is needed</string>
+    <string name="settings_help_ee_precompile">The emulator remembers the code a game runs and compiles it in advance: when the game starts and in the spare time between frames. It can remove short stutters from the second launch on. Experimental.</string>
+    <string name="settings_ee_precompile_unlocked">“%1$s” is now available on the “%2$s” tab</string>
     <string name="settings_gs_back_thread">GS Back Thread</string>
     <string name="settings_gs_back_thread_desc">Run Vulkan GS rendering on a second graphics thread</string>
     <string name="settings_help_gs_back_thread">Splits GS command parsing and Vulkan rendering across two threads. Requires Vulkan (or Software) and cannot be used with Unsynchronized hardware downloads. May improve speed on devices with 5+ performance cores, or reduce speed on 4-core SoCs.</string>

@@ -2951,6 +2951,10 @@
     <string name="settings_vu_aot">VU1 AOT 编译器</string>
     <string name="settings_vu_aot_desc">优化常用的 VU1 代码</string>
     <string name="settings_help_vu_aot">开启 VU1 重编译器时可能更快。不支持的代码会自动使用普通编译器。</string>
+    <string name="settings_ee_precompile">预先准备游戏代码</string>
+    <string name="settings_ee_precompile_desc">在需要之前编译已知的游戏代码</string>
+    <string name="settings_help_ee_precompile">模拟器会记住游戏运行的代码，并提前编译：在游戏启动时以及帧与帧之间的空闲时间。从第二次启动开始，可能会消除短暂的卡顿。实验性功能。</string>
+    <string name="settings_ee_precompile_unlocked">“%1$s”现已在“%2$s”标签页中可用</string>
     <string name="settings_gs_back_thread">GS Back Thread</string>
     <string name="settings_gs_back_thread_desc">在第二个图形线程上进行 GS 的 Vulkan 渲染</string>
     <string name="settings_help_gs_back_thread">把 GS 命令解析和 Vulkan 渲染分到两个线程。需要 Vulkan（或 Software），且硬件回读模式不能是 Unsynchronized。在有 5 个及以上高性能核心的设备上可能更快，在 4 核 SoC 上可能更慢。</string>

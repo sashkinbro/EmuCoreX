@@ -79,6 +79,13 @@ data class AchievementsAccountProgressCache(
     val updatedAtMillis: Long
 )
 
+/** Code that is compiled before the game needs it. */
+data class AheadOfTimeSettings(
+    val vu1: Boolean = true,
+    val ee: Boolean = false,
+    val eeUnlocked: Boolean = false
+)
+
 data class SettingsSnapshot(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val customTheme: CustomThemeConfig = CustomThemeConfig.Default,
@@ -184,7 +191,7 @@ data class SettingsSnapshot(
     val enableInstantVu1: Boolean = true,
     val enableMtvu: Boolean = true,
     val enableIopThread: Boolean = true,
-    val enableVUAot: Boolean = true,
+    val aheadOfTime: AheadOfTimeSettings = AheadOfTimeSettings(),
     val enableGsBackThread: Boolean = false,
     val enableThreadPinning: Boolean = AppPreferences.DEFAULT_THREAD_PINNING,
     val enableFastCdvd: Boolean = false,
@@ -317,6 +324,9 @@ data class SettingsSnapshot(
     val gyroSmoothing: Int get() = gyro.smoothing
     val gyroInvertX: Boolean get() = gyro.invertX
     val gyroInvertY: Boolean get() = gyro.invertY
+    val enableVUAot: Boolean get() = aheadOfTime.vu1
+    val enableEePrecompile: Boolean get() = aheadOfTime.ee
+    val eePrecompileUnlocked: Boolean get() = aheadOfTime.eeUnlocked
     val gyroStickTarget: Int get() = gyro.stickTarget
     val lightGunAim: Int get() = gyro.lightGunAim
     val lightGunCursorEnabled: Boolean get() = gyro.lightGunCursorEnabled
@@ -551,7 +561,7 @@ class AppPreferences(private val context: Context) {
             "eeFpuRoundMode", "vu0RoundMode", "vu1RoundMode", "eeFpuClampingMode",
             "vu0ClampingMode", "vu1ClampingMode", "enableGameFixes", "autoGsHardwareFixes", "enableEeTimingHack",
             "enableWaitLoopSpeedhack", "enableIntcStatSpeedhack", "enableVuFlagHack",
-            "enableInstantVu1", "enableMtvu", "enableIopThread", "enableVUAot", "enableGsBackThread", "enableThreadPinning", "enableFastCdvd",
+            "enableInstantVu1", "enableMtvu", "enableIopThread", "enableVUAot", "enableEePrecompile", "enableGsBackThread", "enableThreadPinning", "enableFastCdvd",
             "hwDownloadMode", "frameSkip", "skipDuplicateFrames", "lowLatencyMode", "displayResolution", "textureFiltering",
             "trilinearFiltering", "blendingAccuracy", "texturePreloading",
             "textureReplacementsEnabled", "textureReplacementsAsync", "textureReplacementsPrecache", "textureUpscaleMode",
@@ -1036,6 +1046,8 @@ class AppPreferences(private val context: Context) {
         private val ENABLE_MTVU = booleanPreferencesKey("enable_mtvu")
         private val ENABLE_IOP_THREAD = booleanPreferencesKey("enable_iop_thread")
         private val ENABLE_VU_AOT = booleanPreferencesKey("enable_vu_aot")
+        private val ENABLE_EE_PRECOMPILE = booleanPreferencesKey("enable_ee_precompile")
+        private val EE_PRECOMPILE_UNLOCKED = booleanPreferencesKey("ee_precompile_unlocked")
         private val ENABLE_GS_BACK_THREAD = booleanPreferencesKey("enable_gs_back_thread")
         private val ENABLE_THREAD_PINNING = booleanPreferencesKey("enable_thread_pinning")
         private val ENABLE_FAST_CDVD = booleanPreferencesKey("enable_fast_cdvd")
@@ -2713,7 +2725,11 @@ class AppPreferences(private val context: Context) {
                 enableInstantVu1 = prefs[ENABLE_INSTANT_VU1] ?: true,
                 enableMtvu = prefs[ENABLE_MTVU] ?: true,
                 enableIopThread = prefs[ENABLE_IOP_THREAD] ?: true,
-                enableVUAot = prefs[ENABLE_VU_AOT] ?: true,
+                aheadOfTime = AheadOfTimeSettings(
+                    vu1 = prefs[ENABLE_VU_AOT] ?: true,
+                    ee = prefs[ENABLE_EE_PRECOMPILE] ?: false,
+                    eeUnlocked = prefs[EE_PRECOMPILE_UNLOCKED] ?: false
+                ),
                 enableGsBackThread = prefs[ENABLE_GS_BACK_THREAD] ?: false,
                 enableThreadPinning = prefs[ENABLE_THREAD_PINNING] ?: DEFAULT_THREAD_PINNING,
                 enableFastCdvd = prefs[ENABLE_FAST_CDVD] ?: false,
@@ -4144,6 +4160,19 @@ class AppPreferences(private val context: Context) {
 
     suspend fun setEnableVUAot(enabled: Boolean) {
         context.dataStore.edit { it[ENABLE_VU_AOT] = enabled }
+    }
+
+    val enableEePrecompile: Flow<Boolean> = context.dataStore.data.map { prefs ->
+        prefs[ENABLE_EE_PRECOMPILE] ?: false
+    }.distinctUntilChanged()
+
+    suspend fun setEnableEePrecompile(enabled: Boolean) {
+        context.dataStore.edit { it[ENABLE_EE_PRECOMPILE] = enabled }
+    }
+
+    // The option stays out of the settings until the studio's card is tapped five times.
+    suspend fun unlockEePrecompile() {
+        context.dataStore.edit { it[EE_PRECOMPILE_UNLOCKED] = true }
     }
 
     val enableGsBackThread: Flow<Boolean> = context.dataStore.data.map { prefs ->
@@ -5689,6 +5718,7 @@ class AppPreferences(private val context: Context) {
             put("enableMtvu", prefs[ENABLE_MTVU] ?: true)
             put("enableIopThread", prefs[ENABLE_IOP_THREAD] ?: true)
             put("enableVUAot", prefs[ENABLE_VU_AOT] ?: true)
+            put("enableEePrecompile", prefs[ENABLE_EE_PRECOMPILE] ?: false)
             put("enableGsBackThread", prefs[ENABLE_GS_BACK_THREAD] ?: false)
             put("enableThreadPinning", prefs[ENABLE_THREAD_PINNING] ?: DEFAULT_THREAD_PINNING)
             put("enableFastCdvd", prefs[ENABLE_FAST_CDVD] ?: false)
@@ -6271,6 +6301,7 @@ class AppPreferences(private val context: Context) {
             prefs[ENABLE_MTVU] = json.optBoolean("enableMtvu", true)
             prefs[ENABLE_IOP_THREAD] = json.optBoolean("enableIopThread", true)
             prefs[ENABLE_VU_AOT] = json.optBoolean("enableVUAot", true)
+            prefs[ENABLE_EE_PRECOMPILE] = json.optBoolean("enableEePrecompile", false)
             prefs[ENABLE_GS_BACK_THREAD] = json.optBoolean("enableGsBackThread", false)
             prefs[ENABLE_THREAD_PINNING] = json.optBoolean("enableThreadPinning", DEFAULT_THREAD_PINNING)
             prefs[ENABLE_FAST_CDVD] = json.optBoolean("enableFastCdvd", false)

@@ -2949,6 +2949,10 @@
     <string name="settings_vu_aot">VU1 AOT 컴파일러</string>
     <string name="settings_vu_aot_desc">자주 쓰이는 VU1 코드를 최적화합니다</string>
     <string name="settings_help_vu_aot">VU1 리컴파일러를 켜면 빨라질 수 있습니다. 지원하지 않는 코드에는 자동으로 일반 컴파일러를 사용합니다.</string>
+    <string name="settings_ee_precompile">게임 코드 미리 준비</string>
+    <string name="settings_ee_precompile_desc">알려진 게임 코드를 필요해지기 전에 컴파일합니다</string>
+    <string name="settings_help_ee_precompile">에뮬레이터가 게임이 실행하는 코드를 기억해 두었다가 시작할 때와 프레임 사이의 남는 시간에 미리 컴파일합니다. 두 번째 실행부터 짧은 끊김이 줄어들 수 있습니다. 실험적 기능입니다.</string>
+    <string name="settings_ee_precompile_unlocked">이제 ‘%2$s’ 탭에서 ‘%1$s’ 기능을 사용할 수 있습니다</string>
     <string name="settings_gs_back_thread">GS Back Thread</string>
     <string name="settings_gs_back_thread_desc">GS의 Vulkan 렌더링을 두 번째 그래픽 스레드에서 처리합니다</string>
     <string name="settings_help_gs_back_thread">GS 명령 해석과 Vulkan 렌더링을 두 스레드로 나눕니다. Vulkan(또는 Software)이 필요하며, 하드웨어 읽기 방식이 Unsynchronized이면 사용할 수 없습니다. 고성능 코어가 5개 이상인 기기에서는 빨라질 수 있지만 4코어 SoC에서는 느려질 수 있습니다.</string>

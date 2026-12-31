@@ -2949,6 +2949,10 @@
     <string name="settings_vu_aot">VU1 AOTコンパイラー</string>
     <string name="settings_vu_aot_desc">よく使われるVU1のコードを最適化します</string>
     <string name="settings_help_vu_aot">VU1のリコンパイラーがオンのときに速くなることがあります。対応しないコードには、自動で通常のコンパイラーを使います。</string>
+    <string name="settings_ee_precompile">ゲームコードの事前準備</string>
+    <string name="settings_ee_precompile_desc">既知のゲームコードを必要になる前にコンパイルします</string>
+    <string name="settings_help_ee_precompile">ゲームが実行するコードを記憶し、起動時とフレーム間の空き時間に前もってコンパイルします。2回目の起動から短いカクつきが減ることがあります。実験的な機能です。</string>
+    <string name="settings_ee_precompile_unlocked">「%1$s」が「%2$s」タブで使えるようになりました</string>
     <string name="settings_gs_back_thread">GS Back Thread</string>
     <string name="settings_gs_back_thread_desc">GSのVulkan描画を2つ目のグラフィックススレッドで行います</string>
     <string name="settings_help_gs_back_thread">GSのコマンドの解析とVulkanの描画を、2つのスレッドに分けます。Vulkan（またはSoftware）が必要で、ハードウェアの読み戻しがUnsynchronizedのときは使えません。高性能コアが5つ以上ある端末では速くなることがありますが、4コアのSoCでは遅くなることがあります。</string>

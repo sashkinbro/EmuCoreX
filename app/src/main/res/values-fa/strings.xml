@@ -2965,6 +2965,10 @@
     <string name="settings_vu_aot">کامپایلر AOT برای VU1</string>
     <string name="settings_vu_aot_desc">کد پرکاربرد VU1 را بهینه می‌کند</string>
     <string name="settings_help_vu_aot">با روشن بودن بازکامپایلر VU1 ممکن است سرعت را بیشتر کند. کد پشتیبانی‌نشده را کامپایلر عادی انجام می‌دهد.</string>
+    <string name="settings_ee_precompile">کد آمادهٔ بازی</string>
+    <string name="settings_ee_precompile_desc">کد شناخته‌شدهٔ بازی را پیش از نیاز کامپایل می‌کند</string>
+    <string name="settings_help_ee_precompile">شبیه‌ساز کدی را که بازی اجرا می‌کند به خاطر می‌سپارد و آن را از پیش کامپایل می‌کند: هنگام شروع بازی و در زمان آزاد بین فریم‌ها. از اجرای دوم به بعد می‌تواند گیرهای کوتاه را برطرف کند. آزمایشی.</string>
+    <string name="settings_ee_precompile_unlocked">«%1$s» اکنون در زبانهٔ «%2$s» در دسترس است</string>
     <string name="settings_gs_back_thread">GS Back Thread</string>
     <string name="settings_gs_back_thread_desc">رندر GS با Vulkan را در رشتهٔ گرافیکی دوم اجرا می‌کند</string>
     <string name="settings_help_gs_back_thread">خواندن دستورهای GS و رندر Vulkan را بین دو رشته تقسیم می‌کند. به Vulkan (یا Software) نیاز دارد و با حالت Unsynchronized برای دانلودهای سخت‌افزاری کار نمی‌کند. در دستگاه‌های دارای 5 هستهٔ پرقدرت یا بیشتر ممکن است سرعت را زیاد و در پردازنده‌های 4 هسته‌ای کم کند.</string>

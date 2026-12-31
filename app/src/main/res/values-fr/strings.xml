@@ -2952,6 +2952,10 @@
     <string name="settings_vu_aot">Compilateur AOT de VU1</string>
     <string name="settings_vu_aot_desc">Optimise le code de VU1 le plus utilisé</string>
     <string name="settings_help_vu_aot">Peut accélérer les jeux quand le recompilateur de VU1 est activé. Le code non pris en charge passe par le compilateur normal.</string>
+    <string name="settings_ee_precompile">Code du jeu préparé</string>
+    <string name="settings_ee_precompile_desc">Compile le code connu du jeu avant qu’il soit nécessaire</string>
+    <string name="settings_help_ee_precompile">L’émulateur mémorise le code qu’un jeu exécute et le compile à l’avance : au démarrage et pendant le temps libre entre les images. Dès le deuxième lancement, cela peut supprimer de courtes saccades. Expérimental.</string>
+    <string name="settings_ee_precompile_unlocked">« %1$s » est maintenant disponible dans l’onglet « %2$s »</string>
     <string name="settings_gs_back_thread">GS Back Thread</string>
     <string name="settings_gs_back_thread_desc">Effectue le rendu Vulkan du GS dans un second thread graphique</string>
     <string name="settings_help_gs_back_thread">Répartit entre deux threads la lecture des commandes du GS et le rendu Vulkan. Il faut Vulkan (ou le rendu logiciel), et cette option ne fonctionne pas avec le mode de téléchargement Unsynchronized. Peut accélérer les jeux sur les appareils ayant au moins 5 cœurs puissants et les ralentir sur ceux à 4 cœurs.</string>

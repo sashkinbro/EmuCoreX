@@ -43,6 +43,7 @@ internal val emulationPreviews: List<Pair<Int, CustomPreview>> = listOf(
     R.string.settings_help_vu_flag_hack to vuFlagPreview.labeled(OFF_ON),
     R.string.settings_help_instant_vu1 to instantVu1Preview.labeled(OFF_ON),
     R.string.settings_help_vu_aot to vuAotPreview.labeled(OFF_ON),
+    R.string.settings_help_ee_precompile to eePrecompilePreview.labeled(OFF_ON),
 
     // Threads.
     R.string.settings_help_mtvu to mtvuPreview.labeled(OFF_ON),

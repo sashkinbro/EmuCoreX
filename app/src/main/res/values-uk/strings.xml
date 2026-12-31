@@ -2954,6 +2954,10 @@
     <string name="settings_vu_aot">AOT-компілятор VU1</string>
     <string name="settings_vu_aot_desc">Оптимізує код VU1, який виконується найчастіше</string>
     <string name="settings_help_vu_aot">Може підвищити швидкість, якщо ввімкнено рекомпілятор VU1. Код, який не підтримується, обробляє звичайний компілятор.</string>
+    <string name="settings_ee_precompile">Підготовлений код гри</string>
+    <string name="settings_ee_precompile_desc">Компілює відомий код гри ще до того, як він знадобиться</string>
+    <string name="settings_help_ee_precompile">Емулятор запам’ятовує, який код виконує гра, і компілює його наперед: під час запуску та у вільний час між кадрами. З другого запуску це може прибрати короткі ривки. Експериментальна функція.</string>
+    <string name="settings_ee_precompile_unlocked">«%1$s» тепер є у вкладці «%2$s»</string>
     <string name="settings_gs_back_thread">GS Back Thread</string>
     <string name="settings_gs_back_thread_desc">Виконувати рендеринг GS через Vulkan у другому графічному потоці</string>
     <string name="settings_help_gs_back_thread">Розділяє розбір команд GS і рендеринг Vulkan на два потоки. Потрібен Vulkan (або Software); не працює з режимом зчитування Unsynchronized. Може прискорити ігри на пристроях із 5 і більше продуктивними ядрами або сповільнити їх на 4-ядерних SoC.</string>

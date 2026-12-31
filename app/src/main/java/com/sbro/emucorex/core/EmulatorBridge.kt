@@ -390,6 +390,7 @@ object EmulatorBridge {
         mtvu: Boolean = true,
         enableIopThread: Boolean = true,
         enableVUAot: Boolean = true,
+        enableEePrecompile: Boolean = false,
         enableGsBackThread: Boolean = false,
         enableThreadPinning: Boolean = AppPreferences.DEFAULT_THREAD_PINNING,
         enableFastBoot: Boolean = true,
@@ -679,6 +680,7 @@ object EmulatorBridge {
                 add(settingOp("EmuCore/Speedhacks", "vuThread", "bool", directMtvu.toString()))
                 add(settingOp("EmuCore/Speedhacks", "iopThread", "bool", enableIopThread.toString()))
                 add(settingOp("EmuCore/CPU/Recompiler", "EnableVUAot", "bool", enableVUAot.toString()))
+                add(settingOp("EmuCore/CPU/Recompiler", "EnableEEPrecompile", "bool", enableEePrecompile.toString()))
                 add(settingOp("EmuCore/Speedhacks", "vu1Instant", "bool", instantVu1.toString()))
                 add(settingOp("EmuCore", "EnableThreadPinning", "bool", enableThreadPinning.toString()))
                 add(settingOp("EmuCore", "EnableFastBoot", "bool", enableFastBoot.toString()))

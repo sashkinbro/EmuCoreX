@@ -2950,6 +2950,10 @@
     <string name="settings_vu_aot">VU1 AOT derleyicisi</string>
     <string name="settings_vu_aot_desc">Sık kullanılan VU1 kodunu optimize eder</string>
     <string name="settings_help_vu_aot">VU1 recompiler açıkken hızı artırabilir. Desteklenmeyen kodu normal derleyici işler.</string>
+    <string name="settings_ee_precompile">Hazırlanmış oyun kodu</string>
+    <string name="settings_ee_precompile_desc">Bilinen oyun kodunu gerekmeden önce derler</string>
+    <string name="settings_help_ee_precompile">Emülatör bir oyunun hangi kodu çalıştırdığını hatırlar ve onu önceden derler: açılışta ve kareler arasındaki boş zamanda. İkinci açılıştan itibaren kısa takılmaları giderebilir. Deneyseldir.</string>
+    <string name="settings_ee_precompile_unlocked">“%1$s” artık “%2$s” sekmesinde</string>
     <string name="settings_gs_back_thread">GS Back Thread</string>
     <string name="settings_gs_back_thread_desc">Vulkan ile GS render işlemini ikinci bir grafik iş parçacığında çalıştırır</string>
     <string name="settings_help_gs_back_thread">GS komutlarının çözümlenmesini ve Vulkan render işlemini iki iş parçacığına böler. Vulkan (veya Software) gerektirir ve “Unsynchronized” okuma moduyla çalışmaz. En az 5 performans çekirdeği olan cihazlarda oyunları hızlandırabilir, 4 çekirdekli yongalarda yavaşlatabilir.</string>

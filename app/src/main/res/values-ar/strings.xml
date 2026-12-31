@@ -2954,6 +2954,10 @@
     <string name="settings_vu_aot">مترجم AOT لوحدة VU1</string>
     <string name="settings_vu_aot_desc">يحسّن كود VU1 الأكثر استخدامًا</string>
     <string name="settings_help_vu_aot">قد يزيد السرعة عند تفعيل معيد تجميع VU1. الكود غير المدعوم يتولاه المترجم العادي تلقائيًا.</string>
+    <string name="settings_ee_precompile">شيفرة اللعبة المُجهَّزة</string>
+    <string name="settings_ee_precompile_desc">يترجم شيفرة اللعبة المعروفة قبل الحاجة إليها</string>
+    <string name="settings_help_ee_precompile">يتذكر المحاكي الشيفرة التي تشغّلها اللعبة ويترجمها مسبقًا: عند بدء اللعبة وفي الوقت الفارغ بين الإطارات. قد يزيل ذلك التقطعات القصيرة بدءًا من التشغيل الثاني. ميزة تجريبية.</string>
+    <string name="settings_ee_precompile_unlocked">أصبح «%1$s» متاحًا الآن في تبويب «%2$s»</string>
     <string name="settings_gs_back_thread">GS Back Thread</string>
     <string name="settings_gs_back_thread_desc">تشغيل رسم GS عبر Vulkan في خيط رسوميات ثانٍ</string>
     <string name="settings_help_gs_back_thread">يقسم قراءة أوامر GS والرسم عبر Vulkan على خيطين. يتطلب Vulkan (أو Software) ولا يعمل مع وضع Unsynchronized لتنزيلات العتاد. قد يزيد السرعة على الأجهزة ذات 5 أنوية قوية أو أكثر، وقد يخفضها على المعالجات رباعية الأنوية.</string>

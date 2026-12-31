@@ -359,6 +359,35 @@ internal val vuAotPreview = CustomPreview(drawer = { c, w, h, t, after, _, _ ->
     EmuKit.readout(c, sideX(w, after), (gTop + gBottom) / 2f, if (after) "17" else "24", "ms", if (after) GREEN else CORAL, u, 8f)
 })
 
+/**
+ * Prepared game code: without it new code is compiled in the frame that needs it and the frame comes late; with it
+ * the same work is done in the time an earlier frame has to spare.
+ */
+internal val eePrecompilePreview = CustomPreview(drawer = { c, w, h, t, after, _, _ ->
+    Strip.setup(w, h, t, 1, 0.3f)
+    stripBase(c, w, h, TAGS_EE, COLORS_EE)
+    val u = Strip.u
+    val mid = Strip.laneTop(0) + Strip.laneH / 2f
+    beginContent(c)
+    frames(if (after) D_AOT_AFTER else D_AOT_BEFORE) { i, x ->
+        frameMarks(c, x)
+        if (!after && i == 2) {
+            work(c, 0, x, 0f, 0.3f, TEAL)
+            work(c, 0, x, 0.3f, 0.95f, AMBER)
+            EmuKit.gear(c, x + 0.625f * Strip.vs, mid, Strip.laneH * 0.22f, 0xE60B121B.toInt(), t * 0.6f)
+            work(c, 0, x, 0.95f, 1.38f, TEAL)
+        } else {
+            work(c, 0, x, 0f, 0.62f, TEAL, "EE")
+            if (after && i != 2) {
+                work(c, 0, x, 0.66f, 0.92f, AMBER)
+                EmuKit.gear(c, x + 0.79f * Strip.vs, mid, Strip.laneH * 0.16f, 0xE60B121B.toInt(), t * 0.6f)
+            }
+        }
+    }
+    endContent(c)
+    EmuKit.readout(c, sideX(w, after), h * 0.86f, if (after) "17" else "24", "ms", if (after) GREEN else CORAL, u, 8f)
+})
+
 private val TAGS_VU1_GS = arrayOf("VU1", "GS")
 private val COLORS_VU1_GS = intArrayOf(AMBER, BLUE)
 private val D_112 = floatArrayOf(1.12f)

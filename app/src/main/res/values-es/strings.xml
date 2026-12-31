@@ -973,6 +973,10 @@
     <string name="settings_gamepad_assignment_reset">Volver a la asignación automática</string>
     <string name="settings_help_gamepad_external_player_one">Déjalo activado si conectas la consola portátil a un televisor: el mando Bluetooth o USB pasa a ser el Jugador 1 y los controles integrados, el Jugador 2. Desactívalo si en el multijugador local quieres que los controles integrados sigan siendo el Jugador 1.</string>
     <string name="settings_emulation_tab">Emulación</string>
+    <string name="settings_ee_precompile">Código del juego preparado</string>
+    <string name="settings_ee_precompile_desc">Compila el código conocido del juego antes de que haga falta</string>
+    <string name="settings_help_ee_precompile">El emulador recuerda qué código ejecuta un juego y lo compila por adelantado: al iniciar y en el tiempo libre entre fotogramas. A partir del segundo inicio puede eliminar tirones breves. Experimental.</string>
+    <string name="settings_ee_precompile_unlocked">«%1$s» ya está disponible en la pestaña «%2$s»</string>
     <string name="settings_fixes_tab">Correcciones</string>
     <string name="settings_library_tab">Biblioteca</string>
     <string name="settings_rendering_section">Renderizado</string>

@@ -2950,6 +2950,10 @@
     <string name="settings_vu_aot">VU1 का AOT कंपाइलर</string>
     <string name="settings_vu_aot_desc">VU1 के बार-बार चलने वाले कोड को ऑप्टिमाइज़ करता है</string>
     <string name="settings_help_vu_aot">VU1 का रीकंपाइलर चालू होने पर रफ़्तार बढ़ सकती है। जो कोड सपोर्ट नहीं होता, उसे सामान्य कंपाइलर सँभालता है।</string>
+    <string name="settings_ee_precompile">तैयार गेम कोड</string>
+    <string name="settings_ee_precompile_desc">ज्ञात गेम कोड को ज़रूरत पड़ने से पहले कंपाइल करता है</string>
+    <string name="settings_help_ee_precompile">एमुलेटर याद रखता है कि गेम कौन सा कोड चलाता है और उसे पहले से कंपाइल करता है: गेम शुरू होते समय और फ़्रेम के बीच के खाली समय में। दूसरी बार चलाने से यह छोटे झटके हटा सकता है। प्रायोगिक।</string>
+    <string name="settings_ee_precompile_unlocked">“%1$s” अब “%2$s” टैब में उपलब्ध है</string>
     <string name="settings_gs_back_thread">GS Back Thread</string>
     <string name="settings_gs_back_thread_desc">GS की Vulkan रेंडरिंग को दूसरे ग्राफ़िक्स थ्रेड में चलाता है</string>
     <string name="settings_help_gs_back_thread">GS कमांड पढ़ने और Vulkan रेंडरिंग को दो थ्रेड में बाँटता है। इसके लिए Vulkan (या Software) रेंडरर चाहिए और यह हार्डवेयर डाउनलोड के Unsynchronized मोड के साथ नहीं चलता। 5 या ज़्यादा तेज़ कोर वाले डिवाइस पर रफ़्तार बढ़ सकती है, 4 कोर वाले SoC पर घट सकती है।</string>

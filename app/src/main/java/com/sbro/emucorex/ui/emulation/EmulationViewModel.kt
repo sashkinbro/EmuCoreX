@@ -5508,6 +5508,7 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
             mtvu = enableMtvu,
             enableIopThread = enableIopThread,
             enableVUAot = enableVUAot,
+            enableEePrecompile = preferences.enableEePrecompile.first(),
             enableGsBackThread = enableGsBackThread,
             enableThreadPinning = config.enableThreadPinning,
             enableFastBoot = config.enableFastBoot,

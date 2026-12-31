@@ -109,6 +109,8 @@ data class WorkerOptimizationUiState(
     val enableMtvu: Boolean = true,
     val enableIopThread: Boolean = true,
     val enableVUAot: Boolean = true,
+    val enableEePrecompile: Boolean = false,
+    val eePrecompileUnlocked: Boolean = false,
     val enableGsBackThread: Boolean = false
 )
 
@@ -351,6 +353,8 @@ data class SettingsUiState(
     val enableMtvu: Boolean get() = workerOptimizations.enableMtvu
     val enableIopThread: Boolean get() = workerOptimizations.enableIopThread
     val enableVUAot: Boolean get() = workerOptimizations.enableVUAot
+    val enableEePrecompile: Boolean get() = workerOptimizations.enableEePrecompile
+    val eePrecompileUnlocked: Boolean get() = workerOptimizations.eePrecompileUnlocked
     val enableGsBackThread: Boolean get() = workerOptimizations.enableGsBackThread
 
     val hwDownloadModeUserOverride: Boolean
@@ -604,6 +608,8 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                 enableMtvu = snapshot.enableMtvu,
                 enableIopThread = snapshot.enableIopThread,
                 enableVUAot = snapshot.enableVUAot,
+                enableEePrecompile = snapshot.enableEePrecompile,
+                eePrecompileUnlocked = snapshot.eePrecompileUnlocked,
                 enableGsBackThread = snapshot.enableGsBackThread
             ),
             enableThreadPinning = snapshot.enableThreadPinning,
@@ -1867,6 +1873,17 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    fun setEnableEePrecompile(enabled: Boolean) {
+        viewModelScope.launch {
+            preferences.setEnableEePrecompile(enabled)
+            EmulatorBridge.setSetting("EmuCore/CPU/Recompiler", "EnableEEPrecompile", "bool", enabled.toString())
+        }
+    }
+
+    fun unlockEePrecompile() {
+        viewModelScope.launch { preferences.unlockEePrecompile() }
+    }
+
     fun setEnableGsBackThread(enabled: Boolean) {
         viewModelScope.launch {
             markPerformancePresetCustom()
@@ -2604,6 +2621,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                 mtvu = _uiState.value.enableMtvu,
                 enableIopThread = _uiState.value.enableIopThread,
                 enableVUAot = _uiState.value.enableVUAot,
+                enableEePrecompile = _uiState.value.enableEePrecompile,
                 enableGsBackThread = _uiState.value.enableGsBackThread,
                 enableThreadPinning = _uiState.value.enableThreadPinning,
                 enableFastBoot = _uiState.value.enableFastBoot,

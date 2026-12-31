@@ -6,6 +6,7 @@ package com.sbro.emucorex.ui.settings
 import android.app.Activity
 import android.content.Context
 import android.view.Display
+import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -3495,6 +3496,23 @@ private fun SettingsListBuilder<SettingsTabEnv>.emulationTab() {
                     onResetToDefault = { viewModel.setEnableVUAot(defaults.enableVUAot) }
                 )
             }
+            if (uiState.eePrecompileUnlocked) {
+                row(
+                    "ee-precompile",
+                    searchAs(R.string.settings_ee_precompile, R.string.settings_ee_precompile_desc, R.string.settings_help_ee_precompile)
+                ) {
+                    ToggleItem(
+                        icon = Icons.Rounded.Speed,
+                        title = stringResource(R.string.settings_ee_precompile),
+                        subtitle = stringResource(R.string.settings_ee_precompile_desc),
+                        checked = uiState.enableEePrecompile && uiState.enableEeRecompiler,
+                        onCheckedChange = viewModel::setEnableEePrecompile,
+                        helpText = stringResource(R.string.settings_help_ee_precompile),
+                        onResetToDefault = { viewModel.setEnableEePrecompile(defaults.enableEePrecompile) },
+                        enabled = uiState.enableEeRecompiler
+                    )
+                }
+            }
             row(
                 "gs-back-thread",
                 searchAs(R.string.settings_gs_back_thread, R.string.settings_gs_back_thread_desc, R.string.settings_help_gs_back_thread)
@@ -4221,9 +4239,21 @@ private fun SettingsListBuilder<SettingsTabEnv>.aboutTab() {
                 )
             }
             row("about-studio", searchAs(R.string.settings_about_studio, R.string.settings_about_studio_desc)) {
+                var taps by remember { mutableIntStateOf(0) }
+                val unlocked = stringResource(
+                    R.string.settings_ee_precompile_unlocked,
+                    stringResource(R.string.settings_ee_precompile),
+                    stringResource(R.string.settings_emulation_tab)
+                )
                 AboutNote(
                     title = stringResource(R.string.settings_about_studio),
-                    body = stringResource(R.string.settings_about_studio_desc)
+                    body = stringResource(R.string.settings_about_studio_desc),
+                    onClick = {
+                        if (!uiState.eePrecompileUnlocked && ++taps == 5) {
+                            viewModel.unlockEePrecompile()
+                            Toast.makeText(context, unlocked, Toast.LENGTH_LONG).show()
+                        }
+                    }
                 )
             }
             row(

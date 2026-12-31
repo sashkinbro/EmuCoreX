@@ -2964,6 +2964,10 @@
     <string name="settings_vu_aot">Kompiler AOT VU1</string>
     <string name="settings_vu_aot_desc">Mengoptimalkan kode VU1 yang sering dipakai</string>
     <string name="settings_help_vu_aot">Bisa menaikkan kecepatan saat recompiler VU1 aktif. Kode yang tidak didukung diproses kompiler biasa.</string>
+    <string name="settings_ee_precompile">Kode game yang disiapkan</string>
+    <string name="settings_ee_precompile_desc">Mengompilasi kode game yang dikenal sebelum dibutuhkan</string>
+    <string name="settings_help_ee_precompile">Emulator mengingat kode yang dijalankan game dan mengompilasinya lebih dulu: saat game dimulai dan pada waktu luang di antara frame. Mulai peluncuran kedua, ini dapat menghilangkan patah-patah singkat. Eksperimental.</string>
+    <string name="settings_ee_precompile_unlocked">“%1$s” kini tersedia di tab “%2$s”</string>
     <string name="settings_gs_back_thread">GS Back Thread</string>
     <string name="settings_gs_back_thread_desc">Menjalankan rendering GS lewat Vulkan di thread grafis kedua</string>
     <string name="settings_help_gs_back_thread">Membagi pemrosesan perintah GS dan rendering Vulkan ke dua thread. Memerlukan Vulkan (atau Software) dan tidak bisa dipakai dengan mode pembacaan “Unsynchronized”. Bisa mempercepat game di perangkat dengan 5 inti performa atau lebih, atau memperlambatnya di chip 4 inti.</string>
