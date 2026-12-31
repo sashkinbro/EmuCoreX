@@ -5,9 +5,12 @@
 
 #include "Host/AudioStreamTypes.h"
 
+#include "common/Threading.h"
+
 #include <array>
 #include <atomic>
 #include <memory>
+#include <mutex>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -63,7 +66,7 @@ public:
 	__fi u32 GetBufferSize() const { return m_buffer_size; }
 	__fi u32 GetTargetBufferSize() const { return m_target_buffer_size; }
 	__fi u32 GetOutputVolume() const { return m_volume; }
-	__fi float GetNominalTempo() const { return m_nominal_rate; }
+	__fi float GetNominalTempo() const { return m_nominal_rate.load(std::memory_order_relaxed); }
 	__fi AudioExpansionMode GetExpansionMode() const { return m_parameters.expansion_mode; }
 	__fi bool IsExpansionEnabled() const { return m_parameters.expansion_mode != AudioExpansionMode::Disabled; }
 	__fi bool IsStretchEnabled() const { return m_stretch_enabled; }
@@ -77,6 +80,8 @@ public:
 
 	void SetOutputVolume(u32 volume);
 
+	/// With time stretching the chunk is only queued: the stretching is done by a thread of the stream. The emulated
+	/// machine, whose thread calls this, does not wait for it.
 	void WriteChunk(const SampleType* chunk);
 
 	void BeginWrite(SampleType** buffer_ptr, u32* num_frames);
@@ -160,6 +165,15 @@ private:
 
 	void ExpandAllocate();
 
+	void ProcessChunk(const SampleType* chunk);
+
+	// The thread that stretches (see WriteChunk). One thread adds chunks; they are taken under m_stretch_lock, by the
+	// stretching thread or, when the queue is full, by the one that adds.
+	void StartStretchThread();
+	void StopStretchThread();
+	void StretchThreadMain();
+	void ProcessQueuedChunks();
+
 	void StretchAllocate();
 	void StretchDestroy();
 	void StretchWriteBlock(const float* block);
@@ -185,7 +199,7 @@ private:
 	u32 m_stretch_reset = STRETCH_RESET_THRESHOLD;
 
 	u32 m_stretch_ok_count = 0;
-	float m_nominal_rate = 1.0f;
+	std::atomic<float> m_nominal_rate{1.0f};
 	float m_dynamic_target_usage = 0.0f;
 
 	u32 m_average_position = 0;
@@ -203,6 +217,24 @@ private:
 	std::unique_ptr<float[]> m_expand_buffer;
 	float* m_expand_output_buffer = nullptr;
 	u32 m_expand_buffer_pos = 0;
+
+	// 85 ms at 48 kHz. The thread is woken for every second chunk (2.7 ms).
+	static constexpr u32 STRETCH_QUEUE_CHUNKS = 64;
+	static constexpr u32 STRETCH_WAKE_CHUNKS = 2;
+
+	std::unique_ptr<SampleType[]> m_stretch_queue;
+	std::mutex m_stretch_lock;
+	Threading::Thread m_stretch_thread;
+	Threading::KernelSemaphore m_stretch_sema;
+	alignas(__cachelinesize) std::atomic<u32> m_stretch_added{0};
+	alignas(__cachelinesize) std::atomic<u32> m_stretch_taken{0};
+	std::atomic<bool> m_stretch_sleeping{false};
+	std::atomic<bool> m_stretch_quit{false};
+
+#if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
+	friend struct AudioStreamOracle;
+	bool m_stretch_inline = false; // stretches in WriteChunk, as without the thread
+#endif
 };
 
 template <AudioExpansionMode mode, AudioStream::ReadChannel c0, AudioStream::ReadChannel c1, AudioStream::ReadChannel c2,

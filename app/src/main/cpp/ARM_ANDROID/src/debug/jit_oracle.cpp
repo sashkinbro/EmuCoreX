@@ -76,6 +76,8 @@ extern "C" void EmuCoreXOracleGetEeSuperblockColdMetrics(u64* cold_blocks, u64* 
 #include "arm64/cpuRegistersPack-arm64.h"
 #include "R3000A.h"
 #include "SoundTouch.h"
+#include "sound_stream_oracle.h"
+#include "VMManager.h"
 
 extern int g_vifRecentRule;
 namespace IopThread { extern int g_iopLagWaitRule; }
@@ -2535,6 +2537,7 @@ void VUSharedTransferBenchmarks()
 #include "jit_oracle_vuaot_mem_rand.inl"
 #include "jit_oracle_gif_kick_rand.inl"
 #include "jit_oracle_sound_stretch.inl"
+#include "jit_oracle_sound_thread.inl"
 #include "jit_oracle_vuaot_clip.inl"
 #include "jit_oracle_vu_persist.inl"
 #include "jit_oracle_vuaot_jump_rand.inl"
@@ -13261,6 +13264,8 @@ extern "C" __attribute__((visibility("default"))) int EmuCoreXRunJitOracle(const
     }
     else if (std::strcmp(suite, "sound-stretch") == 0)
         SoundStretchTests();
+    else if (std::strcmp(suite, "sound-thread") == 0)
+        SoundThreadTests();
     else if (std::strcmp(suite, "spu2-wait") == 0)
     {
         if (!SysMemory::Allocate()) Check(false, "allocate memory");

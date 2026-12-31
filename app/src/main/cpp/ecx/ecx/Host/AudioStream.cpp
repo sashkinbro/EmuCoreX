@@ -11,6 +11,7 @@
 #include "common/Console.h"
 #include "common/Error.h"
 #include "common/EcxDefs.h"
+#include "common/FPControl.h"
 #include "common/SettingsWrapper.h"
 #include "common/SmallString.h"
 #include "common/Timer.h"
@@ -56,6 +57,7 @@ AudioStream::AudioStream(u32 sample_rate, const AudioStreamParameters& parameter
 
 AudioStream::~AudioStream()
 {
+	StopStretchThread();
 	DestroyBuffer();
 }
 
@@ -448,6 +450,9 @@ void AudioStream::EmptyBuffer()
 		m_expand_buffer_pos = 0;
 	}
 
+	const std::lock_guard lock(m_stretch_lock);
+	m_stretch_taken.store(m_stretch_added.load(std::memory_order_relaxed), std::memory_order_relaxed);
+
 	if (IsStretchEnabled())
 	{
 		m_soundtouch->clear();
@@ -460,13 +465,15 @@ void AudioStream::EmptyBuffer()
 
 void AudioStream::SetNominalRate(float tempo)
 {
-	m_nominal_rate = tempo;
+	m_nominal_rate.store(tempo, std::memory_order_relaxed);
 }
 
 void AudioStream::UpdateTargetTempo(float tempo)
 {
 	if (!IsStretchEnabled())
 		return;
+
+	const std::lock_guard lock(m_stretch_lock);
 
 	// undo sqrt()
 	if (tempo)
@@ -492,8 +499,8 @@ void AudioStream::SetStretchEnabled(bool enabled)
 	if (!paused)
 		SetPaused(true);
 
-	DestroyBuffer();
 	StretchDestroy();
+	DestroyBuffer();
 	m_stretch_enabled = enabled;
 
 	AllocateBuffer();
@@ -581,6 +588,103 @@ void AudioStream::WriteChunk(const SampleType* chunk)
 		return;
 	}
 
+	if (!m_stretch_thread.Joinable())
+	{
+		ProcessChunk(chunk);
+		return;
+	}
+
+	const u32 added = m_stretch_added.load(std::memory_order_relaxed);
+	const u32 queued = added - m_stretch_taken.load(std::memory_order_acquire);
+	if (queued == STRETCH_QUEUE_CHUNKS) [[unlikely]]
+	{
+		// The thread did not get to run for a long time. The sound goes on here, in its order.
+		const std::lock_guard lock(m_stretch_lock);
+		ProcessQueuedChunks();
+		ProcessChunk(chunk);
+		return;
+	}
+
+	std::memcpy(&m_stretch_queue[(added % STRETCH_QUEUE_CHUNKS) * CHUNK_SIZE * NUM_INPUT_CHANNELS], chunk,
+		CHUNK_SIZE * NUM_INPUT_CHANNELS * sizeof(SampleType));
+
+	// Either this load sees that the thread goes to sleep, or the thread's look at the queue after its store sees the chunk.
+	m_stretch_added.store(added + 1, std::memory_order_seq_cst);
+	if (queued + 1 >= STRETCH_WAKE_CHUNKS && m_stretch_sleeping.load(std::memory_order_seq_cst) &&
+		m_stretch_sleeping.exchange(false, std::memory_order_seq_cst))
+	{
+		m_stretch_sema.Post();
+	}
+}
+
+void AudioStream::ProcessQueuedChunks()
+{
+	u32 taken = m_stretch_taken.load(std::memory_order_relaxed);
+	while (taken != m_stretch_added.load(std::memory_order_acquire))
+	{
+		ProcessChunk(&m_stretch_queue[(taken % STRETCH_QUEUE_CHUNKS) * CHUNK_SIZE * NUM_INPUT_CHANNELS]);
+		m_stretch_taken.store(++taken, std::memory_order_release);
+	}
+}
+
+void AudioStream::StretchThreadMain()
+{
+	Threading::SetNameOfCurrentThread("Audio stretch");
+
+	// Not the processors and the priority of the thread that made the stream. A chunk may wait for milliseconds.
+	const Threading::ThreadHandle self = Threading::ThreadHandle::GetForCallingThread();
+	self.SetAffinity(0);
+	self.SetNicePriority(-4);
+	FPControlRegister::SetCurrent(FPControlRegister::GetDefault().SetDenormalsAreZero(true).SetFlushToZero(true));
+
+	while (!m_stretch_quit.load(std::memory_order_acquire))
+	{
+		{
+			const std::lock_guard lock(m_stretch_lock);
+			ProcessQueuedChunks();
+		}
+
+		m_stretch_sleeping.store(true, std::memory_order_seq_cst);
+		const u32 queued = m_stretch_added.load(std::memory_order_seq_cst) - m_stretch_taken.load(std::memory_order_relaxed);
+		if ((queued >= STRETCH_WAKE_CHUNKS || m_stretch_quit.load(std::memory_order_seq_cst)) &&
+			m_stretch_sleeping.exchange(false, std::memory_order_seq_cst))
+		{
+			continue;
+		}
+		// Whoever takes the mark away posts, also when that was just now.
+		m_stretch_sema.Wait();
+	}
+}
+
+void AudioStream::StartStretchThread()
+{
+#if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
+	if (m_stretch_inline)
+		return;
+#endif
+	m_stretch_queue = std::make_unique<SampleType[]>(STRETCH_QUEUE_CHUNKS * CHUNK_SIZE * NUM_INPUT_CHANNELS);
+	m_stretch_added.store(0, std::memory_order_relaxed);
+	m_stretch_taken.store(0, std::memory_order_relaxed);
+	m_stretch_sleeping.store(false, std::memory_order_relaxed);
+	m_stretch_quit.store(false, std::memory_order_relaxed);
+	if (!m_stretch_thread.Start([this] { StretchThreadMain(); }))
+		m_stretch_queue.reset(); // WriteChunk does the work
+}
+
+void AudioStream::StopStretchThread()
+{
+	if (!m_stretch_thread.Joinable())
+		return;
+
+	m_stretch_quit.store(true, std::memory_order_seq_cst);
+	if (m_stretch_sleeping.exchange(false, std::memory_order_seq_cst))
+		m_stretch_sema.Post();
+	m_stretch_thread.Join();
+	m_stretch_queue.reset();
+}
+
+void AudioStream::ProcessChunk(const SampleType* chunk)
+{
 	if (IsExpansionEnabled())
 	{
 		// StretchWriteBlock() overwrites the staging buffer on output, so we need to copy into the expand buffer first.
@@ -636,10 +740,13 @@ void AudioStream::StretchAllocate()
 	m_average_available = 0;
 
 	m_staging_buffer_pos = 0;
+
+	StartStretchThread();
 }
 
 void AudioStream::StretchDestroy()
 {
+	StopStretchThread();
 	m_soundtouch.reset();
 }
 
