@@ -24,6 +24,7 @@
 #include "R3000A.h"
 #include "R5900.h"
 #include "SIO/Sio.h"
+#include "SPU2/spu2.h"
 #include "VMManager.h"
 
 
@@ -34,6 +35,7 @@
 #include "cpuinfo.h"
 
 #include <algorithm>
+#include <chrono>
 #include <fstream>
 #include <atomic>
 #include <mutex>
@@ -208,6 +210,22 @@ namespace IopThread
 			return from + static_cast<u64>(std::max<s64>(ran, 0));
 		}
 
+		// The sound is mixed when the IOP has nothing to run, not while the EE waits for it. A block of 32 samples is the cheapest
+		// for each sample, but on a slow core with many voices it takes as long as the lag bound (83 us).
+		bool MixIdleSound()
+		{
+			static u32 s_samples = 32;
+			const auto begin = std::chrono::steady_clock::now();
+			if (!SPU2::MixIdle(s_samples))
+				return false;
+			const auto took = std::chrono::steady_clock::now() - begin;
+			if (took > std::chrono::microseconds(60) && s_samples > 8)
+				s_samples /= 2;
+			else if (took < std::chrono::microseconds(30) && s_samples < 32)
+				s_samples *= 2;
+			return true;
+		}
+
 		// What the EE does with an item the IOP queued. A CallOnEE is run by the thread object.
 		void HandleI2EItem(const I2EItem& item)
 		{
@@ -253,6 +271,7 @@ namespace IopThread
 			{
 				params.run_slice = RunIopSliceThreaded;
 				params.has_event = [] { return iopEventAction; };
+				params.idle_work = MixIdleSound;
 				params.handle_i2e = HandleI2EItem;
 				params.on_hold_acquired = BooksFromThread;
 			}
@@ -272,6 +291,7 @@ namespace IopThread
 		void SetMode(IopThreadMode mode)
 		{
 			s_mode = mode;
+			SPU2::SetIdleMixing(mode == IopThreadMode::Threaded);
 			g_intEventTestShared = cpuEventTestFor(mode);
 		}
 

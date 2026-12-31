@@ -312,6 +312,8 @@ namespace IopThread
 			const u64 wm = m_ee.wm.load(std::memory_order_acquire);
 			if (WorkAvailable())
 				break;
+			if (m_params.idle_work && m_params.idle_work())
+				continue;
 			if (IdleTicks() - begin >= m_idle_spin_ticks)
 			{
 				m_sleep.sleeping.store(true, std::memory_order_seq_cst);

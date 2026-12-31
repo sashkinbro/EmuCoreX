@@ -250,6 +250,10 @@ namespace IopThread
 		/// work even with a zero budget.
 		std::function<bool()> has_event;
 
+		/// Optional. Work that can wait, a small piece at a time, asked for whenever there is nothing to run. True when a
+		/// piece was done. Nothing is told to the EE in the meantime, so a piece should be much shorter than the lag bound.
+		std::function<bool()> idle_work;
+
 		/// Optional. Receives the E2IKick bits raised since the last call.
 		std::function<void(u32 kicks)> apply_kicks;
 

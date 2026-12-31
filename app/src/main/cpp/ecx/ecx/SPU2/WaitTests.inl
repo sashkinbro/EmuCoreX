@@ -23,7 +23,7 @@ struct Result
 	std::vector<u64> seen; // (cycle << 32 | what) of everything the program can notice
 	std::vector<StereoOut32> sound;
 	std::vector<u8> state;
-	u32 updates = 0, interrupts = 0;
+	u32 updates = 0, interrupts = 0, idle = 0;
 	bool operator==(const Result& o) const
 	{
 		return seen == o.seen && state == o.state && sound.size() == o.sound.size() &&
@@ -106,8 +106,12 @@ static void Access(Rand& r, Result& result, bool irq)
 	}
 }
 
-static Result Run(u32 seed, int rule)
+// (idle: the thread of the IOP, which mixes what waits at times of its own)
+static Result Run(u32 seed, int rule, bool idle = false)
 {
+	SPU2::SetIdleMixing(idle);
+	Rand when{seed * 97u | 1u};
+	const u32 often = 1 + when(60);
 	Rand r{seed * 2654435761u | 1u};
 	for (int i = 0; i < 8; i++) r(2);
 	Result result;
@@ -172,6 +176,11 @@ static Result Run(u32 seed, int rule)
 			last_interrupts = psxHu32(0x1070);
 			last_chcr = chcr;
 		}
+		// Between two slices, which end with the events that are due.
+		if (idle && when(often) == 0)
+			for (u32 n = when(6); n; n--)
+				if (SPU2::MixIdle(8u << when(3)))
+					result.idle++;
 		if (r(busy) == 0)
 			Access(r, result, irq);
 	}
@@ -185,6 +194,7 @@ static Result Run(u32 seed, int rule)
 	add(&lClocks, sizeof(lClocks));
 	g_spu2TestOutput = nullptr;
 	g_spu2WaitRule = 0;
+	SPU2::SetIdleMixing(false);
 	return result;
 }
 } // namespace spu2wait
@@ -195,7 +205,7 @@ extern "C" void EmuCoreXOracleTestSpu2Wait(void (*check)(bool, const char*))
 	const auto count_env = std::getenv("SPU2_COUNT"), seed_env = std::getenv("SPU2_SEED");
 	const u32 count = count_env ? std::atoi(count_env) : 200, from = seed_env ? std::atoi(seed_env) : 1;
 	check(Run(from, 1) == Run(from, 1), "a program does the same every time");
-	u32 wrong = 0, updates[2] = {}, interrupts = 0;
+	u32 wrong = 0, wrong_idle = 0, idle = 0, updates[3] = {}, interrupts = 0;
 	const auto same_reads = [](const Result& a, const Result& b) { return a.seen == b.seen; };
 	for (u32 seed = from; seed < from + count; seed++)
 	{
@@ -203,6 +213,11 @@ extern "C" void EmuCoreXOracleTestSpu2Wait(void (*check)(bool, const char*))
 		updates[0] += one.updates;
 		updates[1] += wait.updates;
 		interrupts += one.interrupts;
+		const Result lazy = Run(seed, 0, true);
+		updates[2] += lazy.updates;
+		idle += lazy.idle;
+		if (!(one == lazy) && wrong_idle++ < 8)
+			std::printf("WAIT seed %u: idle mixing differs, seen %d state %d sound %zu/%zu\n", seed, one.seen == lazy.seen, one.state == lazy.state, one.sound.size(), lazy.sound.size());
 		if (one == wait || wrong++ >= 8)
 			continue;
 		size_t at = 0, state = 0, sound = 0;
@@ -214,7 +229,9 @@ extern "C" void EmuCoreXOracleTestSpu2Wait(void (*check)(bool, const char*))
 			std::printf(" (cycle %llu: %llx / cycle %llu: %llx)", one.seen[at] >> 32, one.seen[at] & 0xffffffff, wait.seen[at] >> 32, wait.seen[at] & 0xffffffff);
 		std::printf(" sound %zu of %zu/%zu, state byte %zu of %zu (a core is %zu)\n", sound, one.sound.size(), wait.sound.size(), state, one.state.size(), sizeof(V_Core));
 	}
-	std::printf("WAIT programs=%u wrong=%u updates %u -> %u, interrupts=%u\n", count, wrong, updates[0], updates[1], interrupts);
+	std::printf("WAIT programs=%u wrong=%u updates %u -> %u, interrupts=%u; idle: wrong=%u updates %u, %u pieces\n", count, wrong, updates[0], updates[1], interrupts, wrong_idle, updates[2], idle);
+	check(wrong_idle == 0, "a program of the IOP does not notice that the sound is mixed at idle times");
+	check(idle > count * 5 && updates[2] < updates[1], "the sound is mixed at idle times");
 	check(wrong == 0, "a program of the IOP does not notice the waiting");
 	check(updates[1] < updates[0] * 3 / 4, "the updates of the counters are fewer");
 	check(interrupts > count * 10, "the programs get interrupts");

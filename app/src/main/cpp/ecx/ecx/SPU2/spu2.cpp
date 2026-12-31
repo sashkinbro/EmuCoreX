@@ -446,11 +446,21 @@ void SPU2::CheckForConfigChanges(const EcxConfig& old_config)
 }
 
 #if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
+extern std::vector<StereoOut32>* g_spu2TestOutput;
 int g_spu2WaitRule = 0; // 1: never wait, 2: a refill of a stream may wait as well, 3: an access does not end the waiting
 #define WAIT_RULE(n) (g_spu2WaitRule != (n))
 #else
 #define WAIT_RULE(n) true
 #endif
+
+// How many samples may wait at most. More than a block of the mixer only where MixIdle() is called: elsewhere the wait would
+// make one long stop out of several short ones.
+static u32 s_longest_wait = SPU2_MIX_BLOCK;
+
+void SPU2::SetIdleMixing(bool enabled)
+{
+	s_longest_wait = enabled ? SPU2_MIX_BLOCK * 8 : SPU2_MIX_BLOCK;
+}
 
 u32 SPU2waitTicks()
 {
@@ -458,12 +468,34 @@ u32 SPU2waitTicks()
 	// else lives off this counter (DEV9async).
 	if (!WAIT_RULE(1) || s_psxmode || (PlayMode & 14) || EmuConfig.DEV9.EthEnable || EmuConfig.DEV9.HddEnable || !ACJV::GetGameId().empty())
 		return 1;
+	bool stream = false;
 	for (const V_Core& core : Cores)
+	{
 		if (core.IRQEnable || core.DMAICounter > 0 || core.InputDataTransferred)
 			return 1;
-	// A stream is refilled, and its end told, at every 0x80th sample.
+		stream |= core.InputDataLeft >= 0x100;
+	}
+	// A stream is refilled at every 0x80th sample, from memory that the IOP may change after that.
 	const u32 refill = ((0x80 - (OutPos & 0x7f)) & 0x7f) + 1;
-	return WAIT_RULE(2) ? std::min(refill, SPU2_MIX_BLOCK) : SPU2_MIX_BLOCK;
+	return stream && WAIT_RULE(2) ? std::min(refill, s_longest_wait) : s_longest_wait;
+}
+
+bool SPU2::MixIdle(u32 samples)
+{
+	// What would be told to the IOP has its own time, not the one when there is nothing else to do. (Its event comes with
+	// every sample then, so there is hardly anything to mix.)
+	if (SPU2waitTicks() == 1)
+		return false;
+	const s32 due = static_cast<s32>(psxRegs.cycle - static_cast<u32>(lClocks)) / 768;
+	if (due < static_cast<s32>(samples))
+		return false;
+#if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
+	if (!g_spu2TestOutput)
+#endif
+	if (!s_output_stream) // the machine is being closed
+		return false;
+	TimeUpdate(lClocks + samples * 768);
+	return true;
 }
 
 // After an access of the IOP: what it started may not be able to wait any more.

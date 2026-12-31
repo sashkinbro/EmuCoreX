@@ -58,6 +58,13 @@ void SetOutputPaused(bool paused);
 /// Clears output buffers in no-sync mode, prevents long delays after fast forwarding.
 void OnTargetSpeedChanged();
 
+/// The thread of the IOP makes the samples that wait when it has nothing else to do (MixIdle), so more of them may wait.
+void SetIdleMixing(bool enabled);
+
+/// Makes `samples` of the samples that wait, if there are as many and they concern nobody but the listener. The same
+/// sound and the same state as without it.
+bool MixIdle(u32 samples);
+
 /// Returns true if we're currently running in PSX mode.
 bool IsRunningPSXMode();
 
