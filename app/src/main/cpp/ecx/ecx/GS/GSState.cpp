@@ -1777,9 +1777,10 @@ extern "C" void EmuCoreXOraclePackSTQRGBA(const GIFPackedReg* input, GSVector4i*
 template <u32 prim>
 void GSState::KickPackedXYZ2Batch(const GIFPackedReg* RESTRICT r, u32 size)
 {
-	static_assert(prim == GS_TRIANGLESTRIP);
+	static_assert(prim == GS_TRIANGLESTRIP || prim == GS_TRIANGLEFAN);
+	constexpr bool strip = prim == GS_TRIANGLESTRIP; // a fan has no chunks
 #if defined(ARCH_ARM64)
-	if (!m_nativeres && size >= GSVertexKickKernel::kMinKernelVertices && AllScaleKickApplies<prim>()
+	if constexpr (strip) if (!m_nativeres && size >= GSVertexKickKernel::kMinKernelVertices && AllScaleKickApplies<prim>()
 #if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
 		&& s_gsXYZ2BatchMutation != 1
 #endif
@@ -1813,6 +1814,7 @@ void GSState::KickPackedXYZ2Batch(const GIFPackedReg* RESTRICT r, u32 size)
 #if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
 		if (s_gsXYZ2BatchMutation != 1)
 #endif
+		if constexpr (strip)
 		{
 			GSVector4i last0;
 			if (const u32 consumed = KickPackedStripChunkParsed<prim>(r + i, size - i, c, parser, last0, m1))
@@ -3827,11 +3829,11 @@ void GSState::Transfer(const u8* mem, u32 size)
 								#else
 									constexpr bool xyz2BatchEnabled = true;
 									#endif
-									// The setting for sprites only leaves the handlers of a strip as they are.
-									const bool xyz2StripTag = !GSConfig.UserHacks_DrawBuffering && xyz2BatchEnabled && path.nreg == 1 &&
-										path.GetReg(0) == GIF_REG_XYZ2 && m_env.PRIM.PRIM == GS_TRIANGLESTRIP &&
+									// The setting for sprites only leaves the handlers of triangles as they are.
+									const bool xyz2Tag = !GSConfig.UserHacks_DrawBuffering && xyz2BatchEnabled && path.nreg == 1 &&
+										path.GetReg(0) == GIF_REG_XYZ2 && (m_env.PRIM.PRIM == GS_TRIANGLESTRIP || m_env.PRIM.PRIM == GS_TRIANGLEFAN) &&
 										m_auto_flush_level != GSHWAutoFlushLevel::Enabled;
-									if (xyz2StripTag)
+									if (xyz2Tag)
 									{
 										const GIFPackedReg* vertex = (const GIFPackedReg*)mem;
 										mem += total * sizeof(GIFPackedReg);
@@ -3849,7 +3851,12 @@ void GSState::Transfer(const u8* mem, u32 size)
 												break;
 										}
 										if (total != 0)
-											KickPackedXYZ2Batch<GS_TRIANGLESTRIP>(vertex, total);
+										{
+											if (m_env.PRIM.PRIM == GS_TRIANGLESTRIP)
+												KickPackedXYZ2Batch<GS_TRIANGLESTRIP>(vertex, total);
+											else
+												KickPackedXYZ2Batch<GS_TRIANGLEFAN>(vertex, total);
+										}
 										break;
 									}
 								}

@@ -81,7 +81,7 @@ static std::vector<std::vector<GIFPackedReg>> MakeTagPrefixes(std::mt19937& rng)
         // At times a texture that is the frame, which the flushes on their own are about.
         if(rng()%6==0)write(0x06,(rng()%3?0x2000ull+rng()%3*0x100:0ull)|1ull<<14|6ull<<26|6ull<<30|1ull<<34);
         if(rng()%8==0)write(0x3f,0);
-        static constexpr u32 prims[]={4,4,4,4,4,4,3,6,5,1};
+        static constexpr u32 prims[]={4,4,4,4,4,5,5,3,6,1};
         if(rng()%4==0)write(0x00,prims[rng()%std::size(prims)]|(rng()%4?8:0)|(rng()%2?16:0)|(rng()%4?0:32)|(rng()%2?64:0)|(rng()%5?0:256));
         for(u32 tags=1+rng()%2;tags;--tags)
         {
