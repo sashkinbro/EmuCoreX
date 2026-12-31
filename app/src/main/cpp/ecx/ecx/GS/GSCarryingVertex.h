@@ -11,7 +11,8 @@
 // triples retain their own raw-Q policy and never enter these parsers.
 namespace GSCarryingVertex
 {
-    enum class Layout : u32 { NopTriple, STQPair, UVPair, RGBAPair, UVTriple, NopTripleXYZ2, RGBAPairXYZF2 };
+    enum class Layout : u32 { NopTriple, STQPair, UVPair, RGBAPair, UVTriple, NopTripleXYZ2, RGBAPairXYZF2,
+        Position }; // XYZ2 and nothing else: a tag of one register, only for the chunk kernels
     constexpr GSVertexKernels::PackedLayout KernelLayout(Layout l)
     {
         using K=GSVertexKernels::PackedLayout;
@@ -24,6 +25,7 @@ namespace GSCarryingVertex
             case Layout::UVTriple:return K::UvTripleXYZF2;
             case Layout::NopTripleXYZ2:return K::NopTripleXYZ2;
             case Layout::RGBAPairXYZF2:return K::PairRGBAQXYZF2;
+            case Layout::Position:return K::SingleXYZ2;
         }
         return K::NopTripleXYZF2;
     }
@@ -52,13 +54,13 @@ namespace GSCarryingVertex
 #endif
     };
     template<Layout L>
-    __forceinline_odr void Parse(const GIFPackedReg* r, const GIFPackedLayout& off, u64 uvfog,
+    __forceinline_odr void Parse(const GIFPackedReg* r, uint8x16_t raw, const GIFPackedLayout& off, u64 uvfog,
         const GSVector4i& carry, const Consts& k, GSVector4i& m0, GSVector4i& m1)
     {
         if constexpr (HasUV(L))
             uvfog = (uvfog & 0xffffffff00000000ull) | (r[off.off_a].U32[0] & 0x3fff) |
                 (static_cast<u64>(r[off.off_a].U32[1] & 0x3fff) << 16);
-        if constexpr (L == Layout::UVPair)
+        if constexpr (L == Layout::UVPair || L == Layout::Position)
             m0 = carry;
         else if constexpr (L == Layout::STQPair)
             m0 = GSVector4i::loadl(&r[off.off_a].U64[0]).upl64(carry.zwzw());
@@ -72,7 +74,6 @@ namespace GSCarryingVertex
             m0 = GSVector4i(vreinterpretq_s32_u8(vqtbl2q_u8(table, k.colour)));
             if constexpr (is_nop_triple) m0.U32[3] = NormalizeQ(m0.U32[3]);
         }
-        const uint8x16_t raw = vld1q_u8(reinterpret_cast<const u8*>(r + off.off_xyz));
         if constexpr (XYZF(L))
         {
             const uint8x16x2_t table = {{raw, vreinterpretq_u8_u32(vshrq_n_u32(vreinterpretq_u32_u8(raw),4))}};
@@ -82,6 +83,12 @@ namespace GSCarryingVertex
         else
             m1 = GSVector4i(vreinterpretq_s32_u64(vsetq_lane_u64(uvfog,
                 vreinterpretq_u64_u8(vqtbl1q_u8(raw,k.xyz)),1)));
+    }
+    template<Layout L>
+    __forceinline_odr void Parse(const GIFPackedReg* r, const GIFPackedLayout& off, u64 uvfog,
+        const GSVector4i& carry, const Consts& k, GSVector4i& m0, GSVector4i& m1)
+    {
+        Parse<L>(r, vld1q_u8(reinterpret_cast<const u8*>(r + off.off_xyz)), off, uvfog, carry, k, m0, m1);
     }
     __forceinline_odr void ClampDepth(GSVector4i& m1, GSLimit24BitDepth mode)
     {
@@ -97,9 +104,9 @@ namespace GSCarryingVertex
         Consts constants;
         GSLimit24BitDepth depth;
         template<GSLimit24BitDepth D>
-        __forceinline_odr void DecodeRow(const GIFPackedReg* r,GSVertex& output) const
+        __forceinline_odr void DecodeRow(const GIFPackedReg* r,uint32x4_t xyz,GSVertex& output) const
         {
-            GSVector4i m0,m1;Parse<L>(r,off,uvfog,carry,constants,m0,m1);
+            GSVector4i m0,m1;Parse<L>(r,vreinterpretq_u8_u32(xyz),off,uvfog,carry,constants,m0,m1);
             ClampDepth(m1,D);output.m[0]=m0;output.m[1]=m1;
         }
         template<GSLimit24BitDepth D,bool observe=false>
@@ -107,16 +114,21 @@ namespace GSCarryingVertex
             u64* sideXY,u64* sideMeta,const GSStripKickKernel::Bounds& bounds,s32 ofx,s32 ofy) const
         {
             u32 i=0;
+            const u32 stride=off.stride,xyzAt=off.off_xyz; // the vertices may alias the parser as far as the compiler knows
+            const GIFPackedReg* row=r;
             // Every classified Rows consumer shares the same bounded raw-XYZ
             // mirror; DecodeRow retains each layout's carried vertex fields.
             {
                 const auto mirror=GSStripKickKernel::MakeMirrorBounds(bounds,ofx,ofy);
                 for(const u32 quads=count&~3u;i<quads;i+=4)
                 {
-                    for(u32 j=0;j<4;++j)DecodeRow<D>(r+(i+j)*off.stride,provisional[i+j]);
-                    GSStripKickKernel::BuildMirrorQuad<observe>(vld1q_u32(r[(i+0)*off.stride+off.off_xyz].U32),
-                        vld1q_u32(r[(i+1)*off.stride+off.off_xyz].U32),vld1q_u32(r[(i+2)*off.stride+off.off_xyz].U32),
-                        vld1q_u32(r[(i+3)*off.stride+off.off_xyz].U32),mirror,sideXY+i,sideMeta+i);
+                    uint32x4_t p[4];
+                    for(u32 j=0;j<4;++j,row+=stride)
+                    {
+                        p[j]=vld1q_u32(row[xyzAt].U32);
+                        DecodeRow<D>(row,p[j],provisional[i+j]);
+                    }
+                    GSStripKickKernel::BuildMirrorQuad<observe>(p[0],p[1],p[2],p[3],mirror,sideXY+i,sideMeta+i);
                 }
                 if(i<count&&count>=4)
                 {
@@ -127,14 +139,14 @@ namespace GSCarryingVertex
 #if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
                     if constexpr(observe)++GSStripKickKernel::MirrorStats[2];
 #endif
-                    for(;i<count;++i)DecodeRow<D>(r+i*off.stride,provisional[i]);
+                    for(;i<count;++i,row+=stride)DecodeRow<D>(row,vld1q_u32(row[xyzAt].U32),provisional[i]);
                     return;
                 }
             }
-            for(;i<count;++i)
+            for(;i<count;++i,row+=stride)
             {
-                const auto* row=r+i*off.stride;DecodeRow<D>(row,provisional[i]);
-                const auto& xyz=row[off.off_xyz];
+                const auto& xyz=row[xyzAt];
+                DecodeRow<D>(row,vld1q_u32(xyz.U32),provisional[i]);
                 const auto entry=GSStripKickKernel::MakeEntry(static_cast<s32>(xyz.XYZ2.X)-ofx,
                     static_cast<s32>(xyz.XYZ2.Y)-ofy,bounds);
                 sideXY[i]=entry.xy;sideMeta[i]=entry.meta|(static_cast<u64>(xyz.U32[3]&0x8000)<<45);

@@ -150,6 +150,68 @@ void GSStripKernelTests()
         Check(detectRing,"strip oracle detects omitted ring writeback");
         Check(detectPublication,"strip oracle detects missing current-vertex publication at a real Flush seam");
     }
+    // Games draw a lot with strips of four. What the ring still holds from earlier strips can belong to another offset, and only the
+    // vertices a primitive can still take decide whether a chunk may be taken.
+    {
+        std::array<bool,10> taken{};
+        for(u32 count=1;count<taken.size();++count)
+        {
+            auto packet=GSVertexPacket(count,true,false);Regular(packet,0);
+            EmuCoreXOracleSetGSPackedBatch(true,false);EmuCoreXOracleSetGSStripKernel(true,true,0);
+            state->Prepare(GS_TRIANGLESTRIP,true,false,false,false);state->Submit(packet,0);
+            u64 stats[4]{};EmuCoreXOracleGSStripKernelStats(stats);
+            taken[count]=stats[1]==count;
+        }
+        Check(!taken[3]&&std::all_of(taken.begin()+4,taken.end(),[](bool v){return v;}),"strips from four vertices up go through the kernel whole");
+
+        std::mt19937 rng(20261231u+static_cast<u32>(StressSalt()>>32));
+        u32 wrong=0;u64 shortChunks=0,shortVertices=0;
+        for(u32 program=0;program<600;++program)
+        {
+            constexpr u32 prims[]={GS_TRIANGLESTRIP,GS_TRIANGLESTRIP,GS_TRIANGLELIST,GS_SPRITE};
+            const u32 prim=prims[rng()%4];const bool fog=rng()&1,small=rng()&1;
+            struct Step{bool rewind;bool move;u64 offset;std::vector<GIFPackedReg> packet;};
+            std::vector<Step> steps(1+rng()%24);
+            u32 ofx=0,ofy=0;
+            for(auto& step:steps)
+            {
+                step.rewind=rng()%3!=0;step.move=rng()%3==0;
+                if(step.move)
+                {
+                    constexpr u32 offsets[]={0,0x8000,0x7000,0xffff,16,1000};
+                    ofx=offsets[rng()%6];ofy=offsets[rng()%6];
+                }
+                step.offset=ofx|(static_cast<u64>(ofy)<<32)|((step.move&&rng()%8==0)?0x0001000000010000ull:0);
+                const u32 count=1+rng()%9;
+                step.packet=GSVertexPacket(count,fog,false);
+                for(u32 i=0;i<count;++i)
+                {
+                    auto* v=step.packet.data()+1+i*3;
+                    const auto near=[&](u32 origin){return rng()%6?((origin+rng()%5*(rng()%2?16:7)+rng()%2*400)&0xffff):(rng()&0xffff);};
+                    v[2].U32[0]=(v[2].U32[0]&0xffff0000)|near(ofx);v[2].U32[1]=(v[2].U32[1]&0xffff0000)|near(ofy);
+                    if(rng()%7==0)v[2].U32[3]|=0x8000;
+                }
+            }
+            std::vector<u8> want,wantDraws;
+            for(u32 mode=0;mode<3;++mode)
+            {
+                EmuCoreXOracleSetGSPackedBatch(mode!=0,false);EmuCoreXOracleSetGSStripKernel(mode==2,true,0);
+                state->Prepare(prim,true,false,false,small);
+                for(const auto& step:steps)
+                {
+                    if(step.move)state->SetRawXYOffsetForStrip(step.offset);
+                    if(step.rewind)state->RewindForTrace(prim);
+                    state->Submit(step.packet,0);
+                }
+                if(!mode){want=state->Snapshot();wantDraws=state->draws;}
+                else if(state->Snapshot()!=want||state->draws!=wantDraws)++wrong;
+                if(mode==2){u64 stats[4]{};EmuCoreXOracleGSStripKernelStats(stats);shortChunks+=stats[0];shortVertices+=stats[1];}
+            }
+        }
+        std::printf("GS_STRIP_SHORT wrong=%u chunks=%llu vertices=%llu\n",wrong,static_cast<unsigned long long>(shortChunks),static_cast<unsigned long long>(shortVertices));
+        Check(wrong==0,"short strips, lists and sprites with an offset that moves between them leave the state of the staged path");
+        Check(shortChunks>2000,"most of them went through the kernel");
+    }
     std::printf("GS_STRIP_KERNEL chunks=%llu vertices=%llu directVectorCull=%llu candidateVectorCull=%llu\n",
         static_cast<unsigned long long>(kernelCalls),static_cast<unsigned long long>(kernelVertices),
         static_cast<unsigned long long>(directCulls),static_cast<unsigned long long>(candidateCulls));

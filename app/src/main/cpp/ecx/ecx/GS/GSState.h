@@ -54,6 +54,9 @@ private:
 	GIFPackedRegHandler m_fpGIFPackedRegHandlerXYZ[8][4] = {};
 
 	void CheckFlushes();
+	/// CheckFlushes() has something to compare. A vertex that is drawn settles it for all behind it: either the draw is flushed, and
+	/// nothing waits until the next primitive takes the registers over, or they are the same, and stay the same.
+	bool DrawChangePending() const { return m_dirty_gs_regs != 0 && m_index.tail > 0; }
 
 	void GIFPackedRegHandlerNull(const GIFPackedReg* RESTRICT r);
 	void GIFPackedRegHandlerRGBA(const GIFPackedReg* RESTRICT r);

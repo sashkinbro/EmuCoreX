@@ -11,7 +11,9 @@
 
 namespace GSStripKickKernel
 {
-    constexpr u32 kChunkVertices=128,kMinVertices=6;
+    constexpr u32 kChunkVertices=128;
+    // As many as the ring holds: a chunk writes all of it, and its last four vertices are one group for BuildMirrorQuad().
+    constexpr u32 kMinVertices=4;
     constexpr u64 kBandX=0x0fffffffull,kBandY=kBandX<<28,kOutcode=0xfull<<56,kAdc=1ull<<60;
     struct Bounds {s32 l,t,r,b;};
     struct Entry {u64 xy,meta;};
@@ -63,11 +65,6 @@ namespace GSStripKickKernel
     __forceinline_odr GSVector4i XY(u64 packed)
     {
         return GSVector4i(vreinterpretq_s32_u64(vdupq_n_u64(packed)));
-    }
-    __forceinline_odr GSVector4i NativeBBox(u64 a,u64 b,u64 c)
-    {
-        const GSVector4i raw=XY(a).runion(XY(b)).runion(XY(c));
-        return ((raw+GSVector4i(15,15,-1,-1))&GSVector4i(~15))+GSVector4i(0,0,1,1);
     }
 
 #if defined(ARCH_ARM64)
@@ -121,11 +118,13 @@ namespace GSStripKickKernel
     {
         uint8x16_t colourIndices={0,1,2,3,4,5,6,7,16,20,24,28,8,9,10,11};
         uint8x16_t fogIndices={0,1,4,5,24,25,26,255,255,255,255,255,28,255,255,255};
+        uint8x16_t xyzIndices={0,1,4,5,8,9,10,11,16,17,18,19,20,21,22,23}; // the position, then UV and FOG
         uint32x4_t qMin={0,0,0x00800000,0};
+        uint64x2_t uvfog;
     };
     template<bool fog,GSLimit24BitDepth depth>
-    __forceinline_odr void Decode(const GIFPackedReg* RESTRICT packet,GSVertex& output,
-        u64 uvfog,const ParseConstants& k)
+    __forceinline_odr void Decode(const GIFPackedReg* RESTRICT packet,uint32x4_t xyz,GSVertex& output,
+        const ParseConstants& k)
     {
         uint32x4_t stq=vld1q_u32(packet[0].U32);
         stq=vorrq_u32(stq,vandq_u32(vceqq_u32(stq,vdupq_n_u32(0)),k.qMin));
@@ -134,16 +133,14 @@ namespace GSStripKickKernel
         GSVector4i m1;
         if constexpr(fog)
         {
-            const uint8x16_t raw=vld1q_u8(reinterpret_cast<const u8*>(&packet[2]));
-            const uint8x16x2_t table={{raw,vreinterpretq_u8_u32(vshrq_n_u32(vreinterpretq_u32_u8(raw),4))}};
-            m1=GSVector4i(vreinterpretq_s32_u32(vsetq_lane_u32(static_cast<u32>(uvfog),
-                vreinterpretq_u32_u8(vqtbl2q_u8(table,k.fogIndices)),2)));
+            const uint8x16x2_t table={{vreinterpretq_u8_u32(xyz),vreinterpretq_u8_u32(vshrq_n_u32(xyz,4))}};
+            m1=GSVector4i(vreinterpretq_s32_u32(vcopyq_laneq_u32(vreinterpretq_u32_u8(vqtbl2q_u8(table,k.fogIndices)),2,
+                vreinterpretq_u32_u64(k.uvfog),0)));
         }
         else
         {
-            const GSVector4i xy=GSVector4i::loadl(&packet[2].U64[0]);
-            const GSVector4i z=GSVector4i::loadl(&packet[2].U64[1]);
-            m1=xy.upl16(xy.srl<4>()).upl32(z).upl64(GSVector4i::loadl(&uvfog));
+            const uint8x16x2_t table={{vreinterpretq_u8_u32(xyz),vreinterpretq_u8_u64(k.uvfog)}};
+            m1=GSVector4i(vreinterpretq_s32_u8(vqtbl2q_u8(table,k.xyzIndices)));
         }
         if constexpr(depth==GSLimit24BitDepth::PrioritizeUpper)
             m1.U32[1]=((m1.U32[1]>>8)&~0xffu)|(m1.U32[1]&0xffu);
@@ -157,15 +154,18 @@ namespace GSStripKickKernel
         GSVertex* RESTRICT provisional,u64* RESTRICT sideXY,u64* RESTRICT sideMeta,
         const Bounds& bounds,s32 ofx,s32 ofy,u64 uvfog)
     {
-        const ParseConstants constants;
+        ParseConstants constants;
+        constants.uvfog=vdupq_n_u64(uvfog);
         const MirrorBounds mirror=MakeMirrorBounds(bounds,ofx,ofy);
         u32 i=0;
-        for(const u32 quads=count&~3u;i<quads;i+=4)
+        const GIFPackedReg* RESTRICT row=packet;
+        for(const u32 quads=count&~3u;i<quads;i+=4,row+=4*3)
         {
-            for(u32 j=0;j<4;++j)Decode<fog,depth>(packet+(i+j)*3,provisional[i+j],uvfog,constants);
-            BuildMirrorQuad<observe>(vld1q_u32(packet[(i+0)*3+2].U32),
-                vld1q_u32(packet[(i+1)*3+2].U32),vld1q_u32(packet[(i+2)*3+2].U32),
-                vld1q_u32(packet[(i+3)*3+2].U32),mirror,sideXY+i,sideMeta+i);
+            const uint32x4_t p0=vld1q_u32(row[2].U32),p1=vld1q_u32(row[5].U32),p2=vld1q_u32(row[8].U32),p3=vld1q_u32(row[11].U32);
+            GSVertex* const out=provisional+i;
+            Decode<fog,depth>(row,p0,out[0],constants);Decode<fog,depth>(row+3,p1,out[1],constants);
+            Decode<fog,depth>(row+6,p2,out[2],constants);Decode<fog,depth>(row+9,p3,out[3],constants);
+            BuildMirrorQuad<observe>(p0,p1,p2,p3,mirror,sideXY+i,sideMeta+i);
         }
         if(i<count&&count>=4)
         {
@@ -178,13 +178,12 @@ namespace GSStripKickKernel
 #if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
             if constexpr(observe)++MirrorStats[2];
 #endif
-            for(;i<count;++i)Decode<fog,depth>(packet+i*3,provisional[i],uvfog,constants);
+            for(;i<count;++i,row+=3)Decode<fog,depth>(row,vld1q_u32(row[2].U32),provisional[i],constants);
             return;
         }
-        for(;i<count;++i)
+        for(;i<count;++i,row+=3)
         {
-            const auto* row=packet+i*3;
-            Decode<fog,depth>(row,provisional[i],uvfog,constants);
+            Decode<fog,depth>(row,vld1q_u32(row[2].U32),provisional[i],constants);
             const Entry entry=MakeEntry(static_cast<s32>(row[2].XYZ2.X)-ofx,
                 static_cast<s32>(row[2].XYZ2.Y)-ofy,bounds);
             sideXY[i]=entry.xy;sideMeta[i]=entry.meta|(static_cast<u64>(row[2].U32[3]&0x8000)<<45);
@@ -231,7 +230,9 @@ namespace GSStripKickKernel
         u64 xy0=seed[(xyTail-1)&3].xy,meta0=seed[(xyTail-1)&3].meta;
         u64 xy1=seed[(xyTail-2)&3].xy,meta1=seed[(xyTail-2)&3].meta;
         u64 xy2=0,meta2=0;
-        GSVector4i rect=GSVector4i::zero();accState=0;
+        // The corners of all that is accepted, still in 1/16: rounding them to pixels keeps their order, so once at the end does it.
+        int32x2_t low=vdup_n_s32(0x7fffffff),high=vdup_n_s32(-0x7fffffff-1);
+        const u32 firstIndex=itail;
         for(u32 i=0;i<count;++i)
         {
             xy2=xy1;meta2=meta1;xy1=xy0;meta1=meta0;xy0=sideXY[i];meta0=sideMeta[i];
@@ -298,10 +299,17 @@ namespace GSStripKickKernel
                 trace.Triangle(vertices,tail-3,itail,traceKey);
                 if constexpr(trackAcc)if(trace.valid)*accTouched=true;
             }
-            const GSVector4i draw=NativeBBox(xy0,xy1,sprite?xy1:xy2).sra32<4>()+GSVector4i(0,0,1,1);
-            if(accState)rect=rect.runion(draw);
-            else {rect=draw;accState=(itail==n)?2:1;}
+            const int32x2_t a=vcreate_s32(xy0),b=vcreate_s32(xy1);
+            low=vmin_s32(vmin_s32(low,a),b);high=vmax_s32(vmax_s32(high,a),b);
+            if constexpr(!sprite)
+            {
+                const int32x2_t c=vcreate_s32(xy2);
+                low=vmin_s32(low,c);high=vmax_s32(high,c);
+            }
         }
+        accState=itail==firstIndex?0:firstIndex==0?2:1;
+        const GSVector4i rect=accState?(GSVector4i(vcombine_s32(low,high))+GSVector4i(15,15,-1,-1)).sra32<4>()+GSVector4i(0,0,1,1):
+            GSVector4i::zero();
         if constexpr(writeRing)
             for(u32 i=count-4;i<count;++i)ring[(xyTail+i)&3]=XY(sideXY[i]);
         cursor.head=head;cursor.tail=tail;cursor.next=next;cursor.itail=itail;cursor.xy_tail=xyTail+count;

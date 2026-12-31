@@ -3,10 +3,8 @@
 // Include after the existing packed/strip/mirror/carrying helpers.
 extern "C" void EmuCoreXOracleSetGSNativeMirror(bool enabled,bool observe,u32 mutation);
 extern "C" void EmuCoreXOracleGSNativeMirrorStats(u64* values);
-#if defined(EMUCOREX_GS_FAMILY_MALI) || defined(EMUCOREX_GS_FAMILY_ADRENO)
 extern "C" void EmuCoreXOracleSetGSXYZ2Batch(bool enabled, bool observe, u32 mutation);
 extern "C" void EmuCoreXOracleGSXYZ2BatchStats(u64* values);
-#endif
 namespace GSNativeMirrorOracle
 {
     std::vector<GIFPackedReg> Singles(u32 count,bool fog=false,bool reglist=false,u32 shape=0,bool rawADC=false,bool forcedADC=false,u32 base=0)
@@ -137,9 +135,7 @@ void GSNativeMirrorTests()
 {
     using namespace GSNativeMirrorOracle;const auto saved=GSConfig;
     const ScopedGuard restore([&](){GSConfig=saved;EmuCoreXOracleSetGSNativeMirror(true,false,0);EmuCoreXOracleSetGSPackedBatch(true,false);EmuCoreXOracleSetGSStripKernel(true,false,0);
-#if defined(EMUCOREX_GS_FAMILY_MALI) || defined(EMUCOREX_GS_FAMILY_ADRENO)
         EmuCoreXOracleSetGSXYZ2Batch(true, false, 0);
-#endif
     });
     GSConfig.UserHacks_AutoFlush=GSHWAutoFlushLevel::Disabled;GSConfig.AutoFlushSW=false;GSConfig.UserHacks_ReadTCOnClose=false;GSConfig.UserHacks_Limit24BitDepth=GSLimit24BitDepth::Disabled;
     GSStripKernelOracle::CullTests();
@@ -200,7 +196,6 @@ void GSNativeMirrorTests()
     }
     Check(newStats[0]>0&&newStats[1]>0,"native single XYZ handler actually executes persistent mirror attempts and rejects");
     Check(oldStats[2]>0&&newStats[2]<oldStats[2],"native single persistent mirror eliminates actual repeated legacy vector rejection calls");
-#if defined(EMUCOREX_GS_FAMILY_MALI) || defined(EMUCOREX_GS_FAMILY_ADRENO)
     {
         const auto packet=Singles(129,false,false,0,true,false);
         u64 oldStats[5]{};
@@ -295,10 +290,9 @@ void GSNativeMirrorTests()
         EmuCoreXOracleSetGSXYZ2Batch(true,true,0);state->Submit(Singles(17),0);
         const auto dirtyActual=Capture(*state);
         u64 dirtyStats[5]{};EmuCoreXOracleGSXYZ2BatchStats(dirtyStats);
-        Check(dirtyReference==dirtyActual&&dirtyStats[0]==0&&dirtyStats[3]==0,
-            "GS dirty XYOFFSET with no pending draw keeps repeated XYZ2 tags on the exact scalar fallback");
+        Check(dirtyReference==dirtyActual&&dirtyStats[2]==0&&dirtyStats[3]==1&&dirtyStats[4]==17,
+            "GS dirty XYOFFSET with no pending draw has nothing to compare and takes repeated XYZ2 tags in one batch");
 
-#if defined(EMUCOREX_GS_FAMILY_MALI)
         // A dirty XYOFFSET prefix needs one scalar kick to run CheckFlushes;
         // later vertices in the same packed XYZ2 tag can use the direct kernel.
         bool dirtyPrefixParity=true;
@@ -317,9 +311,9 @@ void GSNativeMirrorTests()
             dirtyPrefixWork&=dirtyPrefixStats[2]==1&&dirtyPrefixStats[3]==1&&dirtyPrefixStats[4]==128;
         }
         Check(dirtyPrefixParity,
-            "Mali dirty-prefix XYZ2 suffix preserves full state and draw trace with and without leading ADC skips");
+            "dirty-prefix XYZ2 suffix preserves full state and draw trace with and without leading ADC skips");
         Check(dirtyPrefixWork,
-            "Mali dirty-prefix XYZ2 with pending draw scalar-kicks once then batches its 128-vertex suffix");
+            "dirty-prefix XYZ2 with pending draw scalar-kicks once then batches its 128-vertex suffix");
 
         const auto adcPrefix=Singles(129,false,false,0,true,false);
         Prepare(*state,GS_TRIANGLESTRIP);state->Submit(Scissor(1,1,500,500),0);
@@ -329,8 +323,8 @@ void GSNativeMirrorTests()
         EmuCoreXOracleSetGSXYZ2Batch(true,true,0);state->Submit(adcPrefix,0);
         const auto adcDirtyActual=Capture(*state);
         u64 adcDirtyStats[5]{};EmuCoreXOracleGSXYZ2BatchStats(adcDirtyStats);
-        Check(adcDirtyActual==adcDirtyReference&&adcDirtyStats[3]==0,
-            "Mali ADC-first XYZ2 keeps a non-XYOFFSET dirty prefix scalar when its first kick cannot flush it");
+        Check(adcDirtyActual==adcDirtyReference&&adcDirtyStats[2]==0&&adcDirtyStats[3]==1&&adcDirtyStats[4]==129,
+            "ADC-first XYZ2 with a dirty register and no pending draw goes in one batch");
 
         bool dirtySplitParity=true;
         for (const bool candidate:{false,true})
@@ -341,7 +335,7 @@ void GSNativeMirrorTests()
             if (!candidate) expected=splitResult; else dirtySplitParity&=splitResult==expected;
         }
         Check(dirtySplitParity,
-            "Mali dirty-prefix XYZ2 suffix keeps exact state and draw trace across split Transfer chunks");
+            "dirty-prefix XYZ2 suffix keeps exact state and draw trace across split Transfer chunks");
 
         bool dirtyFlushParity=true;
         const auto dirtyLarge=Singles(22000);
@@ -354,8 +348,7 @@ void GSNativeMirrorTests()
             if (!candidate) expected=flushResult; else dirtyFlushParity&=flushResult==expected;
         }
         Check(dirtyFlushParity,
-            "Mali dirty-prefix XYZ2 suffix preserves exact vertex-count flush state and draw trace");
-#endif
+            "dirty-prefix XYZ2 suffix preserves exact vertex-count flush state and draw trace");
 
         Prepare(*state,GS_TRIANGLESTRIP);
         EmuCoreXOracleSetGSXYZ2Batch(true,true,1);
@@ -371,7 +364,6 @@ void GSNativeMirrorTests()
             static_cast<unsigned long long>(stats[2]),static_cast<unsigned long long>(stats[3]),
             static_cast<unsigned long long>(stats[4]));
     }
-#endif
     if(newStats[0]>0)
     {
         const auto scissor=ScissorMutation(*state,0);const auto stale=ScissorMutation(*state,1);

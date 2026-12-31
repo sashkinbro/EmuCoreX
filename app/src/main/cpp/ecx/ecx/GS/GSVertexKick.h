@@ -177,6 +177,7 @@ namespace GSVertexKernels
 		UvTripleXYZF2,  // {UV, RGBAQ, XYZF2}, contiguous or NOP-padded: ST carried, Q from the latch
 		NopTripleXYZ2,  // {ST, RGBAQ, XYZ2} with NOP descriptors between them
 		PairRGBAQXYZF2, // {RGBAQ, XYZF2}: ST carried, Q from the latch
+		SingleXYZ2,     // {XYZ2}: all but the position carried
 	};
 
 	constexpr bool LayoutIsXYZF2(PackedLayout l)
@@ -443,7 +444,7 @@ namespace GSVertexKernels
 			}
 			else
 			{
-				static_assert(L == PackedLayout::PairUVXYZ2);
+				static_assert(L == PackedLayout::PairUVXYZ2 || L == PackedLayout::SingleXYZ2);
 				m0 = carry;
 			}
 

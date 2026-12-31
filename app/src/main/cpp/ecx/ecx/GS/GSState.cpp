@@ -1778,13 +1778,50 @@ template <u32 prim>
 void GSState::KickPackedXYZ2Batch(const GIFPackedReg* RESTRICT r, u32 size)
 {
 	static_assert(prim == GS_TRIANGLESTRIP);
+#if defined(ARCH_ARM64)
+	if (!m_nativeres && size >= GSVertexKickKernel::kMinKernelVertices && AllScaleKickApplies<prim>()
+#if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
+		&& s_gsXYZ2BatchMutation != 1
+#endif
+	)
+	{
+		m_packed_layout = {1, 0, 0, 0};
+		KickPackedAllScale<prim, GSVertexKernels::PackedLayout::SingleXYZ2, false>(r, size);
+#if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS) && defined(__ANDROID__)
+		if (s_gsXYZ2BatchObserve)
+		{
+			++s_gsXYZ2BatchStats[3];
+			s_gsXYZ2BatchStats[4] += size;
+		}
+#endif
+		return;
+	}
+#endif
 	VertexKickCursor c;
 	c.Load(*this);
 	const GSLimit24BitDepth depth = GetDepthClampMode();
 	const GSVector4i m0(m_v.m[0]);
 	GSVector4i m1(m_v.m[1]);
+#if defined(ARCH_ARM64)
+	u64 uvfog;
+	std::memcpy(&uvfog, &m_v.UV, sizeof(uvfog));
+	const GSCarryingVertex::BatchParser<GSCarryingVertex::Layout::Position> parser{{1, 0, 0, 0}, uvfog, m0, GSCarryingVertex::Consts{}, depth};
+#endif
 	for (u32 i = 0; i < size; ++i)
 	{
+#if defined(ARCH_ARM64)
+#if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
+		if (s_gsXYZ2BatchMutation != 1)
+#endif
+		{
+			GSVector4i last0;
+			if (const u32 consumed = KickPackedStripChunkParsed<prim>(r + i, size - i, c, parser, last0, m1))
+			{
+				i += consumed - 1;
+				continue;
+			}
+		}
+#endif
 		const GIFPackedReg& packed = r[i];
 		m1.U32[0] = static_cast<u32>(packed.XYZ2.X) | (static_cast<u32>(packed.XYZ2.Y) << 16);
 		m1.U32[1] = packed.XYZ2.Z;
@@ -3790,39 +3827,30 @@ void GSState::Transfer(const u8* mem, u32 size)
 								#else
 									constexpr bool xyz2BatchEnabled = true;
 									#endif
-									const bool xyz2StripTag = !GSConfig.UserHacks_DrawBuffering && xyz2BatchEnabled && path.tag.FLG == GIF_FLG_PACKED && path.nreg == 1 &&
+									// The setting for sprites only leaves the handlers of a strip as they are.
+									const bool xyz2StripTag = !GSConfig.UserHacks_DrawBuffering && xyz2BatchEnabled && path.nreg == 1 &&
 										path.GetReg(0) == GIF_REG_XYZ2 && m_env.PRIM.PRIM == GS_TRIANGLESTRIP &&
-										m_auto_flush_level == GSHWAutoFlushLevel::Disabled;
-									if (xyz2StripTag && m_dirty_gs_regs == 0)
+										m_auto_flush_level != GSHWAutoFlushLevel::Enabled;
+									if (xyz2StripTag)
 									{
-										KickPackedXYZ2Batch<GS_TRIANGLESTRIP>((const GIFPackedReg*)mem, total);
+										const GIFPackedReg* vertex = (const GIFPackedReg*)mem;
 										mem += total * sizeof(GIFPackedReg);
-										break;
-									}
-									else if (xyz2StripTag && m_dirty_gs_regs != 0 && total > 1)
-									{
-										// Preserve the original scalar dirty-prefix check. Only
-										// batch the suffix when that kick resolved the pending state.
-										(this->*m_fpGIFPackedRegHandlers[GIF_REG_XYZ2])((GIFPackedReg*)mem);
-										mem += sizeof(GIFPackedReg);
-										--total;
-#if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
-										if (s_gsXYZ2BatchObserve && m_dirty_gs_regs == 0)
-											++s_gsXYZ2BatchStats[2];
-#endif
-										if (m_dirty_gs_regs == 0)
+										while (total != 0 && DrawChangePending())
 										{
+											const bool skip = vertex->XYZ2.Skip();
+											(this->*m_fpGIFPackedRegHandlers[GIF_REG_XYZ2])(vertex);
 #if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
 											if (s_gsXYZ2BatchObserve)
-											{
-												++s_gsXYZ2BatchStats[0];
-												s_gsXYZ2BatchStats[1] += total;
-											}
+												++s_gsXYZ2BatchStats[2];
 #endif
-											KickPackedXYZ2Batch<GS_TRIANGLESTRIP>((const GIFPackedReg*)mem, total);
-											mem += total * sizeof(GIFPackedReg);
-											break;
+											++vertex;
+											--total;
+											if (!skip)
+												break;
 										}
+										if (total != 0)
+											KickPackedXYZ2Batch<GS_TRIANGLESTRIP>(vertex, total);
+										break;
 									}
 								}
 								#endif
@@ -6110,9 +6138,11 @@ u32 GSState::KickPackedStripChunkParsed(const GIFPackedReg* RESTRICT r, u32 rema
 	const GSVector4i cull = m_context->scissor.cull;
 	if (!ScissorInDomain(cull)) return 0;
 	const Bounds bounds = BandedBounds(cull);
+	// A primitive takes at most two vertices from before the chunk.
 	Entry seed[4];
-	for (u32 i = 0; i < 4; ++i)
+	for (u32 back = 1; back <= 2; ++back)
 	{
+		const u32 i = (c.xy_tail - back) & 3;
 		const GSVector4i xy = m_vertex.xy[i];
 		// A carried entry can predate the current XYOFFSET. Do not reinterpret
 		// a previous pad-bit/wrapped coordinate as a native pixel band.
@@ -7143,7 +7173,7 @@ void GSState::GIFPackedRegHandlerCarrying(const GIFPackedReg* RESTRICT r, u32 si
 #endif
 	};
 	u32 done = 0;
-	while (done < count && m_dirty_gs_regs)
+	while (done < count && (GSConfig.UserHacks_DrawBuffering ? m_dirty_gs_regs != 0 : DrawChangePending()))
 	{
 		const GIFPackedReg* record = r + done * off.stride;
 		constexpr u32 first = HasUV(layout) ? GIF_REG_UV : (layout == Layout::RGBAPair || layout == Layout::RGBAPairXYZF2) ? GIF_REG_RGBA : GIF_REG_STQ;
@@ -7151,6 +7181,8 @@ void GSState::GIFPackedRegHandlerCarrying(const GIFPackedReg* RESTRICT r, u32 si
 		if constexpr (HasRGBA(layout)) replay(GIF_REG_RGBA, record + off.off_rgba);
 		replay(XYZF(layout) ? GIF_REG_XYZF2 : GIF_REG_XYZ2, record + off.off_xyz);
 		++done;
+		if (!GSConfig.UserHacks_DrawBuffering && !record[off.off_xyz].XYZ2.Skip())
+			break;
 	}
 	if constexpr (HasUV(layout))
 		if (GSConfig.UserHacks_ForceEvenSpritePosition) m_isPackedUV_HackFlag = true;
