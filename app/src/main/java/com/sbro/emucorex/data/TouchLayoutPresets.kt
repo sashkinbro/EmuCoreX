@@ -97,25 +97,35 @@ class TouchLayoutPresetRepository(context: Context) {
         }
     }
 
-    private fun read(): List<TouchLayoutPreset> {
-        if (!file.isFile) return emptyList()
-        return runCatching {
-            val array = JSONArray(file.readText())
-            (0 until array.length()).mapNotNull { index ->
-                val item = array.optJSONObject(index) ?: return@mapNotNull null
-                val document = TouchLayoutDocument.decodeOrNull(item.optJSONObject("document")?.toString())
-                    ?: return@mapNotNull null
-                TouchLayoutPreset(
-                    id = item.optString("id").ifBlank { UUID.randomUUID().toString() },
-                    createdAtMillis = item.optLong("createdAt"),
-                    document = document
-                )
-            }
-        }.getOrDefault(emptyList())
+    suspend fun exportJson(): JSONArray = encode(list())
+
+    /** Puts back saved layouts from a copy. Those saved since then stay, after them. */
+    suspend fun importJson(array: JSONArray) = lock.withLock {
+        withContext(Dispatchers.IO) {
+            val incoming = decode(array)
+            val ids = incoming.mapTo(HashSet()) { it.id }
+            write((incoming + read().filterNot { it.id in ids }).take(MAX_PRESETS))
+        }
     }
 
-    private fun write(presets: List<TouchLayoutPreset>) {
-        val array = JSONArray()
+    private fun read(): List<TouchLayoutPreset> {
+        if (!file.isFile) return emptyList()
+        return runCatching { decode(JSONArray(file.readText())) }.getOrDefault(emptyList())
+    }
+
+    private fun decode(array: JSONArray): List<TouchLayoutPreset> =
+        (0 until array.length()).mapNotNull { index ->
+            val item = array.optJSONObject(index) ?: return@mapNotNull null
+            val document = TouchLayoutDocument.decodeOrNull(item.optJSONObject("document")?.toString())
+                ?: return@mapNotNull null
+            TouchLayoutPreset(
+                id = item.optString("id").ifBlank { UUID.randomUUID().toString() },
+                createdAtMillis = item.optLong("createdAt"),
+                document = document
+            )
+        }
+
+    private fun encode(presets: List<TouchLayoutPreset>): JSONArray = JSONArray().also { array ->
         presets.forEach { preset ->
             array.put(JSONObject().apply {
                 put("id", preset.id)
@@ -123,6 +133,10 @@ class TouchLayoutPresetRepository(context: Context) {
                 put("document", JSONObject(preset.document.encode()))
             })
         }
+    }
+
+    private fun write(presets: List<TouchLayoutPreset>) {
+        val array = encode(presets)
         file.replaceAtomically { it.write(array.toString().toByteArray(Charsets.UTF_8)) }
     }
 

@@ -12,6 +12,7 @@ import com.sbro.emucorex.data.AppPreferences
 import com.sbro.emucorex.data.CheatRepository
 import com.sbro.emucorex.data.DeviceMarketName
 import com.sbro.emucorex.data.PerGameSettingsRepository
+import com.sbro.emucorex.data.gamedb.GameDbUserOverrides
 import com.sbro.emucorex.data.ProfileDeviceInfoProvider
 import com.sbro.emucorex.data.EmulationSideArtwork
 import kotlinx.coroutines.flow.first
@@ -43,6 +44,8 @@ class DriveBackupArchive(private val context: Context) {
     private val perGame = PerGameSettingsRepository(context)
     private val cheats = CheatRepository(context)
     private val inputRemap = com.sbro.emucorex.data.InputRemapRepository(context)
+    /** Read anew every time: the GameDB browser writes the same file through its own instance. */
+    private fun gameDb() = GameDbUserOverrides(context)
     val workDir = File(context.noBackupFilesDir, "drive-backup").apply { mkdirs() }
     private val transaction = File(context.noBackupFilesDir, "drive-restore")
     private val journal get() = AtomicFile(File(transaction, "journal.json"))
@@ -124,7 +127,8 @@ class DriveBackupArchive(private val context: Context) {
             "settings.json" to portableSettings(exportSettings()),
             "per-game.json" to portablePerGame(perGame.exportJson()),
             "cheats.json" to cheats.exportJson(),
-            INPUT_REMAP_JSON to inputRemap.exportJson()
+            INPUT_REMAP_JSON to inputRemap.exportJson(),
+            GAMEDB_JSON to gameDb().exportJson()
         )
         val manifest = JSONObject().put("format", FORMAT).put("schema", 1)
             .put("appVersion", BuildConfig.VERSION_NAME).put("coreVersion", ProfileDeviceInfoProvider.CORE_VERSION)
@@ -240,6 +244,7 @@ class DriveBackupArchive(private val context: Context) {
         writeAtomic(File(transaction, "per-game.json"), perGame.exportJson())
         writeAtomic(File(transaction, "cheats.json"), cheats.exportJson())
         writeAtomic(File(transaction, INPUT_REMAP_JSON), inputRemap.exportJson())
+        writeAtomic(File(transaction, GAMEDB_JSON), gameDb().exportJson())
         for (i in 0 until changes.length()) {
             val change = changes.getJSONObject(i)
             if (change.getBoolean("existed")) {
@@ -279,6 +284,9 @@ class DriveBackupArchive(private val context: Context) {
                 if ("settings" in categories) File(stage, INPUT_REMAP_JSON).takeIf { it.isFile }?.let {
                     inputRemap.importJson(JSONObject(it.readText()))
                 }
+                if ("settings" in categories) File(stage, GAMEDB_JSON).takeIf { it.isFile }?.let {
+                    gameDb().importJson(JSONObject(it.readText()))
+                }
             }
             if ("cheat-files" in categories) cheats.importJson(JSONObject(File(stage, "cheats.json").readText()))
             writeAtomic(journal.baseFile, record.put("committed", true))
@@ -306,6 +314,7 @@ class DriveBackupArchive(private val context: Context) {
             perGame.importJson(JSONObject(File(transaction, "per-game.json").readText()))
             cheats.importJson(JSONObject(File(transaction, "cheats.json").readText()))
             File(transaction, INPUT_REMAP_JSON).takeIf { it.isFile }?.let { inputRemap.importJson(JSONObject(it.readText())) }
+            File(transaction, GAMEDB_JSON).takeIf { it.isFile }?.let { gameDb().importJson(JSONObject(it.readText())) }
         }
         journal.delete()
     }
@@ -340,8 +349,9 @@ class DriveBackupArchive(private val context: Context) {
         val ALL_CATEGORIES = setOf("settings", "memory-cards", "save-states", "cheat-files", "patches", "customization", "textures")
         private val JSON_FILES = setOf("settings.json", "per-game.json", "cheats.json")
         private const val INPUT_REMAP_JSON = "input-remap.json"
+        private const val GAMEDB_JSON = "gamedb-overrides.json"
         /** JSON entries newer snapshots carry; older snapshots without them stay valid. */
-        private val OPTIONAL_JSON_FILES = setOf(INPUT_REMAP_JSON)
+        private val OPTIONAL_JSON_FILES = setOf(INPUT_REMAP_JSON, GAMEDB_JSON)
         private val LOCAL_KEYS = setOf("hiddenGamePaths", "biosPath", "gamePath", "gamePaths", "emulatorDataPath", "customDriverPath", "gpuDriverType", "gpuHardwareProfile", "onboardingCompleted", "dev9LocalLinkRoomCode", "dev9LocalLinkPeerId", "dev9LocalLinkAddress", "dev9Dns1", "dev9Dns2", "coverDownloadBaseUrl", "arcadeCoverDownloadBaseUrl")
         private val STYLE_KEYS = setOf("themeMode", "customTheme", "customThemeLibrary", "appFontChoice", "appFontScale", "interfaceScale", "animationSpeeds", "customFontName", "homeGridScale", "homeBackgroundDim", "homeBackgroundType", "homeBackgroundPreset", "emulationSideArtworkDim", "emulationSideArtwork", "touchControlVisualStyle", "touchControlPressEffect", "gameMenuLayoutStyle", "drawerVisualStyle", "coverArtStyle")
         private const val MAX_JSON_BYTES = 32L * 1024 * 1024

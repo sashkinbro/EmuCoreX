@@ -5445,6 +5445,7 @@ class AppPreferences(private val context: Context) {
         val prefs = context.dataStore.data.first()
         val gpuHardwareProfile = resolveGpuHardwareProfile()
         return JSONObject().apply {
+            put("touchLayoutPresets", TouchLayoutPresetRepository(context).exportJson())
             put("themeMode", prefs[THEME_MODE] ?: 0)
             val customThemeLibrary = readCustomThemeLibrary(prefs)
             put(
@@ -5896,6 +5897,8 @@ class AppPreferences(private val context: Context) {
     }
 
     suspend fun importJson(json: JSONObject) {
+        // Copies made before saved layouts were in them leave those as they are.
+        json.optJSONArray("touchLayoutPresets")?.let { TouchLayoutPresetRepository(context).importJson(it) }
         val languageTag = json.optString("languageTag").takeIf { it.isNotBlank() }
         localePrefs.edit().putString("language_tag", languageTag).apply()
         context.dataStore.edit { prefs ->
