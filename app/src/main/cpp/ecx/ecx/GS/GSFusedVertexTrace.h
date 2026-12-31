@@ -69,6 +69,93 @@ namespace GSFusedVertexTrace
 #endif
         }
 
+#if defined(ARCH_ARM64)
+        /// The same as Vertex() for each of them, two at a time and with one division for the two.
+        template <bool tme, bool fst, bool color>
+        __forceinline_odr void Pairs(const GSVertex* RESTRICT at, const GSVertex* const end)
+        {
+            const uint32x4_t ones = vdupq_n_u32(0xffffffffu), none = vdupq_n_u32(0);
+            // X and Y (U and V too) in 16 bits, Z and the fog in 32.
+            uint16x8_t lo16 = vreinterpretq_u16_u32(ones), hi16 = vreinterpretq_u16_u32(none);
+            uint32x4_t lo32 = ones, hi32 = none;
+            uint8x16_t lo8 = vreinterpretq_u8_u32(ones), hi8 = vreinterpretq_u8_u32(none);
+            float32x4_t stLow = vdupq_n_f32(FLT_MAX), stHigh = vdupq_n_f32(-FLT_MAX), qLow = stLow, qHigh = stHigh;
+            uint32x4_t stIs = ones, qIs = ones; // a number, not a NaN
+            // The last of an odd count goes twice: that changes no bound.
+            for (; at < end; at += 2)
+            {
+                const GSVertex& other = at[at + 1 < end];
+                const uint32x4_t a0 = vreinterpretq_u32_s32(GSVector4i(at->m[0])), a1 = vreinterpretq_u32_s32(GSVector4i(at->m[1]));
+                const uint32x4_t b0 = vreinterpretq_u32_s32(GSVector4i(other.m[0])), b1 = vreinterpretq_u32_s32(GSVector4i(other.m[1]));
+                lo16 = vminq_u16(lo16, vminq_u16(vreinterpretq_u16_u32(a1), vreinterpretq_u16_u32(b1)));
+                hi16 = vmaxq_u16(hi16, vmaxq_u16(vreinterpretq_u16_u32(a1), vreinterpretq_u16_u32(b1)));
+                lo32 = vminq_u32(lo32, vminq_u32(a1, b1));
+                hi32 = vmaxq_u32(hi32, vmaxq_u32(a1, b1));
+                if constexpr (color)
+                {
+                    lo8 = vminq_u8(lo8, vminq_u8(vreinterpretq_u8_u32(a0), vreinterpretq_u8_u32(b0)));
+                    hi8 = vmaxq_u8(hi8, vmaxq_u8(vreinterpretq_u8_u32(a0), vreinterpretq_u8_u32(b0)));
+                }
+                if constexpr (tme && !fst)
+                {
+                    const float32x4_t st = vreinterpretq_f32_u64(vzip1q_u64(vreinterpretq_u64_u32(a0), vreinterpretq_u64_u32(b0)));
+                    const uint32x4_t cq = vzip2q_u32(a0, b0);
+                    const float32x4_t q = vreinterpretq_f32_u32(vzip2q_u32(cq, cq));
+                    // A NaN that a division makes is a quiet one, and these two pass over those. A Q can hold any.
+                    const float32x4_t part = vdivq_f32(st, q);
+                    stLow = vminnmq_f32(stLow, part);
+                    stHigh = vmaxnmq_f32(stHigh, part);
+                    stIs = vandq_u32(stIs, vceqq_f32(part, part));
+                    const uint32x4_t number = vceqq_f32(q, q);
+                    qLow = vbslq_f32(number, vminq_f32(qLow, q), qLow);
+                    qHigh = vbslq_f32(number, vmaxq_f32(qHigh, q), qHigh);
+                    qIs = vandq_u32(qIs, number);
+                }
+            }
+            Accumulator sum;
+            sum.pmin = GSVector4i(vreinterpretq_s32_u32(vcombine_u32(vget_low_u32(vmovl_u16(vget_low_u16(lo16))), vget_low_u32(vuzp2q_u32(lo32, lo32)))));
+            sum.pmax = GSVector4i(vreinterpretq_s32_u32(vcombine_u32(vget_low_u32(vmovl_u16(vget_low_u16(hi16))), vget_low_u32(vuzp2q_u32(hi32, hi32)))));
+            sum.cmin = GSVector4i(vreinterpretq_s32_u8(lo8));
+            sum.cmax = GSVector4i(vreinterpretq_s32_u8(hi8));
+            if constexpr (tme && fst)
+            {
+                sum.tmin = GSVector4i(vreinterpretq_s32_u16(lo16));
+                sum.tmax = GSVector4i(vreinterpretq_s32_u16(hi16));
+            }
+            else if constexpr (tme)
+            {
+                sum.tmin = GSVector4i(vreinterpretq_s32_f32(vcombine_f32(vmin_f32(vget_low_f32(stLow), vget_high_f32(stLow)),
+                    vmin_f32(vget_low_f32(qLow), vget_high_f32(qLow)))));
+                sum.tmax = GSVector4i(vreinterpretq_s32_f32(vcombine_f32(vmax_f32(vget_low_f32(stHigh), vget_high_f32(stHigh)),
+                    vmax_f32(vget_low_f32(qHigh), vget_high_f32(qHigh)))));
+                sum.tnan = GSVector4i(vreinterpretq_s32_u32(vmvnq_u32(vcombine_u32(vand_u32(vget_low_u32(stIs), vget_high_u32(stIs)),
+                    vand_u32(vget_low_u32(qIs), vget_high_u32(qIs))))));
+            }
+            Join(sum, tme, fst);
+        }
+#endif
+
+        /// Vertex() for each of them.
+        __forceinline_odr void Vertices(const GSVertex* at, const GSVertex* const end, bool tme, bool fst, bool color)
+        {
+            if (at >= end)
+                return;
+#if defined(ARCH_ARM64)
+#if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
+            if (g_gsFusedTraceObserve) g_gsFusedTraceStats[3] += static_cast<u64>(end - at);
+#endif
+            if (tme && !fst)
+                color ? Pairs<true, false, true>(at, end) : Pairs<true, false, false>(at, end);
+            else if (tme)
+                color ? Pairs<true, true, true>(at, end) : Pairs<true, true, false>(at, end);
+            else
+                color ? Pairs<false, false, true>(at, end) : Pairs<false, false, false>(at, end);
+#else
+            for (; at < end; ++at)
+                Vertex(*at, tme, fst, color);
+#endif
+        }
+
         /// The bounds of the vertices of both, for the same kind of texture coordinates.
         __forceinline_odr void Join(const Accumulator& other, bool tme, bool fst)
         {
@@ -127,6 +214,35 @@ namespace GSFusedVertexTrace
             // whose position/texture has already been included by a prior prim.
             if (!(drawKey & 4)) acc.Color(GSVector4i(vertices[last].m[0]));
             watermark = last + 1; vertexEnd = std::max(vertexEnd, watermark); indices = indexEnd;
+        }
+
+        /// The same as Triangle() after each triangle of a run, once at its end. The indices of the run are
+        /// [firstIndex, indexEnd), `before` and `next` are the vertices that belonged to triangles before it and after it.
+        /// A triangle that is taken leaves no gap, and nothing moves a vertex of it: the run is the vertices up to `next`.
+        __forceinline_odr void Triangles(const GSVertex* vertices, const u16* index, u32 firstIndex, u32 indexEnd,
+            u32 before, u32 next, u32 drawKey)
+        {
+            if (firstIndex == indexEnd)
+                return;
+            const bool tme = (drawKey & 1) != 0, fst = (drawKey & 2) != 0;
+            const u32 first = index[firstIndex];
+            if (firstIndex == 0)
+            {
+                acc.Reset(tme, fst); watermark = first; vertexEnd = 0;
+                key = drawKey; indices = 0; valid = true;
+            }
+            if (!valid || indices != firstIndex || key != drawKey)
+            {
+                valid = false;
+                return;
+            }
+            acc.Vertices(vertices + std::max(first, std::min(watermark, before)), vertices + next, tme, fst, (drawKey & 4) != 0);
+            if (!(drawKey & 4))
+            {
+                for (u32 i = firstIndex + 2; i < indexEnd; i += 3)
+                    acc.Color(GSVector4i(vertices[index[i]].m[0]));
+            }
+            watermark = next; vertexEnd = std::max(vertexEnd, next); indices = indexEnd;
         }
     };
 

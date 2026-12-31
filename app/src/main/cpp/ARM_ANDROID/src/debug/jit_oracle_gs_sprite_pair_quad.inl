@@ -99,7 +99,7 @@ void GSSpritePairQuadTests()
 {
     const auto saved=GSConfig;const ScopedGuard restore([&](){GSConfig=saved;EmuCoreXOracleSetGSMirrorObserve(false);
         EmuCoreXOracleSetGSCarryingLayouts(true,false);EmuCoreXOracleSetGSPackedBatch(true,false);EmuCoreXOracleSetGSStripKernel(true,false,0);
-        EmuCoreXOracleSetGSStripOutline(true,false);EmuCoreXOracleSetGSNativeMirror(true,false,0);EmuCoreXOracleSetGSLocalFmm(true,false);});
+        EmuCoreXOracleSetGSStripOutline(true,false);EmuCoreXOracleSetGSNativeMirror(true,false,0);EmuCoreXOracleSetGSChunkBounds(true,false);});
     GSConfig.UserHacks_AutoFlush=GSHWAutoFlushLevel::Disabled;GSConfig.AutoFlushSW=false;GSConfig.UserHacks_ReadTCOnClose=false;
     GSConfig.UserHacks_ForceEvenSpritePosition=false;GSConfig.UserHacks_Limit24BitDepth=GSLimit24BitDepth::Disabled;
     for(u32 family:{1u,2u})

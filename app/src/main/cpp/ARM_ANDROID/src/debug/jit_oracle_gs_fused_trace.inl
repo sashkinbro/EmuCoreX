@@ -30,9 +30,46 @@ namespace GSFusedTraceOracle
     }
 }
 
+namespace GSFusedTraceOracle
+{
+    /// Runs of random vertices, two at a time against one by one, joined to the bounds of those before them.
+    bool Pairs()
+    {
+        constexpr u32 edge[]={0,0x80000000,0x3f800000,0xbf800000,0x7f800000,0xff800000,0x7f800001,0xffbfffff,0x7fc00001,
+            1,0x80000001,0x007fffff,0x00800000,0x7f7fffff,0xff7fffff,0x42280000};
+        std::mt19937 rng(20261231);
+        u32 wrong=0,nans=0,runs=0;
+        alignas(32) GSVertex vertices[20];
+        for(u32 round=0;round<60000;++round)
+        {
+            const bool tme=rng()&1,fst=rng()&1,color=rng()&1;
+            const u32 odds=rng()%3;
+            for(auto& v:vertices)
+            {
+                u32 raw[8];for(u32& w:raw)w=rng();
+                for(u32 lane:{0u,1u,3u})if(odds==0||(odds==1&&rng()%4!=0))raw[lane]=edge[rng()%std::size(edge)];
+                std::memcpy(&v,raw,32);
+            }
+            GSFusedVertexTrace::Accumulator expected,actual;expected.Reset(tme,fst);actual.Reset(tme,fst);
+            for(u32 at=0;at<20;++runs)
+            {
+                const u32 end=std::min<u32>(20,at+rng()%9);
+                for(u32 i=at;i<end;++i)expected.Vertex(vertices[i],tme,fst,color);
+                actual.Vertices(vertices+at,vertices+end,tme,fst,color);
+                at=std::max<u32>(end,at+1);
+                wrong+=std::memcmp(&expected,&actual,sizeof(expected))!=0;
+            }
+            nans+=!expected.tnan.eq(GSVector4i::zero());
+        }
+        std::printf("GS_BOUNDS_PAIRS wrong=%u of %u runs, with a NaN %u\n",wrong,runs,nans);
+        return wrong==0&&nans>1000;
+    }
+}
+
 void GSFusedTraceTests()
 {
     using namespace GSFusedTraceOracle;
+    Check(Pairs(),"the bounds of vertices taken in pairs are those of the vertices one by one, bit for bit");
     const auto saved=GSConfig;
     const ScopedGuard restore([&](){
         GSConfig=saved;EmuCoreXOracleSetGSFusedTrace(true,false,0);

@@ -1,11 +1,9 @@
 // SPDX-FileCopyrightText: 2026 EmuCoreX Team
 // SPDX-License-Identifier: GPL-3.0+
-// Native local-FMM RED scaffold; include after list/outline helpers.
+// The bounds of a chunk taken once at its end against those after every triangle; include after list/outline helpers.
 #pragma once
-extern "C" void EmuCoreXOracleSetGSLocalFmm(bool enabled,bool observe);
-extern "C" void EmuCoreXOracleGSLocalFmmStats(u64* values); // local chunks, initialized acc copies, touched acc commits
-extern "C" u64 EmuCoreXOracleGSMemberFmmChunks();
-extern "C" void EmuCoreXOracleSetGSLocalFmmMutation(u32 value);
+extern "C" void EmuCoreXOracleSetGSChunkBounds(bool enabled,bool observe);
+extern "C" void EmuCoreXOracleGSChunkBoundsStats(u64* values); // chunks bounded at their end, those with a triangle, chunks bounded by triangle
 namespace GSLocalFmmOracle
 {
     using State=GSFusedVertexTrace::State;
@@ -76,7 +74,7 @@ namespace GSLocalFmmOracle
             const u32 oldWatermark=owner.watermark,oldIndices=owner.indices,oldEnd=owner.vertexEnd,oldKey=owner.key;
             std::array<u8,112> before{};std::memcpy(before.data(),&owner.acc,before.size());
             if(!guard.Protect(mismatch?PROT_READ:PROT_NONE)){exact=false;continue;}
-            EmuCoreXOracleSetGSLocalFmm(local,true);exact&=Access::Run(owner,scenario);
+            EmuCoreXOracleSetGSChunkBounds(local,true);exact&=Access::Run(owner,scenario);
             exact&=!owner.valid&&owner.watermark==oldWatermark&&owner.indices==oldIndices&&owner.vertexEnd==oldEnd&&owner.key==oldKey;
             exact&=guard.Protect(PROT_READ|PROT_WRITE)&&std::memcmp(&owner.acc,before.data(),before.size())==0;
         }
@@ -88,7 +86,7 @@ namespace GSLocalFmmOracle
         for(bool local:{false,true})
         {
             GuardedOwner guard;if(!guard.owner){exact=false;continue;}
-            EmuCoreXOracleSetGSLocalFmm(local,true);exact&=Access::Run(*guard.owner,5);const auto& s=*guard.owner;
+            EmuCoreXOracleSetGSChunkBounds(local,true);exact&=Access::Run(*guard.owner,5);const auto& s=*guard.owner;
             const GSVector4i pmin(100,100,0x12345678,31),pmax(400,400,0x12345678,31);
             GSVector4i color;color.U32[0]=0x3fa00000;color.U32[1]=0xc0200000;color.U32[2]=0x44332211;color.U32[3]=0x40000000;
             const GSVector4 texture(0.625f,-1.25f,2.f,2.f);const GSVector4i zero=GSVector4i::zero();
@@ -99,28 +97,12 @@ namespace GSLocalFmmOracle
         }
         return exact;
     }
-    bool DetectCommitMutation()
-    {
-        GuardedOwner expected,mutant;if(!expected.owner||!mutant.owner)return false;
-        EmuCoreXOracleSetGSLocalFmm(true,true);if(!Access::Run(*expected.owner,5))return false;
-        u64 good[3]{};EmuCoreXOracleGSLocalFmmStats(good);
-        EmuCoreXOracleSetGSLocalFmm(true,true);EmuCoreXOracleSetGSLocalFmmMutation(1);
-        const bool ran=Access::Run(*mutant.owner,5);u64 bad[3]{};EmuCoreXOracleGSLocalFmmStats(bad);
-        EmuCoreXOracleSetGSLocalFmmMutation(0);if(!ran)return false;
-        const auto& a=*expected.owner;const auto& b=*mutant.owner;
-        GSVertexTrace lhs(nullptr),rhs(nullptr);GIFRegXYOFFSET offset{};
-        GSFusedVertexTrace::Finish(a.acc,true,false,true,offset,5,6,lhs);
-        GSFusedVertexTrace::Finish(b.acc,true,false,true,offset,5,6,rhs);
-        return a.valid&&b.valid&&a.indices==18&&b.indices==18&&a.key==b.key&&a.watermark==b.watermark&&
-            good[2]==1&&bad[2]==0&&std::memcmp(&a.acc,&b.acc,sizeof(a.acc))!=0&&
-            (std::memcmp(&lhs.m_min,&rhs.m_min,sizeof(lhs.m_min))!=0||std::memcmp(&lhs.m_max,&rhs.m_max,sizeof(lhs.m_max))!=0);
-    }
-    struct Work {u64 kernel=0,local=0,copies=0,commits=0,member=0;};
+    struct Work {u64 kernel=0,local=0,taken=0,member=0;};
     void Configure(bool local)
     {
         EmuCoreXOracleSetGSPackedBatch(true,false);EmuCoreXOracleSetGSCarryingLayouts(true,false);
         EmuCoreXOracleSetGSStripKernel(true,true,0);EmuCoreXOracleSetGSNativeMirror(true,false,0);
-        EmuCoreXOracleSetGSStripOutline(true,false);EmuCoreXOracleSetGSLocalFmm(local,true);
+        EmuCoreXOracleSetGSStripOutline(true,false);EmuCoreXOracleSetGSChunkBounds(local,true);
     }
     bool Streams(std::array<Work,7>& work)
     {
@@ -141,8 +123,8 @@ namespace GSLocalFmmOracle
                 const auto actual=GSNativeMirrorOracle::Capture(*state);
                 if(!local)expected=actual;else
                 {
-                    exact&=actual==expected;u64 k[4]{},l[3]{};EmuCoreXOracleGSStripKernelStats(k);EmuCoreXOracleGSLocalFmmStats(l);
-                    work[family].kernel+=k[0];work[family].local+=l[0];work[family].copies+=l[1];work[family].commits+=l[2];work[family].member+=EmuCoreXOracleGSMemberFmmChunks();
+                    exact&=actual==expected;u64 k[4]{},l[3]{};EmuCoreXOracleGSStripKernelStats(k);EmuCoreXOracleGSChunkBoundsStats(l);
+                    work[family].kernel+=k[0];work[family].local+=l[0];work[family].taken+=l[1];work[family].member+=l[2];
                 }
             }
         }
@@ -168,7 +150,7 @@ namespace GSLocalFmmOracle
 void GSLocalFmmTests()
 {
     using namespace GSLocalFmmOracle;const auto settings=GSConfig;
-    const ScopedGuard restore([&](){GSConfig=settings;EmuCoreXOracleSetGSLocalFmm(true,false);
+    const ScopedGuard restore([&](){GSConfig=settings;EmuCoreXOracleSetGSChunkBounds(true,false);
         EmuCoreXOracleSetGSPackedBatch(true,false);EmuCoreXOracleSetGSCarryingLayouts(true,false);
         EmuCoreXOracleSetGSStripKernel(true,false,0);EmuCoreXOracleSetGSNativeMirror(true,false,0);EmuCoreXOracleSetGSStripOutline(true,false);});
     GSConfig.UserHacks_AutoFlush=GSHWAutoFlushLevel::Disabled;GSConfig.AutoFlushSW=false;
@@ -178,14 +160,13 @@ void GSLocalFmmTests()
     Check(Golden(),"actual first emission resets poison and matches independent finite seven-vector FMM and metadata golden");
     std::array<Work,7> work{};Check(Streams(work),"local and member FMM preserve complete seven-parser shading pending compaction raw state and trace snapshots");
     Check(Flush(),"local and member FMM preserve actual growth vertex-count Flush current registers and complete draws");
-    bool all=true;u64 copies=0,commits=0;
+    bool all=true;u64 taken=0;
     for(u32 family=0;family<work.size();++family)
     {
-        const auto& w=work[family];all&=w.kernel>0&&w.local==w.kernel&&w.member==0;copies+=w.copies;commits+=w.commits;
-        std::printf("GS_LOCAL_FMM family=%u kernel=%llu local=%llu copies=%llu commits=%llu member=%llu\n",family,
-            static_cast<unsigned long long>(w.kernel),static_cast<unsigned long long>(w.local),static_cast<unsigned long long>(w.copies),static_cast<unsigned long long>(w.commits),static_cast<unsigned long long>(w.member));
+        const auto& w=work[family];all&=w.kernel>0&&w.local==w.kernel&&w.member==0;taken+=w.taken;
+        std::printf("GS_LOCAL_FMM family=%u kernel=%llu local=%llu taken=%llu member=%llu\n",family,
+            static_cast<unsigned long long>(w.kernel),static_cast<unsigned long long>(w.local),static_cast<unsigned long long>(w.taken),static_cast<unsigned long long>(w.member));
     }
     Check(all,"all seven actual production parser kernels execute local fused-FMM ownership once per chunk");
-    Check(copies>0&&commits>0,"actual local FMM reads initialized cache and commits touched accumulation at chunk exit");
-    if(all)Check(DetectCommitMutation(),"actual skipped accumulator commit corrupts the production FMM consumer despite matching valid metadata");
+    Check(taken>0,"chunks with triangles leave their bounds in the trace");
 }

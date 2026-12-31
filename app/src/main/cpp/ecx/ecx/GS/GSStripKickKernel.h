@@ -18,11 +18,9 @@ namespace GSStripKickKernel
     struct Bounds {s32 l,t,r,b;};
     struct Entry {u64 xy,meta;};
 #if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
-    // Native-only controls retain the old member path as a differential oracle.
-    inline thread_local bool LocalFmmEnabled=true,LocalFmmObserve=false;
-    inline thread_local u32 LocalFmmMutation=0;
-    inline thread_local u64 LocalFmmStats[3]={}; // local chunks, initialized copies, touched commits
-    inline thread_local u64 MemberFmmChunks=0;
+    // The bounds taken after every triangle stay as the reference for those taken once at the end of a chunk.
+    inline thread_local bool ChunkBoundsEnabled=true,ChunkBoundsObserve=false;
+    inline thread_local u64 ChunkBoundsStats[3]={}; // chunks at their end, those with a triangle, chunks by triangle
 #endif
 
     __forceinline_odr bool InDomain(s32 x,s32 y)
@@ -210,10 +208,10 @@ namespace GSStripKickKernel
 
     // The only state-machine pass. No GSState helper can observe provisional
     // writes, grow a buffer or flush in this bounded chunk.
-    template<u32 prim=GS_TRIANGLESTRIP,bool writeRing=true,bool observe=false,bool trackAcc=false,class Cursor>
+    template<u32 prim=GS_TRIANGLESTRIP,bool writeRing=true,bool observe=false,bool byTriangle=false,class Cursor>
     __forceinline_odr GSVector4i Emit(Cursor& cursor,GSVector4i* RESTRICT ring,
         const Entry* RESTRICT seed,const u64* RESTRICT sideXY,const u64* RESTRICT sideMeta,
-        u32 count,u32& accState,u32& scalarCulls,GSFusedVertexTrace::State& trace,u32 traceKey,bool* accTouched=nullptr
+        u32 count,u32& accState,u32& scalarCulls,GSFusedVertexTrace::State& trace,u32 traceKey
 #if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
         ,u32 mutation=0
 #endif
@@ -232,7 +230,7 @@ namespace GSStripKickKernel
         u64 xy2=0,meta2=0;
         // The corners of all that is accepted, still in 1/16: rounding them to pixels keeps their order, so once at the end does it.
         int32x2_t low=vdup_n_s32(0x7fffffff),high=vdup_n_s32(-0x7fffffff-1);
-        const u32 firstIndex=itail;
+        const u32 firstIndex=itail,firstNext=next;
         for(u32 i=0;i<count;++i)
         {
             xy2=xy1;meta2=meta1;xy1=xy0;meta1=meta0;xy0=sideXY[i];meta0=sideMeta[i];
@@ -276,7 +274,7 @@ namespace GSStripKickKernel
             if constexpr(strip) if(next<head)
             {
                 vertices[next]=vertices[head];vertices[next+1]=vertices[head+1];vertices[next+2]=vertices[head+2];
-                trace.Rewind(next);
+                if constexpr(byTriangle)trace.Rewind(next);
                 head=next;
             }
             indices[0]=static_cast<u16>(head);indices[1]=static_cast<u16>(head+1);
@@ -293,12 +291,7 @@ namespace GSStripKickKernel
             }
             indices+=n;itail+=n;tail=head+n;next=tail;
             if constexpr(strip)++head;else head=tail;
-            if constexpr(sprite)trace.valid=false;
-            else
-            {
-                trace.Triangle(vertices,tail-3,itail,traceKey);
-                if constexpr(trackAcc)if(trace.valid)*accTouched=true;
-            }
+            if constexpr(!sprite&&byTriangle)trace.Triangle(vertices,tail-3,itail,traceKey);
             const int32x2_t a=vcreate_s32(xy0),b=vcreate_s32(xy1);
             low=vmin_s32(vmin_s32(low,a),b);high=vmax_s32(vmax_s32(high,a),b);
             if constexpr(!sprite)
@@ -308,6 +301,9 @@ namespace GSStripKickKernel
             }
         }
         accState=itail==firstIndex?0:firstIndex==0?2:1;
+        if constexpr(sprite){if(accState)trace.valid=false;}
+        else if constexpr(!byTriangle)
+            trace.Triangles(vertices,cursor.ib,firstIndex,itail,firstNext,next,traceKey);
         const GSVector4i rect=accState?(GSVector4i(vcombine_s32(low,high))+GSVector4i(15,15,-1,-1)).sra32<4>()+GSVector4i(0,0,1,1):
             GSVector4i::zero();
         if constexpr(writeRing)
@@ -359,65 +355,23 @@ namespace GSStripKickKernel
         output.last0=GSVector4i(provisional[count-1].m[0]);
         output.last1=GSVector4i(provisional[count-1].m[1]);
         output.accState=output.scalarCulls=0;
-        if constexpr(prim==GS_SPRITE)
-        {
-            // Sprite accepts only invalidate the triangle cache. Neither
-            // initialized nor stale accumulator bytes belong to this path.
-            output.rect=Emit<prim,writeRing,observe>(cursor,inv.ring,inv.seed,inv.sideXY,
-                inv.sideMeta,count,output.accState,output.scalarCulls,*inv.trace,inv.traceKey,nullptr
 #if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
-                ,inv.mutation
-#endif
-                ,inv.spriteQFix);
-        }
-        else
+        if(ChunkBoundsObserve)++ChunkBoundsStats[ChunkBoundsEnabled?0:2];
+        if(!ChunkBoundsEnabled)
         {
-#if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
-        if(!LocalFmmEnabled)
-        {
-            if(LocalFmmObserve)++MemberFmmChunks;
-            output.rect=Emit<prim,writeRing,observe>(cursor,inv.ring,inv.seed,inv.sideXY,
-                inv.sideMeta,count,output.accState,output.scalarCulls,*inv.trace,inv.traceKey,nullptr,inv.mutation);
+            output.rect=Emit<prim,writeRing,observe,true>(cursor,inv.ring,inv.seed,inv.sideXY,inv.sideMeta,count,
+                output.accState,output.scalarCulls,*inv.trace,inv.traceKey,inv.mutation,inv.spriteQFix);
             return;
         }
-        if(LocalFmmObserve)++LocalFmmStats[0];
 #endif
-        auto& owner=*inv.trace;
-        GSFusedVertexTrace::State local;
-        // Scalar metadata is initialized even when the cache is invalid. Its
-        // accumulator is not: preserve those stale bytes unless real work
-        // touches an initialized/reset accumulator during this chunk.
-        local.watermark=owner.watermark;local.indices=owner.indices;
-        local.vertexEnd=owner.vertexEnd;local.key=owner.key;local.valid=owner.valid;
-        if(local.valid)
-        {
-            local.acc=owner.acc;
-#if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
-            if(LocalFmmObserve)++LocalFmmStats[1];
-#endif
-        }
-        else local.acc.Reset(false,false);
-        bool accTouched=false;
-        output.rect=Emit<prim,writeRing,observe,true>(cursor,inv.ring,inv.seed,inv.sideXY,
-            inv.sideMeta,count,output.accState,output.scalarCulls,local,inv.traceKey,&accTouched
+        output.rect=Emit<prim,writeRing,observe>(cursor,inv.ring,inv.seed,inv.sideXY,inv.sideMeta,count,
+            output.accState,output.scalarCulls,*inv.trace,inv.traceKey
 #if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
             ,inv.mutation
 #endif
-            );
-        if(accTouched)
-        {
+            ,inv.spriteQFix);
 #if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
-            if(LocalFmmMutation!=1)
+        if(ChunkBoundsObserve&&output.accState)++ChunkBoundsStats[1];
 #endif
-            {
-                owner.acc=local.acc;
-#if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
-                if(LocalFmmObserve)++LocalFmmStats[2];
-#endif
-            }
-        }
-        owner.watermark=local.watermark;owner.indices=local.indices;
-        owner.vertexEnd=local.vertexEnd;owner.key=local.key;owner.valid=local.valid;
-        }
     }
 }

@@ -24,7 +24,7 @@ namespace GSSpriteKernelOracle
     {
         EmuCoreXOracleSetGSPackedBatch(mode!=0,false);EmuCoreXOracleSetGSCarryingLayouts(mode!=0,true);
         EmuCoreXOracleSetGSStripKernel(mode==2,true,0);EmuCoreXOracleSetGSStripOutline(true,true);
-        EmuCoreXOracleSetGSNativeMirror(true,false,0);EmuCoreXOracleSetGSLocalFmm(true,false);
+        EmuCoreXOracleSetGSNativeMirror(true,false,0);EmuCoreXOracleSetGSChunkBounds(true,false);
     }
     std::vector<u8> Registers(u32 family,u32 padding)
     {
@@ -276,7 +276,7 @@ void GSSpriteKernelTests()
 {
     using namespace GSSpriteKernelOracle;const auto saved=GSConfig;
     const ScopedGuard restore([&](){GSConfig=saved;EmuCoreXOracleSetGSPackedBatch(true,false);EmuCoreXOracleSetGSCarryingLayouts(true,false);
-        EmuCoreXOracleSetGSStripKernel(true,false,0);EmuCoreXOracleSetGSStripOutline(true,false);EmuCoreXOracleSetGSNativeMirror(true,false,0);EmuCoreXOracleSetGSLocalFmm(true,false);});
+        EmuCoreXOracleSetGSStripKernel(true,false,0);EmuCoreXOracleSetGSStripOutline(true,false);EmuCoreXOracleSetGSNativeMirror(true,false,0);EmuCoreXOracleSetGSChunkBounds(true,false);});
     GSConfig.UserHacks_AutoFlush=GSHWAutoFlushLevel::Disabled;GSConfig.AutoFlushSW=false;GSConfig.UserHacks_ForceEvenSpritePosition=false;
     GSConfig.UserHacks_ReadTCOnClose=false;GSConfig.UserHacks_Limit24BitDepth=GSLimit24BitDepth::Disabled;
     Check(Literal(),"native sprite four-layout literal bytes Q propagation actual PRMODE writes owned latch depth fog UV and pair indices match");

@@ -484,32 +484,11 @@ namespace GSVertexKickKernel
 		// recomputing the address costs one register and an add -- and, at this
 		// loop's pressure, a reload of the base from the frame on every accept.
 		u16* RESTRICT ib = ibuff + itail;
-		u32 watermark = trace.watermark;
-		bool fmm_valid = trace.Covers(tail0, itail, inv.shade);
+		const u32 first_index = itail, first_next = next;
 		u32 acc_state = kAccEmpty;
 		GSVector4i acc_rect = GSVector4i::zero();
 		GSVector4i native_acc_rect = GSVector4i::zero();
 		const bool track_native = inv.track_native_rect;
-
-		const u32 shade = inv.shade;
-		const bool tme = (shade & 1u) != 0;
-		const bool fst = (shade & 2u) != 0;
-		const bool iip = (shade & 4u) != 0;
-
-		GSVertexKernels::FmmAcc acc;
-		bool fmm_dirty = false;
-#ifdef ARCH_ARM64
-		if (primclass == GS_TRIANGLE_CLASS && fmm_valid)
-		{
-			// Only meaningful while fmm_valid; the reset at the first emission of
-			// a draw initializes it for real.
-			acc = {trace.acc.pmin, trace.acc.pmax, trace.acc.tmin, trace.acc.tmax, trace.acc.tnan, trace.acc.cmin, trace.acc.cmax};
-		}
-		else
-#endif
-		{
-			GSVertexKernels::FmmAccReset(acc, false, false);
-		}
 
 		// The three most recent mirror entries, most recent first. Seeded from the
 		// waiting vertices because a chunk can begin mid-prim; after that they
@@ -585,10 +564,6 @@ namespace GSVertexKickKernel
 					vbuff[next + 1] = vbuff[head + 1];
 					vbuff[next + 2] = vbuff[head + 2];
 					dst = next;
-#ifdef ARCH_ARM64
-					// Vertices moved below the fused-FMM watermark must re-accumulate.
-					watermark = std::min(watermark, next);
-#endif
 				}
 			}
 
@@ -629,32 +604,6 @@ namespace GSVertexKickKernel
 				itail += 2;
 				ib += 2;
 			}
-
-#ifdef ARCH_ARM64
-			if constexpr (primclass == GS_TRIANGLE_CLASS)
-			{
-				const u32 last = tail - 1;
-				if (itail == n)
-				{
-					GSVertexKernels::FmmAccReset(acc, tme, fst);
-					fmm_valid = true;
-					watermark = last - 2;
-				}
-
-				if (fmm_valid)
-				{
-					for (u32 j = std::max(watermark, last - 2); j < last; j++)
-					{
-						GSVertexKernels::FmmAccumVertex(acc, GSVector4i(vbuff[j].m[0]),
-							GSVector4i(vbuff[j].m[1]), tme, fst, iip);
-					}
-					GSVertexKernels::FmmAccumVertex(acc, GSVector4i(vbuff[last].m[0]),
-						GSVector4i(vbuff[last].m[1]), tme, fst, true);
-					watermark = last + 1;
-					fmm_dirty = true;
-				}
-			}
-#endif
 
 			// The native-grid twin sits inside each arm rather than above them, so
 			// that with draw buffering off the two arms are exactly the code that
@@ -703,19 +652,8 @@ namespace GSVertexKickKernel
 		}
 
 		if constexpr (primclass == GS_TRIANGLE_CLASS)
-		{
-			trace.valid = fmm_valid;
-			if (fmm_dirty)
-				trace.acc = {acc.pmin, acc.pmax, acc.tmin, acc.tmax, acc.tnan, acc.cmin, acc.cmax};
-			if (fmm_valid)
-			{
-				trace.watermark = watermark;
-				trace.indices = itail;
-				trace.vertexEnd = next;
-				trace.key = shade;
-			}
-		}
-		else
+			trace.Triangles(vbuff, ibuff, first_index, itail, first_next, next, inv.shade);
+		else if (itail != first_index)
 			trace.valid = false;
 
 		vertex_buf->head = head;
