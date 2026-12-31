@@ -1360,36 +1360,50 @@ void recPEXTUH()
 	_clearNeededXMMregs();
 }
 
-alignas(16) static u32 tempqw[8];
-
-static void recQFSRV_emit_oaknut(int dstreg, int sreg, int treg, int rs, int rt)
+static void recQFSRV_emit_oaknut(int dstreg, int sreg, int treg, bool rs_zero, bool rt_zero, bool same)
 {
 	recBeginOaknutEmit();
-	oakLoad32(OAK_WSCRATCH, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, cpuRegs.sa))});
-	oakAsm->AND(OAK_WSCRATCH, OAK_WSCRATCH, 0xf);
+	const auto from = [&](size_t table) { // the numbers for SA into Q29
+		oakLoad32(OAK_WSCRATCH, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, cpuRegs.sa))});
+		oakAsm->AND(OAK_WSCRATCH, OAK_WSCRATCH, 0xf);
+		const u32 offset = static_cast<u32>(offsetof(cpuRegistersPack, funnel) + table);
+		if (offset <= 4095)
+		{
+			oakAsm->ADD(OAK_XSCRATCH2, oak::util::X27, offset);
+		}
+		else
+		{
+			oakAsm->ADD(OAK_XSCRATCH, OAK_XSCRATCH, offset & 4095);
+			oakAsm->ADD(OAK_XSCRATCH2, oak::util::X27, offset >> 12, oak::util::LSL, 12);
+		}
+		oakAsm->LDR(OAK_QSCRATCH3, OAK_XSCRATCH2, OAK_XSCRATCH);
+	};
+	const auto lanes = OAK_QSCRATCH3.B16();
+	const oak::QReg d = oakQRegister(dstreg);
 
-	// QFSRV reads a 128-bit window from the conceptual {Rt, Rs} pair. When the
-	// guest registers are adjacent, that pair already has the required layout
-	// in cpuRegs.GPR. Store the allocator-resident source values there and use
-	// the pinned register-pack base instead of materializing tempqw's absolute
-	// address. This is alias-safe because both sources are stored before dst is
-	// overwritten, including Rd==Rs/Rt.
-	if (rt != 0 && rs == rt + 1)
+	if (rs_zero && rt_zero)
 	{
-		const s64 rt_offset = static_cast<s64>(offsetof(cpuRegistersPack, cpuRegs.GPR.r[0]) + rt * sizeof(GPR_reg));
-		const s64 rs_offset = rt_offset + sizeof(GPR_reg);
-		pxAssert(rt_offset >= 0 && rt_offset <= 4095);
-		oakStore128(oakQRegister(treg), {oak::util::X27, rt_offset});
-		oakStore128(oakQRegister(sreg), {oak::util::X27, rs_offset});
-		oakAsm->ADD(OAK_XSCRATCH2, oak::util::X27, static_cast<u32>(rt_offset));
+		oakAsm->EOR(d.B16(), d.B16(), d.B16());
+	}
+	else if (rs_zero || rt_zero || same)
+	{
+		from(rs_zero ? offsetof(FunnelLanes, pair) : rt_zero ? offsetof(FunnelLanes, high) : offsetof(FunnelLanes, same));
+		oakAsm->TBL(d.B16(), oak::List(oakQRegister(rs_zero ? treg : sreg).B16()), lanes);
 	}
 	else
 	{
-		oakMoveAddressToReg(OAK_XSCRATCH2, tempqw);
-		oakAsm->STR(oakQRegister(treg), OAK_XSCRATCH2);
-		oakAsm->STR(oakQRegister(sreg), OAK_XSCRATCH2, 16);
+		from(offsetof(FunnelLanes, pair));
+		if (sreg == treg + 1)
+		{
+			oakAsm->TBL(d.B16(), oak::List(oakQRegister(treg).B16(), oakQRegister(sreg).B16()), lanes);
+		}
+		else // the list has to be two registers in a row
+		{
+			oakAsm->MOV(OAK_QSCRATCH.B16(), oakQRegister(treg).B16());
+			oakAsm->MOV(OAK_QSCRATCH2.B16(), oakQRegister(sreg).B16());
+			oakAsm->TBL(d.B16(), oak::List(OAK_QSCRATCH.B16(), OAK_QSCRATCH2.B16()), lanes);
+		}
 	}
-	oakAsm->LDR(oakQRegister(dstreg), OAK_XSCRATCH2, OAK_XSCRATCH);
 	recEndOaknutEmit();
 }
 
@@ -1400,8 +1414,8 @@ void recQFSRV()
 
 	EE::Profiler.EmitOp(eeOpcode::QFSRV);
 
-	int info = eeRecompileCodeXMM(XMMINFO_READS | XMMINFO_READT | XMMINFO_WRITED);
-	recQFSRV_emit_oaknut(EEREC_D, EEREC_S, EEREC_T, _Rs_, _Rt_);
+	int info = eeRecompileCodeXMM((_Rs_ ? XMMINFO_READS : 0) | (_Rt_ ? XMMINFO_READT : 0) | XMMINFO_WRITED);
+	recQFSRV_emit_oaknut(EEREC_D, EEREC_S, EEREC_T, _Rs_ == 0, _Rt_ == 0, _Rs_ == _Rt_);
 	_clearNeededXMMregs();
 }
 
@@ -1973,6 +1987,51 @@ void recPDIVBW()
 
 ////////////////////////////////////////////////////
 
+// Nothing reads HI or LO before both are written again: only Rd counts.
+static bool mmi2OnlyRd()
+{
+	return _Rd_ && !EEINST_HILO_WANTED(XMMGPR_LO, EEINST_HILO_DEAD) && !EEINST_HILO_WANTED(XMMGPR_HI, EEINST_HILO_DEAD);
+}
+
+enum class HalfProducts
+{
+	Even, // PMULTH
+	Add, // PHMADH
+	Subtract, // PHMSBH
+};
+
+static void recHalfProductsToRd(HalfProducts what)
+{
+	const bool zero = !_Rs_ || !_Rt_;
+	const int info = eeRecompileCodeXMM(XMMINFO_WRITED | (zero ? 0 : XMMINFO_READS | XMMINFO_READT));
+	const oak::QReg d = oakQRegister(EEREC_D);
+	recBeginOaknutEmit();
+	if (zero)
+	{
+		oakAsm->MOVI(d.B16(), 0);
+	}
+	else
+	{
+		oakAsm->SMULL(OAK_QSCRATCH.S4(), oakDRegister(EEREC_S).H4(), oakDRegister(EEREC_T).H4());
+		oakAsm->SMULL2(OAK_QSCRATCH2.S4(), oakQRegister(EEREC_S).H8(), oakQRegister(EEREC_T).H8());
+		if (what == HalfProducts::Add)
+		{
+			oakAsm->ADDP(d.S4(), OAK_QSCRATCH.S4(), OAK_QSCRATCH2.S4());
+		}
+		else
+		{
+			oakAsm->UZP1(d.S4(), OAK_QSCRATCH.S4(), OAK_QSCRATCH2.S4());
+			if (what == HalfProducts::Subtract)
+			{
+				oakAsm->UZP2(OAK_QSCRATCH.S4(), OAK_QSCRATCH.S4(), OAK_QSCRATCH2.S4());
+				oakAsm->SUB(d.S4(), OAK_QSCRATCH.S4(), d.S4());
+			}
+		}
+	}
+	recEndOaknutEmit();
+	_clearNeededXMMregs();
+}
+
 static void recPHMADH_emit_oaknut(int dstreg, int loreg, int hireg, int sreg, int treg, bool has_rd, bool rs_zero, bool rt_zero)
 {
 	recBeginOaknutEmit();
@@ -1992,21 +2051,23 @@ static void recPHMADH_emit_oaknut(int dstreg, int loreg, int hireg, int sreg, in
 	const oak::QReg t_q = oakQRegister(treg);
 	oakAsm->SMULL(OAK_QSCRATCH.S4(), oakDRegister(sreg).H4(), oakDRegister(treg).H4());
 	oakAsm->SMULL2(OAK_QSCRATCH2.S4(), s_q.H8(), t_q.H8());
-	oakAsm->UZP1(OAK_QSCRATCH3.S4(), OAK_QSCRATCH.S4(), OAK_QSCRATCH2.S4());
-	oakAsm->UZP2(OAK_QSCRATCH.S4(), OAK_QSCRATCH.S4(), OAK_QSCRATCH2.S4());
-	oakAsm->ADD(OAK_QSCRATCH3.S4(), OAK_QSCRATCH3.S4(), OAK_QSCRATCH.S4());
-	if (has_rd)
-		oakAsm->MOV(oakQRegister(dstreg).B16(), OAK_QSCRATCH3.B16());
-	oakAsm->ZIP1(OAK_QSCRATCH2.S4(), OAK_QSCRATCH3.S4(), OAK_QSCRATCH.S4());
-	oakAsm->ZIP2(OAK_QSCRATCH3.S4(), OAK_QSCRATCH3.S4(), OAK_QSCRATCH.S4());
-	oakAsm->ZIP1(lo_q.D2(), OAK_QSCRATCH2.D2(), OAK_QSCRATCH3.D2());
-	oakAsm->ZIP2(hi_q.D2(), OAK_QSCRATCH2.D2(), OAK_QSCRATCH3.D2());
+	// The sums s0-s3 go to Rd, LO is s0 p1 s2 p5 and HI s1 p3 s3 p7, p being the products.
+	const oak::QReg sums = has_rd ? oakQRegister(dstreg) : OAK_QSCRATCH3;
+	oakAsm->ADDP(sums.S4(), OAK_QSCRATCH.S4(), OAK_QSCRATCH2.S4());
+	oakAsm->ZIP1(lo_q.D2(), OAK_QSCRATCH.D2(), OAK_QSCRATCH2.D2()); // p0 p1 p4 p5
+	oakAsm->ZIP2(hi_q.D2(), OAK_QSCRATCH.D2(), OAK_QSCRATCH2.D2()); // p2 p3 p6 p7
+	oakAsm->TRN2(lo_q.S4(), lo_q.S4(), lo_q.S4());
+	oakAsm->TRN1(lo_q.S4(), sums.S4(), lo_q.S4());
+	oakAsm->TRN2(hi_q.S4(), sums.S4(), hi_q.S4());
 	recEndOaknutEmit();
 }
 
 void recPHMADH()
 {
 	EE::Profiler.EmitOp(eeOpcode::PHMADH);
+
+	if (mmi2OnlyRd())
+		return recHalfProductsToRd(HalfProducts::Add);
 
 	int info = eeRecompileCodeXMM((_Rd_ ? XMMINFO_WRITED : 0) | XMMINFO_READS | XMMINFO_READT | XMMINFO_WRITELO | XMMINFO_WRITEHI);
 	recPHMADH_emit_oaknut(EEREC_D, EEREC_LO, EEREC_HI, EEREC_S, EEREC_T, _Rd_ != 0, _Rs_ == 0, _Rt_ == 0);
@@ -2094,6 +2155,9 @@ static void recPHMSBH_emit_oaknut(int dstreg, int loreg, int hireg, int sreg, in
 void recPHMSBH()
 {
 	EE::Profiler.EmitOp(eeOpcode::PHMSBH);
+
+	if (mmi2OnlyRd())
+		return recHalfProductsToRd(HalfProducts::Subtract);
 
 	int info = eeRecompileCodeXMM((_Rd_ ? XMMINFO_WRITED : 0) | XMMINFO_READS | XMMINFO_READT | XMMINFO_WRITELO | XMMINFO_WRITEHI);
 	recPHMSBH_emit_oaknut(EEREC_D, EEREC_LO, EEREC_HI, EEREC_S, EEREC_T, _Rd_ != 0, _Rs_ == 0, _Rt_ == 0);
@@ -2267,6 +2331,9 @@ static void recPMULTH_emit_oaknut(int dstreg, int loreg, int hireg, int sreg, in
 void recPMULTH()
 {
 	EE::Profiler.EmitOp(eeOpcode::PMULTH);
+
+	if (mmi2OnlyRd())
+		return recHalfProductsToRd(HalfProducts::Even);
 
 	int info = eeRecompileCodeXMM((_Rs_ ? XMMINFO_READS : 0) | (_Rt_ ? XMMINFO_READT : 0) | (_Rd_ ? XMMINFO_WRITED : 0) | XMMINFO_WRITELO | XMMINFO_WRITEHI);
 	recPMULTH_emit_oaknut(EEREC_D, EEREC_LO, EEREC_HI, EEREC_S, EEREC_T, _Rd_ != 0, _Rs_ == 0, _Rt_ == 0);

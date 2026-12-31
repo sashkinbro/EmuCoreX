@@ -139,7 +139,7 @@ void RunVifNarrowLoadTests()
         std::vector<u8> expected(8192,0x63),actual=expected;
         Model(b,source.data()+64+align,expected,64,row,col,false);
         const u32 emitted=EmuCoreXOracleCompileVifPairCopy(index,&b,code,capacity,true);
-        reinterpret_cast<nVifrecCall>(code)(reinterpret_cast<uptr>(actual.data()+64),reinterpret_cast<uptr>(source.data()+64+align));
+        reinterpret_cast<nVifrecCall>(code)(reinterpret_cast<uptr>(actual.data()+64),reinterpret_cast<uptr>(source.data()+64+align),&vif);
         if((actual!=expected||Words(&vif.MaskRow)!=row)&&data)
             std::printf("VIFNARROW mismatch idx=%u fmt=%x usn=%u mask=%u mode=%u num=%u cl=%u wl=%u align=%u bytes=%u\n",
                 index,format,usn,mask,mode,num,b.cl,b.wl,align,emitted);

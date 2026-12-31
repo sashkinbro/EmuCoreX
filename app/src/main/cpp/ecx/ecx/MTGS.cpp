@@ -81,6 +81,8 @@ namespace MTGS
 	alignas(__cachelinesize) static std::atomic<int> s_QueuedFrameCount;
 	static std::atomic<bool> s_VsyncSignalListener;
 
+	// XGKICKs that MTVU has announced and this thread has taken from semaXGkick, but not come to yet.
+	static int s_XGkicksTaken;
 	static std::mutex s_mtx_RingBufferBusy2; // Gets released on semaXGkick waiting...
 	static Threading::WorkSema s_sem_event;
 	static Threading::UserspaceSemaphore s_sem_OnRingReset;
@@ -413,9 +415,20 @@ void MTGS::MainLoop()
 
 		// note: m_ReadPos is intentionally not volatile, because it should only
 		// ever be modified by this thread.
-		while (s_ReadPos.load(std::memory_order_relaxed) != s_WritePos.load(std::memory_order_acquire))
+		// A load with acquire right after the store of s_ReadPos would wait for that store to get out of the core, once
+		// for each packet. So the position is loaded without it, and a barrier follows only where there is more to read.
+		unsigned int seen_WritePos = s_WritePos.load(std::memory_order_acquire);
+		while (true)
 		{
 			const unsigned int local_ReadPos = s_ReadPos.load(std::memory_order_relaxed);
+			const unsigned int local_WritePos = s_WritePos.load(std::memory_order_relaxed);
+			if (local_WritePos != seen_WritePos)
+			{
+				std::atomic_thread_fence(std::memory_order_acquire);
+				seen_WritePos = local_WritePos;
+			}
+			if (local_ReadPos == local_WritePos)
+				break;
 
 			pxAssert(local_ReadPos < RingBufferSize);
 
@@ -484,14 +497,20 @@ void MTGS::MainLoop()
 					{
 						GSgifTransfer(&path.mtvu.pathBuffer[offset], size / 16);
 					}
-					path.readAmount.fetch_sub(size, std::memory_order_release);
+					path.readAmount.Take(size);
 					break;
 				}
 
 		case Command::MTVUGSPacket:
 			{
 				MTVU_LOG("MTGS - Waiting on semaXGkick!");
-				if (!vu1Thread.semaXGkick.TryWait())
+				if (s_XGkicksTaken == 0)
+					s_XGkicksTaken = static_cast<int>(vu1Thread.semaXGkick.TryTakeAll());
+				if (s_XGkicksTaken != 0)
+				{
+					s_XGkicksTaken--;
+				}
+				else
 				{
 					mtvu_lock.unlock();
 #ifdef EMUCOREX_SYNC_PROF
@@ -587,12 +606,18 @@ void MTGS::MainLoop()
 										  out_of_range ? 1 : 0, bad_alignment ? 1 : 0,
 										  tags_ok ? 1 : 0);
 						}
+#if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
+						else if (s_oraclePacket)
+						{
+							s_oraclePacket(reinterpret_cast<const u128*>(&path.mtvu.pathBuffer[gsPack.offset]), gsPack.size / 16);
+						}
+#endif
 						else
 						{
 							GSgifTransfer(&path.mtvu.pathBuffer[gsPack.offset], gsPack.size / 16);
 						}
 					}
-					path.readAmount.fetch_sub(gsPack.size + gsPack.readAmount, std::memory_order_release);
+					path.readAmount.Take(gsPack.size + gsPack.readAmount);
 					path.PopGSPacketMTVU(); // Should be done last, for proper Gif_MTGS_Wait()
 				break;
 				}
@@ -694,8 +719,10 @@ void MTGS::MainLoop()
 
 			s_ReadPos.store(newringpos, std::memory_order_release);
 
-			if (s_SignalRingEnable.load(std::memory_order_acquire))
+			// Seen late it does no harm: the EE wakes this thread after it has set it, and the end of the ring looks again.
+			if (s_SignalRingEnable.load(std::memory_order_relaxed))
 			{
+				std::atomic_thread_fence(std::memory_order_acquire);
 				// The EEcore has requested a signal after some amount of processed data.
 				if (s_SignalRingPosition.fetch_sub(ringposinc) <= 0)
 				{
@@ -1254,11 +1281,25 @@ void MTGS::SetRunIdle(bool enabled)
 // Used in MTVU mode... MTVU will later complete a real packet
 void Gif_AddGSPacketMTVU(GS_Packet& gsPack, GIF_PATH path)
 {
+#ifdef EMUCOREX_ENABLE_NATIVE_SELF_TESTS
+	if (g_gif_copy_test_hooks && g_gif_copy_test_hooks->packet)
+	{
+		g_gif_copy_test_hooks->packet(gsPack, path);
+		return;
+	}
+#endif
 	MTGS::SendSimpleGSPacket(MTGS::Command::MTVUGSPacket, 0, 0, path);
 }
 
 void Gif_AddCompletedGSPacket(GS_Packet& gsPack, GIF_PATH path)
 {
+#ifdef EMUCOREX_ENABLE_NATIVE_SELF_TESTS
+	if (g_gif_copy_test_hooks && g_gif_copy_test_hooks->packet)
+	{
+		g_gif_copy_test_hooks->packet(gsPack, path);
+		return;
+	}
+#endif
 	//DevCon.WriteLn("Adding Completed Gif Packet [size=%x]", gsPack.size);
 	if (COPY_GS_PACKET_TO_MTGS)
 	{

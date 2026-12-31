@@ -116,7 +116,11 @@ void oakAlignAsmPtr()
 u8* oakStartBlock()
 {
 	oakAlignAsmPtr();
+	return oakStartBlockHere();
+}
 
+u8* oakStartBlockHere()
+{
 	HostSys::BeginCodeWrite();
 
 	pxAssert(!oakAsm);

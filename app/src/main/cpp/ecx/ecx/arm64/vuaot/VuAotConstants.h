@@ -4,6 +4,7 @@
 // Adapted from ARMSX2 aa52a1fdc7cd03fb02bd404ebaa9940944e7fc60.
 #pragma once
 #include "common/EcxDefs.h"
+#include <atomic>
 namespace vuaot {
 static constexpr u32 armPackLaneWeight(int lane, u32 keepMask, bool reverse, int shift,
 	bool withUnderflow = false, bool withOverflow = false)
@@ -136,5 +137,14 @@ struct mVU_Globals
 };
 
 alignas(32) inline constexpr struct mVU_Globals mVUglob;
+
+// Loads and stores of neighbours in memory that the assembler took together (LDP, STP); mutation 1: never, 2: the wrong way round.
+struct AccessPairs
+{
+	static inline std::atomic<u64> made{0};
+	// halfwords 4 KB or more behind their base, read by one instruction; mutation 3: 4 KB too low
+	static inline std::atomic<u64> far{0};
+	static inline std::atomic<int> mutation{0};
+};
 
 }

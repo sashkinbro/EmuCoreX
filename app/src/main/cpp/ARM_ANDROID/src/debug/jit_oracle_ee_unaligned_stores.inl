@@ -214,7 +214,7 @@ namespace
                 side_effects &= effects;
                 for (u32 i = 0; i < std::min<u32>(t.count, t.kind.size()); ++i)
                     contexts &= t.address[i] == EEFastmemMmio + 128 &&
-                        t.pc[i] == guest_pc && t.bd[i] == (delay ? 1u : 0u);
+                        t.pc[i] == guest_pc && t.bd[i] == 0;
                 state_ok &= t.value == EeUnalignedMerge(left, alignment, old, initial[9].UD[0]) &&
                     std::memcmp(cpuRegs.GPR.r, initial.data(), sizeof(cpuRegs.GPR.r)) == 0;
                 if (fast) fault_marked &= vtlb_IsFaultingPC(guest_pc);
@@ -245,12 +245,16 @@ namespace
     };
     EeUnalignedExitTrace s_ee_unaligned_exit;
 
+    // Whether the store of the running case sits in a delay slot. The recompiler keeps no such flag at run time
+    // (cpuRegs.IsDelaySlot stays 0), so the injected exception takes it from here; the guest pc has to come from the block.
+    bool s_ee_unaligned_delay = false;
+
     void EeUnalignedRaise(bool write, u32 address)
     {
         auto& t = s_ee_unaligned_exit;
         ++t.exceptions;
         t.pc = cpuRegs.pc;
-        t.bd = cpuRegs.IsDelaySlot;
+        t.bd = s_ee_unaligned_delay;
         // The real MMIO handler receives a physical address. Its injected
         // guest exception attributes the corresponding aligned virtual access.
         cpuRegs.CP0.n.BadVAddr = EEFastmemAlias + (address - EEFastmemMmio);
@@ -324,6 +328,7 @@ namespace
                     s_ee_unaligned_trace.value = old;
                     s_ee_unaligned_exit = {};
                     s_ee_unaligned_exit.exit_read = read_exit;
+                    s_ee_unaligned_delay = delay;
                     EEFastmemResidentExecute(initial);
                     const auto& t = s_ee_unaligned_trace;
                     const auto& e = s_ee_unaligned_exit;
@@ -332,7 +337,7 @@ namespace
                         (t.count != 2 || t.kind[1] == 'w');
                     for (u32 i = 0; i < std::min<u32>(t.count, t.kind.size()); ++i)
                         access &= t.address[i] == EEFastmemMmio + 128 &&
-                            t.pc[i] == store_pc && t.bd[i] == static_cast<u32>(delay);
+                            t.pc[i] == store_pc && t.bd[i] == 0;
                     const u32 cause = (expect_read_exit ? EXC_CODE_TLBL : EXC_CODE_TLBS) |
                         (delay ? 0x80000000u : 0u);
                     const bool exception = e.exceptions == 1 && e.pc == store_pc &&

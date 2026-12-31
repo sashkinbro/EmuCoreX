@@ -37,14 +37,29 @@ void InstallHandler()
         iopMemWrite32(0x80 + i * 4, handler[i]);
 }
 
-Result Run(bool jit, const std::vector<u32>& code)
+// With `slices` the program is given its time bit by bit, with an event due every few cycles: it leaves the compiled code at all kinds
+// of exits and has to go on in the right place.
+Result Run(bool jit, const std::vector<u32>& code, GapRng* slices = nullptr)
 {
     psxRegs.CP0.n.Status = 0;
     InstallHandler();
     for (u32 i = 0; i < kWindow; i += 4)
         iopMemWrite32(IOP_TEST_SCRATCH + i, 0x9e3779b1u * (i + 1));
     Result r;
-    if (!GapCrashGuard::Run([&] { r.s = RunIOPProgram(jit, code, 40000); }))
+    if (!GapCrashGuard::Run([&] {
+            r.s = RunIOPProgram(jit, code, slices ? 1 + slices->Below(200) : 40000);
+            if (!slices)
+                return;
+            const u32 sentinel = IOP_TEST_PC + static_cast<u32>(code.size()) * 4;
+            for (u32 n = 0; n < 20000 && ((psxRegs.pc & 0x1fffffff) < sentinel || (psxRegs.pc & 0x1fffffff) >= sentinel + 8); ++n)
+            {
+                psxRegs.iopNextEventCycle = psxRegs.cycle + slices->Below(40);
+                psxCpu->ExecuteBlock(1 + slices->Below(400));
+            }
+            CaptureIOP(r.s);
+            if (r.s.pc >= sentinel && r.s.pc < sentinel + 8)
+                r.s.pc = sentinel;
+        }))
     {
         r.crashed = true;
         r.crashPc = GapCrashGuard::lastPc;
@@ -320,9 +335,10 @@ struct Gen
         const u32 patchedWord = MipsI(9, 8, 8, 0x40 + r.Below(0x40)); // addiu r8, r8, imm
         const u32 placeholderWord = MipsI(9, 8, 8, 1 + r.Below(0x3f));
         const bool doSmc = smc && r.Chance(35);
+        const u32 patched = r.Chance(50) ? 0 : r.Below(body); // the first word of the block or one inside
         for (u32 i = 0; i < body; ++i)
         {
-            if (doSmc && i == 0)
+            if (doSmc && i == patched)
             {
                 placeholder = c.size();
                 c.push_back(placeholderWord);
@@ -641,6 +657,33 @@ void LinkDelayMatrix(GapGroups& groups)
 }
 } // namespace GapIop
 
+// Programs run in slices, and rules of the recompiler that are broken on purpose, which have to be noticed.
+static u32 IopSliceDifferences(u32 programs, u64 seed, int rule, bool sliced)
+{
+    using namespace GapIop;
+    u32 different = 0;
+    EmuCoreXOracleSetIopRule(rule);
+    for (u32 k = 0; k < programs; ++k)
+    {
+        GapRng rng(seed * 7000003ull + k), slices(seed * 31 + k);
+        std::vector<u32> code;
+        Gen g{rng, code};
+        g.smc = k % 2 != 0;
+        g.exc = k % 3 == 0;
+        g.isc = k % 5 == 0;
+        g.smcPct = 15;
+        g.Generate(8 + rng.Below(60));
+        const Result expected = Run(false, code), actual = Run(true, code, sliced ? &slices : nullptr);
+        std::string detail;
+        const char* const field = Diff(expected, actual, detail);
+        different += field != nullptr;
+        if (field && !rule && different <= 5)
+            std::printf("iop slices: k=%u %s %s\n", k, field, detail.c_str());
+    }
+    EmuCoreXOracleSetIopRule(0);
+    return different;
+}
+
 void GapIopRandBlockTests()
 {
     using namespace GapIop;
@@ -657,6 +700,8 @@ void GapIopRandBlockTests()
     SysMemory::Reset();
     psxCpu = &psxRec;
     psxCpu->Reserve();
+    // The registers the EE keeps for itself are not the IOP's business: its code must come out as if there were none.
+    const int saved_ee_pins = std::exchange(g_eePinCount, 4);
 
     const u64 seed = GapKnob("GAP_IOP_SEED", GapKnob("GAP_SEED", 1));
     const u64 count = GapKnob("GAP_IOP_COUNT", GapKnob("GAP_COUNT", 20000));
@@ -679,7 +724,7 @@ void GapIopRandBlockTests()
         g.smc = family != 3 && family != 2;
         g.exc = family == 2 || family == 0;
         g.cop0 = family != 3;
-        g.isc = isc;
+        g.isc = isc || k % 5 == 4;
         g.sameBlock = sameBlock;
         g.bdExc = bdExc;
         g.smcPct = family == 1 ? 30 : 8;
@@ -717,5 +762,11 @@ void GapIopRandBlockTests()
     BdExcMatrix(groups, bdExc);
     LinkDelayMatrix(groups);
     groups.Report("iop-rand-block");
+    Check(IopSliceDifferences(4000, seed, 0, true) == 0, "IOP programs run in slices with events come out as in the interpreter");
+    const u32 unmarked = IopSliceDifferences(600, seed, 1, false), lost_pc = IopSliceDifferences(600, seed, 2, true);
+    std::printf("iop-rand-block: broken rules noticed in %u and %u of 600 programs\n", unmarked, lost_pc);
+    Check(unmarked > 0, "iop-rand-block notices a change inside a block that is not seen");
+    Check(lost_pc > 0, "iop-rand-block notices an exit that does not say where to go on");
+    g_eePinCount = saved_ee_pins;
     psxCpu = &psxInt;
 }

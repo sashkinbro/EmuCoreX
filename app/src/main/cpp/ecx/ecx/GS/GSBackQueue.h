@@ -104,10 +104,6 @@ namespace GSBackQueue
             u32 valid_mask;
             bool bounds_valid;
         } native_mirror;
-		GSVertexKernels::CullMirrorEntry kick_ring[4];
-		GSVertexKernels::FmmAcc fmm_acc;
-		u32 fmm_watermark;
-		bool fmm_valid;
 	};
 
 	struct IndexBuff

@@ -74,6 +74,7 @@ static void PostLoadPrep()
 	resetCache();
 //	WriteCP0Status(cpuRegs.CP0.n.Status.val);
 	RestoreTLBMappings(s_tlb_backup);
+	cpuLimitNextEvent();
 
 	if (EmuConfig.Gamefixes.GoemonTlbHack) GoemonPreloadTlb();
 	CBreakPoints::SetSkipFirst(BREAKPOINT_EE, 0);

@@ -39,6 +39,7 @@ void GSDeviceVK::TestBlendCarryPixels(void (*check)(bool,const char*))
     std::vector<u32> samplerKeys;for(const auto& item:m_samplers)samplerKeys.push_back(item.first);
     ScopedGuard cleanup=[&](){
         EndRenderPass();ExecuteCommandBuffer(true);
+        Vulkan::CommandThread::Drain(); // the next command buffer already binds what goes away here
         if(oldDonorPipeline)vkDestroyPipeline(m_device,oldDonorPipeline,nullptr);
         if(m_tfx_ubo_descriptor_set)FreePersistentDescriptorSet(m_tfx_ubo_descriptor_set);
         m_tfx_ubo_descriptor_set=VK_NULL_HANDLE;

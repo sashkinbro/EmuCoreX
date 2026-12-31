@@ -14,6 +14,7 @@
 #include "common/boost_spsc_queue.hpp"
 #include "common/Console.h"
 #include "common/StreamCopy.h"
+#include <bit>
 
 struct GS_Packet;
 #ifdef EMUCOREX_ENABLE_NATIVE_SELF_TESTS
@@ -23,6 +24,7 @@ struct GifCopyTestHooks
 	void (*copy)(Gif_Path&, const u8*, u32) = nullptr;
 	void (*wait)(Gif_Path&) = nullptr;
 	void (*ad)(const u8*) = nullptr;
+	void (*packet)(const struct GS_Packet&, GIF_PATH) = nullptr; // instead of the queue to the GS thread
 };
 // Thread-local and test-only: isolated fixtures still exercise the real ring.
 extern thread_local GifCopyTestHooks* g_gif_copy_test_hooks;
@@ -178,6 +180,30 @@ static __fi void incTag(u32& offset, u32& size, u32 incAmount)
 	offset += incAmount;
 }
 
+// Bytes of a path that the GS thread has still to read. One thread gives and another takes, so each has a count that only it
+// writes: no atomic additions on a line both write. Both counts run round.
+class Gif_PendingBytes
+{
+public:
+	void Give(u32 bytes) { m_given.store(m_given.load(std::memory_order_relaxed) + bytes, std::memory_order_relaxed); }
+	void Take(u32 bytes) { m_taken.store(m_taken.load(std::memory_order_relaxed) + bytes, std::memory_order_release); }
+	s32 Load() const
+	{
+		const u32 taken = m_taken.load(std::memory_order_acquire);
+		return static_cast<s32>(m_given.load(std::memory_order_relaxed) - taken);
+	}
+	// Only while neither thread is at work
+	void Reset(u32 start = 0)
+	{
+		m_given.store(start, std::memory_order_relaxed);
+		m_taken.store(start, std::memory_order_relaxed);
+	}
+
+private:
+	alignas(__cachelinesize) std::atomic<u32> m_given{0};
+	alignas(__cachelinesize) std::atomic<u32> m_taken{0};
+};
+
 // With MTVU, path 1 belongs to three threads: the EE counts fake packets, the VU thread fills the buffer and the GS
 // thread drains it. What different threads write is kept on different cache lines.
 struct Gif_Path_MTVU
@@ -244,7 +270,7 @@ struct Gif_Path
 	GIF_PATH_STATE state;        // Path State
 	u32 savedPadding = 0;
 
-	alignas(__cachelinesize) std::atomic<int> readAmount; // Amount of data MTGS still needs to read
+	Gif_PendingBytes readAmount; // Amount of data MTGS still needs to read
 	Gif_Path_MTVU mtvu;
 
 	Gif_Path() { Reset(); }
@@ -280,17 +306,17 @@ struct Gif_Path
 		mtvu.Reset();
 		curSize = 0;
 		curOffset = 0;
-		readAmount = 0;
+		readAmount.Reset();
 		gifTag.Reset();
 		gsPack.Reset();
 	}
 
 	bool isMTVU() const { return !mtvu.pathIdx && THREAD_VU1; }
-	s32 getReadAmount() const { return readAmount.load(std::memory_order_acquire) + gsPack.readAmount; }
+	s32 getReadAmount() const { return readAmount.Load() + gsPack.readAmount; }
 	__fi void addReadAmount(s32 delta)
 	{
 		mtvu.cachedReadAmount += delta;
-		readAmount.fetch_add(delta, std::memory_order_relaxed);
+		readAmount.Give(static_cast<u32>(delta));
 	}
 	bool hasDataRemaining() const { return curOffset < curSize; }
 	bool isDone() const { return isMTVU() ? !mtvu.fakePackets : (!hasDataRemaining() && (state == GIF_PATH_IDLE || state == GIF_PATH_WAIT)); }
@@ -329,7 +355,7 @@ struct Gif_Path
 		{
 			for (;;)
 			{
-				const s32 ra = readAmount.load(std::memory_order_acquire);
+				const s32 ra = readAmount.Load();
 				mtvu.cachedReadAmount = ra;
 				if ((offset - (ra + gsPack.readAmount)) >= needed)
 					break;
@@ -375,7 +401,7 @@ struct Gif_Path
 		{
 			for (;;)
 			{
-				const s32 ra = readAmount.load(std::memory_order_acquire);
+				const s32 ra = readAmount.Load();
 				mtvu.cachedReadAmount = ra;
 				if (hasRoom(ra))
 					break;
@@ -541,8 +567,6 @@ struct Gif_Path
 	// MTVU: Gets called after VU1 execution on MTVU thread
 	void FinishGSPacketMTVU()
 	{
-		// Performance note: fetch_add atomic operation might create some stall for atomic
-		// operation in gsPack.push
 		addReadAmount(gsPack.size + gsPack.readAmount);
 		u32 push_attempts = 0;
 #ifdef EMUCOREX_SYNC_PROF
@@ -682,6 +706,86 @@ struct Gif_Unit
 		}
 	}
 
+	// MTVU thread: the size of the packet of an XGKICK, as GetGSPacketSize() has it (0: too large, and nothing is sent).
+	// `special`: it writes SIGNAL, FINISH or LABEL, which ExecuteGSPacketMTVU() has to see to. Few packets do.
+	static u32 GetKickSize(const u8* mem, u32 offset, bool& special)
+	{
+		special = false;
+		for (u32 size = 0;;)
+		{
+			u64 lo, regs;
+			std::memcpy(&lo, &mem[offset & 0x3fff], sizeof(lo));
+			std::memcpy(&regs, &mem[(offset & 0x3fff) + 8], sizeof(regs));
+			const u32 loops = lo & 0x7fff, count = ((static_cast<u32>(lo >> 60) - 1) & 15) + 1, format = (lo >> 58) & 3;
+			const u32 length = format == GIF_FLG_PACKED ? loops * count : format == GIF_FLG_REGLIST ? (loops * count + 1) >> 1 : loops;
+			size += 16 + length * 16;
+			if (size >= 0x4000)
+			{
+				DevCon.Warning("Gif Unit - GS packet size exceeded VU memory size!");
+				return 0;
+			}
+			if (format == GIF_FLG_PACKED && !special)
+				special = WritesSpecial(mem, offset + 16, loops, count, regs);
+			if ((lo >> 15) & 1)
+				return size;
+			offset += 16 + length * 16;
+		}
+	}
+
+	// A PACKED tag's data at `offset`: is there an A+D among its registers that writes SIGNAL, FINISH or LABEL?
+	static bool WritesSpecial(const u8* mem, u32 offset, u32 loops, u32 count, u64 regs)
+	{
+		static_assert(GIF_REG_A_D == 0xe && GIF_A_D_REG_FINISH == GIF_A_D_REG_SIGNAL + 1 && GIF_A_D_REG_LABEL == GIF_A_D_REG_SIGNAL + 2);
+		constexpr u64 low = 0x7777777777777777ull;
+		u64 other = regs ^ 0xeeeeeeeeeeeeeeeeull; // a nibble is 0 where the register is A+D
+		if (count < 16)
+			other |= ~0ull << (count * 4);
+		for (u64 is = ~(((other & low) + low) | other | low); is; is &= is - 1)
+		{
+			u32 at = offset + static_cast<u32>(std::countr_zero(is)) / 4 * 16 + 8;
+			for (u32 i = 0; i < loops; ++i, at += count * 16)
+			{
+				if ((mem[at & 0x3fff] & 0x7fu) - GIF_A_D_REG_SIGNAL < 3u - (s_kickMutation == 1))
+					return true;
+			}
+			if (s_kickMutation == 2)
+				break;
+		}
+		return false;
+	}
+
+	// MTVU thread: an XGKICK from `offset` in VU1's memory. The tags are read once, where VU1 has just written them.
+	void KickMTVU(u8* mem, u32 offset)
+	{
+		bool special;
+		const u32 size = GetKickSize(mem, offset, special);
+		if (!size)
+			return;
+		Gif_Path& path = gifPath[GIF_PATH_1];
+		// (What the XGKICK hack or the interpreter left unfinished is not at a tag.)
+		special |= path.curOffset != path.curSize;
+		const u32 first = std::min(size, 0x4000 - offset);
+		path.CopyGSPacketData(&mem[offset], first, true);
+		if (first < size)
+			path.CopyGSPacketData(&mem[s_kickMutation == 3 && !special ? 16 : 0], size - first, true);
+		if (special)
+		{
+			path.ExecuteGSPacketMTVU();
+			return;
+		}
+		if (path.curOffset > path.buffLimit)
+			path.RealignPacket();
+		incTag(path.curOffset, path.gsPack.size, size);
+		path.gifTag.isValid = false;
+	}
+
+#ifdef EMUCOREX_ENABLE_NATIVE_SELF_TESTS
+	// 1: LABEL is not special, 2: only the first A+D of a tag is looked at, 3: a packet goes on 16 bytes behind the start of the memory
+	static inline int s_kickMutation = 0;
+#else
+	static constexpr int s_kickMutation = 0;
+#endif
+
 	// Specify the transfer type you are initiating
 	// The return value is the amount of data (in bytes) that was processed
 	// If transfer cannot take place at this moment the return value is 0
@@ -703,6 +807,8 @@ struct Gif_Unit
 			}
 			if (tranType == GIF_TRANS_MTVU)
 			{ // This is on the EE thread
+				if (AddLonePacketMTVU())
+					return 0;
 				path1.mtvu.fakePackets++;
 				if (CanDoGif())
 					Execute(false, true);
@@ -811,6 +917,51 @@ struct Gif_Unit
 			path.gsPack.size = 0;
 		}
 	}
+
+	// An XGKICK of the VU thread while nothing else goes on is all that Execute() finds: path 1 begins, has its packet and ends.
+	// This leaves everything as that does.
+	__fi bool AddLonePacketMTVU()
+	{
+		Gif_Path& path1 = gifPath[GIF_PATH_1];
+		const Gif_Path& path2 = gifPath[GIF_PATH_2];
+		Gif_Path& path3 = gifPath[GIF_PATH_3];
+		tGIF_STAT now = stat;
+		const auto idle = [](const Gif_Path& path) {
+			return !path.hasDataRemaining() && (path.state == GIF_PATH_IDLE || path.state == GIF_PATH_WAIT);
+		};
+		if (now.APATH || now.PSE || now.DIR || gsSIGNAL.queued || path1.mtvu.fakePackets || !idle(path2) || !idle(path3))
+			return false;
+#ifdef EMUCOREX_ENABLE_NATIVE_SELF_TESTS
+		if (s_loneMutation == 1)
+			return false;
+		s_lonePackets++;
+#endif
+		path3.dmaRewind = 0;
+		now.APATH = 1;
+		now.OPH = 1;
+		now.P1Q = s_loneMutation == 2 ? now.P1Q : 0;
+		stat = now;
+		if (path1.state == GIF_PATH_WAIT || path1.state == GIF_PATH_IDLE)
+		{
+			GS_Packet packet = path1.mtvu.fakePacket;
+			AddCompletedGSPacket(packet, GIF_PATH_1);
+		}
+		vif1RequestResumeFromGifPathIdle(1);
+		now.APATH = 0;
+		now.OPH = 0;
+		stat = now;
+		if ((!now.P2Q && !now.P3Q) || s_loneMutation == 3)
+			Gif_FinishIRQ();
+		return true;
+	}
+
+#ifdef EMUCOREX_ENABLE_NATIVE_SELF_TESTS
+	// 1: not used, 2: a request of path 1 stays, 3: FINISH while other paths have requests
+	static inline int s_loneMutation = 0;
+	static inline u64 s_lonePackets = 0;
+#else
+	static constexpr int s_loneMutation = 0;
+#endif
 
 	// Processes gif packets and performs path arbitration
 	// on EOPs or on Path 3 Images when IMT is set.

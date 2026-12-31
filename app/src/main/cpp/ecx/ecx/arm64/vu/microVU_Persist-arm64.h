@@ -30,7 +30,7 @@ public:
  virtual void OnBranch(u8*,const void*,BranchForm)=0;
 };
 extern thread_local OakAddressRecorder* oakAddressRecorder;
-inline constexpr u32 kMvuCompilerAbiVersion = 4; // 4: VU x86-parity changes in 0.5.9 (SUB/MSUBA/RSQRT/RXOR/MADD); 3: AOT VU1 conditional fall tails carry private-target B26 slots.
+inline constexpr u32 kMvuCompilerAbiVersion = 16; // 16: the clamp constants are at X29; 14: twins of loops of one block; 13: whole vectors and pairs at block ends; 12: one pointer for the VU1 memory a block goes through; 11: links move the newest STATUS instance to where the next block has it; 10: CLIPs of a node share their limit; 9: MAC words of one lane in general registers; the newest STATUS instance is made on the ways out, and the flag lookahead reads branches from the code; 6: STATUS updates that only collect; 5: clamps of two instructions; 4: VU x86-parity changes in 0.5.9 (SUB/MSUBA/RSQRT/RXOR/MADD); 3: AOT VU1 conditional fall tails carry private-target B26 slots.
 
 struct MvuContentKey;
 struct microVU;

@@ -36,8 +36,47 @@ static void Packet(const u128* data, u32 size)
     s_packets.store(number + 1, std::memory_order_release);
 }
 
+// The packet of this number, as Packet() wants it.
+static void Fill(std::vector<u128>& data, u64 number, u32 size)
+{
+    for (u32 i = 1; i < size; i = Next(i, size))
+    {
+        const u64 word[2] = {Word(number, i), number << 32 | size};
+        std::memcpy(&data[i], word, 16);
+    }
+    const u64 tag[2] = {(size - 1) | 1ull << 15 | 2ull << 58, number << 32 | size}; // one IMAGE tag with EOP
+    std::memcpy(&data[0], tag, 16);
+}
+
+// The part of the VU thread: XGKICKs of path 1. The EE has queued each of them by its place before it is made.
+struct Kicks
+{
+    std::vector<std::pair<u32, u32>> list; // number, size
+    std::atomic<u32> queued{0};
+    void Work(u32 seed, u32 slow)
+    {
+        std::mt19937 rng(seed);
+        std::vector<u128> data(0x400);
+        Gif_Path& path = gifUnit.gifPath[GIF_PATH_1];
+        for (u32 at = 0; at < list.size(); ++at)
+        {
+            while (queued.load(std::memory_order_acquire) <= at)
+                std::this_thread::yield();
+            const auto [number, size] = list[at];
+            Fill(data, number, size);
+            path.CopyGSPacketData(reinterpret_cast<u8*>(data.data()), size * 16);
+            path.ExecuteGSPacketMTVU();
+            path.FinishGSPacketMTVU();
+            vu1Thread.semaXGkick.Post();
+            if (slow && rng() % slow == 0)
+                std::this_thread::sleep_for(std::chrono::microseconds(rng() % 2000));
+        }
+    }
+};
+
 // `broken`: the last quadword of a packet is written after the packet has been queued.
-static bool RunOne(u32 seed, u32 packets, u32 slow_reader, u32 slow_writer, bool broken)
+// `slow_kicks`: 0 no XGKICKs, else the VU thread stops at one of this many.
+static bool RunOne(u32 seed, u32 packets, u32 slow_reader, u32 slow_writer, bool broken, u32 slow_kicks = 0)
 {
     std::mt19937 rng(seed);
     s_reader_rng.seed(seed + 1);
@@ -47,22 +86,42 @@ static bool RunOne(u32 seed, u32 packets, u32 slow_reader, u32 slow_writer, bool
     for (Gif_Path& path : gifUnit.gifPath)
         path.Reset();
     EmuCoreXOracleOpenMtgsQueue(Packet, rng() & MTGS::RingBufferMask);
+    const bool saved_thread = EmuConfig.Speedhacks.vuThread, saved_vu1 = EmuConfig.Cpu.Recompiler.EnableVU1;
+    Kicks kicks;
+    std::thread vu;
+    if (slow_kicks)
+    {
+        EmuConfig.Speedhacks.vuThread = EmuConfig.Cpu.Recompiler.EnableVU1 = true;
+        std::mt19937 choice(seed + 2);
+        for (u32 number = 0; number < packets; ++number)
+            if (choice() % 3)
+                kicks.list.emplace_back(number, 2 + choice() % (choice() % 16 ? 40 : 0x3f0));
+        vu = std::thread([&] { kicks.Work(seed + 3, slow_kicks); });
+    }
+    u32 kick = 0;
     std::vector<u128> data(0x4000);
     u64 calls = 0, waits = 0, left = 0, restarts = 0;
     bool whole = true;
     for (u64 number = 0; number < packets; ++number)
     {
+        if (kick < kicks.list.size() && kicks.list[kick].first == number)
+        {
+            GS_Packet fake;
+            Gif_AddGSPacketMTVU(fake, GIF_PATH_1);
+            kicks.queued.store(++kick, std::memory_order_release);
+            if (rng() % 300 == 0)
+            {
+                ++waits;
+                MTGS::WaitGS(false, false, false, rng() & 1);
+                left += s_packets.load(std::memory_order_acquire) != number + 1;
+            }
+            continue;
+        }
         const u32 kind = rng() % 64;
         const u32 size = 2 + (kind == 0 ? rng() % 0x3000 : kind < 12 ? rng() % 0x400 : rng() % 40);
-        const GIF_PATH index = static_cast<GIF_PATH>(rng() % 3);
+        const GIF_PATH index = static_cast<GIF_PATH>(slow_kicks ? 1 + rng() % 2 : rng() % 3);
         Gif_Path& path = gifUnit.gifPath[index];
-        for (u32 i = 1; i < size; i = Next(i, size))
-        {
-            const u64 word[2] = {Word(number, i), number << 32 | size};
-            std::memcpy(&data[i], word, 16);
-        }
-        const u64 tag[2] = {(size - 1) | 1ull << 15 | 2ull << 58, number << 32 | size}; // one IMAGE tag with EOP
-        std::memcpy(&data[0], tag, 16);
+        Fill(data, number, size);
         const u128 last = data[size - 1];
         if (broken)
             std::memset(&data[size - 1], 0, 16);
@@ -102,8 +161,12 @@ static bool RunOne(u32 seed, u32 packets, u32 slow_reader, u32 slow_writer, bool
         if (slow_writer && rng() % slow_writer == 0)
             std::this_thread::sleep_for(std::chrono::microseconds(rng() % 500));
     }
+    if (vu.joinable())
+        vu.join();
     MTGS::WaitGS(false);
-    bool empty = true;
+    bool empty = vu1Thread.semaXGkick.TryTakeAll() == 0;
+    EmuConfig.Speedhacks.vuThread = saved_thread;
+    EmuConfig.Cpu.Recompiler.EnableVU1 = saved_vu1;
     for (Gif_Path& path : gifUnit.gifPath)
         empty &= path.getReadAmount() == 0;
     EmuCoreXOracleCloseMtgsQueue();
@@ -111,7 +174,7 @@ static bool RunOne(u32 seed, u32 packets, u32 slow_reader, u32 slow_writer, bool
         seed, (unsigned long long)s_packets.load(), packets, (unsigned long long)s_wrong, (unsigned long long)s_first_wrong,
         (unsigned long long)s_calls.load(), (unsigned long long)calls, (unsigned long long)left, (unsigned long long)waits,
         (unsigned long long)restarts, empty ? "empty at the end" : "NOT EMPTY at the end");
-    return s_packets == packets && s_calls == calls && !s_wrong && !left && whole && empty && (broken || restarts > 3);
+    return s_packets == packets && s_calls == calls && !s_wrong && !left && whole && empty && (broken || restarts > (slow_kicks ? 1 : 3));
 }
 
 static void Run()
@@ -129,6 +192,9 @@ static void Run()
         ok &= RunOne(seed + 1, 40000, 200, 0, false); // the queue runs full
         ok &= RunOne(seed + 2, 20000, 0, 10, false); // the queue runs empty
         ok &= RunOne(seed + 3, 40000, 400, 100, false);
+        ok &= RunOne(seed + 4, 60000, 0, 0, false, ~0u); // with XGKICKs of a VU thread between them
+        ok &= RunOne(seed + 5, 40000, 200, 0, false, 400);
+        ok &= RunOne(seed + 6, 20000, 0, 10, false, 20);
     }
     Check(ok, "mtgs-queue brings every packet once, in order and whole");
     Check(!RunOne(99, 20000, 0, 0, true), "mtgs-queue notices a packet sent before it is written");

@@ -36,6 +36,9 @@ namespace mvu_aot
 	// linked block. In the caller's frame that copy would be on the stack again at every level.
 	__noinline bool CompileBody(microVU& mvu, const vuaot::MvuBlockTrace& trace);
 	void* Dispatch(microVU& mvu, u32 pc, void* baselineEntry);
+	// The same start as before: the entry, with everything mVUsearchProg and Dispatch would have done. Null: they have to.
+	void* Start(microVU& mvu, u32 pc);
+	void NoteStart(microVU& mvu, u32 pc, void* entry); // right after Dispatch
 	void* AfterJump(microVU& mvu, u32 pc, const void* state, void* baselineEntry);
 	void OnJumpMiss(microVU& mvu);
 	struct Stats
@@ -86,6 +89,23 @@ namespace mvu_aot
 	void AllowStickyElisionForTest(bool enabled);
 	u64 RegionCount();
 	u64 EntryCount();
+	u64 JumpCellFillsForTest();
+	struct EndWords
+	{
+		u32* mac;
+		u32* clip;
+		void* state;
+		size_t stateSize;
+		int* cleared;
+	};
+	EndWords EndWordsForTest();
+	void BreakStartsForTest(int mutation);
+	u64 StartsEvictedForTest(); // short starts of a program that the long way would have to look for
+	bool WithdrawEntryForTest(u32 pc); // the block at pc has microVU's own code as its entry again
+	void CheckStartsForTest(bool on);
+	std::pair<u64, u64> StartHitsForTest(); // starts from a cell since CheckStartsForTest, and how many of them were wrong
+	u32 EmitEndForTest(const vuaot::ir::EndInfo& end, bool region, int mutation, const void* leave);
+	void BreakJumpCellsForTest(int mutation); // 1: the program at the target is not looked at, 2: nor which of the targets it is, -1: no cells
 	u64 NativeEndCount();
 	u64 InlineBodyEntryCount(u32 pc);
 	u64 NativeRegionEntryCount(u32 pc);

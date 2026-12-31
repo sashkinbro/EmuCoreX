@@ -363,6 +363,7 @@ void mVUreset(microVU& mVU, bool resetReserve, bool vu1Idle)
 
 	mVU.regs().nextBlockCycles = 0;
 	memset(&mVU.prog.lpState, 0, sizeof(mVU.prog.lpState));
+	mVU.divFlag = 0; // (no divide is under way in the state above)
 
 	// Program Variables
 	mVU.prog.cleared  =  1;

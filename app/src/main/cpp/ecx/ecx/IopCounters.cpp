@@ -17,6 +17,7 @@
 #include "CDVD/CDVD.h"
 
 #include <math.h>
+#include <algorithm>
 #include <bit>
 
 /* Config.PsxType == 1: PAL:
@@ -119,7 +120,7 @@ static void psxRcntSync(int cntidx)
 			if (change > 0)
 			{
 				psxCounters[cntidx].count += change;
-				psxCounters[cntidx].startCycle = (psxCounters[cntidx].startCycle + change * static_cast<u32>(PSXPIXEL)) & ~(rate - 1);
+				psxCounters[cntidx].startCycle = (psxCounters[cntidx].startCycle + change * static_cast<u32>(PSXPIXEL)); // (three is no mask: the count must not depend on how often it is brought up to date)
 			}
 		}
 		else
@@ -517,11 +518,27 @@ void psxRcntUpdate()
 		_rcntTestTarget(i);
 	}
 
-	const u32 spu2_delta = (psxRegs.cycle - lClocks) % 768;
-	psxCounters[6].startCycle = psxRegs.cycle - spu2_delta;
-	psxCounters[6].deltaCycles = psxCounters[6].rate;
-	SPU2async();
-	psxNextDeltaCounter = psxCounters[6].deltaCycles;
+	// (a pulsed repeating interrupt of a counter is armed again by the next update)
+	const bool pulse = std::any_of(std::begin(psxCounters), std::begin(psxCounters) + 6, [](const psxCounter& c) {
+		return c.currentIrqMode.repeatInterrupt && !c.currentIrqMode.toggleInterrupt && !c.mode.intrEnable;
+	});
+	const u32 spu2_wait = pulse ? 1 : SPU2waitTicks();
+	if (spu2_wait > 1 && static_cast<s32>(psxRegs.cycle - (psxCounters[6].startCycle + psxCounters[6].deltaCycles)) < 0)
+	{
+		// Another counter's update: the sound goes on waiting.
+		psxNextDeltaCounter = psxCounters[6].startCycle + psxCounters[6].deltaCycles - psxRegs.cycle;
+	}
+	else
+	{
+		SPU2async();
+
+		// While nothing but the samples is due the next update waits for several of them: an access
+		// of the IOP makes those before it itself. It comes when a sample ends, not some time after.
+		const u32 spu2_delta = (psxRegs.cycle - static_cast<u32>(lClocks)) % 768;
+		psxCounters[6].startCycle = psxRegs.cycle - spu2_delta;
+		psxCounters[6].deltaCycles = psxCounters[6].rate * (pulse ? 1 : SPU2waitTicks());
+		psxNextDeltaCounter = psxCounters[6].deltaCycles - spu2_delta;
+	}
 
 	DEV9async(1);    
 	const s32 diffusb = psxRegs.cycle - psxCounters[7].startCycle;
@@ -544,6 +561,8 @@ void psxRcntUpdate()
 
 	for (i = 0; i < 6; i++)
 		_rcntSet(i);
+
+	psxSetNextBranch(psxNextStartCounter, psxNextDeltaCounter);
 }
 
 //////////////////////////////////////////////////////////////////////////////////////////

@@ -49,7 +49,7 @@ void RunVuAotDivisionTests()
         Check(baseline.regs.cycle == region.regs.cycle &&
             baseline.regs.pending_p == region.regs.pending_p &&
             baseline.regs.pending_q == region.regs.pending_q &&
-            !std::memcmp(baseline.regs.micro_statusflags, region.regs.micro_statusflags, sizeof(baseline.regs.micro_statusflags)) &&
+            SameStatusRings(baseline.regs, region.regs) &&
             !std::memcmp(baseline.regs.micro_macflags, region.regs.micro_macflags, sizeof(baseline.regs.micro_macflags)) &&
             !std::memcmp(baseline.regs.micro_clipflags, region.regs.micro_clipflags, sizeof(baseline.regs.micro_clipflags)),
             "native end preserves PQ runout, cycles and complete flag rings");

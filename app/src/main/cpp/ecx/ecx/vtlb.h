@@ -46,8 +46,8 @@ extern void vtlb_UpdateFastmemProtection(u32 paddr, u32 size, PageProtectionMode
 extern bool vtlb_BackpatchLoadStore(uptr code_address, uptr fault_address);
 
 extern void vtlb_ClearLoadStoreInfo();
-extern void vtlb_AddLoadStoreInfo(uptr code_address, u32 code_size, u32 guest_pc, u32 gpr_bitmask, u32 fpr_bitmask, u8 address_register, u8 data_register, u8 size_in_bits, bool is_signed, bool is_load, bool is_fpr);
-extern void vtlb_DynBackpatchLoadStore(uptr code_address, u32 code_size, u32 guest_pc, u32 guest_addr, u32 gpr_bitmask, u32 fpr_bitmask, u8 address_register, u8 data_register, u8 size_in_bits, bool is_signed, bool is_load, bool is_fpr);
+extern void vtlb_AddLoadStoreInfo(uptr code_address, u32 code_size, u32 guest_pc, u32 gpr_bitmask, u32 fpr_bitmask, u8 address_register, u8 data_register, u8 size_in_bits, bool is_signed, bool is_load, bool is_fpr, bool is_pointer = false, s32 offset = 0);
+extern void vtlb_DynBackpatchLoadStore(uptr code_address, u32 code_size, u32 guest_pc, u32 guest_addr, u32 gpr_bitmask, u32 fpr_bitmask, u8 address_register, u8 data_register, u8 size_in_bits, bool is_signed, bool is_load, bool is_fpr, bool is_pointer, s32 offset);
 #if defined(ARCH_ARM64) && defined(__ANDROID__)
 // Fixed IR inline Load32 fastmem contract: faulting host instruction is a
 // four-byte scalar load using W0 for both the effective address and result.
@@ -101,6 +101,10 @@ extern int vtlb_DynGenReadQuad(u32 bits, int addr_reg, vtlb_ReadRegAllocCallback
 extern int vtlb_DynGenReadQuad_Const(u32 bits, u32 addr_const, vtlb_ReadRegAllocCallback dest_reg_alloc = nullptr);
 
 extern void vtlb_DynGenWrite(u32 sz, bool xmm, int addr_reg, int value_reg);
+
+// The address is a register of recHostPointer and a displacement that fits into the instruction.
+extern int vtlb_DynGenReadPointer(u32 bits, bool sign, bool xmm, int pointer, s32 offset, vtlb_ReadRegAllocCallback dest_reg_alloc);
+extern void vtlb_DynGenWritePointer(u32 bits, bool xmm, int pointer, s32 offset, int value_reg);
 extern void vtlb_DynGenWrite_Const(u32 bits, bool xmm, u32 addr_const, int value_reg);
 
 extern u8* vtlb_DynGenDispatchers(u8* code_start);

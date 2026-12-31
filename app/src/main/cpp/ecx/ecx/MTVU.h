@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0+
 
 #pragma once
+#include "KickSemaphore.h"
 #include "common/Threading.h"
 #include "Vif.h"
 #include "Vif_Dma.h"
@@ -20,6 +21,7 @@
 class VU_Thread final {
 	static const s32 buffer_size = (_1mb * 16) / sizeof(s32);
 	// Data of a packet starts at a multiple of 16 bytes: see StreamCopy()
+	static constexpr u64 SAFETY_WORDS = 1024; // never filled to the end
 	static constexpr s32 DATA_ALIGN = 16 / sizeof(u32);
 	static constexpr s32 AlignData(s32 pos) { return (pos + DATA_ALIGN - 1) & ~(DATA_ALIGN - 1); }
 
@@ -33,6 +35,7 @@ class VU_Thread final {
 	// Local to the EE thread, on a line of its own
 	alignas(__cachelinesize) int  m_write_pos; // temporary write pos
 	int m_committed_write_pos;
+	int m_safe_end; // so far the words are known to be free, and in one piece
 	u64 m_write_sequence;
 	u64 m_cached_read_sequence; // conservative consumer progress
 	u32 m_batch_depth = 0;
@@ -44,10 +47,12 @@ class VU_Thread final {
 public:
 	alignas(16)  vifStruct        vif;
 	alignas(16)  VIFregisters     vifRegs;
-	Threading::UserspaceSemaphore semaXGkick;
 	std::atomic<unsigned int> vuCycles[4]; // Used for VU cycle stealing hack
 	u32 vuCycleIdx;  // Used for VU cycle stealing hack
 	u32 vuFBRST;
+	// The GS thread polls and takes this one. Beside the VIF registers, which this thread writes for every
+	// packet, it took their line away from here all the time.
+	alignas(__cachelinesize) KickSemaphore semaXGkick;
 
 	enum InterruptFlag {
 		InterruptFlagFinish = 1 << 0,
@@ -154,6 +159,26 @@ public:
 
 	void VifUnpack(vifStruct& _vif, VIFregisters& _vifRegs, const u8* data, u32 size);
 
+	/// NOP, STCYCL and UNPACK without an interrupt at the start of `words` words of a transfer, with nothing left over from another
+	/// one and no program that waits to be started: does at once what their handlers do one by one. Stops at any other code, and at an
+	/// UNPACK whose data is not all there. Returns where it stopped, with the words that are left.
+	const u32* VifCodes(vifStruct& _vif, VIFregisters& _vifRegs, const u32* data, u32& words);
+
+	/// The end of the words that can be written from `write_pos` on, if `used` of the ring may not have been read yet.
+	static constexpr s32 SafeEnd(s32 write_pos, u64 used)
+	{
+		const s64 room = static_cast<s64>(buffer_size) - static_cast<s64>(SAFETY_WORDS) - static_cast<s64>(used) - 1;
+		return static_cast<s32>(std::min<s64>(buffer_size - 1, write_pos + room));
+	}
+
+#ifdef EMUCOREX_ENABLE_NATIVE_SELF_TESTS
+	// The ring without its thread: what has been written since Reset()
+	const u32* OracleRing(s32& end) const { end = m_write_pos; return buffer; }
+	void OracleClearRing(s32 words) { std::memset(buffer, 0, words * sizeof(u32)); }
+	static constexpr s32 OracleSize() { return buffer_size; }
+	static constexpr u64 OracleSafetyWords() { return SAFETY_WORDS; }
+#endif
+
 	// Writes to VU's Micro Memory (size in bytes)
 	void WriteMicroMem(u32 vu_micro_addr, const void* data, u32 size);
 
@@ -173,7 +198,12 @@ private:
 	void ExecuteRingBuffer();
 
 	void WaitOnSize(s32 size);
-	void ReserveSpace(s32 size);
+	void ReserveSpaceSlow(s32 size);
+	__fi void ReserveSpace(s32 size)
+	{
+		if (m_write_pos + size > m_safe_end) [[unlikely]]
+			ReserveSpaceSlow(size);
+	}
 
 	s32 GetWritePos();
 
@@ -185,14 +215,8 @@ private:
 	void FlushPendingWrites();
 	void CommitReadPos();
 
-	u32 Read();
-	void Read(void* dest, u32 size);
-	void ReadRegs(VIFregisters* dest);
-
 	void Write(u32 val);
 	void Write(const void* src, u32 size);
-	void WriteAligned(const void* src, u32 size);
-	void WriteRegs(VIFregisters* src);
 
 	u64 AllocPacketOrder();
 	void WriteOrder(u64 order);

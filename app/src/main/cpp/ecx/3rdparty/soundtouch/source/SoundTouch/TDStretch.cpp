@@ -54,6 +54,14 @@ using namespace soundtouch;
 
 #define max(x, y) (((x) > (y)) ? (x) : (y))
 
+namespace soundtouch
+{
+// For tests: 1 looks at every position of the seek window, 2 forgets the error of the running
+// norm, 3 trusts the expected position without a look back; and how many positions were looked at.
+int g_seekRule = 0;
+unsigned g_seekCount = 0;
+}
+
 /*****************************************************************************
  *
  * Implementation of the class 'TDStretch'
@@ -202,6 +210,7 @@ void TDStretch::clearInput()
     maxnorm = 0;
     maxnormf = 1e8;
     skipFract = 0;
+    expectedOffs = -1;
 }
 
 
@@ -267,6 +276,63 @@ inline void TDStretch::overlap(SAMPLETYPE *pOutput, const SAMPLETYPE *pInput, ui
 }
 
 
+#ifdef SOUNDTOUCH_FLOAT_SAMPLES
+// The same search as seekBestOverlapPositionFull with the same result, without the positions which
+// cannot win. A correlation is never above the length of pMidBuffer (Cauchy-Schwarz), so after the
+// rule that favours the middle nothing further out than some distance reaches a value already
+// found; and the input nearly always goes on somewhere in the window with the very samples of
+// pMidBuffer, which gives such a value at once. Returns -1 if the whole window has to be searched.
+int TDStretch::seekBestOverlapPositionBounded(const float *refPos)
+{
+    const int ilength = (channels * overlapLength) & -8;
+    float midNorm = 0;
+    for (int i = 0; i < ilength; i ++)
+    {
+        midNorm += pMidBuffer[i] * pMidBuffer[i];
+    }
+    const double middle = sqrt((double)midNorm) * 1.001;
+
+    const auto weight = [this](int i) {
+        const double tmp = (double)(2 * i - seekLength) / (double)seekLength;
+        return 1.0 - 0.25 * tmp * tmp;
+    };
+
+    double norm;
+    const double expected = (calcCrossCorr(refPos + channels * expectedOffs, pMidBuffer, norm) + 0.1) * weight(expectedOffs) * 0.999;
+
+    double bestCorr = (calcCrossCorr(refPos, pMidBuffer, norm) + 0.1) * 0.75;
+    int bestOffs = 0;
+    double maxNorm = norm;
+    unsigned looked = 2;
+    for (int i = 1; i < seekLength; i ++)
+    {
+        // The running norm keeps the rounding of the loudest samples it has seen.
+        maxNorm = max(maxNorm, norm);
+        const double error = (g_seekRule == 2) ? 0.0 : maxNorm * 1e-5 + 1e-9;
+        const float *const position = refPos + channels * i;
+        const double next = accumulateNorm(position, norm);
+        const double bound = middle * sqrt((fabs(next) + error) / (next < 1e-9 ? 1.0 : next));
+        if ((bound + 0.1) * weight(i) < max(bestCorr, expected))
+        {
+            norm = next;
+            continue;
+        }
+
+        looked ++;
+        const double corr = (calcCrossCorrAccumulate(position, pMidBuffer, norm) + 0.1) * weight(i);
+        if (corr > bestCorr)
+        {
+            bestCorr = corr;
+            bestOffs = i;
+        }
+    }
+    g_seekCount += looked;
+    // (the running norm of the expected position itself may have been off)
+    return (bestCorr >= expected || g_seekRule == 3) ? bestOffs : -1;
+}
+#endif
+
+
 // Seeks for the optimal overlap-mixing position. The 'stereo' version of the
 // routine
 //
@@ -279,6 +345,16 @@ int TDStretch::seekBestOverlapPositionFull(const SAMPLETYPE *refPos)
     double bestCorr;
     int i;
     double norm;
+
+#if defined(SOUNDTOUCH_FLOAT_SAMPLES) && !defined(_OPENMP) && !defined(ST_SIMD_AVOID_UNALIGNED)
+    if (g_seekRule != 1 && expectedOffs > 0 && expectedOffs < seekLength)
+    {
+        bestOffs = seekBestOverlapPositionBounded(refPos);
+        if (bestOffs >= 0)
+            return bestOffs;
+    }
+    g_seekCount += seekLength;
+#endif
 
     bestCorr = -FLT_MAX;
     bestOffs = 0;
@@ -700,6 +776,7 @@ void TDStretch::processSamples()
         ovlSkip = (int)skipFract;   // rounded to integer skip
         skipFract -= ovlSkip;       // maintain the fraction part, i.e. real vs. integer skip
         inputBuffer.receiveSamples((uint)ovlSkip);
+        expectedOffs = offset + temp - ovlSkip;
     }
 }
 
@@ -1051,6 +1128,26 @@ double TDStretch::calcCrossCorr(const float *mixingPos, const float *compare, do
 }
 
 
+/// The "norm" coefficient of this position from the one of the position before it
+double TDStretch::accumulateNorm(const float *mixingPos, double norm) const
+{
+    // cancel first normalizer tap from previous round
+    for (int i = 1; i <= channels; i ++)
+    {
+        norm -= mixingPos[-i] * mixingPos[-i];
+    }
+
+    // update normalizer with last samples of this round
+    int i = (channels * overlapLength) & -8;
+    for (int j = 0; j < channels; j ++)
+    {
+        i --;
+        norm += mixingPos[i] * mixingPos[i];
+    }
+    return norm;
+}
+
+
 /// Update cross-correlation by accumulating "norm" coefficient by previously calculated value
 double TDStretch::calcCrossCorrAccumulate(const float *mixingPos, const float *compare, double &norm)
 {
@@ -1058,12 +1155,6 @@ double TDStretch::calcCrossCorrAccumulate(const float *mixingPos, const float *c
     int i;
 
     corr = 0;
-
-    // cancel first normalizer tap from previous round
-    for (i = 1; i <= channels; i ++)
-    {
-        norm -= mixingPos[-i] * mixingPos[-i];
-    }
 
     // hint compiler autovectorization that loop length is divisible by 8
     int ilength = (channels * overlapLength) & -8;
@@ -1074,12 +1165,7 @@ double TDStretch::calcCrossCorrAccumulate(const float *mixingPos, const float *c
         corr += mixingPos[i] * compare[i];
     }
 
-    // update normalizer with last samples of this round
-    for (int j = 0; j < channels; j ++)
-    {
-        i --;
-        norm += mixingPos[i] * mixingPos[i];
-    }
+    norm = accumulateNorm(mixingPos, norm);
 
     return corr / sqrt((norm < 1e-9 ? 1.0 : norm));
 }

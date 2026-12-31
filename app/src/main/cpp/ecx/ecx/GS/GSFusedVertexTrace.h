@@ -68,6 +68,24 @@ namespace GSFusedVertexTrace
             if (g_gsFusedTraceObserve) ++g_gsFusedTraceStats[3];
 #endif
         }
+
+        /// The bounds of the vertices of both, for the same kind of texture coordinates.
+        __forceinline_odr void Join(const Accumulator& other, bool tme, bool fst)
+        {
+            pmin = pmin.min_u32(other.pmin); pmax = pmax.max_u32(other.pmax);
+            cmin = cmin.min_u8(other.cmin); cmax = cmax.max_u8(other.cmax);
+            if (!tme)
+                return;
+            if (fst)
+            {
+                tmin = tmin.min_u16(other.tmin); tmax = tmax.max_u16(other.tmax);
+                return;
+            }
+            // Neither has a NaN in it, Vertex() keeps them out.
+            tmin = GSVector4i::cast(GSVector4::cast(tmin).min(GSVector4::cast(other.tmin)));
+            tmax = GSVector4i::cast(GSVector4::cast(tmax).max(GSVector4::cast(other.tmax)));
+            tnan |= other.tnan;
+        }
     };
 
     __forceinline_odr u32 Key(const GIFRegPRIM& prim)
@@ -82,6 +100,11 @@ namespace GSFusedVertexTrace
         bool valid = false;
 
         __forceinline_odr void Invalidate() { valid = false; }
+        /// True when these are the bounds of a draw of so many vertices and indices.
+        __forceinline_odr bool Covers(u32 vertexCount, u32 indexCount, u32 drawKey) const
+        {
+            return valid && indices == indexCount && vertexEnd <= vertexCount && watermark <= vertexEnd && key == drawKey;
+        }
         __forceinline_odr void Rewind(u32 first) { watermark = std::min(watermark, first); }
 
         __forceinline_odr void Triangle(const GSVertex* vertices, u32 first, u32 indexEnd, u32 drawKey)

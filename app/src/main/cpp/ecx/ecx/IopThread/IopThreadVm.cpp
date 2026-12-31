@@ -50,13 +50,14 @@ namespace IopThread
 	static CycleClock32 s_ee_clock;
 	u64 EeCycle() { return s_ee_clock.Observe(cpuRegs.cycle); }
 
-	u64 PerformanceCoreMask()
+	// Bit masks of the performance tier and of the cores outside it.
+	static std::pair<u64, u64> CoreMasks()
 	{
 		// The topology is fixed, and reading it takes two sysfs files per core. An incomplete reading
 		// is not kept, so a core whose files are missing now is looked at again next time.
-		static std::atomic<u64> s_known_mask{0};
-		if (const u64 known = s_known_mask.load(std::memory_order_relaxed); known != 0)
-			return known;
+		static std::atomic<u64> s_known_mask{0}, s_known_slow_mask{0};
+		if (const u64 known = s_known_mask.load(std::memory_order_acquire); known != 0)
+			return {known, s_known_slow_mask.load(std::memory_order_relaxed)};
 
 		std::vector<CpuCapacity> capacities;
 		const bool have_cpuinfo = cpuinfo_initialize();
@@ -85,13 +86,21 @@ namespace IopThread
 				reading.frequency_hz = frequency_khz * 1000;
 			capacities.push_back(reading);
 		}
-		const u64 mask = PerformanceMask(capacities);
+		const u64 mask = PerformanceMask(capacities), slow_mask = SlowMask(capacities);
 		if (std::ranges::all_of(capacities, [](const CpuCapacity& cpu) { return cpu.capacity != 0; }) ||
 			std::ranges::all_of(capacities, [](const CpuCapacity& cpu) { return cpu.frequency_hz != 0; }))
 		{
-			s_known_mask.store(mask, std::memory_order_relaxed);
+			s_known_slow_mask.store(slow_mask, std::memory_order_relaxed);
+			s_known_mask.store(mask, std::memory_order_release);
 		}
-		return mask;
+		return {mask, slow_mask};
+	}
+
+	u64 PerformanceCoreMask() { return CoreMasks().first; }
+	u64 SlowCoreMask() { return CoreMasks().second; }
+	u64 IopSlowCoreMask(bool mtvu)
+	{
+		return ChooseIopCores(CurrentHostInfo(), mtvu) == IopCores::Slow ? SlowCoreMask() : 0;
 	}
 
 	Thread g_thread;
@@ -102,8 +111,12 @@ namespace IopThread
 
 	namespace
 	{
-		// Minimum Threaded slice size (testing knob); 0 runs a slice whenever there is budget.
-		s32 s_min_slice = 0;
+		// Minimum Threaded slice size; 0 runs a slice whenever there is budget. With 0 the IOP, faster than the EE
+		// at this, runs after every event test of the EE for the few cycles it has got: some 5000 slices a frame, each with the
+		// way in and out of its recompiled code. An item, an event or a waiting EE does not wait for the minimum, and
+		// the IOP may be six times as far behind anyway (the lag bound).
+		s32 s_min_slice = 4096;
+		bool s_lag_wait_sleeps = true;
 
 		// The testing knob for the idle-watch window (Params::idle_spin_ns).
 		u32 s_idle_spin_ns = kDefaultIdleSpinNs;
@@ -194,6 +207,7 @@ namespace IopThread
 			params.mode = s_mode;
 			params.lag = ClampLag(EmuConfig.Speedhacks.iopThreadLag);
 			params.min_slice = GetMode() == IopThreadMode::Threaded ? s_min_slice : 0;
+			params.lag_wait_sleeps = s_lag_wait_sleeps;
 			params.idle_spin_ns = s_idle_spin_ns;
 			params.start_ee_cycle = EeCycle();
 			params.start_iop_pos = IopPosition();
@@ -240,7 +254,7 @@ namespace IopThread
 	HostCpuInfo CurrentHostInfo()
 	{
 		constexpr bool is_arm64 = true;
-		return MakeHostInfo(is_arm64, std::thread::hardware_concurrency(), PerformanceCoreMask());
+		return MakeHostInfo(is_arm64, std::thread::hardware_concurrency(), PerformanceCoreMask(), SlowCoreMask());
 	}
 
 	VmConditions CurrentVmConditions()

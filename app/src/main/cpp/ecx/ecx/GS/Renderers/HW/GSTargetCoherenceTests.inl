@@ -5,6 +5,8 @@
 #include "common/ScopedGuard.h"
 #include "cpuinfo.h"
 #include "GSCoherenceTestDevice.h"
+#include <random>
+#include <unordered_map>
 
 namespace
 {
@@ -40,6 +42,128 @@ public:
         m_target_memory_usage += texture->GetMemUsage();
         m_dst[type].push_front(target);
         return target;
+    }
+    // The list of the sources and the lists of the pages through random additions, removals and walks that remove,
+    // against a plain set of what has to be there. Returns the step that went wrong, or 0.
+    u32 m_most_on_a_page = 0;
+    u32 WalkSources(u32 seed, u32 steps)
+    {
+        std::mt19937 rng(seed);
+        struct Known { u64 tex0; int age; const Target* from; };
+        std::unordered_map<Source*, Known> known;
+        std::vector<std::vector<Source*>> pages(GS_MAX_PAGES); // the oldest first
+        const auto forget = [&](Source* s) {
+            for (auto& page : pages) std::erase(page, s);
+        };
+        alignas(16) static u8 owners[3][16];
+        const auto owner = [](u32 n) { return n < 3 ? reinterpret_cast<Target*>(owners[n]) : nullptr; };
+        const auto good = [&] {
+            if (m_src.m_surfaces.size() != known.size())
+                return false;
+            size_t entries = 0, listed = 0;
+            for (u32 i = 0; i < m_src.m_surfaces.size(); i++)
+            {
+                Source* const s = m_src.m_surfaces[i];
+                const auto it = known.find(s);
+                if (it == known.end() || s->m_surface_index != i || s->m_TEX0.U64 != it->second.tex0 || s->m_age != it->second.age ||
+                    s->m_from_target != it->second.from)
+                    return false;
+                bool there = true;
+                s->m_pages.loopPages([&](u32 page) {
+                    entries++;
+                    u32 found = 0;
+                    for (u32 at = 0; at < m_src.m_map[page].Count(); at++)
+                        found += m_src.m_map[page][at] == s;
+                    there &= found == 1;
+                });
+                if (!there)
+                    return false;
+            }
+            for (u32 page = 0; page < GS_MAX_PAGES; page++)
+            {
+                const PageSources& have = m_src.m_map[page];
+                listed += have.Count();
+                if (m_src.IsUsed(page) != (have.Count() != 0) || have.Count() != pages[page].size())
+                    return false;
+                for (u32 at = 0; at < have.Count(); at++)
+                {
+                    if (have[at] != pages[page][at])
+                        return false;
+                }
+            }
+            return entries == listed;
+        };
+        RemoveAll(true, false, false);
+        for (u32 step = 1; step <= steps; step++)
+        {
+            const u32 what = rng() % 68;
+            if (what < 40)
+            {
+                GIFRegTEX0 tex0 = {};
+                tex0.TBP0 = rng() & (seed % 2 ? 0x1ff : 0x3fff); tex0.TBW = 1 + rng() % 10; tex0.TW = 3 + rng() % 6; tex0.TH = 3 + rng() % 6;
+                tex0.PSM = std::array<u32, 5>{PSMCT32, PSMCT16, PSMT8, PSMT4, PSMZ24}[rng() % 5];
+                Source* const s = new Source(tex0, {});
+                if (known.contains(s))
+                    return step; // two in one place
+                s->m_from_target = owner(rng() % 6);
+                s->m_age = rng() % 32;
+                s->SetPages();
+                m_src.Add(s, tex0);
+                known[s] = {tex0.U64, s->m_age, s->m_from_target};
+                s->m_pages.loopPages([&](u32 page) { pages[page].push_back(s); });
+            }
+            else if (what < 60)
+            {
+                if (known.empty())
+                    continue;
+                Source* const s = m_src.m_surfaces[rng() % m_src.m_surfaces.size()];
+                known.erase(s);
+                forget(s);
+                m_src.RemoveAt(s);
+            }
+            else if (what < 62)
+            {
+                const Target* const gone = owner(rng() % 3);
+                InvalidateSourcesFromTarget(gone);
+                std::erase_if(known, [&](const auto& k) { if (k.second.from != gone) return false; forget(k.first); return true; });
+            }
+            else if (what == 62)
+            {
+                std::erase_if(known, [&](auto& k) { if (++k.second.age <= (k.first->CanPreload() ? 30 : 3)) return false; forget(k.first); return true; });
+                IncAge();
+            }
+            else if (what >= 64)
+            {
+                const u32 page = known.empty() ? 0 : m_src.m_surfaces[rng() % m_src.m_surfaces.size()]->m_TEX0.TBP0 >> 5;
+                if (const u32 count = m_src.m_map[page].Count())
+                {
+                    m_most_on_a_page = std::max(m_most_on_a_page, count);
+                    const u32 at = rng() % count; // found by a draw
+                    m_src.m_map[page].MoveToEnd(at);
+                    if (at < pages[page].size())
+                        std::rotate(pages[page].begin() + at, pages[page].begin() + at + 1, pages[page].end());
+                }
+            }
+            else if (rng() % 8 == 0)
+            {
+                RemoveAll(true, false, false);
+                known.clear();
+                for (auto& page : pages) page.clear();
+            }
+            if (!good())
+                return step;
+        }
+        RemoveAll(true, false, false);
+        return 0;
+    }
+    // Leaves the lists as they were made, whatever a mutation did to them.
+    void ForgetSources()
+    {
+        m_src.m_surfaces.clear();
+        for (auto& list : m_src.m_map)
+            list.Clear();
+        m_src.m_used_pages = {};
+        Source::FreeSpares();
     }
     bool HasFixtureTarget(const Target* target) const
     {
@@ -503,6 +627,122 @@ extern "C" void EmuCoreXOracleTestTargetCoherence(void (*check)(bool, const char
         else
             check(false, "GS cache block hash and large-window memo contract is present");
     }(*cache);
+    {
+        // Windows of every format, of random places and sizes: a key says what the texels are. Bytes that the
+        // window's format does not read leave it alone, the same texels elsewhere in memory have the same one,
+        // and one changed texel gives another. With hashes of blocks kept, and without.
+        cache->RemoveAll(true, true, true);
+        using Cache = GSTextureCache;
+        auto& memory = renderer.m_mem;
+        u32 seed = 0x2f6e2b1;
+        const auto random = [&seed](u32 below) { seed = seed * 1664525u + 1013904223u; return (seed >> 8) % below; };
+        static constexpr u32 formats[] = {PSMCT32, PSMCT24, PSMCT16, PSMCT16S, PSMT8, PSMT4, PSMT8H, PSMT4HL, PSMT4HH,
+            PSMZ32, PSMZ24, PSMZ16, PSMZ16S};
+        std::vector<u8> before(1024 * 1024 * 4), after(before.size());
+        u32 same_wrong = 0, moved_wrong = 0, other_wrong = 0, changed_wrong = 0, raw_keys = 0, seen_other = 0;
+        for (u32 round = 0; round < 1300; round++)
+        {
+            const u32 format = formats[round % std::size(formats)];
+            const GSLocalMemory::psm_t& psm = GSLocalMemory::m_psm[format];
+            const bool cached = random(4) != 0;
+            Cache::SetBlockHashCacheEnabled(cached);
+            GIFRegTEX0 window = {};
+            window.PSM = format;
+            window.TW = 3 + random(6);
+            window.TH = 3 + random(6);
+            window.TBW = std::max<u32>(psm.pgs.x >> 6, (1u << window.TW) >> 6);
+            window.TBP0 = 32 * random(64);
+            Cache::SourceRegion region = {};
+            const int wide = 1 << window.TW, high = 1 << window.TH;
+            if (random(2))
+            {
+                const int x = random(wide), y = random(high);
+                region.SetX(x, x + 1 + random(wide - x));
+                region.SetY(y, y + 1 + random(high - y));
+            }
+            GIFRegTEXA texa = {};
+            texa.TA0 = random(256);
+            texa.TA1 = random(256);
+            texa.AEM = random(2);
+            const GSVector4i rect = region.GetRect(region.HasX() ? region.GetWidth() : wide, region.HasY() ? region.GetHeight() : high);
+            const GSVector4i blocks = rect.ralign<Align_Outside>(psm.bs);
+            for (u32 i = 0; i < 0x200000; i += 4)
+                *reinterpret_cast<u32*>(memory.vm8() + i) = random(4) ? seed : 0;
+            memory.MarkAllPagesWritten();
+
+            const auto key = [&]() { return Cache::HashCacheKey::Create(window, texa, nullptr, nullptr, region, true); };
+            const auto texels = [&](std::vector<u8>& to) {
+                const bool palette = psm.pal > 0;
+                const u32 pitch = 4096;
+                std::fill(to.begin(), to.end(), 0);
+                (palette ? psm.rtxP : psm.rtx)(memory, memory.GetOffset(window.TBP0, window.TBW, window.PSM), blocks, to.data(), pitch, texa);
+                for (int y = 0; y < rect.height(); y++) // without what lies around the window
+                    std::memmove(to.data() + y * pitch, to.data() + (y + rect.y - blocks.y) * pitch + ((rect.x - blocks.x) << (palette ? 0 : 2)), rect.width() << (palette ? 0 : 2));
+                std::vector<u8> only(static_cast<size_t>(rect.height()) * (rect.width() << (palette ? 0 : 2)));
+                for (int y = 0; y < rect.height(); y++)
+                    std::memcpy(only.data() + only.size() / rect.height() * y, to.data() + y * pitch, only.size() / rect.height());
+                std::fill(to.begin(), to.end(), 0);
+                std::memcpy(to.data(), only.data(), only.size());
+            };
+            const auto write = [&](int x, int y, u32 value, u32 as) {
+                (memory.*GSLocalMemory::m_psm[as].wp)(x, y, value, window.TBP0, window.TBW);
+                memory.MarkPagesWritten(memory.GetOffset(window.TBP0, window.TBW, as), GSVector4i(x, y, x + 1, y + 1));
+            };
+
+            u32 told = 0;
+            const auto wrong = [&](u32& counter, bool is, const char* what) {
+                counter += is;
+                if (is && same_wrong + moved_wrong + other_wrong + changed_wrong <= 24 && told++ < 2)
+                {
+                    std::printf("DIFF GS_TEXTURE_KEYS round %u: %s, format %x, %dx%d at %x/%u, window %d,%d-%d,%d region %d %d, blocks kept %d\n", round, what,
+                        format, wide, high, (u32)window.TBP0, (u32)window.TBW, rect.x, rect.y, rect.z, rect.w, region.HasX(), region.HasY(), cached);
+                }
+            };
+            const auto first = key();
+            raw_keys += first.TEX0.TBP0 != 0;
+            wrong(same_wrong, !(key() == first), "again");
+            texels(before);
+            const u32 own = psm.trbpp == 16 ? 0xffffffffu : psm.fmsk;
+            if (own != 0xffffffffu) // the format shares its words
+            {
+                for (u32 i = 0; i < 20; i++)
+                {
+                    const int x = rect.x + random(rect.width()), y = rect.y + random(rect.height());
+                    write(x, y, ((memory.ReadPixel32(x, y, window.TBP0, window.TBW)) & own) | (seed & ~own), PSMCT32);
+                }
+                seen_other++;
+                wrong(other_wrong, !(key() == first), "other bits");
+            }
+            {
+                const u32 was = window.TBP0;
+                std::memcpy(memory.vm8() + 0x200000, memory.vm8(), 0x200000);
+                memory.MarkAllPagesWritten();
+                window.TBP0 += 0x200000 / GS_BLOCK_SIZE;
+                if (window.TBP0 + 32 * window.TBW * ((high + psm.pgs.y - 1) / psm.pgs.y) <= GS_MAX_BLOCKS)
+                    wrong(moved_wrong, !(key() == first), "moved");
+                window.TBP0 = was;
+            }
+            for (u32 i = 0; i < 6; i++)
+            {
+                const int x = i & 1 ? rect.x + random(rect.width()) : i & 2 ? rect.x : rect.z - 1;
+                const int y = i & 1 ? rect.y + random(rect.height()) : i & 4 ? rect.y : rect.w - 1;
+                const u32 was = (memory.*psm.rp)(x, y, window.TBP0, window.TBW);
+                write(x, y, was ^ (1u << random(psm.trbpp)), format);
+                texels(after);
+                wrong(changed_wrong, before != after && key() == first, "changed");
+                write(x, y, was, format);
+                wrong(same_wrong, !(key() == first), "changed back");
+            }
+        }
+        Cache::SetBlockHashCacheEnabled(true);
+        std::printf("GS_TEXTURE_KEYS raw=%u shared=%u wrong: again %u moved %u other bits %u changed %u\n", raw_keys, seen_other, same_wrong, moved_wrong, other_wrong, changed_wrong);
+        check(raw_keys > 600 && seen_other > 300, "GS actual texture keys: most windows are keyed by their blocks");
+        check(same_wrong == 0, "GS actual texture keys: the same texels again have the same key");
+        check(moved_wrong == 0, "GS actual texture keys: the same texels at another place have the same key");
+        check(other_wrong == 0, "GS actual texture keys: bits of other formats in the same words leave the key alone");
+        check(changed_wrong == 0, "GS actual texture keys: a changed texel gives another key");
+        cache->RemoveAll(true, true, true);
+    }
     {
         cache->RemoveAll(true, true, true);
         auto& memory = renderer.m_mem;
@@ -1030,6 +1270,28 @@ extern "C" void EmuCoreXOracleTestTargetCoherence(void (*check)(bool, const char
         }
     }
     TestTextureReplacementParity(*cache,device,renderer,check);
+    {
+        cache->RemoveAll(true, true, true);
+        u32 wrong = 0;
+        for (u32 seed = 1; seed <= 20 && !wrong; seed++)
+            wrong = cache->WalkSources(seed, 1500);
+        check(wrong == 0, "GS texture sources: the list and the pages hold what a plain set does through random additions and removals");
+        std::printf("GS_PAGE_SOURCES most=%u\n", cache->m_most_on_a_page);
+        check(cache->m_most_on_a_page > 12, "GS texture sources: some pages had more sources than fit next to each other");
+        for (int mutation = 1; mutation <= 6; mutation++)
+        {
+            GSTextureCache::SourceMap::s_mutation = mutation;
+            wrong = cache->WalkSources(77, 1500);
+            GSTextureCache::SourceMap::s_mutation = 0;
+            cache->ForgetSources();
+            check(wrong != 0, mutation == 1 ? "GS texture sources: a moved source with its old place is noticed" :
+                mutation == 2 ? "GS texture sources: two sources in one place are noticed" :
+                mutation == 3 ? "GS texture sources: a page that nothing is on any more and is still used is noticed" :
+                mutation == 4 ? "GS texture sources: a page with a source that is not used is noticed" :
+                mutation == 5 ? "GS texture sources: a page that loses its order when a source goes is noticed" :
+                                "GS texture sources: a page that loses its order when a source is found is noticed");
+        }
+    }
     check(device.unexpected_calls == 0,
         "GS target coherence executes production upload/preload decisions without GPU/readback/present calls");
 }

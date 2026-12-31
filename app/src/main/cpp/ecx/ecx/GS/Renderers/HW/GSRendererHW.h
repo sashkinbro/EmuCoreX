@@ -234,6 +234,8 @@ private:
 		GSTextureCache::Target* rt, bool can_scale_rt_alpha, bool& new_scale_rt_alpha);
 	__fi void CarryBlendBeforeSubmit(GSTextureCache::Target* rt, GSTextureCache::Target* ds, bool identity);
 	__fi void InvalidateBlendCarry();
+	void ResolveColClip(GSTextureCache::Target* rt);
+	void FinishColClip();
 	__fi void SubmitHardwareDraw();
 	__fi void SubmitDrawPrims(GSTextureCache::Target* rt, GSTextureCache::Target* ds, bool identity);
 	int m_exact_alpha_drop_fbmask_a = GSDrawAlphaMask::NothingDropped;
@@ -464,6 +466,42 @@ public:
 	void Move() override;
 	bool HasMoveHook() const override { return m_mv != nullptr; }
 	bool DrawClearsScanMask() const override;
+	bool WeaveAllowed() const override;
+	/// A target is about to be copied to hold its alpha in the other way. False: a part of a group must not do that.
+	bool WeaveLetsConvertAlpha(const GSTextureCache::Target* target, bool scaled, bool to_draw);
+	bool WeaveReadsTarget(const GIFRegTEX0& TEX0, const GSVector4i& texels) const;
+	void WeaveTargetUpdated(const GSTextureCache::Target* target, const GSTextureCache::Target::DrawnState& before);
+	bool WeaveDrawWasPlain() override;
+	void WeaveBeginPart(u32 part) override;
+	bool WeaveEndPart(u32 part, u32 vertices, bool holds) override;
+	bool WeaveEmit(const GSDrawWeave::Step* steps, u32 count) override;
+	void WeaveDone() override;
+	bool m_weave_taken = false; // every part of the group so far was one plain draw
+	/// What a part's state was chosen by. Were it another by the end of the group, then the later pieces of that
+	/// layer would have been drawn in another way.
+	struct WeaveGround
+	{
+		const GSTextureCache::Target* target;
+		int alpha_min, alpha_max;
+		GSAlphaKnownBits::Known alpha_known;
+		bool alpha_range, alpha_scale;
+		bool Holds() const;
+	};
+	std::vector<WeaveGround> m_weave_grounds;
+	void WeaveReliesOn(const GSTextureCache::Target* target);
+	/// What the parts of a group note about the targets, to be taken back when its pieces are drawn one by one after
+	/// all: they would choose other ways to draw by what later pieces have done.
+	struct WeaveTarget
+	{
+		GSTextureCache::Target* target;
+		GSTextureCache::Target::DrawnState state;
+	};
+	std::vector<WeaveTarget> m_weave_targets;
+	u32 m_weave_part = 0;
+	void WeaveTakeBack();
+	/// How far all pieces of a part reach together would make a target larger before its time, and the pieces before that
+	/// would be drawn at another scale of the clip space: rounded differently. The group is given up then, untouched.
+	bool WeaveRefusesGrowth(bool grows);
 	void Draw() override;
 
 	void PurgeTextureCache(bool sources, bool targets, bool hash_cache) override;

@@ -124,6 +124,24 @@ void psxRecompileCodeConst2(R3000AFNPTR constcode, R3000AFNPTR_INFO noconstcode,
 // [lo,hi] = rt op rs
 void psxRecompileCodeConst3(R3000AFNPTR constcode, R3000AFNPTR_INFO constscode, R3000AFNPTR_INFO consttcode, R3000AFNPTR_INFO noconstcode, int LOHI);
 
-const void* iopGetRecRam();
-const void* iopGetJitCompileFn();
-void iopRecClearSingleWord(u32 canonical_ram_offset);
+// The way of a load or store that leaves the RAM, put behind the block: the hot code has one branch to it at `site`
+// (and a second one at `site2` for a store over compiled code). The address is in OAK_WSCRATCH.
+struct IopColdAccess
+{
+	u8* site = nullptr;
+	u8* site2 = nullptr;
+	u8* back = nullptr;
+	const void* fn = nullptr; // iopMemRead* or iopMemWrite*
+	u32 caller_mask = 0;
+	u32 value = 0; // of a store, when it is known
+	s8 host = -1; // register of the result or the value
+	u8 guest = 0;
+	u8 bits = 32;
+	bool is_signed = false;
+	bool store = false;
+	bool value_known = false;
+};
+void iopAddColdAccess(const IopColdAccess& access);
+// To be called behind a write to CP0.Status: stores test the isolated cache through X24.
+void iopRefreshStoreTable_emit_oaknut();
+

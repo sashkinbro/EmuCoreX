@@ -12,11 +12,11 @@ static __fi OakMemOperand mVUClampOakSs4Mem(s64 offset)
 	return mVUAllocOakCpuMem(static_cast<s64>(offsetof(cpuRegistersPack, mVUss4)) + offset);
 }
 
-static __fi void mVUUpperClamp1VectorIf_oaknut(mV, int reg, bool bClampE, bool canClamp, bool limits_ready = false, bool result_only = false)
+static __fi void mVUUpperClamp1VectorIf_oaknut(mV, int reg, bool bClampE, bool canClamp, bool limits_ready = false)
 {
 	if (((!clampE && CHECK_VU_OVERFLOW(mVU.index)) || (clampE && bClampE)) && canClamp)
 	{
-		mVUClamp1VectorFast_oaknut(reg, limits_ready, result_only);
+		mVUClamp1VectorFast_oaknut(reg, limits_ready);
 	}
 }
 
@@ -24,7 +24,7 @@ static __fi void mVUUpperClamp2VectorIf_oaknut(mV, int reg, bool bClampE, bool c
 {
 	// x86 mVUclamp2 parity: only the preserve-sign mode uses the bitwise
 	// integer clamp. Every other mode falls through to mVUclamp1's
-	// FMINNM/FMAXNM clamp, which folds NaNs to +max instead of keeping the
+	// FMAX/FMINNM clamp, which folds NaNs to +max instead of keeping the
 	// sign. Modes 1 and 2 therefore match the upstream fast path, while the
 	// interpreter's sign-preserving conversion stays reachable through mode 3.
 	const bool signClamp = ((!clampE && CHECK_VU_SIGN_OVERFLOW(mVU.index)) ||
@@ -52,14 +52,14 @@ static __fi void mVUUpperClamp4Vector_oaknut(mV, int reg, bool limits_ready = fa
 {
 	const bool canClamp = mVU.regAlloc->checkVFClamp(reg);
 	if (clampE && !CHECK_VU_SIGN_OVERFLOW(mVU.index) && canClamp)
-		mVUUpperClamp1VectorIf_oaknut(mVU, reg, true, true, limits_ready, true);
+		mVUUpperClamp1VectorIf_oaknut(mVU, reg, true, true, limits_ready);
 }
 
-static __fi void mVUUpperClamp1ScalarIf_oaknut(mV, int reg, bool bClampE, bool canClamp, bool result_only = false)
+static __fi void mVUUpperClamp1ScalarIf_oaknut(mV, int reg, bool bClampE, bool canClamp)
 {
 	if (((!clampE && CHECK_VU_OVERFLOW(mVU.index)) || (clampE && bClampE)) && canClamp)
 	{
-		mVUClamp1ScalarFast_oaknut(reg, result_only);
+		mVUClamp1ScalarFast_oaknut(reg);
 	}
 }
 
@@ -102,7 +102,7 @@ static __fi void mVUUpperClamp4Scalar_oaknut(mV, int reg)
 {
 	const bool canClamp = mVU.regAlloc->checkVFClamp(reg);
 	if (clampE && !CHECK_VU_SIGN_OVERFLOW(mVU.index) && canClamp)
-		mVUUpperClamp1ScalarIf_oaknut(mVU, reg, true, true, true);
+		mVUUpperClamp1ScalarIf_oaknut(mVU, reg, true, true);
 	else if (isVU0 && canClamp && !EmuConfig.Cpu.VU0FPCR.GetDenormalsAreZero())
 		mVUClampDenormalScalarBits_oaknut(reg);
 }

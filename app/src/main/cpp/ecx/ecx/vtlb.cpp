@@ -80,17 +80,27 @@ struct LoadstoreBackpatchInfo
 	bool ir_delay_slot = false;
 	u8 merge_shift_register = 0xff;
 	bool pair_hi_first = false;
+	bool is_pointer = false; // the address register holds a host address, and `offset` is added to it
+	s32 offset = 0;
 };
 
 static constexpr size_t FASTMEM_AREA_SIZE = 0x100000000ULL;
 static constexpr u32 FASTMEM_PAGE_COUNT = FASTMEM_AREA_SIZE / VTLB_PAGE_SIZE;
 static constexpr u32 NO_FASTMEM_MAPPING = 0xFFFFFFFFu;
+// An access by a host address and a displacement does not wrap around at 4 GB, but runs into memory that is never mapped
+// in front of the area or behind it. It then takes the same way as any other access that is not to memory.
+static constexpr size_t FASTMEM_GUARD_SIZE = 0x10000;
 
 static std::unique_ptr<SharedMemoryMappingArea> s_fastmem_area;
 static std::vector<u32> s_fastmem_virtual_mapping; // maps vaddr -> mainmem offset
 static std::unordered_multimap<u32, u32> s_fastmem_physical_mapping; // maps mainmem offset -> vaddr
 static std::unordered_map<uptr, LoadstoreBackpatchInfo> s_fastmem_backpatch_info;
 static std::unordered_set<u32> s_fastmem_faulting_pcs;
+
+static u8* vtlb_FastmemPointer(u32 vaddr)
+{
+	return s_fastmem_area->OffsetPointer(FASTMEM_GUARD_SIZE + vaddr);
+}
 
 vtlb_private::VTLBPhysical vtlb_private::VTLBPhysical::fromPointer(sptr ptr)
 {
@@ -953,7 +963,7 @@ static void vtlb_CreateFastmemMapping(u32 vaddr, u32 mainmem_offset, const PageP
 		const bool was_coalesced = vtlb_IsHostCoalesced(page);
 
 		s_fastmem_virtual_mapping[page] = NO_FASTMEM_MAPPING;
-		if (was_coalesced && !s_fastmem_area->Unmap(s_fastmem_area->PagePointer(vtlb_HostPage(page)), __pagesize))
+		if (was_coalesced && !s_fastmem_area->Unmap(vtlb_FastmemPointer(vtlb_HostPage(page) * __pagesize), __pagesize))
 			Console.Error("Failed to unmap vaddr %08X", vaddr);
 
 		// remove reverse mapping
@@ -973,7 +983,7 @@ static void vtlb_CreateFastmemMapping(u32 vaddr, u32 mainmem_offset, const PageP
 		const u32 host_offset = vtlb_HostAlignOffset(mainmem_offset);
 
 		if (!s_fastmem_area->Map(SysMemory::GetDataFileHandle(), host_offset,
-				s_fastmem_area->PagePointer(host_page), __pagesize, mode))
+				vtlb_FastmemPointer(host_page * __pagesize), __pagesize, mode))
 		{
 			Console.Error("Failed to map vaddr %08X to mainmem offset %08X", vtlb_HostAlignOffset(vaddr), host_offset);
 			s_fastmem_virtual_mapping[page] = NO_FASTMEM_MAPPING;
@@ -1025,7 +1035,7 @@ static u32 vtlb_CreateFastmemMappingRun(u32 vaddr, u32 paddr, u32 max_size)
 		return 0;
 
 	if (!s_fastmem_area->Map(SysMemory::GetDataFileHandle(), first_offset,
-			s_fastmem_area->OffsetPointer(vaddr), run_size, first_mode))
+			vtlb_FastmemPointer(vaddr), run_size, first_mode))
 	{
 		return 0;
 	}
@@ -1052,7 +1062,7 @@ static void vtlb_RemoveFastmemMapping(u32 vaddr)
 	const bool was_coalesced = vtlb_IsHostCoalesced(page);
 	s_fastmem_virtual_mapping[page] = NO_FASTMEM_MAPPING;
 
-	if (was_coalesced && !s_fastmem_area->Unmap(s_fastmem_area->PagePointer(vtlb_HostPage(page)), __pagesize))
+	if (was_coalesced && !s_fastmem_area->Unmap(vtlb_FastmemPointer(vtlb_HostPage(page) * __pagesize), __pagesize))
 		Console.Error("Failed to unmap vaddr %08X", vtlb_HostAlignOffset(vaddr));
 
 	// remove from reverse map
@@ -1090,7 +1100,7 @@ static void vtlb_RemoveFastmemMappings()
 
 		if (vtlb_IsHostCoalesced(page))
 		{
-			if (!s_fastmem_area->Unmap(s_fastmem_area->PagePointer(vtlb_HostPage(page)), __pagesize))
+			if (!s_fastmem_area->Unmap(vtlb_FastmemPointer(vtlb_HostPage(page) * __pagesize), __pagesize))
 				Console.Error("Failed to unmap vaddr %08X", page * __pagesize);
 		}
 
@@ -1152,7 +1162,7 @@ void vtlb_UpdateFastmemProtection(u32 paddr, u32 size, PageProtectionMode prot)
 		for (auto it = range.first; it != range.second; ++it)
 		{
 			if (vtlb_IsHostAligned(it->second))
-				HostSys::MemProtect(s_fastmem_area->OffsetPointer(it->second), __pagesize, prot);
+				HostSys::MemProtect(vtlb_FastmemPointer(it->second), __pagesize, prot);
 		}
 	}
 }
@@ -1166,7 +1176,8 @@ void vtlb_ClearLoadStoreInfo()
 static void vtlb_AddLoadStoreInfoImpl(uptr code_address, u32 code_size, u32 guest_pc,
 	u32 gpr_bitmask, u32 fpr_bitmask, u8 address_register, u8 data_register,
 	u8 size_in_bits, bool is_signed, bool is_load, bool is_fpr, LoadstoreBackpatchOrigin origin,
-	bool ir_delay_slot = false, u8 merge_shift_register = 0xff, bool pair_hi_first = false)
+	bool ir_delay_slot = false, u8 merge_shift_register = 0xff, bool pair_hi_first = false,
+	bool is_pointer = false, s32 offset = 0)
 {
 	pxAssert(code_size < std::numeric_limits<u8>::max());
 
@@ -1176,17 +1187,17 @@ static void vtlb_AddLoadStoreInfoImpl(uptr code_address, u32 code_size, u32 gues
 
 	LoadstoreBackpatchInfo info{guest_pc, gpr_bitmask, fpr_bitmask, static_cast<u8>(code_size),
 		address_register, data_register, size_in_bits, is_signed, is_load, is_fpr, origin, ir_delay_slot,
-		merge_shift_register, pair_hi_first};
+		merge_shift_register, pair_hi_first, is_pointer, offset};
 	s_fastmem_backpatch_info.emplace(code_address, info);
 }
 
 void vtlb_AddLoadStoreInfo(uptr code_address, u32 code_size, u32 guest_pc, u32 gpr_bitmask,
 	u32 fpr_bitmask, u8 address_register, u8 data_register, u8 size_in_bits,
-	bool is_signed, bool is_load, bool is_fpr)
+	bool is_signed, bool is_load, bool is_fpr, bool is_pointer, s32 offset)
 {
 	vtlb_AddLoadStoreInfoImpl(code_address, code_size, guest_pc, gpr_bitmask, fpr_bitmask,
 		address_register, data_register, size_in_bits, is_signed, is_load, is_fpr,
-		LoadstoreBackpatchOrigin::Legacy);
+		LoadstoreBackpatchOrigin::Legacy, false, 0xff, false, is_pointer, offset);
 }
 
 #if defined(ARCH_ARM64) && defined(__ANDROID__)
@@ -1224,11 +1235,26 @@ void vtlb_AddLoadStoreInfoUnalignedPair(uptr code_address, u32 guest_pc,
 }
 #endif
 
+#if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
+static u64 s_oracleGuardFaults = 0;
+extern "C" u64 EmuCoreXOracleTakeGuardFaults()
+{
+	return std::exchange(s_oracleGuardFaults, 0);
+}
+#endif
+
+static bool vtlb_IsFastmemGuard(uptr host_addr)
+{
+	const uptr start = (uptr)vtlbdata.fastmem_base;
+	return (host_addr < start && host_addr >= start - FASTMEM_GUARD_SIZE) ||
+		(host_addr >= start + FASTMEM_AREA_SIZE && host_addr < start + FASTMEM_AREA_SIZE + FASTMEM_GUARD_SIZE);
+}
+
 bool vtlb_BackpatchLoadStore(uptr code_address, uptr fault_address)
 {
 	uptr fastmem_start = (uptr)vtlbdata.fastmem_base;
 	uptr fastmem_end = fastmem_start + 0xFFFFFFFFu;
-	if (fault_address < fastmem_start || fault_address > fastmem_end)
+	if ((fault_address < fastmem_start || fault_address > fastmem_end) && !vtlb_IsFastmemGuard(fault_address))
 		return false;
 
 	auto iter = s_fastmem_backpatch_info.find(code_address);
@@ -1260,7 +1286,7 @@ bool vtlb_BackpatchLoadStore(uptr code_address, uptr fault_address)
 	{
 		vtlb_DynBackpatchLoadStore(code_address, info.code_size, info.guest_pc, guest_addr,
 			info.gpr_bitmask, info.fpr_bitmask, info.address_register, info.data_register,
-			info.size_in_bits, info.is_signed, info.is_load, info.is_fpr);
+			info.size_in_bits, info.is_signed, info.is_load, info.is_fpr, info.is_pointer, info.offset);
 	}
 
 	// Mark it before clearing the block so a subsequent compilation cannot emit
@@ -1483,7 +1509,7 @@ bool vtlb_Core_Alloc()
 	vtlbdata.vmap = reinterpret_cast<VTLBVirtual*>(SysMemory::GetVTLBVirtualMap());
 
 	pxAssert(!s_fastmem_area);
-	s_fastmem_area = SharedMemoryMappingArea::Create(FASTMEM_AREA_SIZE);
+	s_fastmem_area = SharedMemoryMappingArea::Create(FASTMEM_AREA_SIZE + 2 * FASTMEM_GUARD_SIZE);
 	if (!s_fastmem_area)
 	{
 		Host::ReportErrorAsync("Error", "Failed to allocate fastmem area");
@@ -1491,7 +1517,7 @@ bool vtlb_Core_Alloc()
 	}
 
 	s_fastmem_virtual_mapping.resize(FASTMEM_PAGE_COUNT, NO_FASTMEM_MAPPING);
-	vtlbdata.fastmem_base = (uptr)s_fastmem_area->BasePointer();
+	vtlbdata.fastmem_base = (uptr)vtlb_FastmemPointer(0);
 	DevCon.WriteLn(Color_StrongGreen, "Fastmem area: %p - %p",
 		vtlbdata.fastmem_base, vtlbdata.fastmem_base + (FASTMEM_AREA_SIZE - 1));
 
@@ -1651,6 +1677,15 @@ static __fi void mmap_ClearCpuBlock(uint offset)
 PageFaultHandler::HandlerResult PageFaultHandler::HandlePageFault(void* exception_pc, void* fault_address, bool is_write)
 {
 	pxAssert(eeMem);
+
+	if (CHECK_FASTMEM && vtlb_IsFastmemGuard(reinterpret_cast<uptr>(fault_address)))
+	{
+#if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
+		s_oracleGuardFaults++;
+#endif
+		return vtlb_BackpatchLoadStore(reinterpret_cast<uptr>(exception_pc), reinterpret_cast<uptr>(fault_address)) ?
+			HandlerResult::ContinueExecution : HandlerResult::ExecuteNextHandler;
+	}
 
 	u32 vaddr;
 	if (CHECK_FASTMEM && vtlb_GetGuestAddress(reinterpret_cast<uptr>(fault_address), &vaddr))

@@ -23,6 +23,14 @@
 
 class GSDumpBase;
 
+namespace GSDrawWeave
+{
+struct State;
+struct Slot;
+struct Part;
+struct Step;
+}
+
 class GSState : public GSAlignedClass<32>
 {
 	friend class GSVertexTrace;
@@ -190,8 +198,9 @@ protected:
 	bool IsAutoFlushDraw(u32 prim, int& tex_layer);
     template<bool check_shuffle> bool IsAutoFlushDrawImpl(u32 prim,int& tex_layer);
     template<u32 prim> __fi bool AllScaleKickApplies();
-    void SyncKickFmmFromTrace(u32 shade);
-    void SyncTraceFromKickFmm(u32 shade);
+    void SnapshotDrawEnv();
+    template<u32 prim,GSVertexKernels::PackedLayout layout>
+    u32 StoreAheadOfPrimitive(const GIFPackedReg* r,u32 count,u64 uvfog,GSLimit24BitDepth depth);
     template<GSVertexKernels::PackedLayout layout> __fi void LatchAllScaleQ(const GIFPackedReg* r);
     template<u32 prim,GSVertexKernels::PackedLayout layout,bool auto_flush>
     void KickAllScaleOne(const GIFPackedReg* r,u64 uvfog,GSLimit24BitDepth depth);
@@ -284,6 +293,9 @@ protected:
     virtual bool BuildsConsolePlane() { return false; }
     virtual GSHWAutoFlushLevel GetAutoFlushLevel() const;
 	void CalcAlphaMinMax(const int tex_min, const int tex_max);
+	/// The range of source alpha of vertices with alpha from `vertex_min` to `vertex_max`.
+	std::pair<int, int> SourceAlpha(int vertex_min, int vertex_max, int tex_alpha_min, int tex_alpha_max);
+	std::pair<int, int> m_texture_alpha = {0, INVALID_ALPHA_MINMAX}; // what the last CalcAlphaMinMax() was given
 	void CorrectATEAlphaMinMax(const u32 atst, const int aref);
 
 	GSVector4 GetXYWindow(const GSVertex& v);
@@ -396,6 +408,7 @@ public:
 	#define MIPTBP_REG_MASK ((1ULL << 60) - 1ULL)
 	#define CLAMP_REG_MASK ((1ULL << 44) - 1ULL)
 	#define TEX1_REG_MASK 0xFFF001803FDULL
+	#define TEX1_LEVEL_MASK 0xFFF00180000ULL // L and K
 	#define XYOFFSET_REG_MASK 0x0000FFFF0000FFFFULL
 	#define TEXA_REG_MASK 0xFF000080FFULL
 	#define FOGCOL_REG_MASK 0xFFFFFF
@@ -510,7 +523,7 @@ public:
 
 	virtual void Move();
 
-	GSVector4i GetTEX0Rect(GSDrawingContext prev_ctx);
+	GSVector4i GetTEX0Rect(const GSDrawingContext& prev_ctx);
 	GSVector4i GetTEX0Rect() { return GetTEX0Rect(m_prev_env.CTXT[m_prev_env.PRIM.CTXT]); }
 	void CheckWriteOverlap(bool req_write, bool req_read);
 	void WriteQueued(const u8* mem, int len);
@@ -629,6 +642,28 @@ protected:
 	void SetDrawBufferEnv();
 	void SetDrawBuffDirty();
 	bool CanBufferNewDraw();
+
+	// Layered geometry: a game draws a piece opaque with Z and at once repeats the
+	// same primitives with blending and no Z writes, then goes on to the next piece.
+	// While every repeat has been the same primitives as its base, all bases may be
+	// drawn before all repeats: the Z test leaves each pixel the same surface.
+	struct LayeredPieces
+	{
+		static constexpr u32 MAX_PIECES = 64;
+		bool enabled = true;
+		bool exact = true; // everything buffered so far has that shape
+		u32 pieces = 0; // finished base pieces
+		u32 start[MAX_DRAW_BUFFERS] = {}; // first index of the piece being built, by buffer
+		u32 base_start = 0, base_end = 0; // the last finished base piece, in indices of buffer 0
+		u32 first_prim[MAX_PIECES][3] = {}; // window positions of the first primitive sent for each base piece
+	} m_layers;
+	bool IsLayerBase(const GSDrawBufferEnv& buf) const;
+	bool IsLayerRepeat(const GSDrawBufferEnv& buf) const;
+	bool LayerTextureIsApart(const GSDrawBufferEnv& buf) const;
+	void ResetLayers();
+	void FinishLayerPiece();
+	void BeginLayerPiece();
+	bool LayerPieceFits(u32 n);
 	const GSDrawingEnvironment& BufferEnv(int i) const
 	{ return i==m_current_buffer_idx || !GSConfig.UserHacks_DrawBuffering?m_prev_env:m_env_buffers[i].m_env; }
 
@@ -645,6 +680,48 @@ protected:
 	void ExecDrawRecord(const GSBackQueue::DrawRecord& rec);
 	GSBackQueue::DrawPrivRegs CaptureDrawPrivRegs();
 	void DrawRecordTail(u64 draw_serial);
+	void RunDrawTail(u64 draw_serial);
+	bool RoundsTexels();
+	void RoundTexels();
+	void LoadClut(const GSBackQueue::ClutLoadRecord& rec);
+
+	// Draws whose registers repeat in turn, given to the renderer as one draw for each layer (GSDrawWeave.h).
+	// Null where the renderer cannot take them.
+	std::unique_ptr<GSDrawWeave::State> m_weave;
+#if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
+public:
+	inline static bool s_weave_off = false;
+	const GSDrawWeave::State* GetWeave() const { return m_weave.get(); }
+protected:
+#endif
+	/// Draws what waits. Before anything that is not such a draw touches local memory, the targets or the settings.
+	void FlushWeave();
+	bool WeaveTake(u64 draw_serial);
+	bool WeaveTakeClut(const GSBackQueue::ClutLoadRecord& rec);
+	void WeaveNote();
+	bool WeaveIsReady() const;
+	bool WeaveMatches(const GSDrawWeave::Slot& slot) const;
+	bool WeaveClutIsApart(const GSDrawWeave::Slot& slot) const;
+	u64 WeaveKind() const;
+	bool WeaveAlphaHolds(const GSDrawWeave::Part& part);
+	/// What GetTextureMinMax() says of the pieces of the part that is being made, each by itself, `level` levels down.
+	GSVector4i WeaveTexels(GIFRegTEX0 TEX0, GIFRegCLAMP CLAMP, int level);
+	void WeaveMoveToEnd(u32 position);
+	void WeaveInstall(const GSDrawWeave::Slot& slot);
+	void WeaveRunPiece(u32 number);
+	void WeaveForget(); // a reset or another game: what the draws before were says nothing now
+	bool WeaveRunParts();
+	bool TwoTrianglesAreQuad() const;
+	bool WeaveIsRunning() const;
+	virtual bool WeaveAllowed() const { return false; }
+	/// Whether the last Draw() was one plain draw to the device, with nothing else since the draw before it.
+	virtual bool WeaveDrawWasPlain() { return false; }
+	virtual void WeaveBeginPart(u32 part) {}
+	/// `vertices` and the kept indices are the draw as it was given, the renderer may have made another of it.
+	virtual bool WeaveEndPart(u32 part, u32 vertices, bool holds) { return holds; }
+	/// Draws the parts in steps. False when one of them was not taken as expected; nothing is drawn then.
+	virtual bool WeaveEmit(const GSDrawWeave::Step* steps, u32 count) { return false; }
+	virtual void WeaveDone() {}
 	void ExecPcrtcSyncRecord(const GSBackQueue::PcrtcSyncRecord& rec);
 
 	// True only on the front parser object of the split: its seam functions build

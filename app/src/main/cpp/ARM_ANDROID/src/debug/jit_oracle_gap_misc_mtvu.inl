@@ -246,7 +246,7 @@ static Out RunOn(const Case& c, bool concurrent, bool resetPath = true, bool kee
             else
                 o.gif.insert(o.gif.end(), path.buffer + packet.offset, path.buffer + packet.offset + packet.size);
             const s32 amount = static_cast<s32>(packet.size) + packet.readAmount;
-            path.readAmount.fetch_sub(amount, std::memory_order_release);
+            path.readAmount.Take(amount);
             path.PopGSPacketMTVU();
             ++o.packets;
         }

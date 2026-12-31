@@ -119,6 +119,9 @@ namespace GSVertexKickKernel
 		// per-prim decision: without draw buffering the heuristic that reads the
 		// rect returns at its first line and the accumulation is dead work.
 		bool track_native_rect;
+		// The mirror entries of the vertices that wait for a primitive, newest
+		// first. A chunk reads as many as there are between head and tail.
+		GSVertexKernels::CullMirrorEntry pending[2];
 	};
 
 	// The buffer cursor is NOT marshalled. Every field of it -- head, tail, next,
@@ -429,7 +432,8 @@ namespace GSVertexKickKernel
 	// GS_SPRITE; `layout` says where the record's descriptors sit and which of
 	// them the tag omits -- the only per-layout part of the whole kernel is pass
 	// one's parse and the offset the position is read at. The caller guarantees:
-	//   * itail != 0, so the per-draw environment snapshot cannot fire inside;
+	//   * nothing here reads the per-draw environment: the caller takes its
+	//     snapshot after a chunk that brought the first index of a draw;
 	//   * m_recent_buffer_switch is clear or draw buffering is off;
 	//   * the scissor is valid, so the ADC bit is the whole pre-cull rejection;
 	//   * the scalar-outcode cull applies -- the prim's class has a cull grid and
@@ -444,7 +448,7 @@ namespace GSVertexKickKernel
 	__noinline GSVector4i RunChunk(const GIFPackedReg* RESTRICT rin, u32 count,
 		VertexBuff* RESTRICT vertex_buf, IndexBuff* RESTRICT index_buf,
 		u64* RESTRICT side_xyp, u64* RESTRICT side_meta, const Invariants& inv, u32* RESTRICT acc_state_out,
-		GSVector4i* RESTRICT native_acc_out)
+		GSVector4i* RESTRICT native_acc_out, GSFusedVertexTrace::State& trace)
 	{
 		constexpr u32 n = (prim == GS_SPRITE) ? 2u : 3u;
 		constexpr int primclass = GSUtil::GetPrimClass(prim);
@@ -480,8 +484,8 @@ namespace GSVertexKickKernel
 		// recomputing the address costs one register and an add -- and, at this
 		// loop's pressure, a reload of the base from the frame on every accept.
 		u16* RESTRICT ib = ibuff + itail;
-		u32 watermark = vertex_buf->fmm_watermark;
-		bool fmm_valid = vertex_buf->fmm_valid;
+		u32 watermark = trace.watermark;
+		bool fmm_valid = trace.Covers(tail0, itail, inv.shade);
 		u32 acc_state = kAccEmpty;
 		GSVector4i acc_rect = GSVector4i::zero();
 		GSVector4i native_acc_rect = GSVector4i::zero();
@@ -499,7 +503,7 @@ namespace GSVertexKickKernel
 		{
 			// Only meaningful while fmm_valid; the reset at the first emission of
 			// a draw initializes it for real.
-			acc = vertex_buf->fmm_acc;
+			acc = {trace.acc.pmin, trace.acc.pmax, trace.acc.tmin, trace.acc.tmax, trace.acc.tnan, trace.acc.cmin, trace.acc.cmax};
 		}
 		else
 #endif
@@ -508,11 +512,11 @@ namespace GSVertexKickKernel
 		}
 
 		// The three most recent mirror entries, most recent first. Seeded from the
-		// ring because a chunk can begin mid-prim; after that they rotate in
-		// registers and the ring is not read again.
-		u64 xyp0 = vertex_buf->kick_ring[(xy_tail0 - 1) & 3].xyp, meta0 = vertex_buf->kick_ring[(xy_tail0 - 1) & 3].meta;
-		u64 xyp1 = vertex_buf->kick_ring[(xy_tail0 - 2) & 3].xyp, meta1 = vertex_buf->kick_ring[(xy_tail0 - 2) & 3].meta;
-		u64 xyp2 = vertex_buf->kick_ring[(xy_tail0 - 3) & 3].xyp, meta2 = vertex_buf->kick_ring[(xy_tail0 - 3) & 3].meta;
+		// waiting vertices because a chunk can begin mid-prim; after that they
+		// rotate in registers. The third is overwritten by the first rotation.
+		u64 xyp0 = inv.pending[0].xyp, meta0 = inv.pending[0].meta;
+		u64 xyp1 = inv.pending[1].xyp, meta1 = inv.pending[1].meta;
+		u64 xyp2 = 0, meta2 = 0;
 
 		// Walked rather than indexed: the provisional cursor advances by exactly
 		// one vertex an iteration, so it is a post-incremented pointer instead of
@@ -552,6 +556,11 @@ namespace GSVertexKickKernel
 				const GSVertexKernels::CullMirrorEntry e1{xyp1, meta1};
 				const GSVertexKernels::CullMirrorEntry e2{xyp2, meta2};
 				skip = GSVertexKernels::CullTestScalar<n, primclass>(e0, e1, e2);
+				// A box the shipped trim empties can still span two bands where they are single sub-texels (no
+				// cull grid) or start on odd ones (8x with a phase).
+				if (skip == 0 && inv.grid.template ShiftFor<primclass>() <= 1)
+					skip = static_cast<u32>(GSVertexKernels::ComputeCullBBox<n, primclass>(
+						BroadcastXY(xyp0), BroadcastXY(xyp1), BroadcastXY(xyp2), inv.grid, false).rempty());
 			}
 
 			if (skip != 0)
@@ -667,57 +676,20 @@ namespace GSVertexKickKernel
 		}
 
 		// ---- exit -----------------------------------------------------------
-		// The rings hold the last four kicked vertices. Nothing reads them
+		// The ring holds the last four kicked vertices. Nothing reads it
 		// mid-chunk: every reader runs inside a flush, and a flush only happens
-		// inside a legacy kick.
-		//
-		// Written straight-line, not looped. The ring is four deep, so a chunk of
-		// four or more vertices writes every slot exactly once and the loop is
-		// four iterations of a body whose three base pointers and whose xy_tail
-		// are all loop-invariant -- which clang reloaded on every one of them
-		// (measured: 19 instructions an entry, 76 a call, the largest single item
-		// in the kernel's fixed cost). Hoisted and unrolled it is the four stores
-		// plus the four slot computations.
+		// inside a legacy kick. The mirror entries have no ring: a chunk makes
+		// those of the waiting vertices again, at most two of them.
 		{
-			GSVector4i* RESTRICT xy_ring = vertex_buf->xy;
-			GSVertexKernels::CullMirrorEntry* RESTRICT kick_ring = vertex_buf->kick_ring;
-			const u32 xyt = xy_tail0;
-			const auto put = [&](u32 j) __attribute__((always_inline))
-			{
-				const u32 slot = (xyt + j) & 3;
-				const u64 xyp = side_xyp[j];
-				xy_ring[slot] = BroadcastXY(xyp);
-				// The ring's entries carry no ADC bit -- the legacy kick's do not
-				// and the differential test compares the bytes.
-				kick_ring[slot].xyp = xyp;
-				kick_ring[slot].meta = side_meta[j] & ~kCullMetaAdcBit;
-			};
-
+			u64* RESTRICT xr = reinterpret_cast<u64*>(vertex_buf->xy);
 			if (count >= 4)
 			{
-				// The four entries are four consecutive u64s of each side array
-				// and four 16-byte stores into each ring, so the whole writeback
-				// is two pairs of vector loads, one mask, and eight zips: the
-				// mirror entry {xyp, meta} is a zip of the two arrays, and the xy
-				// ring's entry is the position broadcast to both halves, which is
-				// a zip of the position with itself.
+				// Two loads, four zips of a position with itself, four stores.
 				const u32 j0 = count - 4;
 				const uint64x2_t p01 = vld1q_u64(side_xyp + j0);
 				const uint64x2_t p23 = vld1q_u64(side_xyp + j0 + 2);
-				const uint64x2_t keep = vdupq_n_u64(~kCullMetaAdcBit);
-				const uint64x2_t m01 = vandq_u64(vld1q_u64(side_meta + j0), keep);
-				const uint64x2_t m23 = vandq_u64(vld1q_u64(side_meta + j0 + 2), keep);
-
-				u64* RESTRICT kr = reinterpret_cast<u64*>(kick_ring);
-				const u32 s0 = (xyt + j0) & 3;
+				const u32 s0 = (xy_tail0 + j0) & 3;
 				const u32 s1 = (s0 + 1) & 3, s2 = (s0 + 2) & 3, s3 = (s0 + 3) & 3;
-
-				vst1q_u64(kr + s0 * 2, vzip1q_u64(p01, m01));
-				vst1q_u64(kr + s1 * 2, vzip2q_u64(p01, m01));
-				vst1q_u64(kr + s2 * 2, vzip1q_u64(p23, m23));
-				vst1q_u64(kr + s3 * 2, vzip2q_u64(p23, m23));
-
-				u64* RESTRICT xr = reinterpret_cast<u64*>(xy_ring);
 				vst1q_u64(xr + s0 * 2, vzip1q_u64(p01, p01));
 				vst1q_u64(xr + s1 * 2, vzip2q_u64(p01, p01));
 				vst1q_u64(xr + s2 * 2, vzip1q_u64(p23, p23));
@@ -726,22 +698,30 @@ namespace GSVertexKickKernel
 			else
 			{
 				for (u32 j = 0; j < count; j++)
-					put(j);
+					vst1q_u64(xr + ((xy_tail0 + j) & 3) * 2, vdupq_n_u64(side_xyp[j]));
 			}
 		}
 
 		if constexpr (primclass == GS_TRIANGLE_CLASS)
 		{
+			trace.valid = fmm_valid;
 			if (fmm_dirty)
-				vertex_buf->fmm_acc = acc;
+				trace.acc = {acc.pmin, acc.pmax, acc.tmin, acc.tmax, acc.tnan, acc.cmin, acc.cmax};
+			if (fmm_valid)
+			{
+				trace.watermark = watermark;
+				trace.indices = itail;
+				trace.vertexEnd = next;
+				trace.key = shade;
+			}
 		}
+		else
+			trace.valid = false;
 
 		vertex_buf->head = head;
 		vertex_buf->tail = tail;
 		vertex_buf->next = next;
 		vertex_buf->xy_tail = xy_tail0 + count;
-		vertex_buf->fmm_watermark = watermark;
-		vertex_buf->fmm_valid = fmm_valid;
 		index_buf->tail = itail;
 
 		*acc_state_out = acc_state;

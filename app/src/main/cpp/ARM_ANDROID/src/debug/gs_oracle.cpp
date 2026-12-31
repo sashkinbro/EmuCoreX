@@ -8,11 +8,13 @@
 #include "GameDatabase.h"
 #include "GS/GS.h"
 #include "GS/GSLzma.h"
+#include "GS/GSDrawWeave.h"
 #include "GS/GSDump.h"
 #include "GS/GSState.h"
 #include "GS/GSPerfMon.h"
 #include "GS/Renderers/Common/GSDevice.h"
 #include "GS/Renderers/Common/GSRenderer.h"
+#include "GS/Renderers/HW/GSTextureCache.h"
 #include "GS/Renderers/Vulkan/GSDeviceVK.h"
 #include "common/Error.h"
 #include "common/Console.h"
@@ -30,6 +32,7 @@
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <random>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -873,6 +876,7 @@ u32 Number(const char* text, u32 low, u32 high)
     Require(error == std::errc() && *end == '\0' && value >= low && value <= high, "Invalid warmup/repeat count");
     return value;
 }
+#include "gs_oracle_weave.inl"
 } // namespace
 
 extern "C" __attribute__((visibility("default"))) int EmuCoreXRunGSOracle(int argc, const char* const* argv)
@@ -885,7 +889,7 @@ extern "C" __attribute__((visibility("default"))) int EmuCoreXRunGSOracle(int ar
         Log::SetConsoleOutputLevel(LOGLEVEL_INFO);
         const std::string backend(argv[0]), input(argv[1]), output(argv[2]), mode(argv[3]);
         Require(backend == "sw" || backend == "vk" || backend == "gl", "Unknown backend");
-        Require(mode == "capture" || mode == "benchmark" || mode == "profile", "Unknown mode");
+        Require(mode == "capture" || mode == "benchmark" || mode == "profile" || mode == "weave", "Unknown mode");
         const u32 warmup = Number(argv[4], 1, 100), repeats = Number(argv[5], 1, 100);
         const u32 cases = Number(argv[6], 0, 4096), seed = Number(argv[7], 1, 0x7fffffffu);
         const s32 export_case = std::strcmp(argv[8], "-1") == 0 ? -1 : static_cast<s32>(Number(argv[8], 0, 4139));
@@ -1013,6 +1017,14 @@ extern "C" __attribute__((visibility("default"))) int EmuCoreXRunGSOracle(int ar
         }
         Require(GSopen(config, config.Renderer, reinterpret_cast<u8*>(&regs), GSVSyncMode::Disabled, false), "GSopen failed");
         opened = true;
+        if (const char* weave = std::getenv("EMUCOREX_GS_ORACLE_WEAVE"))
+            GSState::s_weave_off = std::strcmp(weave, "0") == 0;
+        if (mode == "weave")
+        {
+            const int failed = RunWeave(seed, cases);
+            GSclose(); opened = false;
+            return failed;
+        }
         {
             std::ofstream driver(output + "/driver.txt");
             driver << g_gs_device->GetDriverInfo() << '\n';

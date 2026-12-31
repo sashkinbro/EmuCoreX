@@ -16,7 +16,10 @@
 #include "arm64/OaknutHelpers-arm64.h"
 #include "vtlb.h"
 #include "arm64/ee/BaseblockEx-arm64.h"
+#include "arm64/ee/EeBlockList-arm64.h"
 #include "arm64/ee/iR5900-arm64.h"
+#include "arm64/ee/iFPU-arm64.h"
+#include "arm64/ee/EeWaitLoop.h"
 #include "arm64/ee/iR5900Analysis-arm64.h"
 #include "arm64/ee/EeIrLifter-arm64.h"
 #include "arm64/ee/EeIrLower-arm64.h"
@@ -28,7 +31,15 @@
 #include <sys/system_properties.h>
 #endif
 
+#include <unordered_map>
+#include <vector>
+#include <algorithm>
+#include <array>
+#include <utility>
+#include <vector>
+
 #include "common/AlignedMalloc.h"
+#include "common/HostSys.h"
 #include "common/FastJmp.h"
 #include "common/HeapArray.h"
 #include "common/Perf.h"
@@ -101,7 +112,7 @@ static u8* recPtr = nullptr;
 // Everything in a slab is < 1 MiB apart, so CBZ/CBNZ/B.cond (+/-1 MiB) from any hot site reach any
 // cold stub of the slab in a single instruction. s_hotLimit is the start of the lowest cold chunk.
 static constexpr size_t kEeSlabSize = 1024 * 1024;
-static constexpr size_t kEeColdChunkSize = 64 * 1024;
+static constexpr size_t kEeColdChunkSize = 80 * 1024;
 // Room for a block to start. A longer one moves on by itself (recAbandonBlockCompile), so this
 // only has to hold a manual-page check with its literals (up to ~8.5 KiB) and one compile step.
 static constexpr size_t kEeHotBlockReserve = 32 * 1024;
@@ -147,7 +158,7 @@ struct LoopPinEntry
 	u8 host;
 	bool written;
 };
-static LoopPinEntry s_loopPins[kMaxLoopPins] = {};
+static LoopPinEntry s_loopPins[kMaxLoopPins + std::size(kEePins)] = {};
 static int s_loopPinCount = 0;
 static u32 s_loopPinGuestMask = 0;
 static u32 s_loopStartPc = 0;
@@ -182,7 +193,10 @@ static constexpr int kMaxSuperblockSideExits = 4;
 static constexpr u32 kMaxSuperblockInsts = 48;
 // Each side exit stub is one compile step at most: a delay slot, a register flush and a block exit.
 // A fresh chunk therefore holds the stubs of any block, whatever kEeColdBlockReserve assumes.
-static_assert(kMaxSuperblockSideExits * kEeCompileStepReserve <= kEeColdChunkSize);
+static constexpr int kMaxColdCodes = 32; // see recAddColdCode
+static constexpr size_t kMaxColdCodeSize = 128;
+static_assert(kMaxSuperblockSideExits * kEeCompileStepReserve + kMaxColdCodes * kMaxColdCodeSize <= kEeColdChunkSize);
+static_assert(kMaxColdCodes * kMaxColdCodeSize < kEeColdBlockReserve);
 
 struct SuperblockExitStub
 {
@@ -229,11 +243,146 @@ static u32 s_oracleHotRoom = 0;
 static u32 s_oracleSlabSize = 0;
 #endif
 
+static EeColdCode s_coldCodes[kMaxColdCodes];
+static int s_coldCodeCount = 0;
+
+// Short functions without a branch are compiled into the block that calls them, which then goes on behind the call. So the
+// registers stay where they are, and there is no jump there and back with the return stack.
+struct EeInline
+{
+	u32 call_pc;
+	u32 target;
+	u32 insts; // before the JR
+};
+static constexpr int kMaxInlines = 4;
+static constexpr u32 kMaxInlineInsts = 24;
+static EeInline s_inlines[kMaxInlines];
+static int s_inlineCount = 0;
+static int s_inlineCurrent = -1; // while its instructions are compiled
+static u32 s_blockInsts = 0; // with those of the functions
+
+// A block that ends with a J, a JAL or a BEQ of a register with itself goes on where that jumps to, up to the next branch, which ends it. So the registers stay
+// where they are, and there is one way out and in less, with one look for events less. The code there gets a block of its own
+// as well when something else jumps to it.
+struct EeTail
+{
+	u32 jump_pc;
+	u32 target;
+	u32 insts; // with the branch and its delay slot, 0 for no tail
+};
+static constexpr u32 kMaxTailInsts = 24;
+static EeTail s_tail = {};
+static bool s_inTail = false; // while its instructions are compiled
+static u8* s_tailReturnSite = nullptr; // the jump back behind the JAL
+static u32 s_tailReturnPc = 0;
+
+// A block that ends with a call: the code for the return comes right behind the call instruction, where the host comes back
+// to, so there is no jump to it. All else that belongs to the call is cold code.
+struct EeFollow
+{
+	u32 pc; // 0 for none
+	u32 target; // of a JAL, 0 for a JALR
+	const u8* again; // the call itself, after its events
+	u8* call_site;
+	u8 link; // the host register with the return address
+	const void* unlinked; // where to go while `pc` has no code
+};
+static EeFollow s_follow = {};
+
+// The code a block has taken from elsewhere: when that is cleared, the block has to go too. By the page of the function.
+struct EeInlineUse
+{
+	u32 start, end;
+	u32 user;
+};
+static std::unordered_map<u32, std::vector<EeInlineUse>> s_inlineUses;
+#if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
+static int s_oracleInline = 0; // 1: none, 2: a block stays when the function changes, 3: also behind stores, 4: a timer read by the last instruction of a function goes on behind the function
+static u64 s_oracleInlined = 0;
+extern "C" u64 EmuCoreXOracleSetInline(int rule)
+{
+	s_oracleInline = rule;
+	return s_oracleInlined;
+}
+static u32 s_oracleTailInsts = kMaxTailInsts;
+static u64 s_oracleTails = 0;
+extern "C" u64 EmuCoreXOracleSetTailInsts(u32 most)
+{
+	s_oracleTailInsts = std::min(most, kMaxTailInsts);
+	return s_oracleTails;
+}
+#endif
+
 static void recResetSuperblockState()
 {
+	s_inlineCount = 0;
+	s_inlineCurrent = -1;
+	s_tail = {};
+	s_inTail = false;
+	s_tailReturnSite = nullptr;
+	s_follow = {};
 	s_sbGuardCount = 0;
 	s_sbExitStubCount = 0;
 	s_sbEmittingColdStubs = false;
+	s_coldCodeCount = 0;
+	R5900::Dynarec::OpcodeImpl::COP1::recFpuForgetCompare();
+}
+
+bool recHasColdRoom()
+{
+	return s_coldCodeCount < kMaxColdCodes;
+}
+
+void recAddColdCode(const EeColdCode& code)
+{
+	pxAssert(recHasColdRoom());
+	s_coldCodes[s_coldCodeCount++] = code;
+}
+
+static void recEmitColdCodes()
+{
+	for (int i = 0; i < s_coldCodeCount; i++)
+	{
+		const EeColdCode code = s_coldCodes[i];
+		u8* const start = oakGetCurrentCodePointer();
+		oakPatchCondBranch(code.branch_site, start, code.cond, false);
+		recBeginOaknutEmit();
+		code.emit(code);
+		recEndOaknutEmit();
+		pxAssert(static_cast<size_t>(oakGetCurrentCodePointer() - start) <= kMaxColdCodeSize);
+	}
+	s_coldCodeCount = 0;
+}
+
+#if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
+static u64 s_oracleLikelyGuards = 0;
+extern "C" u64 EmuCoreXOracleGetLikelyGuards()
+{
+	return s_oracleLikelyGuards;
+}
+#else
+static bool s_likelyGuards = true;
+#endif
+
+static bool recIsLikelyBranch(u32 code)
+{
+	const u32 op = code >> 26, rs = code >> 21 & 31, rt = code >> 16 & 31;
+	return (op >= 20 && op <= 23) || (op == 1 && (rt & ~0x11u) == 2) || (op == 17 && rs == 8 && (rt == 2 || rt == 3));
+}
+
+// The exit of a likely branch is recorded: only that runs the delay slot.
+void recSkipLikelySlot()
+{
+#if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
+	if (s_oracleInline == 6)
+	{
+		recompileNextInstruction(true, false);
+		return;
+	}
+	s_oracleLikelyGuards++;
+#endif
+	pc += 4;
+	g_pCurInstInfo++;
 }
 
 bool recIsSuperblockGuardBranch(u32 branch_pc)
@@ -278,6 +427,14 @@ void recRecordSuperblockConstFallthrough()
 #endif
 }
 
+#if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
+static bool s_oracleNoOverlap = false; // blocks end where another one starts
+extern "C" void EmuCoreXOracleSetNoOverlap(bool off)
+{
+	s_oracleNoOverlap = off;
+}
+#endif
+
 static bool recIsSuperblockBlocker(u32 code)
 {
 	if (OpcodeFamilies::EEShouldInterpret(code))
@@ -291,6 +448,358 @@ static bool recIsSuperblockBlocker(u32 code)
 	{
 		const u32 funct = code & 0x3fu;
 		if (funct == 12 || funct == 13) // SYSCALL, BREAK
+			return true;
+	}
+	return false;
+}
+
+static bool recIsBranch(u32 code)
+{
+	const u32 op = code >> 26, rt = code >> 16 & 31;
+	return (op == 0 && ((code & 63) == 8 || (code & 63) == 9)) || op == 2 || op == 3 || (op >= 4 && op <= 7) ||
+		(op >= 20 && op <= 23) || (op == 1 && (rt < 4 || (rt >= 16 && rt < 20))) ||
+		((op >= 16 && op <= 18) && (code >> 21 & 31) == 8);
+}
+
+// The guest register an instruction changes, 0 for none.
+static u32 recWrittenGPR(u32 code)
+{
+	const u32 op = code >> 26, rs = code >> 21 & 31, rt = code >> 16 & 31, rd = code >> 11 & 31;
+	switch (op)
+	{
+		case 0: case 28:
+			return rd;
+		case 1: // BLTZAL and the like
+			return rt >= 16 && rt < 20 ? 31 : 0;
+		case 3:
+			return 31;
+		case 8: case 9: case 10: case 11: case 12: case 13: case 14: case 15: // immediate
+		case 24: case 25: case 26: case 27: // DADDI DADDIU LDL LDR
+		case 30: case 32: case 33: case 34: case 35: case 36: case 37: case 38: case 39: case 55: // loads
+			return rt;
+		case 16: case 17: case 18: // MFC, DMFC, CFC and QMFC2
+			return rs < 4 ? rt : 0;
+		default:
+			return 0;
+	}
+}
+
+static std::vector<u32> s_blockPcs; // the instructions of the block in the order they run
+
+bool recFitsPointer(u32 code, bool& quad)
+{
+	const s32 offset = static_cast<s16>(code);
+	quad = false;
+	s32 size = 0;
+	switch (code >> 26)
+	{
+		case 32: case 36: case 40: size = 1; break; // LB LBU SB
+		case 33: case 37: case 41: size = 2; break; // LH LHU SH
+		case 35: case 39: case 43: case 49: case 57: size = 4; break; // LW LWU SW LWC1 SWC1
+		case 55: case 63: size = 8; break; // LD SD
+		case 30: case 31: case 54: case 62: // LQ SQ LQC2 SQC2: the sum is rounded down, so both parts can be
+			quad = true;
+			return (offset & 15) == 0 && offset >= -256;
+		default: return false;
+	}
+	return (offset >= -256 && offset <= 255) || (offset >= 0 && (offset & (size - 1)) == 0 && offset / size <= 4095);
+}
+
+u32 recPointerUses(u32 base, bool quad)
+{
+	if (s_sbEmittingColdStubs)
+		return 0;
+	u32 uses = 0;
+	const u32 first = static_cast<u32>(g_pCurInstInfo - s_pInstCache) - 1;
+	for (u32 k = first; k < s_blockPcs.size() && k < first + 64; ++k)
+	{
+		const u32 code = *reinterpret_cast<const u32*>(PSM(s_blockPcs[k]));
+		bool is_quad;
+		// Without a displacement the usual way needs no more instructions.
+		if ((code >> 21 & 31) == base && recFitsPointer(code, is_quad) && is_quad == quad &&
+			(quad || static_cast<s16>(code) != 0) && !vtlb_IsFaultingPC(s_blockPcs[k]))
+		{
+			uses++;
+		}
+		if (recWrittenGPR(code) == base)
+			break;
+	}
+	return uses;
+}
+
+// A store that might change code. Not one to the stack or by $gp.
+static bool recMayWriteCode(u32 code)
+{
+	const u32 op = code >> 26, rs = code >> 21 & 31;
+	const bool store = op == 31 || (op >= 40 && op <= 46) || op == 57 || op == 62 || op == 63;
+	return store && rs != 28 && rs != 29;
+}
+
+// A function called behind a store may have been changed by it, and would be taken in as it was before the block ran.
+static bool recWritesBeforeCall(u32 call_pc, u32 startpc)
+{
+	const auto writes = [](u32 pc, u32 end) {
+		for (; pc < end; pc += 4)
+		{
+			if (recMayWriteCode(*reinterpret_cast<const u32*>(PSM(pc))))
+				return true;
+		}
+		return false;
+	};
+	return writes(startpc, call_pc + 8) || std::any_of(s_inlines, s_inlines + s_inlineCount,
+		[&](const EeInline& in) { return writes(in.target, in.target + in.insts * 4 + 8); });
+}
+
+static bool recFindInline(u32 call_pc, u32 startpc, EeInline& found)
+{
+#if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
+	if (s_oracleInline == 1)
+		return false;
+#endif
+	const auto fits = [](u32 code) { return !recIsBranch(code) && !recIsSuperblockBlocker(code); };
+	const u32 code = *reinterpret_cast<const u32*>(PSM(call_pc));
+	const u32 target = (code & 0x03ffffff) << 2 | ((call_pc + 4) & 0xf0000000);
+	const u32 host_page = target & ~static_cast<u32>(__pagemask);
+	if (((call_pc + 4) & 0xffc) == 0 || ((call_pc + 8) & 0xffc) == 0 || HWADDR(target) >= Ps2MemSize::MainRam ||
+		(target >= startpc && target < call_pc + 8) || !fits(*reinterpret_cast<const u32*>(PSM(call_pc + 4))) ||
+		host_page == (0x00081000u & ~static_cast<u32>(__pagemask)) || host_page == (0x800010c0u & ~static_cast<u32>(__pagemask)) ||
+		mmap_GetRamPageInfo(HWADDR(target)) == ProtMode_Manual || isBreakpointNeeded(call_pc + 4) != 0)
+	{
+		return false;
+	}
+	for (u32 n = 0; n <= kMaxInlineInsts; ++n)
+	{
+		const u32 pc = target + n * 4;
+		if (((pc + 4) & 0xffc) == 0 || isBreakpointNeeded(pc) != 0 || isMemcheckNeeded(pc) != 0)
+			return false;
+		const u32 word = *reinterpret_cast<const u32*>(PSM(pc));
+		const u32 op = word >> 26;
+		if (word == 0x03e00008) // JR $ra
+		{
+#if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
+			if (s_oracleInline != 3)
+#endif
+			if (recWritesBeforeCall(call_pc, startpc))
+				return false;
+			// Not sceMpegIsEnd, which skipMPEG_By_Pattern may replace.
+			if (n == 1 && (*reinterpret_cast<const u32*>(PSM(target)) & 0xffe0ffff) == 0x8c800040)
+				return false;
+			if (!fits(*reinterpret_cast<const u32*>(PSM(pc + 4))) || isBreakpointNeeded(pc + 4) != 0 || isMemcheckNeeded(pc + 4) != 0)
+				return false;
+			found = {call_pc, target, n};
+			return true;
+		}
+		// $ra has to stay as it is; a store of it does no harm but is rare in such a function.
+		const bool link = ((op == 0 || op == 28) && (word >> 11 & 31) == 31) || (op != 17 && op != 18 && (word >> 16 & 31) == 31);
+		if (!fits(word) || link)
+			return false;
+	}
+	return false;
+}
+
+static void recPushTailReturn_emit_oaknut(u32 ret_pc);
+
+#if !defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
+static u32 s_tailLimit = kMaxTailInsts;
+static u32 recTailLimit() { return s_tailLimit; }
+#endif
+
+// Something else than the code in memory runs when a block starts here.
+static bool recHasHookAt(u32 pc)
+{
+	const u32 at = HWADDR(pc);
+	return at == EELOAD_START || (g_eeloadMain && at == HWADDR(g_eeloadMain)) || (g_eeloadExec && at == HWADDR(g_eeloadExec)) ||
+		at == VMManager::Internal::GetCurrentELFEntryPoint();
+}
+
+// Of a J, a JAL or a branch
+static u32 recJumpTarget(u32 pc, u32 code)
+{
+	const u32 op = code >> 26;
+	return op == 2 || op == 3 ? (code & 0x03ffffff) << 2 | ((pc + 4) & 0xf0000000) : pc + 4 + (static_cast<s16>(code) << 2);
+}
+
+// A conditional branch that a block can go on behind, see take_guard.
+static bool recMayPassBranch(u32 code, u32 slot)
+{
+#if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
+	const bool likely_too = s_oracleInline != 7;
+#else
+	const bool likely_too = s_likelyGuards;
+#endif
+	const u32 op = code >> 26, rs = code >> 21 & 31, rt = code >> 16 & 31, slot_op = slot >> 26;
+	if (op == 4 || op == 5)
+		return rs != rt;
+	if (op == 6 || op == 7 || (op == 1 && rt < 2))
+		return true;
+	const bool bc1 = op == 17 && rs == 8 && rt < 4;
+	if (!likely_too || !(bc1 || ((op == 20 || op == 21) && rs != rt)))
+		return false;
+	// COP2MicroFinishPass takes every instruction for one that runs.
+	return !recIsLikelyBranch(code) || (slot_op != 18 && slot_op != 54 && slot_op != 62);
+}
+
+static bool recFindTail(u32 jump_pc, u32 startpc, EeTail& found)
+{
+#if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
+	if (s_oracleInline == 1)
+		return false;
+	const u32 most = s_oracleTailInsts;
+#else
+	const u32 most = recTailLimit();
+#endif
+	const auto stops = [](u32 pc) { return isBreakpointNeeded(pc) != 0 || isMemcheckNeeded(pc) != 0; };
+	const u32 code = *reinterpret_cast<const u32*>(PSM(jump_pc));
+	const u32 target = recJumpTarget(jump_pc, code);
+	const u32 host_page = target & ~static_cast<u32>(__pagemask);
+	const u32 slot = *reinterpret_cast<const u32*>(PSM(jump_pc + 4));
+	if (((jump_pc + 4) & 0xffc) == 0 || HWADDR(target) >= Ps2MemSize::MainRam || recIsBranch(slot) || recIsSuperblockBlocker(slot) ||
+		stops(jump_pc + 4) || recHasHookAt(target) ||
+		host_page == (0x00081000u & ~static_cast<u32>(__pagemask)) || host_page == (0x800010c0u & ~static_cast<u32>(__pagemask)) ||
+		mmap_GetRamPageInfo(HWADDR(target)) == ProtMode_Manual)
+	{
+		return false;
+	}
+	// Not sceMpegIsEnd, which skipMPEG_By_Pattern may replace.
+	if ((*reinterpret_cast<const u32*>(PSM(target)) & 0xffe0ffff) == 0x8c800040)
+		return false;
+	// Branches that may be passed get exits like those in front of the jump, and the last one ends the block.
+	const int guards_before = s_sbGuardCount;
+	int guards = 0;
+	bool ends = false;
+	for (u32 n = 0; n + 2 <= most; ++n)
+	{
+		const u32 pc = target + n * 4;
+		if (((pc + 4) & 0xffc) == 0 || stops(pc) || stops(pc + 4))
+			break;
+		const u32 word = *reinterpret_cast<const u32*>(PSM(pc));
+		if (recIsSuperblockBlocker(word))
+			break;
+		if (!recIsBranch(word))
+			continue;
+		const u32 last = *reinterpret_cast<const u32*>(PSM(pc + 4)), end = pc + 8;
+		if (recIsBranch(last) || recIsSuperblockBlocker(last))
+			break;
+		// A loop has a block of its own, from its first turn on. And a block has nothing twice.
+		const u32 op = word >> 26;
+		if (op != 0 && recJumpTarget(pc, word) == target)
+			break;
+		if (HWADDR(target) < HWADDR(jump_pc) + 8 && HWADDR(end) > HWADDR(startpc))
+			break;
+		if (!recMayPassBranch(word, last) || recJumpTarget(pc, word) < pc + 16)
+		{
+			// The block of the target would end here too. If it could take the function called here in, it is better than a tail.
+			EeInline call;
+			ends = op != 3 || !recFindInline(pc, target, call);
+			if (ends)
+				found = {jump_pc, target, n + 2};
+			break;
+		}
+		if (guards_before + guards >= kMaxSuperblockSideExits)
+			break;
+		s_sbGuardPcs[guards_before + guards++] = pc;
+		n++;
+	}
+	// A tail that stops earlier than that block has as many ways out and in as before, and the code twice.
+	if (!ends)
+		return false;
+	s_sbGuardCount = guards_before + guards;
+	bool writes = recWritesBeforeCall(jump_pc, startpc);
+#if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
+	writes = writes && s_oracleInline != 3;
+#endif
+	const u32 found_start = HWADDR(target), found_end = found_start + found.insts * 4;
+	for (int k = 0; k < s_inlineCount && !writes; ++k) // guards are known by their address
+	{
+		const u32 start = HWADDR(s_inlines[k].target);
+		writes = start < found_end && start + s_inlines[k].insts * 4 + 8 > found_start;
+	}
+	if (writes)
+	{
+		found = {};
+		s_sbGuardCount = guards_before;
+	}
+	return !writes;
+}
+
+bool recHasTailAt(u32 jump_pc)
+{
+	return s_tail.insts != 0 && s_tail.jump_pc == jump_pc && !s_inTail;
+}
+
+bool recEnterTail(u32 jump_pc, u32 ret_pc)
+{
+	if (!recHasTailAt(jump_pc))
+		return false;
+	pxAssert(s_inlineCurrent < 0 && !s_sbEmittingColdStubs);
+	if (ret_pc != 0)
+		recPushTailReturn_emit_oaknut(ret_pc);
+	s_inTail = true;
+	pc = s_tail.target;
+#if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
+	s_oracleTails++;
+#endif
+	return true;
+}
+
+bool recEnterInline(u32 call_pc)
+{
+	for (int k = 0; k < s_inlineCount; ++k)
+	{
+		if (s_inlines[k].call_pc == call_pc)
+		{
+			pxAssert(s_inlineCurrent < 0 && !s_sbEmittingColdStubs);
+			s_inlineCurrent = k;
+			pc = s_inlines[k].target;
+#if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
+			s_oracleInlined++;
+#endif
+			return true;
+		}
+	}
+	return false;
+}
+
+u32 recNextGuestPc()
+{
+	if (s_inlineCurrent < 0)
+		return pc;
+#if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
+	if (s_oracleInline == 4)
+		return pc;
+#endif
+	const EeInline& in = s_inlines[s_inlineCurrent];
+	return pc == in.target + in.insts * 4 + 8 ? in.call_pc + 8 : pc; // behind the delay slot of its JR
+}
+
+// Is there another instruction of the same stretch of code at pc?
+static bool recHasNextInstruction()
+{
+	if (s_inTail)
+		return pc < s_tail.target + s_tail.insts * 4;
+	if (s_inlineCurrent < 0)
+		return pc < s_nEndBlock;
+	const EeInline& in = s_inlines[s_inlineCurrent];
+	return pc < in.target + in.insts * 4;
+}
+
+// A block has to end where another one starts, or where a side exit of its own goes to. If it can go on to its next branch in
+// a few instructions, it takes them along: the registers stay where they are, for the price of some code twice.
+static bool recRunsIntoBranch(u32 i)
+{
+#if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
+	if (s_oracleNoOverlap)
+		return false;
+#endif
+	constexpr u32 kMaxShared = 24;
+	for (u32 n = 0; n < kMaxShared; ++n, i += 4)
+	{
+		if ((i & 0xffc) == 0 || ((i + 4) & 0xffc) == 0 || isBreakpointNeeded(i) != 0 || isMemcheckNeeded(i) != 0)
+			return false;
+		const u32 code = *reinterpret_cast<const u32*>(PSM(i));
+		if (recIsSuperblockBlocker(code))
+			return false;
+		if (recIsBranch(code))
 			return true;
 	}
 	return false;
@@ -396,7 +905,7 @@ static void recExitExecution();
 void _eeFlushAllDirty()
 {
 	_flushXMMregs();
-	_flushX86regs(s_loopPinCount > 0);
+	_flushX86regs(true);
 
 	// flush constants, do them all at once for slightly better codegen
 	_flushConstRegs(false);
@@ -451,7 +960,7 @@ void _eeMoveGPRtoR(int to, int fromgpr, bool allow_preload)
 	}
 	else
 	{
-		int x86reg = _checkX86reg(X86TYPE_GPR, fromgpr, MODE_READ);
+		int x86reg = _checkX86reg(X86TYPE_GPR, fromgpr, MODE_READ | MODE_LOW32);
 		int xmmreg = _checkXMMreg(XMMTYPE_GPRREG, fromgpr, MODE_READ);
 
 		if (allow_preload && x86reg < 0 && xmmreg < 0)
@@ -459,7 +968,7 @@ void _eeMoveGPRtoR(int to, int fromgpr, bool allow_preload)
 			if (EEINST_XMM_USEDTEST(fromgpr))
 				xmmreg = _allocGPRtoXMMreg(fromgpr, MODE_READ);
 			else if (EEINST_USEDTEST(fromgpr))
-				x86reg = _allocX86reg(X86TYPE_GPR, fromgpr, MODE_READ);
+				x86reg = _allocX86reg(X86TYPE_GPR, fromgpr, MODE_READ | MODE_LOW32);
 		}
 
 		if (x86reg >= 0)
@@ -563,11 +1072,15 @@ static const void* JITCompile = nullptr;
 static const void* EnterRecompiledCode = nullptr;
 static const void* DispatchBlockDiscard = nullptr;
 static const void* DispatchPageReset = nullptr;
-static const void* ReturnMissJr = nullptr;
+static const void* ReturnMissJr = nullptr; // a guest return to W0
 static const void* ReturnEvent = nullptr;
 static const void* CallEvent = nullptr;
 
-static constexpr u32 kMaxEeCallStackDepth = 64;
+// Frames of the host return stack that are kept over an event test. In between a call only pushes: it costs at least one
+// cycle, and events are never further apart than eeWaitCycles, which bounds the stack without a test in every call.
+static constexpr u32 kMaxEeCallStackDepth = 256;
+// The guest pc of the frame below the first one. No return goes there, so a return needs no test for an empty stack.
+static constexpr u32 kNoReturnPc = 1;
 static constexpr u32 kMaxEeCallStackBytes = kMaxEeCallStackDepth * 16;
 
 // What the host return stack did at run time, counted by the generated code (ee-retstack-rand).
@@ -602,6 +1115,14 @@ extern "C" const u64* EmuCoreXOracleGetEeRetCounts()
 {
 	return s_oracleRetCounts;
 }
+static bool s_oracleFollow = true;
+static u64 s_oracleFollowed = 0;
+// Whether the code for returns comes right behind the calls. Returns how often it has so far.
+extern "C" u64 EmuCoreXOracleSetFollow(bool on)
+{
+	s_oracleFollow = on;
+	return s_oracleFollowed;
+}
 #else
 #define RETSTACK_ORACLE_BREAK(rule) false
 #endif
@@ -609,6 +1130,31 @@ extern "C" const u64* EmuCoreXOracleGetEeRetCounts()
 #if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
 extern "C" int EmuCoreXOracleSkipEvents();
 static constexpr u32 kOracleSpoiledPc = 0x0bad0bac;
+
+static u64 s_oracleEePinChecks = 0;
+static int s_oracleEePins = -1;
+extern "C" void EmuCoreXOracleSetEePins(int count) // for the next reset; -1: as set outside
+{
+	s_oracleEePins = count;
+}
+extern "C" u64 EmuCoreXOracleGetEePinChecks()
+{
+	return s_oracleEePinChecks;
+}
+// The memory of a pin says nothing between two blocks. Every block of the tests spoils it on entry, so that code which reads
+// it without storing the register goes wrong at once.
+static void recSpoilEePins_emit_oaknut()
+{
+	if (g_eePinCount == 0)
+		return;
+	oakMoveAddressToReg(OAK_XSCRATCH, &s_oracleEePinChecks);
+	oakAsm->LDR(OAK_XSCRATCH2, OAK_XSCRATCH);
+	oakAsm->ADD(OAK_XSCRATCH2, OAK_XSCRATCH2, 1);
+	oakAsm->STR(OAK_XSCRATCH2, OAK_XSCRATCH);
+	oakAsm->MOV(OAK_XSCRATCH, 0x5011ed005011ed00);
+	for (int p = 0; p < g_eePinCount; ++p)
+		oakStore64(OAK_XSCRATCH, {oak::util::X27, eeGpr128Offset(kEePins[p].guest)});
+}
 static void (*s_oracleCompileCallback)(u32) = nullptr;
 extern "C" void EmuCoreXEEOracleSetCompileCallback(void (*callback)(u32))
 {
@@ -631,6 +1177,114 @@ extern "C" void EmuCoreXEEForceExitAfterCycles(u32 budget)
 	cpuRegs.nextEventCycle = cpuRegs.cycle + budget;
 }
 #endif
+
+// Loads the registers of kEePins from memory. Changes nothing else.
+static void recLoadEePins(int only_guest = -1)
+{
+	for (int p = 0; p < g_eePinCount; ++p)
+	{
+		if (only_guest < 0 || only_guest == kEePins[p].guest)
+			oakLoad64(oakXRegister(kEePins[p].host), {oak::util::X27, eeGpr128Offset(kEePins[p].guest)});
+	}
+}
+
+// Stores the registers of kEePins to memory, for C++ code that runs between two blocks. Changes nothing else.
+static void recStoreEePins(int only_guest = -1)
+{
+	for (int p = 0; p < g_eePinCount; ++p)
+	{
+		if (only_guest < 0 || only_guest == kEePins[p].guest)
+			oakStore64(oakXRegister(kEePins[p].host), {oak::util::X27, eeGpr128Offset(kEePins[p].guest)});
+	}
+}
+
+// The host register has the value, the memory may have an older one.
+static void recMarkEePin(int p)
+{
+	_x86regs& reg = x86regs[kEePins[p].host];
+	reg.inuse = 1;
+	reg.type = X86TYPE_GPR;
+	reg.reg = static_cast<s8>(kEePins[p].guest);
+	reg.mode = MODE_READ | MODE_WRITE;
+	reg.needed = 0;
+	reg.looppin = 0;
+	reg.low32 = 0;
+	reg.counter = g_x86AllocCounter++;
+}
+
+static _x86regs s_settledEePins[std::size(kEePins)];
+
+// Puts every pin into its host register and takes it away from the allocator, so that a flush leaves it alone. Leaves the
+// flags alone. Returns the pins that go on as they are when recTakeBackEePins is called: those which were there already (for
+// them this emitted nothing, so it is true on a path that jumps over this code too), and constants that the memory has not
+// seen. Those never come up behind a jump, since everything but the pins is written before it.
+static u32 recSettleEePins(bool loop_backedge = false)
+{
+	u32 kept = 0;
+	if (RETSTACK_ORACLE_BREAK(5))
+		return 0;
+	for (int p = 0; p < g_eePinCount; ++p)
+	{
+		const int g = kEePins[p].guest;
+		const int h = kEePins[p].host;
+		if (loop_backedge && _isLoopPinnedGPR(g))
+			continue; // the loop carries it, changed or not
+		if (x86regs[h].inuse)
+		{
+			pxAssert(x86regs[h].type == X86TYPE_GPR && x86regs[h].reg == g && !x86regs[h].low32 && !GPR_IS_CONST1(g));
+			s_settledEePins[p] = x86regs[h];
+			x86regs[h].inuse = 0;
+			kept |= 1u << p;
+			continue;
+		}
+
+		recBeginOaknutEmit();
+		if (GPR_IS_CONST1(g))
+		{
+			oakAsm->MOV(oakXRegister(h), g_cpuConstRegs[g].UD[0]);
+			if (!(g_cpuFlushedConstReg & (1u << g)))
+			{
+				g_cpuFlushedConstReg |= 1u << g;
+				recMarkEePin(p);
+				s_settledEePins[p] = x86regs[h];
+				x86regs[h].inuse = 0;
+				kept |= 1u << p;
+			}
+		}
+		else
+		{
+			int xmm = -1;
+			for (u32 i = 0; i < EE_XMM_COUNT; ++i)
+			{
+				if (xmmregs[i].inuse && xmmregs[i].type == XMMTYPE_GPRREG && xmmregs[i].reg == g)
+					xmm = static_cast<int>(i);
+			}
+			if (xmm >= 0)
+				oakAsm->FMOV(oakXRegister(h), oakDRegister(xmm));
+			else if (!RETSTACK_ORACLE_BREAK(15))
+				recLoadEePins(g); // a call has taken the register
+		}
+		recEndOaknutEmit();
+	}
+	return kept;
+}
+
+static void recTakeBackEePins(u32 kept)
+{
+	for (int p = 0; p < g_eePinCount; ++p)
+	{
+		if (kept & (1u << p))
+			x86regs[kEePins[p].host] = s_settledEePins[p];
+	}
+}
+
+// Everything a block still holds goes to memory, and the pins to their host registers. The way out of every block.
+static void recFlushForBlockExit()
+{
+	const u32 kept = recSettleEePins();
+	iFlushCall(FLUSH_EVERYTHING);
+	recTakeBackEePins(kept);
+}
 
 static void recEventTest()
 {
@@ -675,26 +1329,29 @@ static void oakEmitOracleRetCount([[maybe_unused]] u32 which)
 #endif
 }
 
+// W0 still has the guest pc when the code of the target begins: JITCompile takes it from there, the memory may have an old one.
 static void oakEmitDispatcherRegBodyFromW0()
 {
 	using namespace oak::util;
 
+	oakMoveAddressToReg(OAK_XSCRATCH2, &recLUT);
 	oakAsm->LSR(W1, W0, 16);
-	oakAsm->LDR(X1, X29, X1, oak::IndexExt::LSL, 3);
-	oakAsm->LSR(W0, W0, 2);
-	oakAsm->LDR(X0, X1, X0, oak::IndexExt::LSL, 3);
-	oakAsm->BR(X0);
+	oakAsm->LDR(X1, OAK_XSCRATCH2, X1, oak::IndexExt::LSL, 3);
+	oakAsm->LSR(W2, W0, 2);
+	oakAsm->LDR(X2, X1, X2, oak::IndexExt::LSL, 3);
+	oakAsm->BR(X2);
 }
 
 static void oakEmitDispatcherRegCallFromW0()
 {
 	using namespace oak::util;
 
+	oakMoveAddressToReg(OAK_XSCRATCH2, &recLUT);
 	oakAsm->LSR(W1, W0, 16);
-	oakAsm->LDR(X1, X29, X1, oak::IndexExt::LSL, 3);
-	oakAsm->LSR(W0, W0, 2);
-	oakAsm->LDR(X0, X1, X0, oak::IndexExt::LSL, 3);
-	oakAsm->BLR(X0);
+	oakAsm->LDR(X1, OAK_XSCRATCH2, X1, oak::IndexExt::LSL, 3);
+	oakAsm->LSR(W2, W0, 2);
+	oakAsm->LDR(X2, X1, X2, oak::IndexExt::LSL, 3);
+	oakAsm->BLR(X2);
 }
 
 static void oakEmitDispatcherRegBody()
@@ -710,11 +1367,16 @@ static const void* _DynGen_JITCompileOaknut()
 	oakAlignAsmPtr();
 	u8* retval = oakGetCurrentCodePointer();
 
+	// Only the lookup of a target leads here, with the guest pc in W0.
+	oakStore32(oak::util::W0, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, cpuRegs.pc))});
 	// ELF entry callbacks can change nextEventCycle while resetting execution caches.
 	recFlushReccycle();
+	if (!RETSTACK_ORACLE_BREAK(10))
+		recStoreEePins();
 	oakLoadCurrentPc();
 	oakEmitCall(reinterpret_cast<const void*>(recRecompile));
 	recReloadReccycle();
+	recLoadEePins();
 	oakEmitDispatcherRegBody();
 
 	return retval;
@@ -737,6 +1399,8 @@ static void oakEmitDispatcherEventTest()
 	oakAsm->ADD(OAK_WSCRATCH2, OAK_WSCRATCH, W24);
 	oakStore32(OAK_WSCRATCH2, {X27, static_cast<s64>(offsetof(cpuRegistersPack, cpuRegs.cycle))});
 
+	if (!RETSTACK_ORACLE_BREAK(9))
+		recStoreEePins();
 	oakEmitCall(reinterpret_cast<const void*>(recEventTest));
 
 	// Reload RECCYCLE from memory after event processing:
@@ -744,6 +1408,17 @@ static void oakEmitDispatcherEventTest()
 	oakLoad32(OAK_WSCRATCH, {X27, static_cast<s64>(offsetof(cpuRegistersPack, cpuRegs.cycle))});
 	oakLoad32(OAK_WSCRATCH2, {X27, static_cast<s64>(offsetof(cpuRegistersPack, cpuRegs.nextEventCycle))});
 	oakAsm->SUB(W24, OAK_WSCRATCH, OAK_WSCRATCH2);
+
+	// Too many frames: the callers further out are hardly coming back. They are only a forecast, any return finds its way.
+	oak::Label few;
+	oakLoad64(OAK_XSCRATCH, {X27, static_cast<s64>(offsetof(cpuRegistersPack, eeHostStackLimit))});
+	oakAsm->CMP(SP, OAK_XSCRATCH);
+	oakAsm->B(RETSTACK_ORACLE_BREAK(7) ? oak::Cond::AL : oak::Cond::HS, few);
+	oakLoad64(OAK_XSCRATCH, {X27, static_cast<s64>(offsetof(cpuRegistersPack, eeHostStackBase))});
+	oakAsm->MOV(SP, OAK_XSCRATCH);
+	oakAsm->l(few);
+
+	recLoadEePins(); // a loaded state or a hook may have changed them
 }
 
 static const void* _DynGen_DispatcherEventOaknut()
@@ -792,8 +1467,6 @@ static const void* _DynGen_EnterRecompiledCodeOaknut()
 
 	oakAsm->SUB(SP, SP, stack_size);
 
-	oakMoveAddressToReg(X29, &recLUT);
-	oakMoveAddressToReg(X28, &psxRegs);
 	oakMoveAddressToReg(X27, &g_cpuRegistersPack);
 	oakMoveAddressToReg(OAK_XVUCLAMP, &g_cpuRegistersPack.mVUglob);
 	oakAsm->MOV(OAK_XSCRATCH, SP);
@@ -818,6 +1491,11 @@ static const void* _DynGen_EnterRecompiledCodeOaknut()
 	oakLoad32(OAK_WSCRATCH, {X27, static_cast<s64>(offsetof(cpuRegistersPack, cpuRegs.cycle))});
 	oakLoad32(OAK_WSCRATCH2, {X27, static_cast<s64>(offsetof(cpuRegistersPack, cpuRegs.nextEventCycle))});
 	oakAsm->SUB(W24, OAK_WSCRATCH, OAK_WSCRATCH2);
+	recLoadEePins();
+
+	oakAsm->MOV(OAK_WSCRATCH, kNoReturnPc);
+	oakMoveAddressToReg(OAK_XSCRATCH2, ReturnMissJr);
+	oakAsm->STP(OAK_XSCRATCH, OAK_XSCRATCH2, SP);
 
 	oakEmitJmp(DispatcherReg);
 
@@ -829,7 +1507,9 @@ static const void* _DynGen_DispatchBlockDiscardOaknut()
 {
 	u8* retval = oakGetCurrentCodePointer();
 	oakStore32(oak::util::W5, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, cpuRegs.pc))});
+	recStoreEePins();
 	oakEmitCall(reinterpret_cast<const void*>(dyna_block_discard));
+	recLoadEePins();
 	oakEmitJmp(DispatcherReg);
 	return retval;
 }
@@ -838,7 +1518,9 @@ static const void* _DynGen_DispatchPageResetOaknut()
 {
 	u8* retval = oakGetCurrentCodePointer();
 	oakStore32(oak::util::W5, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, cpuRegs.pc))});
+	recStoreEePins();
 	oakEmitCall(reinterpret_cast<const void*>(dyna_page_reset));
+	recLoadEePins();
 	oakEmitJmp(DispatcherReg);
 	return retval;
 }
@@ -852,6 +1534,7 @@ static const void* _DynGen_ReturnMissJrOaknut()
 	constexpr int kFramesSearched = 4;
 	oak::Label found[kFramesSearched], none, keep;
 	u8* retval = oakGetCurrentCodePointer();
+	oakStore32(W0, {X27, static_cast<s64>(offsetof(cpuRegistersPack, cpuRegs.pc))});
 	oakLoad64(OAK_XSCRATCH, {X27, static_cast<s64>(offsetof(cpuRegistersPack, eeHostStackBase))});
 	oakAsm->MOV(X2, SP); // SP as the second operand of SUB would be encoded as XZR
 	oakAsm->SUB(X2, OAK_XSCRATCH, X2); // bytes in use
@@ -881,10 +1564,11 @@ static const void* _DynGen_ReturnMissJrOaknut()
 	return retval;
 }
 
-// The event test of a guest return: afterwards the return goes on through the host return stack, like any other.
+// The event test of a guest return to W0: afterwards the return goes on through the host return stack, like any other.
 static const void* _DynGen_ReturnEventOaknut()
 {
 	u8* retval = oakGetCurrentCodePointer();
+	oakStore32(oak::util::W0, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, cpuRegs.pc))});
 	oakEmitDispatcherEventTest();
 	oakEmitOracleRetCount(kRetEvent);
 	oakLoadCurrentPc();
@@ -986,15 +1670,15 @@ static void _DynGen_DispatchersOaknut()
 	ExitEventOrReg = _DynGen_ExitEventOrRegOaknut();
 
 	JITCompile = _DynGen_JITCompileOaknut();
+	ReturnMissJr = _DynGen_ReturnMissJrOaknut(); // before the code that puts its address on the stack
 	EnterRecompiledCode = _DynGen_EnterRecompiledCodeOaknut();
 	DispatchBlockDiscard = _DynGen_DispatchBlockDiscardOaknut();
 	DispatchPageReset = _DynGen_DispatchPageResetOaknut();
-	ReturnMissJr = _DynGen_ReturnMissJrOaknut();
 	ReturnEvent = _DynGen_ReturnEventOaknut();
 	CallEvent = _DynGen_CallEventOaknut();
 	_DynGen_Vu0ThunksOaknut();
 
-	recBlocks.SetJITCompile(JITCompile);
+	recBlocks.SetJITCompile(DispatcherReg); // for a link that names no way of its own: JITCompile needs the pc in W0
 	recBlocks.SetDispatcherReg(DispatcherReg);
 
 	Perf::any.Register(start, static_cast<u32>(oakGetCurrentCodePointer() - start), "EE Dispatcher Oaknut");
@@ -1119,10 +1803,20 @@ static void recLeaveSlabOrRequestReset()
 	recEnterSlab(next_slab);
 }
 
+static bool recNeedsColdChunk()
+{
+	return static_cast<size_t>(s_coldLimit - s_coldPtr) < kEeColdBlockReserve;
+}
+
+static bool recSlabHasRoom()
+{
+	return static_cast<size_t>(s_hotLimit - recPtr) >= kEeHotBlockReserve + (recNeedsColdChunk() ? kEeColdChunkSize : 0);
+}
+
 static void recAdvanceSlabOrRequestReset()
 {
-	const bool need_chunk = static_cast<size_t>(s_coldLimit - s_coldPtr) < kEeColdBlockReserve;
-	if (static_cast<size_t>(s_hotLimit - recPtr) < kEeHotBlockReserve + (need_chunk ? kEeColdChunkSize : 0))
+	const bool need_chunk = recNeedsColdChunk();
+	if (!recSlabHasRoom())
 	{
 		recLeaveSlabOrRequestReset();
 	}
@@ -1167,9 +1861,20 @@ static void recReserve()
 // with 16 KiB pages, where protecting one host page covers four PS2 4 KiB pages.
 alignas(16) static u16 manual_page[Ps2MemSize::TotalRam >> __pageshift];
 alignas(16) static u32 manual_slow_page[Ps2MemSize::TotalRam >> __pageshift];
+static void recListReset();
+
 alignas(16) static u8 manual_counter[Ps2MemSize::TotalRam >> __pageshift];
 
 ////////////////////////////////////////////////////
+static int recWantedEePins()
+{
+#if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
+	if (s_oracleEePins >= 0)
+		return s_oracleEePins;
+#endif
+	return static_cast<int>(std::size(kEePins));
+}
+
 static void recResetRaw()
 {
 	u8* const old_high_water = s_eeRecHighWater ? s_eeRecHighWater : recPtr;
@@ -1185,6 +1890,7 @@ static void recResetRaw()
 	}
 
 	EE::Profiler.Reset();
+	g_eePinCount = recWantedEePins();
 
     oakSetAsmPtr(SysMemory::GetEERec(), _4kb);
     oakStartBlock();
@@ -1207,7 +1913,10 @@ static void recResetRaw()
 		memset(s_pInstCache, 0, sizeof(EEINST) * s_nInstCacheSize);
 
 	recBlocks.Reset();
+	recForgetWaitLoops();
+	s_inlineUses.clear();
 	vtlb_ClearLoadStoreInfo();
+	recListReset();
 
 	g_branch = 0;
 	recResetSelfLoopState();
@@ -1297,6 +2006,8 @@ static void recCancelInstruction()
 	pxFailRel("recCancelInstruction() called, this should never happen!");
 }
 
+static void recCompileListed();
+
 static void recExecute()
 {
 	// Reset before we try to execute any code, if there's one pending.
@@ -1311,6 +2022,7 @@ static void recExecute()
 			eeRecNeedsReset = false;
 			recResetRaw();
 		}
+		recCompileListed();
 
 		// setjmp will save the register context and will return 0
 		// A call to longjmp will restore the context (included the eip/rip)
@@ -1327,6 +2039,8 @@ static void recExecute()
 			continue;
 		break;
 	}
+
+	EeBlockList::Save();
 
 	EE::Profiler.Print();
 }
@@ -1370,59 +2084,48 @@ void recClear(u32 addr, u32 size)
 
 	addr = HWADDR(addr);
 
+	std::vector<u32> users;
+	for (u32 page = addr >> 12; !s_inlineUses.empty() && page <= (addr + (size << 2) - 1) >> 12; ++page)
+	{
+		const auto uses = s_inlineUses.find(page);
+		if (uses == s_inlineUses.end())
+			continue;
+		std::erase_if(uses->second, [&](const EeInlineUse& use) {
+			if (use.end <= addr || use.start >= addr + (size << 2))
+				return false;
+			users.push_back(use.user);
+			return true;
+		});
+		if (uses->second.empty())
+			s_inlineUses.erase(uses);
+	}
+#if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
+	if (s_oracleInline == 2)
+		users.clear();
+#endif
+	for (const u32 user : users)
+		recClear(user, 1);
+
     u32 addr_size = addr + (size << 2); // // size * 4
 	int blockidx = recBlocks.LastIndex(addr_size - 4);
 
 	if (blockidx == -1)
 		return;
 
-	u32 lowerextent = 0xFFFFFFFF, upperextent = 0, ceiling = 0xFFFFFFFF; // 0xFFFFFFFF == -1
-
-	BASEBLOCKEX* pexblock = recBlocks[blockidx + 1];
-	if (pexblock)
-		ceiling = pexblock->startpc;
-
-	int toRemoveLast = blockidx;
-
-    u32 blockstart, blockend;
-	while ((pexblock = recBlocks[blockidx]))
+	// Blocks may overlap, so a block that ends before `addr` does not mean that the ones before it do. None is longer than
+	// its page, but for a delay slot: the first word of a page may belong to any block of the page before.
+	const u32 lowest = addr < 4 ? 0 : (addr - 4) & ~0xfffu;
+	for (; blockidx >= 0; --blockidx)
 	{
-		blockstart = pexblock->startpc;
-		blockend = pexblock->startpc + (pexblock->size << 2); // pexblock->size * 4
-        BASEBLOCK* pblock = PC_GETBLOCK(blockstart);
-
-		if (pblock == s_pCurBlock)
-		{
-			if (toRemoveLast != blockidx)
-			{
-				recBlocks.Remove((blockidx + 1), toRemoveLast);
-			}
-			toRemoveLast = --blockidx;
-			continue;
-		}
-
-		if (blockend <= addr)
-		{
-			lowerextent = std::max(lowerextent, blockend);
+		const BASEBLOCKEX* const block = recBlocks[blockidx];
+		if (block->startpc < lowest)
 			break;
-		}
-
-		lowerextent = std::min(lowerextent, blockstart);
-		upperextent = std::max(upperextent, blockend);
-		pblock->SetFnptr((uptr)JITCompile);
-
-		blockidx--;
+		BASEBLOCK* const entry = PC_GETBLOCK(block->startpc);
+		if (entry == s_pCurBlock || block->startpc + (block->size << 2) <= addr)
+			continue;
+		entry->SetFnptr((uptr)JITCompile);
+		recBlocks.Remove(blockidx, blockidx);
 	}
-
-	if (toRemoveLast != blockidx)
-	{
-		recBlocks.Remove((blockidx + 1), toRemoveLast);
-	}
-
-	upperextent = std::min(upperextent, ceiling);
-
-	if (upperextent > lowerextent)
-		ClearRecLUT(PC_GETBLOCK(lowerextent), upperextent - lowerextent);
 }
 
 
@@ -1432,11 +2135,7 @@ void SetBranchReg()
 {
 	g_branch = 1;
 	pxAssert(!x86regs[EE_HOST_RAX].inuse);
-	recBeginOaknutEmit();
-	oakStore32(oakWRegister(EE_HOST_RAX), {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, cpuRegs.pc))});
-	recEndOaknutEmit();
-
-	iFlushCall(FLUSH_EVERYTHING);
+	recFlushForBlockExit();
 
 	iBranchTest(0xffffffff, true);
 }
@@ -1450,6 +2149,7 @@ void SetBranchImm(u32 imm)
 	if (s_loopPinCount > 0 && s_loopHeaderPtr != nullptr && s_loopBackedgeSite == nullptr &&
 		imm == s_loopStartPc && !(EmuConfig.Speedhacks.WaitLoop && s_nBlockFF && imm == s_branchTo))
 	{
+		const u32 kept = recSettleEePins(true);
 		for (u32 i = 0; i < iREGCNT_GPR; ++i)
 		{
 			if (x86regs[i].inuse && !x86regs[i].looppin)
@@ -1473,7 +2173,7 @@ void SetBranchImm(u32 imm)
 			}
 		}
 
-		bool pin_dirty[kMaxLoopPins] = {};
+		bool pin_dirty[std::size(s_loopPins)] = {};
 		for (int p = 0; p < s_loopPinCount; ++p)
 		{
 			const u8 g = s_loopPins[p].guest;
@@ -1511,13 +2211,11 @@ void SetBranchImm(u32 imm)
 		iBranchTestUpdateCycleAndCompareEvent_emit_oaknut(scaleblockcycles());
 		u8* event_branch = recEventBranchPatchpoint_emit_oaknut();
 
-		recBeginOaknutEmit();
-		s_loopBackedgeSite = oakGetCurrentCodePointer();
-		oakEmitJmp(s_loopHeaderPtr);
-		recEndOaknutEmit();
-
+		// Round again without an event; otherwise the stub, which is right behind. Removing the block turns the branch
+		// into a jump to the stub.
+		s_loopBackedgeSite = event_branch;
+		oakPatchCondBranch(event_branch, s_loopHeaderPtr, oak::Cond::MI, false);
 		s_loopBackedgeStub = oakGetCurrentCodePointer();
-		oakPatchCondBranch(event_branch, s_loopBackedgeStub, oak::Cond::PL, false);
 
 		recBeginOaknutEmit();
 		for (int p = 0; p < s_loopPinCount; ++p)
@@ -1532,6 +2230,8 @@ void SetBranchImm(u32 imm)
 		oakEmitJmp(DispatcherReg);
 		recEndOaknutEmit();
 
+		recTakeBackEePins(kept);
+
 #if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
 		s_oracleSelfLoopBackedgesEmitted++;
 #endif
@@ -1539,8 +2239,139 @@ void SetBranchImm(u32 imm)
 	}
 
 	// end the current block
-	iFlushCall(FLUSH_EVERYTHING);
+	recFlushForBlockExit();
 	iBranchTest(imm);
+}
+
+// The link of a call is needed twice, for $ra and for the frame of the host return stack. If the exit still has to write it,
+// this keeps the flush from doing so, and recLink_emit_oaknut writes both from one register. If $ra has a host register of
+// its own, the frame is made from that one.
+static bool recTakeLink(u32 ret_pc)
+{
+	if (!GPR_IS_CONST1(31) || g_cpuConstRegs[31].UD[0] != ret_pc || _isLoopPinnedGPR(31))
+		return false;
+	if (_eePinHost(31) >= 0)
+		return true;
+	if (g_cpuFlushedConstReg & (1u << 31))
+		return false;
+	g_cpuFlushedConstReg |= 1u << 31;
+	return true;
+}
+
+// After the flush. Returns the register with the link.
+static oak::XReg recLink_emit_oaknut(u32 ret_pc, bool link_taken)
+{
+	if (const int pin = _eePinHost(31); link_taken && pin >= 0)
+	{
+		if (RETSTACK_ORACLE_BREAK(8))
+		{
+			recBeginOaknutEmit();
+			oakAsm->MOV(oakXRegister(pin), 0);
+			recEndOaknutEmit();
+		}
+		return oakXRegister(pin);
+	}
+	recBeginOaknutEmit();
+	oakAsm->MOV(OAK_WSCRATCH2, ret_pc);
+	if (link_taken && !RETSTACK_ORACLE_BREAK(8))
+		oakStore64(OAK_XSCRATCH2, {oak::util::X27, eeGpr128Offset(31)});
+	recEndOaknutEmit();
+	return OAK_XSCRATCH2;
+}
+
+// After the events of a call that came late: goes on with it if they left its target in W0. The frame must name the
+// place where the call returns to, whatever the events did to $ra.
+static void recCallAfterEvent_emit_oaknut(oak::WReg target, oak::XReg link, u32 ret_pc, const u8* call)
+{
+	oakAsm->CMP(oak::util::W0, target);
+	oakAsm->MOV(OAK_WSCRATCH2, ret_pc);
+	if (link.index() != OAK_XSCRATCH2.index())
+		oakAsm->CCMP(link, OAK_XSCRATCH2, 0, oak::Cond::EQ);
+	oakEmitCondBranch(oak::Cond::EQ, call);
+	oakEmitJmp(DispatcherReg); // an interrupt came first
+}
+
+// A JAL whose function goes on in the same block: the frame of the host return stack, for the JR of the function. A BL makes
+// it, over the one jump that is there for the way back: the host counts its calls and returns too, and without it would
+// guess this return and those of all the callers wrong.
+static void recPushTailReturn_emit_oaknut(u32 ret_pc)
+{
+	const bool link_taken = recTakeLink(ret_pc);
+	if (const int pin = _eePinHost(31); link_taken && pin >= 0)
+	{
+		// No flush comes before the function: $ra goes into its register here.
+		pxAssert(!x86regs[pin].inuse);
+		recBeginOaknutEmit();
+		oakAsm->MOV(oakXRegister(pin), ret_pc);
+		recEndOaknutEmit();
+		GPR_DEL_CONST(31);
+		for (int p = 0; p < g_eePinCount; ++p)
+		{
+			if (kEePins[p].guest == 31)
+				recMarkEePin(p);
+		}
+	}
+	const oak::XReg link = recLink_emit_oaknut(ret_pc, link_taken);
+	oak::Label function;
+	recBeginOaknutEmit();
+	oakAsm->BL(function);
+	recEndOaknutEmit();
+	s_tailReturnSite = recBlockLinkPatchpoint_emit_oaknut();
+	s_tailReturnPc = ret_pc;
+	recBeginOaknutEmit();
+	oakAsm->l(function);
+	oakAsm->STP(link, oak::util::X30, oak::util::SP, oak::PreIndexed{}, oak::SOffset<10, 3>(-16));
+	recEndOaknutEmit();
+}
+
+static bool recCanFollow(u32 ret_pc)
+{
+#if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
+	if (s_oracleFollow == 0)
+		return false;
+#endif
+	return !s_sbEmittingColdStubs && recHasColdRoom() && (ret_pc & 0xfff) != 0 && !EmuConfig.Gamefixes.GoemonTlbHack &&
+		!HangTrace::IsActive() && PC_GETBLOCK(ret_pc)->GetFnptr() == reinterpret_cast<uptr>(JITCompile) &&
+		HWADDR(ret_pc) != VMManager::Internal::GetCurrentELFEntryPoint() &&
+		(!g_eeloadMain || HWADDR(ret_pc) != HWADDR(g_eeloadMain)) && (!g_eeloadExec || HWADDR(ret_pc) != HWADDR(g_eeloadExec));
+}
+
+static void recEmitTailReturn();
+
+// The cold part of a call whose return code follows it: its events first.
+static void recEmitFollowedCall(const EeColdCode&)
+{
+	EeFollow& f = s_follow;
+	if (f.target)
+		recStoreGuestPc_emit_oaknut(f.target);
+	else
+	{
+		oakAsm->MOV(oak::util::W21, oakWRegister(EE_HOST_RAX));
+		if (RETSTACK_ORACLE_BREAK(12))
+			oakAsm->ADD(oak::util::W21, oak::util::W21, 8);
+		oakStore32(oak::util::W21, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, cpuRegs.pc))});
+	}
+	oakEmitCall(CallEvent);
+	if (f.target)
+		oakAsm->MOV(OAK_WSCRATCH, f.target);
+	if (RETSTACK_ORACLE_BREAK(2))
+	{
+		oakAsm->MOV(OAK_WSCRATCH2, f.pc);
+		oakEmitJmp(f.again);
+	}
+	recCallAfterEvent_emit_oaknut(f.target ? OAK_WSCRATCH : oak::util::W21, oakXRegister(f.link), f.pc, f.again);
+	f.unlinked = recUnlinkedStub_emit_oaknut(f.pc, DispatcherReg);
+	if (f.target)
+		recBlocks.LinkCall(HWADDR(f.target), reinterpret_cast<s32*>(f.call_site), recUnlinkedStub_emit_oaknut(f.target, DispatcherReg));
+	recEmitTailReturn();
+}
+
+static void recEmitTailReturn()
+{
+	if (!s_tailReturnSite)
+		return;
+	recBlocks.Link(HWADDR(s_tailReturnPc), reinterpret_cast<s32*>(s_tailReturnSite), recUnlinkedStub_emit_oaknut(s_tailReturnPc, DispatcherReg));
+	s_tailReturnSite = nullptr;
 }
 
 void SetBranchCallImm(u32 imm, u32 ret_pc)
@@ -1558,21 +2389,19 @@ void SetBranchCallImm(u32 imm, u32 ret_pc)
 	g_branch = 1;
 	pxAssert(imm);
 
-	iFlushCall(FLUSH_EVERYTHING);
+	const bool link_taken = recTakeLink(ret_pc);
+	recFlushForBlockExit();
+	const oak::XReg link = recLink_emit_oaknut(ret_pc, link_taken);
+	const bool follow = recCanFollow(ret_pc);
 
 	iBranchTestUpdateCycleAndCompareEvent_emit_oaknut(scaleblockcycles());
 	u8* event_branch = recEventBranchPatchpoint_emit_oaknut();
 
 	oak::Label resume_label;
-	oak::Label plain_link;
 	recBeginOaknutEmit();
-	const u8* const call_after_event = oakGetCurrentCodePointer();
-	oakLoad64(OAK_XSCRATCH, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, eeHostStackLimit))});
-	oakAsm->CMP(oak::util::SP, OAK_XSCRATCH);
-	oakAsm->B(oak::Cond::LS, plain_link);
+	const u8* const call_after_event = oakGetCurrentCodePointer(); // with the link in its register
 	oakAsm->ADR(OAK_XSCRATCH, resume_label);
-	oakAsm->MOV(OAK_WSCRATCH2, ret_pc);
-	oakAsm->STP(OAK_XSCRATCH2, OAK_XSCRATCH, oak::util::SP, oak::PreIndexed{}, oak::SOffset<10, 3>(-16));
+	oakAsm->STP(link, OAK_XSCRATCH, oak::util::SP, oak::PreIndexed{}, oak::SOffset<10, 3>(-16));
 	recEndOaknutEmit();
 
 	u8* call_patch = recBlockLinkPatchpoint_emit_oaknut();
@@ -1580,112 +2409,115 @@ void SetBranchCallImm(u32 imm, u32 ret_pc)
 	recBeginOaknutEmit();
 	oakAsm->l(resume_label);
 	recEndOaknutEmit();
+#if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
+	s_oracleEeRetStackCallImm++;
+#endif
+	if (follow)
+	{
+		s_follow = {ret_pc, imm, call_after_event, call_patch, static_cast<u8>(link.index()), nullptr};
+		recAddColdCode({recEmitFollowedCall, event_branch, call_after_event, oak::Cond::PL, {}});
+		return;
+	}
 	u8* resume_patch = recBlockLinkPatchpoint_emit_oaknut();
-	recBlocks.Link(HWADDR(ret_pc), reinterpret_cast<s32*>(resume_patch));
+	recBlocks.Link(HWADDR(ret_pc), reinterpret_cast<s32*>(resume_patch), recUnlinkedStub_emit_oaknut(ret_pc, DispatcherReg));
 
-	recBeginOaknutEmit();
-	oakAsm->l(plain_link);
-	recEndOaknutEmit();
-	u8* plain_patch = recBlockLinkPatchpoint_emit_oaknut();
 	const void* const unlinked = recUnlinkedStub_emit_oaknut(imm, DispatcherReg);
 	recBlocks.LinkCall(HWADDR(imm), reinterpret_cast<s32*>(call_patch), unlinked);
-	recBlocks.Link(HWADDR(imm), reinterpret_cast<s32*>(plain_patch), unlinked);
 
 	oakPatchCondBranch(event_branch, oakGetCurrentCodePointer(), oak::Cond::PL, false);
 	recBeginOaknutEmit();
 	recStoreGuestPc_emit_oaknut(imm);
 	oakEmitCall(CallEvent);
-	oakAsm->MOV(OAK_WSCRATCH2, imm);
-	oakAsm->CMP(oak::util::W0, OAK_WSCRATCH2);
+	oakAsm->MOV(OAK_WSCRATCH, imm);
 	if (RETSTACK_ORACLE_BREAK(2))
+	{
+		oakAsm->MOV(OAK_WSCRATCH2, ret_pc);
 		oakEmitJmp(call_after_event);
-	oakEmitCondBranch(oak::Cond::EQ, call_after_event);
-	oakEmitJmp(DispatcherReg); // an interrupt came first
+	}
+	recCallAfterEvent_emit_oaknut(OAK_WSCRATCH, link, ret_pc, call_after_event);
 	recEndOaknutEmit();
-
-#if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
-	s_oracleEeRetStackCallImm++;
-#endif
 }
 
 void SetBranchCallReg(u32 ret_pc)
 {
 	g_branch = 1;
 	pxAssert(!x86regs[EE_HOST_RAX].inuse);
-	recBeginOaknutEmit();
-	oakStore32(oakWRegister(EE_HOST_RAX), {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, cpuRegs.pc))});
-	recEndOaknutEmit();
-
-	iFlushCall(FLUSH_EVERYTHING);
+	const bool link_taken = recTakeLink(ret_pc);
+	recFlushForBlockExit();
+	const oak::XReg link = recLink_emit_oaknut(ret_pc, link_taken);
+	const bool follow = recCanFollow(ret_pc);
 
 	iBranchTestUpdateCycleAndCompareEvent_emit_oaknut(scaleblockcycles());
 	u8* event_branch = recEventBranchPatchpoint_emit_oaknut();
 
 	oak::Label resume_label;
-	oak::Label plain_dispatch;
 	recBeginOaknutEmit();
-	const u8* const call_after_event = oakGetCurrentCodePointer();
-	oakLoad64(OAK_XSCRATCH, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, eeHostStackLimit))});
-	oakAsm->CMP(oak::util::SP, OAK_XSCRATCH);
-	oakAsm->B(oak::Cond::LS, plain_dispatch);
+	const u8* const call_after_event = oakGetCurrentCodePointer(); // with the link in its register
 	oakAsm->ADR(OAK_XSCRATCH, resume_label);
-	oakAsm->MOV(OAK_WSCRATCH2, ret_pc);
-	oakAsm->STP(OAK_XSCRATCH2, OAK_XSCRATCH, oak::util::SP, oak::PreIndexed{}, oak::SOffset<10, 3>(-16));
+	oakAsm->STP(link, OAK_XSCRATCH, oak::util::SP, oak::PreIndexed{}, oak::SOffset<10, 3>(-16));
 	oakEmitDispatcherRegCallFromW0();
 	oakAsm->l(resume_label);
 	recEndOaknutEmit();
+#if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
+	s_oracleEeRetStackCallReg++;
+#endif
+	if (follow)
+	{
+		s_follow = {ret_pc, 0, call_after_event, nullptr, static_cast<u8>(link.index()), nullptr};
+		recAddColdCode({recEmitFollowedCall, event_branch, call_after_event, oak::Cond::PL, {}});
+		return;
+	}
 
 	u8* resume_patch = recBlockLinkPatchpoint_emit_oaknut();
-	recBlocks.Link(HWADDR(ret_pc), reinterpret_cast<s32*>(resume_patch));
-
-	recBeginOaknutEmit();
-	oakAsm->l(plain_dispatch);
-	oakEmitDispatcherRegBodyFromW0();
-	recEndOaknutEmit();
+	recBlocks.Link(HWADDR(ret_pc), reinterpret_cast<s32*>(resume_patch), recUnlinkedStub_emit_oaknut(ret_pc, DispatcherReg));
 
 	oakPatchCondBranch(event_branch, oakGetCurrentCodePointer(), oak::Cond::PL, false);
 	recBeginOaknutEmit();
 	oakAsm->MOV(oak::util::W21, oakWRegister(EE_HOST_RAX));
+	if (RETSTACK_ORACLE_BREAK(12))
+		oakAsm->ADD(oak::util::W21, oak::util::W21, 8);
+	oakStore32(oak::util::W21, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, cpuRegs.pc))});
 	oakEmitCall(CallEvent);
-	oakAsm->CMP(oak::util::W0, oak::util::W21);
-	oakEmitCondBranch(oak::Cond::EQ, call_after_event);
-	oakEmitJmp(DispatcherReg); // an interrupt came first
+	recCallAfterEvent_emit_oaknut(oak::util::W21, link, ret_pc, call_after_event);
 	recEndOaknutEmit();
-
-#if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
-	s_oracleEeRetStackCallReg++;
-#endif
 }
 
-void SetBranchReturn()
+// Whether a return whose delay slot comes next can take its target from the host register of $ra, after the slot.
+bool recReturnsFromPin()
+{
+	const u32 slot = memRead32(pc), op = slot >> 26;
+	return _eePinHost(31) >= 0 && op != 16 && !(op == 0 && ((slot & 63) == 12 || (slot & 63) == 13)) &&
+		(recWrittenGPR(slot) != 31 || RETSTACK_ORACLE_BREAK(13));
+}
+
+void SetBranchReturn(bool from_pin)
 {
 	g_branch = 1;
-	pxAssert(!x86regs[EE_HOST_RAX].inuse);
-	recBeginOaknutEmit();
-	oakStore32(oakWRegister(EE_HOST_RAX), {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, cpuRegs.pc))});
-	recEndOaknutEmit();
+	pxAssert(from_pin || !x86regs[EE_HOST_RAX].inuse);
 
-	iFlushCall(FLUSH_EVERYTHING);
+	recFlushForBlockExit();
+	const oak::WReg target = oakWRegister(from_pin ? _eePinHost(31) : EE_HOST_RAX);
 
 	iBranchTestUpdateCycleAndCompareEvent_emit_oaknut(scaleblockcycles());
 	u8* event_branch = recEventBranchPatchpoint_emit_oaknut();
 
 	oak::Label ret_miss;
 	recBeginOaknutEmit();
-	oakLoad64(OAK_XSCRATCH, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, eeHostStackBase))});
-	oakAsm->CMP(oak::util::SP, OAK_XSCRATCH);
-	oakAsm->B(oak::Cond::HS, ret_miss);
-	oakAsm->LDP(OAK_XSCRATCH2, oak::util::X30, oak::util::SP, oak::SOffset<10, 3>(0));
-	oakAsm->CMP(oakWRegister(EE_HOST_RAX), OAK_WSCRATCH2);
+	oakAsm->LDP(OAK_XSCRATCH2, oak::util::X30, oak::util::SP, oak::PostIndexed{}, oak::SOffset<10, 3>(16));
+	oakAsm->CMP(target, OAK_WSCRATCH2);
 	oakAsm->B(oak::Cond::NE, ret_miss);
-	oakAsm->ADD(oak::util::SP, oak::util::SP, 16);
 	oakAsm->RET();
-	oakAsm->l(ret_miss);
+	oakAsm->l(ret_miss); // the frame stays
+	oakAsm->STP(OAK_XSCRATCH2, oak::util::X30, oak::util::SP, oak::PreIndexed{}, oak::SOffset<10, 3>(-16));
+	if (from_pin)
+		oakAsm->MOV(oak::util::W0, target);
 	oakEmitJmp(ReturnMissJr);
 	recEndOaknutEmit();
 
 	oakPatchCondBranch(event_branch, oakGetCurrentCodePointer(), oak::Cond::PL, false);
 	recBeginOaknutEmit();
+	if (from_pin)
+		oakAsm->MOV(oak::util::W0, target);
 	oakEmitJmp(ReturnEvent);
 	recEndOaknutEmit();
 
@@ -1903,12 +2735,14 @@ bool TrySwapDelaySlot(u32 rs, u32 rt, u32 rd, bool allow_loadstore)
 				}
 				break;
 
+				case 6: // CTC1: writes the flags that we may be comparing
+					goto is_unsafe;
+
 				case 4: // MTC1
-				case 6: // CTC1
 				case 16: // S
 				{
 					const u32 funct = (opcode_encoded & 0x3F);
-					if (funct == 50 || funct == 52 || funct == 54) // C.EQ, C.LT, C.LE
+					if (funct == 48 || funct == 50 || funct == 52 || funct == 54) // C.F, C.EQ, C.LT, C.LE
 					{
 						// affects flags that we're comparing
 						goto is_unsafe;
@@ -2274,6 +3108,14 @@ static void iBranchTest(u32 newpc, bool pc_in_w0)
 			recEndOaknutEmit();
 
 			oakPatchCondBranch(event_branch, oakGetCurrentCodePointer(), oak::Cond::PL, false);
+			if (pc_in_w0)
+			{
+				recBeginOaknutEmit();
+				if (RETSTACK_ORACLE_BREAK(12))
+					oakAsm->ADD(oak::util::W0, oak::util::W0, 8);
+				oakStore32(oak::util::W0, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, cpuRegs.pc))});
+				recEndOaknutEmit();
+			}
 			recJumpDispatcherEvent_emit_oaknut();
         }
 		else {
@@ -2281,15 +3123,15 @@ static void iBranchTest(u32 newpc, bool pc_in_w0)
 			u8* link_patch = recBlockLinkPatchpoint_emit_oaknut();
 
 			// The next block gets its pc from the code. Only an event, or a target without code yet, needs it in memory;
-			// the flags of the cycle count still tell the two apart. After the events the exit goes on from link_patch.
+			// the flags of the cycle count still tell the two apart. After the events the exit starts over, now without one.
 			recBeginOaknutEmit();
 			const u8* const stub = oakGetCurrentCodePointer();
 			recStoreGuestPc_emit_oaknut(newpc);
 			oakEmitCall(ExitEventOrReg);
-			oakEmitJmp(link_patch);
+			oakEmitJmp(event_branch);
 			recEndOaknutEmit();
-			oakPatchCondBranch(event_branch, stub, oak::Cond::PL, false);
-			recBlocks.Link(HWADDR(newpc), reinterpret_cast<s32*>(link_patch), stub);
+			pxAssert(event_branch + 4 == link_patch);
+			recBlocks.Link(HWADDR(newpc), reinterpret_cast<s32*>(link_patch), stub, true);
         }
 	}
 }
@@ -2709,9 +3551,11 @@ void encodeMemcheck()
 	}
 }
 
+// From the middle of a block, everything flushed: the registers of kEePins are where the allocator left them, or only in memory.
 void recEmitExceptionExit()
 {
 	recBeginOaknutEmit();
+	recLoadEePins();
 	oakEmitJmp(DispatcherEvent);
 	recEndOaknutEmit();
 }
@@ -2760,6 +3604,9 @@ void recompileNextInstruction(bool delayslot, bool swapped_delay_slot)
 	EEINST* old_inst_info = g_pCurInstInfo;
 
 	cpuRegs.code = *(int*)s_pCode;
+	const u32 this_code = static_cast<u32>(cpuRegs.code);
+	if (recIsBranch(this_code)) // the delay slot comes after the link
+		_dropPointers(static_cast<int>(recWrittenGPR(this_code)));
 	JitProfiler::OpcodeRangeScope profiler_scope;
 	if (JitProfiler::IsActive())
 		profiler_scope.Begin(0, HWADDR(profiler_pc), static_cast<u32>(cpuRegs.code));
@@ -2779,8 +3626,9 @@ void recompileNextInstruction(bool delayslot, bool swapped_delay_slot)
 	g_pCurInstInfo++;
 
     // pc might be past s_nEndBlock if the last instruction in the block is a DI.
-    u32 s_nEndBlock_pc = (s_nEndBlock - pc) / 4 + 1;
-    if (pc <= s_nEndBlock && (g_pCurInstInfo + s_nEndBlock_pc) <= s_pInstCache + s_nInstCacheSize)
+    const u32 inst_index = static_cast<u32>(g_pCurInstInfo - s_pInstCache);
+    const u32 s_nEndBlock_pc = s_blockInsts - inst_index + 1;
+    if (inst_index <= s_blockInsts && (g_pCurInstInfo + s_nEndBlock_pc) <= s_pInstCache + s_nInstCacheSize)
     {
         int i, count;
         for (i = 0; i < iREGCNT_GPR; ++i)
@@ -2912,7 +3760,7 @@ void recompileNextInstruction(bool delayslot, bool swapped_delay_slot)
 #if defined(ARCH_ARM64) && defined(__ANDROID__)
 			bool fused_pair = false;
 			const u32 op1 = static_cast<u32>(cpuRegs.code) >> 26;
-			if (!delayslot && !swapped_delay_slot && CHECK_FASTMEM && pc < s_nEndBlock &&
+			if (!delayslot && !swapped_delay_slot && CHECK_FASTMEM && recHasNextInstruction() &&
 				(op1 == 0x22u || op1 == 0x26u || op1 == 0x1Au || op1 == 0x1Bu ||
 				 op1 == 0x2Au || op1 == 0x2Eu || op1 == 0x2Cu || op1 == 0x2Du) &&
 				!vtlb_IsFaultingPC(profiler_pc) && !vtlb_IsFaultingPC(pc) &&
@@ -2939,6 +3787,11 @@ void recompileNextInstruction(bool delayslot, bool swapped_delay_slot)
 			opcode.recompile();
 		}
 	}
+
+#if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
+	if (!EmuCoreXOraclePointerRule(1))
+#endif
+	_dropPointers(static_cast<int>(recWrittenGPR(this_code)));
 
 	if (!swapped_delay_slot)
 	{
@@ -3245,16 +4098,39 @@ static bool recTrySelectAndEmitSelfLoopPins(u32 startpc, u32 end_pc)
 		return a.guest < b.guest;
 	});
 
-	const int max_pins = has_calleesaved_pressure ? 2 : kMaxLoopPins;
-	const int pin_count = std::min(num_candidates, max_pins);
-
-	recBeginOaknutEmit();
-	for (int p = 0; p < pin_count; ++p)
+	// Host registers for the loop; instructions with pressure need two of them for themselves.
+	u8 hosts[kMaxLoopPins];
+	int host_count = 0;
+	for (const u8 h : kLoopPinHostRegs)
 	{
-		const u8 g = candidates[p].guest;
-		const u8 h = kLoopPinHostRegs[p];
-		oakLoad64(oakXRegister(h), {oak::util::X27, eeGpr128Offset(g)});
-		s_loopPins[p] = {g, h, candidates[p].written};
+		if (!_isEePinHost(h))
+			hosts[host_count++] = h;
+	}
+	if (has_calleesaved_pressure)
+		host_count = std::max(host_count - 2, 0);
+
+	int pin_count = 0;
+	int hosts_used = 0;
+	recBeginOaknutEmit();
+	for (int c = 0; c < num_candidates; ++c)
+	{
+		const u8 g = candidates[c].guest;
+		int h = _eePinHost(g);
+		if (h >= 0)
+		{
+			// It is in its register already. A loop that changes it need not store it every time around, unless code
+			// that the loop calls may change the register.
+			if (!candidates[c].written || oakIsCallerSaved(h))
+				continue;
+		}
+		else
+		{
+			if (hosts_used == host_count)
+				continue;
+			h = hosts[hosts_used++];
+			oakLoad64(oakXRegister(h), {oak::util::X27, eeGpr128Offset(g)});
+		}
+		s_loopPins[pin_count++] = {g, static_cast<u8>(h), candidates[c].written};
 		s_loopPinGuestMask |= (1u << g);
 
 		x86regs[h].inuse = 1;
@@ -3262,15 +4138,17 @@ static bool recTrySelectAndEmitSelfLoopPins(u32 startpc, u32 end_pc)
 		x86regs[h].reg = static_cast<s8>(g);
 		// Mark written pins dirty upfront so branch-likely exit paths (where the write
 		// only executes in the taken delay slot) always spill on exit.
-		x86regs[h].mode = MODE_READ | (candidates[p].written ? MODE_WRITE : 0);
+		x86regs[h].mode = MODE_READ | (candidates[c].written ? MODE_WRITE : 0);
 		x86regs[h].needed = 0;
 		x86regs[h].looppin = 1;
 		x86regs[h].counter = g_x86AllocCounter++;
 	}
+	recEndOaknutEmit();
+	if (pin_count == 0)
+		return false;
 	s_loopPinCount = pin_count;
 	s_loopHeaderPtr = oakGetCurrentCodePointer();
 	s_loopStartPc = startpc;
-	recEndOaknutEmit();
 
 #if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
 	s_oracleSelfLoopCompiledBlocks++;
@@ -3283,12 +4161,14 @@ static bool recTrySelectAndEmitSelfLoopPins(u32 startpc, u32 end_pc)
 static void skipMPEGReturnTrue_emit_oaknut()
 {
 	recBeginOaknutEmit();
+	recStoreEePins(31);
 	oakAsm->MOV(OAK_WSCRATCH, 1);
 	oakStore32(OAK_WSCRATCH, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, cpuRegs.GPR.r[2].UL[0]))});
 	oakAsm->MOV(OAK_WSCRATCH, 0);
 	oakStore32(OAK_WSCRATCH, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, cpuRegs.GPR.r[2].UL[1]))});
 	oakLoad32(OAK_WSCRATCH, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, cpuRegs.GPR.r[31].UL[0]))});
 	oakStore32(OAK_WSCRATCH, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, cpuRegs.pc))});
+	recLoadEePins(2);
 	recEndOaknutEmit();
 }
 
@@ -3327,6 +4207,7 @@ static u8* recSkipTimeoutLoop_emit_oaknut(u32 startpc, s32 reg)
 	// and a block that was jumped to does not have its own there.
 	if (!RETSTACK_ORACLE_BREAK(3))
 		recStoreGuestPc_emit_oaknut(startpc);
+	recStoreEePins(reg); // the loop counts in memory
 	// Flush RECCYCLE to memory so cycle is up-to-date
 	recFlushReccycle();
 	oakLoad32(oak::util::W0, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, cpuRegs.cycle))});
@@ -3351,6 +4232,8 @@ static u8* recSkipTimeoutLoop_emit_oaknut(u32 startpc, s32 reg)
 	oakAsm->SUBS(oak::util::W2, oak::util::W2, oak::util::W3);
 	oakStore32(oak::util::W2, {oak::util::X27, v0_offset});
 	recReloadReccycle();
+	if (!RETSTACK_ORACLE_BREAK(6))
+		recLoadEePins(reg);
 	oakEmitCondBranch(oak::Cond::NE, DispatcherEvent);
 	oakAsm->MOV(OAK_WSCRATCH, s_nEndBlock);
 	oakStore32(OAK_WSCRATCH, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, cpuRegs.pc))});
@@ -3359,6 +4242,36 @@ static u8* recSkipTimeoutLoop_emit_oaknut(u32 startpc, s32 reg)
 	recEndOaknutEmit();
 
 	return link_patch;
+}
+
+// At the start of a wait loop of several blocks: if a turn of it changes nothing, the time of the next event has come.
+static void recSkipWaitLoop(EeWaitLoop* loop)
+{
+	constexpr u32 kWorthIt = 64; // cycles to the event; a call costs about as much as a turn of a small loop
+	const u32 startpc = loop->start;
+	recBeginOaknutEmit();
+	oak::Label run, run_after_call;
+	oakAsm->CMN(oak::util::W24, kWorthIt);
+	oakAsm->B(oak::Cond::PL, run);
+	oakMoveAddressToReg(oak::util::X0, loop);
+	oakAsm->LDR(oak::util::W1, oak::util::X0);
+	oakAsm->SUBS(oak::util::W1, oak::util::W1, 1);
+	oakAsm->STR(oak::util::W1, oak::util::X0);
+	oakAsm->B(oak::Cond::PL, run);
+	recStoreEePins();
+	oakEmitCall(reinterpret_cast<const void*>(recTurnOfWaitLoop));
+	recLoadEePins();
+	oakAsm->CBZ(oak::util::W0, run_after_call);
+	oakAsm->MOV(oak::util::W24, oak::util::WZR);
+	recStoreGuestPc_emit_oaknut(startpc);
+	oakEmitCall(ExitEvent);
+	recEndOaknutEmit();
+	// The events may have brought other code here, so not into this block but to whatever is at its address now.
+	recBlocks.Link(HWADDR(startpc), reinterpret_cast<s32*>(recBlockLinkPatchpoint_emit_oaknut()), DispatcherReg);
+	recBeginOaknutEmit();
+	oakAsm->l(run_after_call);
+	oakAsm->l(run);
+	recEndOaknutEmit();
 }
 
 static bool recSkipTimeoutLoop(u32 startpc, s32 reg, bool is_timeout_loop)
@@ -3384,7 +4297,7 @@ static bool recSkipTimeoutLoop(u32 startpc, s32 reg, bool is_timeout_loop)
 
 //	recBlocks.Link(HWADDR(s_nEndBlock), xJcc32());
 	u8* link_patch = recSkipTimeoutLoop_emit_oaknut(startpc, reg);
-	recBlocks.Link(HWADDR(s_nEndBlock), reinterpret_cast<s32*>(link_patch));
+	recBlocks.Link(HWADDR(s_nEndBlock), reinterpret_cast<s32*>(link_patch), DispatcherReg);
 
 	g_branch = 1;
 	pc = s_nEndBlock;
@@ -3396,8 +4309,10 @@ static void recEELoadMainHook_emit_oaknut()
 {
 	recBeginOaknutEmit();
 	recFlushReccycle(); // the hook may move nextEventCycle (ELF entry callbacks)
+	recStoreEePins();
 	oakEmitCall(reinterpret_cast<void*>(eeloadHook));
 	recReloadReccycle();
+	recLoadEePins();
 	recEndOaknutEmit();
 }
 
@@ -3405,14 +4320,17 @@ static void recEELoadExecHook_emit_oaknut()
 {
 	recBeginOaknutEmit();
 	recFlushReccycle();
+	recStoreEePins();
 	oakEmitCall(reinterpret_cast<void*>(eeloadHook2));
 	recReloadReccycle();
+	recLoadEePins();
 	recEndOaknutEmit();
 }
 
 static void recGoemonPreloadTlb_emit_oaknut()
 {
 	recBeginOaknutEmit();
+	recStoreEePins();
 	oakEmitCall(reinterpret_cast<void*>(GoemonPreloadTlb));
 	recEndOaknutEmit();
 }
@@ -3420,6 +4338,7 @@ static void recGoemonPreloadTlb_emit_oaknut()
 static void recGoemonUnloadTlb_emit_oaknut()
 {
 	recBeginOaknutEmit();
+	recStoreEePins();
 	oakLoad32(oak::util::W0, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, cpuRegs.GPR.r[4].UL[0]))});
 	oakEmitCall(reinterpret_cast<void*>(GoemonUnloadTlb));
 	recEndOaknutEmit();
@@ -3539,6 +4458,12 @@ extern "C" void EmuCoreXOracleGetEeSelfLoopStats(u64* blocks, u64* pins, u64* ba
 	if (blocks) *blocks = s_oracleSelfLoopCompiledBlocks;
 	if (pins) *pins = s_oracleSelfLoopTotalPins;
 	if (backedges) *backedges = s_oracleSelfLoopBackedgesEmitted;
+}
+// Guest instructions of the block at this address, 0 if there is none.
+extern "C" u32 EmuCoreXOracleGetEeBlockSize(u32 guest_pc)
+{
+	const BASEBLOCKEX* const block = recBlocks.Get(HWADDR(guest_pc));
+	return (block && block->startpc == HWADDR(guest_pc)) ? block->size : 0;
 }
 extern "C" bool EmuCoreXOracleGetEeBlockBackedge(u32 guest_pc, uptr* site, uptr* stub)
 {
@@ -3685,7 +4610,7 @@ static void EeIrIndirectExitHook(void* ctx)
 	recBeginOaknutEmit();
 	oakStore32(oak::util::W16, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, cpuRegs.pc))});
 	recEndOaknutEmit();
-	iFlushCall(FLUSH_EVERYTHING);
+	recFlushForBlockExit();
 	iBranchTest();
 }
 
@@ -4077,7 +5002,129 @@ static void recAbandonBlockCompile(const u32 startpc, const u8* hot_start)
 	}
 }
 
-static bool recTryCompileBlock(const u32 startpc);
+static bool recTryCompileBlock(const u32 startpc, const bool here = false);
+static EeFollow s_followed = {}; // of the last block, for recCompileFollowing
+static void recCompileFollowing();
+
+// Compiling ahead. The blocks a game runs are listed (EeBlockList), and the listed ones are compiled before the game gets
+// to them: all that are in RAM when the cache is new, which is before the game starts and after a state is loaded, and
+// the ones the game loads later in the time a frame has to spare.
+static bool s_listBlocks = false;
+static bool s_listPending = false; // the cache is new and nothing has been compiled ahead into it
+static u32 s_listFullResets = 0;
+struct ListedBlock
+{
+	u32 seen = 0; // the frame since which guest memory holds this block, 0 when it does not
+	u8 attempts = 0;
+};
+static std::vector<ListedBlock> s_listed;
+static std::array<u32, (EeBlockList::END_PC >> 12)> s_listPageChanged;
+static size_t s_listCursor = 0;
+static u32 s_listFrame = 0;
+
+#if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
+static u32 s_oracleAheadCounts[2] = {}; // compiled at the start, in spare time
+static u32* s_oracleAhead = nullptr; // the one that counts at present
+#define AHEAD_ORACLE_BEGIN(kind) (s_oracleAhead = &s_oracleAheadCounts[kind])
+#define AHEAD_ORACLE_END() (++*std::exchange(s_oracleAhead, nullptr))
+extern "C" void EmuCoreXOracleTakeEeAheadCounts(u32* counts)
+{
+	std::memcpy(counts, s_oracleAheadCounts, sizeof(s_oracleAheadCounts));
+	std::memset(s_oracleAheadCounts, 0, sizeof(s_oracleAheadCounts));
+}
+#else
+#define AHEAD_ORACLE_BEGIN(kind) ((void)0)
+#define AHEAD_ORACLE_END() ((void)0)
+#endif
+
+static void recListReset()
+{
+	// A cache that has filled up would be filled again by the same blocks.
+	s_listPending = (s_listFullResets == s_fullResets);
+	s_listFullResets = s_fullResets;
+	s_listed.clear();
+	s_listPageChanged.fill(0);
+	s_listCursor = 0;
+	s_listFrame = 1;
+	s_listBlocks = false;
+}
+
+// Room for blocks nobody has asked for yet: the first half of the cache.
+static bool recHasRoomAhead()
+{
+	return !eeRecNeedsReset && recPtr < SysMemory::GetEERec() + HostMemoryMap::EErecSize / 2;
+}
+
+static void recCompileListed()
+{
+	if (!std::exchange(s_listPending, false))
+		return;
+	s_listBlocks = EmuConfig.Cpu.Recompiler.EnableEEPrecompile && !EmuConfig.Gamefixes.GoemonTlbHack &&
+				   !HangTrace::IsActive() && EeBlockList::SelectGame();
+	if (!s_listBlocks)
+		return;
+
+	const size_t count = EeBlockList::Entries().size();
+	const u64 start = GetCPUTicks();
+	const u8* const code_start = recPtr;
+	size_t made = 0;
+	for (size_t i = 0; i < count && recHasRoomAhead(); i++)
+	{
+		const EeBlockList::Entry e = EeBlockList::Entries()[i];
+		if (PC_GETBLOCK(e.pc)->GetFnptr() == (uptr)JITCompile && EeBlockList::HashCode(PSM(e.pc), e.words) == e.hash)
+		{
+			AHEAD_ORACLE_BEGIN(0);
+			recRecompile(e.pc);
+			AHEAD_ORACLE_END();
+			made++;
+		}
+	}
+	Console.WriteLnFmt("EE: {} of {} listed blocks compiled ahead in {} ms, {} KB", made, count,
+		(GetCPUTicks() - start) * 1000 / GetTickFrequency(), (recPtr - code_start) / 1024);
+}
+
+void recCompileListedUntil(u64 deadline)
+{
+	if (!s_listBlocks || !eeCpuExecuting)
+		return;
+
+	// Code that has just appeared may be part of a page that is still being loaded. Every write to a page with compiled
+	// code costs a fault, so wait until nothing has changed in the page for a while.
+	constexpr u32 SETTLED_FRAMES = 20;
+	constexpr u8 MAX_ATTEMPTS = 2; // code that keeps being overwritten and is not run again
+	constexpr u32 CHECK_TIME = 16;
+	constexpr size_t PER_FRAME = 2048; // hashing a long list whole in every frame would cost more than it brings
+	const u32 frame = ++s_listFrame;
+	const size_t count = EeBlockList::Entries().size();
+	s_listed.resize(count);
+	for (size_t n = 0; n < std::min(count, PER_FRAME) && recHasRoomAhead(); n++)
+	{
+		if (n % CHECK_TIME == 0 && GetCPUTicks() >= deadline)
+			break;
+		s_listCursor = (s_listCursor + 1 < count) ? s_listCursor + 1 : 0;
+		const EeBlockList::Entry e = EeBlockList::Entries()[s_listCursor];
+		ListedBlock& b = s_listed[s_listCursor];
+		if (b.attempts >= MAX_ATTEMPTS || PC_GETBLOCK(e.pc)->GetFnptr() != (uptr)JITCompile)
+			continue;
+		if (EeBlockList::HashCode(PSM(e.pc), e.words) != e.hash)
+		{
+			b.seen = 0;
+			continue;
+		}
+		u32& page_changed = s_listPageChanged[e.pc >> 12];
+		if (b.seen == 0)
+			b.seen = page_changed = frame;
+		else if (frame - page_changed >= SETTLED_FRAMES)
+		{
+			b.attempts++;
+			AHEAD_ORACLE_BEGIN(1);
+			recRecompile(e.pc);
+			AHEAD_ORACLE_END();
+			if (GetCPUTicks() >= deadline)
+				break;
+		}
+	}
+}
 
 static void recRecompile(const u32 startpc)
 {
@@ -4087,13 +5134,45 @@ static void recRecompile(const u32 startpc)
 #endif
 
 	pxAssert(startpc);
+	s_followed = {};
 	while (!recTryCompileBlock(startpc))
 	{
 	}
+	while (s_followed.pc)
+		recCompileFollowing();
+}
+
+// The code for the return from the call the last block ended with. If it cannot come right here, a jump to it does.
+static void recCompileFollowing()
+{
+	const EeFollow f = s_followed;
+	s_followed = {};
+	u8* const site = recPtr;
+	if (!eeRecNeedsReset && recSlabHasRoom() && PC_GETBLOCK(f.pc)->GetFnptr() == reinterpret_cast<uptr>(JITCompile))
+	{
+		if (!RETSTACK_ORACLE_BREAK(14))
+			recBlocks.LinkFollowing(HWADDR(f.pc), site, f.unlinked);
+#if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
+		s_oracleFollowed++;
+		if (s_oracleCompileCallback)
+			s_oracleCompileCallback(f.pc);
+		if (s_oracleAhead)
+			++*s_oracleAhead;
+#endif
+		// Should it not fit, it starts over elsewhere, and its removal has left the jump here.
+		for (bool here = true; !recTryCompileBlock(f.pc, here); here = false)
+		{
+		}
+		return;
+	}
+	recPtr += 4;
+	s_eeRecHighWater = std::max(s_eeRecHighWater, recPtr);
+	recBlocks.Link(HWADDR(f.pc), reinterpret_cast<s32*>(site), f.unlinked);
+	HostSys::FlushInstructionCache(site, 4);
 }
 
 // Returns false when the block did not fit and has to be compiled again.
-static bool recTryCompileBlock(const u32 startpc)
+static bool recTryCompileBlock(const u32 startpc, const bool here)
 {
 	u32 i = 0;
 	u32 willbranch3 = 0;
@@ -4123,7 +5202,7 @@ static bool recTryCompileBlock(const u32 startpc)
 	// Emit the hot block body inside [s_slabBase, s_hotLimit).
 	pxAssert(recPtr < s_hotLimit);
 	oakSetAsmPtr(recPtr, s_hotLimit - recPtr);
-	u8* const hot_start = oakStartBlock();
+	u8* const hot_start = here ? oakStartBlockHere() : oakStartBlock();
 	recPtr = hot_start;
 	JitProfiler::BlockCompileScope compile_scope(0, HWADDR(startpc));
 
@@ -4145,6 +5224,7 @@ static bool recTryCompileBlock(const u32 startpc)
 	{
 		recBeginOaknutEmit();
 		recStoreGuestPc_emit_oaknut(kOracleSpoiledPc);
+		recSpoilEePins_emit_oaknut();
 		recEndOaknutEmit();
 	}
 #endif
@@ -4200,6 +5280,8 @@ static bool recTryCompileBlock(const u32 startpc)
 
 	_initX86regs();
 	_initXMMregs();
+	for (int p = 0; p < g_eePinCount; ++p)
+		recMarkEePin(p);
 
 
 	if (EmuConfig.Gamefixes.GoemonTlbHack)
@@ -4255,7 +5337,34 @@ static bool recTryCompileBlock(const u32 startpc)
 		!sb_contains_thread_stack &&
 		mmap_GetRamPageInfo(HWADDR(startpc)) != ProtMode_Manual;
 	u32 sb_min_forward_target = 0xffffffffu;
+	bool shares = false; // from here to the next branch, which ends the block
+#if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
+	const bool likely_guards = s_oracleInline != 1 && s_oracleInline != 7;
+#else
+	const bool likely_guards = s_likelyGuards;
+#endif
 	const u32 oversized_end = (startpc == s_oversizedBlockPc) ? s_oversizedBlockEnd : 0xffffffffu;
+	// The block goes on behind the branch at i, which gets an exit of its own.
+	const auto take_guard = [&](u32 btarget, bool likely) {
+		if (!sb_allow_extend || shares || s_sbGuardCount >= kMaxSuperblockSideExits || ((i + 8 - startpc) >> 2) >= kMaxSuperblockInsts ||
+			btarget < i + 16 || i + 8 >= sb_min_forward_target || ((i + 4) & 0xffc) == 0 || ((i + 8) & 0xffc) == 0 ||
+			PC_GETBLOCK(i + 4)->GetFnptr() != (uptr)JITCompile || PC_GETBLOCK(i + 8)->GetFnptr() != (uptr)JITCompile ||
+			isBreakpointNeeded(i + 4) != 0 || isMemcheckNeeded(i + 4) != 0 || isBreakpointNeeded(i + 8) != 0 || isMemcheckNeeded(i + 8) != 0)
+		{
+			return false;
+		}
+		const u32 slot = *reinterpret_cast<const u32*>(PSM(i + 4)), op = slot >> 26;
+		if (recIsDelaySlotBranch(slot) || recIsSuperblockBlocker(slot))
+			return false;
+		// COP2MicroFinishPass takes every instruction for one that runs.
+		if (likely && (op == 18 || op == 54 || op == 62))
+			return false;
+		s_sbGuardPcs[s_sbGuardCount++] = i;
+		sb_min_forward_target = std::min(sb_min_forward_target, btarget);
+		is_timeout_loop = false;
+		i += 8;
+		return true;
+	};
 
 	// compile breakpoints as individual blocks
 	const int n1 = isBreakpointNeeded(i);
@@ -4291,14 +5400,14 @@ static bool recTryCompileBlock(const u32 startpc)
 				break;
 			}
 
-			if (pblock->GetFnptr() != (uptr)JITCompile || i >= oversized_end)
+			if (i >= oversized_end || (!shares && pblock->GetFnptr() != (uptr)JITCompile && !(shares = recRunsIntoBranch(i))))
 			{
 				willbranch3 = 1;
 				s_nEndBlock = i;
 				break;
 			}
 
-			if (s_sbGuardCount > 0 &&
+			if (s_sbGuardCount > 0 && !shares && !(i == sb_min_forward_target && (shares = recRunsIntoBranch(i))) &&
 				(i >= sb_min_forward_target || ((i - startpc) >> 2) >= kMaxSuperblockInsts))
 			{
 				willbranch3 = 1;
@@ -4364,26 +5473,8 @@ static bool recTryCompileBlock(const u32 startpc)
 				{
 					// branches
 					const u32 btarget = (_Imm_ << 2) + i + 4; // _Imm_ * 4
-					if ((_Rt_ == 0 || _Rt_ == 1) && // BLTZ, BGEZ
-						sb_allow_extend && s_sbGuardCount < kMaxSuperblockSideExits &&
-						((i + 8 - startpc) >> 2) < kMaxSuperblockInsts &&
-						btarget >= i + 16 && (i + 8) < sb_min_forward_target &&
-						((i + 4) & 0xffc) != 0 && ((i + 8) & 0xffc) != 0 &&
-						PC_GETBLOCK(i + 4)->GetFnptr() == (uptr)JITCompile &&
-						PC_GETBLOCK(i + 8)->GetFnptr() == (uptr)JITCompile &&
-						isBreakpointNeeded(i + 4) == 0 && isMemcheckNeeded(i + 4) == 0 &&
-						isBreakpointNeeded(i + 8) == 0 && isMemcheckNeeded(i + 8) == 0)
-					{
-						const u32 delay_code = *reinterpret_cast<const u32*>(PSM(i + 4));
-						if (!recIsDelaySlotBranch(delay_code) && !recIsSuperblockBlocker(delay_code))
-						{
-							s_sbGuardPcs[s_sbGuardCount++] = i;
-							sb_min_forward_target = std::min(sb_min_forward_target, btarget);
-							is_timeout_loop = false;
-							i += 8;
-							continue;
-						}
-					}
+					if (_Rt_ < 2 && take_guard(btarget, false)) // BLTZ, BGEZ
+						continue;
 
 					s_branchTo = btarget;
 					if (s_branchTo > startpc && s_branchTo < i)
@@ -4395,10 +5486,22 @@ static bool recTryCompileBlock(const u32 startpc)
 				}
 				break;
 
-			case 2: // J
 			case 3: // JAL
+				if (sb_allow_extend && !shares && s_inlineCount < kMaxInlines && oversized_end == 0xffffffffu &&
+					((i + 8 - startpc) >> 2) < kMaxSuperblockInsts && (s_sbGuardCount == 0 || i + 8 < sb_min_forward_target) &&
+					recFindInline(i, startpc, s_inlines[s_inlineCount]))
+				{
+					s_inlineCount++;
+					is_timeout_loop = false;
+					i += 8;
+					continue;
+				}
+				[[fallthrough]];
+			case 2: // J
 				s_branchTo = (_InstrucTarget_ << 2) | ((i + 4) & 0xf0000000);
 				s_nEndBlock = i + 8;
+				if (sb_allow_extend && !shares && oversized_end == 0xffffffffu)
+					recFindTail(i, startpc, s_tail);
 				goto StartRecomp;
 
 			// branches
@@ -4413,33 +5516,20 @@ static bool recTryCompileBlock(const u32 startpc)
 				{
 					const u32 bop = static_cast<u32>(cpuRegs.code) >> 26;
 					const u32 btarget = (_Imm_ << 2) + i + 4; // _Imm_ * 4
-					const bool eligible_op = ((bop == 4 || bop == 5) && _Rs_ != _Rt_) || bop == 6 || bop == 7;
-					if (eligible_op &&
-						sb_allow_extend && s_sbGuardCount < kMaxSuperblockSideExits &&
-						((i + 8 - startpc) >> 2) < kMaxSuperblockInsts &&
-						btarget >= i + 16 && (i + 8) < sb_min_forward_target &&
-						((i + 4) & 0xffc) != 0 && ((i + 8) & 0xffc) != 0 &&
-						PC_GETBLOCK(i + 4)->GetFnptr() == (uptr)JITCompile &&
-						PC_GETBLOCK(i + 8)->GetFnptr() == (uptr)JITCompile &&
-						isBreakpointNeeded(i + 4) == 0 && isMemcheckNeeded(i + 4) == 0 &&
-						isBreakpointNeeded(i + 8) == 0 && isMemcheckNeeded(i + 8) == 0)
-					{
-						const u32 delay_code = *reinterpret_cast<const u32*>(PSM(i + 4));
-						if (!recIsDelaySlotBranch(delay_code) && !recIsSuperblockBlocker(delay_code))
-						{
-							s_sbGuardPcs[s_sbGuardCount++] = i;
-							sb_min_forward_target = std::min(sb_min_forward_target, btarget);
-							is_timeout_loop = false;
-							i += 8;
-							continue;
-						}
-					}
+					const bool eligible_op = ((bop == 4 || bop == 5 || ((bop == 20 || bop == 21) && likely_guards)) && _Rs_ != _Rt_) ||
+						bop == 6 || bop == 7;
+					if (eligible_op && take_guard(btarget, bop >= 20))
+						continue;
 
 					s_branchTo = btarget;
 					if (s_branchTo > startpc && s_branchTo < i)
 						s_nEndBlock = s_branchTo;
 					else
+					{
 						s_nEndBlock = i + 8;
+						if (bop == 4 && _Rs_ == _Rt_ && sb_allow_extend && !shares && oversized_end == 0xffffffffu)
+							recFindTail(i, startpc, s_tail);
+					}
 
 					goto StartRecomp;
 				}
@@ -4462,6 +5552,9 @@ static bool recTryCompileBlock(const u32 startpc)
 				{
 					// BC1F, BC1T, BC1FL, BC1TL
 					// BC2F, BC2T, BC2FL, BC2TL
+					if (_Opcode_ == 17 && _Rt_ < 4 && likely_guards && take_guard((_Imm_ << 2) + i + 4, _Rt_ >= 2))
+						continue;
+
 					s_branchTo = (_Imm_ << 2) + i + 4; // _Imm_ * 4
 					if (s_branchTo > startpc && s_branchTo < i)
 						s_nEndBlock = s_branchTo;
@@ -4477,13 +5570,21 @@ static bool recTryCompileBlock(const u32 startpc)
 	}
 
 StartRecomp:
+	// A loop that starts further on cuts the block there.
+	while (s_inlineCount > 0 && s_inlines[s_inlineCount - 1].call_pc + 8 > s_nEndBlock)
+	{
+		const u32 call_pc = s_inlines[s_inlineCount - 1].call_pc;
+		if (call_pc < s_nEndBlock) // at the delay slot
+			s_nEndBlock = call_pc == startpc ? call_pc + 8 : call_pc;
+		s_inlineCount--;
+	}
 
 	// The idea here is that as long as a loop doesn't write to a register it's already read
 	// (excepting registers initialised with constants or memory loads) or use any instructions
 	// which alter the machine state apart from registers, it will do the same thing on every
 	// iteration.
 	s_nBlockFF = false;
-	if (s_branchTo == startpc && s_sbGuardCount == 0)
+	if (s_branchTo == startpc && s_sbGuardCount == 0 && s_inlineCount == 0)
 	{
 		s_nBlockFF = true;
 
@@ -4567,8 +5668,26 @@ StartRecomp:
 
 	// rec info //
 	bool has_cop2_instructions = false;
+	std::vector<u32>& trace = s_blockPcs;
 	{
-        u32 block_offset = (s_nEndBlock - startpc) >> 2; // (s_nEndBlock - startpc) / 4
+		// The instructions in the order they run, with the functions behind their calls.
+		trace.clear();
+		int next_inline = 0;
+		for (u32 at = startpc; at < s_nEndBlock; at += 4)
+		{
+			trace.push_back(at);
+			if (next_inline < s_inlineCount && at == s_inlines[next_inline].call_pc + 4)
+			{
+				const EeInline& in = s_inlines[next_inline++];
+				for (u32 n = 0; n < in.insts; ++n)
+					trace.push_back(in.target + n * 4);
+				trace.push_back(in.target + in.insts * 4 + 4);
+			}
+		}
+		for (u32 n = 0; n < s_tail.insts; ++n)
+			trace.push_back(s_tail.target + n * 4);
+		s_blockInsts = static_cast<u32>(trace.size());
+        const u32 block_offset = s_blockInsts;
 		if (s_nInstCacheSize < block_offset + 1)
 		{
 			const u32 required_size = block_offset + 1;
@@ -4592,13 +5711,15 @@ StartRecomp:
 		_recClearInst(pcur);
 		pcur->info = 0;
 
-		for (i = s_nEndBlock; i > startpc; i -= 4)
+		for (u32 k = s_blockInsts; k > 0; --k)
 		{
+			i = trace[k - 1] + 4;
 			if (s_sbGuardCount > 0)
 			{
 				for (int g = 0; g < s_sbGuardCount; ++g)
 				{
-					if (i == s_sbGuardPcs[g] + 8)
+					// The slot of a likely one is left out when the block goes on, so what it writes may still be read.
+					if (i == s_sbGuardPcs[g] + 8 || (i == s_sbGuardPcs[g] + 4 && recIsLikelyBranch(*reinterpret_cast<const u32*>(PSM(i - 4)))))
 					{
 						for (u32 r = 0; r < std::size(pcur->regs); ++r)
 							pcur->regs[r] |= EEINST_LIVE;
@@ -4616,6 +5737,9 @@ StartRecomp:
 			cpuRegs.code = *(int*)PSM(i - 4);
 			pcur[-1] = pcur[0];
 			recBackpropBSC(cpuRegs.code, pcur - 1, pcur);
+			if (recIsBranch(cpuRegs.code))
+				recBackpropHiLoBranch(pcur - 1, pcur);
+			recBackpropHiLoTrap(cpuRegs.code, pcur - 1);
 			pcur--;
 
 			has_cop2_instructions |= (_Opcode_ == 022 || _Opcode_ == 066 || _Opcode_ == 076);
@@ -4631,31 +5755,28 @@ StartRecomp:
 			else if (recCop2IsNative())
 				COP2LazyFlagPass().Run(start, end, insts);
 		};
-		if (s_sbGuardCount == 0)
+		for (u32 first = 0; first < s_blockInsts;)
 		{
-			COP2MicroFinishPass().Run(startpc, s_nEndBlock, s_pInstCache + 1);
-
-			run_flag_pass(startpc, s_nEndBlock, s_pInstCache + 1);
-		}
-		else
-		{
-			u32 seg_start = startpc;
-			for (int g = 0; g <= s_sbGuardCount; ++g)
-			{
-				const u32 seg_end = (g < s_sbGuardCount) ? (s_sbGuardPcs[g] + 8) : s_nEndBlock;
-				if (seg_end > seg_start)
-				{
-					EEINST* const seg_insts = s_pInstCache + 1 + ((seg_start - startpc) >> 2);
-					COP2MicroFinishPass().Run(seg_start, seg_end, seg_insts);
-					run_flag_pass(seg_start, seg_end, seg_insts);
-				}
-				seg_start = seg_end;
-			}
+			u32 last = first;
+			const auto ends_here = [&](u32 k) {
+				return k + 1 == s_blockInsts || trace[k + 1] != trace[k] + 4 ||
+					std::any_of(s_sbGuardPcs, s_sbGuardPcs + s_sbGuardCount, [&](u32 guard) { return trace[k] == guard + 4; });
+			};
+			while (!ends_here(last))
+				++last;
+			EEINST* const insts = s_pInstCache + 1 + first;
+			COP2MicroFinishPass().Run(trace[first], trace[last] + 4, insts);
+			run_flag_pass(trace[first], trace[last] + 4, insts);
+			first = last + 1;
 		}
 	}
 
 	// Detect and handle self-modified code
 	const vtlb_ProtectionMode page_prot = memory_protect_recompiled_code(startpc, (s_nEndBlock - startpc) >> 2);
+	for (int k = 0; k < s_inlineCount; ++k)
+		memory_protect_recompiled_code(s_inlines[k].target, s_inlines[k].insts + 2);
+	if (s_tail.insts)
+		memory_protect_recompiled_code(s_tail.target, s_tail.insts);
 
 	// Skip Recompilation if sceMpegIsEnd Pattern detected
 	const bool doRecompilation = !skipMPEG_By_Pattern(startpc) && !recSkipTimeoutLoop(startpc, timeout_reg, is_timeout_loop);
@@ -4664,9 +5785,15 @@ StartRecomp:
 	{
 		// Finally: Generate ARM64 recompiled code!
 		g_pCurInstInfo = s_pInstCache;
+		EeWaitLoop* wait_loop = nullptr;
+		if (EmuConfig.Speedhacks.WaitLoop && !s_nBlockFF && !EmuConfig.Gamefixes.GoemonTlbHack && !HangTrace::IsActive() &&
+			n == 0 && recIsWaitLoop(startpc) && (wait_loop = recNewWaitLoop(startpc)))
+		{
+			recSkipWaitLoop(wait_loop);
+		}
 		bool ir_compiled = false;
 #ifdef EMUCOREX_EE_IR_COMPILED
-		if (s_sbGuardCount == 0 && EeIrEnabled() && EeIrInRange(HWADDR(startpc)))
+		if (s_sbGuardCount == 0 && s_inlineCount == 0 && s_tail.insts == 0 && g_eePinCount == 0 && EeIrEnabled() && EeIrInRange(HWADDR(startpc)))
 		{
 			ir_compiled = TryCompileEeIrBlock(startpc);
 			if (ir_compiled)
@@ -4680,8 +5807,8 @@ StartRecomp:
 #endif
 		if (!ir_compiled)
 		{
-			if (s_branchTo == startpc && willbranch3 == 0 &&
-				!(EmuConfig.Speedhacks.WaitLoop && s_nBlockFF) &&
+			if (s_branchTo == startpc && willbranch3 == 0 && s_inlineCount == 0 &&
+				!(EmuConfig.Speedhacks.WaitLoop && s_nBlockFF) && !wait_loop &&
 				page_prot != ProtMode_Manual &&
 				!EmuConfig.Gamefixes.GoemonTlbHack &&
 				!HangTrace::IsActive() &&
@@ -4691,13 +5818,18 @@ StartRecomp:
 				recTrySelectAndEmitSelfLoopPins(startpc, s_nEndBlock);
 			}
 
-			while (!g_branch && pc < s_nEndBlock)
+			while (!g_branch && (s_inlineCurrent >= 0 || s_inTail || pc < s_nEndBlock))
 			{
+				const EeInline* const in = s_inlineCurrent >= 0 ? &s_inlines[s_inlineCurrent] : nullptr;
 				u8* const step_start = oakGetCurrentCodePointer();
 				if (s_hotLimit - step_start < static_cast<ptrdiff_t>(kEeCompileStepReserve)) [[unlikely]]
 				{
 					// Cutting the block here is not possible: the analysis passes assumed its full
 					// length (VU0 status may be denormalized until a later instruction).
+					if (in)
+						pc = in->call_pc + 8;
+					else if (s_inTail)
+						pc = s_tail.jump_pc + 8;
 					recAbandonBlockCompile(startpc, hot_start);
 					return false;
 				}
@@ -4706,7 +5838,32 @@ StartRecomp:
 					s_oracleMaxStepBytes = std::max(s_oracleMaxStepBytes, static_cast<u64>(step_start - oracle_step_start));
 				oracle_step_start = step_start;
 #endif
+				const bool returns = in && pc == in->target + in->insts * 4;
+				if (returns) // only the delay slot is left of the JR
+				{
+					s_nBlockCycles += GetInstruction(*reinterpret_cast<const u32*>(PSM(pc))).cycles *
+						(2 - ((cpuRegs.CP0.n.Config >> 18) & 0x1));
+					pc += 4;
+				}
 				recompileNextInstruction(false, false); // For the love of recursion, batman!
+				if (returns)
+				{
+					pc = in->call_pc + 8;
+					s_inlineCurrent = -1;
+				}
+			}
+
+			// An instruction in a function that was taken in may end the block (a read of a timer). The guest goes on inside
+			// of the function; what this block covers ends behind the call.
+			if (s_inlineCurrent >= 0)
+			{
+				pc = s_inlines[s_inlineCurrent].call_pc + 8;
+				s_inlineCurrent = -1;
+			}
+			else if (s_inTail)
+			{
+				pc = s_tail.jump_pc + 8;
+				s_inTail = false;
 			}
 
 			if (g_branch && s_sbGuardCount > 0)
@@ -4735,8 +5892,10 @@ StartRecomp:
 				continue;
 			if (oldBlock->startpc >= HWADDR(pc))
 				continue;
-			if ((oldBlock->startpc + (oldBlock->size << 2)) <= HWADDR(startpc)) // oldBlock->size * 4
+			if (oldBlock->startpc + 4 < (HWADDR(startpc) & ~0xfffu)) // the rest of the page, and a branch with its slot here
 				break;
+			if ((oldBlock->startpc + (oldBlock->size << 2)) <= HWADDR(startpc)) // oldBlock->size * 4
+				continue;
 
 			if (memcmp(&recRAMCopy[oldBlock->startpc], PSM(oldBlock->startpc), oldBlock->size << 2)) // oldBlock->size * 4
 			{
@@ -4755,6 +5914,15 @@ StartRecomp:
 	const u32 physical_end = HWADDR(pc - 4) + 4;
 	if (!(physical_end & 0x10000000))
 		maxrecmem = std::max(physical_end, maxrecmem);
+	for (int k = 0; k < s_inlineCount + (s_tail.insts != 0); ++k)
+	{
+		const u32 start = HWADDR(k < s_inlineCount ? s_inlines[k].target : s_tail.target);
+		const u32 end = start + (k < s_inlineCount ? s_inlines[k].insts * 4 + 8 : s_tail.insts * 4);
+		maxrecmem = std::max(end, maxrecmem);
+		std::vector<EeInlineUse>& uses = s_inlineUses[start >> 12];
+		if (std::none_of(uses.begin(), uses.end(), [&](const EeInlineUse& use) { return use.start == start && use.user == startpc; }))
+			uses.push_back({start, end, startpc});
+	}
 
 	if (g_branch == 2)
 	{
@@ -4764,7 +5932,7 @@ StartRecomp:
 		// certain types of things like SYSCALL, EI, etc.  but it is not sufficient
 		// for actual branching instructions.
 
-		iFlushCall(FLUSH_EVERYTHING);
+		recFlushForBlockExit();
 		iBranchTest();
 	}
 	else
@@ -4775,7 +5943,7 @@ StartRecomp:
 		if (willbranch3 || !g_branch)
 		{
 
-			iFlushCall(FLUSH_EVERYTHING);
+			recFlushForBlockExit();
 
 			// Split Block concatenation mode.
 			// This code is run when blocks are split either to keep block sizes manageable
@@ -4795,6 +5963,9 @@ StartRecomp:
 		}
 	}
 
+	if (!s_follow.pc) // else its call is the last instruction, and this is cold code
+		recEmitTailReturn();
+
 	u8* const hot_end = oakEndBlock();
 #if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
 	if (oracle_step_start) // the last step includes the exits emitted after the loop
@@ -4811,12 +5982,14 @@ StartRecomp:
 
 	// SL-10: Emit cold exit stubs into the slab's current cold chunk so hot blocks
 	// stay tightly packed in L1i and branch displacements stay < 1 MiB.
-	if (s_sbExitStubCount > 0)
+	if (s_sbExitStubCount > 0 || s_coldCodeCount > 0)
 	{
 		pxAssert(s_coldPtr < s_coldLimit);
 		oakSetAsmPtr(s_coldPtr, s_coldLimit - s_coldPtr);
 		u8* const cold_start = oakStartBlock();
+		[[maybe_unused]] const bool side_exits = s_sbExitStubCount > 0;
 		recEmitSuperblockSideExits();
+		recEmitColdCodes(); // after the side exits: their delay slots may add some
 		u8* const cold_end = oakEndBlock();
 		HostSys::FlushInstructionCache(hot_start, static_cast<size_t>(hot_end - hot_start));
 		s_pCurBlockEx->cold_fnptr = reinterpret_cast<uptr>(cold_start);
@@ -4826,7 +5999,7 @@ StartRecomp:
 		if (cold_end > s_eeRecHighWater)
 			s_eeRecHighWater = cold_end;
 #if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
-		s_oracleSbColdBlocks++;
+		s_oracleSbColdBlocks += side_exits;
 		s_oracleMaxColdBytes = std::max(s_oracleMaxColdBytes, static_cast<u64>(cold_end - cold_start));
 #endif
 	}
@@ -4849,6 +6022,8 @@ StartRecomp:
 	}
 	if (startpc == s_oversizedBlockPc)
 		s_oversizedBlockPc = 0;
+	if (s_listBlocks)
+		EeBlockList::Record(startpc, s_pCurBlockEx->size, PSM(startpc));
 
 #if 0
 	// Example: Dump both arm64/EE code
@@ -4862,6 +6037,7 @@ StartRecomp:
 
 	pxAssert((g_cpuHasConstReg & g_cpuFlushedConstReg) == g_cpuHasConstReg);
 
+	s_followed = s_follow;
 	recResetSelfLoopState();
 	recResetSuperblockState();
 	s_pCurBlock = nullptr;

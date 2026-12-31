@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <array>
 #include <cstdio>
+#include <vector>
 
 // --------------------------------------------------------------------------------------
 //  SPU2 Register Table LUT
@@ -69,6 +70,13 @@ extern s16 spu2M_Read(u32 addr);
 extern void spu2M_Write(u32 addr, s16 value);
 extern void spu2M_Write(u32 addr, u16 value);
 MULTI_ISA_DEF(void spu2Mix();)
+// The next `count` samples at once, false (and nothing done) if they have to be made one by one.
+static constexpr u32 SPU2_MIX_BLOCK = 32;
+MULTI_ISA_DEF(bool spu2MixBlock(u32 count);)
+extern bool (*spu2MixBlock)(u32 count);
+#if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
+extern std::vector<StereoOut32>* g_spu2TestOutput;
+#endif
 extern void spu2Output(StereoOut32 out);
 
 static __forceinline s16 SignExtend16(u16 v)

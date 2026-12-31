@@ -254,10 +254,7 @@ static bool vif1TransferChainTagPayload(const tDMA_TAG* ptag)
 	}
 	else
 	{
-		// Some games (like killzone) do Tags mid unpack, the nops will just write blank data
-		// to the VU's, which breaks stuff, this is where the 128bit packet will fail, so we ignore the first 2 words.
-		vif1.SetResumeOffset(2);
-		ret = VIF1transfer((u32*)&masked_tag + 2, 2, true);
+		ret = VIF1transferTag(&masked_tag._u32[2]);
 	}
 
 	if (ret || !vif1.HasResumeOffset())

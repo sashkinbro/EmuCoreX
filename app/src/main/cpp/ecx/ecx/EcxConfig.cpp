@@ -455,6 +455,7 @@ EcxConfig::RecompilerOptions::RecompilerOptions()
 	PauseOnTLBMiss = false;
 	EnableVUAot = true;
 	EnableVUProgramCache = false;
+	EnableEEPrecompile = false;
 
 	// vu and fpu clamping default to standard overflow.
 	vu0Overflow = true;
@@ -537,6 +538,7 @@ void EcxConfig::RecompilerOptions::LoadSave(SettingsWrapper& wrap)
 	SettingsWrapBitBool(PauseOnTLBMiss);
 	SettingsWrapBitBool(EnableVUAot);
 	SettingsWrapBitBool(EnableVUProgramCache);
+	SettingsWrapBitBool(EnableEEPrecompile);
 
 	SettingsWrapBitBool(vu0Overflow);
 	SettingsWrapBitBool(vu0ExtraOverflow);

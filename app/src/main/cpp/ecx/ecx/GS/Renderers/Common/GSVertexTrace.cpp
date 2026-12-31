@@ -50,11 +50,9 @@ void GSVertexTrace::Update(const void* vertex, const u16* index, int v_count, in
 #if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
 		g_gsFusedTraceEnabled &&
 #endif
-		primclass == GS_TRIANGLE_CLASS && cache.valid &&
-		vertex == m_state->m_vertex.buff && index == m_state->m_index.buff &&
-		i_count > 0 && cache.indices == static_cast<u32>(i_count) &&
-		v_count >= 0 && cache.vertexEnd <= static_cast<u32>(v_count) &&
-		cache.watermark <= cache.vertexEnd && cache.key == GSFusedVertexTrace::Key(*m_state->PRIM))
+		primclass == GS_TRIANGLE_CLASS &&
+		vertex == m_state->m_vertex.buff && index == m_state->m_index.buff && i_count > 0 && v_count >= 0 &&
+		cache.Covers(static_cast<u32>(v_count), static_cast<u32>(i_count), GSFusedVertexTrace::Key(*m_state->PRIM)))
 	{
 		GSFusedVertexTrace::Finish(cache.acc, tme != 0, fst != 0, color != 0,
 			m_state->m_context->XYOFFSET, m_state->m_context->TEX0.TW, m_state->m_context->TEX0.TH, *this);

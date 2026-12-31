@@ -481,6 +481,7 @@ set(ecxGSSources
 	GS/GSClut.cpp
 	GS/GSDrawingContext.cpp
 	GS/GSDrawingEnvironment.cpp
+	GS/GSDrawWeave.cpp
 	GS/GSDump.cpp
 	GS/GSLocalMemory.cpp
 	GS/GSLzma.cpp
@@ -614,6 +615,7 @@ if(USE_VULKAN)
 		GS/Renderers/Vulkan/vk_mem_alloc.cpp
 		GS/Renderers/Vulkan/VKBakedShaderPack.cpp
 		GS/Renderers/Vulkan/VKBuilders.cpp
+		GS/Renderers/Vulkan/VKCommandThread.cpp
 		GS/Renderers/Vulkan/VKLoader.cpp
 		GS/Renderers/Vulkan/VKLivePipelineCache.cpp
 		GS/Renderers/Vulkan/VKShaderCache.cpp
@@ -649,6 +651,7 @@ if(USE_VULKAN)
 		GS/Renderers/Vulkan/VKBuilders.h
 		GS/Renderers/Vulkan/VKEntryPoints.h
 		GS/Renderers/Vulkan/VKEntryPoints.inl
+		GS/Renderers/Vulkan/VKCommandThread.h
 		GS/Renderers/Vulkan/VKLoader.h
 		GS/Renderers/Vulkan/VKLivePipelineCache.h
 		GS/Renderers/Vulkan/VKShaderCache.h
@@ -811,10 +814,12 @@ set(ecxJitSources
 	arm64/ee/EeIrLifter-arm64.cpp
 	arm64/ir/IrLower-arm64.cpp
 	arm64/ee/BaseblockEx-arm64.cpp
+	arm64/ee/EeBlockList-arm64.cpp
 	arm64/ee/iCOP0-arm64.cpp
 	arm64/ee/iCore-arm64.cpp
 	arm64/ee/iFPU-arm64.cpp
 	arm64/ee/iFPUd-arm64.cpp
+	arm64/ee/EeWaitLoop.cpp
 	arm64/ee/iMMI-arm64.cpp
 	arm64/iop/IopIrLifter-arm64.cpp
 	arm64/iop/iR3000A-arm64.cpp

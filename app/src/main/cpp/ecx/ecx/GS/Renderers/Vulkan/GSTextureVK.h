@@ -66,6 +66,7 @@ public:
 	void TransitionToLayout(Layout layout);
 	void CommitClear();
 	void CommitClear(VkCommandBuffer cmdbuf);
+	bool ClearDepthInPass(VkCommandBuffer cmdbuf);
 
 	// Used when the render pass is changing the image layout, or to force it to
 	// VK_IMAGE_LAYOUT_UNDEFINED, if the existing contents of the image is
@@ -145,5 +146,7 @@ private:
 	u64 m_copy_fence_counter = 0;
 	u32 m_buffer_size = 0;
 
-	bool m_needs_cache_invalidate = false;
+	// What was copied since the last invalidation, in bytes of the buffer: nothing when the end is 0.
+	u32 m_copied_begin = 0;
+	u32 m_copied_end = 0;
 };

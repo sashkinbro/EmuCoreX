@@ -35,9 +35,20 @@ namespace IopThread
 		// A Lifecycle hold that is sleeping wakes a parked IOP every this many looks.
 		constexpr u64 kSleepingWakeInterval = 64;
 
-		u64 NowNs()
+		// The time of the idle wait, which looks at it after every wake-up. The counter of the CPU itself, the one
+		// clock_gettime() reads, without the call and without its barrier: the reads may move by a few instructions.
+		__fi u64 IdleTicks()
 		{
-			return static_cast<u64>(std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now().time_since_epoch()).count());
+			u64 ticks;
+			__asm__ __volatile__("mrs %0, cntvct_el0" : "=r"(ticks));
+			return ticks;
+		}
+
+		u64 IdleTicksPerSecond()
+		{
+			u64 frequency;
+			__asm__ __volatile__("mrs %0, cntfrq_el0" : "=r"(frequency));
+			return frequency;
 		}
 
 #if defined(__linux__)
@@ -80,6 +91,33 @@ namespace IopThread
 				: "cc", "memory");
 			(void)seen;
 		}
+
+#if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
+	} // namespace
+	int g_iopLagWaitRule = 0; // 1: the lag wait does not watch the position's line, 2: a post does not end its sleep
+	namespace
+	{
+#define LAG_WAIT_RULE(n) (g_iopLagWaitRule != (n))
+#else
+#define LAG_WAIT_RULE(n) true
+#endif
+
+		// The two halves of a sleep that something besides the word can end. Arming comes first, so a
+		// store to the line or a SEV (WakeEeSleep) after it, also one that comes before the WFE, ends it.
+		__fi u64 ArmLineChange(const std::atomic<u64>& word)
+		{
+			u64 seen;
+			__asm__ __volatile__("ldaxr %0, [%1]" : "=r"(seen) : "r"(&word) : "memory");
+			return seen;
+		}
+		__fi void SleepUntilEvent() { __asm__ __volatile__("wfe" ::: "memory"); }
+
+		// After an item for an EE that may sleep in the lag wait, which watches the position's line only.
+		__fi void WakeEeSleep()
+		{
+			if (LAG_WAIT_RULE(2))
+				__asm__ __volatile__("dsb ish\nsev" ::: "memory");
+		}
 	} // namespace
 
 	Thread::Thread() = default;
@@ -101,7 +139,7 @@ namespace IopThread
 		m_mode = m_params.mode;
 		m_lag = m_params.lag;
 		m_min_slice = std::max<s32>(m_params.min_slice, 0);
-		m_idle_spin_ns = m_params.idle_spin_ns;
+		m_idle_spin_ticks = m_params.idle_spin_ns * IdleTicksPerSecond() / 1'000'000'000;
 		m_use_membarrier = (m_params.sleep_barrier == SleepBarrier::Auto) && RegisterMembarrier();
 		m_ee_fence = !m_use_membarrier && m_params.sleep_barrier != SleepBarrier::None;
 
@@ -140,7 +178,7 @@ namespace IopThread
 				 &m_e2i_full_spins, &m_e2i_full_iterations, &m_e2i_full_failfast, &m_i2e_drained, &m_calls_served, &m_wakes_sent,
 				 &m_wakes_dropped, &m_stop_checks, &m_handoffs, &m_slices, &m_items_applied, &m_parks, &m_holds_entered,
 				 &m_calls_posted, &m_calls_cancelled, &m_i2e_full_waits, &m_kicks_applied, &m_lag_spins_idle, &m_lag_idle_stall_ns,
-				 &m_idle_waits, &m_idle_ns})
+				 &m_idle_waits, &m_idle_ticks})
 			c->Reset();
 
 		// A hold that is live when the thread starts keeps it stopped: the IOP comes up held at the
@@ -268,14 +306,13 @@ namespace IopThread
 		SyncProf::BlockTimer prof_idle(SyncProf::SiteIopIdleWait);
 #endif
 		m_iop.idle.store(true, std::memory_order_relaxed);
-		const u64 begin = NowNs();
-		const u64 deadline = begin + m_idle_spin_ns;
+		const u64 begin = IdleTicks();
 		for (;;)
 		{
 			const u64 wm = m_ee.wm.load(std::memory_order_acquire);
 			if (WorkAvailable())
 				break;
-			if (NowNs() >= deadline)
+			if (IdleTicks() - begin >= m_idle_spin_ticks)
 			{
 				m_sleep.sleeping.store(true, std::memory_order_seq_cst);
 				if (IopStoreLoadBarrier())
@@ -293,7 +330,7 @@ namespace IopThread
 			WaitForLineChange(m_ee.wm, wm);
 		}
 		m_iop.idle.store(false, std::memory_order_relaxed);
-		m_idle_ns.Add(NowNs() - begin);
+		m_idle_ticks.Add(IdleTicks() - begin);
 	}
 
 	Thread::Plan Thread::MakePlan(u64 wm)
@@ -451,7 +488,10 @@ namespace IopThread
 	bool Thread::PostI2E(u16 kind, u32 arg)
 	{
 		if (m_i2e.TryPush(kind, arg)) [[likely]]
+		{
+			WakeEeSleep();
 			return true;
+		}
 		return WaitForI2ESpace(kind, arg);
 	}
 
@@ -469,7 +509,10 @@ namespace IopThread
 			if (m_ee.shutdown.load(std::memory_order_acquire))
 				return false;
 			if (m_i2e.TryPush(kind, arg))
+			{
+				WakeEeSleep();
 				return true;
+			}
 			if (n < kI2ESpaceSpins)
 				SpinHint();
 			else
@@ -631,20 +674,25 @@ namespace IopThread
 
 		bool reached = false;
 		u64 iterations = 0;
+		const bool sleeps = m_params.lag_wait_sleeps;
+		const u32 check_interval = sleeps ? kSleepCheckInterval : kSpinCheckInterval;
 		for (;;)
 		{
-			SpinHint();
+			if (!sleeps)
+				SpinHint();
 			iterations++;
-			if (m_i2e.MayHaveItems())
-				DrainI2E();
-			const u64 pos = m_iop.pos_pub.load(std::memory_order_acquire);
+			const u64 pos = sleeps && LAG_WAIT_RULE(1) ? ArmLineChange(m_iop.pos_pub) : m_iop.pos_pub.load(std::memory_order_acquire);
 			if (static_cast<s64>(cycle - pos) <= m_lag)
 			{
 				m_last_seen_iop_pos = pos;
 				reached = true;
 				break;
 			}
-			if ((iterations & (kSpinCheckInterval - 1)) == 0)
+			if (m_i2e.MayHaveItems())
+				DrainI2E();
+			else if (sleeps)
+				SleepUntilEvent();
+			if ((iterations & (check_interval - 1)) == 0)
 			{
 				if (ShouldStop())
 					break;
@@ -765,6 +813,9 @@ namespace IopThread
 		const auto begin = std::chrono::steady_clock::now();
 		bool sleeping = false;
 		u64 iterations = 0;
+		// As in LagSpin(): WFE until the IOP writes its line, held_gen is on it, or posts something.
+		const bool waits_for_line = m_params.lag_wait_sleeps;
+		const u32 check_interval = waits_for_line ? kSleepCheckInterval : kSpinCheckInterval;
 		for (;;)
 		{
 			if (sleeping)
@@ -772,9 +823,13 @@ namespace IopThread
 				m_hold_sleeps.Add();
 				std::this_thread::sleep_for(kPollSleep);
 			}
-			else
+			else if (!waits_for_line)
 			{
 				SpinHint();
+			}
+			else if (LAG_WAIT_RULE(1))
+			{
+				ArmLineChange(m_iop.pos_pub);
 			}
 			iterations++;
 			// Pairs with the release store in TryHold(): the IOP's state is visible from here.
@@ -782,12 +837,14 @@ namespace IopThread
 				break;
 			if (m_i2e.MayHaveItems())
 				DrainI2E();
+			else if (waits_for_line && !sleeping)
+				SleepUntilEvent();
 			if (sleeping)
 			{
 				if (iterations % kSleepingWakeInterval == 0)
 					WakeIfParked(WakeSite::SpinPeriodic);
 			}
-			else if ((iterations & (kSpinCheckInterval - 1)) == 0)
+			else if ((iterations & (check_interval - 1)) == 0)
 			{
 				WakeIfParked(WakeSite::SpinPeriodic);
 				if (may_sleep && std::chrono::steady_clock::now() - begin >= std::chrono::nanoseconds(SPIN_TIME_NS))
@@ -994,7 +1051,7 @@ namespace IopThread
 		s.lag_spins_idle = m_lag_spins_idle.Get();
 		s.lag_idle_stall_ns = m_lag_idle_stall_ns.Get();
 		s.idle_waits = m_idle_waits.Get();
-		s.idle_ns = m_idle_ns.Get();
+		s.idle_ns = static_cast<u64>(static_cast<double>(m_idle_ticks.Get()) * 1e9 / static_cast<double>(IdleTicksPerSecond()));
 		s.sleep_barrier_membarrier = m_use_membarrier ? 1 : 0;
 		return s;
 	}

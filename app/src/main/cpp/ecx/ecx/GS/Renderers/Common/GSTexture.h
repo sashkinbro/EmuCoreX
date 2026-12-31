@@ -111,6 +111,9 @@ protected:
 	// different purpose than texture cache ages, do not attempt to merge
 	u32 m_last_frame_used = 0;
 
+	// the queue of waiting draws that reads this texture (GSPassScheduler), 0 = none ever did
+	u64 m_waiting_reader = 0;
+
 	bool m_needs_mipmaps_generated = true;
 	ClearValue m_clear_value = {};
 
@@ -256,6 +259,9 @@ public:
 	// original clear/load state for Emit(). This bypasses the normal observer flush.
 	__fi void SetStateForDeferral(State state) { m_state = state; }
 
+	__fi u64 GetWaitingReader() const { return m_waiting_reader; }
+	__fi void SetWaitingReader(u64 queue) { m_waiting_reader = queue; }
+
 	__fi u32 GetLastFrameUsed() const { return m_last_frame_used; }
 	void SetLastFrameUsed(u32 frame) { m_last_frame_used = frame; }
 
@@ -304,7 +310,7 @@ public:
 	/// Calculates the pitch of a transfer.
 	u32 GetTransferPitch(u32 width, u32 pitch_align) const;
 
-	/// Calculates the size of the data you should transfer.
+	/// Calculates the size of the data you should transfer. copy_size is of one row; rows are GetMapPitch() apart.
 	void GetTransferSize(const GSVector4i& rc, u32* copy_offset, u32* copy_size, u32* copy_rows) const;
 
 	/// Queues a copy from the specified texture to this buffer.

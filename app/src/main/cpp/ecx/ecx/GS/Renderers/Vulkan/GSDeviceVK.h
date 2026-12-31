@@ -10,6 +10,10 @@
 #include "GS/Renderers/Common/GSVulkanRoadDevicePolicy.h"
 #include "GS/Renderers/Common/GSStreamRingMemoryPolicy.h"
 #include "GS/GSVector.h"
+#include "GS/Renderers/Vulkan/GSCommandPoolRecycler.h"
+#include "GS/Renderers/Vulkan/GSFrameDescriptorSets.h"
+#include "GS/Renderers/Vulkan/GSFrameHashCache.h"
+#include "GS/Renderers/Vulkan/GSRecentConstants.h"
 #include "GS/Renderers/Vulkan/GSTextureVK.h"
 #include "GS/Renderers/Vulkan/VKLoader.h"
 #include "GS/Renderers/Vulkan/VKStreamBuffer.h"
@@ -305,7 +309,22 @@ private:
 	void SubmitCommandBuffer(VKSwapChain* present_swap_chain);
 	// vkQueuePresentKHR + the follow-up acquire. Runs on the GS thread (sync) or the present thread.
 	void PresentSwapChain(VKSwapChain* swap_chain, VkQueue queue);
-	void EnqueueAsyncPresent(VKSwapChain* swap_chain);
+	// What the present thread does for one frame: ends the frame's buffers and submits them, then presents. Ending
+	// is where Adreno walks everything the frame recorded (6 % of the GS thread in Shadow of the Colossus).
+	struct PresentJob
+	{
+		VKSwapChain* swap_chain = nullptr; // null: only submit
+		std::array<VkCommandBuffer, 2> buffers{VK_NULL_HANDLE, VK_NULL_HANDLE};
+		u32 first_buffer = 0; // 1 when the init buffer is empty
+		VkFence fence = VK_NULL_HANDLE;
+		u64 fence_counter = 0; // 0: already submitted by the GS thread
+		u64 commands_end = 0; // where the frame ends in Vulkan::CommandThread
+	};
+	void EnqueueAsyncPresent(const PresentJob& job);
+	bool SubmitPresentJob(const PresentJob& job);
+	// Blocks until the present thread has handed the queued frame to the GPU. The frame's fence, its pool and the
+	// graphics queue belong to that thread until then, so every submit and fence wait here comes after this.
+	void DrainSubmit();
 	void PresentThreadMain();
 	VkQueue GetPresentThreadQueue() const { return m_async_present_queue != VK_NULL_HANDLE ? m_async_present_queue : m_present_queue; }
 	void StopPresentThread();
@@ -355,6 +374,9 @@ private:
 
 	bool CreateAllocator();
 	bool CreateCommandBuffers();
+	bool CreateCommandPoolSet(VkCommandPool* pool, std::array<VkCommandBuffer, 2>* buffers, const char* name);
+	bool StartPoolRecycler();
+	void StopPoolRecycler();
 	bool CreateGlobalDescriptorPool();
 
 	VkRenderPass CreateCachedRenderPass(RenderPassCacheKey key);
@@ -418,11 +440,13 @@ private:
 	{
 		std::size_t operator()(const TextureDescriptorKey& key) const noexcept
 		{
-			std::size_t hash = 0;
-			HashCombine(hash, key.layout, key.sampler);
+			// Looked up for almost every draw: one multiplication per word, and the high bits folded in at the end.
+			constexpr u64 MUL = 0x9E3779B97F4A7C15ull;
+			u64 hash = ((u64)key.layout * MUL) ^ (u64)key.sampler;
 			for (u32 i = 0; i < NUM_TFX_TEXTURES; i++)
-				HashCombine(hash, key.views[i], static_cast<u32>(key.layouts[i]));
-			return hash;
+				hash = ((hash ^ (hash >> 29)) * MUL) ^ (u64)key.views[i] ^ (static_cast<u64>(static_cast<u32>(key.layouts[i])) << 48);
+			hash = (hash ^ (hash >> 32)) * MUL;
+			return static_cast<std::size_t>(hash ^ (hash >> 32));
 		}
 	};
 
@@ -433,6 +457,7 @@ private:
 		// [0] - Init (upload) command buffer, [1] - draw command buffer
 		VkCommandPool command_pool = VK_NULL_HANDLE;
 		std::array<VkCommandBuffer, 2> command_buffers{VK_NULL_HANDLE, VK_NULL_HANDLE};
+		u32 recorded_draws = 0; // by the submission that is in the pool
 		VkFence fence = VK_NULL_HANDLE;
 		u64 fence_counter = 0;
 		s32 spin_id = -1;
@@ -443,11 +468,27 @@ private:
 		QueryState pipeline_statistics_query = QueryState::None;
 		VkDescriptorPool descriptor_pool = VK_NULL_HANDLE;
 		std::vector<VkDescriptorPool> extra_descriptor_pools;
-		u32 active_descriptor_pool = 0;
-		std::unordered_map<TextureDescriptorKey, VkDescriptorSet, TextureDescriptorKeyHash> texture_descriptor_cache;
+		u32 active_descriptor_pool = 0; // the one that still has room
+		GSFrameDescriptorSets<VkDescriptorSetLayout, VkDescriptorSet> descriptor_sets;
+		GSFrameHashCache<TextureDescriptorKey, VkDescriptorSet, TextureDescriptorKeyHash> texture_descriptor_cache;
+
+		void RestartDescriptors()
+		{
+			texture_descriptor_cache.Clear();
+			descriptor_sets.Restart();
+		}
 
 		std::vector<std::function<void()>> cleanup_resources;
 	};
+
+	struct CommandPoolSet
+	{
+		VkCommandPool pool = VK_NULL_HANDLE;
+		std::array<VkCommandBuffer, 2> buffers{VK_NULL_HANDLE, VK_NULL_HANDLE};
+	};
+	// Below this a reset is cheaper than waking a thread for it.
+	static constexpr u32 MIN_DRAWS_TO_RECYCLE = 32;
+	GSCommandPoolRecycler<CommandPoolSet> m_pool_recycler;
 
 	struct SpinResources
 	{
@@ -480,7 +521,13 @@ private:
 	std::mutex m_present_mutex;
 	std::condition_variable m_present_cv;
 	std::condition_variable m_present_done_cv;
-	VKSwapChain* m_present_job = nullptr;
+	PresentJob m_present_job;
+	bool m_present_queued = false;
+	// Fence counter of the frame the present thread has yet to submit, 0 when there is none.
+	std::atomic<u64> m_unsubmitted_counter{0};
+	bool m_test_async_submit = false; // submissions without a present take the present thread's road too
+	u64 m_rejected_counter = 0; // never submitted, so its fence would never signal
+	std::atomic<bool> m_present_submit_failed{false};
 	bool m_present_pending = false;
 	bool m_present_thread_exit = false;
 	u32 m_graphics_queue_family_index = 0;
@@ -876,11 +923,21 @@ private:
 	GSHWDrawConfig::VSConstantBuffer m_vs_cb_cache;
 	GSHWDrawConfig::VSPushConstants m_vs_pc_cache;
 	GSHWDrawConfig::PSConstantBuffer m_ps_cb_cache;
+	GSRecentConstants<GSHWDrawConfig::VSConstantBuffer> m_vs_cb_recent;
+	GSRecentConstants<GSHWDrawConfig::PSConstantBuffer> m_ps_cb_recent;
+#if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
+public:
+	static inline u64 s_constants_written = 0, s_constants_reused = 0;
+private:
+#endif
 
 	std::string m_tfx_source;
 	std::string GetTFXPipelineKeyFingerprint() const;
 
 	GSTexture* CreateSurface(GSTexture::Usage usage, int width, int height, int levels, GSTexture::Format format) override;
+#if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
+	void FillUnset(GSTexture* t) override;
+#endif
 
 	void DoMerge(GSTexture* sTex[3], GSVector4* sRect, GSTexture* dTex, GSVector4* dRect, const GSRegPMODE& PMODE,
 		const GSRegEXTBUF& EXTBUF, u32 c, const Filter filter) final;
@@ -1027,6 +1084,12 @@ public:
 	void TestStreamRingActivation(void (*check)(bool, const char*));
 	void TestBlendCarryPixels(void (*check)(bool, const char*));
 	void TestDrawRoad(void (*check)(bool, const char*));
+	void TestDescriptorBinding(void (*check)(bool, const char*));
+	void TestWeaveCapture(void (*check)(bool, const char*));
+	void TestHeldGeometry(void (*check)(bool, const char*));
+	void TestCommandPoolRecycling(void (*check)(bool, const char*));
+	void TestAsyncSubmit(void (*check)(bool, const char*));
+	void TestCommandThread(void (*check)(bool, const char*));
 	void TestRoadFamilies(void (*check)(bool, const char*));
 	void TestBlendConstant(void (*check)(bool, const char*));
 	void TestBlendConstantPixels(void (*check)(bool, const char*));
@@ -1127,6 +1190,8 @@ public:
 	bool BindDrawPipeline(const PipelineSelector& p);
 
 	void DoRenderHW(GSHWDrawConfig& config) override;
+	bool HoldDrawGeometry(GSHWDrawConfig& config) override;
+	void ReleaseDrawGeometry() override;
 	GSVulkanRoad::Identity GetRoadIdentity() const;
 	GSVulkanRoad::Capabilities GetRoadCapabilities(u32 push_count = 0) const;
 	void ConfigureTFXBlendPipeline(Vulkan::GraphicsPipelineBuilder& builder, const PipelineSelector& pipe,
@@ -1294,6 +1359,7 @@ private:
 	u8 m_blend_constant_color = 0;
 
 	std::array<GSTextureVK*, NUM_TFX_TEXTURES> m_tfx_textures{};
+	TextureDescriptorKey m_tfx_descriptor_key; // of the set for m_tfx_textures, but for what is dirty
 	VkSampler m_tfx_sampler = VK_NULL_HANDLE;
 	u32 m_tfx_sampler_sel = 0;
 	VkDescriptorSet m_tfx_ubo_descriptor_set = VK_NULL_HANDLE;

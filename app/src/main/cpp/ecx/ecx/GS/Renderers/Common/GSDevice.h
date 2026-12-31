@@ -1032,6 +1032,18 @@ struct alignas(16) GSHWDrawConfig
 			out.ztst = ZTST_ALWAYS;
 			return out;
 		}
+
+		/// For the first of two passes over the same pixels. The second has to find the depth and the
+		/// stencil that this one found: GREATER fails against the depth the pixel itself has written, and a
+		/// stencil that lets one pixel through is used up. So it leaves both to the second.
+		constexpr DepthStencilSelector BeforeAnotherPass() const
+		{
+			DepthStencilSelector out(key);
+			if (ztst == ZTST_GREATER)
+				out.zwe = 0;
+			out.date_one = 0;
+			return out;
+		}
 	};
 	struct ColorMaskSelector
 	{
@@ -1281,6 +1293,8 @@ struct alignas(16) GSHWDrawConfig
 	u32 nverts;           ///< Number of vertices
 	u32 nindices;         ///< Number of indices
 	u32 indices_per_prim; ///< Number of indices that make up one primitive
+	u32 first_vertex; ///< Where HoldDrawGeometry() has put them; verts and indices are null then
+	u32 first_index;
 	struct StencilCounter
 	{
 		bool enable;
@@ -1339,6 +1353,17 @@ struct alignas(16) GSHWDrawConfig
 	static_assert(sizeof(AlphaPass) == 24, "alpha pass is 24 bytes");
 
 	AlphaPass alpha_second_pass;
+
+	/// Adreno 8xx, Qualcomm's driver: when a draw that may drop its pixels in the shader leaves the write of their depth to
+	/// the fixed hardware, later draws of the same render pass sometimes test against the depth from before it, in blocks of
+	/// 4x4 pixels and more. When the shader writes the same depth itself, they do not.
+	void WriteDepthFromDiscardingShaders()
+	{
+		if (depth.zwe && ps.HasShaderDiscard())
+			ps.zwrite = 1;
+		if (alpha_second_pass.enable && alpha_second_pass.depth.zwe && alpha_second_pass.ps.HasShaderDiscard())
+			alpha_second_pass.ps.zwrite = 1;
+	}
 
 	struct BlendMultiPass
 	{
@@ -1466,7 +1491,6 @@ enum class GSFlushCause : u8
 	ConflictWar,   ///< Next draw writes a texture a queued draw samples.
 	CapDraws,      ///< Queue holds MAX_DRAWS records.
 	CapBytes,      ///< Vertex or index byte cap.
-	CapSampled,    ///< Sampled-texture set is full.
 	MaxRuns,       ///< All run slots are used and the next draw needs a new one.
 	AttachAlias,   ///< Next draw shares only one attachment with an open run.
 	TextureMutation, ///< Upload, clear, invalidate or recycle of a referenced texture.
@@ -1668,6 +1692,17 @@ protected:
 	bool m_flushing = false;
 	std::vector<GSTexture*> m_deferred_recycle;
 
+	// See WeaveCapture() below.
+	struct WeaveState;
+	std::unique_ptr<WeaveState> m_weave;
+	u64 m_weave_other = 0; // what was done apart from RenderHW()
+	u32 m_weave_draws = 0;
+	bool m_weave_plain = false;
+	bool m_weave_unseen = false;
+	bool m_weave_inside = false; // of RenderHW()
+	bool m_weave_capturing = false;
+	void RenderHWNow(GSHWDrawConfig& config, bool held = false);
+
 	void FlushDeferredDrawsImpl(GSFlushCause cause);
 	bool DeferredDrawsReference(const GSTexture* tex) const;
 
@@ -1716,6 +1751,12 @@ protected:
 protected:
 	// Entry point to the renderer-specific StretchRect code.
 	virtual void DoRenderHW(GSHWDrawConfig& config) = 0;
+
+	/// Puts the vertices and indices of a draw that waits straight where the GPU will read them, and notes the place
+	/// in it. False when there is no room without waiting: the queue keeps a copy then.
+	virtual bool HoldDrawGeometry(GSHWDrawConfig& config) { return false; }
+	/// All that was held is in the command buffer now.
+	virtual void ReleaseDrawGeometry() {}
 	virtual void DoStretchRect(GSTexture* sTex, const GSVector4& sRect, GSTexture* dTex, const GSVector4& dRect,
 		ShaderConvertSelector shader, Filter filter) = 0;
 	virtual void DoStretchRect(GSTexture* sTex, const GSVector4& sRect, const GSVector4& dRect,
@@ -1835,11 +1876,35 @@ public:
 
 	void FlushDeferredDraws(GSFlushCause cause = GSFlushCause::Other)
 	{
+		m_weave_other += !m_weave_inside;
 		if (m_deferred_draw_count != 0 && !m_flushing)
 			FlushDeferredDrawsImpl(cause);
 	}
 	void FlushDeferredDrawsFor(const GSTexture* tex);
 	bool DeferredDrawsWouldObserve(const GSTexture* tex) const;
+
+	/// A few draws that are kept and then drawn in turns, a range of each at a time (GSDrawWeave.h).
+	struct WeaveStep
+	{
+		u32 draw, first, count;
+	};
+	static constexpr u32 MAX_WEAVE_DRAWS = 12;
+	/// Whether a draw may be cut into ranges of its primitives.
+	bool CanWeave(const GSHWDrawConfig& config) const;
+	bool IsWeaveCapturing() const { return m_weave_capturing; }
+	/// True when a kept draw has the texture as a target or reads it.
+	bool WeaveReferences(const GSTexture* tex) const;
+	/// The renderer went all the way with a draw and found that its registers let nothing through.
+	void NoteUnseenDraw() { m_weave_unseen = true; }
+	/// True when since the last call there was one draw of that kind, or one that nobody sees, and nothing else.
+	bool WeaveSawOnePlainDraw();
+	/// From here on RenderHW() keeps the draw as number `draw`. EndWeaveCapture() is false when there was not
+	/// exactly one, or something else was done, or the indices are not those that were `given`
+	/// (where primitives got vertices of their own is another thing, then the steps are taken from the indices).
+	void BeginWeaveCapture(u32 draw);
+	bool EndWeaveCapture(const GSVertex* vertices, u32 vertex_count, const u16* indices, const u16* given, u32 index_count);
+	/// Draws the kept ones in steps, or only forgets them (`count` 0).
+	void RenderWeave(const WeaveStep* steps, u32 count);
 
 	void NotePresentHasNewFrame() { m_present_has_new_frame = true; }
 	void NotePresentGeometry(const GSVector4i& src,const GSVector4& dst,bool linear,bool plain){m_present_geometry={src,dst,linear,plain};}
@@ -1875,6 +1940,14 @@ public:
 	void ClearDepth(GSTexture* t, float d);
 	bool ProcessClearsBeforeCopy(GSTexture* sTex, GSTexture* dTex, const bool full_copy);
 	void InvalidateRenderTarget(GSTexture* t);
+#if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
+	/// Test only: what a target holds that nobody has filled yet (0: whatever the driver leaves there). A picture that
+	/// changes with it shows what it must not.
+	static inline u32 s_unset_content = 0;
+	static inline u32 s_refuse_to_hold = 0; ///< 1: the draws that wait keep copies of their own, n: every n-th one does
+	static inline u64 s_held_draws = 0;
+	virtual void FillUnset(GSTexture* t) {}
+#endif
 
 	virtual void PushDebugGroup(const char* fmt, ...) = 0;
 	virtual void PopDebugGroup() = 0;

@@ -128,6 +128,22 @@ public:
 	bool WriteTest(const GIFRegTEX0& TEX0, const GIFRegTEXCLUT& TEXCLUT);
 	void WriteDecision(const GIFRegTEX0& TEX0,const GIFRegTEXCLUT& TEXCLUT);
 	void WriteLoad(const GIFRegTEX0& TEX0,const GIFRegTEXCLUT& TEXCLUT);
+	/// Which palette is current and what may have touched it; the parser's half of the state.
+	struct Decision
+	{
+		WriteState write;
+		u32 cbp[2];
+	};
+	Decision GetDecision() const { return {m_write, {m_CBP[0], m_CBP[1]}}; }
+	void SetDecision(const Decision& d) { m_write = d.write; m_CBP[0] = d.cbp[0]; m_CBP[1] = d.cbp[1]; }
+	/// All that loads change: the palette memory and which load filled it.
+	struct Contents
+	{
+		Decision decision;
+		alignas(16) u8 memory[2048];
+	};
+	void Save(Contents& to) const;
+	void Restore(const Contents& from);
 	void Write(const GIFRegTEX0& TEX0, const GIFRegTEXCLUT& TEXCLUT);
 	void Read32(const GIFRegTEX0& TEX0, const GIFRegTEXA& TEXA);
 

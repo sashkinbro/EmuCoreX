@@ -69,6 +69,8 @@ namespace IopThread
 		/// Physical performance cores identified from microarchitecture or complete capacity /
 		/// frequency readings. Homogeneous CPUs use their own cores. 0 when topology is unknown.
 		u32 performance_cores = 0;
+		/// Physical cores outside that tier. 0 when the topology is unknown.
+		u32 slow_cores = 0;
 	};
 
 	/// The things about the running VM, other than the settings, that rule the IOP thread out.

@@ -39,123 +39,80 @@ REC_FUNC_DEL(MADDU1, _Rd_);
 
 #else
 
-template <bool WriteD, bool Upper>
+// Writes a result to HI, LO and Rd. Product: X0 is the 64-bit product; otherwise W0 is for LO and W2 for HI. A half of HI or
+// LO that nothing reads before it is written again is left out.
+template <bool WriteD, bool Upper, bool Product>
 static void recWritebackHILOExact(int info)
 {
-	// writeback low 32 bits, sign extended to 64 bits
-	bool eax_sign_extended = false;
+	constexpr u32 half = Upper ? EEINST_HILO_DEAD_HIGH : EEINST_HILO_DEAD_LOW;
+	const bool want_hi = EEINST_HILO_WANTED(XMMGPR_HI, half), want_lo = EEINST_HILO_WANTED(XMMGPR_LO, half);
 
-	// case 1: LO is already in an XMM - use the xmm
-	// case 2: LO is used as an XMM later in the block - use or allocate the XMM
-	// case 3: LO is used as a GPR later in the block - use XMM if upper, otherwise use GPR, so it can be renamed
-	// case 4: LO is already in a GPR - write to the GPR, or write to memory if upper
-	// case 4: LO is not used - writeback to memory
-
-	if constexpr (Upper)
-	{
-		// Upper-lane operations preserve the lower HI/LO halves. Flush and
-		// invalidate any full-width cached values before updating memory.
-		_deleteEEreg(XMMGPR_LO, 1);
-		_deleteEEreg(XMMGPR_HI, 1);
+	// Where HI or LO goes:
+	// case 1: it is in an XMM or used as one later in the block - use or allocate the XMM
+	// case 2: it is in a GPR or used as one later in the block - use the GPR, so it can be renamed
+	// case 3: it is not used - to memory
+	const auto write = [](int reg, s64 offset, const auto& extend) {
+		int xmm = -1, gpr = -1;
+		if constexpr (Upper)
+		{
+			// Keeps the low half. What is cached goes to memory before the high half there changes.
+			_deleteEEreg(reg, 1);
+		}
+		else
+		{
+			const bool used = EEINST_USEDTEST(reg);
+			xmm = used && EEINST_XMM_USEDTEST(reg) ? _allocGPRtoXMMreg(reg, MODE_READ | MODE_WRITE) : _checkXMMreg(XMMTYPE_GPRREG, reg, MODE_WRITE);
+			if (xmm < 0)
+				gpr = used ? _allocX86reg(X86TYPE_GPR, reg, MODE_WRITE) : _checkX86reg(X86TYPE_GPR, reg, MODE_WRITE);
+		}
 		recBeginOaknutEmit();
-		oakAsm->SXTW(OAK_XSCRATCH, oak::util::W0);
-		oakStore64(OAK_XSCRATCH, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, cpuRegs.LO.UD[1]))});
-		oakAsm->SXTW(OAK_XSCRATCH, oak::util::W2);
-		oakStore64(OAK_XSCRATCH, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, cpuRegs.HI.UD[1]))});
+		if (gpr >= 0)
+		{
+			const oak::XReg from = extend(oakXRegister(gpr));
+			if (from.index() != gpr)
+				oakAsm->MOV(oakXRegister(gpr), from);
+		}
+		else
+		{
+			const oak::XReg from = extend(OAK_XSCRATCH);
+			if (xmm >= 0)
+				oakAsm->INS(oakQRegister(xmm).Delem()[0], from);
+			else
+				oakStore64(from, {oak::util::X27, offset + (Upper ? 8 : 0)});
+		}
+		recEndOaknutEmit();
+	};
+
+	if (want_hi)
+	{
+		write(XMMGPR_HI, static_cast<s64>(offsetof(cpuRegistersPack, cpuRegs.HI)), [](oak::XReg to) {
+			if constexpr (Product)
+				oakAsm->ASR(to, oak::util::X0, 32);
+			else
+				oakAsm->SXTW(to, oak::util::W2);
+			return to;
+		});
+	}
+
+	const bool want_d = WriteD && _Rd_ && EEINST_LIVETEST(_Rd_);
+	const oak::XReg result = want_d && (info & PROCESS_EE_D) ? oakXRegister(EEREC_D) : oak::util::X0;
+	if (want_d)
+	{
+		recBeginOaknutEmit();
+		oakAsm->SXTW(result, oak::util::W0);
+		if (!(info & PROCESS_EE_D))
+			oakStore64(result, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, cpuRegs.GPR.r[_Rd_].UD[0]))});
 		recEndOaknutEmit();
 	}
 
-	if constexpr (!Upper)
+	if (want_lo)
 	{
-	if (EEINST_LIVETEST(XMMGPR_LO))
-	{
-		const bool loused = EEINST_USEDTEST(XMMGPR_LO);
-		const bool lousedxmm = loused && (Upper || EEINST_XMM_USEDTEST(XMMGPR_LO));
-		const int xmmlo = lousedxmm ? _allocGPRtoXMMreg(XMMGPR_LO, MODE_READ | MODE_WRITE) : _checkXMMreg(XMMTYPE_GPRREG, XMMGPR_LO, MODE_WRITE);
-		if (xmmlo >= 0)
-		{
-			recBeginOaknutEmit();
-			oakAsm->SXTW(oak::util::X0, oak::util::W0);
-			oakAsm->INS(oakQRegister(xmmlo).Delem()[static_cast<u8>(Upper)], oak::util::X0);
-			recEndOaknutEmit();
-		}
-		else
-		{
-			const int gprlo = Upper ? -1 : (loused ? _allocX86reg(X86TYPE_GPR, XMMGPR_LO, MODE_WRITE) : _checkX86reg(X86TYPE_GPR, XMMGPR_LO, MODE_WRITE));
-			if (gprlo >= 0)
-			{
-				recBeginOaknutEmit();
-				oakAsm->SXTW(oakXRegister(gprlo), oak::util::W0);
-				recEndOaknutEmit();
-			}
-			else
-			{
-				recBeginOaknutEmit();
-				oakAsm->SXTW(oak::util::X0, oak::util::W0);
-				eax_sign_extended = true;
-				oakStore64(oak::util::X0, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, cpuRegs.LO.UD[Upper]))});
-				recEndOaknutEmit();
-			}
-		}
-	}
-
-	if (EEINST_LIVETEST(XMMGPR_HI))
-	{
-		const bool hiused = EEINST_USEDTEST(XMMGPR_HI);
-		const bool hiusedxmm = hiused && (Upper || EEINST_XMM_USEDTEST(XMMGPR_HI));
-		const int xmmhi = hiusedxmm ? _allocGPRtoXMMreg(XMMGPR_HI, MODE_READ | MODE_WRITE) : _checkXMMreg(XMMTYPE_GPRREG, XMMGPR_HI, MODE_WRITE);
-		if (xmmhi >= 0)
-		{
-			recBeginOaknutEmit();
-			oakAsm->SXTW(oak::util::X2, oak::util::W2);
-			oakAsm->INS(oakQRegister(xmmhi).Delem()[static_cast<u8>(Upper)], oak::util::X2);
-			recEndOaknutEmit();
-		}
-		else
-		{
-			const int gprhi = Upper ? -1 : (hiused ? _allocX86reg(X86TYPE_GPR, XMMGPR_HI, MODE_WRITE) : _checkX86reg(X86TYPE_GPR, XMMGPR_HI, MODE_WRITE));
-			if (gprhi >= 0)
-			{
-				recBeginOaknutEmit();
-				oakAsm->SXTW(oakXRegister(gprhi), oak::util::W2);
-				recEndOaknutEmit();
-			}
-			else
-			{
-				recBeginOaknutEmit();
-				oakAsm->SXTW(oak::util::X2, oak::util::W2);
-				oakStore64(oak::util::X2, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, cpuRegs.HI.UD[Upper]))});
-				recEndOaknutEmit();
-			}
-		}
-	}
-	}
-
-	// writeback lo to Rd if present
-	if constexpr (WriteD)
-	{
-		if (_Rd_ && EEINST_LIVETEST(_Rd_))
-		{
-			// TODO: This can be made optimal by keeping it in an xmm.
-			// But currently the templates aren't hooked up for that - we'd need a "allow xmm" flag.
-			if (info & PROCESS_EE_D)
-			{
-				recBeginOaknutEmit();
-				if (eax_sign_extended)
-					oakAsm->MOV(oakXRegister(EEREC_D), oak::util::X0);
-				else
-					oakAsm->SXTW(oakXRegister(EEREC_D), oak::util::W0);
-				recEndOaknutEmit();
-			}
-			else
-			{
-				recBeginOaknutEmit();
-				if (!eax_sign_extended)
-					oakAsm->SXTW(oak::util::X0, oak::util::W0);
-				oakStore64(oak::util::X0, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, cpuRegs.GPR.r[_Rd_].UD[0]))});
-				recEndOaknutEmit();
-			}
-		}
+		write(XMMGPR_LO, static_cast<s64>(offsetof(cpuRegistersPack, cpuRegs.LO)), [&](oak::XReg to) {
+			if (want_d)
+				return result;
+			oakAsm->SXTW(to, oak::util::W0);
+			return to;
+		});
 	}
 }
 
@@ -279,76 +236,25 @@ static void recMULT_const()
 template <bool Signed, bool Upper, int Process>
 static void recMULTExact(int info)
 {
-	// TODO(Stenzek): Use MULX where available.
 	recBeginOaknutEmit();
-
-	if constexpr ((Process & PROCESS_CONSTS) != 0)
-	{
-		oakAsm->MOV(oak::util::W0, g_cpuConstRegs[_Rs_].UL[0]);
-		if (info & PROCESS_EE_T)
-		{
-			if constexpr (Signed)
-				oakAsm->SMULL(oak::util::X0, oak::util::W0, oakWRegister(EEREC_T));
-			else
-				oakAsm->UMULL(oak::util::X0, oak::util::W0, oakWRegister(EEREC_T));
-		}
+	const auto source = [info](int guest, u32 process, int cached, bool constant, oak::WReg scratch) {
+		if (constant)
+			oakAsm->MOV(scratch, g_cpuConstRegs[guest].UL[0]);
+		else if (info & process)
+			return oakWRegister(cached);
 		else
-		{
-			oakLoad32(oak::util::W4, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, cpuRegs.GPR.r[_Rt_].UL[0]))});
-			if constexpr (Signed)
-				oakAsm->SMULL(oak::util::X0, oak::util::W0, oak::util::W4);
-			else
-				oakAsm->UMULL(oak::util::X0, oak::util::W0, oak::util::W4);
-		}
-	}
-	else if constexpr ((Process & PROCESS_CONSTT) != 0)
-	{
-		oakAsm->MOV(oak::util::W0, g_cpuConstRegs[_Rt_].UL[0]);
-		if (info & PROCESS_EE_S)
-		{
-			if constexpr (Signed)
-				oakAsm->SMULL(oak::util::X0, oak::util::W0, oakWRegister(EEREC_S));
-			else
-				oakAsm->UMULL(oak::util::X0, oak::util::W0, oakWRegister(EEREC_S));
-		}
-		else
-		{
-			oakLoad32(oak::util::W4, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, cpuRegs.GPR.r[_Rs_].UL[0]))});
-			if constexpr (Signed)
-				oakAsm->SMULL(oak::util::X0, oak::util::W0, oak::util::W4);
-			else
-				oakAsm->UMULL(oak::util::X0, oak::util::W0, oak::util::W4);
-		}
-	}
+			oakLoad32(scratch, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, cpuRegs.GPR.r[guest].UL[0]))});
+		return scratch;
+	};
+	const oak::WReg t = source(_Rt_, PROCESS_EE_T, EEREC_T, (Process & PROCESS_CONSTT) != 0, oak::util::W0);
+	const oak::WReg s = source(_Rs_, PROCESS_EE_S, EEREC_S, (Process & PROCESS_CONSTS) != 0, oak::util::W4);
+	if constexpr (Signed)
+		oakAsm->SMULL(oak::util::X0, t, s);
 	else
-	{
-		// S is more likely to be in a register than T (so put T in eax).
-		if (info & PROCESS_EE_T)
-			oakAsm->MOV(oak::util::W0, oakWRegister(EEREC_T));
-		else
-			oakLoad32(oak::util::W0, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, cpuRegs.GPR.r[_Rt_].UL[0]))});
-
-		if (info & PROCESS_EE_S)
-		{
-			if constexpr (Signed)
-				oakAsm->SMULL(oak::util::X0, oak::util::W0, oakWRegister(EEREC_S));
-			else
-				oakAsm->UMULL(oak::util::X0, oak::util::W0, oakWRegister(EEREC_S));
-		}
-		else
-		{
-			oakLoad32(oak::util::W4, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, cpuRegs.GPR.r[_Rs_].UL[0]))});
-			if constexpr (Signed)
-				oakAsm->SMULL(oak::util::X0, oak::util::W0, oak::util::W4);
-			else
-				oakAsm->UMULL(oak::util::X0, oak::util::W0, oak::util::W4);
-		}
-	}
-	oakAsm->LSR(oak::util::X2, oak::util::X0, 32);
-
+		oakAsm->UMULL(oak::util::X0, t, s);
 	recEndOaknutEmit();
 
-	recWritebackHILOExact<true, Upper>(info);
+	recWritebackHILOExact<true, Upper, true>(info);
 }
 
 static void recMULT_emit_oaknut(int info)
@@ -551,7 +457,7 @@ static void recMoveGPRtoOakW(oak::WReg to, int fromgpr)
 		return;
 	}
 
-	const int gprreg = _checkX86reg(X86TYPE_GPR, fromgpr, MODE_READ);
+	const int gprreg = _checkX86reg(X86TYPE_GPR, fromgpr, MODE_READ | MODE_LOW32);
 	if (gprreg >= 0)
 	{
 		oakAsm->MOV(to, oakWRegister(gprreg));
@@ -645,7 +551,7 @@ static void recDIVExact(int info)
 	recEndOaknutEmit();
 
 	// need to execute regardless of bad divide
-	recWritebackHILOExact<false, Upper>(info);
+	recWritebackHILOExact<false, Upper, false>(info);
 }
 
 static void recDIV_emit_oaknut(int info)
@@ -849,10 +755,14 @@ static void writeBackMAddToHiLoRd()
 	oakAsm->SXTW(oak::util::X0, oak::util::W0);
 	if (_Rd_)
 		oakStore64(oak::util::X0, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, cpuRegs.GPR.r[_Rd_].UD[0]))});
-	oakStore64(oak::util::X0, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, cpuRegs.LO.UD[HiloID]))});
-
-	oakAsm->SXTW(oak::util::X0, oak::util::W2);
-	oakStore64(oak::util::X0, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, cpuRegs.HI.UD[HiloID]))});
+	constexpr u32 half = HiloID ? EEINST_HILO_DEAD_HIGH : EEINST_HILO_DEAD_LOW;
+	if (EEINST_HILO_WANTED(XMMGPR_LO, half))
+		oakStore64(oak::util::X0, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, cpuRegs.LO.UD[HiloID]))});
+	if (EEINST_HILO_WANTED(XMMGPR_HI, half))
+	{
+		oakAsm->SXTW(oak::util::X0, oak::util::W2);
+		oakStore64(oak::util::X0, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, cpuRegs.HI.UD[HiloID]))});
+	}
 
 	recEndOaknutEmit();
 }

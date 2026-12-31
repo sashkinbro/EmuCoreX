@@ -178,6 +178,8 @@ protected:
 	{
 		uptr site;
 		uptr unlinked;
+		bool tested; // the branch before `site` leaves for `unlinked` when an event is due, see PatchTestedExit
+		bool follows; // no jump: the code of the target begins at `site`, see LinkFollowing
 	};
 	typedef std::multimap<u32, LinkSite>::iterator linkiter_t;
 
@@ -207,6 +209,28 @@ public:
 	{
 		return link.unlinked ? link.unlinked : dispatcher_reg ? dispatcher_reg : recompiler;
 	}
+
+	// An exit is `b.pl unlinked` for an event that is due, then a jump to the target. While the target is close, one branch
+	// does for both: `b.mi target`, with the jump behind it leading to `unlinked`. Both words are always written.
+	static void PatchTestedExit(uptr site, uptr unlinked, uptr target);
+
+	static void Patch(const LinkSite& link, uptr target)
+	{
+		if (link.follows)
+		{
+			if (target != link.site)
+				oakEmitJmpPtr(reinterpret_cast<void*>(link.site), reinterpret_cast<const void*>(target), true);
+		}
+		else if (link.tested)
+			PatchTestedExit(link.site, link.unlinked, target);
+		else
+			oakPatchBranchPreserveLink(reinterpret_cast<void*>(link.site), reinterpret_cast<const void*>(target), true);
+	}
+
+#if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
+	static inline bool s_oracleKeepBranch = false; // the oracles want to notice an exit that stays with a removed block
+	static inline u64 s_oracleShortExits = 0;
+#endif
 
 	void SetDispatcherReg(const void *dispatcher_reg_)
 	{
@@ -259,28 +283,29 @@ public:
 		{
 			pxAssert(idx <= last);
 
-			//u32 startpc = blocks[idx].startpc;
-			auto range = links.equal_range(blocks[idx].startpc);
-			for (auto i = range.first; i != range.second; ++i) {
-//                *(u32 *) i->second = recompiler - (i->second + 4);
-                oakPatchBranchPreserveLink((void*)i->second.site, (void*)(i->second.unlinked ? i->second.unlinked : recompiler), true);
-            }
-
-			if (blocks[idx].backedge_site && blocks[idx].backedge_stub)
-			{
-				oakEmitJmpPtr(reinterpret_cast<void*>(blocks[idx].backedge_site),
-					reinterpret_cast<const void*>(blocks[idx].backedge_stub), true);
-			}
-
 			if (IsDevBuild)
 			{
 				// Clear the first instruction to 0xcc (breakpoint), as a way to assert if some
 				// static jumps get left behind to this block.  Note: Do not clear more than the
 				// first byte, since this code is called during exception handlers and event handlers
 				// both of which expect to be able to return to the recompiled code.
+				// Before the links: a call right before this block gets its jump there.
 
 				BASEBLOCKEX effu(blocks[idx]);
 				memset((void*)effu.fnptr, 0xcc, 1);
+			}
+
+			//u32 startpc = blocks[idx].startpc;
+			auto range = links.equal_range(blocks[idx].startpc);
+			for (auto i = range.first; i != range.second; ++i) {
+//                *(u32 *) i->second = recompiler - (i->second + 4);
+                Patch(i->second, i->second.unlinked ? i->second.unlinked : recompiler);
+            }
+
+			if (blocks[idx].backedge_site && blocks[idx].backedge_stub)
+			{
+				oakEmitJmpPtr(reinterpret_cast<void*>(blocks[idx].backedge_site),
+					reinterpret_cast<const void*>(blocks[idx].backedge_stub), true);
 			}
 		} while (idx++ < last);
 
@@ -298,8 +323,7 @@ public:
 				// DispatcherReg so an in-flight return landing on a removed caller safely
 				// dispatches cpuRegs.pc instead of jumping to a stale target or tripping
 				// recRecompile's JITCompile assert.
-				oakPatchBranchPreserveLink(reinterpret_cast<void*>(link->first),
-					reinterpret_cast<const void*>(RetiredTarget(link->second->second)), true);
+				Patch(link->second->second, RetiredTarget(link->second->second));
 				links.erase(link->second);
 				link = source_links.erase(link);
 			}
@@ -310,8 +334,7 @@ public:
 				for (auto link = source_links.lower_bound(cold_begin);
 					link != source_links.end() && link->first < cold_end;)
 				{
-					oakPatchBranchPreserveLink(reinterpret_cast<void*>(link->first),
-						reinterpret_cast<const void*>(RetiredTarget(link->second->second)), true);
+					Patch(link->second->second, RetiredTarget(link->second->second));
 					links.erase(link->second);
 					link = source_links.erase(link);
 				}
@@ -320,8 +343,12 @@ public:
 		blocks.erase(first, last + 1);
 	}
 
-	void Link(u32 pc, s32* jumpptr, const void* unlinked = nullptr);
+	void Link(u32 pc, s32* jumpptr, const void* unlinked = nullptr, bool tested = false);
 	void LinkCall(u32 pc, s32* jumpptr, const void* unlinked = nullptr);
+	// The block for `pc`, compiled next, begins at `site`, where the block before it comes to its end or a call of it returns
+	// to. Once that code is removed, a jump takes the place of its first instruction. The link outlives the block before
+	// it: calls which that one made may still be under way.
+	void LinkFollowing(u32 pc, u8* site, const void* unlinked);
 
 	__fi void Reset()
 	{

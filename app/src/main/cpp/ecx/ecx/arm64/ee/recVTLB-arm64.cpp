@@ -830,6 +830,90 @@ int vtlb_DynGenReadNonQuad(u32 bits, bool sign, bool xmm, int addr_reg, vtlb_Rea
 // recompiler if the TLB is changed.
 //
 #if defined(ARCH_ARM64) && defined(__ANDROID__)
+// `scaled` and `unscaled` are the two forms of one instruction with a displacement.
+template <u32 kSize, typename Reg, typename Scaled, typename Unscaled>
+static void vtlbPointerAccess(Reg reg, int pointer, s32 offset, Scaled scaled, Unscaled unscaled)
+{
+	constexpr size_t kShift = std::countr_zero(kSize);
+	const oak::XReg base = oakXRegister(pointer);
+	if (offset >= 0 && offset % static_cast<s32>(kSize) == 0)
+		scaled(reg, base, oak::POffset<12 + kShift, kShift>(offset));
+	else
+		unscaled(reg, base, oak::SOffset<9, 0>(offset));
+}
+#define POINTER_ACCESS(size, scaled, unscaled, reg) \
+	vtlbPointerAccess<size>(reg, pointer, offset, [](auto r, auto b, auto o) { oakAsm->scaled(r, b, o); }, \
+		[](auto r, auto b, auto o) { oakAsm->unscaled(r, b, o); })
+
+int vtlb_DynGenReadPointer(u32 bits, bool sign, bool xmm, int pointer, s32 offset, vtlb_ReadRegAllocCallback dest_reg_alloc)
+{
+	const int dest = dest_reg_alloc();
+	const u8* const code = oakGetCurrentCodePointer();
+	recBeginOaknutEmit();
+	const oak::XReg x = oakXRegister(xmm ? 0 : dest);
+	switch (bits)
+	{
+		case 8:
+			if (sign)
+				POINTER_ACCESS(1, LDRSB, LDURSB, x);
+			else
+				POINTER_ACCESS(1, LDRB, LDURB, x.toW());
+			break;
+		case 16:
+			if (sign)
+				POINTER_ACCESS(2, LDRSH, LDURSH, x);
+			else
+				POINTER_ACCESS(2, LDRH, LDURH, x.toW());
+			break;
+		case 32:
+			if (xmm)
+				POINTER_ACCESS(4, LDR, LDUR, oakSRegister(dest));
+			else if (sign)
+				POINTER_ACCESS(4, LDRSW, LDURSW, x);
+			else
+				POINTER_ACCESS(4, LDR, LDUR, x.toW());
+			break;
+		case 64:
+			POINTER_ACCESS(8, LDR, LDUR, x);
+			break;
+		case 128:
+			POINTER_ACCESS(16, LDR, LDUR, oakQRegister(dest));
+			break;
+		jNO_DEFAULT
+	}
+	recEndOaknutEmit();
+	pxAssert(oakGetCurrentCodePointer() - code == 4);
+	vtlb_AddLoadStoreInfo((uptr)code, 4, GetCurrentGuestPC(), GetAllocatedGPRBitmask(), GetAllocatedXMMBitmask(),
+		static_cast<u8>(pointer), static_cast<u8>(dest), static_cast<u8>(bits), sign, true, xmm, true, offset);
+	return dest;
+}
+
+void vtlb_DynGenWritePointer(u32 bits, bool xmm, int pointer, s32 offset, int value_reg)
+{
+	const u8* const code = oakGetCurrentCodePointer();
+	recBeginOaknutEmit();
+	const oak::XReg x = oakXRegister(xmm ? 0 : value_reg);
+	switch (bits)
+	{
+		case 8: POINTER_ACCESS(1, STRB, STURB, x.toW()); break;
+		case 16: POINTER_ACCESS(2, STRH, STURH, x.toW()); break;
+		case 32:
+			if (xmm)
+				POINTER_ACCESS(4, STR, STUR, oakSRegister(value_reg));
+			else
+				POINTER_ACCESS(4, STR, STUR, x.toW());
+			break;
+		case 64: POINTER_ACCESS(8, STR, STUR, x); break;
+		case 128: POINTER_ACCESS(16, STR, STUR, oakQRegister(value_reg)); break;
+		jNO_DEFAULT
+	}
+	recEndOaknutEmit();
+	pxAssert(oakGetCurrentCodePointer() - code == 4);
+	vtlb_AddLoadStoreInfo((uptr)code, 4, GetCurrentGuestPC(), GetAllocatedGPRBitmask(), GetAllocatedXMMBitmask(),
+		static_cast<u8>(pointer), static_cast<u8>(value_reg), static_cast<u8>(bits), false, false, xmm, true, offset);
+}
+#undef POINTER_ACCESS
+
 int vtlb_DynGenRead64ForUnalignedStore(int address_register, int shift_register)
 {
 	pxAssert(CHECK_FASTMEM && !vtlb_IsFaultingPC(GetCurrentGuestPC()));
@@ -1409,7 +1493,7 @@ void vtlb_DynV2P()
 static void DynBackpatchLoadStoreImpl(uptr code_address, u32 code_size, u32 guest_pc, u32 guest_addr,
 	u32 gpr_bitmask, u32 fpr_bitmask, u8 address_register, u8 data_register,
 	u8 size_in_bits, bool is_signed, bool is_load, bool is_xmm, bool ir_fastmem_load,
-	bool ir_delay_slot = false, u8 merge_shift_register = 0xff)
+	bool ir_delay_slot = false, u8 merge_shift_register = 0xff, bool is_pointer = false, s32 offset = 0)
 {
 	static constexpr u32 GPR_SIZE = 8;
 	static constexpr u32 XMM_SIZE = 16;
@@ -1466,6 +1550,22 @@ static void DynBackpatchLoadStoreImpl(uptr code_address, u32 code_size, u32 gues
             }
         }
         recEndOaknutEmit();
+	}
+
+	if (is_pointer)
+	{
+		// Back to the guest address.
+		pxAssert(data_register != EE_HOST_RCX || is_load || is_xmm);
+#if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
+		if (EmuCoreXOraclePointerRule(2))
+			offset = 0;
+#endif
+		recBeginOaknutEmit();
+		oakAsm->SUB(oak::util::X1, oakXRegister(address_register), oak::util::X19);
+		if (offset != 0)
+			oakAddSignedImm(oak::util::W1, oak::util::W1, offset, OAK_WSCRATCH);
+		recEndOaknutEmit();
+		address_register = EE_HOST_RCX;
 	}
 
 	if (is_load)
@@ -1566,11 +1666,11 @@ static void DynBackpatchLoadStoreImpl(uptr code_address, u32 code_size, u32 gues
 
 void vtlb_DynBackpatchLoadStore(uptr code_address, u32 code_size, u32 guest_pc, u32 guest_addr,
 	u32 gpr_bitmask, u32 fpr_bitmask, u8 address_register, u8 data_register,
-	u8 size_in_bits, bool is_signed, bool is_load, bool is_xmm)
+	u8 size_in_bits, bool is_signed, bool is_load, bool is_xmm, bool is_pointer, s32 offset)
 {
 	DynBackpatchLoadStoreImpl(code_address, code_size, guest_pc, guest_addr,
 		gpr_bitmask, fpr_bitmask, address_register, data_register, size_in_bits,
-		is_signed, is_load, is_xmm, false);
+		is_signed, is_load, is_xmm, false, false, 0xff, is_pointer, offset);
 }
 
 #if defined(ARCH_ARM64) && defined(__ANDROID__)

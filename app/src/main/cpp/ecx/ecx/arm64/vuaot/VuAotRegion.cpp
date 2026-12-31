@@ -112,6 +112,8 @@ namespace vuaot
 			return true;
 		}
 
+		a64::Condition Not(a64::Condition c) { return static_cast<a64::Condition>(static_cast<int>(c) ^ 1); }
+
 		a64::Condition BranchCond(u32 kind)
 		{
 			switch (kind)
@@ -163,6 +165,12 @@ namespace vuaot
 			// Checkpoints: what a bail to microVU's block for this node needs exact (see
 			// ComputeHandoffMasks). All variables unless the ring instances the block hides are dead.
 			LiveSet bailMask;
+			// With the flag hack microVU goes on from a bail in any variant of the next block, whatever instance that one takes
+			// for the newest (Moves): the bail puts the newest into every instance nobody wants for itself.
+			u8 bailCopies = 0;
+			// The newest STATUS instance is only wanted on the ways out behind this node, which make it
+			// themselves (RegionTier::lazyHead).
+			bool lazyHead = false;
 			int map = 0;
 			int taken = 0x7fffffff, fall = 0x7fffffff; // >= 0: node; < 0: exit -(k+1)
 			std::vector<std::pair<u32, int>> jumps;    // JR/JALR: recorded target PC -> node / exit
@@ -180,6 +188,8 @@ namespace vuaot
 			// and nothing else: the region's analyses and its code see only its representative.
 			int rep = 0;
 			bool alias = false;
+			// A loop of one block: `twin` runs its rounds while another one follows for certain, `twinOf` is the way back (AddTwins).
+			int twin = -1, twinOf = -1;
 		};
 		struct Exit
 		{
@@ -192,9 +202,48 @@ namespace vuaot
 		struct Edge // a link between nodes of different home maps
 		{
 			int map, to;
+			int moved; // >= 0: the link also moves the newest STATUS instance from there (Moves)
 			std::unique_ptr<a64::Label> label;
 		};
 		std::vector<Edge> edges_;
+		struct HeadExit // a link out of the region that makes the newest STATUS instance first
+		{
+			int from, target;
+			std::unique_ptr<a64::Label> label;
+		};
+		std::vector<HeadExit> headExits_;
+		bool LazyHead(const Node& n) const { return acc_ && t_.lazyHead && RegionTier::headMutation >= 0 && n.br.endKind != BlockEnd::EBit && !JumpsAtRunTime(n); }
+		void EmitHead(int instance);
+		// With the flag hack a block is found by a key without its place in the STATUS ring, so the block at the other end
+		// of a link may take another instance for the newest than the one that is. microVU goes on from an older one then;
+		// here the newest goes to where the block takes it from.
+		bool Moves(const Node& n, int t) const
+		{
+			return t >= 0 && t != 0x7fffffff && RegionTier::headMutation != 4 && n.fn.statusHeadOut >= 0 && nodes_[t]->fn.statusHead >= 0 &&
+				   nodes_[t]->fn.statusHead != n.fn.statusHeadOut;
+		}
+		// What is wanted at the head of t, seen from the end of n. With the accumulators the link makes the instance itself.
+		LiveSet OverLink(const Node& n, int t, LiveSet wanted, bool made) const
+		{
+			if (Moves(n, t) && wanted.test(ir::var::S(static_cast<u32>(nodes_[t]->fn.statusHead))))
+			{
+				wanted.reset(ir::var::S(static_cast<u32>(nodes_[t]->fn.statusHead)));
+				if (!made)
+					wanted.set(ir::var::S(static_cast<u32>(n.fn.statusHeadOut)));
+			}
+			return wanted;
+		}
+		bool LazyBails() const { return acc_ && t_.lazyHead && RegionTier::headMutation >= 0; }
+		// Whether the link has to do it: somebody behind it reads the instance where the block has it.
+		bool MovesLive(const Node& n, int t) const
+		{
+			if (!Moves(n, t))
+				return false;
+			const Node& to = *nodes_[t];
+			const u32 s = ir::var::S(static_cast<u32>(to.fn.statusHead));
+			return to.liveIn.test(s) || (to.checkpoint && to.bailMask.test(s) && !LazyBails());
+		}
+		void EmitMove(int from, int to);
 
 		RegionTier& t_;
 		const MvuEmitEnv& env_;
@@ -247,12 +296,18 @@ namespace vuaot
 		void ChooseWMem(const std::vector<u32>& weight);
 		void PlanChecks();
 		void MergeVariants();
+		void AddTwins();
+		void DropTwins();
+		void EmitTwinTest(const Node& n, a64::Label& own, bool head);
+		void EmitTwin(const Node& n);
 		static u64 CodeHash(const Node& n);
 		static bool SameCode(const Node& a, const Node& b);
 		bool JumpsAtRunTime(const Node& n) const { return n.br.endKind == BlockEnd::Jump && n.taken == 0x7fffffff; }
 		void ScanUseDef(Node& n) const;
 		void ComputeHandoffMasks();
 		void ComputeLiveness();
+		u8 WalkCurrentStatus(Node& n, u8 out, bool relax);
+		void RelaxStatus();
 		bool WantsAcc() const;
 		void FindLoops(std::vector<int>& comp, std::vector<u8>& cyclic, int& ncomp) const;
 		void ComputeDirty();
@@ -263,8 +318,97 @@ namespace vuaot
 		void EmitJump(int idx);
 		std::vector<int> pendingJumps_; // JR nodes whose recorded targets are resolved after the static walk
 		void Jump(int from, int target, int next);
-		a64::Label* Target(int from, int target);
+		a64::Label* Target(int from, int target, bool arrived = false); // arrived: the newest STATUS instance was moved already
 	};
+
+	// Whether a value of a node is a few integer operations on what comes in: then the node's head can have it, and before the
+	// node runs it is known what it will be. `left`: how many operations it may still be.
+	static bool KnownAtHead(const ir::Function& f, ir::ValueId v, int& left)
+	{
+		using namespace ir;
+		const Inst& x = f.insts[v];
+		switch (x.op)
+		{
+			case Op::LiveIn:
+				return (x.var >= var::VI(1) && x.var <= var::VI(15)) || x.var == var::VIBACKUP;
+			case Op::IConst:
+				return true;
+			case Op::IAlu:
+			case Op::IncVI:
+			case Op::Cond:
+				if (--left < 0)
+					return false;
+				for (ValueId a : x.args)
+					if (a && !KnownAtHead(f, a, left))
+						return false;
+				return true;
+			default:
+				return false;
+		}
+	}
+
+	// ... and its low 16 bits there (what is above them is anything), with W0 to W7 free.
+	static int EmitAtHead(const ir::Function& f, ir::ValueId v, const HomeMap& homes, const LowerEnv& le, int& next)
+	{
+		using namespace ir;
+		const Inst& x = f.insts[v];
+		if (x.op == Op::LiveIn && homes.home[x.var].kind == HomeKind::GReg)
+			return homes.home[x.var].reg;
+		const auto fresh = [&] {
+			pxAssertRel(next < 8, "vu-aot region: too many operations for a node's head");
+			return next++;
+		};
+		if (x.op == Op::LiveIn)
+		{
+			const int d = fresh();
+			if (x.var == var::VIBACKUP)
+				armAsm->Ldr(W(d), a64::MemOperand(a64::x24, le.offVIbackup));
+			else
+				armAsm->Ldrh(W(d), a64::MemOperand(a64::x19, static_cast<s32>(offsetof(VURegs, VI) + (x.var - var::VI(0)) * sizeof(REG_VI))));
+			return d;
+		}
+		if (x.op == Op::IConst)
+		{
+			const int d = fresh();
+			armAsm->Mov(W(d), static_cast<u32>(x.imm));
+			return d;
+		}
+		const int a = EmitAtHead(f, x.args[0], homes, le, next);
+		if (x.op == Op::Cond && (x.args.size() < 2 || !x.args[1]))
+			return a;
+		if (x.op == Op::IncVI)
+		{
+			const int d = fresh();
+			if (x.imm > 0)
+				armAsm->Add(W(d), W(a), 1);
+			else
+				armAsm->Sub(W(d), W(a), 1);
+			return d;
+		}
+		const LOp op = static_cast<LOp>(x.sub);
+		if (x.op == Op::IAlu && op != LOp::IADD && op != LOp::ISUB && op != LOp::IAND && op != LOp::IOR)
+		{
+			const int d = fresh();
+			if (op == LOp::ISUBIU)
+				armAsm->Sub(W(d), W(a), static_cast<u32>(x.imm));
+			else
+				armAsm->Add(W(d), W(a), static_cast<u32>(x.imm));
+			return d;
+		}
+		const int b = EmitAtHead(f, x.args[1], homes, le, next);
+		const int d = fresh();
+		if (x.op == Op::Cond)
+			armAsm->Eor(W(d), W(a), W(b));
+		else if (op == LOp::IADD)
+			armAsm->Add(W(d), W(a), W(b));
+		else if (op == LOp::ISUB)
+			armAsm->Sub(W(d), W(a), W(b));
+		else if (op == LOp::IAND)
+			armAsm->And(W(d), W(a), W(b));
+		else
+			armAsm->Orr(W(d), W(a), W(b));
+		return d;
+	}
 
 	// microVU's normBranchCompile / condBranch: search, else compile now.
 	int RegionBuilder::Visit(u32 pc, const PipeState& st)
@@ -736,7 +880,7 @@ namespace vuaot
 				const auto edge = [&](int t) {
 					if (t == 0x7fffffff)
 						return;
-					o |= (t < 0) ? ring : in[t];
+					o |= (t < 0) ? ring : OverLink(n, t, in[t], false);
 				};
 				if (n.br.endKind == BlockEnd::EBit)
 					o = n.fn.end.valid ? EndRingBits(n.fn.end) : ring;
@@ -764,6 +908,7 @@ namespace vuaot
 		{
 			Node& n = *nodes_[i];
 			n.bailMask.set();
+			n.bailCopies = 0;
 			if (!n.checkpoint || !t_.handoffLiveness)
 				continue;
 			LiveSet need = in[i];
@@ -779,7 +924,155 @@ namespace vuaot
 					break;
 			}
 			n.bailMask = ~ring | need;
+			if (n.fn.statusHead < 0 || !env_.flagHack || RegionTier::headMutation == 5)
+				continue;
+			for (u32 s = 0; s < 4; s++)
+				if (static_cast<int>(s) != n.fn.statusHead && !in[i].test(ir::var::S(s)))
+					n.bailCopies |= static_cast<u8>(1u << s);
+			n.bailMask.set(ir::var::S(static_cast<u32>(n.fn.statusHead)));
 		}
+	}
+
+	// One node of RelaxStatus, backwards: which of the four STATUS instances have to come in with
+	// a right current half when those of `out` have to leave with one (bit k: instance k). With
+	// `relax` the updates whose current half nobody reads become sticky-only ones.
+	u8 RegionBuilder::WalkCurrentStatus(Node& n, u8 out, bool relax)
+	{
+		using namespace ir;
+		Function& f = n.fn;
+		static thread_local std::vector<u8> need;
+		need.assign(f.insts.size(), 0);
+		u8 in = 0;
+		for (size_t b = f.blocks.size(); b-- > 0;)
+		{
+			const Block& bl = f.blocks[b];
+			if (bl.node < 0)
+				continue;
+			for (size_t i = bl.insts.size(); i-- > 0;)
+			{
+				const ValueId id = bl.insts[i];
+				Inst& x = f.insts[id];
+				size_t from = 0;
+				switch (x.op)
+				{
+					case Op::Leave:
+						for (size_t k = 0; k < x.args.size(); k++)
+						{
+							bool wanted = true;
+							for (u32 s = 0; s < 4; s++)
+								if (k == var::S(s))
+								{
+									wanted = (out >> s) & 1;
+									if (wanted && !x.args[k])
+										in |= static_cast<u8>(1u << s); // the instance passes through
+								}
+							if (wanted)
+								need[x.args[k]] = 1;
+						}
+						continue;
+					case Op::StatusUpd:
+						if (x.imm & 1)
+						{
+							if (!need[id] && relax)
+							{
+								x.imm &= ~1;
+								t_.NoteStatusRelaxed();
+							}
+						}
+						else if (need[id])
+							need[x.args[0]] = 1;
+						from = 1;
+						break;
+					case Op::StatusDiv:
+					case Op::StatusSet:
+						if (need[id])
+							need[x.args[0]] = 1;
+						from = 1;
+						break;
+					case Op::FlagRead:
+						// (an FSAND of sticky bits alone reads nothing of the current half)
+						if (static_cast<LOp>(x.sub) == LOp::FSAND && !(x.imm & 0x3f))
+							from = 1;
+						if (RegionTier::statusMutation == 1)
+							from = 1;
+						break;
+					default:
+						break;
+				}
+				for (size_t k = from; k < x.args.size(); k++)
+					need[x.args[k]] = 1;
+			}
+		}
+		for (size_t v = 1; v < f.insts.size(); v++)
+			if (need[v] && f.insts[v].op == Op::LiveIn)
+				for (u32 s = 0; s < 4; s++)
+					if (f.insts[v].var == var::S(s))
+						in |= static_cast<u8>(1u << s);
+		return in;
+	}
+
+	// A STATUS update has two halves: the current flags of its own result, and the sticky ones,
+	// which only collect. microVU keeps the current half right in the last updates of every block
+	// (the next one may read it, and links are made block by block). Here the readers are known:
+	// an FSAND / FSEQ / FSOR in some node, an exit to microVU and a program end (the instance it
+	// leaves). An update whose current half is overwritten on every path before any of them only
+	// has to collect, which the accumulators do in three or four instructions, not twenty.
+	//
+	// A bail at a checkpoint goes on in microVU's code for the same blocks, so it reads what the
+	// nodes from there read (as in ComputeHandoffMasks). The sticky half, and the divide's bits
+	// above both, are the same either way.
+	void RegionBuilder::RelaxStatus()
+	{
+		using namespace ir;
+		if (!t_.relaxStatus || RegionTier::statusMutation < 0)
+			return;
+		const size_t NN = nodes_.size();
+		std::vector<u8> in(NN, 0), out(NN, 0);
+		const u8 exits = RegionTier::statusMutation == 2 ? 0 : 15;
+		for (bool changed = true; changed;)
+		{
+			changed = false;
+			for (size_t ii = NN; ii-- > 0;)
+			{
+				Node& n = *nodes_[ii];
+				if (n.alias)
+					continue;
+				u8 o = 0;
+				const auto edge = [&](int t) {
+					if (t == 0x7fffffff)
+						return;
+					u8 wanted = t < 0 ? exits : in[t];
+					if (Moves(n, t) && ((wanted >> nodes_[t]->fn.statusHead) & 1))
+						wanted = static_cast<u8>((wanted & ~(1u << nodes_[t]->fn.statusHead)) | (1u << n.fn.statusHeadOut));
+					o |= wanted;
+				};
+				if (n.br.endKind == BlockEnd::EBit)
+				{
+					o = n.fn.end.valid ? static_cast<u8>(1u << (n.fn.end.fS & 3)) : 15;
+					if (RegionTier::statusMutation == 3)
+						o = 0;
+				}
+				else if (n.br.endKind == BlockEnd::Jump && n.taken == 0x7fffffff)
+				{
+					o = exits; // the fallback to microVU's dispatch
+					for (const auto& j : n.jumps)
+						edge(j.second);
+				}
+				else
+				{
+					edge(n.taken);
+					if (n.br.endKind == BlockEnd::CondBranch)
+						edge(n.fall);
+				}
+				const u8 ni = WalkCurrentStatus(n, o, false);
+				changed |= ni != in[ii] || o != out[ii];
+				in[ii] = ni;
+				out[ii] = o;
+			}
+		}
+		for (size_t i = 0; i < NN; i++)
+			if (!nodes_[i]->alias)
+				WalkCurrentStatus(*nodes_[i], out[i], true);
 	}
 
 	// Which variables each node's end must hand on. Between the budget tests nothing
@@ -803,20 +1096,24 @@ namespace vuaot
 			Node& n = *nodes_[i];
 			if (n.alias)
 				continue;
+			// (the newest STATUS instance is not one of them where the way out makes it)
+			Bits given;
+			if (LazyHead(n))
+				given.set(var::S(static_cast<u32>(n.fn.statusHeadOut)));
 			const auto edge = [&](int t) {
 				if (t == 0x7fffffff)
 					return;
 				if (t < 0)
 				{
 					observe[i] = 1;
-					obsMask[i] |= all;
+					obsMask[i] |= all & ~given;
 				}
-				else if (nodes_[t]->checkpoint)
+				else if (nodes_[t]->checkpoint && n.twinOf < 0) // (behind a twin the test passes)
 				{
 					// the bail sees what microVU's block needs; the run that does not bail
 					// goes on into the node, so its uses count too
 					observe[i] = 1;
-					obsMask[i] |= nodes_[t]->bailMask;
+					obsMask[i] |= Moves(n, t) ? OverLink(n, t, nodes_[t]->bailMask, acc_) : nodes_[t]->bailMask & ~given;
 					succ[i].push_back(t);
 				}
 				else
@@ -859,10 +1156,10 @@ namespace vuaot
 				Bits o;
 				if (observe[ii])
 					o = obsMask[ii];
-				for (int t : succ[ii])
-					o |= in[t];
-				o.set(var::MEM);
 				const Node& n = *nodes_[ii];
+				for (int t : succ[ii])
+					o |= OverLink(n, t, in[t], acc_);
+				o.set(var::MEM);
 				Bits ni = (acc_ ? n.useOpsNoChain : n.useOps) | (o & ~n.def);
 				for (const auto& c : n.copies)
 					if (o.test(c.first))
@@ -877,9 +1174,112 @@ namespace vuaot
 		}
 		for (size_t i = 0; i < NN; i++)
 		{
-			nodes_[i]->liveOut = out[i];
-			nodes_[i]->liveIn = in[i];
+			Node& n = *nodes_[i];
+			n.liveOut = out[i];
+			n.liveIn = in[i];
+			n.lazyHead = !n.alias && LazyHead(n) && observe[i] && !out[i].test(var::S(static_cast<u32>(n.fn.statusHeadOut)));
 		}
+	}
+
+	// A loop of one block leaves everything in place at the end of every round: its flag words, the vectors in memory. But nobody
+	// sees them before the round after the last one, or where the cycles run out, and most of them the next round writes again.
+	//
+	// Most of these loops know from the start of a round whether another one follows: the branch reads a counter or a pointer
+	// that only steps. So such a block gets a twin that runs the rounds with another one behind them, with cycles enough for that
+	// one's test (PlanChecks) to pass as well. All that is seen behind the twin is the block's head, and what the head and the
+	// ways behind it do not read is not made. The last round, and one with too few cycles, runs the block as it is.
+	void RegionBuilder::AddTwins()
+	{
+		using namespace ir;
+		if (!t_.twins || RegionTier::twinMutation < 0)
+			return;
+		const size_t NN = nodes_.size();
+		for (size_t i = 0; i < NN; i++)
+		{
+			Node& n = *nodes_[i];
+			const int self = static_cast<int>(i);
+			if (n.alias || !n.checkpoint || n.br.endKind != BlockEnd::CondBranch || (n.taken == self) == (n.fall == self))
+				continue;
+			const Inst* leave = nullptr;
+			for (const Inst& x : n.fn.insts)
+				if (x.op == Op::Leave)
+					leave = &x;
+			const ValueId cond = leave ? leave->args[var::Count] : 0;
+			int left = 5;
+			if (!cond || !KnownAtHead(n.fn, cond, left))
+				continue;
+			auto h = std::make_unique<Node>();
+			h->pc = n.pc;
+			h->key = n.key;
+			h->br = n.br;
+			h->blk = n.blk;
+			h->fn = ir::BuildNodeLocal(h->br, BuildOpts());
+			for (Inst& x : h->fn.insts)
+				if (x.op == Op::Leave)
+					x.args[var::Count] = 0; // (the branch is decided)
+			std::erase(h->fn.leaveArgs, static_cast<u32>(var::Count));
+			h->br.endKind = BlockEnd::Branch;
+			h->taken = self;
+			h->need = n.need;
+			h->rep = static_cast<int>(nodes_.size());
+			h->twinOf = self;
+			n.twin = h->rep;
+			nodes_.push_back(std::move(h));
+		}
+	}
+
+	// Twins that would do all the same as their blocks are not worth their code. (Behind ComputeLiveness.)
+	void RegionBuilder::DropTwins()
+	{
+		// (they stand behind all the other nodes)
+		size_t kept = 0;
+		while (kept < nodes_.size() && nodes_[kept]->twinOf < 0)
+			kept++;
+		for (size_t i = kept; i < nodes_.size(); i++)
+		{
+			Node& h = *nodes_[i];
+			Node& n = *nodes_[h.twinOf];
+			const LiveSet spared = n.liveOut & ~h.liveOut & n.def;
+			// (a flag word is several instructions, a lane of a vector less than one)
+			if (spared.count() + 3 * (spared & RingBits()).count() < 4)
+			{
+				n.twin = -1;
+				continue;
+			}
+			n.twin = h.rep = static_cast<int>(kept);
+			if (kept != i)
+				nodes_[kept] = std::move(nodes_[i]);
+			kept++;
+		}
+		nodes_.resize(kept);
+	}
+
+	// To the twin when another round follows for certain, else to the block itself at `own`. `head`: before the twin, else behind it.
+	void RegionBuilder::EmitTwinTest(const Node& n, a64::Label& own, bool head)
+	{
+		Node& h = *nodes_[n.twin];
+		const u32 cycles = RegionTier::twinMutation == 1 ? 1 : n.br.cycles + n.need;
+		armAsm->Cmp(W(kCyclesReg), cycles);
+		armAsm->B(&own, a64::lt);
+		int next = 0;
+		ir::ValueId cond = 0;
+		for (const ir::Inst& x : n.fn.insts)
+			if (x.op == ir::Op::Leave)
+				cond = x.args[ir::var::Count];
+		int v = EmitAtHead(n.fn, cond, maps_[n.map], le_, next);
+		if (RegionTier::twinMutation == 2)
+		{
+			armAsm->Add(W(8), W(v), 1);
+			v = 8;
+		}
+		armAsm->Cmn(a64::wzr, a64::Operand(W(v), a64::LSL, 16));
+		a64::Condition on = BranchCond(n.br.branchKind);
+		if (n.taken != h.twinOf)
+			on = Not(on);
+		if (head)
+			armAsm->B(&own, Not(on)); // (the twin is what comes next)
+		else
+			armAsm->B(&h.head, on);
 	}
 
 	// Whether a node has a status update the accumulators can take (a sticky-only
@@ -887,10 +1287,12 @@ namespace vuaot
 	bool RegionBuilder::WantsAcc() const
 	{
 		using namespace ir;
+		if (RegionTier::packAll)
+			return false;
 		bool any = false;
 		for (const auto& n : nodes_)
 			for (const Inst& x : n->fn.insts)
-				if (x.op == Op::StatusUpd && !(x.imm & 3) && x.mask != 0)
+				if (x.op == Op::StatusUpd && !(x.imm & 1) && x.mask != 0)
 					any = true;
 		if (!any)
 			return false;
@@ -917,6 +1319,11 @@ namespace vuaot
 			for (size_t i = 0; i < NN; i++)
 			{
 				const Node& n = *nodes_[i];
+				if (n.twin >= 0 && in[i] && !in[n.twin] && RegionTier::twinMutation != 3)
+				{
+					in[n.twin] = 1; // (it takes the block's place at its head)
+					changed = true;
+				}
 				if (n.alias || !eff[i].dirtyOut[in[i]])
 					continue;
 				const auto mark = [&](int t) {
@@ -955,9 +1362,9 @@ namespace vuaot
 	}
 
 	// Whether the accumulators save instructions in this region. An accumulated
-	// update replaces a pack and an OR (about eight instructions) by three or four;
+	// update replaces a pack and an OR (about eight instructions) by two or four;
 	// an instance built while the accumulators owe the chain something costs a
-	// reduce (about seven). A divide-heavy region builds many instances right after
+	// reduce (about ten). A divide-heavy region builds many instances right after
 	// a few accumulations and can lose; blocks in a loop count eight times.
 	bool RegionBuilder::AccPays()
 	{
@@ -977,7 +1384,11 @@ namespace vuaot
 		for (size_t i = 0; i < NN; i++)
 		{
 			const size_t r = static_cast<size_t>(nodes_[i]->rep);
-			net += static_cast<s64>(cyclic[i] ? 8 : 1) * (5 * static_cast<s64>(eff[r].accumulated) - 7 * static_cast<s64>(eff[r].reduces[in[r]]));
+			const Node& n = *nodes_[r];
+			s64 moves = MovesLive(n, n.taken) + (n.br.endKind == BlockEnd::CondBranch && MovesLive(n, n.fall));
+			for (const auto& j : n.jumps)
+				moves += MovesLive(n, j.second);
+			net += static_cast<s64>(cyclic[i] && nodes_[i]->twin < 0 ? 8 : 1) * (6 * static_cast<s64>(eff[r].accumulated) - 10 * static_cast<s64>(eff[r].reduces[in[r]]) - 9 * moves);
 		}
 		if (t_.dump)
 			std::printf("[vuaot acc] root %04x: %zu nodes, net %lld\n", nodes_[0]->pc, NN, static_cast<long long>(net));
@@ -1002,6 +1413,8 @@ namespace vuaot
 			for (const auto& j : n.jumps)
 				if (j.second >= 0)
 					succ[i].push_back(j.second);
+			if (n.twin >= 0)
+				succ[i].push_back(n.twin);
 		}
 		// Tarjan, iterative.
 		std::vector<int> index(NN, -1), low(NN, 0), stk;
@@ -1101,7 +1514,7 @@ namespace vuaot
 			{
 				const bool cyc = cyclic[i] != 0;
 				if (cyc)
-					weight[i] = 8;
+					weight[i] = nodes_[i]->twin < 0 ? 8 : 1;
 				int m = 0;
 				if (cyc && t_.splitHomes)
 				{
@@ -1390,9 +1803,17 @@ namespace vuaot
 
 	// Where a link from node `from` goes: the target's head when both use
 	// the same home map, else a transfer stub; an exit's stub for from's map.
-	a64::Label* RegionBuilder::Target(int from, int target)
+	a64::Label* RegionBuilder::Target(int from, int target, bool arrived)
 	{
 		const int m = nodes_[from]->map;
+		if (target < 0 && nodes_[from]->lazyHead)
+		{
+			for (HeadExit& e : headExits_)
+				if (e.from == from && e.target == target)
+					return e.label.get();
+			headExits_.push_back({from, target, std::make_unique<a64::Label>()});
+			return headExits_.back().label.get();
+		}
 		if (target < 0)
 		{
 			Exit& e = *exits_[-target - 1];
@@ -1402,20 +1823,52 @@ namespace vuaot
 				e.stubs[m] = std::make_unique<a64::Label>();
 			return e.stubs[m].get();
 		}
-		if (nodes_[target]->map == m)
+		const int moved = !arrived && MovesLive(*nodes_[from], target) ? nodes_[from]->fn.statusHeadOut : -1;
+		if (nodes_[target]->map == m && moved < 0)
 			return &nodes_[target]->head;
 		for (Edge& e : edges_)
-			if (e.map == m && e.to == target)
+			if (e.map == m && e.to == target && e.moved == moved)
 				return e.label.get();
-		edges_.push_back({m, target, std::make_unique<a64::Label>()});
+		edges_.push_back({m, target, moved, std::make_unique<a64::Label>()});
 		return edges_.back().label.get();
 	}
 
 	void RegionBuilder::Jump(int from, int target, int next)
 	{
+		if (target >= 0 && MovesLive(*nodes_[from], target))
+			EmitMove(nodes_[from]->fn.statusHeadOut, nodes_[target]->fn.statusHead);
 		if (target >= 0 && target == next && nodes_[target]->map == nodes_[from]->map)
 			return;
-		armAsm->B(Target(from, target));
+		armAsm->B(Target(from, target, true));
+	}
+
+	// The newest STATUS instance to where the block at the other end of a link has it (Moves).
+	void RegionBuilder::EmitMove(int from, int to)
+	{
+		RegionTier::headMoves.fetch_add(1, std::memory_order_relaxed);
+		if (!acc_)
+		{
+			armAsm->Mov(W(20 + to), W(20 + from));
+			return;
+		}
+		EmitHead(to);
+		// the chain goes on from there, with nothing owed
+		armAsm->Mov(W(kStkReg), W(20 + to));
+		EmitClearAcc(kSaZReg, kSaSReg);
+	}
+
+	// The newest STATUS instance: the chain word and what the accumulators hold (see Lowerer::ReduceAcc). Only
+	// where the region is left: the accumulators do not survive it.
+	void RegionBuilder::EmitHead(int instance)
+	{
+		pxAssertRel(instance >= 0 && instance < 4, "vu-aot region: status instance out of range");
+		if (RegionTier::headMutation == 3)
+		{
+			armAsm->Mov(W(20 + instance), W(kStkReg));
+			return;
+		}
+		EmitReduceAcc(16, kSaZReg, kSaSReg, 0, kSaZReg);
+		armAsm->Orr(W(20 + instance), W(kStkReg), a64::w16);
 	}
 
 	void RegionBuilder::Emit(const u8*& regionEnd)
@@ -1431,6 +1884,8 @@ namespace vuaot
 		for (size_t i = 0; i < nodes_.size(); i++)
 		{
 			Node& n = *nodes_[i];
+			if (n.twinOf >= 0)
+				continue;
 			Node& r = *nodes_[n.rep];
 			n.entry = armGetCurrentCodePointer();
 			armAsm->Adr(a64::x1, &n.rec);
@@ -1443,8 +1898,7 @@ namespace vuaot
 				// from the newest, with nothing owed by the accumulators.
 				pxAssert(StatusHead(n.key) == StatusHead(r.key));
 				armAsm->Mov(W(kStkReg), W(20 + StatusHead(n.key)));
-				armAsm->Movi(Q(kSaZReg).V2D(), 0);
-				armAsm->Movi(Q(kSaSReg).V2D(), 0);
+				EmitClearAcc(kSaZReg, kSaSReg);
 			}
 			armAsm->Adr(a64::x8, &r.head);
 			armAsm->B(&loadAll[r.map]);
@@ -1452,7 +1906,7 @@ namespace vuaot
 		for (size_t i = 0; i < nodes_.size(); i++)
 		{
 			Node& n = *nodes_[i];
-			if (n.alias)
+			if (n.alias || n.twinOf >= 0)
 				continue;
 			armAsm->Bind(&n.head);
 			size_t pi = 0;
@@ -1477,6 +1931,10 @@ namespace vuaot
 			{
 				armAsm->Cmp(wc, n.need);
 				armAsm->B(&n.bail, a64::lt);
+			}
+			if (n.twin >= 0)
+			{
+				EmitTwin(n);
 			}
 			if (n.br.cycles)
 				armAsm->Sub(wc, wc, n.br.cycles);
@@ -1508,7 +1966,7 @@ namespace vuaot
 					t_.prof_[pi].segs.push_back({at, tailStart, tag});
 			}
 			size_t nexti = i + 1;
-			while (nexti < nodes_.size() && nodes_[nexti]->alias)
+			while (nexti < nodes_.size() && (nodes_[nexti]->alias || nodes_[nexti]->twinOf >= 0))
 				nexti++;
 			const int next = static_cast<int>(nexti);
 			if (n.br.endKind == BlockEnd::CondBranch)
@@ -1536,6 +1994,11 @@ namespace vuaot
 			if (!n.checkpoint || n.alias)
 				continue;
 			armAsm->Bind(&n.bail);
+			if (acc_ && t_.lazyHead && RegionTier::headMutation >= 0 && n.bailMask.test(ir::var::S(static_cast<u32>(n.fn.statusHead))) && RegionTier::headMutation != 1)
+				EmitHead(n.fn.statusHead);
+			for (u32 s = 0; s < 4; s++)
+				if ((n.bailCopies >> s) & 1)
+					armAsm->Mov(W(20 + s), W(20 + n.fn.statusHead));
 			armAsm->Adr(a64::x1, &n.rec);
 			armAsm->Adr(a64::x8, &bailEntry);
 			armAsm->B(&exitAll[n.map]);
@@ -1560,6 +2023,16 @@ namespace vuaot
 		armAsm->Ldr(a64::x0, a64::MemOperand(a64::x1, kBailSlot));
 		armAsm->Cbz(a64::x0, &bailCompile);
 		armAsm->Br(a64::x0);
+		RegionTier::headLinks += headExits_.size();
+		for (HeadExit& e : headExits_)
+		{
+			armAsm->Bind(e.label.get());
+			nodes_[e.from]->lazyHead = false; // Target: the exit itself
+			if (RegionTier::headMutation != 2)
+				EmitHead(nodes_[e.from]->fn.statusHeadOut);
+			armAsm->B(Target(e.from, e.target));
+			nodes_[e.from]->lazyHead = true;
+		}
 		// Links out of the region: the target (or its trampoline) in x8.
 		for (auto& e : exits_)
 			for (size_t m = 0; m < e->stubs.size(); m++)
@@ -1578,7 +2051,10 @@ namespace vuaot
 		{
 			armAsm->Bind(e.label.get());
 			const Node& t = *nodes_[e.to];
-			EmitHomeTransfer(maps_[e.map], maps_[t.map], t.checkpoint ? nullptr : &t.liveIn, le_);
+			if (e.moved >= 0)
+				EmitMove(e.moved, t.fn.statusHead);
+			if (e.map != t.map)
+				EmitHomeTransfer(maps_[e.map], maps_[t.map], t.checkpoint ? nullptr : &t.liveIn, le_);
 			armAsm->B(&nodes_[e.to]->head);
 		}
 		// Per map: load every register home from microVU's locations.
@@ -1627,6 +2103,8 @@ namespace vuaot
 		for (auto& np : nodes_)
 		{
 			Node& n = *np;
+			if (n.twinOf >= 0)
+				continue;
 			armAsm->Bind(&n.rec);
 			const u8* record;
 			{
@@ -1641,6 +2119,25 @@ namespace vuaot
 				env_.noteDataWord(record + 8, reinterpret_cast<u64>(n.blk));
 		}
 		regionEnd = armGetCurrentCodePointer();
+	}
+
+	// The rounds of a loop with another one behind them (AddTwins), then on to the block itself.
+	void RegionBuilder::EmitTwin(const Node& n)
+	{
+		Node& h = *nodes_[n.twin];
+		RegionTier::twinsMade.fetch_add(1, std::memory_order_relaxed);
+		pxAssertRel(h.map == n.map, "vu-aot region: a loop's rounds have other homes");
+		a64::Label own;
+		EmitTwinTest(n, own, true);
+		armAsm->Bind(&h.head);
+		if (h.br.cycles)
+			armAsm->Sub(W(kCyclesReg), W(kCyclesReg), h.br.cycles);
+		const LowerResult r = h.low->Emit(maps_[h.map]);
+		pxAssertRel(r.ok, "vu-aot region: node no longer lowers with region homes");
+		if (MovesLive(h, h.taken))
+			EmitMove(h.fn.statusHeadOut, nodes_[h.taken]->fn.statusHead);
+		EmitTwinTest(n, own, false);
+		armAsm->Bind(&own);
 	}
 
 	// mVUendProgram(isEbit 1) after the node's Leave: every home to microVU's
@@ -1757,6 +2254,7 @@ namespace vuaot
 		// (after PlanChecks: loop heads stay alone in their classes)
 		if (t_.merge)
 			MergeVariants();
+		AddTwins();
 		for (auto& np : nodes_)
 			if (!np->alias)
 				ScanUseDef(*np);
@@ -1775,12 +2273,14 @@ namespace vuaot
 						t_.stickyDivReaders_++;
 				}
 			}
+		RelaxStatus();
 		// The two-vector accumulator tracks Z/S; unclamped arithmetic also owes O.
 		acc_ = t_.stickyAcc && le_.clampOverflow && !le_.dropSticky && WantsAcc();
 		for (int pass = 0; pass < 2; pass++)
 		{
 			le_.stickyAcc = acc_;
 			ComputeLiveness();
+			DropTwins();
 			for (auto& n : nodes_)
 			{
 				if (n->alias)
@@ -1800,6 +2300,8 @@ namespace vuaot
 		}
 		if (acc_)
 			ComputeDirty();
+		for (const auto& n : nodes_)
+			RegionTier::headsLeft += n->lazyHead;
 		{
 			const LiveSet ring = RingBits();
 			for (const auto& np : nodes_)
@@ -1826,7 +2328,8 @@ namespace vuaot
 		Emit(end);
 		pxAssertRel(start == env_.blockEntry(env_.rootBlock), "vu-aot region: the root entry is not where microVU expects it");
 		for (size_t i = 1; i < nodes_.size(); i++)
-			env_.setBlockEntry(nodes_[i]->blk, nodes_[i]->entry);
+			if (nodes_[i]->twinOf < 0)
+				env_.setBlockEntry(nodes_[i]->blk, nodes_[i]->entry);
 		for (const auto& n : nodes_)
 			env_.addRange(env_.vuIndex, n->pc, n->br.pcs.back());
 		if (t_.dump)
@@ -2002,6 +2505,7 @@ namespace vuaot
 		le.softwareFlush = env.softwareFlush;
 		le.schedule = schedule;
 		le.vuMemPinned = env.vuMemPinned;
+		le.vuMemTwice = env.vuMemTwice;
 		if (dropSticky)
 		{
 			// (counted whatever the flag hack is)

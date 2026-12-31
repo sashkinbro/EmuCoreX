@@ -685,6 +685,13 @@ public:
 	GSPixelOffset* GetPixelOffset(const GIFRegFRAME& FRAME, const GIFRegZBUF& ZBUF);
 	GSPixelOffset4* GetPixelOffset4(const GIFRegFRAME& FRAME, const GIFRegZBUF& ZBUF);
 	std::vector<GSVector2i>* GetPage2TileMap(const GIFRegTEX0& TEX0);
+	/// The pages a rectangle is on, as blocks, from the first to past the last. The end is past the memory's when it wraps.
+	struct BlockSpan
+	{
+		u32 start, end;
+	};
+	static BlockSpan GetBlockSpan(u32 bp, u32 bw, u32 psm, GSVector4i rect);
+	static bool HasOverlap(BlockSpan src, BlockSpan dst);
 	static bool HasOverlap(u32 src_bp, u32 src_bw, u32 src_psm, GSVector4i src_rect, u32 dst_bp, u32 dst_bw, u32 dst_psm, GSVector4i dst_rect);
 	static u32 IsPageAlignedMasked(u32 psm, const GSVector4i& rc);
 	static bool IsPageAligned(u32 psm, const GSVector4i& rc);

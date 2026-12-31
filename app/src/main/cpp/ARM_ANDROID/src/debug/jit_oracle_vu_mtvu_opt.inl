@@ -219,7 +219,7 @@ static void VuMtvuOptTests()
                         std::memcpy(&got, path.buffer + pkt.offset + 16, 8);
                         if (got != payload) payload_ok.store(false, std::memory_order_relaxed);
                     }
-                    path.readAmount.fetch_sub(static_cast<s32>(pkt.size) + pkt.readAmount, std::memory_order_release);
+                    path.readAmount.Take(static_cast<s32>(pkt.size) + pkt.readAmount);
                     path.PopGSPacketMTVU();
                     consumed.fetch_add(1, std::memory_order_relaxed);
                 }

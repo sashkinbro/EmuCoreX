@@ -349,8 +349,7 @@ void mfifoVIF1transfer()
 			}
 			else
 			{
-				vif1.SetResumeOffset(2);
-				ret = VIF1transfer((u32*)&masked_tag + 2, 2, true); //Transfer Tag
+				ret = VIF1transferTag(&masked_tag._u32[2]); //Transfer Tag
 			}
 
 			if (!ret && vif1.HasResumeOffset())

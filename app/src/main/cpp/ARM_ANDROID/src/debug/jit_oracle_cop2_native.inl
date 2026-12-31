@@ -337,8 +337,8 @@ static void run(Kind kind)
     // The suite is only worth something if it sees a wrong rule.
     static const char* const broken[] = {"", "no clamping", "sticky bits dropped", "I and D swapped", "Q not reloaded after CTC2",
         "clamped copies outlive their VF",
-        "collected sticky bits lost"};
-    const u32 rules[4][3] = {{1, 5, 0}, {3, 4, 0}, {2, 3, 6}, {1, 2, 6}};
+        "collected sticky bits lost", "", "flags of lanes that are not written"};
+    const u32 rules[4][4] = {{1, 5, 0}, {3, 4, 0}, {2, 3, 6, 9}, {1, 2, 6, 9}};
     setup(1, 0, false);
     for (const u32 rule : rules[kind])
     {

@@ -17,6 +17,31 @@
 
 namespace vuaot
 {
+	// Whether the lower operation at word `at` of micro memory is in the delay slot of a branch, from the code alone: for a walk
+	// over pairs that are not compiled (_mVUflagPass), for which microVU's notes are those of whatever was there before. A
+	// branch to the pair behind its delay slot is none for microVU, unless it stands in a delay slot itself (setBranchA).
+	inline bool InBranchDelaySlot(const u32* code, u32 mask, u32 at)
+	{
+		bool slot = false;
+		// back over such branches, then what the first pair of the run is decides
+		u32 pairs = 0;
+		for (; pairs <= mask / 2; pairs++)
+		{
+			at = (at - 2) & mask;
+			const u32 lower = code[at], op = lower >> 25;
+			if ((code[at + 1] >> 31) || !(op == 0x20 || op == 0x21 || op == 0x24 || op == 0x25 || op == 0x28 || op == 0x29 || (op >= 0x2c && op <= 0x2f)))
+				break;
+			const bool link = op == 0x21 && ((lower >> 16) & 15);
+			if (op == 0x24 || op == 0x25 || link || (lower & 0x7ff) != 1)
+			{
+				slot = true;
+				break;
+			}
+		}
+		// each branch to the next pair between there and here is one exactly if it stands behind one, and so passes it on
+		return slot;
+	}
+
 	struct MvuVFRegTrace
 	{
 		u8 reg = 0, x = 0, y = 0, z = 0, w = 0;
@@ -123,6 +148,8 @@ namespace vuaot
 		void* (*bailTarget)(u32 vu, u8* rec) = nullptr;
 		// x29 holds VURegs::Mem in micro mode (gprVUMem).
 		bool vuMemPinned = false;
+		// ... and the memory follows itself there (vu1MemTwice).
+		bool vuMemTwice = false;
 		// The microProgram being compiled (mVU.prog.cur). A region's bail
 		// record keeps it: the bail runs when the region does, and
 		// mVU.prog.cur is only microVU's idea of the current program (a jump

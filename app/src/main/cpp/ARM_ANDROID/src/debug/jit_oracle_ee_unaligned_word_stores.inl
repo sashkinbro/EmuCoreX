@@ -158,6 +158,7 @@ namespace
                 s_ee_unaligned_trace.value = old;
                 s_ee_unaligned_exit = {};
                 s_ee_word_exit_mode = mode;
+                s_ee_unaligned_delay = delay;
                 EEFastmemResidentExecute(initial);
                 const auto& t = s_ee_unaligned_trace;
                 const auto& e = s_ee_unaligned_exit;
@@ -166,7 +167,7 @@ namespace
                     t.kind[0] == (full ? 'w' : 'r') && (t.count != 2 || t.kind[1] == 'w');
                 for (u32 i = 0; i < std::min<u32>(t.count, t.kind.size()); ++i)
                     access &= t.address[i] == EEFastmemMmio + 128 &&
-                        t.pc[i] == store_pc && t.bd[i] == static_cast<u32>(delay);
+                        t.pc[i] == store_pc && t.bd[i] == 0;
                 bool state = std::memcmp(cpuRegs.GPR.r, initial.data(), sizeof(cpuRegs.GPR.r)) == 0;
                 if (fast) access &= vtlb_IsFaultingPC(store_pc);
                 if (!mode)

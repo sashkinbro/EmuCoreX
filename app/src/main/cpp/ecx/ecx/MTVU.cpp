@@ -11,6 +11,7 @@
 
 
 #include <thread>
+#include <utility>
 #ifdef __linux__
 #include <unistd.h>
 #endif
@@ -34,17 +35,6 @@ enum MTVU_EVENT
 	MTVU_NULL_PACKET,    // Go back to beginning of buffer
 	MTVU_RESET
 };
-
-// Calls the vif unpack functions from the MTVU thread
-static void MTVU_Unpack(void* data, VIFregisters& vifRegs)
-{
-	u16 wl = vifRegs.cycle.wl > 0 ? vifRegs.cycle.wl : 256;
-	bool isFill = vifRegs.cycle.cl < wl;
-	if (newVifDynaRec)
-		dVifUnpack<1>((u8*)data, isFill);
-	else
-		_nVifUnpack(1, (u8*)data, vifRegs.mode, isFill);
-}
 
 // Called on Saving/Loading states...
 bool SaveStateBase::mtvuFreeze()
@@ -142,6 +132,7 @@ void VU_Thread::Reset()
 	m_write_sequence = 0;
 	m_cached_read_sequence = 0;
 	m_committed_write_pos = 0;
+	m_safe_end = 0;
 	m_batch_depth = 0;
 	s_vu_wait_spin_learner.Reset();
 	std::memset(&vif, 0, sizeof(vif));
@@ -168,37 +159,62 @@ void VU_Thread::ExecuteRingBuffer()
 		if (m_shutdown_flag.load(std::memory_order_acquire))
 			break;
 
-		constexpr s32 READ_POS_PUBLISH_BATCH_WORDS = _16kb / sizeof(u32);
-		u64 published_read_sequence = m_ato_read_sequence.load(std::memory_order_relaxed);
+		constexpr u32 READ_POS_PUBLISH_BATCH_WORDS = _16kb / sizeof(u32);
+		// The place is kept here, not in the object: the packets are read from it, so that the compiler would have to
+		// write and read it again for nearly every word. What was read since the last time it was published goes over
+		// the end of the buffer at most once: a packet is far shorter than the buffer.
+		s32 pos = m_read_pos;
+		s32 published_pos = pos;
+		const auto publish = [&]() {
+			m_read_sequence += static_cast<u32>(pos - published_pos) & (buffer_size - 1);
+			published_pos = pos;
+			CommitReadPos();
+		};
+		const auto read = [&]() { return buffer[pos++]; };
+		const auto copy = [&](void* dest, u32 size) {
+			memcpy(dest, &buffer[pos], size);
+			pos += size_u32(size);
+		};
 		s32 committed_write_pos = GetWritePos();
 		for (;;)
 		{
 			// The acquire which captured committed_write_pos makes every packet up to
 			// that position visible. Drain the snapshot without reloading the producer's
 			// cache line for every packet, then acquire a new snapshot before sleeping.
-			while (m_read_pos != committed_write_pos)
+			while (pos != committed_write_pos)
 			{
-				const s32 packet_read_pos = m_read_pos;
-				u32 tag = Read();
-				switch (tag)
+				const s32 packet_pos = pos;
+				const u32 tag = read();
+				if (tag == MTVU_VIF_UNPACK) [[likely]] // nine of ten packets
+				{
+					const nVifUnpackKey& key = reinterpret_cast<const nVifUnpackKey&>(buffer[pos]);
+					const u32 words = buffer[pos + size_u32(sizeof(key))];
+					const s32 after = pos + size_u32(sizeof(key)) + 1;
+					const s32 data = VIF_RULE(6) ? AlignData(after) : after;
+					pos = AlignData(after) + words;
+					dVifUnpackMTVU(key, reinterpret_cast<const u8*>(&buffer[data]), vif);
+				}
+				else switch (tag)
 				{
 				case MTVU_VU_EXECUTE:
 				{
 					VU1.cycle = 0;
-					s32 addr = Read();
-					vifRegs.top = Read();
-					vifRegs.itop = Read();
-					vuFBRST = Read();
+					s32 addr = read();
+					vifRegs.top = read();
+					vifRegs.itop = read();
+					vuFBRST = read();
 					if (addr != -1)
 						VU1.VI[REG_TPC].UL = addr & 0x7FF;
 					CpuVU1->SetStartPC(VU1.VI[REG_TPC].UL << 3);
 
 					// Publish consumed ring words before a potentially long VU1 program so EE
 					// does not stall waiting on up to 16 KiB of already-read space.
-					if (published_read_sequence != m_read_sequence)
+					// (this packet is counted when it is done)
+					if (published_pos != packet_pos)
 					{
-						CommitReadPos();
-						published_read_sequence = m_read_sequence;
+						const s32 after = std::exchange(pos, packet_pos);
+						publish();
+						pos = after;
 					}
 
 					CpuVU1->Execute(vu1RunCycles);
@@ -211,10 +227,10 @@ void VU_Thread::ExecuteRingBuffer()
 				}
 				case MTVU_VU_WRITE_MICRO:
 				{
-					u32 vu_micro_addr = Read();
-					u32 size = Read();
+					u32 vu_micro_addr = read();
+					u32 size = read();
 					CpuVU1->Clear(vu_micro_addr, size);
-					Read(&VU1.Micro[vu_micro_addr], size);
+					copy(&VU1.Micro[vu_micro_addr], size);
 					if (VU1Fingerprint::Enabled())
 					{
 						VU1Fingerprint::OnUpload(1, vu_micro_addr, &VU1.Micro[vu_micro_addr], size);
@@ -223,49 +239,33 @@ void VU_Thread::ExecuteRingBuffer()
 				}
 				case MTVU_VU_WRITE_DATA:
 				{
-					u32 vu_data_addr = Read();
-					u32 size = Read();
-					Read(&VU1.Mem[vu_data_addr], size);
+					u32 vu_data_addr = read();
+					u32 size = read();
+					copy(&VU1.Mem[vu_data_addr], size);
 					break;
 				}
 				case MTVU_VU_WRITE_VIREGS:
-					Read(&VU1.VI, sizeof(VU1.VI));
+					copy(&VU1.VI, sizeof(VU1.VI));
 					break;
 				case MTVU_VU_WRITE_VFREGS:
-					Read(&VU1.VF, sizeof(VU1.VF));
+					copy(&VU1.VF, sizeof(VU1.VF));
 					break;
 				case MTVU_VIF_WRITE_COL:
-					Read(&vif.MaskCol, sizeof(vif.MaskCol));
+					copy(&vif.MaskCol, sizeof(vif.MaskCol));
 					break;
 				case MTVU_VIF_WRITE_ROW:
-					Read(&vif.MaskRow, sizeof(vif.MaskRow));
+					copy(&vif.MaskRow, sizeof(vif.MaskRow));
 					break;
-				case MTVU_VIF_UNPACK:
-				{
-					u32 vif_copy_size = static_cast<u32>((uptr)&vif.StructEnd - (uptr)&vif.tag);
-					Read(&vif.tag, vif_copy_size);
-					ReadRegs(&vifRegs);
-					u32 size = Read();
-					m_read_pos = AlignData(m_read_pos);
-					MTVU_Unpack(&buffer[m_read_pos], vifRegs);
-					m_read_pos += size_u32(size);
-					break;
-				}
 				case MTVU_NULL_PACKET:
-					m_read_pos = 0;
+					pos = 0;
+					if (!VIF_RULE(7))
+						published_pos = 0;
 					break;
 					jNO_DEFAULT;
 				}
 
-				const u64 packet_words = (m_read_pos >= packet_read_pos) ?
-					static_cast<u64>(m_read_pos - packet_read_pos) :
-					static_cast<u64>(buffer_size - packet_read_pos + m_read_pos);
-				m_read_sequence += packet_words;
-				if ((m_read_sequence - published_read_sequence) >= READ_POS_PUBLISH_BATCH_WORDS)
-				{
-					CommitReadPos();
-					published_read_sequence = m_read_sequence;
-				}
+				if ((static_cast<u32>(pos - published_pos) & (buffer_size - 1)) >= READ_POS_PUBLISH_BATCH_WORDS)
+					publish();
 			}
 
 			const s32 next_committed_write_pos = GetWritePos();
@@ -275,18 +275,18 @@ void VU_Thread::ExecuteRingBuffer()
 		}
 
 		// Make IsDone()/WaitVU and the producer observe the exact final position.
-		if (published_read_sequence != m_read_sequence)
-			CommitReadPos();
+		m_read_pos = pos;
+		if (published_pos != pos)
+			publish();
 	}
 
 	semaEvent.Kill();
 }
 
 
-// Should only be called by ReserveSpace()
+// Should only be called by ReserveSpaceSlow()
 __ri void VU_Thread::WaitOnSize(s32 size)
 {
-	constexpr u64 SAFETY_WORDS = _4kb / sizeof(u32);
 #ifdef EMUCOREX_SYNC_PROF
 	SyncProf::BlockTimer prof(SyncProf::SiteVuWaitOnSize, false);
 #endif
@@ -322,7 +322,7 @@ __ri void VU_Thread::WaitOnSize(s32 size)
 
 // Makes sure theres enough room in the ring buffer
 // to write a continuous 'size * sizeof(u32)' bytes
-void VU_Thread::ReserveSpace(s32 size)
+__ri void VU_Thread::ReserveSpaceSlow(s32 size)
 {
 	pxAssert(m_write_pos < buffer_size);
 	pxAssert(size < buffer_size);
@@ -342,6 +342,7 @@ void VU_Thread::ReserveSpace(s32 size)
 	}
 
 	WaitOnSize(size);
+	m_safe_end = SafeEnd(m_write_pos, m_write_sequence + UncommittedWords() - m_cached_read_sequence);
 }
 
 // Use this when reading write_pos from vu thread
@@ -401,31 +402,6 @@ __fi void VU_Thread::CommitReadPos()
 	m_ato_read_sequence.store(m_read_sequence, std::memory_order_release);
 }
 
-__fi u32 VU_Thread::Read()
-{
-	u32 ret = buffer[m_read_pos];
-	m_read_pos++;
-	return ret;
-}
-
-__fi void VU_Thread::Read(void* dest, u32 size)
-{
-	memcpy(dest, &buffer[m_read_pos], size);
-	m_read_pos += size_u32(size);
-}
-
-__fi void VU_Thread::ReadRegs(VIFregisters* dest)
-{
-	VIFregistersMTVU* src = (VIFregistersMTVU*)&buffer[m_read_pos];
-	dest->cycle = src->cycle;
-	dest->mode = src->mode;
-	dest->num = src->num;
-	dest->mask = src->mask;
-	dest->itop = src->itop;
-	dest->top = src->top;
-	m_read_pos += size_u32(sizeof(VIFregistersMTVU));
-}
-
 __fi void VU_Thread::Write(u32 val)
 {
 	GetWritePtr()[0] = val;
@@ -436,25 +412,6 @@ __fi void VU_Thread::Write(const void* src, u32 size)
 {
 	memcpy(GetWritePtr(), src, size);
 	m_write_pos += size_u32(size);
-}
-
-__fi void VU_Thread::WriteAligned(const void* src, u32 size)
-{
-	m_write_pos = AlignData(m_write_pos);
-	StreamCopy(GetWritePtr(), src, size);
-	m_write_pos += size_u32(size);
-}
-
-__fi void VU_Thread::WriteRegs(VIFregisters* src)
-{
-	VIFregistersMTVU* dest = (VIFregistersMTVU*)GetWritePtr();
-	dest->cycle = src->cycle;
-	dest->mode = src->mode;
-	dest->num = src->num;
-	dest->mask = src->mask;
-	dest->top = src->top;
-	dest->itop = src->itop;
-	m_write_pos += size_u32(sizeof(VIFregistersMTVU));
 }
 
 // Returns Average number of vu Cycles from last 4 runs
@@ -609,14 +566,118 @@ void VU_Thread::ExecuteVU(u32 vu_addr, u32 vif_top, u32 vif_itop, u32 fbrst)
 void VU_Thread::VifUnpack(vifStruct& _vif, VIFregisters& _vifRegs, const u8* data, u32 size)
 {
 	MTVU_LOG("MTVU - VifUnpack!");
-	u32 vif_copy_size = (u32)((uptr)&_vif.StructEnd - (uptr)&_vif.tag);
-	ReserveSpace(1 + size_u32(vif_copy_size) + size_u32(sizeof(VIFregistersMTVU)) + 1 + DATA_ALIGN + size_u32(size));
-	Write(MTVU_VIF_UNPACK);
-	Write(&_vif.tag, vif_copy_size);
-	WriteRegs(&_vifRegs);
-	Write(size);
-	WriteAligned(data, size);
+	// (TOP and ITOP go with the program, nothing reads them before it)
+	const u32 wl = _vifRegs.cycle.wl ? _vifRegs.cycle.wl : 256;
+	const nVifUnpackKey key = nVifUnpackKey::Make(_vif, _vifRegs, _vifRegs.cycle.cl < wl);
+	ReserveSpace(1 + size_u32(sizeof(key)) + 1 + DATA_ALIGN + size_u32(size));
+	// (as Write() does, with the place read and written once)
+	const s32 pos = m_write_pos, words = pos + 1 + size_u32(sizeof(key)), start = AlignData(words + 1);
+	buffer[pos] = MTVU_VIF_UNPACK;
+	std::memcpy(&buffer[pos + 1], &key, sizeof(key));
+	buffer[words] = size_u32(size);
+	StreamCopy(&buffer[start], data, size);
+	m_write_pos = start + size_u32(size);
 	CommitOrDefer();
+}
+
+const u32* VU_Thread::VifCodes(vifStruct& _vif, VIFregisters& _vifRegs, const u32* data, u32& words)
+{
+	constexpr u32 kFormats = 0xF777; // of the 16 ways to pack there are
+	const u32 mask = _vifRegs.mask, mode = _vifRegs.mode & 0xff, tops = g_vifLoopRule != 8 ? _vifRegs.tops : 0;
+	u32 cl = _vifRegs.cycle.cl, wl = _vifRegs.cycle.wl;
+	u32 left = words, code = 0, unpacks = 0, unpack = 0, aligned = 0, addr = 0;
+	const u32* at = data;
+	s32 pos = m_write_pos;
+	while (left)
+	{
+		const u32 next = *at, cmd = next >> 24;
+		if (cmd - 0x60 < 0x20 && ((kFormats >> (cmd & 15)) & 1))
+		{
+			const u32 num = (next >> 16) & 0xff, rows = num ? num : 256, cycle = wl ? wl : 256;
+			const bool fill = cl < cycle;
+			const u32 read = fill ? cl * (rows / cycle) + std::min(rows % cycle, cl) : rows;
+			const u32 size = (read * nVifT[cmd & 15] + 3) >> 2;
+			if (size >= left || !size) // not all there, or nothing to read
+				break;
+
+			unpack = next;
+			aligned = 4 - ((left - 1) & 3);
+			addr = ((next + (((next >> 15) & 1) ? tops : 0)) << 4) & 0x3ff0;
+			const u32 type = (cmd & 0x1f) | ((next >> 14) & 1) << 5;
+
+			// (a word more than the data: see nVifUnpack())
+			constexpr s32 kHead = 1 + sizeof(nVifUnpackKey) / sizeof(u32) + 1;
+			const s32 needed = kHead + DATA_ALIGN + size + 1;
+			if (pos + needed > m_safe_end) [[unlikely]]
+			{
+				m_write_pos = pos;
+				ReserveSpaceSlow(needed);
+				pos = m_write_pos;
+			}
+			u32* const out = &buffer[pos];
+			const s32 start = AlignData(pos + kHead);
+			out[0] = MTVU_VIF_UNPACK;
+			// (nVifUnpackKey::Make())
+			out[1] = type << 8 | num;
+			out[2] = fill || (cmd & 0x10) ? mask : 0;
+			out[3] = (wl << 24 | cl << 16 | aligned << 8 | mode) & ((type & 15) == 9 ? 0xFFFFFFFF : 0xFFFF01FF);
+			out[4] = addr;
+			out[5] = size + 1;
+			StreamCopy(&buffer[start], at + 1, (size + 1) * sizeof(u32));
+			pos = start + size + 1;
+			if (static_cast<u32>(pos - m_committed_write_pos) >= _16kb / sizeof(u32)) [[unlikely]]
+			{
+				m_write_pos = pos;
+				CommitOrDefer();
+			}
+			++unpacks;
+			at += size + 1;
+			left -= size + 1;
+			code = next;
+			continue;
+		}
+		if (cmd == 0)
+		{
+			// (MSKPATH3 stalls the NOP in front of it)
+			if (left > 1 && (at[1] & 0x7f000001) == 0x06000001 && g_vifLoopRule != 2)
+				break;
+		}
+		else if (cmd == 1)
+		{
+			cl = next & 0xff;
+			wl = (next >> 8) & 0xff;
+		}
+		else
+			break;
+		code = next;
+		++at;
+		--left;
+	}
+	if (at == data)
+		return data;
+
+	if (g_vifLoopRule != 5)
+		_vifRegs.code = code;
+	_vifRegs.cycle.cl = static_cast<u8>(cl);
+	_vifRegs.cycle.wl = static_cast<u8>(wl);
+	if (unpacks)
+	{
+		m_write_pos = pos;
+		if (m_batch_depth == 0 || MTVU_ALWAYS_KICK || MTVU_SYNC_MODE) [[unlikely]]
+			CommitOrDefer();
+		// What vifUnpackSetup() and nVifUnpack() leave behind the last one
+		if (g_vifLoopRule != 7)
+			_vif.unpackcalls += unpacks;
+		_vif.tag.addr = addr;
+		_vif.tag.size = 0;
+		_vif.tag.cmd = unpack >> 24;
+		_vif.cl = 0;
+		_vif.usn = static_cast<u8>((unpack >> 14) & 1);
+		_vif.start_aligned = static_cast<u8>(aligned);
+		_vifRegs.num = 0;
+	}
+	words = left;
+	return at;
 }
 
 void VU_Thread::WriteMicroMem(u32 vu_micro_addr, const void* data, u32 size)

@@ -217,6 +217,19 @@ void GSClut::WriteLoad(const GIFRegTEX0& TEX0, const GIFRegTEXCLUT& TEXCLUT)
 	(this->*m_wc[TEX0.CSM][TEX0.CPSM][TEX0.PSM])(TEX0, TEXCLUT);
 }
 
+void GSClut::Save(Contents& to) const
+{
+	to.decision = GetDecision();
+	std::memcpy(to.memory, m_clut, sizeof(to.memory));
+}
+
+void GSClut::Restore(const Contents& from)
+{
+	SetDecision(from.decision);
+	std::memcpy(m_clut, from.memory, sizeof(from.memory));
+	m_read.dirty = true;
+}
+
 void GSClut::Write(const GIFRegTEX0& TEX0,const GIFRegTEXCLUT& TEXCLUT)
 {
 	WriteDecision(TEX0,TEXCLUT);

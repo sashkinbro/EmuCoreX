@@ -12,6 +12,7 @@ namespace
 {
 static void EeWave4SelfLoopTests()
 {
+    EmuCoreXOracleSetEePins(0); // the counts below are those of the loop alone; ee-pins has loops with both
     GapEnv env(false);
     if (!env.ok)
         return;
@@ -696,6 +697,7 @@ static void EeWave4SelfLoopTests()
         EmuCoreXOracleGetEeBlockBackedge(wait_pc, &site, &stub);
         Check(site == 0 && stub == 0, "sl1_guard_waitloop_skipped");
     }
+    EmuCoreXOracleSetEePins(-1);
 }
 } // namespace
 

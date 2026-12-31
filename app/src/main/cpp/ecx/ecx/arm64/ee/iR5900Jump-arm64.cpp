@@ -42,7 +42,7 @@ static void recMoveGPRLowToOakW(oak::WReg to, int fromgpr, bool allow_preload = 
 		return;
 	}
 
-	int x86reg = _checkX86reg(X86TYPE_GPR, fromgpr, MODE_READ);
+	int x86reg = _checkX86reg(X86TYPE_GPR, fromgpr, MODE_READ | MODE_LOW32);
 	int xmmreg = _checkXMMreg(XMMTYPE_GPRREG, fromgpr, MODE_READ);
 
 	if (allow_preload && x86reg < 0 && xmmreg < 0)
@@ -50,7 +50,7 @@ static void recMoveGPRLowToOakW(oak::WReg to, int fromgpr, bool allow_preload = 
 		if (EEINST_XMM_USEDTEST(fromgpr))
 			xmmreg = _allocGPRtoXMMreg(fromgpr, MODE_READ);
 		else if (EEINST_USEDTEST(fromgpr))
-			x86reg = _allocX86reg(X86TYPE_GPR, fromgpr, MODE_READ);
+			x86reg = _allocX86reg(X86TYPE_GPR, fromgpr, MODE_READ | MODE_LOW32);
 	}
 
 	recBeginOaknutEmit();
@@ -106,7 +106,10 @@ static void recJ_emit_oaknut()
 {
 	// SET_FPUSTATE;
 	u32 newpc = (_InstrucTarget_ << 2) + (pc & 0xf0000000);
+	const u32 jump_pc = pc - 4;
 	recompileNextInstruction(true, false);
+	if (recEnterTail(jump_pc, 0))
+		return;
 	if (EmuConfig.Gamefixes.GoemonTlbHack)
 		SetBranchImm(vtlb_V2P(newpc));
 	else
@@ -137,6 +140,8 @@ static void recJAL_emit_oaknut()
 	}
 
 	recompileNextInstruction(true, false);
+	if (recEnterInline(ret_pc - 8) || recEnterTail(ret_pc - 8, ret_pc))
+		return;
 	if (EmuConfig.Gamefixes.GoemonTlbHack)
 		SetBranchImm(vtlb_V2P(newpc));
 	else
@@ -157,6 +162,13 @@ void recJAL()
 ////////////////////////////////////////////////////
 static void recJR_emit_oaknut()
 {
+	if (!EmuConfig.Gamefixes.GoemonTlbHack && _Rs_ == 31 && recReturnsFromPin())
+	{
+		recompileNextInstruction(true, false);
+		SetBranchReturn(true);
+		return;
+	}
+
 	const bool swap = EmuConfig.Gamefixes.GoemonTlbHack ? false : TrySwapDelaySlot(_Rs_, 0, 0, true);
 	int wbreg = -1;
 	if (!swap)
@@ -184,7 +196,7 @@ static void recJR_emit_oaknut()
 	{
 		if (GPR_IS_DIRTY_CONST(_Rs_) || _hasX86reg(X86TYPE_GPR, _Rs_, 0))
 		{
-			const int x86reg = _allocX86reg(X86TYPE_GPR, _Rs_, MODE_READ);
+			const int x86reg = _allocX86reg(X86TYPE_GPR, _Rs_, MODE_READ | MODE_LOW32);
 			recBeginOaknutEmit();
 			oakAsm->MOV(oakWRegister(EE_HOST_RAX), oakWRegister(x86reg));
 			recEndOaknutEmit();
@@ -196,7 +208,7 @@ static void recJR_emit_oaknut()
 	}
 
 	if (!EmuConfig.Gamefixes.GoemonTlbHack && _Rs_ == 31)
-		SetBranchReturn();
+		SetBranchReturn(false);
 	else
 		SetBranchReg();
 }
@@ -270,7 +282,7 @@ static void recJALR_emit_oaknut()
 	{
 		if (GPR_IS_DIRTY_CONST(_Rs_) || _hasX86reg(X86TYPE_GPR, _Rs_, 0))
 		{
-			const int x86reg = _allocX86reg(X86TYPE_GPR, _Rs_, MODE_READ);
+			const int x86reg = _allocX86reg(X86TYPE_GPR, _Rs_, MODE_READ | MODE_LOW32);
 			recBeginOaknutEmit();
 			oakAsm->MOV(oakWRegister(EE_HOST_RAX), oakWRegister(x86reg));
 			recEndOaknutEmit();

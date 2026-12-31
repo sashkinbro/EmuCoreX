@@ -282,6 +282,17 @@ static const char* TextureLabelString(TextureLabel label)
 
 std::unique_ptr<GSDevice> g_gs_device;
 
+struct GSDevice::WeaveState
+{
+	GSHWDrawConfig draws[MAX_WEAVE_DRAWS];
+	std::vector<GSVertex> vertices[MAX_WEAVE_DRAWS];
+	std::vector<u16> indices;
+	std::vector<GSTexture*> recycle;
+	bool holds = false; // the device keeps the geometry of the draws for their steps
+	u64 other;
+	u32 count = 0;
+};
+
 GSDevice::GSDevice()
 	: m_pass_scheduler(std::make_unique<GSPassScheduler>())
 {
@@ -450,6 +461,8 @@ void GSDevice::Destroy()
 	pending.swap(m_deferred_recycle);
 	for (GSTexture* tex : pending)
 		Recycle(tex);
+	if (m_weave)
+		RenderWeave(nullptr, 0);
 	ClearCurrent();
 	PurgePool();
 }
@@ -757,6 +770,10 @@ GSTexture* GSDevice::FetchSurface(GSTexture::Usage usage, int width, int height,
 		else
 			InvalidateRenderTarget(t);
 	}
+#if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
+	if (s_unset_content != 0 && !clear)
+		FillUnset(t);
+#endif
 
 	return t;
 }
@@ -765,6 +782,11 @@ void GSDevice::Recycle(GSTexture* t)
 {
 	if (!t)
 		return;
+	if (m_weave && (m_weave_capturing || m_weave->count != 0) && !m_weave_inside && !m_flushing)
+	{
+		m_weave->recycle.push_back(t); // a kept draw may need it
+		return;
+	}
 	if (m_deferred_draw_count != 0 && !m_flushing && DeferredDrawsReference(t))
 	{
 		m_deferred_recycle.push_back(t);
@@ -1120,6 +1142,8 @@ bool GSDevice::DeferredDrawsReference(const GSTexture* tex) const
 
 void GSDevice::FlushDeferredDrawsFor(const GSTexture* tex)
 {
+	if (!m_weave_inside && (tex->IsRenderTargetOrDepthStencil() || (m_weave_capturing && WeaveReferences(tex))))
+		m_weave_other++;
 	if (m_pass_scheduler->ShouldFlushForTextureMutation(tex, m_flushing))
 		FlushDeferredDrawsImpl(GSFlushCause::TextureMutation);
 }
@@ -1133,7 +1157,7 @@ bool GSDevice::DeferredDrawsWouldObserve(const GSTexture* tex) const
 // Debug-only (EMUCOREX_GS_PASS_TIMING=1): why coalesced draws were emitted, logged by GSDeviceVK as
 // GS_FLUSH_CAUSES every 60 frames. Counts are per flush; "runs" is the render passes the flush produces.
 static const char* const s_flush_cause_names[] = {"other", "not_deferrable", "conflict_raw", "conflict_war", "cap_draws",
-	"cap_bytes", "cap_sampled", "max_runs", "attach_alias", "texture_mutation", "copy", "readback", "present", "pool"};
+	"cap_bytes", "max_runs", "attach_alias", "texture_mutation", "copy", "readback", "present", "pool"};
 static_assert(std::size(s_flush_cause_names) == static_cast<size_t>(GSFlushCause::Count));
 static u64 s_flush_cause_counts[static_cast<size_t>(GSFlushCause::Count)] = {};
 static u64 s_flush_cause_draws[static_cast<size_t>(GSFlushCause::Count)] = {};
@@ -1187,6 +1211,8 @@ void GSDevice::FlushDeferredDrawsImpl(GSFlushCause cause)
 #endif
 	m_flushing = true;
 	m_pass_scheduler->Emit(this);
+	if (!m_weave || !m_weave->holds)
+		ReleaseDrawGeometry();
 	m_flushing = false;
 	m_deferred_draw_count = 0;
 	if (!m_deferred_recycle.empty())
@@ -1198,20 +1224,208 @@ void GSDevice::FlushDeferredDrawsImpl(GSFlushCause cause)
 	}
 }
 
+bool GSDevice::WeaveReferences(const GSTexture* tex) const
+{
+	for (u32 i = 0; i < m_weave->count; i++)
+	{
+		const GSHWDrawConfig& c = m_weave->draws[i];
+		if (c.rt == tex || c.ds == tex || c.tex == tex || c.pal == tex)
+			return true;
+	}
+	return false;
+}
+
+bool GSDevice::CanWeave(const GSHWDrawConfig& c) const
+{
+	using Date = GSHWDrawConfig::DestinationAlphaMode;
+	const auto plain = [](const GSHWDrawConfig::PSSelector& ps, GSHWDrawConfig::ColorMaskSelector mask,
+						   GSHWDrawConfig::DepthStencilSelector depth) {
+		return !ps.IsFeedbackLoopRT() && !ps.IsFeedbackLoopDepth() && !ps.tex_is_fb && !ps.HasColorROV() &&
+		       !ps.HasDepthROV() && !ps.date && !ps.colclip_hw && !ps.stencil_counter && !mask.logic_op &&
+		       !depth.alpha_bit_stencil;
+	};
+	if (!c.rt || c.ds_as_rt || c.topology != GSHWDrawConfig::Topology::Triangle || c.indices_per_prim != 3 ||
+		c.vs.expand != GSHWDrawConfig::VSExpand::None || c.require_one_barrier || c.require_full_barrier ||
+		c.tex_hazard != GSHWDrawConfig::TEX_HAZARD_NONE || c.drawlist || c.drawlist_bbox || c.group_copy_blend ||
+		c.colclip_mode != GSHWDrawConfig::ColClipMode::NoModify || m_colclip_rt || c.colclip_native_scale > 1.0f ||
+		c.stencil_counter.enable || c.logic_op_split || c.date_copy || c.raster_order || c.road.rt_loop ||
+		c.road.depth_loop || c.road.depth_read || c.road.clone_rt || !plain(c.ps, c.colormask, c.depth) ||
+		(c.destination_alpha != Date::Off && c.destination_alpha != Date::StencilOne && c.destination_alpha != Date::Stencil) ||
+		(c.ds && c.ds->GetState() == GSTexture::State::Cleared) || // the renderer may have skipped the depth test for that
+		(c.tex && (c.tex == c.rt || c.tex == c.ds)) || (c.pal && (c.pal == c.rt || c.pal == c.ds)))
+	{
+		return false;
+	}
+	const GSHWDrawConfig::AlphaPass& second = c.alpha_second_pass;
+	return !second.enable || (!second.require_one_barrier && !second.require_full_barrier &&
+								 plain(second.ps, second.colormask, second.depth));
+}
+
+bool GSDevice::WeaveSawOnePlainDraw()
+{
+	const bool one = m_weave_other == 0 && (m_weave_draws == 1 ? m_weave_plain : m_weave_draws == 0 && m_weave_unseen);
+	m_weave_unseen = false;
+	m_weave_draws = 0;
+	m_weave_other = 0;
+	return one;
+}
+
+void GSDevice::BeginWeaveCapture(u32 draw)
+{
+	if (!m_weave)
+		m_weave = std::make_unique<WeaveState>();
+	if (draw == 0)
+	{
+		m_weave->count = 0;
+		m_weave->other = m_weave_other;
+	}
+	m_weave_draws = 0;
+	m_weave_plain = false;
+	m_weave_capturing = true;
+}
+
+bool GSDevice::EndWeaveCapture(const GSVertex* vertices, u32 vertex_count, const u16* indices, const u16* given, u32 index_count)
+{
+	WeaveState& w = *m_weave;
+	m_weave_capturing = false;
+	// The first of them may still change its targets, there is no draw yet that waits for them.
+	if (w.count == 0)
+		w.other = m_weave_other;
+	if (w.other != m_weave_other)
+		return false;
+	GSHWDrawConfig& c = w.draws[w.count];
+	if (m_weave_draws == 0)
+	{
+		// The renderer saw that none of it can be seen.
+		c.rt = c.ds = c.tex = c.pal = nullptr;
+		c.nindices = 0;
+		w.count++;
+		return true;
+	}
+	if (m_weave_draws != 1 || !m_weave_plain)
+		return false;
+	if (c.nindices != index_count || c.indices != indices)
+		return false;
+	if (c.nverts != vertex_count || std::memcmp(indices, given, sizeof(u16) * index_count) != 0)
+	{
+		// For flat shading each primitive gets vertices of its own, one after another.
+		if (c.nverts != index_count)
+			return false;
+		for (u32 i = 0; i < index_count; i++)
+		{
+			if (indices[i] / 3 != i / 3)
+				return false;
+		}
+		vertex_count = index_count;
+	}
+	if (c.verts != vertices)
+	{
+		// Staged somewhere the next draw writes to.
+		w.vertices[w.count].assign(c.verts, c.verts + vertex_count);
+		c.verts = w.vertices[w.count].data();
+	}
+	for (u32 i = 0; i < w.count; i++)
+	{
+		const GSHWDrawConfig& o = w.draws[i];
+		const auto reads = [](const GSHWDrawConfig& from, const GSHWDrawConfig& to) {
+			const auto is = [&to](const GSTexture* t) { return t && (t == to.rt || t == to.ds); };
+			return is(from.tex) || is(from.pal);
+		};
+		if (reads(c, o) || reads(o, c))
+			return false;
+	}
+	w.count++;
+	return true;
+}
+
+void GSDevice::RenderWeave(const WeaveStep* steps, u32 count)
+{
+	WeaveState& w = *m_weave;
+	m_weave_capturing = false;
+	m_weave_inside = true;
+	// The geometry of each draw goes to the GPU once, and its steps are ranges of the indices there.
+	w.holds = count != 0;
+	u32 held_vertices = 0, held_indices = 0;
+	for (u32 i = 0; i < w.count && count != 0; i++)
+	{
+		GSHWDrawConfig& whole = w.draws[i];
+		if (whole.nindices != 0 && HoldDrawGeometry(whole))
+		{
+			held_vertices += whole.nverts;
+			held_indices += whole.nindices;
+		}
+	}
+	for (u32 i = 0; i < count; i++)
+	{
+		const WeaveStep& step = steps[i];
+		const GSHWDrawConfig& whole = w.draws[step.draw];
+		if (whole.nindices == 0)
+			continue;
+		GSHWDrawConfig part = whole;
+		part.nindices = step.count;
+		const bool held = !whole.verts;
+		if (held)
+		{
+			part.first_index += step.first;
+		}
+		else
+		{
+			const u16* const from = whole.indices + step.first;
+			const auto [low, high] = std::minmax_element(from, from + step.count);
+			const u32 vertex = *low;
+			part.verts = whole.verts + vertex;
+			part.nverts = *high - vertex + 1;
+			w.indices.resize(step.count);
+			for (u32 j = 0; j < step.count; j++)
+				w.indices[j] = static_cast<u16>(from[j] - vertex);
+			part.indices = w.indices.data();
+		}
+		RenderHWNow(part, held); // a queue takes it by value, as any draw
+	}
+	m_weave_inside = false;
+	w.holds = false;
+	if (m_deferred_draw_count == 0)
+		ReleaseDrawGeometry();
+	else
+		m_pass_scheduler->NoteHeld(held_vertices, held_indices);
+	w.count = 0;
+	std::vector<GSTexture*> pending;
+	pending.swap(w.recycle);
+	for (GSTexture* t : pending)
+		Recycle(t);
+}
+
 void GSDevice::RenderHW(GSHWDrawConfig& config)
 {
-	if (!GSConfig.CoalesceRenderPasses || m_flushing || config.ds_as_rt ||
-		!GSPassScheduler::IsDeferrable(config))
+	m_weave_draws++;
+	m_weave_plain = CanWeave(config);
+	if (m_weave_capturing)
+	{
+		if (m_weave_draws == 1)
+			m_weave->draws[m_weave->count] = config;
+		return;
+	}
+	m_weave_inside = true;
+	RenderHWNow(config);
+	m_weave_inside = false;
+}
+
+void GSDevice::RenderHWNow(GSHWDrawConfig& config, bool held)
+{
+	// While the colors of a target are in the colclip texture, the next draw goes there and back with them: one that
+	// waits would come after they were put back, or be covered by them.
+	if (!GSConfig.CoalesceRenderPasses || m_flushing || config.ds_as_rt || m_colclip_rt ||
+		!GSPassScheduler::IsDeferrable(config, held))
 	{
 		FlushDeferredDraws(GSFlushCause::NotDeferrable);
 		DoRenderHW(config);
 		return;
 	}
 
-	if (m_pass_scheduler->TryEnqueue(config) != GSPassScheduler::Disposition::Queued)
+	if (m_pass_scheduler->TryEnqueue(config, this, held) != GSPassScheduler::Disposition::Queued)
 	{
 		FlushDeferredDraws(m_pass_scheduler->GetLastRefusal());
-		if (m_pass_scheduler->TryEnqueue(config) != GSPassScheduler::Disposition::Queued)
+		if (m_pass_scheduler->TryEnqueue(config, this, held) != GSPassScheduler::Disposition::Queued)
 		{
 			DoRenderHW(config);
 			return;

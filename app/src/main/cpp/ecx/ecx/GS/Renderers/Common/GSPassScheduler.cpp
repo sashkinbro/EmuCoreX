@@ -9,7 +9,7 @@
 #include <algorithm>
 #include <cstring>
 
-GSPassScheduler::GSPassScheduler() = default;
+GSPassScheduler::GSPassScheduler() : m_number(++s_last_number) {}
 
 GSPassScheduler::~GSPassScheduler() = default;
 
@@ -207,6 +207,31 @@ bool GSPassScheduler::TestQueueSafety()
 		return false;
 	}
 
+	// However many textures the draws read, each is known, and none is after the queue was emptied.
+	{
+		GSPassScheduler queue;
+		std::vector<TestTexture> many(300);
+		for (TestTexture& texture : many)
+		{
+			GSHWDrawConfig draw = first;
+			draw.tex = &texture;
+			draw.pal = &sampled;
+			if (queue.References(&texture) || queue.TryEnqueue(draw) != Disposition::Queued)
+				return false;
+		}
+		for (TestTexture& texture : many)
+		{
+			GSHWDrawConfig write = first;
+			write.rt = &texture;
+			write.tex = nullptr;
+			if (!queue.References(&texture) || queue.TryEnqueue(write) != Disposition::NeedsFlush)
+				return false;
+		}
+		queue.Clear();
+		if (std::any_of(many.begin(), many.end(), [&](const TestTexture& texture) { return queue.References(&texture); }))
+			return false;
+	}
+
 	independent.Clear();
 	same_target.Clear();
 	if (!independent.IsEmpty() || !same_target.IsEmpty() || independent.References(&target_a))
@@ -288,10 +313,10 @@ bool GSPassScheduler::TestQueueSafety()
 #endif
 
 
-bool GSPassScheduler::IsDeferrable(const GSHWDrawConfig& config)
+bool GSPassScheduler::IsDeferrable(const GSHWDrawConfig& config, bool held)
 {
 	// No target to group by.
-	if (!config.rt || config.ds_as_rt || !config.verts || !config.indices || config.nverts == 0 || config.nindices == 0)
+	if (!config.rt || config.ds_as_rt || (!held && (!config.verts || !config.indices)) || config.nverts == 0 || config.nindices == 0)
 		return false;
 
 	// A barrier means the draw reads what it (or the previous prim) just wrote, so its
@@ -382,18 +407,7 @@ bool GSPassScheduler::References(const GSTexture* tex) const
 
 bool GSPassScheduler::WasSampled(const GSTexture* tex) const
 {
-	return tex && std::find(m_sampled.begin(), m_sampled.end(), tex) != m_sampled.end();
-}
-
-bool GSPassScheduler::NoteSampled(GSTexture* tex)
-{
-	if (!tex || WasSampled(tex))
-		return true;
-	if (m_sampled.size() >= MAX_SAMPLED)
-		return false;
-
-	m_sampled.push_back(tex);
-	return true;
+	return tex && tex->GetWaitingReader() == m_number;
 }
 
 bool GSPassScheduler::ConflictsWithQueued(const GSHWDrawConfig& config) const
@@ -415,9 +429,9 @@ bool GSPassScheduler::ConflictsWithQueued(const GSHWDrawConfig& config) const
 	return false;
 }
 
-GSPassScheduler::Disposition GSPassScheduler::TryEnqueue(const GSHWDrawConfig& config)
+GSPassScheduler::Disposition GSPassScheduler::TryEnqueue(const GSHWDrawConfig& config, GSDevice* dev, bool held)
 {
-	pxAssert(IsDeferrable(config));
+	pxAssert(IsDeferrable(config, held));
 
 	if (ConflictsWithQueued(config))
 	{
@@ -427,16 +441,16 @@ GSPassScheduler::Disposition GSPassScheduler::TryEnqueue(const GSHWDrawConfig& c
 	}
 
 	// Refuse capacity overflow before opening a run or changing attachment load state.
-	const size_t vertex_bytes = sizeof(GSVertex) * config.nverts;
-	const size_t index_bytes = sizeof(u16) * config.nindices;
+	const size_t vertex_bytes = held ? 0 : sizeof(GSVertex) * config.nverts;
+	const size_t index_bytes = held ? 0 : sizeof(u16) * config.nindices;
 
 	if (m_queued >= MAX_DRAWS)
 	{
 		m_last_refusal = GSFlushCause::CapDraws;
 		return Disposition::NeedsFlush;
 	}
-	if ((m_vertices.size() * sizeof(GSVertex)) + vertex_bytes > MAX_VERTEX_BYTES ||
-		(m_indices.size() * sizeof(u16)) + index_bytes > MAX_INDEX_BYTES)
+	if (((m_vertex_count + m_held_vertices) * sizeof(GSVertex)) + vertex_bytes > MAX_VERTEX_BYTES ||
+		((m_index_count + m_held_indices) * sizeof(u16)) + index_bytes > MAX_INDEX_BYTES)
 	{
 		m_last_refusal = GSFlushCause::CapBytes;
 		return Disposition::NeedsFlush;
@@ -494,30 +508,42 @@ GSPassScheduler::Disposition GSPassScheduler::TryEnqueue(const GSHWDrawConfig& c
 
 	// Every enabled pass shares tex/pal. Record both reads regardless of shader/mask state,
 	// so an alpha-only or second-pass depth write cannot hide a sampler dependency.
-	// A full sampled set forces a flush rather than silently dropping a hazard.
-	if (!NoteSampled(config.tex) || !NoteSampled(config.pal))
-	{
-		m_last_refusal = GSFlushCause::CapSampled;
-		return Disposition::NeedsFlush;
-	}
+	if (config.tex)
+		config.tex->SetWaitingReader(m_number);
+	if (config.pal)
+		config.pal->SetWaitingReader(m_number);
 
-	Record& rec = run->records.emplace_back();
 	// Includes all auxiliary selectors, blend/mask/depth state, sampler and constants by
 	// value. The only borrowed payloads are geometry (copied below) and textures (covered
 	// by References/mutation flushes); drawlist pointers were excluded by IsDeferrable.
-	rec.config = config;
-	rec.vertex_offset = static_cast<u32>(m_vertices.size());
-	rec.index_offset = static_cast<u32>(m_indices.size());
+	run->records.emplace_back(config, m_vertex_count, m_index_count);
+
+	m_queued++;
 
 	// GSState reuses its vertex and index buffers for the very next draw, so the geometry
 	// has to be taken by value here, not by pointer.
-	m_vertices.resize(m_vertices.size() + config.nverts);
-	std::memcpy(m_vertices.data() + rec.vertex_offset, config.verts, vertex_bytes);
-
-	m_indices.resize(m_indices.size() + config.nindices);
-	std::memcpy(m_indices.data() + rec.index_offset, config.indices, index_bytes);
-
-	m_queued++;
+	Record& record = run->records.back();
+	if (held)
+	{
+		record.vertex_offset = HELD;
+		return Disposition::Queued;
+	}
+	if (dev && dev->HoldDrawGeometry(record.config))
+	{
+		record.vertex_offset = HELD;
+		m_held_vertices += config.nverts;
+		m_held_indices += config.nindices;
+		return Disposition::Queued;
+	}
+	if (!m_vertices)
+	{
+		m_vertices = std::make_unique_for_overwrite<GSVertex[]>(MAX_VERTEX_BYTES / sizeof(GSVertex));
+		m_indices = std::make_unique_for_overwrite<u16[]>(MAX_INDEX_BYTES / sizeof(u16));
+	}
+	std::memcpy(m_vertices.get() + m_vertex_count, config.verts, vertex_bytes);
+	std::memcpy(m_indices.get() + m_index_count, config.indices, index_bytes);
+	m_vertex_count += config.nverts;
+	m_index_count += config.nindices;
 	return Disposition::Queued;
 }
 
@@ -538,7 +564,9 @@ void GSPassScheduler::Clear()
 
 	m_run_count = 0;
 	m_queued = 0;
-	m_sampled.clear();
-	m_vertices.clear();
-	m_indices.clear();
+	m_number = ++s_last_number;
+	m_vertex_count = 0;
+	m_index_count = 0;
+	m_held_vertices = 0;
+	m_held_indices = 0;
 }

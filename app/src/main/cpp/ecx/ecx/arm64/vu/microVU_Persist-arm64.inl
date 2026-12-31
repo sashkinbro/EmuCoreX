@@ -382,7 +382,7 @@ namespace mVUPersist
         add(EmuConfig.Cpu.Recompiler.vu1Overflow);add(EmuConfig.Cpu.Recompiler.vu1ExtraOverflow);add(EmuConfig.Cpu.Recompiler.vu1SignOverflow);
         add(EmuConfig.Cpu.Recompiler.vu0Underflow);add(EmuConfig.Cpu.Recompiler.vu1Underflow);
         add(EmuConfig.Speedhacks.vuFlagHack);add(EmuConfig.Speedhacks.EECycleSkip);
-        add(vu.index ? 0 : EmuConfig.Speedhacks.EECycleRate);add(THREAD_VU1);
+        add(vu.index ? 0 : EmuConfig.Speedhacks.EECycleRate);add(THREAD_VU1);add(vu1MemTwice != nullptr);
         add(EmuConfig.Gamefixes.IbitHack);add(EmuConfig.Gamefixes.VUSyncHack);add(EmuConfig.Gamefixes.FullVU0SyncHack);
         add(EmuConfig.Gamefixes.VuAddSubHack);add(EmuConfig.Gamefixes.VUOverflowHack);add(EmuConfig.Gamefixes.XgKickHack);
         add(EmuConfig.Cpu.FPUFPCR.bitmask);add(EmuConfig.Cpu.VU0FPCR.bitmask);add(EmuConfig.Cpu.VU1FPCR.bitmask);

@@ -7,6 +7,10 @@
 #include "SPU2/Debug.h"
 #include "SPU2/Dma.h"
 #include "Common.h"
+#include "IopCounters.h"
+#include "IopHw.h"
+#include "IopMem.h"
+#include "DEV9/ACJV.h"
 #include "Host/AudioStream.h"
 #include "Host.h"
 #include "GS/GSCapture.h"
@@ -18,6 +22,9 @@
 #include "common/Console.h"
 
 #include <atomic>
+#include <cstdlib>
+#include <cstring>
+#include <vector>
 
 const StereoOut32 StereoOut32::Empty(0, 0);
 
@@ -49,6 +56,8 @@ u32 SPU2::GetConsoleSampleRate()
 	return s_psxmode ? PSX_SAMPLE_RATE : (PSXCLK / 768);
 }
 
+static void EndWait();
+
 // --------------------------------------------------------------------------------------
 //  DMA 4/7 Callbacks from Core Emulator
 // --------------------------------------------------------------------------------------
@@ -61,6 +70,7 @@ void SPU2readDMA4Mem(u16* pMem, u32 size) // size now in 16bit units
 
 	SPU2::FileLog("[%10d] SPU2 readDMA4Mem size %x\n", Cycles, size << 1);
 	Cores[0].DoDMAread(pMem, size);
+	EndWait();
 }
 
 void SPU2writeDMA4Mem(u16* pMem, u32 size) // size now in 16bit units
@@ -71,6 +81,7 @@ void SPU2writeDMA4Mem(u16* pMem, u32 size) // size now in 16bit units
 	SPU2::FileLog("[%10d] SPU2 writeDMA4Mem size %x at address %x\n", Cycles, size << 1, Cores[0].TSA);
 
 	Cores[0].DoDMAwrite(pMem, size);
+	EndWait();
 }
 
 void SPU2interruptDMA4()
@@ -98,6 +109,7 @@ void SPU2readDMA7Mem(u16* pMem, u32 size)
 
 	SPU2::FileLog("[%10d] SPU2 readDMA7Mem size %x\n", Cycles, size << 1);
 	Cores[1].DoDMAread(pMem, size);
+	EndWait();
 }
 
 void SPU2writeDMA7Mem(u16* pMem, u32 size)
@@ -108,6 +120,7 @@ void SPU2writeDMA7Mem(u16* pMem, u32 size)
 	SPU2::FileLog("[%10d] SPU2 writeDMA7Mem size %x at address %x\n", Cycles, size << 1, Cores[1].TSA);
 
 	Cores[1].DoDMAwrite(pMem, size);
+	EndWait();
 }
 
 void SPU2::CreateOutputStream()
@@ -276,6 +289,7 @@ bool SPU2::IsAudioCaptureActive()
 void SPU2::InternalReset(bool psxmode)
 {
 	spu2Mix = MULTI_ISA_SELECT(spu2Mix);
+	spu2MixBlock = MULTI_ISA_SELECT(spu2MixBlock);
 	ReverbDownsample = MULTI_ISA_SELECT(ReverbDownsample);
 	ReverbUpsample = MULTI_ISA_SELECT(ReverbUpsample);
 
@@ -431,6 +445,40 @@ void SPU2::CheckForConfigChanges(const EcxConfig& old_config)
 #endif
 }
 
+#if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
+int g_spu2WaitRule = 0; // 1: never wait, 2: a refill of a stream may wait as well, 3: an access does not end the waiting
+#define WAIT_RULE(n) (g_spu2WaitRule != (n))
+#else
+#define WAIT_RULE(n) true
+#endif
+
+u32 SPU2waitTicks()
+{
+	// Interrupts and transfers are checked sample by sample, as are the rarer modes and what
+	// else lives off this counter (DEV9async).
+	if (!WAIT_RULE(1) || s_psxmode || (PlayMode & 14) || EmuConfig.DEV9.EthEnable || EmuConfig.DEV9.HddEnable || !ACJV::GetGameId().empty())
+		return 1;
+	for (const V_Core& core : Cores)
+		if (core.IRQEnable || core.DMAICounter > 0 || core.InputDataTransferred)
+			return 1;
+	// A stream is refilled, and its end told, at every 0x80th sample.
+	const u32 refill = ((0x80 - (OutPos & 0x7f)) & 0x7f) + 1;
+	return WAIT_RULE(2) ? std::min(refill, SPU2_MIX_BLOCK) : SPU2_MIX_BLOCK;
+}
+
+// After an access of the IOP: what it started may not be able to wait any more.
+static void EndWait()
+{
+	if (psxCounters[6].deltaCycles <= psxCounters[6].rate || !WAIT_RULE(3))
+		return;
+	const s32 left = std::max<s32>(static_cast<u32>(lClocks) + psxCounters[6].rate * SPU2waitTicks() - psxRegs.cycle, 1);
+	if (static_cast<s32>(psxCounters[6].startCycle + psxCounters[6].deltaCycles - psxRegs.cycle) > left)
+	{
+		CounterUpdate(left);
+		psxSetNextBranch(psxRegs.cycle, left);
+	}
+}
+
 void SPU2async()
 {
 	IOP_SIDE_ASSERT();
@@ -454,6 +502,7 @@ u16 SPU2read(u32 rmem)
 
 	if (omem == 0x1f9001AC)
 	{
+		TimeUpdate(psxRegs.cycle); // the word may be one the mixer writes
 		Cores[core].ActiveTSA = Cores[core].TSA;
 		for (int i = 0; i < 2; i++)
 		{
@@ -510,6 +559,7 @@ void SPU2write(u32 rmem, u16 value)
 #endif
 		SPU2_FastWrite(rmem, value);
 	}
+	EndWait();
 }
 
 s32 SPU2freeze(FreezeAction mode, freezeData* data)
@@ -542,6 +592,7 @@ s32 SPU2freeze(FreezeAction mode, freezeData* data)
 		case FreezeAction::Load:
 			return SPU2Savestate::ThawIt(spud);
 		case FreezeAction::Save:
+			TimeUpdate(psxRegs.cycle); // the samples that wait for the counter event
 			return SPU2Savestate::FreezeIt(spud);
 
 			jNO_DEFAULT;
@@ -568,8 +619,19 @@ static void DCFilter(float *input)
 	input[1] = output[1];
 }
 
+#if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
+std::vector<StereoOut32>* g_spu2TestOutput = nullptr; // where a test wants the samples instead of the stream
+#endif
+
 __forceinline void spu2Output(StereoOut32 out)
 {
+#if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
+	if (g_spu2TestOutput)
+	{
+		g_spu2TestOutput->push_back(out);
+		return;
+	}
+#endif
 	float conv[2];
 
 	conv[0] = static_cast<float>(clamp_mix(out.Left)) / INT16_MAX;
@@ -591,3 +653,7 @@ __forceinline void spu2Output(StereoOut32 out)
 			GSCapture::DeliverAudioPacket(s_current_chunk.data());
 	}
 }
+
+#if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
+#include "WaitTests.inl"
+#endif

@@ -16,6 +16,7 @@ namespace COP1 {
 	void recMTC1();
 	void recCTC1();
 	void recCOP1_BC1();
+	void recFpuForgetCompare(); // a block starts: the host flags hold no result of a C.cond.S
 	void recCOP1_S();
 	void recCOP1_W();
 	void recC_EQ();

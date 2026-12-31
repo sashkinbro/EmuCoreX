@@ -18,6 +18,7 @@
 #include "GS/Renderers/Common/GSBlendConstantPolicy.h"
 #include "GS/Renderers/Vulkan/GSLsfg.h"
 #include "GS/Renderers/Vulkan/VKBuilders.h"
+#include "GS/Renderers/Vulkan/VKCommandThread.h"
 #include "GS/Renderers/Vulkan/VKLoader.h"
 #include "GS/Renderers/Vulkan/VKShaderCache.h"
 #include "GS/Renderers/Vulkan/VKSwapChain.h"
@@ -204,6 +205,38 @@ void GSDeviceVK::ResolveDepthSamplingFeatures()
 	m_features.test_and_sample_depth = m_features.texture_barrier && !depth_read_unvalidated;
 }
 
+#if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
+static void SetUnsetContent(GSTexture* tex)
+{
+	if (tex->IsDepthStencil())
+		tex->SetClearDepth(static_cast<float>(GSDevice::s_unset_content & 0xffff) / 65536.0f);
+	else
+		tex->SetClearColor(GSDevice::s_unset_content);
+}
+
+void GSDeviceVK::FillUnset(GSTexture* t)
+{
+	// For copies and uploads that fill a part of it.
+	if (t->IsTexture())
+	{
+		const u32 size = t->GetFormat() == GSTexture::Format::Color ? 4 : t->GetFormat() == GSTexture::Format::UNorm8 ? 1 : 0;
+		if (size == 0)
+			return;
+		const std::vector<u32> content((static_cast<size_t>(t->GetWidth()) * t->GetHeight() * size + 3) / 4, s_unset_content);
+		for (int level = 0; level < t->GetMipmapLevels(); level++)
+		{
+			const int width = std::max(t->GetWidth() >> level, 1), height = std::max(t->GetHeight() >> level, 1);
+			t->Update(GSVector4i(0, 0, width, height), content.data(), width * size, level);
+		}
+		return;
+	}
+	SetUnsetContent(t);
+	t->SetState(GSTexture::State::Cleared);
+	static_cast<GSTextureVK*>(t)->CommitClear();
+	t->SetState(GSTexture::State::Invalidated);
+}
+#endif
+
 static VkAttachmentLoadOp GetLoadOpForTexture(GSTextureVK* tex)
 {
 	if (!tex)
@@ -217,6 +250,14 @@ static VkAttachmentLoadOp GetLoadOpForTexture(GSTextureVK* tex)
 			return VK_ATTACHMENT_LOAD_OP_CLEAR;
 		}
 		case GSTextureVK::State::Invalidated:
+#if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
+			if (GSDevice::s_unset_content != 0)
+			{
+				SetUnsetContent(tex);
+				tex->SetState(GSTexture::State::Dirty);
+				return VK_ATTACHMENT_LOAD_OP_CLEAR;
+			}
+#endif
 			tex->SetState(GSTexture::State::Dirty);
 			return VK_ATTACHMENT_LOAD_OP_DONT_CARE;
 		case GSTextureVK::State::Dirty:
@@ -1504,6 +1545,58 @@ bool GSDeviceVK::CreateAllocator()
 	return true;
 }
 
+bool GSDeviceVK::CreateCommandPoolSet(VkCommandPool* pool, std::array<VkCommandBuffer, 2>* buffers, const char* name)
+{
+	const VkCommandPoolCreateInfo pool_info = {
+		VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO, nullptr, 0, m_graphics_queue_family_index};
+	VkResult res = vkCreateCommandPool(m_device, &pool_info, nullptr, pool);
+	if (res != VK_SUCCESS)
+	{
+		LOG_VULKAN_ERROR(res, "vkCreateCommandPool failed: ");
+		*pool = VK_NULL_HANDLE;
+		return false;
+	}
+	Vulkan::SetObjectName(m_device, *pool, "%s Command Pool", name);
+
+	const VkCommandBufferAllocateInfo buffer_info = {VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO, nullptr,
+		*pool, VK_COMMAND_BUFFER_LEVEL_PRIMARY, static_cast<u32>(buffers->size())};
+	res = vkAllocateCommandBuffers(m_device, &buffer_info, buffers->data());
+	if (res != VK_SUCCESS)
+	{
+		LOG_VULKAN_ERROR(res, "vkAllocateCommandBuffers failed: ");
+		buffers->fill(VK_NULL_HANDLE);
+		return false;
+	}
+	for (u32 i = 0; i < buffers->size(); i++)
+		Vulkan::SetObjectName(m_device, (*buffers)[i], "%s %sCommand Buffer", name, (i == 0) ? "Init" : "");
+	return true;
+}
+
+bool GSDeviceVK::StartPoolRecycler()
+{
+	CommandPoolSet spare;
+	if (!CreateCommandPoolSet(&spare.pool, &spare.buffers, "Spare"))
+	{
+		// Not worth a renderer: without it every frame resets its own pool.
+		if (spare.pool != VK_NULL_HANDLE)
+			vkDestroyCommandPool(m_device, spare.pool, nullptr);
+		return false;
+	}
+	m_pool_recycler.Start(spare, [this](CommandPoolSet& set) {
+		const VkResult res = vkResetCommandPool(m_device, set.pool, 0);
+		if (res != VK_SUCCESS)
+			LOG_VULKAN_ERROR(res, "vkResetCommandPool failed: ");
+	}, [] { Vulkan::EnterHelperThread("GSPoolReset"); });
+	return true;
+}
+
+void GSDeviceVK::StopPoolRecycler()
+{
+	// Destroying a pool frees its command buffers.
+	if (const CommandPoolSet spare = m_pool_recycler.Stop(); spare.pool != VK_NULL_HANDLE)
+		vkDestroyCommandPool(m_device, spare.pool, nullptr);
+}
+
 bool GSDeviceVK::CreateCommandBuffers()
 {
 	VkResult res;
@@ -1513,31 +1606,8 @@ bool GSDeviceVK::CreateCommandBuffers()
 	{
 		resources.needs_fence_wait = false;
 
-		VkCommandPoolCreateInfo pool_info = {
-			VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO, nullptr, 0, m_graphics_queue_family_index};
-		res = vkCreateCommandPool(m_device, &pool_info, nullptr, &resources.command_pool);
-		if (res != VK_SUCCESS)
-		{
-			LOG_VULKAN_ERROR(res, "vkCreateCommandPool failed: ");
+		if (!CreateCommandPoolSet(&resources.command_pool, &resources.command_buffers, "Frame"))
 			return false;
-		}
-		Vulkan::SetObjectName(m_device, resources.command_pool, "Frame Command Pool %u", frame_index);
-
-		VkCommandBufferAllocateInfo buffer_info = {VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO, nullptr,
-			resources.command_pool, VK_COMMAND_BUFFER_LEVEL_PRIMARY,
-			static_cast<u32>(resources.command_buffers.size())};
-
-		res = vkAllocateCommandBuffers(m_device, &buffer_info, resources.command_buffers.data());
-		if (res != VK_SUCCESS)
-		{
-			LOG_VULKAN_ERROR(res, "vkAllocateCommandBuffers failed: ");
-			return false;
-		}
-		for (u32 i = 0; i < resources.command_buffers.size(); i++)
-		{
-			Vulkan::SetObjectName(m_device, resources.command_buffers[i], "Frame %u %sCommand Buffer", frame_index,
-				(i == 0) ? "Init" : "");
-		}
 
 		VkFenceCreateInfo fence_info = {VK_STRUCTURE_TYPE_FENCE_CREATE_INFO, nullptr, VK_FENCE_CREATE_SIGNALED_BIT};
 
@@ -1735,6 +1805,8 @@ VkDescriptorPool GSDeviceVK::CreateFrameDescriptorPool()
 VkDescriptorSet GSDeviceVK::AllocateFrameDescriptorSet(VkDescriptorSetLayout set_layout)
 {
 	auto& resources = m_frame_resources[m_current_frame];
+	if (const VkDescriptorSet kept = resources.descriptor_sets.Take(set_layout); kept != VK_NULL_HANDLE)
+		return kept;
 	for (;;)
 	{
 		const VkDescriptorPool pool = resources.active_descriptor_pool == 0 ? resources.descriptor_pool :
@@ -1744,7 +1816,10 @@ VkDescriptorSet GSDeviceVK::AllocateFrameDescriptorSet(VkDescriptorSetLayout set
 		VkDescriptorSet descriptor_set;
 		const VkResult res = vkAllocateDescriptorSets(m_device, &allocate_info, &descriptor_set);
 		if (res == VK_SUCCESS)
+		{
+			resources.descriptor_sets.Add(set_layout, descriptor_set);
 			return descriptor_set;
+		}
 		if (res != VK_ERROR_OUT_OF_POOL_MEMORY && res != VK_ERROR_FRAGMENTED_POOL)
 		{
 			LOG_VULKAN_ERROR(res, "vkAllocateDescriptorSets (frame) failed: ");
@@ -1805,11 +1880,56 @@ void GSDeviceVK::DrainPresent()
 	const bool timing = VKSwapChain::PresentTimingEnabled();
 	const u64 t0 = timing ? VKSwapChain::PresentTimingNowNs() : 0;
 	m_present_done_cv.wait(lock, [this] { return !m_present_pending; });
+	lock.unlock();
+	DrainSubmit(); // nothing left to wait for; takes a failure over
 	if (timing)
 		VKSwapChain::RecordGsPresentCost(0, VKSwapChain::PresentTimingNowNs() - t0);
 }
 
-void GSDeviceVK::EnqueueAsyncPresent(VKSwapChain* swap_chain)
+void GSDeviceVK::DrainSubmit()
+{
+	if (m_unsubmitted_counter.load(std::memory_order_acquire) != 0)
+	{
+		std::unique_lock lock(m_present_mutex);
+		m_present_done_cv.wait(lock, [this] { return m_unsubmitted_counter.load(std::memory_order_relaxed) == 0; });
+	}
+	if (m_present_submit_failed.load(std::memory_order_acquire))
+		m_last_submit_failed = true;
+}
+
+bool GSDeviceVK::SubmitPresentJob(const PresentJob& job)
+{
+	Vulkan::CommandThread::WaitFor(job.commands_end);
+	for (u32 i = job.first_buffer; i < job.buffers.size(); i++)
+	{
+		const VkResult res = vkEndCommandBuffer(job.buffers[i]);
+		if (res != VK_SUCCESS)
+		{
+			LOG_VULKAN_ERROR(res, "vkEndCommandBuffer failed: ");
+			pxFailRel("Failed to end command buffer");
+		}
+	}
+
+	const VkPipelineStageFlags wait_bits = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
+	VkSubmitInfo submit_info = {VK_STRUCTURE_TYPE_SUBMIT_INFO};
+	submit_info.commandBufferCount = static_cast<u32>(job.buffers.size()) - job.first_buffer;
+	submit_info.pCommandBuffers = &job.buffers[job.first_buffer];
+	if (job.swap_chain)
+	{
+		submit_info.pWaitSemaphores = job.swap_chain->GetImageAvailableSemaphorePtr();
+		submit_info.waitSemaphoreCount = 1;
+		submit_info.pWaitDstStageMask = &wait_bits;
+		submit_info.pSignalSemaphores = job.swap_chain->GetRenderingFinishedSemaphorePtr();
+		submit_info.signalSemaphoreCount = 1;
+	}
+	// No lock: the GS thread submits only after DrainSubmit(), and presents are made by this very thread.
+	const VkResult res = vkQueueSubmit(m_graphics_queue, 1, &submit_info, job.fence);
+	if (res != VK_SUCCESS)
+		LOG_VULKAN_ERROR(res, "vkQueueSubmit failed: ");
+	return res == VK_SUCCESS;
+}
+
+void GSDeviceVK::EnqueueAsyncPresent(const PresentJob& job)
 {
 	const bool timing = VKSwapChain::PresentTimingEnabled();
 	const u64 t0 = timing ? VKSwapChain::PresentTimingNowNs() : 0;
@@ -1822,8 +1942,10 @@ void GSDeviceVK::EnqueueAsyncPresent(VKSwapChain* swap_chain)
 		}
 		// Back-pressure: BeginPresent already drained the previous frame, so this does not wait.
 		m_present_done_cv.wait(lock, [this] { return !m_present_pending; });
-		m_present_job = swap_chain;
+		m_present_job = job;
+		m_present_queued = true;
 		m_present_pending = true;
+		m_unsubmitted_counter.store(job.fence_counter, std::memory_order_relaxed);
 	}
 	m_present_cv.notify_one();
 	if (timing)
@@ -1832,20 +1954,33 @@ void GSDeviceVK::EnqueueAsyncPresent(VKSwapChain* swap_chain)
 
 void GSDeviceVK::PresentThreadMain()
 {
-#if defined(__ANDROID__)
-	pthread_setname_np(pthread_self(), "GSPresent");
-#endif
+	Vulkan::EnterHelperThread("GSPresent");
 	std::unique_lock lock(m_present_mutex);
 	for (;;)
 	{
-		m_present_cv.wait(lock, [this] { return m_present_job != nullptr || m_present_thread_exit; });
-		if (!m_present_job)
+		m_present_cv.wait(lock, [this] { return m_present_queued || m_present_thread_exit; });
+		if (!m_present_queued)
 			break; // exit requested with nothing queued
-		VKSwapChain* const swap_chain = m_present_job;
+		const PresentJob job = m_present_job;
+		m_present_queued = false;
 		lock.unlock();
-		PresentSwapChain(swap_chain, GetPresentThreadQueue());
+		bool submitted = true;
+		if (job.fence_counter != 0)
+		{
+			submitted = SubmitPresentJob(job);
+			lock.lock();
+			if (!submitted)
+			{
+				m_rejected_counter = job.fence_counter;
+				m_present_submit_failed.store(true, std::memory_order_release);
+			}
+			m_unsubmitted_counter.store(0, std::memory_order_release);
+			lock.unlock();
+			m_present_done_cv.notify_all();
+		}
+		if (submitted && job.swap_chain)
+			PresentSwapChain(job.swap_chain, GetPresentThreadQueue());
 		lock.lock();
-		m_present_job = nullptr;
 		m_present_pending = false;
 		m_present_done_cv.notify_all();
 	}
@@ -1898,6 +2033,8 @@ void GSDeviceVK::ScanForCommandBufferCompletion()
 		FrameResources& resources = m_frame_resources[check_index];
 		if (resources.fence_counter <= m_completed_fence_counter)
 			continue; // Already completed
+		if (resources.fence_counter == m_unsubmitted_counter.load(std::memory_order_acquire))
+			break; // Not even submitted, and its fence is the present thread's until it is
 		if (vkGetFenceStatus(m_device, resources.fence) != VK_SUCCESS)
 			break; // Fence not signaled, later fences won't be either
 		CommandBufferCompleted(check_index);
@@ -1915,6 +2052,10 @@ void GSDeviceVK::ScanForCommandBufferCompletion()
 
 void GSDeviceVK::WaitForCommandBufferCompletion(u32 index)
 {
+	DrainSubmit();
+	if (m_last_submit_failed && m_frame_resources[index].fence_counter == m_rejected_counter)
+		return;
+
 	// Wait for this command buffer to be completed.
 	const VkResult res = vkWaitForFences(m_device, 1, &m_frame_resources[index].fence, VK_TRUE, UINT64_MAX);
 	if (res != VK_SUCCESS)
@@ -1968,11 +2109,16 @@ void GSDeviceVK::SubmitCommandBuffer(VKSwapChain* present_swap_chain)
 	const u32 submitted_draws = m_draws_in_command_buffer;
 	const u32 submitted_render_passes = m_command_buffer_render_passes;
 #endif
+	resources.recorded_draws = m_draws_in_command_buffer;
 	m_draws_in_command_buffer = 0;
+
+	// The frame that is presented is ended and submitted by the present thread as well. Spinning measures the
+	// submit time here, and LSFG presents from this thread.
+	const bool async_submit = m_async_present_enabled && !m_spin_timer && (present_swap_chain ? !GSLsfg::IsActive() : m_test_async_submit);
 
 	// End the current command buffer.
 	VkResult res;
-	if (resources.init_buffer_used)
+	if (resources.init_buffer_used && !async_submit)
 	{
 		res = vkEndCommandBuffer(resources.command_buffers[0]);
 		if (res != VK_SUCCESS)
@@ -1996,11 +2142,14 @@ void GSDeviceVK::SubmitCommandBuffer(VKSwapChain* present_swap_chain)
 		vkCmdEndQuery(m_current_command_buffer, m_pipeline_statistics_query_pool, m_current_frame);
 	}
 
-	res = vkEndCommandBuffer(resources.command_buffers[1]);
-	if (res != VK_SUCCESS)
+	if (!async_submit)
 	{
-		LOG_VULKAN_ERROR(res, "vkEndCommandBuffer failed: ");
-		pxFailRel("Failed to end command buffer");
+		res = vkEndCommandBuffer(resources.command_buffers[1]);
+		if (res != VK_SUCCESS)
+		{
+			LOG_VULKAN_ERROR(res, "vkEndCommandBuffer failed: ");
+			pxFailRel("Failed to end command buffer");
+		}
 	}
 
 	// This command buffer now has commands, so can't be re-used without waiting.
@@ -2084,6 +2233,16 @@ void GSDeviceVK::SubmitCommandBuffer(VKSwapChain* present_swap_chain)
 	// here first. On a coherent ring each of these six calls returns on a compare.
 	FlushStreamRingWrites();
 
+	if (async_submit)
+	{
+		m_present_has_new_frame = false;
+		// The present thread owns the swap chain's acquire state until DrainPresent() returns.
+		EnqueueAsyncPresent({present_swap_chain, resources.command_buffers, resources.init_buffer_used ? 0u : 1u,
+			resources.fence, resources.fence_counter, Vulkan::CommandThread::IsRunning() ? Vulkan::CommandThread::Publish() : 0});
+		return;
+	}
+
+	DrainSubmit(); // frames reach the queue in order
 	{
 		// Only needed when the present thread may be inside vkQueuePresentKHR on this very queue.
 		std::unique_lock<std::mutex> queue_lock(m_queue_mutex, std::defer_lock);
@@ -2130,7 +2289,7 @@ void GSDeviceVK::SubmitCommandBuffer(VKSwapChain* present_swap_chain)
 		if (m_async_present_enabled && !lsfg_active)
 		{
 			// The present thread owns the swap chain's acquire state until DrainPresent() returns.
-			EnqueueAsyncPresent(present_swap_chain);
+			EnqueueAsyncPresent({present_swap_chain});
 			return;
 		}
 
@@ -2256,24 +2415,21 @@ void GSDeviceVK::ActivateCommandBuffer(u32 index)
 		LOG_VULKAN_ERROR(res, "vkResetFences failed: ");
 
 	// Reset command pools to beginning since we can re-use the memory now
-	res = vkResetCommandPool(m_device, resources.command_pool, 0);
-	if (res != VK_SUCCESS)
-		LOG_VULKAN_ERROR(res, "vkResetCommandPool failed: ");
-
-	if (resources.descriptor_pool != VK_NULL_HANDLE)
+	CommandPoolSet set{resources.command_pool, resources.command_buffers};
+	if (resources.recorded_draws >= MIN_DRAWS_TO_RECYCLE && m_pool_recycler.Exchange(set))
 	{
-		resources.texture_descriptor_cache.clear();
-		resources.active_descriptor_pool = 0;
-		for (VkDescriptorPool pool : resources.extra_descriptor_pools)
-		{
-			res = vkResetDescriptorPool(m_device, pool, 0);
-			if (res != VK_SUCCESS)
-				LOG_VULKAN_ERROR(res, "vkResetDescriptorPool failed: ");
-		}
-		res = vkResetDescriptorPool(m_device, resources.descriptor_pool, 0);
-		if (res != VK_SUCCESS)
-			LOG_VULKAN_ERROR(res, "vkResetDescriptorPool failed: ");
+		resources.command_pool = set.pool;
+		resources.command_buffers = set.buffers;
 	}
+	else
+	{
+		res = vkResetCommandPool(m_device, resources.command_pool, 0);
+		if (res != VK_SUCCESS)
+			LOG_VULKAN_ERROR(res, "vkResetCommandPool failed: ");
+	}
+	resources.recorded_draws = 0;
+
+	resources.RestartDescriptors();
 
 	// Enable commands to be recorded to the two buffers again.
 	VkCommandBufferBeginInfo begin_info = {
@@ -3877,6 +4033,8 @@ bool GSDeviceVK::CreateDeviceAndSwapChain()
 	// And critical resources.
 	if (!CreateAllocator() || !CreateGlobalDescriptorPool() || !CreateCommandBuffers())
 		return false;
+	StartPoolRecycler();
+	Vulkan::CommandThread::Start();
 
 	VKShaderCache::Create();
 
@@ -5517,6 +5675,9 @@ bool GSDeviceVK::DoApplyShaderChain(GSTexture* sTex, GSTexture* dTex)
 			return false;
 		}
 
+		// Creating a chain submits to the queue given here, which the present thread may be using.
+		DrainPresent();
+
 		libra_device_vk_t vk = {};
 		vk.physical_device = m_physical_device;
 		vk.instance = m_instance;
@@ -5567,6 +5728,7 @@ bool GSDeviceVK::DoApplyShaderChain(GSTexture* sTex, GSTexture* dTex)
 
 	// Every librashader entry point takes the chain handle by address, not by value.
 	libra_vk_filter_chain_t chain = static_cast<libra_vk_filter_chain_t>(m_shader_chain);
+	Vulkan::CommandThread::Drain(); // it records by entry points of its own
 	if (libra_error_t err = libra_vk_filter_chain_frame(&chain, GetCurrentCommandBuffer(),
 			m_shader_frame_count, in, out, &vp, nullptr, nullptr))
 	{
@@ -5899,6 +6061,7 @@ VkSampler GSDeviceVK::GetSampler(GSHWDrawConfig::SamplerSelector ss)
 void GSDeviceVK::ClearSamplerCache()
 {
 	ExecuteCommandBuffer(true);
+	Vulkan::CommandThread::Drain();
 	for (const auto& it : m_samplers)
 	{
 		if (it.second != VK_NULL_HANDLE)
@@ -7054,6 +7217,8 @@ bool GSDeviceVK::DoCAS(
 
 void GSDeviceVK::DestroyResources()
 {
+	Vulkan::CommandThread::Stop();
+	StopPoolRecycler();
 	if (m_tfx_ubo_descriptor_set != VK_NULL_HANDLE)
 		FreePersistentDescriptorSet(m_tfx_ubo_descriptor_set);
 
@@ -10834,6 +10999,12 @@ __ri void GSDeviceVK::ApplyBaseState(u32 flags, VkCommandBuffer cmdbuf)
 		vkCmdSetLineWidth(cmdbuf, m_current_line_width);
 }
 
+#if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
+#define CONSTANTS_ORACLE_COUNT(what) (s_constants_##what++)
+#else
+#define CONSTANTS_ORACLE_COUNT(what) ((void)0)
+#endif
+
 bool GSDeviceVK::ApplyTFXState(bool already_execed)
 {
 	if (m_current_pipeline_layout == PipelineLayout::TFX && m_dirty_flags == 0)
@@ -10844,7 +11015,13 @@ bool GSDeviceVK::ApplyTFXState(bool already_execed)
 	m_dirty_flags &= ~(DIRTY_TFX_STATE | DIRTY_CONSTANT_BUFFER_STATE | DIRTY_FLAG_TFX_UBO);
 
 	// do cbuffer first, because it's the most likely to cause an exec
-	if (flags & DIRTY_FLAG_VS_CONSTANT_BUFFER)
+	if (const u32* const written = (flags & DIRTY_FLAG_VS_CONSTANT_BUFFER) ? m_vs_cb_recent.Find(m_vs_cb_cache, GetCurrentFenceCounter()) : nullptr)
+	{
+		m_tfx_dynamic_offsets[0] = *written;
+		flags |= DIRTY_FLAG_TFX_UBO;
+		CONSTANTS_ORACLE_COUNT(reused);
+	}
+	else if (flags & DIRTY_FLAG_VS_CONSTANT_BUFFER)
 	{
 		if (!m_vertex_uniform_stream_buffer.ReserveMemory(
 				sizeof(m_vs_cb_cache), static_cast<u32>(m_device_properties.limits.minUniformBufferOffsetAlignment)))
@@ -10862,10 +11039,18 @@ bool GSDeviceVK::ApplyTFXState(bool already_execed)
 		std::memcpy(m_vertex_uniform_stream_buffer.GetCurrentHostPointer(), &m_vs_cb_cache, sizeof(m_vs_cb_cache));
 		m_tfx_dynamic_offsets[0] = m_vertex_uniform_stream_buffer.GetCurrentOffset();
 		m_vertex_uniform_stream_buffer.CommitMemory(sizeof(m_vs_cb_cache));
+		m_vs_cb_recent.Add(m_vs_cb_cache, m_tfx_dynamic_offsets[0], GetCurrentFenceCounter());
+		CONSTANTS_ORACLE_COUNT(written);
 		flags |= DIRTY_FLAG_TFX_UBO;
 	}
 
-	if (flags & DIRTY_FLAG_PS_CONSTANT_BUFFER)
+	if (const u32* const written = (flags & DIRTY_FLAG_PS_CONSTANT_BUFFER) ? m_ps_cb_recent.Find(m_ps_cb_cache, GetCurrentFenceCounter()) : nullptr)
+	{
+		m_tfx_dynamic_offsets[1] = *written;
+		flags |= DIRTY_FLAG_TFX_UBO;
+		CONSTANTS_ORACLE_COUNT(reused);
+	}
+	else if (flags & DIRTY_FLAG_PS_CONSTANT_BUFFER)
 	{
 		if (!m_fragment_uniform_stream_buffer.ReserveMemory(
 				sizeof(m_ps_cb_cache), static_cast<u32>(m_device_properties.limits.minUniformBufferOffsetAlignment)))
@@ -10883,6 +11068,8 @@ bool GSDeviceVK::ApplyTFXState(bool already_execed)
 		std::memcpy(m_fragment_uniform_stream_buffer.GetCurrentHostPointer(), &m_ps_cb_cache, sizeof(m_ps_cb_cache));
 		m_tfx_dynamic_offsets[1] = m_fragment_uniform_stream_buffer.GetCurrentOffset();
 		m_fragment_uniform_stream_buffer.CommitMemory(sizeof(m_ps_cb_cache));
+		m_ps_cb_recent.Add(m_ps_cb_cache, m_tfx_dynamic_offsets[1], GetCurrentFenceCounter());
+		CONSTANTS_ORACLE_COUNT(written);
 		flags |= DIRTY_FLAG_TFX_UBO;
 	}
 
@@ -10902,7 +11089,9 @@ bool GSDeviceVK::ApplyTFXState(bool already_execed)
 		}
 	}
 
-	if (flags & DIRTY_FLAG_TFX_UBO)
+	// A cached texture set is bound together with the uniform set, in one call.
+	const bool bind_both_sets = !m_use_push_descriptors && (flags & DIRTY_FLAG_TFX_UBO) && (flags & DIRTY_FLAG_TFX_TEXTURES);
+	if ((flags & DIRTY_FLAG_TFX_UBO) && !bind_both_sets)
 	{
 		// Still need to bind the UBO descriptor set.
 		vkCmdBindDescriptorSets(cmdbuf, VK_PIPELINE_BIND_POINT_GRAPHICS, m_tfx_pipeline_layout, 0, 1,
@@ -10977,33 +11166,47 @@ bool GSDeviceVK::ApplyTFXState(bool already_execed)
 		}
 		else
 		{
-			TextureDescriptorKey key;
+			TextureDescriptorKey& key = m_tfx_descriptor_key;
 			key.layout = m_tfx_texture_ds_layout;
 			key.sampler = m_tfx_sampler;
-			for (u32 i = 0; i < NUM_TFX_TEXTURES; i++)
+			for (u32 dirty = flags & DIRTY_FLAG_TFX_TEXTURES; dirty != 0; dirty &= dirty - 1)
 			{
+				static_assert(DIRTY_FLAG_TFX_TEXTURE_0 == 1 && DIRTY_FLAG_TFX_TEXTURES == (1u << NUM_TFX_TEXTURES) - 1);
+				const u32 i = std::countr_zero(dirty);
 				key.views[i] = m_tfx_textures[i]->GetView();
 				key.layouts[i] = (UsesInputAttachmentFeedbackPath() &&
 					(i == TFX_TEXTURE_RT || i == TFX_TEXTURE_DEPTH)) ?
 					VK_IMAGE_LAYOUT_GENERAL : m_tfx_textures[i]->GetVkLayout();
 			}
 			auto& cache = m_frame_resources[m_current_frame].texture_descriptor_cache;
-			const auto it = cache.find(key);
 			VkDescriptorSet ds;
-			if (it != cache.end())
-				ds = it->second;
+			if (const VkDescriptorSet* const known = cache.Find(key))
+				ds = *known;
 			else
 			{
 				ds = AllocateFrameDescriptorSet(m_tfx_texture_ds_layout);
 				if (ds == VK_NULL_HANDLE)
+				{
+					m_dirty_flags |= flags; // nothing of it is bound yet
 					return false;
+				}
 				Vulkan::DescriptorSetUpdateBuilder dsub;
 				populate_tfx_writes(dsub, flags | DIRTY_FLAG_TFX_TEXTURES);
 				dsub.UpdateToDescriptorSet(m_device, ds, true);
-				cache.emplace(key, ds);
+				cache.Insert(key, ds);
 			}
-			vkCmdBindDescriptorSets(cmdbuf, VK_PIPELINE_BIND_POINT_GRAPHICS, m_tfx_pipeline_layout,
-				TFX_DESCRIPTOR_SET_TEXTURES, 1, &ds, 0, nullptr);
+			if (bind_both_sets)
+			{
+				static_assert(TFX_DESCRIPTOR_SET_UBO == 0 && TFX_DESCRIPTOR_SET_TEXTURES == 1);
+				const VkDescriptorSet sets[] = {m_tfx_ubo_descriptor_set, ds};
+				vkCmdBindDescriptorSets(cmdbuf, VK_PIPELINE_BIND_POINT_GRAPHICS, m_tfx_pipeline_layout,
+					TFX_DESCRIPTOR_SET_UBO, 2, sets, NUM_TFX_DYNAMIC_OFFSETS, m_tfx_dynamic_offsets.data());
+			}
+			else
+			{
+				vkCmdBindDescriptorSets(cmdbuf, VK_PIPELINE_BIND_POINT_GRAPHICS, m_tfx_pipeline_layout,
+					TFX_DESCRIPTOR_SET_TEXTURES, 1, &ds, 0, nullptr);
+			}
 		}
 	}
 
@@ -11039,10 +11242,9 @@ bool GSDeviceVK::ApplyUtilityState(bool already_execed)
 			key.views[0] = m_utility_texture->GetView();
 			key.layouts[0] = m_utility_texture->GetVkLayout();
 			auto& cache = m_frame_resources[m_current_frame].texture_descriptor_cache;
-			const auto it = cache.find(key);
 			VkDescriptorSet ds;
-			if (it != cache.end())
-				ds = it->second;
+			if (const VkDescriptorSet* const known = cache.Find(key))
+				ds = *known;
 			else
 			{
 				ds = AllocateFrameDescriptorSet(m_utility_ds_layout);
@@ -11052,7 +11254,7 @@ bool GSDeviceVK::ApplyUtilityState(bool already_execed)
 				dsub.AddCombinedImageSamplerDescriptorWrite(
 					VK_NULL_HANDLE, 0, m_utility_texture->GetView(), m_utility_sampler, m_utility_texture->GetVkLayout());
 				dsub.UpdateToDescriptorSet(m_device, ds, true);
-				cache.emplace(key, ds);
+				cache.Insert(key, ds);
 			}
 			vkCmdBindDescriptorSets(
 				cmdbuf, VK_PIPELINE_BIND_POINT_GRAPHICS, m_utility_pipeline_layout, 0, 1, &ds, 0, nullptr);
@@ -11131,6 +11333,9 @@ bool GSDeviceVK::DrawStencilCounter(GSHWDrawConfig& config)
 
 	const u32 rgb_mask = config.colormask.wrgba & 7u;
 	const bool writes_alpha = config.colormask.wa;
+	// Qualcomm's driver for the Adreno 750 loses the count in a pass without a colour attachment (its driver for the
+	// 610 does not). There the target stays attached, with colour writes masked off.
+	const bool attach_colour = writes_alpha || m_device_properties.vendorID == 0x5143;
 	const GSVector2i rtsize = rt->GetSize();
 	const GSVector4i area = config.drawarea;
 	if (rgb_mask == 0 || area.rempty() || GetStencilCounterResolvePipeline(rgb_mask) == VK_NULL_HANDLE)
@@ -11198,7 +11403,7 @@ bool GSDeviceVK::DrawStencilCounter(GSHWDrawConfig& config)
 	pipe.bs = {};
 	pipe.cms.key = 0;
 	pipe.cms.wa = writes_alpha;
-	pipe.rt = writes_alpha;
+	pipe.rt = attach_colour;
 	pipe.ds = true;
 	pipe.dss.zwe = 0;
 	pipe.dss.date = 0;
@@ -11208,7 +11413,7 @@ bool GSDeviceVK::DrawStencilCounter(GSHWDrawConfig& config)
 	pipe.raster_order = 0;
 
 	UploadHWDrawVerticesAndIndices(config);
-	OMSetRenderTargets(writes_alpha ? rt : nullptr, ds, config.scissor, FeedbackLoopFlag_None);
+	OMSetRenderTargets(attach_colour ? rt : nullptr, ds, config.scissor, FeedbackLoopFlag_None);
 	// The vertex constants place the draw in the target's coordinates, which a depth-only framebuffer
 	// would size from the depth buffer.
 	SetViewport({0.0f, 0.0f, static_cast<float>(rtsize.x), static_cast<float>(rtsize.y), 0.0f, 1.0f});
@@ -11216,9 +11421,9 @@ bool GSDeviceVK::DrawStencilCounter(GSHWDrawConfig& config)
 	// Stencil load and store ops equal to depth's: Mali wants them equal (GetRenderPass). The stencil is
 	// cleared over the draw area inside the pass, so a pass restarted mid-draw loads what it had.
 	const VkAttachmentLoadOp ds_load = temp_ds ? VK_ATTACHMENT_LOAD_OP_DONT_CARE : VK_ATTACHMENT_LOAD_OP_LOAD;
-	const VkRenderPass count_rp = GetRenderPass(writes_alpha ? rt->GetVkFormat() : VK_FORMAT_UNDEFINED,
-		ds->GetVkFormat(), writes_alpha ? VK_ATTACHMENT_LOAD_OP_LOAD : VK_ATTACHMENT_LOAD_OP_DONT_CARE,
-		writes_alpha ? VK_ATTACHMENT_STORE_OP_STORE : VK_ATTACHMENT_STORE_OP_DONT_CARE, ds_load,
+	const VkRenderPass count_rp = GetRenderPass(attach_colour ? rt->GetVkFormat() : VK_FORMAT_UNDEFINED,
+		ds->GetVkFormat(), attach_colour ? VK_ATTACHMENT_LOAD_OP_LOAD : VK_ATTACHMENT_LOAD_OP_DONT_CARE,
+		attach_colour ? VK_ATTACHMENT_STORE_OP_STORE : VK_ATTACHMENT_STORE_OP_DONT_CARE, ds_load,
 		VK_ATTACHMENT_STORE_OP_STORE, ds_load, VK_ATTACHMENT_STORE_OP_STORE);
 	EMUCOREX_PASS_REASON(PassReason::StencilCounter);
 	BeginRenderPass(count_rp, area);
@@ -11430,6 +11635,9 @@ bool GSDeviceVK::DateCopyLive(const GSHWDrawConfig& config)
 
 void GSDeviceVK::DoRenderHW(GSHWDrawConfig& config)
 {
+	if (m_road_facts.adreno8xx_proprietary)
+		config.WriteDepthFromDiscardingShaders();
+
 	// Offer an early GPU start only before this draw stages streams or descriptors.
 	// A recent synchronous readback arms the offer for three GS frames; titles
 	// without readbacks retain their current mobile submission policy.
@@ -11802,6 +12010,39 @@ void GSDeviceVK::DoRenderHW(GSHWDrawConfig& config)
 
 	}
 
+	const auto fill_colclip = [&]() {
+		SetUtilityTexture(static_cast<GSTextureVK*>(config.rt), m_point_sampler);
+		const GSVector4 drawareaf = GSVector4((config.colclip_mode == GSHWDrawConfig::ColClipMode::ConvertOnly) ? GSVector4i::loadh(rtsize) : config.drawarea);
+		const GSVector4 sRect(drawareaf / GSVector4(rtsize).xyxy());
+		DrawStretchRect(sRect, native ? GSVector4(to_draw_size(config.drawarea)) : drawareaf, draw_size);
+	};
+	bool colclip_filled = false;
+	if (colclip_rt && config.road.clone_rt &&
+		(config.colclip_mode == GSHWDrawConfig::ColClipMode::ConvertOnly || config.colclip_mode == GSHWDrawConfig::ColClipMode::ConvertAndResolve))
+	{
+		// The draw reads the copy that is taken below. It has to show what the target holds, and not what the new
+		// texture had in it from another time.
+		const GSVector4i area = GSVector4i::loadh(draw_size);
+		OMSetRenderTargets(colclip_rt, nullptr, area, FeedbackLoopFlag_None, draw_size);
+		if (colclip_rt->GetState() == GSTexture::State::Cleared)
+		{
+			alignas(16) VkClearValue cv;
+			GSVector4::store<true>(&cv.color, colclip_rt->GetClearForFormat() * GSVector4::cxpr(255.0f / 65535.0f, 255.0f / 65535.0f, 255.0f / 65535.0f, 1.0f));
+			BeginClearRenderPass(GetTFXRenderPass(true, false, true, false, false, false, VK_ATTACHMENT_LOAD_OP_CLEAR,
+									 VK_ATTACHMENT_LOAD_OP_DONT_CARE), area, &cv, 1);
+		}
+		else
+		{
+			BeginRenderPass(GetTFXRenderPass(true, false, true, false, false, false, VK_ATTACHMENT_LOAD_OP_DONT_CARE,
+								VK_ATTACHMENT_LOAD_OP_DONT_CARE), area);
+			SetPipeline(m_colclip_setup_pipelines[0][0]);
+			fill_colclip();
+		}
+		EndRenderPass();
+		colclip_rt->SetState(GSTexture::State::Dirty);
+		colclip_filled = true;
+	}
+
 	if (draw_rt && config.road.clone_rt)
 	{
 		// Requires a copy of the RT.
@@ -11947,15 +12188,11 @@ void GSDeviceVK::DoRenderHW(GSHWDrawConfig& config)
 	}
 
 	// rt -> colclip hw blit if enabled
-	if (colclip_rt && (config.colclip_mode == GSHWDrawConfig::ColClipMode::ConvertOnly || config.colclip_mode == GSHWDrawConfig::ColClipMode::ConvertAndResolve) && config.rt->GetState() == GSTexture::State::Dirty)
+	if (colclip_rt && !colclip_filled && (config.colclip_mode == GSHWDrawConfig::ColClipMode::ConvertOnly || config.colclip_mode == GSHWDrawConfig::ColClipMode::ConvertAndResolve) && config.rt->GetState() == GSTexture::State::Dirty)
 	{
 		OMSetRenderTargets(draw_rt, draw_ds, GSVector4i::loadh(draw_size), static_cast<FeedbackLoopFlag>(pipe.feedback_loop_flags), draw_size);
-		SetUtilityTexture(static_cast<GSTextureVK*>(config.rt), m_point_sampler);
 		SetPipeline(m_colclip_setup_pipelines[pipe.ds][pipe.IsRTFeedbackLoop()]);
-
-		const GSVector4 drawareaf = GSVector4((config.colclip_mode == GSHWDrawConfig::ColClipMode::ConvertOnly) ? GSVector4i::loadh(rtsize) : config.drawarea);
-		const GSVector4 sRect(drawareaf / GSVector4(rtsize).xyxy());
-		DrawStretchRect(sRect, native ? GSVector4(to_draw_size(config.drawarea)) : drawareaf, draw_size);
+		fill_colclip();
 
 		GL_POP();
 		OMSetRenderTargets(draw_rt, draw_ds, to_draw_size(config.scissor), static_cast<FeedbackLoopFlag>(pipe.feedback_loop_flags), draw_size);
@@ -12037,6 +12274,7 @@ void GSDeviceVK::DoRenderHW(GSHWDrawConfig& config)
 
 		pipe.bs = config.blend_multi_pass.blend;
 		config.blend_multi_pass.ApplyTo(pipe.ps);
+		pipe.dss = config.ps.HasDepthROV() ? GSHWDrawConfig::DepthStencilSelector::NoDepth() : config.depth;
 		if (BindDrawPipeline(pipe))
 		{
 			// TODO: This probably should have barriers, in case we want to use it conditionally.
@@ -12232,7 +12470,9 @@ void GSDeviceVK::UpdateHWPipelineSelector(GSHWDrawConfig& config, PipelineSelect
 	pipe.vs.key = config.vs.key;
 	pipe.ps.key_hi = config.ps.key_hi;
 	pipe.ps.key_lo = config.ps.key_lo;
-	pipe.dss.key = config.ps.HasDepthROV() ? GSHWDrawConfig::DepthStencilSelector::NoDepth().key : config.depth.key;
+	pipe.dss = config.ps.HasDepthROV() ? GSHWDrawConfig::DepthStencilSelector::NoDepth() : config.depth;
+	if (config.blend_multi_pass.enable)
+		pipe.dss = pipe.dss.BeforeAnotherPass();
 	pipe.bs.key = config.ps.HasColorROV() ? GSHWDrawConfig::BlendState().key : config.blend.key;
 	pipe.bs.constant = 0; // don't dupe states with different alpha values
 	pipe.cms.key = config.ps.HasColorROV() ? GSHWDrawConfig::ColorMaskSelector().key : config.colormask.key;
@@ -12253,8 +12493,63 @@ void GSDeviceVK::UpdateHWPipelineSelector(GSHWDrawConfig& config, PipelineSelect
 	pipe.vs.point_size |= (config.topology == GSHWDrawConfig::Topology::Point);
 }
 
+bool GSDeviceVK::HoldDrawGeometry(GSHWDrawConfig& config)
+{
+#if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
+	static u32 s_asked = 0;
+	if (s_refuse_to_hold != 0 && ++s_asked % s_refuse_to_hold == 0)
+		return false;
+#endif
+	const bool own_indices = !config.vs.UseFixedExpandIndexBuffer();
+	if (config.vs.UseVSExpandIndexBuffer())
+		return false;
+
+	const u32 vertex_size = config.nverts * sizeof(GSVertex);
+	const u32 index_size = config.nindices * sizeof(u16);
+	if (!m_vertex_stream_buffer.ReserveMemory(vertex_size, sizeof(GSVertex) * GetVertexAlignment(config.vs.expand)) ||
+		(own_indices && !m_index_stream_buffer.ReserveMemory(index_size, sizeof(u16))))
+	{
+		return false;
+	}
+
+	m_vertex_stream_buffer.Hold();
+	config.first_vertex = m_vertex_stream_buffer.GetCurrentOffset() / sizeof(GSVertex);
+	GSVector4i::storent(m_vertex_stream_buffer.GetCurrentHostPointer(), config.verts, vertex_size);
+	m_vertex_stream_buffer.CommitMemory(vertex_size);
+	if (own_indices)
+	{
+		m_index_stream_buffer.Hold();
+		config.first_index = m_index_stream_buffer.GetCurrentOffset() / sizeof(u16);
+		std::memcpy(m_index_stream_buffer.GetCurrentHostPointer(), config.indices, index_size);
+		m_index_stream_buffer.CommitMemory(index_size);
+	}
+	config.verts = nullptr;
+	config.indices = nullptr;
+#if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
+	s_held_draws++;
+#endif
+	return true;
+}
+
+void GSDeviceVK::ReleaseDrawGeometry()
+{
+	m_vertex_stream_buffer.Release();
+	m_index_stream_buffer.Release();
+}
+
 void GSDeviceVK::UploadHWDrawVerticesAndIndices(GSHWDrawConfig& config)
 {
+	if (!config.verts)
+	{
+		const bool own_indices = !config.vs.UseFixedExpandIndexBuffer();
+		m_vertex.start = config.first_vertex;
+		m_vertex.count = config.nverts;
+		m_index.start = own_indices ? config.first_index : 0;
+		m_index.count = config.nindices;
+		SetIndexBuffer(own_indices ? m_index_stream_buffer.GetBuffer() : m_expand_index_buffer);
+		return;
+	}
+
 	IASetVertexBuffer(config.verts, sizeof(GSVertex), config.nverts, GetVertexAlignment(config.vs.expand));
 
 	if (config.vs.UseFixedExpandIndexBuffer())
@@ -12382,9 +12677,21 @@ void GSDeviceVK::SendHWDraw(const GSHWDrawConfig& config, GSTextureVK* draw_rt, 
 }
 
 #if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
+#include <filesystem>
+#include <fstream>
+#include <map>
+#include <set>
+#include <random>
+#include <sched.h>
 #include "GSTextureUploadTests.inl"
 #include "GSRenderPassRestartTests.inl"
 #include "GSRenderPassOrderingTests.inl"
+#include "GSDescriptorBindingTests.inl"
+#include "GSWeaveCaptureTests.inl"
+#include "GSHeldGeometryTests.inl"
+#include "GSCommandPoolRecyclerTests.inl"
+#include "GSAsyncSubmitTests.inl"
+#include "VKCommandThreadTests.inl"
 #include "GSDrawRoadTests.inl"
 #include "GSRoadFamilyTests.inl"
 #include "GSBlendConstantTests.inl"

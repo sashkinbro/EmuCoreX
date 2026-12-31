@@ -21,6 +21,12 @@ static constexpr oak::QReg VIF_Q_COL3{5};
 static constexpr oak::QReg VIF_Q_ROW{6};
 static constexpr oak::QReg VIF_Q_TEMP{7};
 static constexpr oak::WReg VIF_W_WORK{4};
+// Caller-saved like the ones above: two times four expanded rows, a second destination for paired stores, and constants.
+static constexpr int VIF_BATCH = 16;
+static constexpr int VIF_BATCH2 = 24;
+static constexpr oak::QReg VIF_Q_DEST2{20};
+static constexpr oak::QReg VIF_Q_SPREAD{22};
+static constexpr oak::QReg VIF_Q_SPREAD2{23};
 
 // --------------------------------------------------------------------------------------
 //  VifUnpackSSE_Base
@@ -141,6 +147,22 @@ public:
 protected:
 	using CopyRow = std::pair<s64, s64>; // (destination offset, source offset)
 	void EmitCopyRows(const std::vector<CopyRow>& rows) const;
+
+	// Rows of V4-16 and V4-8 that one load has expanded, in VIF_BATCH.., and how many of them are still to be written.
+	int batchRow = 0;
+	int batchRows = 0;
+	int batchBank = VIF_BATCH2; // of the two sets of registers, the one used last
+	bool spreadsV3 = false;
+	bool NextBatchRow(int upknum, uint rowsLeft, int cycleSize);
+	bool UnpackShort(int upknum, uint rowsLeft);
+
+	// A row that waits for its neighbour, to be stored with it.
+	bool pairStores = false;
+	bool halfStores = false; // rows of V2 are written as two halves
+	mutable bool rowWaits = false;
+	mutable oak::QReg waitingReg{0};
+	void StoreRow(oak::QReg reg) const;
+	void StoreWaiting();
 
 	virtual void doMaskWrite(oak::QReg regX) const;
 	void SetMasks(int cS) const;

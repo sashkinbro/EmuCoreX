@@ -4486,7 +4486,7 @@ void GSDeviceOGL::DoRenderHW(GSHWDrawConfig& config)
 
 	OMSetRenderTargets(draw_rt, draw_ds_as_rt, draw_ds, &config.scissor);
 	OMSetColorMaskState(config.colormask);
-	SetupOM(config.depth);
+	SetupOM(config.blend_multi_pass.enable ? config.depth.BeforeAnotherPass() : config.depth);
 
 	// Clear stencil as close as possible to the RT bind, to avoid framebuffer swaps.
 	if (config.destination_alpha == GSHWDrawConfig::DestinationAlphaMode::StencilOne &&
@@ -4513,6 +4513,7 @@ void GSDeviceOGL::DoRenderHW(GSHWDrawConfig& config)
 			OMSetBlendState();
 		}
 		config.blend_multi_pass.ApplyTo(psel.ps);
+		SetupOM(config.depth);
 		psel.fetch = ordered_fetch(SelectFetchPlan(psel.ps, fetch_unorm, fetch_mrt, fetch_rgba8), config.require_full_barrier);
 		SetupPipeline(psel);
 		SendHWDraw(config, draw_rt_clone, draw_rt, draw_ds_clone, depth_copy_source,

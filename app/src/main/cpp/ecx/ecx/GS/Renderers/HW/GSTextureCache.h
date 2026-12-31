@@ -315,10 +315,9 @@ public:
 		GSVector4i Shift() const { return GSVector4i(ds_to_temp.x, ds_to_temp.y).xyxy(); }
 	};
 
-	class Target : public Surface
+	/// What draws note about a target, and later draws choose their ways by.
+	struct TargetDrawnState
 	{
-	public:
-		const int m_type = 0;
 		int m_alpha_max = 0;
 		int m_alpha_min = 0;
 		bool m_alpha_range = false;
@@ -333,9 +332,21 @@ public:
 		bool m_rt_alpha_scale = false;
 		bool m_downscaled = false;
 		u64 m_last_draw = 0;
-
-		bool m_is_frame = false;
 		bool m_used = false;
+		GSVector4i m_valid{};
+		GSVector4i m_drawn_since_read{};
+		int readbacks_since_draw = 0;
+	};
+
+	class Target : public Surface, public TargetDrawnState
+	{
+	public:
+		using DrawnState = TargetDrawnState;
+		const DrawnState& GetDrawnState() const { return *this; }
+		void SetDrawnState(const DrawnState& state) { static_cast<DrawnState&>(*this) = state; }
+
+		const int m_type = 0;
+		bool m_is_frame = false;
 		float OffsetHack_modxy = 0.0f;
 		GSTargetDirty m_dirty;
 		u16 m_index_lo = 0, m_index_hi = 0;
@@ -350,10 +361,6 @@ public:
 			m_dirty_revision++;
 			m_dirty_hole = GSVector2i(-1, -1);
 		}
-		GSVector4i m_valid{};
-		GSVector4i m_drawn_since_read{};
-		int readbacks_since_draw = 0;
-
 	public:
 		Target(GIFRegTEX0 TEX0, int type, const GSVector2i& unscaled_size, float scale, GSTexture* texture);
 		~Target();
@@ -371,8 +378,9 @@ public:
 
 		void AssertAlphaKnownAgreesWithRange(const char* site) const;
 
-		void ScaleRTAlpha();
-		void UnscaleRTAlpha();
+		/// `to_draw`: for a draw on it, not for reading what is in it.
+		void ScaleRTAlpha(bool to_draw = false);
+		void UnscaleRTAlpha(bool to_draw = false);
 
 		void Update(bool cannot_scale = false);
 
@@ -436,15 +444,19 @@ public:
 		GIFRegTEX0 m_from_target_TEX0 = {}; // TEX0 of the target texture, if any, else equal to texture TEX0
 		GIFRegTEX0 m_layer_TEX0[7] = {}; // Detect already loaded value
 		HashType m_layer_hash[7] = {};
-		// Keep a GSTextureCache::SourceMap::m_map iterator to allow fast erase
-		// Deliberately not initialized to save cycles.
-		std::array<u16, GS_MAX_PAGES> m_erase_it;
 		GSOffset::PageLooper m_pages;
 		u64 m_source_invalidation_stamp = 0;
+		u32 m_surface_index = 0; // its place in SourceMap::m_surfaces
 
 	public:
 		Source(const GIFRegTEX0& TEX0, const GIFRegTEXA& TEXA);
 		virtual ~Source();
+
+		// Games that load their textures anew in every frame make and drop hundreds of sources in each: the memory of
+		// some that are gone waits for the next ones.
+		static void* operator new(size_t size);
+		static void operator delete(void* p);
+		static void FreeSpares();
 
 		__fi bool CanPreload() const { return CanPreloadTextureSize(m_TEX0.TW, m_TEX0.TH); }
 		__fi bool IsFromTarget() const { return m_target; }
@@ -487,16 +499,92 @@ public:
 		void Clear(); // Clears m_maps, thus deletes Palette objects
 	};
 
+	/// The sources on one page. A game that streams its textures adds and removes hundreds of sources in every frame, each
+	/// on all of its pages, and few of them share a page, so a page is one cache line until it has more than fit there.
+	class alignas(64) PageSources
+	{
+		static constexpr u32 NEAR = 6;
+		u32 m_count = 0;
+		u32 m_room = NEAR;
+		Source** m_far = nullptr;
+		Source* m_near[NEAR];
+
+		Source** Data() { return m_far ? m_far : m_near; }
+
+	public:
+		PageSources() = default;
+		~PageSources() { std::free(m_far); }
+		PageSources(const PageSources&) = delete;
+		PageSources& operator=(const PageSources&) = delete;
+
+		u32 Count() const { return m_count; }
+		/// The newest is the last one. A walk from the end may remove the one it is at.
+		Source* operator[](u32 index) const { return (m_far ? m_far : m_near)[index]; }
+
+		void Add(Source* s)
+		{
+			if (m_count == m_room) [[unlikely]]
+				Grow();
+			Data()[m_count++] = s;
+		}
+		void Remove(const Source* s)
+		{
+			Source** const data = Data();
+			u32 i = m_count;
+			do
+			{
+				pxAssert(i != 0);
+				i--;
+			} while (data[i] != s);
+			m_count--;
+#if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
+			if (SourceMap::s_mutation == 5)
+				data[i] = data[m_count];
+			else
+#endif
+				for (; i < m_count; i++)
+					data[i] = data[i + 1];
+		}
+		/// Makes it the newest.
+		void MoveToEnd(u32 index)
+		{
+			Source** const data = Data();
+			Source* const s = data[index];
+#if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
+			if (SourceMap::s_mutation == 6)
+				std::swap(data[index], data[m_count - 1]);
+			else
+#endif
+				for (; index + 1 < m_count; index++)
+					data[index] = data[index + 1];
+			data[m_count - 1] = s;
+		}
+		void Clear() { m_count = 0; }
+
+	private:
+		void Grow();
+	};
+
 	class SourceMap
 	{
 	public:
-		std::unordered_set<Source*> m_surfaces;
-		std::array<FastList<Source*>, GS_MAX_PAGES> m_map;
+		// All of them, in no order. Removing one puts the last into its place, so a walk that removes goes from the end.
+		std::vector<Source*> m_surfaces;
+		std::array<PageSources, GS_MAX_PAGES> m_map;
+		// The pages that some source is on: most writes and draws pass over many that have none.
+		std::array<u64, GS_MAX_PAGES / 64> m_used_pages{};
+		__fi bool IsUsed(u32 page) const { return (m_used_pages[page / 64] >> (page % 64)) & 1; }
 
 		void Add(Source* s, const GIFRegTEX0& TEX0);
 		void SwapTexture(GSTexture* old_tex, GSTexture* new_tex);
 		void RemoveAll();
 		void RemoveAt(Source* s);
+#if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
+		// Test only: 1: the source that takes the place of a removed one does not hear of it, 2: the memory of one that is
+		// gone is given to two, 3: a page stays used when its last source goes, 4: a page is not used when its first one comes,
+		// 5, 6: a page loses the order of its sources when one goes, or when one is found.
+		static inline int s_mutation = 0;
+#endif
 	};
 
 	struct TargetHeightElem
@@ -855,6 +943,7 @@ public:
 
 	Target* FindTargetOverlap(Target* target, int type, int psm);
 	void CombineAlignedInsideTargets(Target* target, GSTextureCache::Source* src = nullptr);
+	FastList<Target*>& GetTargets(int type) { return m_dst[type]; }
 	Target* LookupTarget(GIFRegTEX0 TEX0, const GSVector2i& size, float scale, int type, bool used = true, u32 fbmask = 0,
 		bool is_frame = false, bool preload = GSConfig.PreloadFrameWithGSData, bool preserve_rgb = true, bool preserve_alpha = true,
 		const GSVector4i draw_rc = GSVector4i::zero(), bool is_shuffle = false, bool possible_clear = false, bool preserve_scale = false, GSTextureCache::Source* src = nullptr, GSTextureCache::Target* ds = nullptr, int offset = -1);
@@ -871,6 +960,8 @@ public:
 	Target* FindOverlappingTarget(u32 BP, u32 BW, u32 PSM, GSVector4i rc) const;
 
 	GSVector2i GetTargetSize(u32 bp, u32 fbw, u32 psm, s32 min_width, s32 min_height, bool can_expand = true);
+	/// Whether GetTargetSize() would note a larger size than it knows now.
+	bool WouldGrowTargetSize(u32 bp, u32 fbw, u32 psm, s32 width, s32 height) const;
 	bool HasTargetInHeightCache(u32 bp, u32 fbw, u32 psm, u32 max_age = std::numeric_limits<u32>::max(), bool move_front = true);
 	bool Has32BitTarget(u32 bp);
 

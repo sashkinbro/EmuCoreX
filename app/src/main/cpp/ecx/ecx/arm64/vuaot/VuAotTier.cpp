@@ -98,6 +98,7 @@ namespace vuaot
 		le.softwareFlush = env.softwareFlush;
 		le.schedule = schedule;
 		le.vuMemPinned = env.vuMemPinned;
+		le.vuMemTwice = env.vuMemTwice;
 		const u8* codeStart = armGetCurrentCodePointer();
 		std::vector<std::pair<const u8*, ir::ValueId>> marks;
 		if (dump)

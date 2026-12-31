@@ -264,6 +264,7 @@ void GSDeviceVK::TestRenderPassOrdering(void (*check)(bool, const char*), VkPipe
             if (fragment) vkDestroyShaderModule(m_device, fragment, nullptr);
             if (vertex) vkDestroyShaderModule(m_device, vertex, nullptr);
             if (layout) vkDestroyPipelineLayout(m_device, layout, nullptr);
+            for (FrameResources& frame : m_frame_resources) frame.descriptor_sets.Forget(input_layout);
             if (input_layout) vkDestroyDescriptorSetLayout(m_device, input_layout, nullptr);
             InvalidateCachedState();
         };

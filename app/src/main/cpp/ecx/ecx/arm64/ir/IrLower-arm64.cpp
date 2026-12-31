@@ -1483,7 +1483,7 @@ namespace Arm64Ir
 				}
 			}
 			// X20 is the inline frame base, X24 the cycle delta, X25 the old
-			// fastmem base, X26 the VU clamp base, and X27..X29 dispatcher
+			// fastmem base, X26 a pinned guest register, and X27..X29 constant
 			// bases. These three registers
 			// are available within an EE block and survive AAPCS64 C helpers.
 			constexpr int host_regs[] = {21, 22, 23};

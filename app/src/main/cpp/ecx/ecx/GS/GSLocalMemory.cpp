@@ -517,30 +517,32 @@ GSVector4i GSLocalMemory::GetRectForPageOffset(u32 base_bp, u32 offset_bp, u32 b
 	return GSVector4i(pgs * page_offset_xy).xyxy() + GSVector4i::loadh(pgs);
 }
 
+GSLocalMemory::BlockSpan GSLocalMemory::GetBlockSpan(const u32 bp, const u32 bw, const u32 psm, const GSVector4i rect)
+{
+	return {GetStartBlockAddress(bp, bw, psm, rect) & ~(GS_BLOCKS_PER_PAGE - 1),
+		((GetUnwrappedEndBlockAddress(bp, bw, psm, rect) + 1) + (GS_BLOCKS_PER_PAGE - 1)) & ~(GS_BLOCKS_PER_PAGE - 1)};
+}
+
+bool GSLocalMemory::HasOverlap(BlockSpan src, BlockSpan dst)
+{
+	if (dst.end > GS_MAX_BLOCKS && src.end < dst.start)
+	{
+		src.start += GS_MAX_BLOCKS;
+		src.end += GS_MAX_BLOCKS;
+	}
+	else if (src.end > GS_MAX_BLOCKS && dst.end < src.start)
+	{
+		dst.start += GS_MAX_BLOCKS;
+		dst.end += GS_MAX_BLOCKS;
+	}
+
+	return src.start < dst.end && dst.start < src.end;
+}
+
 bool GSLocalMemory::HasOverlap(const u32 src_bp, const u32 src_bw, const u32 src_psm, const GSVector4i src_rect,
                                const u32 dst_bp, const u32 dst_bw, const u32 dst_psm, const GSVector4i dst_rect)
 {
-	u32 src_start_bp = GSLocalMemory::GetStartBlockAddress(src_bp, src_bw, src_psm, src_rect) & ~(GS_BLOCKS_PER_PAGE - 1);
-	u32 dst_start_bp = GSLocalMemory::GetStartBlockAddress(dst_bp, dst_bw, dst_psm, dst_rect) & ~(GS_BLOCKS_PER_PAGE - 1);
-
-	u32 src_end_bp = ((GSLocalMemory::GetUnwrappedEndBlockAddress(src_bp, src_bw, src_psm, src_rect) + 1) + (GS_BLOCKS_PER_PAGE - 1)) & ~(GS_BLOCKS_PER_PAGE - 1);
-	u32 dst_end_bp = ((GSLocalMemory::GetUnwrappedEndBlockAddress(dst_bp, dst_bw, dst_psm, dst_rect) + 1) + (GS_BLOCKS_PER_PAGE - 1)) & ~(GS_BLOCKS_PER_PAGE - 1);
-
-	if (dst_end_bp > GS_MAX_BLOCKS && src_end_bp < dst_start_bp)
-	{
-		src_start_bp += GS_MAX_BLOCKS;
-		src_end_bp += GS_MAX_BLOCKS;
-	}
-	else if (src_end_bp > GS_MAX_BLOCKS && dst_end_bp < src_start_bp)
-	{
-		dst_start_bp += GS_MAX_BLOCKS;
-		dst_end_bp += GS_MAX_BLOCKS;
-	}
-
-	if (src_start_bp < dst_end_bp && dst_start_bp < src_end_bp)
-		return true;
-
-	return false;
+	return HasOverlap(GetBlockSpan(src_bp, src_bw, src_psm, src_rect), GetBlockSpan(dst_bp, dst_bw, dst_psm, dst_rect));
 }
 
 ///////////////////

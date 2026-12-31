@@ -102,15 +102,6 @@ union tVIF_FBRST {
 
 #define FBRST(value) ((tVIF_FBRST)(value))
 
-struct VIFregistersMTVU {
-	vifCycle cycle; //data write cycle
-	u32 mode;
-	u32 num;
-	u32 mask;
-	u32 itop;
-	u32 top;       // Not used in VIF0
-};
-
 #define _vifT		template <int idx>
 #define  GetVifX	(idx ? (vif1)     : (vif0))
 #define  vifXch		(idx ? (vif1ch)   : (vif0ch))
@@ -124,6 +115,7 @@ struct VIFregistersMTVU {
 extern void dmaVIF0();
 extern void dmaVIF1();
 extern void mfifoVIF1transfer();
-extern bool VIF0transfer(u32 *data, int size, bool TTE=0);
-extern bool VIF1transfer(u32 *data, int size, bool TTE=0);
+extern bool VIF0transfer(const u32* data, int size, bool TTE=0);
+extern bool VIF1transfer(const u32* data, int size, bool TTE=0);
+extern bool VIF1transferTag(const u32* words); // the two words of a tag that go to the VIF
 extern void vifMFIFOInterrupt();

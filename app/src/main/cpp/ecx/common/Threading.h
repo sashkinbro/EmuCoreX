@@ -274,5 +274,11 @@ protected:
 				;
 			return counter > 0;
 		}
+
+		/// Takes all that has been posted so far and says how many that was. Only where one thread alone waits.
+		int32_t TryTakeAll()
+		{
+			return m_counter.load(std::memory_order_relaxed) > 0 ? m_counter.exchange(0, std::memory_order_acquire) : 0;
+		}
 	};
 } // namespace Threading

@@ -7,6 +7,7 @@
 #include "GS/Renderers/Common/GSDevice.h"
 
 #include <array>
+#include <memory>
 #include <vector>
 
 /// Holds hardware draws back so that draws to the same render target can be emitted
@@ -54,7 +55,8 @@ public:
 	/// feedback, destination alpha test, colclip or ROV. Ordinary auxiliary alpha/blend
 	/// passes travel atomically with the record into the same attachments. Their own
 	/// selectors and barriers must qualify too; local stencil/logic-op modes stay immediate.
-	static bool IsDeferrable(const GSHWDrawConfig& config);
+	/// `held`: HoldDrawGeometry() has taken its vertices and indices already.
+	static bool IsDeferrable(const GSHWDrawConfig& config, bool held = false);
 #if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
 	static bool TestQueueSafety();
 #endif
@@ -71,7 +73,15 @@ public:
 	/// Returns NeedsFlush when the draw would be reordered against something it can see, or
 	/// when a cap is reached. The geometry is copied because config.verts and config.indices
 	/// point into GSState's per-draw buffers, which the next draw overwrites.
-	Disposition TryEnqueue(const GSHWDrawConfig& config);
+	/// With `dev` the copy goes straight into the memory that the GPU reads, if there is room.
+	Disposition TryEnqueue(const GSHWDrawConfig& config, GSDevice* dev = nullptr, bool held = false);
+
+	/// So much is held for draws that came in as held ones; it stays until the queue is emptied.
+	void NoteHeld(u32 vertices, u32 indices)
+	{
+		m_held_vertices += vertices;
+		m_held_indices += indices;
+	}
 
 	/// Renders every queued draw and empties the queue. Runs are emitted one after another
 	/// so each becomes a single render pass; order within a run is preserved.
@@ -96,14 +106,16 @@ private:
 	static constexpr u32 MAX_DRAWS = 2048;
 	static constexpr u32 MAX_VERTEX_BYTES = 4 * 1024 * 1024;
 	static constexpr u32 MAX_INDEX_BYTES = 1 * 1024 * 1024;
-	static constexpr u32 MAX_SAMPLED = 64;
 
 	struct Record
 	{
 		GSHWDrawConfig config; ///< verts/indices are dangling here; fixed up in Emit()
-		u32 vertex_offset;
+		u32 vertex_offset; ///< HELD: the device has the geometry
 		u32 index_offset;
+		Record(const GSHWDrawConfig& c, u32 vertex, u32 index) : config(c), vertex_offset(vertex), index_offset(index) {}
 	};
+
+	static constexpr u32 HELD = ~0u;
 
 	struct Run
 	{
@@ -122,22 +134,25 @@ private:
 
 	bool IsAttachmentOfAnyRun(const GSTexture* tex) const;
 	bool WasSampled(const GSTexture* tex) const;
-	bool NoteSampled(GSTexture* tex);
 
 	std::array<Run, MAX_RUNS> m_runs;
 	u32 m_run_count = 0;
 	u32 m_queued = 0;
 	GSFlushCause m_last_refusal = GSFlushCause::Other;
 
-	/// Every texture sampled by a queued draw, deduped. Bounded: overflow just forces a
-	/// flush, which is always safe.
-	std::vector<GSTexture*> m_sampled;
+	/// Every texture that a queued draw samples carries this number. No queue, nor this one after it was
+	/// emptied, has it a second time, so nothing has to be taken off the textures again.
+	u64 m_number;
+	static inline u64 s_last_number = 0;
 
-	// Offsets rather than pointers: these vectors reallocate as a run grows, which would
-	// dangle any pointer taken earlier. They are never shrunk, so once a scene reaches its
-	// high-water mark the steady state does no allocation at all.
-	std::vector<GSVertex> m_vertices;
-	std::vector<u16> m_indices;
+	// Room for all that a queue may hold, from the first draw on. Nobody writes to it but the copies
+	// of the draws, so a page that was never needed was never touched and is not there.
+	std::unique_ptr<GSVertex[]> m_vertices;
+	std::unique_ptr<u16[]> m_indices;
+	u32 m_vertex_count = 0;
+	u32 m_index_count = 0;
+	u32 m_held_vertices = 0; // what the device keeps for the queue
+	u32 m_held_indices = 0;
 
 	template <typename EmitFn>
 	void EmitRuns(EmitFn&& emit)
@@ -153,8 +168,11 @@ private:
 
 			for (Record& rec : m_runs[i].records)
 			{
-				rec.config.verts = m_vertices.data() + rec.vertex_offset;
-				rec.config.indices = m_indices.data() + rec.index_offset;
+				if (rec.vertex_offset != HELD)
+				{
+					rec.config.verts = m_vertices.get() + rec.vertex_offset;
+					rec.config.indices = m_indices.get() + rec.index_offset;
+				}
 				emit(rec.config);
 			}
 		}

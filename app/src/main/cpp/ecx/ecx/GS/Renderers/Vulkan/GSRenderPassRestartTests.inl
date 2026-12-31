@@ -117,6 +117,52 @@ void GSDeviceVK::TestRenderPassRestarts(void (*check)(bool, const char*))
         download->Unmap();
         return result;
     };
+    // What the pixels of a failed check were: runs of equal values.
+    const auto tell = [](const char* what, const std::vector<u8>& bytes) {
+        std::string runs;
+        for (size_t at = 0, from = 0, count = 0; at <= bytes.size() && count < 10; at += 4)
+        {
+            if (at < bytes.size() && std::memcmp(&bytes[at], &bytes[from], 4) == 0) continue;
+            if (from < bytes.size()) { u32 value; std::memcpy(&value, &bytes[from], 4); runs += fmt::format(" {}x{:08x}", (at - from) / 4, value); }
+            from = at; count++;
+        }
+        std::printf("GS_PIXELS %s size=%zu:%s\n", what, bytes.size(), runs.c_str());
+    };
+    {
+        // Reading back must see every row of every copy, also in a buffer the CPU has in its cache: one buffer is used
+        // again and again, two parts of it are filled at once and each is asked for on its own.
+        constexpr u32 SIDE = 128;
+        auto image = GSTextureVK::Create(GSTexture::Texture, GSTexture::Format::Color, SIDE, SIDE, 1);
+        auto download = GSDownloadTextureVK::Create(SIDE, SIDE, GSTexture::Format::Color);
+        check(image && download, "GS readback allocates its image and buffer");
+        if (!image || !download) return;
+        u32 stale = 0;
+        std::vector<u32> texels(SIDE * SIDE);
+        for (u32 round = 1; round <= 24; round++)
+        {
+            for (u32 i = 0; i < texels.size(); i++) texels[i] = round * 0x01000193u ^ i * 0x9e3779b1u;
+            image->Update(GSVector4i(0, 0, SIDE, SIDE), texels.data(), SIDE * 4);
+            const GSVector4i parts[2] = {GSVector4i(3, 5, 61, 60), GSVector4i(64, 70, 128, 128)};
+            const bool whole = round % 3 == 0;
+            for (const GSVector4i& part : parts)
+                if (!whole) download->CopyFromTexture(part, image.get(), part, 0, false);
+            if (whole) download->CopyFromTexture(image->GetRect(), image.get(), image->GetRect(), 0);
+            download->Flush();
+            for (const GSVector4i& part : parts)
+            {
+                download->Map(part);
+                for (int y = part.y; y < part.w; y++) for (int x = part.x; x < part.z; x++)
+                {
+                    u32 value;
+                    std::memcpy(&value, download->GetMapPointer() + y * download->GetMapPitch() + x * 4, 4);
+                    stale += value != texels[y * SIDE + x];
+                }
+                download->Unmap();
+            }
+        }
+        std::printf("GS_READBACK_CACHE stale=%u\n", stale);
+        check(stale == 0, "GS readback sees every row of every copy");
+    }
     // Every final pixel is defined by clear-attachment writes, even when the
     // initial load is DONT_CARE. No shader/texture state can mask this test.
     for (auto initial : {VK_ATTACHMENT_LOAD_OP_CLEAR, VK_ATTACHMENT_LOAD_OP_DONT_CARE})
@@ -169,6 +215,8 @@ void GSDeviceVK::TestRenderPassRestarts(void (*check)(bool, const char*))
                         }
                         else depth_defined &= depth_value == (x >= 8 ? 0x3f400000u : 0x3e800000u);
                     }
+                if (!color_defined) tell("reference color", c);
+                if (!depth_defined) tell("reference depth", d);
                 check(color_defined, "GS uninterrupted reference has independently expected left/right color pixels");
                 check(depth_defined, "GS uninterrupted reference has independently expected quarter/three-quarter depth");
                 reference_color = c;
@@ -176,6 +224,8 @@ void GSDeviceVK::TestRenderPassRestarts(void (*check)(bool, const char*))
             }
             else
             {
+                if (c != reference_color) tell("restarted color", c);
+                if (d != reference_depth) tell("restarted depth", d);
                 check(c.size() == 16 * 16 * 4 && c == reference_color, "GS restarted CLEAR/DONT_CARE color pixels match uninterrupted rendering");
                 check(d.size() == 16 * 16 * 4 && d == reference_depth, "GS restarted CLEAR/DONT_CARE depth pixels match uninterrupted rendering");
             }
@@ -298,17 +348,33 @@ void main(){color=texelFetch(source,ivec2(0),0)*params.factor;})");
         EndRenderPass();
         const auto first = read(*before);
         const auto second = read(*after);
+        if (!has_pixel(first, pixel)) tell("source before", first);
+        if (!has_pixel(second, replacement)) tell("source after", second);
         check(has_pixel(first, pixel), "GS source update preserves pixels already sampled in the current command buffer");
         check(has_pixel(second, replacement), "GS source update supplies new pixels to the subsequent sampled draw");
     }
-    TestRenderPassOrdering(check, pipeline, sampler, pass);
-    TestDrawRoad(check);
-    TestRoadFamilies(check);
-    TestBlendConstant(check);
-    TestBlendConstantPixels(check);
-    TestRoadModelParity(check);
-    TestDepthSamplingPolicy(check);
-    TestBlendCarryPixels(check);
-    TestAlphaBitPixels(check);
+    TestCommandThread(check);
+    // Everything once as the GS thread calls it, and once more with the calls going through the command thread.
+    for (const bool threaded : {false, true})
+    {
+        if (threaded) check(Vulkan::CommandThread::Start(), "VK command thread runs under the pixel tests");
+        TestRenderPassOrdering(check, pipeline, sampler, pass);
+        TestDescriptorBinding(check);
+        TestWeaveCapture(check);
+        TestHeldGeometry(check);
+        TestCommandPoolRecycling(check);
+        TestAsyncSubmit(check);
+        TestDrawRoad(check);
+        TestRoadFamilies(check);
+        TestBlendConstant(check);
+        TestBlendConstantPixels(check);
+        TestRoadModelParity(check);
+        TestDepthSamplingPolicy(check);
+        TestBlendCarryPixels(check);
+        TestAlphaBitPixels(check);
+    }
+    EndRenderPass();
+    ExecuteCommandBuffer(true);
+    Vulkan::CommandThread::Stop();
 }
 #endif

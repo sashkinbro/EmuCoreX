@@ -47,6 +47,11 @@ static __fi void mVUExecuteOakLoadRuntimeBases()
 
 static __fi void mVUExecuteOakLoadMemoryBase(mV)
 {
+	if (mVU.index && vu1MemTwice)
+	{
+		oakMoveAddressToReg(oakXRegister(VU_HOST_MEMBASE), vu1MemTwice);
+		return;
+	}
 	oakLoad64(oakXRegister(VU_HOST_MEMBASE),
 		mVUExecuteOakCpuMem(static_cast<s64>(offsetof(cpuRegistersPack, vuRegs[mVU.index].Mem))));
 }
@@ -431,11 +436,19 @@ _mVUt void* mVUexecute(u32 startPC, u32 cycles)
 	mVU.totalCycles = cycles;
 
 
+	if constexpr (vuIndex == 1)
+	{
+		if (void* const same = mvu_aot::Start(mVU, startPC & vuLimit))
+			return same;
+	}
 	void* entry = mVUsearchProg<vuIndex>(startPC & vuLimit, (uptr)&mVU.prog.lpState);
 	if constexpr (vuIndex == 1)
 	{
 		if (mvu_aot::Enabled())
+		{
 			entry = mvu_aot::Dispatch(mVU, startPC & vuLimit, entry);
+			mvu_aot::NoteStart(mVU, startPC & vuLimit, entry);
+		}
 	}
 	return entry;
 }

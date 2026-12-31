@@ -115,7 +115,7 @@ static void recADD_constv_emit_oaknut(int info, s32 cval, u32 vreg, int regv)
 		if (cval != 0)
 			oakAddSignedImm(regd_w, regd_w, cval, OAK_WSCRATCH);
 	}
-	oakAsm->SXTW(regd_x, regd_w);
+	_finishLow32X86reg(EEREC_D);
 
 	recEndOaknutEmit();
 }
@@ -171,7 +171,7 @@ static void recADD_emit_oaknut(int info)
 		oakLoad32(OAK_WSCRATCH2, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, cpuRegs.GPR.r[0].UL[0]) + rt * sizeof(GPR_reg))});
 		oakAsm->ADD(regd_w, regd_w, OAK_WSCRATCH2);
 	}
-	oakAsm->SXTW(oakXRegister(EEREC_D), regd_w);
+	_finishLow32X86reg(EEREC_D);
 
 	recEndOaknutEmit();
 }
@@ -184,14 +184,14 @@ static void recADD_(int info)
 void recADD(void)
 {
 	EE::Profiler.EmitOp(eeOpcode::ADD);
-	eeRecompileCodeRC0(recADD_const, recADD_consts, recADD_constt, recADD_, (XMMINFO_WRITED | XMMINFO_READS | XMMINFO_READT));
+	eeRecompileCodeRC0(recADD_const, recADD_consts, recADD_constt, recADD_, (XMMINFO_LOW32 | XMMINFO_WRITED | XMMINFO_READS | XMMINFO_READT));
 }
 
 //// ADDU
 void recADDU(void)
 {
 	EE::Profiler.EmitOp(eeOpcode::ADDU);
-	eeRecompileCodeRC0(recADD_const, recADD_consts, recADD_constt, recADD_, (XMMINFO_WRITED | XMMINFO_READS | XMMINFO_READT));
+	eeRecompileCodeRC0(recADD_const, recADD_consts, recADD_constt, recADD_, (XMMINFO_LOW32 | XMMINFO_WRITED | XMMINFO_READS | XMMINFO_READT));
 }
 
 //// DADD
@@ -335,7 +335,7 @@ static void recSUB_consts_emit_oaknut(int info)
 		oakAsm->MOV(OAK_WSCRATCH, static_cast<u32>(sval));
 		oakAsm->SUB(regd_w, OAK_WSCRATCH, regt_w);
 	}
-	oakAsm->SXTW(regd_x, regd_w);
+	_finishLow32X86reg(EEREC_D);
 
 	recEndOaknutEmit();
 }
@@ -383,7 +383,7 @@ static void recSUB_constt_emit_oaknut(int info)
 		oakAsm->MOV(OAK_WSCRATCH, static_cast<u32>(tval));
 		oakAsm->SUB(regd_w, regs_w, OAK_WSCRATCH);
 	}
-	oakAsm->SXTW(regd_x, regd_w);
+	_finishLow32X86reg(EEREC_D);
 
 	recEndOaknutEmit();
 }
@@ -420,7 +420,7 @@ static void recSUB_emit_oaknut(int info)
 		oakLoad32(regt_w, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, cpuRegs.GPR.r[_Rt_].UL[0]))});
 
 	oakAsm->SUB(regd_w, regs_w, regt_w);
-	oakAsm->SXTW(oakXRegister(EEREC_D), regd_w);
+	_finishLow32X86reg(EEREC_D);
 
 	recEndOaknutEmit();
 }
@@ -433,14 +433,14 @@ static void recSUB_(int info)
 void recSUB(void)
 {
 	EE::Profiler.EmitOp(eeOpcode::SUB);
-	eeRecompileCodeRC0(recSUB_const, recSUB_consts, recSUB_constt, recSUB_, (XMMINFO_READS | XMMINFO_READT | XMMINFO_WRITED));
+	eeRecompileCodeRC0(recSUB_const, recSUB_consts, recSUB_constt, recSUB_, (XMMINFO_LOW32 | XMMINFO_READS | XMMINFO_READT | XMMINFO_WRITED));
 }
 
 //// SUBU
 void recSUBU(void)
 {
 	EE::Profiler.EmitOp(eeOpcode::SUBU);
-	eeRecompileCodeRC0(recSUB_const, recSUB_consts, recSUB_constt, recSUB_, (XMMINFO_READS | XMMINFO_READT | XMMINFO_WRITED));
+	eeRecompileCodeRC0(recSUB_const, recSUB_consts, recSUB_constt, recSUB_, (XMMINFO_LOW32 | XMMINFO_READS | XMMINFO_READT | XMMINFO_WRITED));
 }
 
 //// DSUB

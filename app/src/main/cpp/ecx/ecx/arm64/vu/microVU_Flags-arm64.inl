@@ -468,7 +468,10 @@ void _mVUflagPass(mV, u32 startPC, u32 sCount, u32 found, std::vector<u32>& v)
 	iPC = startPC >> 2; // startPC / 4
 	mVUbranch = 0;
     int branch;
-	for (branch = 0; sCount < 4; sCount += found)
+	// A conditional branch with the E bit does not end the walk. With nothing behind it that writes a flag it went round
+	// micro memory for ever; what two rounds do not find is not there.
+	u32 left = mVU.progMemMask + 1;
+	for (branch = 0; sCount < 4 && left; sCount += found, --left)
 	{
 		mVUregs.needExactMatch &= 7;
 		incPC(1);

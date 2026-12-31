@@ -33,6 +33,15 @@ static __fi void mVU_storeDivFlag_oaknut(mV, u32 value)
 	// scratch registers across the flag update.
 	const oak::WReg flag = oakWRegister(VU_HOST_T1);
 	oakAsm->MOV(flag, value);
+	if (mVU.cop2)
+	{
+		// Inside an EE block X28 belongs to the EE (a pinned guest register), not to the VU structures.
+		oakAsm->STR(oak::util::X28, oak::util::SP, oak::util::PRE_INDEXED, -16);
+		oakMoveAddressToReg(oak::util::X28, &mVU.divFlag);
+		oakAsm->STR(flag, oak::util::X28);
+		oakAsm->LDR(oak::util::X28, oak::util::SP, oak::util::POST_INDEXED, 16);
+		return;
+	}
 	oakStore32(flag, mVU_divFlag_oaknut(mVU));
 }
 
@@ -97,9 +106,8 @@ static __fi void mVU_prepareMacroSqrtOperand_oaknut(mV, int xmmReg)
 	{
 		oakAsm->MOV(OAK_WSCRATCH, 0x7f7fffffu);
 		oakAsm->FMOV(OAK_SSCRATCH, OAK_WSCRATCH);
-		oakAsm->FMINNM(oakSRegister(xmmReg), oakSRegister(xmmReg), OAK_SSCRATCH);
-		// A second MINNM turns a signaling NaN (quieted by the first) into +max like x86 MINSS.
-		oakAsm->FMINNM(oakSRegister(xmmReg), oakSRegister(xmmReg), OAK_SSCRATCH);
+		// No sign is left: infinity and every NaN are the integers above +max.
+		oakAsm->SMIN(oakQRegister(xmmReg).S4(), oakQRegister(xmmReg).S4(), OAK_QSCRATCH.S4());
 	}
 }
 
@@ -163,7 +171,8 @@ static __fi void mVU_mergeDivFlagToCop2Status_oaknut(mV)
 {
 	const oak::WReg status_w = oakWRegister(VU_HOST_F0);
 	oakAsm->AND(status_w, status_w, ~0xc0000u);
-	oakLoad32(OAK_WSCRATCH, mVU_divFlag_oaknut(mVU));
+	oakMoveAddressToReg(OAK_XSCRATCH, &mVU.divFlag); // EE code: X28 is not the VU structures here
+	oakAsm->LDR(OAK_WSCRATCH, OAK_XSCRATCH);
 	oakAsm->ORR(status_w, status_w, OAK_WSCRATCH);
 }
 
@@ -256,13 +265,14 @@ static void mVU_RSQRT_direct_emit_oaknut(mP)
 
 static void mVU_DIV_direct_emit_oaknut(mP)
 {
+	const bool host_denormals_enabled = !(mVU.index ? EmuConfig.Cpu.VU1FPCR : EmuConfig.Cpu.VU0FPCR).GetDenormalsAreZero();
 	int Ft;
-	if (_Ftf_)
+	// The clamps below work in place: on a copy, or the instructions behind this one would read the register clamped.
+	if (_Ftf_ || clampE || host_denormals_enabled)
 		Ft = mVU.regAlloc->allocRegId(_Ft_, 0, (1 << (3 - _Ftf_)));
 	else
 		Ft = mVU.regAlloc->allocRegId(_Ft_);
 	const int Fs = mVU.regAlloc->allocRegId(_Fs_, 0, (1 << (3 - _Fsf_)));
-	const bool host_denormals_enabled = !(mVU.index ? EmuConfig.Cpu.VU1FPCR : EmuConfig.Cpu.VU0FPCR).GetDenormalsAreZero();
 
 	recBeginOaknutEmit();
 	if (host_denormals_enabled)
@@ -3154,6 +3164,11 @@ static void mVU_XITOP_emit(mP)
 void mVU_XGKICK_(u32 addr)
 {
 	addr = (addr & 0x3ff) * 16;
+	if (THREAD_VU1 && !CHECK_XGKICKHACK && REC_VU1)
+	{
+		gifUnit.KickMTVU(g_cpuRegistersPack.vuRegs[1].Mem, addr);
+		return;
+	}
 	u32 diff = 0x4000 - addr;
 	u32 size = gifUnit.GetGSPacketSize(GIF_PATH_1, g_cpuRegistersPack.vuRegs[1].Mem, addr, ~0u, true);
 
@@ -3419,10 +3434,15 @@ void setBranchA(mP, int x, int _x_)
 {
 	bool isBranchDelaySlot = false;
 
-	incPC(-2);
-	if (mVUlow.branch)
-		isBranchDelaySlot = true;
-	incPC(2);
+	if (recPass == 3) // (the pair may not be compiled: the notes there are another program's)
+		isBranchDelaySlot = vuaot::InBranchDelaySlot(reinterpret_cast<const u32*>(mVU.regs().Micro), mVU.progMemMask, iPC);
+	else
+	{
+		incPC(-2);
+		if (mVUlow.branch)
+			isBranchDelaySlot = true;
+		incPC(2);
+	}
 
 	pass1
 	{

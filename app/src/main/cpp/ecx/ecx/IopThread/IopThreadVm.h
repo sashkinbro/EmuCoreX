@@ -36,6 +36,10 @@ namespace IopThread
 {
 	u64 EeCycle();
 	u64 PerformanceCoreMask();
+	/// The cores outside that tier; 0 when the topology is unknown.
+	u64 SlowCoreMask();
+	/// The slow cores when the running IOP thread belongs there, else 0: it then shares the performance tier.
+	u64 IopSlowCoreMask(bool mtvu);
 	/// The one IOP thread object. It exists for the life of the process and runs only while the mode
 	/// in effect is not Off.
 	extern Thread g_thread;

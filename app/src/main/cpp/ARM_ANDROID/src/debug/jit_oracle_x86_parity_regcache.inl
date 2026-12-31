@@ -5,6 +5,8 @@
 // DIV with ftf = x allocates Ft read-only (allocReg(_Ft_) = the CACHED full copy) and SSE_DIVSS -> mVUclamp3 clamps it IN PLACE
 // when the Extra clamp (clamp modes 2/3) is on, so later readers that hit the cache see the clamped x lane, and a partial write into
 // the same VF merges into the cached copy which is then written back whole (carrying the clamped lane into memory).
+// That was a bug: a DIV does not write to Ft. It clamps a copy now, and this suite makes sure that every later reader gets the value
+// as it was; with X86P_RCOFF=0 the model has the old behavior, which has to fail.
 // The model (runModel with g_modelRegCache, see jit_oracle_x86_parity.inl) implements exactly those rules for short straight-line
 // sequences (<= 4 instructions, so host register pressure/eviction cannot occur). Limits: macro mode (COP2) uses the EE register
 // allocator and is not modelled; sequences longer than the host xmm count are not generated.
@@ -27,7 +29,7 @@ static void runRegCacheArea(int area, u32 count)
 			{
 				const Ctx c = makeCtx(area, clamp, rnd);
 				const u32 n = rnd ? count / 3 : count;
-				g_modelRegCache = envKnob("X86P_RCOFF", 0) == 0;
+				g_modelRegCache = envKnob("X86P_RCOFF", 1) == 0;
 				for (u32 k = 0; k < n; ++k)
 				{
 					Rng r(0xcac4e000ull + k * 7919ull + variant * 131ull + clamp * 17ull + area);

@@ -598,8 +598,37 @@ void GSTextureVK::CommitClear()
 	CommitClear(GSDeviceVK::GetInstance()->GetCurrentCommandBuffer());
 }
 
+bool GSTextureVK::ClearDepthInPass(VkCommandBuffer cmdbuf)
+{
+	const VkFramebuffer framebuffer = GetLinkedFramebuffer(nullptr, false, false);
+	const VkRenderPass pass = GSDeviceVK::GetInstance()->GetRenderPass(VK_FORMAT_UNDEFINED, m_vk_format,
+		VK_ATTACHMENT_LOAD_OP_DONT_CARE, VK_ATTACHMENT_STORE_OP_DONT_CARE, VK_ATTACHMENT_LOAD_OP_CLEAR,
+		VK_ATTACHMENT_STORE_OP_STORE, VK_ATTACHMENT_LOAD_OP_DONT_CARE, VK_ATTACHMENT_STORE_OP_DONT_CARE);
+	if (framebuffer == VK_NULL_HANDLE || pass == VK_NULL_HANDLE)
+		return false;
+
+	// As OMSetRenderTargets() does it, for the pass to find the layout that it was made with.
+	TransitionToLayout(cmdbuf, GSDeviceVK::GetInstance()->UseGeneralAttachmentLayout() ? Layout::FeedbackLoop :
+	                                                                                   Layout::DepthStencilAttachment);
+	VkClearValue cv = {};
+	cv.depthStencil.depth = m_clear_value.depth;
+	const VkRenderPassBeginInfo begin_info = {VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO, nullptr, pass, framebuffer,
+		{{0, 0}, {static_cast<u32>(m_size.x), static_cast<u32>(m_size.y)}}, 1, &cv};
+	vkCmdBeginRenderPass(cmdbuf, &begin_info, VK_SUBPASS_CONTENTS_INLINE);
+	vkCmdEndRenderPass(cmdbuf);
+	return true;
+}
+
 void GSTextureVK::CommitClear(VkCommandBuffer cmdbuf)
 {
+	// Adreno 840 keeps the coarse depth of before when an image is cleared by vkCmdClearDepthStencilImage, and later
+	// draws lose blocks of 8x8 pixels to it, not the same ones each time. A pass that clears takes care of it.
+	if (IsDepthStencil() && ClearDepthInPass(cmdbuf))
+	{
+		SetState(GSTexture::State::Dirty);
+		return;
+	}
+
 	TransitionToLayout(cmdbuf, Layout::ClearDst);
 
 	if (IsDepthStencil())
@@ -981,6 +1010,8 @@ void GSDownloadTextureVK::DoCopyFromTexture(
 	m_current_pitch = GetTransferPitch(use_transfer_pitch ? static_cast<u32>(drc.width()) : m_width,
 		GSDeviceVK::GetInstance()->GetBufferCopyRowPitchAlignment());
 	GetTransferSize(drc, &copy_offset, &copy_size, &copy_rows);
+	// copy_size is of one row: the copy goes from the start of the first row to the end of the last one.
+	const u32 copy_length = copy_rows ? (copy_rows - 1) * m_current_pitch + copy_size : 0;
 
 	g_perfmon.Put(GSPerfMon::Readbacks, 1);
 	GSDeviceVK::GetInstance()->EndRenderPass();
@@ -1016,8 +1047,8 @@ void GSDownloadTextureVK::DoCopyFromTexture(
 		VK_QUEUE_FAMILY_IGNORED, // uint32_t           srcQueueFamilyIndex
 		VK_QUEUE_FAMILY_IGNORED, // uint32_t           dstQueueFamilyIndex
 		m_buffer, // VkBuffer           buffer
-		0, // VkDeviceSize       offset
-		copy_size // VkDeviceSize       size
+		copy_offset, // VkDeviceSize       offset
+		copy_length // VkDeviceSize       size
 	};
 	vkCmdPipelineBarrier(
 		cmdbuf, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_HOST_BIT, 0, 0, nullptr, 1, &buffer_info, 0, nullptr);
@@ -1026,19 +1057,20 @@ void GSDownloadTextureVK::DoCopyFromTexture(
 		vkTex->TransitionSubresourcesToLayout(cmdbuf, src_level, 1, GSTextureVK::Layout::TransferSrc, old_layout);
 
 	m_copy_fence_counter = GSDeviceVK::GetInstance()->GetCurrentFenceCounter();
-	m_needs_cache_invalidate = true;
+	m_copied_begin = m_copied_end ? std::min(m_copied_begin, copy_offset) : copy_offset;
+	m_copied_end = std::max(m_copied_end, copy_offset + copy_length);
 	m_needs_flush = true;
 }
 
 bool GSDownloadTextureVK::Map(const GSVector4i& read_rc)
 {
 	// Always mapped, but we might need to invalidate the cache.
-	if (m_needs_cache_invalidate)
+	// All that was copied, not only what is read now: the next Map() may ask for another part of it.
+	if (m_copied_end)
 	{
-		u32 copy_offset, copy_size, copy_rows;
-		GetTransferSize(read_rc, &copy_offset, &copy_size, &copy_rows);
-		vmaInvalidateAllocation(GSDeviceVK::GetInstance()->GetAllocator(), m_allocation, copy_offset, copy_size);
-		m_needs_cache_invalidate = false;
+		vmaInvalidateAllocation(GSDeviceVK::GetInstance()->GetAllocator(), m_allocation, m_copied_begin,
+			m_copied_end - m_copied_begin);
+		m_copied_begin = m_copied_end = 0;
 	}
 
 	return true;

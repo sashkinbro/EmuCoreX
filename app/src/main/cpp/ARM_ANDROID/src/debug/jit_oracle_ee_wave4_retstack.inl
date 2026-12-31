@@ -10,6 +10,7 @@ namespace
 {
 static void EeWave4RetStackTests()
 {
+    EmuCoreXOracleSetInline(1); // real calls of the short functions here
     GapEnv env(false);
     if (!env.ok)
         return;
@@ -864,6 +865,7 @@ static void EeWave4RetStackTests()
         }
         Check(all_ok, "retstack_event_boundary_slices_parity");
     }
+    EmuCoreXOracleSetInline(0);
 }
 } // namespace
 

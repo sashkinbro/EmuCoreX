@@ -94,6 +94,10 @@ void GSDeviceVK::TestRoadFamilies(void (*check)(bool, const char*))
     test("GPU road Adreno eight proprietary never trusts stale ROAA reads", proprietary, c, {false,false,false,none,false,false,true});
     auto a750 = proprietary; a750.name = "Adreno (TM) 750";
     missing = c; missing.roaa = false;
+    auto small = a750; small.name = "Adreno (TM) 610";
+    test("GPU road small a6xx on Qualcomm's driver binds texture sets instead of pushing them", small, missing, {false,false,false,none,false,false,false});
+    small.name = "Adreno (TM) 650";
+    test("GPU road Adreno 650 on Qualcomm's driver keeps push descriptors", small, missing, {false,false,false,none,false,false,true});
     test("GPU road Adreno 750 proprietary keeps the copy road without carry", a750, missing, {false,false,false,none,false,false,true});
     Identity img{0x1010, Driver::Imagination, "PowerVR CXTP-48-1536", "Imagination", "1.0", "", false};
     missing = c; missing.roaa = false; missing.mobile_profile = true;

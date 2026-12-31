@@ -40,7 +40,7 @@ using namespace R5900;	// for R5900 disasm tools
 s32 EEsCycle;		// used to sync the IOP to the EE
 u32 EEoCycle;
 
-alignas(64) cpuRegistersPack g_cpuRegistersPack;
+cpuRegistersPack g_cpuRegistersPack;
 cpuRegisters& cpuRegs = g_cpuRegistersPack.cpuRegs;
 fpuRegisters& fpuRegs = g_cpuRegistersPack.fpuRegs;
 psxRegisters& psxRegs = g_cpuRegistersPack.psxRegs;
@@ -255,6 +255,13 @@ __fi int cpuTestCycle( u32 startCycle, s32 delta )
 	// if the startCycle is ahead of our current cpu cycle.
 
 	return (int)(cpuRegs.cycle - startCycle) >= delta;
+}
+
+// A loaded state may hold anything. The recompiled code counts on an event within eeWaitCycles.
+void cpuLimitNextEvent()
+{
+	if (static_cast<s32>(cpuRegs.nextEventCycle - cpuRegs.cycle) > static_cast<s32>(eeWaitCycles))
+		cpuRegs.nextEventCycle = cpuRegs.cycle;
 }
 
 // tells the EE to run the branch test the next time it gets a chance.

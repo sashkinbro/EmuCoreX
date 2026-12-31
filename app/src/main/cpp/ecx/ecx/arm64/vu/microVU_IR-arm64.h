@@ -454,7 +454,7 @@ class microRegAlloc
 protected:
 	static const int xmmTotal = 29; // Q29-Q31 are Oaknut scratch registers.
 	static_assert(xmmTotal <= EE_XMM_COUNT, "COP2 macro mode shares the registers of the EE allocator");
-	static const int gprTotal = iREGCNT_GPR;
+	static const int gprTotal = 25; // X25 and above are not for microVU
 
 	std::array<microMapXMM, xmmTotal> xmmMap;
 	std::array<microMapGPR, gprTotal> gprMap;
@@ -668,7 +668,7 @@ public:
                 || i == 4 //i == rsp.GetId()
                 || i == 16 || i == 17 || i == 18
 				|| i == VU_HOST_MEMBASE
-                || i >= iREGCNT_GPR
+                || i >= gprTotal
             ) {
 				continue;
 			}

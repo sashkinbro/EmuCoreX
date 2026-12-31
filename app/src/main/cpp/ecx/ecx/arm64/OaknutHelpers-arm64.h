@@ -34,7 +34,7 @@ bool oakIsCallerSavedXmm(int id);
 
 // Callee-saved and outside the EE/VU register allocators. Both JIT entry
 // paths pin it to mVUglob so hot clamp sequences can load min/max with LDP.
-#define OAK_XVUCLAMP oak::util::X26
+#define OAK_XVUCLAMP oak::util::X29
 
 #define OAK_QSCRATCH oak::util::Q30
 #define OAK_DSCRATCH oak::util::D30
@@ -68,6 +68,7 @@ static __fi u8* oakGetAsmPtr()
 void oakSetAsmPtr(void* ptr, size_t capacity);
 void oakAlignAsmPtr();
 u8* oakStartBlock();
+u8* oakStartBlockHere(); // without the alignment
 u8* oakEndBlock();
 
 void oakMoveAddressToReg(oak::XReg reg, const void* addr);

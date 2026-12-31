@@ -73,6 +73,8 @@ void SPU2write(u32 mem, u16 value);
 u16 SPU2read(u32 mem);
 
 void SPU2async();
+/// How many samples the next update can wait for: only then something of the SPU2's reaches the IOP.
+u32 SPU2waitTicks();
 s32 SPU2freeze(FreezeAction mode, freezeData* data);
 s32 SPU2freezeLegacy(const void* data, size_t size);
 

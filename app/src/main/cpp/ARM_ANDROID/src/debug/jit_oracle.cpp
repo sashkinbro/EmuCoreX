@@ -17,7 +17,22 @@ extern "C" void EmuCoreXOracleResetEeRetStackStats();
 extern "C" void EmuCoreXOracleGetEeRetStackStats(u64* call_imm, u64* call_reg, u64* ret_sites, u64* reenters);
 extern "C" void EmuCoreXOracleForceNextRecompileReset();
 extern "C" void EmuCoreXOracleSetEeEventCallback(void (*callback)(), int break_rule);
+extern "C" void EmuCoreXOracleSetWaitLoopBreak(int rule);
+extern "C" u64 EmuCoreXOracleSetKeepBranch(bool keep);
+extern "C" void EmuCoreXOracleSetNoOverlap(bool off);
+extern "C" u64 EmuCoreXOracleSetInline(int rule);
+extern "C" u64 EmuCoreXOracleSetTailInsts(u32 most);
+extern "C" u64 EmuCoreXOracleSetFollow(bool on);
+extern "C" u64 EmuCoreXOracleGetLikelyGuards();
+extern "C" void EmuCoreXOracleSetIopRule(int rule);
+extern "C" u32 EmuCoreXOracleGetEeBlockSize(u32 guest_pc);
+extern "C" void EmuCoreXOracleTakeWaitLoopCounts(u64* skipped, u64* missed);
+extern "C" bool EmuCoreXOracleTurnOfWaitLoop(u32 start, u64* regs);
+extern "C" u64 EmuCoreXOracleTakeWaitLoopNotes();
+#include "arm64/ee/EeWaitLoop.h"
 extern "C" const u64* EmuCoreXOracleGetEeRetCounts();
+extern "C" void EmuCoreXOracleSetEePins(int count);
+extern "C" u64 EmuCoreXOracleGetEePinChecks();
 extern "C" void EmuCoreXOracleResetEeSuperblockStats();
 extern "C" void EmuCoreXOracleGetEeSuperblockStats(u64* superblocks, u64* guard_branches, u64* cold_stubs, u64* const_fallthroughs);
 extern "C" void EmuCoreXOracleGetEeSuperblockColdMetrics(u64* cold_blocks, u64* min_disp, u64* max_disp);
@@ -31,6 +46,7 @@ extern "C" void EmuCoreXOracleGetEeSuperblockColdMetrics(u64* cold_blocks, u64* 
 #include "arm64/vuaot/VuAotBackground.h"
 #include "arm64/vuaot/VuAotConstants.h"
 #include "Vif_Dynarec.h"
+#include "arm64/vuaot/VuAotRegion.h"
 #include "arm64/vuaot/VuAotRuntime.h"
 #if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS) && !defined(NDEBUG)
 #include "arm64/vuaot/VuAotSpanDump.h"
@@ -59,6 +75,15 @@ extern "C" void EmuCoreXOracleGetEeSuperblockColdMetrics(u64* cold_blocks, u64* 
 #include "arm64/OaknutHelpers-arm64.h"
 #include "arm64/cpuRegistersPack-arm64.h"
 #include "R3000A.h"
+#include "SoundTouch.h"
+
+extern int g_vifRecentRule;
+namespace IopThread { extern int g_iopLagWaitRule; }
+namespace soundtouch
+{
+extern int g_seekRule;
+extern unsigned g_seekCount;
+}
 #include "R5900.h"
 #include "R5900OpcodeTables.h"
 #include "VUmicro.h"
@@ -105,6 +130,12 @@ extern "C" void EmuCoreXOracleHWSoftwareCopies(void (*check)(bool, const char*),
 #include <deque>
 #include <random>
 #include <thread>
+
+#include "arm64/ee/EeBlockList-arm64.h"
+extern "C" void EmuCoreXOracleSetEeBlockListPath(const char* path);
+extern "C" void EmuCoreXOracleTakeEeAheadCounts(u32* counts);
+extern "C" void EmuCoreXEEOracleSetCompileCallback(void (*callback)(u32));
+extern void recCompileListedUntil(u64 deadline);
 
 extern "C" void EmuCoreXOracleOpenMtgsQueue(void (*packet)(const u128* data, u32 size), u32 position);
 extern "C" void EmuCoreXOracleCloseMtgsQueue();
@@ -167,6 +198,7 @@ extern "C" size_t EmuCoreXOracleGetMaddRange(u32* words, size_t capacity, bool* 
 #endif
 
 #include "jit_oracle_semaphore.inl"
+#include "jit_oracle_kick_semaphore.inl"
 #include "jit_oracle_ir_policy.h"
 
 // Self-test builds only. The differential oracle enables this so it can run
@@ -177,6 +209,10 @@ void recExitExecutionImmediate();
 extern "C" void EmuCoreXOracleSetEeIrRegisterAllocation(int mode);
 extern "C" void EmuCoreXOracleTestVUQuick(void (*check)(bool, const char*));
 extern "C" void EmuCoreXOracleTestVolumeSlide(void (*check)(bool, const char*));
+extern "C" void EmuCoreXOracleTestSpu2Block(void (*check)(bool, const char*));
+extern "C" void EmuCoreXOracleBenchSpu2Block();
+s32 DEV9init();
+extern "C" void EmuCoreXOracleTestSpu2Wait(void (*check)(bool, const char*));
 extern "C" void EmuCoreXOracleTestCpuTaskQueue(void (*check)(bool, const char*));
 extern "C" u32 EmuCoreXOracleGetEeIrLastFrameSize();
 
@@ -283,6 +319,22 @@ void ApplyCapture(const VU1Capture& input)
     std::fill_n(VU1.micro_macflags, 4, VU1.macflag);
     std::fill_n(VU1.micro_clipflags, 4, VU1.clipflag);
     std::fill_n(VU1.micro_statusflags, 4, VUDenormalizeStatus(VU1.statusflag));
+}
+
+// The four STATUS instances of two VU states say the same to every reader. A nibble holds the zero (or sign) flags of the four
+// lanes, and which lane a bit stands for depends on the layout its update was packed in, so the readers only test it for zero.
+bool SameStatusRings(const VURegs& a, const VURegs& b)
+{
+    const auto seen = [](u32 v) {
+        u32 r = v & 0xffff0000u;
+        for (u32 n = 0; n < 16; n += 4)
+            r |= ((v >> n) & 15) ? 1u << n : 0;
+        return r;
+    };
+    for (int i = 0; i < 4; i++)
+        if (seen(a.micro_statusflags[i]) != seen(b.micro_statusflags[i]))
+            return false;
+    return true;
 }
 
 void Check(bool pass, const char* name)
@@ -2479,7 +2531,17 @@ void VUSharedTransferBenchmarks()
 #include "jit_oracle_vu_local_rewrites.inl"
 #include "jit_oracle_vuaot_trace.inl"
 #include "jit_oracle_vuaot_region.inl"
+#include "jit_oracle_vuaot_status_rand.inl"
+#include "jit_oracle_vuaot_mem_rand.inl"
+#include "jit_oracle_gif_kick_rand.inl"
+#include "jit_oracle_sound_stretch.inl"
+#include "jit_oracle_vuaot_clip.inl"
 #include "jit_oracle_vu_persist.inl"
+#include "jit_oracle_vuaot_jump_rand.inl"
+#include "jit_oracle_vuaot_arm_rand.inl"
+#include "jit_oracle_vuaot_loop_rand.inl"
+#include "jit_oracle_vuaot_end.inl"
+#include "jit_oracle_vuaot_start_rand.inl"
 #include "jit_oracle_vu_outside_status.inl"
 #include "jit_oracle_vu_cold_cache.inl"
 #include "jit_oracle_vuaot_lifecycle.inl"
@@ -2505,6 +2567,9 @@ void VUSharedTransferBenchmarks()
 #include "jit_oracle_vuaot_ready_jobs.inl"
 #include "jit_oracle_vif_pair_copy.inl"
 #include "jit_oracle_vif_narrow_load.inl"
+#include "jit_oracle_vif_rand.inl"
+#include "jit_oracle_vif_loop_rand.inl"
+#include "jit_oracle_vif_ring_rand.inl"
 #include "jit_oracle_vuaot_division.inl"
 #include "jit_oracle_vuaot_efu.inl"
 
@@ -12757,6 +12822,8 @@ extern "C" __attribute__((visibility("default"))) int EmuCoreXReplayVU1Fallback(
 #include "jit_oracle_ee_wave4_retstack.inl"
 #include "jit_oracle_ee_retstack_rand.inl"
 #include "jit_oracle_ee_event_rand.inl"
+#include "jit_oracle_ee_blocklist.inl"
+#include "jit_oracle_ee_pins.inl"
 #include "jit_oracle_mtgs_queue.inl"
 #include "jit_oracle_ee_wave4_superblock.inl"
 #include "jit_oracle_ee_slab_limits.inl"
@@ -12768,6 +12835,9 @@ extern "C" __attribute__((visibility("default"))) int EmuCoreXReplayVU1Fallback(
 #include "jit_oracle_driver_loader.inl"
 #include "jit_oracle_ee_code_mirror.inl"
 #include "jit_oracle_gs_draw_staging.inl"
+#include "jit_oracle_gs_draw_layers.inl"
+#include "jit_oracle_gs_draw_weave.inl"
+#include "jit_oracle_gs_short_draws.inl"
 #include "jit_oracle_vu_compile_depth.inl"
 extern "C" void EmuCoreXOracleGSClutAlpha(void (*check)(bool, const char*));
 
@@ -12817,6 +12887,22 @@ extern "C" __attribute__((visibility("default"))) int EmuCoreXRunJitOracle(const
         RunVUColdCacheTests(true, true);
     else if (std::strcmp(suite, "vu-cold-aot-read") == 0)
         RunVUColdCacheTests(true, false);
+    else if (std::strcmp(suite, "vu-aot-clip") == 0)
+        RunVuAotClipTests();
+    else if (std::strcmp(suite, "vu-mem-rand") == 0)
+        RunVuMemRandTests();
+    else if (std::strcmp(suite, "vu-jump-rand") == 0)
+        RunVuJumpRandTests();
+    else if (std::strcmp(suite, "vu-loop-rand") == 0)
+        RunVuLoopRandTests();
+    else if (std::strcmp(suite, "vu-end") == 0)
+        RunVuEndTests();
+    else if (std::strcmp(suite, "vu-start-rand") == 0)
+        RunVuStartRandTests();
+    else if (std::strcmp(suite, "vu-arm-rand") == 0)
+        RunVuArmRandTests();
+    else if (std::strcmp(suite, "vu-status-rand") == 0)
+        RunVuStatusRandTests();
     else if (std::strcmp(suite, "vu-outside-status") == 0)
         RunVUOutsideStatusReadTests();
     else if (std::strcmp(suite, "vu-persist") == 0)
@@ -12889,6 +12975,12 @@ extern "C" __attribute__((visibility("default"))) int EmuCoreXRunJitOracle(const
         RunVuAotReadyJobsTests();
     else if (std::strcmp(suite, "vif-pair-copy") == 0)
         RunVifPairCopyTests();
+    else if (std::strcmp(suite, "vif-rand") == 0)
+        RunVifRandTests();
+    else if (std::strcmp(suite, "vif-loop-rand") == 0)
+        RunVifLoopRandTests();
+    else if (std::strcmp(suite, "vif-ring-rand") == 0)
+        RunVifRingRandTests();
     else if (std::strcmp(suite, "vif-narrow-load") == 0)
         RunVifNarrowLoadTests();
     else if (std::strcmp(suite, "spu2-volume") == 0)
@@ -12899,6 +12991,8 @@ extern "C" __attribute__((visibility("default"))) int EmuCoreXRunJitOracle(const
         VUDivZeroTests();
     else if (std::strcmp(suite, "vu-scalar-clamp") == 0)
         VUScalarClampTests();
+    else if (std::strcmp(suite, "kick-semaphore") == 0)
+        KickSemaphoreOracle::Run(Check);
     else if (std::strcmp(suite, "semaphore") == 0)
         Threading::UserspaceSemaphoreOracle::Run(Check);
     else if (std::strcmp(suite, "cpu-task-queue") == 0)
@@ -12994,6 +13088,8 @@ extern "C" __attribute__((visibility("default"))) int EmuCoreXRunJitOracle(const
         IopThreadNativeTests();
     else if (std::strcmp(suite, "iop-sleep") == 0)
         IopSleepHandshakeTests();
+    else if (std::strcmp(suite, "iop-lagwait") == 0)
+        IopLagWaitTests();
     else if (std::strcmp(suite, "iop") == 0)
         IOPTests();
     else if (std::strcmp(suite, "iop-cop2") == 0)
@@ -13004,6 +13100,8 @@ extern "C" __attribute__((visibility("default"))) int EmuCoreXRunJitOracle(const
         IOPTests(false, false, true);
     else if (std::strcmp(suite, "iop-avsz") == 0)
         IOPTests(false, false, false, true);
+    else if (std::strcmp(suite, "gif-kick-rand") == 0)
+        GifKickRandTests();
     else if (std::strcmp(suite, "gif-copy") == 0)
         GifCopyTests();
     else if (RunGapMiscSuite(suite))
@@ -13155,6 +13253,26 @@ extern "C" __attribute__((visibility("default"))) int EmuCoreXRunJitOracle(const
         GSTempZTests();
     else if (std::strcmp(suite, "gs-vector-arm64") == 0)
         wave1_oracle::GSVectorArm64Tests();
+    else if (std::strcmp(suite, "spu2-block") == 0)
+    {
+        if (!SysMemory::Allocate()) Check(false, "allocate memory");
+        else if (std::getenv("SPU2_BENCH")) EmuCoreXOracleBenchSpu2Block();
+        else EmuCoreXOracleTestSpu2Block(Check);
+    }
+    else if (std::strcmp(suite, "sound-stretch") == 0)
+        SoundStretchTests();
+    else if (std::strcmp(suite, "spu2-wait") == 0)
+    {
+        if (!SysMemory::Allocate()) Check(false, "allocate memory");
+        else
+        {
+            SysMemory::Reset();
+            Cpu = &recCpu;
+            psxCpu = &psxRec;
+            DEV9init(); // its update is part of the counters'
+            EmuCoreXOracleTestSpu2Wait(Check);
+        }
+    }
     else if (std::strcmp(suite, "spu2-reverb") == 0)
         wave1_oracle::Spu2ReverbResampleTests();
     else if (std::strcmp(suite, "gs-clut-alpha") == 0)
@@ -13177,6 +13295,10 @@ extern "C" __attribute__((visibility("default"))) int EmuCoreXRunJitOracle(const
         eeretrand::Run();
     else if (std::strcmp(suite, "mtgs-queue") == 0)
         mtgsqueue::Run();
+    else if (std::strcmp(suite, "ee-blocklist") == 0)
+        eeblocklist::Run();
+    else if (std::strcmp(suite, "ee-pins") == 0)
+        eepins::Run();
     else if (std::strcmp(suite, "ee-event-rand") == 0)
         eeeventrand::Run();
     else if (std::strcmp(suite, "ee-wave4-superblock") == 0)
@@ -13209,6 +13331,12 @@ extern "C" __attribute__((visibility("default"))) int EmuCoreXRunJitOracle(const
         DriverLoaderTests();
     else if (std::strcmp(suite, "ee-code-mirror") == 0)
         EeCodeMirrorTests();
+    else if (std::strcmp(suite, "gs-short-draws") == 0)
+        GSShortDrawTests();
+    else if (std::strcmp(suite, "gs-draw-layers") == 0)
+        GSDrawLayersTests();
+    else if (std::strcmp(suite, "gs-draw-weave") == 0)
+        GSDrawWeaveTests();
     else if (std::strcmp(suite, "gs-draw-staging") == 0)
         GSDrawStagingTests();
     else if (std::strcmp(suite, "vu-compile-depth") == 0)

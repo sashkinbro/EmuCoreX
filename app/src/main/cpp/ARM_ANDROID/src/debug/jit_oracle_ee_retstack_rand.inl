@@ -299,6 +299,58 @@ static Result Take()
     return r;
 }
 
+// Bytes of host stack below the first frame when an event comes. The callback itself takes some of them.
+static s64 s_deepest;
+static void ChainEvent()
+{
+    ++s_events;
+    s_deepest = std::max(s_deepest, static_cast<s64>(g_cpuRegistersPack.eeHostStackBase - reinterpret_cast<uptr>(__builtin_frame_address(0))));
+    if (cpuRegs.pc == kHalt)
+        EmuCoreXEEForceExitAfterFirstBlock();
+    else
+        cpuRegs.nextEventCycle = cpuRegs.cycle + 3072;
+}
+
+// Calls that nobody ever returns from: the host stack must stay as small as the calls between two events make it.
+static bool RunChain(int break_rule, bool print)
+{
+    constexpr u32 kCalls = 30000;
+    Program p;
+    p.At(kMain);
+    p.Li(S0, 0);
+    p.Li(S1, kCalls);
+    const u32 loop = p.pc;
+    p.Op(Jal(loop + 16));
+    p.Op(Addiu(S1, S1, -1));
+    p.Op(Addiu(S0, 0, 0x7fff)); // never reached
+    p.Op(0);
+    p.Op(I(5, S1, 0, static_cast<s32>(loop - p.pc - 4) / 4));
+    p.Op(Addiu(S0, S0, 1));
+    p.Op(R(RA, 0, S3, 0, 0x21)); // the last link, as the program sees it
+    p.Op(J(kHalt));
+    p.Op(0);
+    p.At(kHalt);
+    p.Op(0x1000ffff);
+    p.Op(0);
+    Load(p);
+    s_events = 0;
+    s_deepest = 0;
+    EmuCoreXOracleSetEeEventCallback(ChainEvent, break_rule);
+    Cpu = &recCpu;
+    Cpu->Reset();
+    cpuRegs.nextEventCycle = cpuRegs.cycle + 50;
+    Cpu->Execute();
+    EmuCoreXOracleSetEeEventCallback(nullptr, 0);
+    const bool ends = cpuRegs.pc == kHalt && cpuRegs.GPR.r[S0].UL[0] == kCalls && cpuRegs.GPR.r[S3].UD[0] == loop + 8;
+    const bool small = s_deepest < (256 + 3072) * 16 + 16384;
+    if (print)
+    {
+        std::printf("ee-retstack-rand: %u calls without a return, %u events, at most %lld bytes of host stack, ra=%08x\n", kCalls, s_events,
+            static_cast<long long>(s_deepest), cpuRegs.GPR.r[S3].UL[0]);
+    }
+    return ends && small && s_events > 5;
+}
+
 static bool RunOne(u32 seed, int break_rule, std::array<u64, 7>* counts, bool print)
 {
     const Program p = Build(seed);
@@ -374,6 +426,10 @@ static void Run()
     for (const u64 count : counts)
         covered &= count > 100;
     Check(covered, "ee-retstack-rand reaches every way through the return stack");
+
+    Check(RunChain(0, true), "ee-retstack-rand calls that never return keep the host stack small");
+    Check(!RunChain(7, true), "ee-retstack-rand notices a stack that nobody cuts");
+    Check(!RunChain(8, true), "ee-retstack-rand notices a link that is not written");
 
     if (StressSalt()) // a program with a broken rule may end in a crash: the usual ones do not, others can
         return;

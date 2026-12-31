@@ -159,6 +159,12 @@ public:
 };
 
 extern InterpVU0 CpuIntVU0;
+// VU1's data memory seen twice in a row, for code that adds an offset to an address inside it without a wrap; null: no such view.
+// VU1.Mem points there too: a store through one address and a load through another one of the same memory a moment later is slow.
+// vu1MemHome is where that memory is among the rest of the shared memory, for the EE's mappings.
+extern u8* vu1MemTwice;
+extern u8* vu1MemHome;
+
 extern InterpVU1 CpuIntVU1;
 
 extern recMicroVU0 CpuMicroVU0;

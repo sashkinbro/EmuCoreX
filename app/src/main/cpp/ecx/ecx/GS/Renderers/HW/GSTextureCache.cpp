@@ -153,6 +153,8 @@ static u64 s_block_hash_levels_cached = 0;
 /// HashTextureLevel); no real level is that large.
 static constexpr u32 BLOCK_HASH_GATHER_MAX = (1024 / 8 + 1) * (1024 / 8 + 1);
 static u64 s_block_hash_gather[BLOCK_HASH_GATHER_MAX];
+static u16 s_block_hash_blocks[BLOCK_HASH_GATHER_MAX];
+static_assert(GS_MAX_BLOCKS <= 0x10000);
 
 #if !defined(EMUCOREX_DISABLE_GS_DIAGNOSTICS) && !defined(NDEBUG)
 /// What verify mode has seen of the keys of both forms: the key without the cache to the key with it, and back.
@@ -398,6 +400,7 @@ GSTextureCache::GSTextureCache()
 GSTextureCache::~GSTextureCache()
 {
 	RemoveAll(true, true, true);
+	Source::FreeSpares();
 	ReleaseClearPatterns();
 
 	s_hash_cache_purge_list = {};
@@ -1866,13 +1869,13 @@ void GSTextureCache::DirtyRectByPage(u32 sbp, u32 spsm, u32 sbw, Target* t, GSVe
 
 __ri static GSTextureCache::Source* FindSourceInMap(const GIFRegTEX0& TEX0, const GIFRegTEXA& TEXA,
 	const GSLocalMemory::psm_t& psm_s, const u32* clut, const GSTexture* gpu_clut, const GSVector2i& compare_lod,
-	const GSTextureCache::SourceRegion& region, u32 fixed_tex0, FastList<GSTextureCache::Source*>& map, const GIFRegCLAMP& CLAMP, GSVector4i read_area)
+	const GSTextureCache::SourceRegion& region, u32 fixed_tex0, GSTextureCache::PageSources& map, const GIFRegCLAMP& CLAMP, GSVector4i read_area)
 {
 	GSTextureCache::Source* best_s = nullptr;
 
-	for (auto i = map.begin(); i != map.end(); ++i)
+	for (u32 i = map.Count(); i-- > 0;)
 	{
-		GSTextureCache::Source* s = *i;
+		GSTextureCache::Source* s = map[i];
 		if (((TEX0.U32[0] ^ s->m_TEX0.U32[0]) | ((TEX0.U32[1] ^ s->m_TEX0.U32[1]) & 3)) != 0) // TBP0 TBW PSM TW TH
 			continue;
 
@@ -1926,7 +1929,7 @@ __ri static GSTextureCache::Source* FindSourceInMap(const GIFRegTEX0& TEX0, cons
 				continue;
 		}
 
-		map.MoveFront(i.Index());
+		map.MoveToEnd(i);
 		return s;
 	}
 
@@ -5129,9 +5132,9 @@ GSTextureCache::Target* GSTextureCache::LookupDisplayTarget(GIFRegTEX0 TEX0, con
 	return target;
 }
 
-void GSTextureCache::Target::ScaleRTAlpha()
+void GSTextureCache::Target::ScaleRTAlpha(bool to_draw)
 {
-	if (!m_rt_alpha_scale && m_type == RenderTarget)
+	if (!m_rt_alpha_scale && m_type == RenderTarget && GSRendererHW::GetInstance()->WeaveLetsConvertAlpha(this, true, to_draw))
 	{
 		if (m_alpha_max > 0)
 		{
@@ -5154,9 +5157,9 @@ void GSTextureCache::Target::ScaleRTAlpha()
 	}
 }
 
-void GSTextureCache::Target::UnscaleRTAlpha()
+void GSTextureCache::Target::UnscaleRTAlpha(bool to_draw)
 {
-	if (m_rt_alpha_scale && m_type == RenderTarget)
+	if (m_rt_alpha_scale && m_type == RenderTarget && GSRendererHW::GetInstance()->WeaveLetsConvertAlpha(this, false, to_draw))
 	{
 		if (m_alpha_max > 0)
 		{
@@ -5833,11 +5836,11 @@ void GSTextureCache::InvalidateVideoMem(const GSOffset& off, const GSVector4i& r
 		/// rendering will dirty the copy
 		for (int pgs = 0; pgs < pages; pgs++)
 		{
-			auto& list = m_src.m_map[((bp >> 5) + pgs) & 0x1ff];
-			for (auto i = list.begin(); i != list.end();)
+			const u32 page = ((bp >> 5) + pgs) & 0x1ff;
+			auto& list = m_src.m_map[page];
+			for (u32 i = m_src.IsUsed(page) ? list.Count() : 0; i-- > 0;)
 			{
-				Source* s = *i;
-				++i;
+				Source* s = list[i];
 
 				if ((GSUtil::HasSharedBits(psm, s->m_TEX0.PSM) && (end_bp > s->m_TEX0.TBP0 && start_bp < s->UnwrappedEndBlock()) && !s->m_target) ||
 					(GSUtil::HasSharedBits(bp, psm, s->m_from_target_TEX0.TBP0, s->m_TEX0.PSM) && s->m_target))
@@ -5854,10 +5857,9 @@ void GSTextureCache::InvalidateVideoMem(const GSOffset& off, const GSVector4i& r
 				// Target Page (8KB) have always a width of 64 pixels
 				// Half of the Target is TBW/2 pages * 8KB / (1 block * 256B) = 0x10
 				auto& list = m_src.m_map[bbp >> 5];
-				for (auto i = list.begin(); i != list.end();)
+				for (u32 i = list.Count(); i-- > 0;)
 				{
-					Source* s = *i;
-					++i;
+					Source* s = list[i];
 
 					if (GSUtil::HasSharedBits(bbp, psm, s->m_TEX0.TBP0, s->m_TEX0.PSM))
 					{
@@ -5874,11 +5876,12 @@ void GSTextureCache::InvalidateVideoMem(const GSOffset& off, const GSVector4i& r
 	GSVector4i r = rect;
 
 	off.loopPages(rect, [this, &rect, bp, bw, psm, &found, source_invalidation_stamp](u32 page) {
+		if (!m_src.IsUsed(page))
+			return;
 		auto& list = m_src.m_map[page];
-		for (auto i = list.begin(); i != list.end();)
+		for (u32 i = list.Count(); i-- > 0;)
 		{
-			Source* s = *i;
-			++i;
+			Source* s = list[i];
 
 			if (GSUtil::HasSharedBits(psm, s->m_TEX0.PSM))
 			{
@@ -6974,6 +6977,20 @@ GSVector2i GSTextureCache::GetTargetSize(u32 bp, u32 fbw, u32 psm, s32 min_width
 	return GSVector2i(min_width, min_height);
 }
 
+bool GSTextureCache::WouldGrowTargetSize(u32 bp, u32 fbw, u32 psm, s32 width, s32 height) const
+{
+	TargetHeightElem search = {};
+	search.bp = bp;
+	search.fbw = fbw;
+	search.psm = psm;
+	for (const TargetHeightElem& elem : m_target_heights)
+	{
+		if (elem.bits == search.bits)
+			return elem.width < width || elem.height < height;
+	}
+	return true;
+}
+
 bool GSTextureCache::HasTargetInHeightCache(u32 bp, u32 fbw, u32 psm, u32 max_age, bool move_front)
 {
 	TargetHeightElem search = {};
@@ -7063,9 +7080,9 @@ void GSTextureCache::InvalidateVideoMemSubTarget(GSTextureCache::Target* rt)
 
 void GSTextureCache::InvalidateSourcesFromTarget(const Target* t)
 {
-	for (auto it = m_src.m_surfaces.begin(); it != m_src.m_surfaces.end();)
+	for (size_t i = m_src.m_surfaces.size(); i-- > 0;)
 	{
-		Source* src = *it++;
+		Source* src = m_src.m_surfaces[i];
 		if (src->m_from_target == t)
 		{
 			GL_CACHE("TC: Removing source at %x referencing target", src->m_TEX0.TBP0);
@@ -7109,11 +7126,9 @@ void GSTextureCache::IncAge()
 	static constexpr int max_preload_age = 30;
 
 	// You can't use m_map[page] because Source* are duplicated on several pages.
-	for (auto i = m_src.m_surfaces.begin(); i != m_src.m_surfaces.end();)
+	for (size_t i = m_src.m_surfaces.size(); i-- > 0;)
 	{
-		Source* s = *i;
-
-		++i;
+		Source* s = m_src.m_surfaces[i];
 		if (++s->m_age > ((!s->m_from_hash_cache && s->CanPreload()) ? max_preload_age : max_age))
 			m_src.RemoveAt(s);
 	}
@@ -9109,6 +9124,39 @@ GSTextureCache::Source::Source(const GIFRegTEX0& TEX0, const GIFRegTEXA& TEXA)
 	m_TEXA = TEXA;
 }
 
+static std::vector<void*> s_spare_sources;
+
+void* GSTextureCache::Source::operator new(size_t size)
+{
+	if (size == sizeof(Source) && !s_spare_sources.empty())
+	{
+		void* const p = s_spare_sources.back();
+#if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
+		if (SourceMap::s_mutation == 2)
+			return p;
+#endif
+		s_spare_sources.pop_back();
+		return p;
+	}
+	return _aligned_malloc(size, 32);
+}
+
+void GSTextureCache::Source::operator delete(void* p)
+{
+	static constexpr size_t MAX_SPARES = 256;
+	if (p && s_spare_sources.size() < MAX_SPARES)
+		s_spare_sources.push_back(p);
+	else
+		_aligned_free(p);
+}
+
+void GSTextureCache::Source::FreeSpares()
+{
+	for (void* const p : s_spare_sources)
+		_aligned_free(p);
+	s_spare_sources = {};
+}
+
 GSTextureCache::Source::~Source()
 {
 	_aligned_free(m_write.rect);
@@ -9415,9 +9463,8 @@ bool GSTextureCache::Source::ClutMatch(const PaletteKey& palette_key)
 
 GSTextureCache::Target::Target(GIFRegTEX0 TEX0, int type, const GSVector2i& unscaled_size, float scale, GSTexture* texture)
 	: m_type(type)
-	, m_used(type == RenderTarget) // FIXME
-	, m_valid(GSVector4i::zero())
 {
+	m_used = type == RenderTarget; // FIXME
 	SetTEX0(TEX0);
 	SetEndBlock(m_TEX0.TBP0);
 	m_is_target = true;
@@ -9606,6 +9653,7 @@ void GSTextureCache::Target::Update(bool cannot_scale)
 		}
 	}
 
+	const DrawnState before = GetDrawnState();
 	if (ndrects > 0)
 	{
 		if (m_type == RenderTarget && transferring_alpha && bpp >= 16)
@@ -9644,6 +9692,7 @@ void GSTextureCache::Target::Update(bool cannot_scale)
 
 		m_alpha_range |= alpha_minmax.first != alpha_minmax.second;
 	}
+	GSRendererHW::GetInstance()->WeaveTargetUpdated(this, before);
 	g_gs_device->Recycle(t);
 
 	if (m_type == DepthStencil && g_texture_cache->GetTemporaryZ() != nullptr && g_texture_cache->GetTemporaryZInfo().ZBP == m_TEX0.TBP0)
@@ -9872,13 +9921,31 @@ void GSTextureCache::Target::UpdateTextureDebugName()
 
 // GSTextureCache::SourceMap
 
+void GSTextureCache::PageSources::Grow()
+{
+	const u32 room = m_room * 2;
+	Source** const more = static_cast<Source**>(std::realloc(m_far, room * sizeof(Source*)));
+	if (!more)
+		pxFailRel("GS: no memory for the list of textures on a page");
+	if (!m_far)
+		std::memcpy(more, m_near, sizeof(m_near));
+	m_far = more;
+	m_room = room;
+}
+
 void GSTextureCache::SourceMap::Add(Source* s, const GIFRegTEX0& TEX0)
 {
-	m_surfaces.insert(s);
+	s->m_surface_index = static_cast<u32>(m_surfaces.size());
+	m_surfaces.push_back(s);
 
 	// The source pointer will be stored/duplicated in all m_map[array of pages]
 	s->m_pages.loopPages([this, s](u32 page) {
-		s->m_erase_it[page] = m_map[page].InsertFront(s);
+		m_map[page].Add(s);
+#if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
+		if (s_mutation == 4)
+			return;
+#endif
+		m_used_pages[page / 64] |= 1ull << (page % 64);
 	});
 }
 
@@ -9907,21 +9974,35 @@ void GSTextureCache::SourceMap::RemoveAll()
 
 	m_surfaces.clear();
 
-	for (FastList<Source*>& item : m_map)
+	for (u32 page = 0; page < GS_MAX_PAGES; page++)
 	{
-		item.clear();
+		m_map[page].Clear();
 	}
+	m_used_pages = {};
 }
 
 void GSTextureCache::SourceMap::RemoveAt(Source* s)
 {
-	m_surfaces.erase(s);
+	pxAssert(m_surfaces[s->m_surface_index] == s);
+	Source* const last = m_surfaces.back();
+	m_surfaces[s->m_surface_index] = last;
+#if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
+	if (s_mutation != 1)
+#endif
+		last->m_surface_index = s->m_surface_index;
+	m_surfaces.pop_back();
 
 	GL_CACHE("TC: Remove Src Texture: 0x%x TBW %u PSM %s",
 		s->m_TEX0.TBP0, s->m_TEX0.TBW, GSUtil::GetPSMName(s->m_TEX0.PSM));
 
 	s->m_pages.loopPages([this, s](u32 page) {
-		m_map[page].EraseIndex(s->m_erase_it[page]);
+		m_map[page].Remove(s);
+#if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
+		if (s_mutation == 3)
+			return;
+#endif
+		if (m_map[page].Count() == 0)
+			m_used_pages[page / 64] &= ~(1ull << (page % 64));
 	});
 
 	if (s->m_from_hash_cache)
@@ -10643,12 +10724,17 @@ static bool HashLevelIsExpanded(const GSLocalMemory::psm_t& psm, const HashLevel
 	return geometry.tw < psm.bs.x || geometry.th < psm.bs.y || psm.fmsk != 0xFFFFFFFFu || region.GetMaxX() > 0 || region.GetMinY() > 0;
 }
 
-// True if a level that would be expanded is hashed from the raw bytes of its blocks instead (see
-// HashTextureLevel): a paletted window of at least a block each way, where the lookup allows it. A level
-// that needs no expansion is hashed from its blocks anyway.
-static bool HashLevelIsRaw(const GSLocalMemory::psm_t& psm, const HashLevelGeometry& geometry, const GSTextureCache::SourceRegion& region, bool raw_blocks)
+// The bits of each 32-bit word that belong to the format. (fmsk of a 16-bit format is a mask of colours, not of words.)
+static u32 HashWordMask(const GSLocalMemory::psm_t& psm)
 {
-	return raw_blocks && psm.pal > 0 && geometry.tw >= psm.bs.x && geometry.th >= psm.bs.y && HashLevelIsExpanded(psm, geometry, region);
+	return psm.trbpp == 16 ? 0xFFFFFFFFu : psm.fmsk;
+}
+
+// True if the level is hashed from the raw bytes of its blocks (see HashTextureLevel): one of at least a block
+// each way, where the lookup allows it.
+static bool HashLevelIsRaw(const GSLocalMemory::psm_t& psm, const HashLevelGeometry& geometry, bool raw_blocks)
+{
+	return raw_blocks && geometry.tw >= psm.bs.x && geometry.th >= psm.bs.y;
 }
 
 // Hashes the texture level into hash_st, and returns where its window starts inside its first block as
@@ -10664,12 +10750,12 @@ static u32 HashTextureLevel(const GIFRegTEX0& TEX0, const GIFRegTEXA& TEXA, GSTe
 	GSLocalMemory& mem = g_gs_renderer->m_mem;
 	const GSOffset off = mem.GetOffset(TEX0.TBP0, TEX0.TBW, TEX0.PSM);
 
-	// A paletted window of at least one block each way is hashed from the raw bytes of its blocks, in
-	// unswizzle order, with no unswizzle. Its texels depend only on those bytes, the format, the window
-	// size and where it starts inside its first block, so equal raw hashes and equal offsets (returned
-	// below) mean equal texels. Blocks go in whole, so bytes outside the window can only turn a
+	// A window of at least one block each way is hashed from the raw bytes of its blocks, in unswizzle
+	// order, with no unswizzle. Its texels depend only on those bytes, the format, TEXA (which is in the
+	// key), the window size and where it starts inside its first block, so equal raw hashes and equal
+	// offsets (returned below) mean equal texels. Blocks go in whole, so bytes outside the window can only turn a
 	// texel-hash hit into a miss, never the reverse.
-	const bool raw = HashLevelIsRaw(psm, geometry, region, raw_blocks);
+	const bool raw = HashLevelIsRaw(psm, geometry, raw_blocks);
 
 	// With the block hash cache, a raw level is keyed by one hash of its blocks' hashes, in the same order,
 	// instead of by the bytes: a block's hash is kept until its bytes are marked written, so blocks not
@@ -10682,7 +10768,7 @@ static u32 HashTextureLevel(const GIFRegTEX0& TEX0, const GIFRegTEXA& TEXA, GSTe
 	if (raw && block_hashes &&
 		static_cast<u64>((block_rect.width() >> off.blockShiftX())) * static_cast<u64>((block_rect.height() >> off.blockShiftY())) <= BLOCK_HASH_GATHER_MAX)
 	{
-		const u32 fmsk = psm.fmsk;
+		const u32 fmsk = HashWordMask(psm);
 		GSOffset::BNHelper bn = off.bnMulti(block_rect.left, block_rect.top);
 		u64* const hashes = block_hashes->hash.get();
 		u64* out = s_block_hash_gather;
@@ -10690,18 +10776,29 @@ static u32 HashTextureLevel(const GIFRegTEX0& TEX0, const GIFRegTEXA& TEXA, GSTe
 
 		if (fmsk == 0xFFFFFFFFu)
 		{
+			u32 blocks = 0;
 			for (; bn.blkY() < bottom; bn.nextBlockY())
 			{
 				for (; bn.blkX() < right; bn.nextBlockX())
+					s_block_hash_blocks[blocks++] = static_cast<u16>(bn.value());
+			}
+			for (u32 i = 0; i < blocks; i++)
+			{
+				const u32 block = s_block_hash_blocks[i];
+				if (mem.TestAndClearHashDirty(block))
 				{
-					const u32 block = bn.value();
-					if (mem.TestAndClearHashDirty(block))
+					// A texture that was written is mostly written whole, and its blocks do not follow each other in
+					// memory: most of the time here went into waiting for them.
+					if (i + 2 < blocks)
 					{
-						hashes[block] = HashOneBlock(mem.BlockPtr(block));
-						rehashed++;
+						const u8* const next = mem.BlockPtr(s_block_hash_blocks[i + 2]);
+						for (u32 line = 0; line < GS_BLOCK_SIZE; line += 64)
+							__builtin_prefetch(next + line);
 					}
-					*out++ = hashes[block];
+					hashes[block] = HashOneBlock(mem.BlockPtr(block));
+					rehashed++;
 				}
+				*out++ = hashes[block];
 			}
 		}
 		else
@@ -10791,7 +10888,7 @@ static u32 HashTextureLevel(const GIFRegTEX0& TEX0, const GIFRegTEXA& TEXA, GSTe
 
 		// Hash the expanded texture.
 		u8* ptr = temp + (pitch * static_cast<u32>(rect.top - block_rect.top)) +
-		          static_cast<u32>(rect.left - block_rect.left);
+		          (static_cast<u32>(rect.left - block_rect.left) << (palette ? 0 : 2));
 		if (pitch == row_size)
 		{
 			BlockHashAccumulate(hash_st, ptr, pitch * static_cast<u32>(th));
@@ -10806,7 +10903,8 @@ static u32 HashTextureLevel(const GIFRegTEX0& TEX0, const GIFRegTEXA& TEXA, GSTe
 
 	GSOffset::BNHelper bn = off.bnMulti(block_rect.left, block_rect.top);
 
-	if (psm.fmsk == 0xFFFFFFFFu)
+	const u32 fmsk = HashWordMask(psm);
+	if (fmsk == 0xFFFFFFFFu)
 	{
 		for (; bn.blkY() < bottom; bn.nextBlockY())
 		{
@@ -10821,7 +10919,6 @@ static u32 HashTextureLevel(const GIFRegTEX0& TEX0, const GIFRegTEXA& TEXA, GSTe
 		// The H formats keep their indices in some bits of 32-bit words and share the rest with other data,
 		// often a frame buffer's colour. Hash only the format's bits. The update copies what it is given, so
 		// the masked block does not have to outlive the call.
-		const u32 fmsk = psm.fmsk;
 		alignas(16) u32 masked[GS_BLOCK_SIZE / sizeof(u32)];
 		for (; bn.blkY() < bottom; bn.nextBlockY())
 		{
@@ -10937,8 +11034,7 @@ static constexpr u64 HASH_MEMO_TEXA_BITS = 0x000000FF000080FFULL;
 
 // Set in HashCacheKey::TEX0, in a bit of TBP0 that the key does not otherwise carry, for a key whose window
 // is hashed from raw blocks (HashTextureLevel). A raw hash is not a texel hash, so a key of one kind must
-// never equal one of the other, even by a hash collision. A window that is hashed from its blocks whatever
-// raw_blocks says has the same hash and the same key either way.
+// never equal one of the other, even by a hash collision.
 static constexpr u64 HASH_KEY_RAW_BLOCKS = 1;
 
 GSTextureCache::HashCacheKey GSTextureCache::HashCacheKey::Create(const GIFRegTEX0& TEX0, const GIFRegTEXA& TEXA, const u32* clut, const GSVector2i* lod, SourceRegion region, bool raw_blocks)
@@ -10949,7 +11045,7 @@ GSTextureCache::HashCacheKey GSTextureCache::HashCacheKey::Create(const GIFRegTE
 	HashCacheKey ret;
 	ret.TEX0.U64 = TEX0.U64 & 0x00000003FFF00000ULL; // PSM, TW, TH
 	static_assert((0x00000003FFF00000ULL & HASH_KEY_RAW_BLOCKS) == 0, "the tag must be a bit the key does not carry");
-	if (HashLevelIsRaw(psm, base_geometry, region, raw_blocks))
+	if (HashLevelIsRaw(psm, base_geometry, raw_blocks))
 		ret.TEX0.U64 |= HASH_KEY_RAW_BLOCKS;
 	ret.TEXA.U64 = (psm.pal == 0 && psm.fmt > 0) ? (TEXA.U64 & 0x000000FF000080FFULL) : 0;
 	ret.CLUTHash = clut ? GSTextureCache::PaletteKeyHash{}({clut, psm.pal}) : 0;
@@ -10964,11 +11060,10 @@ GSTextureCache::HashCacheKey GSTextureCache::HashCacheKey::Create(const GIFRegTE
 	for (u32 i = 1; i < std::min(levels, HASH_MEMO_MAX_LEVELS); i++)
 		level_tex0[i] = g_gs_renderer->GetTex0Layer(basemip + i);
 
-	// The raw levels of a lookup are keyed through the block hash cache when it is on. A paletted format is
-	// the only one with a raw level, so no other lookup makes the cache.
+	// The raw levels of a lookup are keyed through the block hash cache when it is on.
 	GSTextureCache* const tc = g_texture_cache.get();
 	GSTextureCache::BlockHashCache* const block_hashes =
-		(raw_blocks && psm.pal > 0 && s_block_hash_cache_enabled && tc) ? &tc->SyncBlockHashCache(g_gs_renderer->m_mem) : nullptr;
+		(raw_blocks && s_block_hash_cache_enabled && tc) ? &tc->SyncBlockHashCache(g_gs_renderer->m_mem) : nullptr;
 
 	const auto hash_levels = [&](GSTextureCache::BlockHashCache* cache) {
 		BlockHashState hash_st;

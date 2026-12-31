@@ -6,6 +6,9 @@
 
 #if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS) && !defined(NDEBUG)
 
+extern "C" void EmuCoreXOracleSetLow32Break(int rule);
+extern "C" void EmuCoreXOracleGetLow32Counts(u64* left, u64* done);
+
 namespace gapee
 {
 //------------------------------------------------------------------
@@ -181,7 +184,66 @@ struct BlockGenCfg
 	u32 faultSlot = 0xffffffffu;   // index of the candidate slot that receives the fault
 	u32 slotsSeen = 0;             // out: number of candidate slots in the program
 	u32 faultSeed = 1;
+	bool chains = false;           // few registers, and addresses and values that the next instructions read
 };
+
+// A 32-bit result in a register, and right after it readers of its low half (addresses, stored words, 32-bit arithmetic) and of all
+// of it (64-bit arithmetic, comparisons, stored doublewords, vectors), in any order.
+static void emitChain(Rng& r, const BodyCtx& cx, const std::function<void(u32)>& emit)
+{
+	const u32 t = poolDest(r, cx), a = poolReg(r, cx), b = poolReg(r, cx), d = poolDest(r, cx);
+	if (r.below(3)) // t = scratch + an index
+	{
+		const bool shifted = r.below(2) != 0;
+		if (shifted) emit(iR(0, a, t, r.below(3), r.below(2) ? 0x00 : 0x02)); // SLL SRL
+		emit(iI(0xc, shifted ? t : a, t, 0x7c)); // ANDI
+		emit(r.below(2) ? ADDU(t, t, 16) : ADDU(t, 16, t));
+		if (r.below(3) == 0) emit(ADDIU(t, t, static_cast<int>(r.below(9)) * 4)); // never below the scratch: only it is the same before both runs
+		const u32 n = 1 + r.below(3);
+		for (u32 k = 0; k < n; ++k)
+		{
+			static const struct { u32 op, align; } m[] = {{0x20, 1}, {0x24, 1}, {0x21, 2}, {0x25, 2}, {0x23, 4}, {0x27, 4}, {0x37, 8}, {0x1e, 1},
+				{0x31, 4}, {0x28, 1}, {0x29, 2}, {0x2b, 4}, {0x3f, 8}, {0x1f, 1}, {0x39, 4}, {0x22, 1}, {0x2a, 1}, {0x1a, 1}, {0x2d, 1}};
+			const auto& o = m[r.below(std::size(m))];
+			if (o.align == 8) emit(iI(0xc, t, t, 0xfff8)), emit(iR(t, 16, t, 0, 0x25)); // the low bits of the address, then OR reads all of it
+			const u32 rt = o.op == 0x31 || o.op == 0x39 ? r.below(4) : r.below(3) ? d : t;
+			emit(iI(o.op, t, rt, o.align == 1 ? r.below(16) : r.below(4) * 8));
+			if (rt == t && o.op != 0x31 && o.op != 0x39) return; // the address is gone, or changed
+		}
+		return;
+	}
+	switch (r.below(7))
+	{
+		case 0: emit(ADDU(t, a, b)); break;
+		case 1: emit(iR(a, b, t, 0, 0x23)); break; // SUBU
+		case 2: emit(ADDIU(t, a, static_cast<s16>(randImm16(r)))); break;
+		case 3: emit(iR(a, b, t, 0, 0x04)); break; // SLLV
+		case 4: emit(iR(a, b, t, 0, 0x07)); break; // SRAV
+		case 5: emit(iR(0, a, t, r.below(32), 0x00)); break; // SLL
+		default: emit(iR(a, b, t, 0, 0x06)); break; // SRLV
+	}
+	const u32 n = 1 + r.below(3);
+	for (u32 k = 0; k < n; ++k)
+	{
+		switch (r.below(14))
+		{
+			case 0: emit(iR(t, a, d, 0, 0x2a)); break; // SLT
+			case 1: emit(iR(a, t, d, 0, 0x2b)); break; // SLTU
+			case 2: emit(iR(t, b, d, 0, 0x2d)); break; // DADDU
+			case 3: emit(OR(d, t, a)); break;
+			case 4: emit(iI(0x3f, 16, t, 8 * r.below(8))); break; // SD
+			case 5: emit(iI(0x2b, 16, t, 4 * r.below(8))); break; // SW
+			case 6: emit(PCPYLD(d, t, a)); break;
+			case 7: emit(iR(0, t, d, r.below(32), 0x3e)); break; // DSRL32
+			case 8: emit(iR(t, a, 0, 0, 0x18)); break; // MULT
+			case 9: emit(MTHI(t)); break;
+			case 10: emit(ADDU(d, t, t)); break;
+			case 11: emit(iI(0xc, t, d, randImm16(r))); break; // ANDI
+			case 12: emit(iR(a, t, d, 0, r.below(2) ? 0x0a : 0x0b)); break; // MOVZ MOVN
+			default: emit(iI(0xa, t, d, randImm16(r))); break; // SLTI
+		}
+	}
+}
 
 static void genProgram(Rng& r, BlockGenCfg& cfg, Prog& p)
 {
@@ -189,7 +251,9 @@ static void genProgram(Rng& r, BlockGenCfg& cfg, Prog& p)
 	BodyCtx cx;
 	Rng fr(cfg.faultSeed);
 	const bool probe = cfg.mode == PM_PROBE;
-	if (cfg.fault)
+	if (cfg.chains)
+		for (u32 reg : {2, 4, 5, 9, 17}) cx.pool.push_back(reg);
+	else if (cfg.fault)
 	{
 		// $24..$28 hold the fault operands: not data registers
 		for (u32 reg : {1, 2, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 17, 18, 19, 23}) cx.pool.push_back(reg); // $3 (v1) is the SYSCALL number: kept at 1 so no HLE (SetGsCrt -> MTGS) runs
@@ -243,7 +307,13 @@ static void genProgram(Rng& r, BlockGenCfg& cfg, Prog& p)
 		a.emit(ADDIU(26, 26, 4));
 	};
 	const auto emitBody = [&](u32 n) {
-		for (u32 k = 0; k < n; ++k) slotEmit(genBody(r, cx).word, false);
+		for (u32 k = 0; k < n; ++k)
+		{
+			if (cfg.chains && r.below(2))
+				emitChain(r, cx, [&](u32 word) { slotEmit(word, false); });
+			else
+				slotEmit(genBody(r, cx).word, false);
+		}
 	};
 	// delay slot: random non-branch op, biased to write one of 'hazards' (branch source / link)
 	const auto emitDelay = [&](const std::vector<u32>& hazards, bool allowHazard31) {
@@ -541,6 +611,63 @@ static void runBlockRand()
 		std::printf("GAPEE COUNTSTAT probes=%llu max(jit-interp)=%d min(jit-interp)=%d\n", static_cast<unsigned long long>(g_countStat.probes), g_countStat.maxPos, g_countStat.maxNeg);
 		gEnd();
 	}
+}
+
+//------------------------------------------------------------------
+// ee-low32-rand
+//------------------------------------------------------------------
+// Sign extensions of 32-bit results that are left out until somebody reads the upper half, against the interpreter; with some of
+// the registers pinned and without; and what the test says if they are always there, or never.
+static void runLow32Rand()
+{
+	const auto programs = [](u32 count, u32 salt, const char* name, bool stop) {
+		u32 wrong = 0;
+		for (u32 k = 0; k < count && !(stop && wrong); ++k)
+		{
+			Rng r(baseSeed() * 0x2545f4914f6cdd1dull + salt * 7919ull + k * 6151ull + 77);
+			Prog p;
+			BlockGenCfg cfg;
+			cfg.chains = true;
+			genProgram(r, cfg, p);
+			RunOpt ro;
+			ro.interpSteps = 2400;
+			const std::vector<u32> code = withPad(p, (k & 1) != 0);
+			const EESnapshot ref = gapRun(false, code, p.init, nullptr, ro), got = gapRun(true, code, p.init, nullptr, ro);
+			gCase();
+			DiffOpt d;
+			d.cmpScratch = true;
+			d.cp0Mask = 0;
+			std::vector<Dif> diffs;
+			snapDiff(ref, got, d, diffs);
+			if (diffs.empty())
+				continue;
+			wrong++;
+			if (!stop)
+				compareRecord(ref, got, d, std::string(name) + " k=" + std::to_string(k), code, p.init);
+		}
+		return wrong;
+	};
+	u64 left = 0, done = 0, left0 = 0, done0 = 0;
+	for (int pins : {0, 4})
+	{
+		EmuCoreXOracleSetEePins(pins);
+		gBegin(pins ? "ee-low32-rand pinned registers" : "ee-low32-rand");
+		EmuCoreXOracleGetLow32Counts(&left0, &done0);
+		programs(knob("GAP_N", 1500), 3 + pins, "lazy", false);
+		EmuCoreXOracleGetLow32Counts(&left, &done);
+		std::printf("ee-low32-rand pins %d: %llu extensions left for later, %llu of all written\n", pins, static_cast<unsigned long long>(left - left0), static_cast<unsigned long long>(done - done0));
+		if (left - left0 < 1000)
+			gFail("COUNT", "too few extensions left out");
+		gEnd();
+	}
+	EmuCoreXOracleSetEePins(-1);
+	EmuCoreXOracleSetLow32Break(2);
+	const u32 noticed = programs(200, 3, "broken", true);
+	EmuCoreXOracleSetLow32Break(0);
+	gBegin("ee-low32-rand notices a missing extension");
+	if (!noticed)
+		gFail("BREAK", "registers that were never extended went unnoticed");
+	gEnd();
 }
 
 //------------------------------------------------------------------

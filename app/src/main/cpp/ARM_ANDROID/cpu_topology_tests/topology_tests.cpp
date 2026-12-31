@@ -33,6 +33,11 @@ static bool IopAllowed(const std::vector<CpuCapacity>& cpus, bool mtvu = true)
     return HasIopThreadCores(MakeHostInfo(true, static_cast<u32>(cpus.size()), PerformanceMask(cpus)), mtvu);
 }
 
+static IopCores Where(const std::vector<CpuCapacity>& cpus, bool mtvu = true)
+{
+    return ChooseIopCores(MakeHostInfo(true, static_cast<u32>(cpus.size()), PerformanceMask(cpus), SlowMask(cpus)), mtvu);
+}
+
 int main()
 {
     auto elite5 = Cores({762, 762, 762, 762, 762, 762, 1024, 1024}, cpuinfo_uarch_oryon_v3);
@@ -69,14 +74,29 @@ int main()
 
     auto rg556 = Cores({336, 336, 336, 336, 869, 869, 869, 1024});
     Check(PerformanceMask(rg556) == 0xf0 && !IopAllowed(rg556), "RG556 keeps its four-core tier but rejects IOP with MTVU");
+    Check(SlowMask(rg556) == 0x0f && Where(rg556) == IopCores::Slow, "RG556 runs the IOP on its four little cores beside MTVU");
+    Check(Where(rg556, false) == IopCores::Performance, "RG556 without MTVU has a big core for the IOP");
+    auto sm6115 = Cores({0, 0, 0, 0, 0, 0, 0, 0});
+    for (u32 i = 0; i < sm6115.size(); ++i)
+    {
+        sm6115[i].microarchitecture = i < 4 ? cpuinfo_uarch_cortex_a53 : cpuinfo_uarch_cortex_a73;
+        sm6115[i].frequency_hz = i < 4 ? 2016000000ull : 2112000000ull;
+    }
+    Check(SlowMask(sm6115) == 0x0f && Where(sm6115) == IopCores::Slow, "MANGMI: nearly equal clocks do not make an A53 a big core");
     auto tablet = Cores({379, 867, 867, 867, 867, 1024});
     Check(PerformanceMask(tablet) == 0x3e && IopAllowed(tablet), "six-core tablet retains its five-core performance tier");
+    Check(Where(tablet) == IopCores::Performance, "a tier with a spare core keeps the IOP on it");
 
     auto two_big = Cores({650, 650, 650, 650, 650, 650, 1024, 1024});
     for (u32 i = 0; i < two_big.size(); ++i)
         two_big[i].microarchitecture = i < 6 ? cpuinfo_uarch_cortex_a55 : cpuinfo_uarch_cortex_a75;
     Check(PerformanceMask(two_big) == 0xc0, "known 2+6 budget CPU keeps only the two big cores");
     Check(!IopAllowed(two_big) && !IopAllowed(two_big, false), "two big cores cannot run threaded IOP, even without MTVU");
+    Check(Where(two_big) == IopCores::None, "with two big cores the other threads already need the little ones");
+    Check(Where(Cores({300, 300, 300, 300, 300, 800, 800, 800})) == IopCores::Slow, "three big cores hold EE, GS and VU1, the IOP goes beside them");
+    Check(Where(Cores({300, 800, 800, 800, 800, 800})) == IopCores::Performance, "one little core is not asked for when the tier is wide enough");
+    Check(Where(Cores({300, 800, 800, 800, 800, 800, 800})) == IopCores::Performance, "seven cores, six big");
+    Check(ChooseIopCores(MakeHostInfo(true, 8, 0x7f << 1 & 0x1e, 0x01), true) == IopCores::None, "a single slow core stays with the OS and the audio");
 
     auto a523 = Cores({1024, 1024, 1024, 1024, 1024, 1024, 1024, 1024}, cpuinfo_uarch_cortex_a55);
     Check(PerformanceMask(a523) == 0xff && IopAllowed(a523), "homogeneous Allwinner A523 keeps all eight A55 cores");
@@ -87,6 +107,8 @@ int main()
 
     auto missing = Cores({0, 0, 0, 0, 0, 0, 0, 0});
     Check(PerformanceMask(missing) == 0 && !IopAllowed(missing), "completely unknown topology fails closed");
+    Check(SlowMask(missing) == 0 && Where(missing) == IopCores::None, "no slow cores are named when the cores cannot be told apart");
+    Check(SlowMask(four) == 0 && Where(four) == IopCores::None, "equal cores have no slow ones");
     for (u32 i = 0; i < missing.size(); ++i)
         missing[i].frequency_hz = i < 4 ? 1800000000ull : 2800000000ull;
     Check(PerformanceMask(missing) == 0xf0 && !IopAllowed(missing), "complete maximum-frequency data is a fallback (four big cores reject IOP with MTVU)");

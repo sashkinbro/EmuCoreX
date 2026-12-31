@@ -27,6 +27,25 @@ void _initX86regs()
 	g_x86checknext = 0;
 }
 
+bool _hasFreeX86reg()
+{
+	for (int i = 0; i < static_cast<int>(iREGCNT_GPR); ++i)
+	{
+		if (!x86regs[i].inuse && _isAllocatableX86reg(i) && oakIsCallerSaved(i))
+			return true;
+	}
+	return false;
+}
+
+void _dropPointers(int reg)
+{
+	for (int i = 0; i < static_cast<int>(iREGCNT_GPR); ++i)
+	{
+		if (x86regs[i].inuse && x86regs[i].reg == reg && (x86regs[i].type == X86TYPE_POINTER || x86regs[i].type == X86TYPE_POINTER16))
+			_freeX86regWithoutWriteback(i);
+	}
+}
+
 int _getFreeX86reg(int mode, int type)
 {
     int i, tempi = -1, pinned_tempi = -1;
@@ -362,8 +381,39 @@ void _validateRegs()
 #endif
 }
 
+#if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
+static u64 s_oracleLow32Left = 0, s_oracleLow32Done = 0;
+static int s_oracleLow32Break = 0; // 1: always extend, 2: never
+extern "C" void EmuCoreXOracleSetLow32Break(int rule) { s_oracleLow32Break = rule; }
+extern "C" void EmuCoreXOracleGetLow32Counts(u64* left, u64* done) { *left = s_oracleLow32Left; *done = s_oracleLow32Done; }
+#define LOW32_ORACLE(...) __VA_ARGS__
+#else
+#define LOW32_ORACLE(...)
+#endif
+
+static void _extendLow32X86reg(int x86reg)
+{
+	if (!x86regs[x86reg].low32)
+		return;
+	x86regs[x86reg].low32 = 0;
+	LOW32_ORACLE(if (s_oracleLow32Break == 2) return; s_oracleLow32Done++;)
+	oakAsm->SXTW(oakXRegister(x86reg), oakWRegister(x86reg));
+}
+
+void _finishLow32X86reg(int x86reg)
+{
+	pxAssert(x86regs[x86reg].inuse && x86regs[x86reg].type == X86TYPE_GPR && (x86regs[x86reg].mode & MODE_WRITE));
+	x86regs[x86reg].low32 = 1;
+	// The code around a loop and at the ends of blocks takes these registers as they are.
+	if (x86regs[x86reg].looppin || _isEePinHost(x86reg) LOW32_ORACLE(|| s_oracleLow32Break == 1))
+		_extendLow32X86reg(x86reg);
+	LOW32_ORACLE(else s_oracleLow32Left++;)
+}
+
 int _allocX86reg(int type, int reg, int mode)
 {
+	const bool low32_read = (mode & (MODE_READ | MODE_LOW32)) != MODE_READ;
+	mode &= ~MODE_LOW32;
 	if (type == X86TYPE_GPR || type == X86TYPE_PSX)
 	{
 		pxAssertMsg(reg >= 0 && reg < 34, "Register index out of bounds.");
@@ -420,6 +470,11 @@ int _allocX86reg(int type, int reg, int mode)
 					continue;
 			}
 
+			if (!low32_read)
+				_extendLow32X86reg(i);
+			if (mode & MODE_WRITE)
+				x86regs[i].low32 = 0;
+
 			x86regs[i].counter = g_x86AllocCounter++;
 			x86regs[i].mode |= mode & ~MODE_CALLEESAVED;
 			x86regs[i].needed = true;
@@ -427,7 +482,9 @@ int _allocX86reg(int type, int reg, int mode)
 		}
 	}
 
-	const int regnum = _getFreeX86reg(mode, type);
+	const int pin = (type == X86TYPE_GPR) ? _eePinHost(reg) : -1;
+	pxAssert(pin < 0 || !x86regs[pin].inuse);
+	const int regnum = (pin >= 0) ? pin : _getFreeX86reg(mode, type);
 	x86regs[regnum].type = type;
 	x86regs[regnum].reg = reg;
 	x86regs[regnum].mode = mode & ~MODE_CALLEESAVED;
@@ -435,6 +492,7 @@ int _allocX86reg(int type, int reg, int mode)
 	x86regs[regnum].needed = true;
 	x86regs[regnum].inuse = true;
 	x86regs[regnum].looppin = 0;
+	x86regs[regnum].low32 = 0;
 
 	if (type == X86TYPE_GPR)
 	{
@@ -546,6 +604,7 @@ void _writebackX86Reg(int x86reg)
 	switch (x86regs[x86reg].type)
 	{
 		case X86TYPE_GPR:
+			_extendLow32X86reg(x86reg);
 			eeCoreStoreGpr64FromHost_emit_oaknut(x86regs[x86reg].reg, x86reg);
 			break;
 
@@ -577,6 +636,8 @@ void _writebackX86Reg(int x86reg)
 
 int _checkX86reg(int type, int reg, int mode)
 {
+	const int low32_mode = mode & MODE_LOW32;
+	mode &= ~MODE_LOW32;
     u32 i;
 	for (i = 0; i < iREGCNT_GPR; ++i)
 	{
@@ -595,7 +656,7 @@ int _checkX86reg(int type, int reg, int mode)
 				if (type == X86TYPE_GPR)
 				{
 					// go through the alloc path instead, because we might need to invalidate an xmm.
-					return _allocX86reg(X86TYPE_GPR, reg, mode);
+					return _allocX86reg(X86TYPE_GPR, reg, mode | low32_mode);
 				}
 				else if (type == X86TYPE_PSX)
 				{
@@ -604,6 +665,8 @@ int _checkX86reg(int type, int reg, int mode)
 				}
 			}
 
+			if ((mode & MODE_READ) && !low32_mode)
+				_extendLow32X86reg(i);
 			x86regs[i].mode |= mode;
 			x86regs[i].counter = g_x86AllocCounter++;
 			x86regs[i].needed = 1;
@@ -676,12 +739,12 @@ void _freeX86regs()
     }
 }
 
-void _flushX86regs(bool skip_looppins)
+void _flushX86regs(bool skip_pins)
 {
     u32 i;
 	for (i = 0; i < iREGCNT_GPR; ++i)
 	{
-		if (x86regs[i].inuse && (x86regs[i].mode & MODE_WRITE) && !(skip_looppins && x86regs[i].looppin))
+		if (x86regs[i].inuse && (x86regs[i].mode & MODE_WRITE) && !(skip_pins && (x86regs[i].looppin || _isEePinHost(static_cast<int>(i)))))
 		{
 			// shouldn't be const, because if we got to write mode, we should've flushed then
 //			pxAssert(x86regs[i].type != X86TYPE_GPR || !GPR_IS_DIRTY_CONST(x86regs[i].reg));

@@ -103,6 +103,20 @@ u64 IopThread::PerformanceMask(const std::vector<CpuCapacity>& cpus)
 	return mask;
 }
 
+u64 IopThread::SlowMask(const std::vector<CpuCapacity>& cpus)
+{
+	const u64 performance = PerformanceMask(cpus);
+	if (performance == 0)
+		return 0;
+	u64 mask = 0;
+	for (const CpuCapacity& cpu : cpus)
+	{
+		if (IsUsableCore(cpu))
+			mask |= static_cast<u64>(1) << cpu.processor_id;
+	}
+	return mask & ~performance;
+}
+
 std::vector<u32> IopThread::OrderProcessors(const std::vector<CpuCapacity>& cpus)
 {
 	std::vector<CpuCapacity> cores;
@@ -126,23 +140,36 @@ std::vector<u32> IopThread::OrderProcessors(const std::vector<CpuCapacity>& cpus
 	return order;
 }
 
-IopThread::HostCpuInfo IopThread::MakeHostInfo(bool is_arm64, u32 total_cores, u64 performance_mask)
+IopThread::HostCpuInfo IopThread::MakeHostInfo(bool is_arm64, u32 total_cores, u64 performance_mask, u64 slow_mask)
 {
 	HostCpuInfo host;
 	host.is_arm64 = is_arm64;
 	host.total_cores = total_cores;
 	host.performance_cores = static_cast<u32>(std::popcount(performance_mask));
+	host.slow_cores = static_cast<u32>(std::popcount(slow_mask));
 	return host;
 }
 
-bool IopThread::HasIopThreadCores(const HostCpuInfo& host, bool mtvu)
+IopThread::IopCores IopThread::ChooseIopCores(const HostCpuInfo& host, bool mtvu)
 {
 	const u32 workers = 3 + (mtvu ? 1 : 0);
 	// One performance core stays free for the GPU driver / GS back thread. On a 4+4 SoC (Unisoc T820, MTVU on) the IOP
 	// thread shared the four big cores with EE/GS/MTVU and the Mali driver, and its 500 us WFE idle watch counts as
 	// runnable load; keeping IOP on the EE thread there measured NFS MW 33.9 -> 42.3 FPS, GoW2 neutral. Matches
 	// PlanTier's back_thread_fits (tier >= threads_to_place + 1).
-	return host.performance_cores >= workers + 1 && host.total_cores >= workers + 2;
+	if (host.total_cores < workers + 2)
+		return IopCores::None;
+	if (host.performance_cores >= workers + 1)
+		return IopCores::Performance;
+	// That measurement had the IOP on the big cores. On the slow ones it takes nothing from the other threads.
+	if (host.performance_cores >= workers - 1 && host.slow_cores >= kMinSlowCores)
+		return IopCores::Slow;
+	return IopCores::None;
+}
+
+bool IopThread::HasIopThreadCores(const HostCpuInfo& host, bool mtvu)
+{
+	return ChooseIopCores(host, mtvu) != IopCores::None;
 }
 
 IopThread::TierPlan IopThread::PlanTier(u64 performance_mask, bool mtvu, bool iop_thread)

@@ -2809,6 +2809,9 @@ void VMManager::ResetFrameLimiter()
 #endif
 }
 
+// arm64/ee/iR5900-arm64.cpp
+extern void recCompileListedUntil(u64 deadline);
+
 void VMManager::Internal::Throttle()
 {
 	if (s_target_speed == 0.0f || s_use_vsync_for_timing)
@@ -2857,6 +2860,10 @@ void VMManager::Internal::Throttle()
 	// high-resolution monotonic clocks, particularly on mobile devices.
 	constexpr u64 SPIN_TAIL_NS = 100'000;
 	const u64 spin_tail_ticks = std::max<u64>(1, GetTickFrequency() / (1'000'000'000ULL / SPIN_TAIL_NS));
+
+	// Time to spare. The end of it is left alone: one block may take longer than expected.
+	if (CHECK_EEREC && uExpectedEnd > iEnd + GetTickFrequency() / 500)
+		recCompileListedUntil(uExpectedEnd - GetTickFrequency() / 1000);
 
 	if (uExpectedEnd > iEnd + spin_tail_ticks)
 	{
@@ -4273,7 +4280,9 @@ void VMManager::SetEmuThreadAffinities()
 		return;
 	}
 
-	const bool iop_thread = IopThread::PlacesThread();
+	// On the slow cores the IOP thread takes no place in the plans of the others.
+	const u64 iop_slow_mask = IopThread::PlacesThread() ? IopThread::IopSlowCoreMask(mtvu) : 0;
+	const bool iop_thread = IopThread::PlacesThread() && iop_slow_mask == 0;
 #if defined(__ANDROID__)
 	if (new_tier_enable)
 	{
@@ -4287,7 +4296,7 @@ void VMManager::SetEmuThreadAffinities()
 		vu1Thread.GetThreadHandle().SetAffinity(mtvu ? mask : 0);
 		if (IopThread::g_thread.IsRunning())
 		{
-			const u64 iop_mask = ResolveAndroidIopAffinityOverride(mask);
+			const u64 iop_mask = ResolveAndroidIopAffinityOverride(iop_slow_mask ? iop_slow_mask : mask);
 			IopThread::g_thread.GetThreadHandle().SetAffinity(iop_mask);
 		}
 		const u32 needed=2+(mtvu?1:0)+(iop_thread?1:0)+1;
@@ -4341,6 +4350,8 @@ void VMManager::SetEmuThreadAffinities()
 			IopThread::g_thread.GetThreadHandle().SetAffinity(iop_mask);
 		INFO_LOG("IOP thread processor mask 0x{:x}", iop_mask);
 	}
+	else if (iop_slow_mask)
+		IopThread::g_thread.GetThreadHandle().SetAffinity(iop_slow_mask);
 
 	u64 occupied=ee_affinity|gs_affinity;
 	if(mtvu)occupied|=u64{1}<<vu_index;

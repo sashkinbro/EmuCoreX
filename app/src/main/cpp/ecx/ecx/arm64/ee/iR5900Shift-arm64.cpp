@@ -201,7 +201,7 @@ static void recShift32VarConstT_emit_oaknut(int info, ShiftOp op)
 	const oak::WReg amt_w = resolveShiftAmountW_oaknut(info);
 	oakAsm->MOV(OAK_WSCRATCH, cval);
 	emitShiftW_oaknut(regd_w, OAK_WSCRATCH, amt_w, op);
-	oakAsm->SXTW(oakXRegister(EEREC_D), regd_w);
+	_finishLow32X86reg(EEREC_D);
 
 	recEndOaknutEmit();
 }
@@ -225,7 +225,7 @@ static void recShift32Var_emit_oaknut(int info, ShiftOp op)
 		oakLoad32(src_w, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, cpuRegs.GPR.r[_Rt_].UL[0]))});
 	}
 	emitShiftW_oaknut(regd_w, src_w, amt_w, op);
-	oakAsm->SXTW(oakXRegister(EEREC_D), regd_w);
+	_finishLow32X86reg(EEREC_D);
 
 	recEndOaknutEmit();
 }
@@ -291,7 +291,7 @@ static void recSLL_(int info)
 	recSLL_emit_oaknut(info);
 }
 
-EERECOMPILE_CODEX(eeRecompileCodeRC2, SLL, XMMINFO_WRITED | XMMINFO_READT);
+EERECOMPILE_CODEX(eeRecompileCodeRC2, SLL, XMMINFO_LOW32 | XMMINFO_WRITED | XMMINFO_READT);
 
 //// SRL
 static void recSRL_const()
@@ -310,7 +310,7 @@ static void recSRL_(int info)
 	recSRL_emit_oaknut(info);
 }
 
-EERECOMPILE_CODEX(eeRecompileCodeRC2, SRL, XMMINFO_WRITED | XMMINFO_READT);
+EERECOMPILE_CODEX(eeRecompileCodeRC2, SRL, XMMINFO_LOW32 | XMMINFO_WRITED | XMMINFO_READT);
 
 //// SRA
 static void recSRA_const()
@@ -329,7 +329,7 @@ static void recSRA_(int info)
 	recSRA_emit_oaknut(info);
 }
 
-EERECOMPILE_CODEX(eeRecompileCodeRC2, SRA, XMMINFO_WRITED | XMMINFO_READT);
+EERECOMPILE_CODEX(eeRecompileCodeRC2, SRA, XMMINFO_LOW32 | XMMINFO_WRITED | XMMINFO_READT);
 
 ////////////////////////////////////////////////////
 static void recDSLL_const()
@@ -487,7 +487,7 @@ static void recSLLV_(int info)
 	recSLLV_emit_oaknut(info);
 }
 
-EERECOMPILE_CODERC0(SLLV, XMMINFO_READS | XMMINFO_READT | XMMINFO_WRITED);
+EERECOMPILE_CODERC0(SLLV, XMMINFO_LOW32 | XMMINFO_READS | XMMINFO_READT | XMMINFO_WRITED);
 
 //// SRLV
 static void recSRLV_const()
@@ -526,7 +526,7 @@ static void recSRLV_(int info)
 	recSRLV_emit_oaknut(info);
 }
 
-EERECOMPILE_CODERC0(SRLV, XMMINFO_READS | XMMINFO_READT | XMMINFO_WRITED);
+EERECOMPILE_CODERC0(SRLV, XMMINFO_LOW32 | XMMINFO_READS | XMMINFO_READT | XMMINFO_WRITED);
 
 //// SRAV
 static void recSRAV_const()
@@ -565,7 +565,7 @@ static void recSRAV_(int info)
 	recSRAV_emit_oaknut(info);
 }
 
-EERECOMPILE_CODERC0(SRAV, XMMINFO_READS | XMMINFO_READT | XMMINFO_WRITED);
+EERECOMPILE_CODERC0(SRAV, XMMINFO_LOW32 | XMMINFO_READS | XMMINFO_READT | XMMINFO_WRITED);
 
 //// DSLLV
 static void recDSLLV_const()

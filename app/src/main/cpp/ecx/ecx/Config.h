@@ -712,7 +712,8 @@ struct EcxConfig
 		bool
 			EnableVUAot : 1;
 		bool
-			EnableVUProgramCache : 1;
+			EnableVUProgramCache : 1,
+			EnableEEPrecompile : 1;
 		BITFIELD_END
 
 		RecompilerOptions();

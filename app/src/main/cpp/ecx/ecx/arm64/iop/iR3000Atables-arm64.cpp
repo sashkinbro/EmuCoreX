@@ -1288,7 +1288,7 @@ static u32 rpsxGetLiveCallerSavedMask(int exclude_reg = -1)
 	return mask;
 }
 
-static void rpsxEmitSaveCallerSaved(u32 mask)
+void rpsxEmitSaveCallerSaved(u32 mask)
 {
 	const u32 count = static_cast<u32>(std::popcount(mask));
 	if (count == 0)
@@ -1319,7 +1319,7 @@ static void rpsxEmitSaveCallerSaved(u32 mask)
 		oakAsm->STR(oakXRegister(pending), oak::util::SP, oak::POffset<15, 3>(offset));
 }
 
-static void rpsxEmitRestoreCallerSaved(u32 mask)
+void rpsxEmitRestoreCallerSaved(u32 mask)
 {
 	const u32 count = static_cast<u32>(std::popcount(mask));
 	if (count == 0)
@@ -1373,47 +1373,6 @@ static void rpsxComputeAddressToScratch_emit_oaknut(int rs)
 		oakAsm->MOV(OAK_WSCRATCH2, static_cast<u32>(_Imm_));
 		oakAsm->ADD(OAK_WSCRATCH, OAK_WSCRATCH, OAK_WSCRATCH2);
 	}
-}
-
-static void rpsxFinishLoad8Signed_emit_oaknut(int rt)
-{
-	const oak::WReg dreg = (rt < 0) ? OAK_WARG1 : oakWRegister(rt);
-	oakAsm->SXTB(dreg, OAK_WARG1);
-	if (rt < 0)
-		oakStore32(OAK_WARG1, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, psxRegs.GPR.r[_Rt_]))});
-}
-
-static void rpsxFinishLoad8Unsigned_emit_oaknut(int rt)
-{
-	const oak::WReg dreg = (rt < 0) ? OAK_WARG1 : oakWRegister(rt);
-	oakAsm->UXTB(dreg, OAK_WARG1);
-	if (rt < 0)
-		oakStore32(OAK_WARG1, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, psxRegs.GPR.r[_Rt_]))});
-}
-
-static void rpsxFinishLoad16Signed_emit_oaknut(int rt)
-{
-	const oak::WReg dreg = (rt < 0) ? OAK_WARG1 : oakWRegister(rt);
-	oakAsm->SXTH(dreg, OAK_WARG1);
-	if (rt < 0)
-		oakStore32(OAK_WARG1, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, psxRegs.GPR.r[_Rt_]))});
-}
-
-static void rpsxFinishLoad16Unsigned_emit_oaknut(int rt)
-{
-	const oak::WReg dreg = (rt < 0) ? OAK_WARG1 : oakWRegister(rt);
-	oakAsm->UXTH(dreg, OAK_WARG1);
-	if (rt < 0)
-		oakStore32(OAK_WARG1, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, psxRegs.GPR.r[_Rt_]))});
-}
-
-static void rpsxFinishLoad32_emit_oaknut(int rt)
-{
-	const oak::WReg dreg = (rt < 0) ? OAK_WARG1 : oakWRegister(rt);
-	if (dreg.index() != OAK_WARG1.index())
-		oakAsm->MOV(dreg, OAK_WARG1);
-	if (rt < 0)
-		oakStore32(OAK_WARG1, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, psxRegs.GPR.r[_Rt_]))});
 }
 
 enum class IopConstantRamLoad : u8
@@ -1485,9 +1444,9 @@ static void rpsxEmitDynLoad_emit_oaknut(IopConstantRamLoad load, const void* slo
 	const u32 caller_mask = rpsxGetLiveCallerSavedMask(rt);
 
 	recBeginOaknutEmit();
-	oak::Label slow_read;
-	oak::Label done;
-	oakAsm->TBNZ(OAK_WSCRATCH, 28, slow_read);
+	IopColdAccess cold;
+	cold.site = oakGetCurrentCodePointer();
+	oakAsm->NOP(); // TBNZ OAK_WSCRATCH, 28
 	if (_Rt_ != 0)
 	{
 		oakAsm->AND(OAK_WSCRATCH, OAK_WSCRATCH, Ps2MemSize::ExposedIopRam - 1);
@@ -1503,26 +1462,16 @@ static void rpsxEmitDynLoad_emit_oaknut(IopConstantRamLoad load, const void* slo
 		if (rt < 0)
 			oakStore32(result, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, psxRegs.GPR.r[_Rt_]))});
 	}
-	oakAsm->B(done);
-
-	oakAsm->l(slow_read);
-	rpsxEmitSaveCallerSaved(caller_mask);
-	oakAsm->MOV(OAK_WARG1, OAK_WSCRATCH);
-	oakEmitCall(slow_fn);
-	if (_Rt_ != 0)
-	{
-		switch (load)
-		{
-			case IopConstantRamLoad::Signed8:    rpsxFinishLoad8Signed_emit_oaknut(rt); break;
-			case IopConstantRamLoad::Unsigned8:  rpsxFinishLoad8Unsigned_emit_oaknut(rt); break;
-			case IopConstantRamLoad::Signed16:   rpsxFinishLoad16Signed_emit_oaknut(rt); break;
-			case IopConstantRamLoad::Unsigned16: rpsxFinishLoad16Unsigned_emit_oaknut(rt); break;
-			case IopConstantRamLoad::Unsigned32: rpsxFinishLoad32_emit_oaknut(rt); break;
-		}
-	}
-	rpsxEmitRestoreCallerSaved(caller_mask);
-	oakAsm->l(done);
 	recEndOaknutEmit();
+
+	cold.back = oakGetCurrentCodePointer();
+	cold.fn = slow_fn;
+	cold.caller_mask = caller_mask;
+	cold.host = static_cast<s8>(rt);
+	cold.guest = static_cast<u8>(_Rt_);
+	cold.bits = (load == IopConstantRamLoad::Unsigned32) ? 32 : (load == IopConstantRamLoad::Signed8 || load == IopConstantRamLoad::Unsigned8) ? 8 : 16;
+	cold.is_signed = load == IopConstantRamLoad::Signed8 || load == IopConstantRamLoad::Signed16;
+	iopAddColdAccess(cold);
 }
 
 static void rpsxLB_emit_oaknut()  { rpsxEmitDynLoad_emit_oaknut(IopConstantRamLoad::Signed8,    reinterpret_cast<const void*>(iopMemRead8)); }
@@ -1544,13 +1493,19 @@ static void rpsxEmitStore_emit_oaknut(u32 bits, const void* slow_fn)
 	recBeginOaknutEmit();
 	rpsxComputeAddressToScratch_emit_oaknut(rs);
 
-	oak::Label slow_write;
-	oak::Label done;
 	// Direct IOP RAM covers pages < 0x0080 (mirrors 0x0000/0x8000/0xA000; 2 MiB on PS2 or 8 MiB on Arcade).
+	IopColdAccess cold;
 	oakAsm->TST(OAK_WSCRATCH, 0x1F800000u);
-	oakAsm->B(oak::Cond::NE, slow_write);
-	oakLoad32(OAK_WSCRATCH2, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, psxRegs.CP0.n.Status))});
-	oakAsm->TBNZ(OAK_WSCRATCH2, 16, slow_write);
+	cold.site = oakGetCurrentCodePointer();
+	oakAsm->NOP(); // B.NE
+	// Compiled code at the address, or an isolated cache (X24 is another table then): iopMemWrite* does it all.
+	// (8 bytes for each word: the size of a BASEBLOCK)
+	const u32 word_bits = std::countr_zero(Ps2MemSize::ExposedIopRam) - 2;
+	oakAsm->UBFX(OAK_WSCRATCH2, OAK_WSCRATCH, 2, word_bits);
+	oakAsm->LDR(OAK_XSCRATCH2, oak::util::X24, OAK_XSCRATCH2, oak::IndexExt::LSL, 3);
+	oakAsm->CMP(OAK_XSCRATCH2, oak::util::X25);
+	cold.site2 = oakGetCurrentCodePointer();
+	oakAsm->NOP(); // B.NE
 
 	oakAsm->AND(OAK_WSCRATCH, OAK_WSCRATCH, Ps2MemSize::ExposedIopRam - 1);
 	oak::WReg val_w = oak::util::WZR;
@@ -1578,34 +1533,17 @@ static void rpsxEmitStore_emit_oaknut(u32 bits, const void* slow_fn)
 		oakAsm->STRH(val_w, oak::util::X26, OAK_XSCRATCH);
 	else
 		oakAsm->STR(val_w, oak::util::X26, OAK_XSCRATCH);
-
-	// Fast inline SMC check using pinned X24 (recRAM) and X25 (iopJITCompile).
-	oakAsm->LSR(OAK_WSCRATCH, OAK_WSCRATCH, 2);
-	oakAsm->LDR(OAK_XSCRATCH2, oak::util::X24, OAK_XSCRATCH, oak::IndexExt::LSL, 3);
-	oakAsm->CMP(OAK_XSCRATCH2, oak::util::X25);
-	oakAsm->B(oak::Cond::EQ, done);
-
-	rpsxEmitSaveCallerSaved(caller_mask);
-	oakAsm->LSL(OAK_WARG1, OAK_WSCRATCH, 2);
-	oakEmitCall(reinterpret_cast<const void*>(iopRecClearSingleWord));
-	rpsxEmitRestoreCallerSaved(caller_mask);
-	oakAsm->B(done);
-
-	oakAsm->l(slow_write);
-	rpsxEmitSaveCallerSaved(caller_mask);
-	if (is_zero)
-		oakAsm->MOV(OAK_WARG2, oak::util::WZR);
-	else if (is_const_rt)
-		oakAsm->MOV(OAK_WARG2, const_rt);
-	else if (rt_host >= 0)
-		oakAsm->MOV(OAK_WARG2, oakWRegister(rt_host));
-	else
-		oakLoad32(OAK_WARG2, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, psxRegs.GPR.r[_Rt_]))});
-	oakAsm->MOV(OAK_WARG1, OAK_WSCRATCH);
-	oakEmitCall(slow_fn);
-	rpsxEmitRestoreCallerSaved(caller_mask);
-	oakAsm->l(done);
 	recEndOaknutEmit();
+
+	cold.back = oakGetCurrentCodePointer();
+	cold.fn = slow_fn;
+	cold.caller_mask = caller_mask;
+	cold.host = static_cast<s8>(rt_host);
+	cold.guest = static_cast<u8>(_Rt_);
+	cold.store = true;
+	cold.value_known = is_zero || is_const_rt;
+	cold.value = is_zero ? 0 : const_rt;
+	iopAddColdAccess(cold);
 }
 
 static void rpsxSB_emit_oaknut()
@@ -1759,10 +1697,11 @@ static void rpsxEmitUnalignedStore_emit_oaknut(bool is_left)
 	oak::Label done;
 	oakAsm->TST(addr, 0x1F800000u);
 	oakAsm->B(oak::Cond::NE, slow_rw);
-	oakLoad32(OAK_WSCRATCH2, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, psxRegs.CP0.n.Status))});
-	oakAsm->TBNZ(OAK_WSCRATCH2, 16, slow_rw);
+	oakAsm->UBFX(OAK_WSCRATCH2, addr, 2, std::countr_zero(Ps2MemSize::ExposedIopRam) - 2);
+	oakAsm->LDR(OAK_XSCRATCH2, oak::util::X24, OAK_XSCRATCH2, oak::IndexExt::LSL, 3);
+	oakAsm->CMP(OAK_XSCRATCH2, oak::util::X25);
+	oakAsm->B(oak::Cond::NE, slow_rw); // compiled code or an isolated cache
 
-	// Hot RAM path: keep ram_off in OAK_WSCRATCH across read-modify-write and SMC check.
 	oakAsm->AND(OAK_WSCRATCH, addr, Ps2MemSize::ExposedIopRam - 1);
 	oakAsm->LDR(addr, oak::util::X26, OAK_XSCRATCH);
 	if (is_left)
@@ -1784,15 +1723,6 @@ static void rpsxEmitUnalignedStore_emit_oaknut(bool is_left)
 		oakAsm->ORR(oldrt, oldrt, addr);
 	}
 	oakAsm->STR(oldrt, oak::util::X26, OAK_XSCRATCH);
-
-	oakAsm->LSR(OAK_WSCRATCH, OAK_WSCRATCH, 2);
-	oakAsm->LDR(OAK_XSCRATCH2, oak::util::X24, OAK_XSCRATCH, oak::IndexExt::LSL, 3);
-	oakAsm->CMP(OAK_XSCRATCH2, oak::util::X25);
-	oakAsm->B(oak::Cond::EQ, done);
-	rpsxEmitSaveCallerSaved(caller_mask);
-	oakAsm->LSL(OAK_WARG1, OAK_WSCRATCH, 2);
-	oakEmitCall(reinterpret_cast<const void*>(iopRecClearSingleWord));
-	rpsxEmitRestoreCallerSaved(caller_mask);
 	oakAsm->B(done);
 
 	oakAsm->l(slow_rw);
@@ -2830,6 +2760,8 @@ static void rpsxMTC0_emit_oaknut()
 		oakStore32(oakWRegister(rt), {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, psxRegs.CP0.r[_Rd_]))});
 		recEndOaknutEmit();
 	}
+	if (_Rd_ == 12)
+		iopRefreshStoreTable_emit_oaknut();
 }
 
 static void rpsxCTC0()

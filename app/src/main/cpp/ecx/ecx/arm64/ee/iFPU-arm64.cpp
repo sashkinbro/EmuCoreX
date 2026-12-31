@@ -92,7 +92,7 @@ static void recMoveGPRtoOakWForCOP1(oak::WReg to, int fromgpr)
 		return;
 	}
 
-	const int gprreg = _checkX86reg(X86TYPE_GPR, fromgpr, MODE_READ);
+	const int gprreg = _checkX86reg(X86TYPE_GPR, fromgpr, MODE_READ | MODE_LOW32);
 	if (gprreg >= 0)
 	{
 		oakAsm->MOV(to, oakWRegister(gprreg));
@@ -142,11 +142,14 @@ void recCFC1(void)
 	recCFC1_emit_oaknut();
 }
 
+void recFpuForgetCompare();
+
 static void recCTC1_emit_oaknut()
 {
 	if (_Fs_ != 31)
 		return;
 	EE::Profiler.EmitOp(eeOpcode::CTC1);
+	recFpuForgetCompare();
 
 	recBeginOaknutEmit();
 	recMoveGPRtoOakWForCOP1(OAK_WSCRATCH2, _Rt_);
@@ -269,7 +272,7 @@ static void recMTC1_emit_oaknut()
 		}
 		else
 		{
-			const int regt = _allocX86reg(X86TYPE_GPR, _Rt_, MODE_READ);
+			const int regt = _allocX86reg(X86TYPE_GPR, _Rt_, MODE_READ | MODE_LOW32);
 			const int xmmreg2 = _allocIfUsedFPUtoXmmReg(_Fs_, MODE_WRITE);
 
 			recBeginOaknutEmit();
@@ -324,8 +327,46 @@ static oak::SReg recFpuGetAccReg_emit_oaknut(int scratch_idx, int cached_reg, bo
 	return dst;
 }
 
-static void recFpuClampFloatResult_emit_oaknut(int regd)
+// Which numbers cannot be Inf or NaN (exponent 255) is known from what made them: every result is clamped, so a chain of
+// operations needs no more clamps than its first loads bring in. With the EE's rounding towards zero a sum or a product of
+// two finite numbers is finite too: past the largest one it stays the largest one.
+#if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
+static int s_oracleFpuRule = 0; // 1 nothing is known, as before; the others are wrong on purpose, see the header of ee-fpu-rand
+static u64 s_oracleFpuCounts[4] = {}; // clamps left out, clamps written, branches on the compare's own flags, on the FCR31
+extern "C" void EmuCoreXOracleSetFpuRule(int rule) { s_oracleFpuRule = rule; }
+extern "C" void EmuCoreXOracleGetFpuCounts(u64* out) { std::copy(std::begin(s_oracleFpuCounts), std::end(s_oracleFpuCounts), out); }
+#define FPU_ORACLE_RULE(n) (s_oracleFpuRule == (n))
+#define FPU_ORACLE_COUNT(n) (s_oracleFpuCounts[n]++)
+#else
+#define FPU_ORACLE_RULE(n) false
+#define FPU_ORACLE_COUNT(n) ((void)0)
+#endif
+
+static bool recFpuFinite(u32 sources)
 {
+	const bool finite = ((g_eeFpuFiniteSources & sources) == sources && !FPU_ORACLE_RULE(1)) || FPU_ORACLE_RULE(2);
+	FPU_ORACLE_COUNT(finite ? 0 : 1);
+	return finite;
+}
+
+static bool recFpuFiniteStaysFinite()
+{
+	return EmuConfig.Cpu.FPUFPCR.GetRoundMode() == FPRoundMode::ChopZero || FPU_ORACLE_RULE(3);
+}
+
+static void recFpuMarkFinite(int regd)
+{
+	if (regd < static_cast<int>(EE_XMM_COUNT))
+		xmmregs[regd].finite = 1;
+}
+
+static void recFpuClampFloatResult_emit_oaknut(int regd, bool finite = false)
+{
+	if (finite || CHECK_FPU_OVERFLOW)
+		recFpuMarkFinite(regd);
+	if (finite)
+		return;
+
 	// Single-step FMINNM/FMAXNM against pinned s8/s9 (+FLT_MAX / -FLT_MAX): safe after IEEE arithmetic
 	// ops because they always quiet SNaNs, so FMINNM maps any NaN to +max directly.
 	if (CHECK_FPU_OVERFLOW)
@@ -344,9 +385,12 @@ static void recABS_S_emit_oaknut(int info)
 
 	recBeginOaknutEmit();
 	const oak::SReg s_op = recFpuGetScalarReg_emit_oaknut(OAK_SSCRATCH.index(), _Fs_, EEREC_S, info & PROCESS_EE_S);
+	const bool finite = recFpuFinite(EE_FPU_FINITE_S);
 	oakAsm->FABS(oakSRegister(EEREC_D), s_op);
-	if (CHECK_FPU_OVERFLOW)
+	if (CHECK_FPU_OVERFLOW && !finite)
 		oakAsm->SMIN(oakQRegister(EEREC_D).S4(), oakQRegister(EEREC_D).S4(), oakQRegister(8).S4());
+	if (CHECK_FPU_OVERFLOW || finite)
+		recFpuMarkFinite(EEREC_D);
 	recEndOaknutEmit();
 }
 
@@ -359,25 +403,34 @@ FPURECOMPILE_CONSTCODE(ABS_S, XMMINFO_WRITED | XMMINFO_READS);
 //------------------------------------------------------------------
 
 // x86 fpuFloat (ClampValues): MINSS(max) then MAXSS(-max), so any NaN -> +max and
-// +-Inf -> +-max. FMINNM maps a quiet NaN to the number but turns a signaling NaN
-// into a NaN, so it runs twice (first quiets, second maps to +max), same as the
-// VU mVUClamp1 fast path. Gated on CHECK_FPU_OVERFLOW like the x86 helper.
+// +-Inf -> +-max. FMAX keeps a NaN and makes a signaling one quiet, FMINNM takes the
+// number instead of a quiet NaN: the order matters. Same as mVUClamp1 of the VUs. Gated on CHECK_FPU_OVERFLOW like the x86 helper.
 static void recFpuClampFloat3Operand_emit_oaknut(int reg)
 {
 	if (!CHECK_FPU_OVERFLOW)
 		return;
 
+	oakAsm->FMAX(oakSRegister(reg), oakSRegister(reg), oak::SReg(9));
 	oakAsm->FMINNM(oakSRegister(reg), oakSRegister(reg), oak::SReg(8));
-	oakAsm->FMINNM(oakSRegister(reg), oakSRegister(reg), oak::SReg(8));
-	oakAsm->FMAXNM(oakSRegister(reg), oakSRegister(reg), oak::SReg(9));
 }
 
 // x86 fpuFloat3 body (PMINSD maxvals, PMINUD minvals): ungated, sign-preserving,
 // +-Inf/NaN -> +-max by sign bit.
-static void recFpuClampSign_emit_oaknut(int reg)
+static void recFpuClampSign_emit_oaknut(int reg, int from = -1)
 {
-	oakAsm->SMIN(oakQRegister(reg).S4(), oakQRegister(reg).S4(), oakQRegister(8).S4());
+	oakAsm->SMIN(oakQRegister(reg).S4(), oakQRegister(from < 0 ? reg : from).S4(), oakQRegister(8).S4());
 	oakAsm->UMIN(oakQRegister(reg).S4(), oakQRegister(reg).S4(), oakQRegister(9).S4());
+}
+
+// A source with that clamp, or as it is when it cannot be Inf or NaN. `scratch` holds the clamped one.
+static oak::SReg recFpuGetClampedReg_emit_oaknut(int scratch, int fpu_reg, int cached_reg, bool cached, bool finite)
+{
+	if (!cached)
+		oakLoadScalar32(oakSRegister(scratch), {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, fpuRegs.fpr[fpu_reg].UL))});
+	else if (finite)
+		return oakSRegister(cached_reg);
+	recFpuClampSign_emit_oaknut(scratch, cached ? cached_reg : scratch);
+	return oakSRegister(scratch);
 }
 
 // Sign-preserving operand clamp, the x86 fpuFloat2 equivalent. It is gated on
@@ -394,86 +447,58 @@ static void recFpuDoubleClampOperand_emit_oaknut(int reg)
 	oakAsm->UMIN(oakQRegister(reg).S4(), oakQRegister(reg).S4(), oakQRegister(9).S4());
 }
 
-static void recFpuClearFcr31_emit_oaknut(u32 bits)
+// The sum or the difference of any two registers. The EE adder has no guard bits: with d = expA - expB (raw 8-bit fields),
+// the smaller operand loses its low (|d| - 1) bits (|d| >= 25: everything but its sign), |d| <= 1 masks nothing. The masks
+// come from fpuGuardMasks by d, without a branch: the exponents of two numbers in a game are hard to predict. Both operands
+// go through one register, so that one move, one load and one AND do for the two. Uses S30, S31, X0, X1 and X17 only: X3,
+// X5-X15 and X20-X23 may hold guest registers.
+static void recFpuGuardedAddSub_emit_oaknut(int regd, oak::SReg sreg, oak::SReg treg, bool is_sub)
 {
-	oakLoad32(OAK_WSCRATCH2, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, fpuRegs.fprc[31]))});
-	oakAsm->MOV(OAK_WSCRATCH, ~bits);
-	oakAsm->AND(OAK_WSCRATCH2, OAK_WSCRATCH2, OAK_WSCRATCH);
-	oakStore32(OAK_WSCRATCH2, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, fpuRegs.fprc[31]))});
-}
-
-// EE FPU add/sub guard-bit emulation (ported from ARMSX2 fpuEmitGuardedAddSub, GPL-3).
-// The EE adder has no guard bits: with d = expA - expB (raw 8-bit fields), the smaller
-// operand loses its low (|d|-1) bits (d >= 25: everything but its sign). |d| <= 1 masks
-// nothing. This masks the two operands IN PLACE; the caller emits the plain FADD/FSUB
-// afterwards under the EE FPCR. sreg/treg must be allocator temps the caller owns.
-//
-// GPR scratch contract: touches only w0/w1/w2 (x86reg <= 2, never allocatable) and
-// w16 (OAK_WSCRATCH) / w17 (OAK_WSCRATCH2). On Android the int allocator hands out
-// x3,x5-x15 and x20-x23, so w9/w10 are NOT safe here: a resident FCR31 or any cached
-// GPR may live there (ARMSX2 hit this as the Shadow of the Colossus bug). No NEON
-// temp is needed since the operand temps are masked directly. Hot path (|d| <= 1)
-// falls through the 8-instruction check and skips the mask block.
-static void recFpuGuardMask_emit_oaknut(int sreg, int treg)
-{
-	if (!CHECK_FPU_GUARDED)
+	if (!CHECK_FPU_GUARDED || sreg.index() == treg.index()) // the same number twice: the same exponent
+	{
+		if (is_sub)
+			oakAsm->FSUB(oakSRegister(regd), sreg, treg);
+		else
+			oakAsm->FADD(oakSRegister(regd), sreg, treg);
 		return;
+	}
 
-	oak::Label plain;
-
-	oakAsm->FMOV(OAK_WARG1, oakSRegister(sreg));
-	oakAsm->FMOV(OAK_WARG2, oakSRegister(treg));
-	oakAsm->UBFX(OAK_WARG3, OAK_WARG1, 23, 8);
-	oakAsm->UBFX(OAK_WSCRATCH, OAK_WARG2, 23, 8);
-	oakAsm->SUB(OAK_WARG3, OAK_WARG3, OAK_WSCRATCH);     // d = expS - expT
-	oakAsm->ADD(OAK_WSCRATCH, OAK_WARG3, 1);
-	oakAsm->CMP(OAK_WSCRATCH, 2);
-	oakAsm->B(oak::Cond::LS, plain);                     // -1 <= d <= 1: no masking
-
-	oakAsm->ASR(OAK_WSCRATCH2, OAK_WARG3, 31);           // all ones when d < 0
-	oakAsm->EOR(OAK_WARG3, OAK_WARG3, OAK_WSCRATCH2);
-	oakAsm->SUB(OAK_WARG3, OAK_WARG3, OAK_WSCRATCH2);    // |d|
-	oakAsm->CMP(OAK_WARG3, 25);
-	oakAsm->SUB(OAK_WARG3, OAK_WARG3, 1);                // shift = |d| - 1
-	oakAsm->MOV(OAK_WSCRATCH, 31);
-	oakAsm->CSEL(OAK_WARG3, OAK_WSCRATCH, OAK_WARG3, oak::Cond::GE); // |d| >= 25: keep sign only
-	oakAsm->MOV(OAK_WSCRATCH, -1);
-	oakAsm->LSL(OAK_WSCRATCH, OAK_WSCRATCH, OAK_WARG3);  // m = 0xffffffff << shift
-	oakAsm->ORR(OAK_WARG3, OAK_WSCRATCH, OAK_WSCRATCH2); // mask for T (all ones when d < 0)
-	oakAsm->ORN(OAK_WSCRATCH, OAK_WSCRATCH, OAK_WSCRATCH2); // mask for S (all ones when d > 0)
-	oakAsm->AND(OAK_WARG2, OAK_WARG2, OAK_WARG3);
-	oakAsm->AND(OAK_WARG1, OAK_WARG1, OAK_WSCRATCH);
-	oakAsm->FMOV(oakSRegister(treg), OAK_WARG2);
-	oakAsm->FMOV(oakSRegister(sreg), OAK_WARG1);
-
-	oakAsm->l(plain);
+	const int pair = OAK_SSCRATCH.index(), masks = OAK_SSCRATCH2.index();
+	oakAsm->ZIP1(oakDRegister(pair).S2(), oakDRegister(sreg.index()).S2(), oakDRegister(treg.index()).S2());
+	oakAsm->FMOV(oak::util::X0, oakDRegister(pair));
+	oakAsm->UBFX(oak::util::X1, oak::util::X0, 55, 8);
+	oakAsm->UBFX(oak::util::W0, oak::util::W0, 23, 8);
+	oakAsm->SUB(oak::util::W0, oak::util::W0, oak::util::W1);
+	oakAsm->ADD(OAK_XSCRATCH2, oak::util::X27,
+		static_cast<u32>(offsetof(cpuRegistersPack, fpuGuardMasks.mask) + FpuGuardMasks::kZero * sizeof(u32[2])));
+	oakAsm->LDR(oakDRegister(masks), OAK_XSCRATCH2, oak::util::W0, oak::IndexExt::SXTW, 3);
+	oakAsm->AND(oakDRegister(pair).B8(), oakDRegister(pair).B8(), oakDRegister(masks).B8());
+	if (is_sub)
+	{
+		oakAsm->DUP(oakDRegister(masks).S2(), oakQRegister(pair).Selem()[1]);
+		oakAsm->FSUB(oakSRegister(regd), oakSRegister(pair), oakSRegister(masks));
+	}
+	else
+		oakAsm->FADDP(oakSRegister(regd), oakDRegister(pair).S2());
 }
 
 static void recFpuAddSub_emit_oaknut(int info, int regd, bool is_sub)
 {
 	recBeginOaknutEmit();
-	if (!CHECK_FPU_EXTRA_OVERFLOW && !CHECK_FPU_GUARDED)
+	oak::SReg s_op = OAK_SSCRATCH, t_op = OAK_SSCRATCH2;
+	const bool s_finite = recFpuFinite(EE_FPU_FINITE_S), t_finite = recFpuFinite(EE_FPU_FINITE_T);
+	if (!CHECK_FPU_EXTRA_OVERFLOW)
 	{
-		const oak::SReg s_op = recFpuGetScalarReg_emit_oaknut(OAK_SSCRATCH.index(), _Fs_, EEREC_S, info & PROCESS_EE_S);
-		const oak::SReg t_op = recFpuGetScalarReg_emit_oaknut(OAK_SSCRATCH2.index(), _Ft_, EEREC_T, info & PROCESS_EE_T);
-		if (is_sub)
-			oakAsm->FSUB(oakSRegister(regd), s_op, t_op);
-		else
-			oakAsm->FADD(oakSRegister(regd), s_op, t_op);
+		s_op = recFpuGetScalarReg_emit_oaknut(OAK_SSCRATCH.index(), _Fs_, EEREC_S, info & PROCESS_EE_S);
+		t_op = _Ft_ == _Fs_ ? s_op : recFpuGetScalarReg_emit_oaknut(OAK_SSCRATCH2.index(), _Ft_, EEREC_T, info & PROCESS_EE_T);
 	}
 	else
 	{
-		recFpuLoadScalarOperand_emit_oaknut(OAK_SSCRATCH.index(), _Fs_, EEREC_S, info & PROCESS_EE_S);
-		recFpuLoadScalarOperand_emit_oaknut(OAK_SSCRATCH2.index(), _Ft_, EEREC_T, info & PROCESS_EE_T);
-		recFpuDoubleClampOperand_emit_oaknut(OAK_SSCRATCH.index());
-		recFpuDoubleClampOperand_emit_oaknut(OAK_SSCRATCH2.index());
-		recFpuGuardMask_emit_oaknut(OAK_SSCRATCH.index(), OAK_SSCRATCH2.index());
-		if (is_sub)
-			oakAsm->FSUB(oakSRegister(regd), OAK_SSCRATCH, OAK_SSCRATCH2);
-		else
-			oakAsm->FADD(oakSRegister(regd), OAK_SSCRATCH, OAK_SSCRATCH2);
+		s_op = recFpuGetClampedReg_emit_oaknut(OAK_SSCRATCH.index(), _Fs_, EEREC_S, info & PROCESS_EE_S, s_finite);
+		t_op = recFpuGetClampedReg_emit_oaknut(OAK_SSCRATCH2.index(), _Ft_, EEREC_T, info & PROCESS_EE_T, t_finite);
 	}
-	recFpuClampFloatResult_emit_oaknut(regd);
+	recFpuGuardedAddSub_emit_oaknut(regd, s_op, t_op, is_sub);
+	recFpuClampFloatResult_emit_oaknut(regd, ((s_finite && t_finite) || CHECK_FPU_EXTRA_OVERFLOW) && recFpuFiniteStaysFinite());
 	recEndOaknutEmit();
 }
 
@@ -511,11 +536,59 @@ FPURECOMPILE_CONSTCODE(ADDA_S, XMMINFO_WRITEACC | XMMINFO_READS | XMMINFO_READT)
 // BC1x XMM
 //------------------------------------------------------------------
 
-static void recBC1BranchTest_emit_oaknut()
+// A branch right after its compare uses the flags the compare left in the host, when nothing between the two can change them:
+// only state stores, moves and arithmetic. A load or store of guest memory is not among them: it may be sent to C++.
+static const u8* s_fpuCompareEnd = nullptr;
+static oak::Cond s_fpuCompareCond = oak::Cond::AL;
+
+void recFpuForgetCompare()
+{
+	s_fpuCompareEnd = nullptr;
+}
+
+static bool recKeepsHostFlags(u32 op)
+{
+	return op == 0xd503201fu || // NOP
+		   ((op & 0x0a000000u) == 0x08000000u && ((op >> 5) & 31) == 27) || // a load or store based on the EE state
+		   ((op & 0x1f800000u) == 0x12000000u && ((op >> 29) & 3) != 3) || // AND, ORR, EOR with an immediate
+		   (op & 0x1f800000u) == 0x12800000u || // MOVZ, MOVN, MOVK
+		   (op & 0x7f800000u) == 0x13000000u || (op & 0x7f800000u) == 0x33000000u || (op & 0x7f800000u) == 0x53000000u || // bitfields
+		   ((op & 0x1f000000u) == 0x0a000000u && ((op >> 29) & 3) != 3) || // AND, ORR, EOR with a register
+		   (op & 0x3f000000u) == 0x0b000000u || (op & 0x3f800000u) == 0x11000000u || // ADD, SUB
+		   (op & 0x9e000000u) == 0x0e000000u || // vectors
+		   (op & 0xff200c00u) == 0x1e200800u || (op & 0xff207c00u) == 0x1e204000u || // FADD to FNMUL; FMOV, FABS, FNEG, FSQRT
+		   (op & 0xff20fc00u) == 0x1e200000u; // between a W register and a number
+}
+
+static bool recCompareFlagsStillThere()
+{
+	const u8* const now = oakGetCurrentCodePointer();
+	const u8* at = s_fpuCompareEnd;
+	if (!at || now < at || now - at > 64 * 4 || FPU_ORACLE_RULE(1))
+		return false;
+	for (; at < now; at += 4)
+	{
+		u32 op;
+		std::memcpy(&op, at, sizeof(op));
+		if (!recKeepsHostFlags(op) && !FPU_ORACLE_RULE(4))
+			return false;
+	}
+	return true;
+}
+
+// Returns the host condition under which the C flag is set.
+static oak::Cond recBC1BranchTest_emit_oaknut()
 {
 	// Do not remove this as a simple performance cleanup. On ARM64 this currently
 	// acts as a required EE state barrier; removing it caused startup black screens.
 	_eeFlushAllDirty();
+
+	if (recCompareFlagsStillThere())
+	{
+		FPU_ORACLE_COUNT(2);
+		return s_fpuCompareCond;
+	}
+	FPU_ORACLE_COUNT(3);
 
 	// COP1 branch conditionals are based on the following equation:
 	// (fpuRegs.fprc[31] & 0x00800000)
@@ -525,6 +598,12 @@ static void recBC1BranchTest_emit_oaknut()
 	oakLoad32(OAK_WSCRATCH, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, fpuRegs.fprc[31]))});
 	oakAsm->TST(OAK_WSCRATCH, FPUflagC);
 	recEndOaknutEmit();
+	return oak::Cond::NE;
+}
+
+static oak::Cond recNot(oak::Cond cond)
+{
+	return static_cast<oak::Cond>(static_cast<u32>(cond) ^ 1);
 }
 
 static bool recBC1IsBranch(u32 code, u32 rt)
@@ -591,39 +670,65 @@ static bool recBC1TLDelayChainTarget(u32* branch_to)
 	return found;
 }
 
+// The block goes on behind the branch, see recIsSuperblockGuardBranch.
+static bool recBC1Guard(bool on_true, bool likely)
+{
+	if (!recIsSuperblockGuardBranch(pc - 4))
+		return false;
+	const u32 branch_to = ((s32)_Imm_ * 4) + pc;
+	const bool swap = !likely && TrySwapDelaySlot(0, 0, 0, true);
+	const oak::Cond is_true = recBC1BranchTest_emit_oaknut();
+	recBeginOaknutEmit();
+	u8* const branch = oakGetCurrentCodePointer();
+	oakAsm->NOP();
+	recEndOaknutEmit();
+	recRecordSuperblockSideExit(SuperblockPatchKind::Cond, branch, on_true ? is_true : recNot(is_true), -1, branch_to, !swap);
+	if (likely)
+		recSkipLikelySlot();
+	else if (swap)
+		g_pCurInstInfo++; // pc is behind the slot already
+	else
+		recompileNextInstruction(true, false);
+	return true;
+}
+
 void recBC1F()
 {
 	EE::Profiler.EmitOp(eeOpcode::BC1F);
+	if (recBC1Guard(false, false))
+		return;
 	const u32 branchTo = ((s32)_Imm_ * 4) + pc;
 	const bool swap = TrySwapDelaySlot(0, 0, 0, true);
-	recBC1BranchTest_emit_oaknut();
-	recDoBranchImmOaknut(branchTo, oak::Cond::NE, false, swap);
+	recDoBranchImmOaknut(branchTo, recBC1BranchTest_emit_oaknut(), false, swap);
 }
 
 void recBC1T()
 {
 	EE::Profiler.EmitOp(eeOpcode::BC1T);
+	if (recBC1Guard(true, false))
+		return;
 	u32 branchTo = ((s32)_Imm_ * 4) + pc;
 	const bool swap = recBC1TDelayChainTarget(&branchTo) || TrySwapDelaySlot(0, 0, 0, true);
-	recBC1BranchTest_emit_oaknut();
-	recDoBranchImmOaknut(branchTo, oak::Cond::EQ, false, swap);
+	recDoBranchImmOaknut(branchTo, recNot(recBC1BranchTest_emit_oaknut()), false, swap);
 }
 
 void recBC1FL()
 {
 	EE::Profiler.EmitOp(eeOpcode::BC1FL);
+	if (recBC1Guard(false, true))
+		return;
 	const u32 branchTo = ((s32)_Imm_ * 4) + pc;
-	recBC1BranchTest_emit_oaknut();
-	recDoBranchImmOaknut(branchTo, oak::Cond::NE, true, false);
+	recDoBranchImmOaknut(branchTo, recBC1BranchTest_emit_oaknut(), true, false);
 }
 
 void recBC1TL()
 {
 	EE::Profiler.EmitOp(eeOpcode::BC1TL);
+	if (recBC1Guard(true, true))
+		return;
 	u32 branchTo = ((s32)_Imm_ * 4) + pc;
 	const bool swap = recBC1TLDelayChainTarget(&branchTo);
-	recBC1BranchTest_emit_oaknut();
-	recDoBranchImmOaknut(branchTo, oak::Cond::EQ, true, swap);
+	recDoBranchImmOaknut(branchTo, recNot(recBC1BranchTest_emit_oaknut()), true, swap);
 }
 //------------------------------------------------------------------
 
@@ -631,11 +736,6 @@ void recBC1TL()
 //------------------------------------------------------------------
 // C.x.S XMM
 //------------------------------------------------------------------
-static void recFpuCompareLoadOperand_emit_oaknut(int dst, int fpu_reg, int cached_reg, bool cached)
-{
-	recFpuLoadScalarOperand_emit_oaknut(dst, fpu_reg, cached_reg, cached);
-}
-
 static void recFpuCompareNormalizeKey_emit_oaknut(int reg)
 {
 	oak::Label not_exp255;
@@ -669,24 +769,26 @@ static void recFpuCompareWriteFlag_emit_oaknut(oak::Cond condition)
 	oakLoad32(OAK_WSCRATCH2, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, fpuRegs.fprc[31]))});
 	oakAsm->BFI(OAK_WSCRATCH2, OAK_WSCRATCH, 23, 1);
 	oakStore32(OAK_WSCRATCH2, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, fpuRegs.fprc[31]))});
+	s_fpuCompareEnd = oakGetCurrentCodePointer();
+	s_fpuCompareCond = condition;
 }
 
 static void recFpuCompare_emit_oaknut(int info, oak::Cond fcmp_cond, oak::Cond int_cond)
 {
 	recBeginOaknutEmit();
-	recFpuCompareLoadOperand_emit_oaknut(OAK_SSCRATCH.index(), _Fs_, EEREC_S, info & PROCESS_EE_S);
-	recFpuCompareLoadOperand_emit_oaknut(OAK_SSCRATCH2.index(), _Ft_, EEREC_T, info & PROCESS_EE_T);
 	if (EmuConfig.Cpu.FPUFPCR.GetFlushToZero())
 	{
 		// SMIN/UMIN clamps +-Inf/NaN to +-max so FCMP never sees unordered NaN (V == 0 always),
 		// while host FPCR.FZ flushes denormals to 0 and compares -0.0 == +0.0.
-		recFpuClampSign_emit_oaknut(OAK_SSCRATCH.index());
-		recFpuClampSign_emit_oaknut(OAK_SSCRATCH2.index());
-		oakAsm->FCMP(OAK_SSCRATCH, OAK_SSCRATCH2);
+		const oak::SReg s_op = recFpuGetClampedReg_emit_oaknut(OAK_SSCRATCH.index(), _Fs_, EEREC_S, info & PROCESS_EE_S, recFpuFinite(EE_FPU_FINITE_S));
+		const oak::SReg t_op = recFpuGetClampedReg_emit_oaknut(OAK_SSCRATCH2.index(), _Ft_, EEREC_T, info & PROCESS_EE_T, recFpuFinite(EE_FPU_FINITE_T));
+		oakAsm->FCMP(s_op, t_op);
 		recFpuCompareWriteFlag_emit_oaknut(fcmp_cond);
 	}
 	else
 	{
+		recFpuLoadScalarOperand_emit_oaknut(OAK_SSCRATCH.index(), _Fs_, EEREC_S, info & PROCESS_EE_S);
+		recFpuLoadScalarOperand_emit_oaknut(OAK_SSCRATCH2.index(), _Ft_, EEREC_T, info & PROCESS_EE_T);
 		recFpuCompareNormalizeKey_emit_oaknut(OAK_SSCRATCH.index());
 		recFpuCompareNormalizeKey_emit_oaknut(OAK_SSCRATCH2.index());
 		oakAsm->FMOV(OAK_WSCRATCH, OAK_SSCRATCH);
@@ -713,6 +815,7 @@ FPURECOMPILE_CONSTCODE(C_EQ, XMMINFO_READS | XMMINFO_READT);
 
 static void recC_F_emit_oaknut()
 {
+	recFpuForgetCompare();
 	EE::Profiler.EmitOp(eeOpcode::CF_F);
 
 	recBeginOaknutEmit();
@@ -778,6 +881,7 @@ static void recCVT_S_emit_oaknut(int info)
 			oakLoad32(OAK_WSCRATCH2, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, fpuRegs.fpr[_Fs_].UL))});
 			oakAsm->SCVTF(oakSRegister(EEREC_D), OAK_WSCRATCH2);
 		}
+		recFpuMarkFinite(EEREC_D);
 		recEndOaknutEmit();
 	}
 	else
@@ -808,46 +912,25 @@ void recCVT_S()
 	eeFPURecompileCode(recCVT_S_xmm, R5900::Interpreter::OpcodeImpl::COP1::CVT_S, XMMINFO_WRITED | XMMINFO_READS);
 }
 
-static void recCVT_W_emit_oaknut()
+static void recCVT_W_emit_oaknut(int info)
 {
-	// Float version is fully accurate, no double version
-
-	// If we have the following EmitOP() on the top then it'll get calculated twice when CHECK_FPU_FULL is true
-	// as we also have an EmitOP() at recCVT_W() on iFPUd-arm64.cpp.  hence we have it below the possible return.
-	EE::Profiler.EmitOp(eeOpcode::CVTW);
-
-	const int regs = _checkXMMreg(XMMTYPE_FPREG, _Fs_, MODE_READ);
-
-	// kill register allocation for dst because we write directly to fpuRegs.fpr[_Fd_]
-	_deleteFPtoXMMreg(_Fd_, DELETE_REG_FREE_NO_WRITEBACK);
-
+	// FCVTZS saturates like the EE's CVT.W; only what is a NaN to the host has to become the largest number first.
 	recBeginOaknutEmit();
-	// FCVTZS already saturates all finite/Inf values with |x| >= 2^31 identically
-	// to EE CVT.W.S; only NaN (exp == 255) needs sign-based saturation fixup.
-	if (regs >= 0)
-	{
-		oakAsm->FCVTZS(OAK_WSCRATCH, oakSRegister(regs));
-		oakAsm->FMOV(OAK_WSCRATCH2, oakSRegister(regs));
-	}
-	else
-	{
-		oakLoadScalar32(OAK_SSCRATCH2, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, fpuRegs.fpr[_Fs_].UL))});
-		oakAsm->FCVTZS(OAK_WSCRATCH, OAK_SSCRATCH2);
-		oakAsm->FMOV(OAK_WSCRATCH2, OAK_SSCRATCH2);
-	}
-	oakAsm->MOV(oak::util::W4, 0x7fffffffu);
-	oakAsm->TST(OAK_WSCRATCH2, 0x80000000u);
-	oakAsm->CINC(oak::util::W4, oak::util::W4, oak::Cond::NE);
-	oakAsm->UBFX(OAK_WSCRATCH2, OAK_WSCRATCH2, 23, 8);
-	oakAsm->CMP(OAK_WSCRATCH2, 255);
-	oakAsm->CSEL(OAK_WSCRATCH, oak::util::W4, OAK_WSCRATCH, oak::Cond::EQ);
-	oakStore32(OAK_WSCRATCH, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, fpuRegs.fpr[_Fd_].UL))});
+	const oak::SReg s_op = recFpuGetClampedReg_emit_oaknut(OAK_SSCRATCH.index(), _Fs_, EEREC_S, info & PROCESS_EE_S, recFpuFinite(EE_FPU_FINITE_S));
+	oakAsm->FCVTZS(oakSRegister(EEREC_D), s_op);
 	recEndOaknutEmit();
+}
+
+void recCVT_W_xmm(int info)
+{
+	recCVT_W_emit_oaknut(info);
 }
 
 void recCVT_W()
 {
-	recCVT_W_emit_oaknut();
+	// Float version is fully accurate, no double version
+	EE::Profiler.EmitOp(eeOpcode::CVTW);
+	eeFPURecompileCode(recCVT_W_xmm, R5900::Interpreter::OpcodeImpl::COP1::CVT_W, XMMINFO_WRITED | XMMINFO_READS);
 }
 //------------------------------------------------------------------
 
@@ -867,58 +950,142 @@ static void recFpuLoadConfiguredFpcr_emit_oaknut(s64 offset)
 	oakAsm->MSR(oak::SystemReg::FPCR, OAK_XSCRATCH);
 }
 
+// x86 recDIVhelper1 parity: a zero divisor gives the largest number with the sign of the quotient, and is the only thing that
+// raises I or D. Denormals are zero on the EE.
+static void recDivByZero_emit_oaknut(int regd, int sreg, int treg)
+{
+	oakAsm->FMOV(OAK_WSCRATCH2, oakSRegister(sreg));
+	oakAsm->FMOV(OAK_WSCRATCH, oakSRegister(treg));
+	oakAsm->EOR(OAK_WSCRATCH, OAK_WSCRATCH, OAK_WSCRATCH2);
+	oakAsm->ORR(OAK_WSCRATCH, OAK_WSCRATCH, 0x7fffffffu);
+	oakAsm->AND(OAK_WSCRATCH, OAK_WSCRATCH, 0xff7fffffu);
+	oakAsm->FMOV(oakSRegister(regd), OAK_WSCRATCH);
+	oakAsm->TST(OAK_WSCRATCH2, 0x7f800000u);
+	oakAsm->MOV(OAK_WSCRATCH, FPUflagI | FPUflagSI); // 0 / 0
+	oakAsm->MOV(oak::util::W4, FPUflagD | FPUflagSD);
+	oakAsm->CSEL(OAK_WSCRATCH, OAK_WSCRATCH, oak::util::W4, oak::util::EQ);
+	oakLoad32(OAK_WSCRATCH2, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, fpuRegs.fprc[31]))});
+	oakAsm->ORR(OAK_WSCRATCH2, OAK_WSCRATCH2, OAK_WSCRATCH);
+	oakStore32(OAK_WSCRATCH2, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, fpuRegs.fprc[31]))});
+}
+
+// DIV and SQRT round to nearest, everything else of the EE towards zero, and switching the rounding costs more than the
+// division itself: 13 ns there and back on an Oryon core. So the quotient or the root is made as a double towards zero,
+// half of a float's last bit is added to it as to an integer, and the way back to float cuts the rest off. The result is that
+// of rounding to nearest: neither a quotient nor a root of floats can be a tie, a double's 53 bits lie on the same side of
+// one as the exact number, and none is close enough below the smallest normal number to be rounded up to it. Past the largest
+// float it becomes that one, which is what the clamp makes of an infinity.
+static bool recFpuNearestByDouble(const FPControlRegister& nearest)
+{
+	FPControlRegister wanted = EmuConfig.Cpu.FPUFPCR;
+	wanted.SetRoundMode(FPRoundMode::Nearest);
+	return CHECK_FPU_OVERFLOW && EmuConfig.Cpu.FPUFPCR.GetRoundMode() == FPRoundMode::ChopZero &&
+		   EmuConfig.Cpu.FPUFPCR.GetFlushToZero() && nearest.bitmask == wanted.bitmask && !FPU_ORACLE_RULE(1);
+}
+
+// The double in `wide` to the float `to`, rounded to nearest. `spare` is any other vector register. An infinity must not get
+// the half: it would be a NaN. The shifts drop it there and are otherwise the same.
+static void recFpuNarrowToNearest_emit_oaknut(int to, int wide, int spare, bool finite)
+{
+	const auto d = oakDRegister(wide);
+	if (FPU_ORACLE_RULE(6))
+	{
+	}
+	else if (finite || FPU_ORACLE_RULE(7))
+	{
+		oakAsm->MOVI(oakDRegister(spare).S2(), 0x10, oak::util::LSL, 24);
+		oakAsm->UADDW(oakQRegister(wide).D2(), oakQRegister(wide).D2(), oakDRegister(spare).S2());
+	}
+	else
+	{
+		oakAsm->URSHR(d, d, 29);
+		oakAsm->SHL(d, d, 29);
+	}
+	oakAsm->FCVT(oakSRegister(to), d);
+}
+
 static void recDIV_S_emit_oaknut(int info)
 {
 	EE::Profiler.EmitOp(eeOpcode::DIV_F);
+	recFpuForgetCompare();
 
-	oak::Label nonzero_divisor;
+	const bool cold = recHasColdRoom() && !FPU_ORACLE_RULE(1);
+	const bool s_finite = recFpuFinite(EE_FPU_FINITE_S), t_finite = recFpuFinite(EE_FPU_FINITE_T);
 	oak::Label done;
-	const int sreg = OAK_SSCRATCH.index();
-	const int treg = OAK_SSCRATCH2.index();
 
 	recBeginOaknutEmit();
-	recFpuLoadScalarOperand_emit_oaknut(sreg, _Fs_, EEREC_S, info & PROCESS_EE_S);
-	recFpuLoadScalarOperand_emit_oaknut(treg, _Ft_, EEREC_T, info & PROCESS_EE_T);
-	{
-		// x86 recDIVhelper1 parity: the divide-by-zero/invalid path runs in
-		// every clamp mode and is the only place DIV touches the I and D flags.
-		recFpuClearFcr31_emit_oaknut(FPUflagD | FPUflagI);
-		oakAsm->FMOV(OAK_WSCRATCH, oakSRegister(treg));
-		oakAsm->AND(OAK_WSCRATCH2, OAK_WSCRATCH, 0x7f800000u);
-		oakAsm->CBNZ(OAK_WSCRATCH2, nonzero_divisor);
+	oak::SReg s_op = recFpuGetScalarReg_emit_oaknut(OAK_SSCRATCH.index(), _Fs_, EEREC_S, info & PROCESS_EE_S);
+	oak::SReg t_op = recFpuGetScalarReg_emit_oaknut(OAK_SSCRATCH2.index(), _Ft_, EEREC_T, info & PROCESS_EE_T);
+	const u8 raw_s = static_cast<u8>(s_op.index()), raw_t = static_cast<u8>(t_op.index());
 
-		// Denormals are divisors of zero on the EE. Preserve the result sign and
-		// select invalid (0/0) versus divide-by-zero from the raw numerator.
-		oakAsm->FMOV(OAK_WSCRATCH2, oakSRegister(sreg));
-		oakAsm->EOR(OAK_WSCRATCH, OAK_WSCRATCH, OAK_WSCRATCH2);
-		oakAsm->AND(OAK_WSCRATCH, OAK_WSCRATCH, 0x80000000u);
-		oakAsm->MOV(oak::util::W4, 0x7f7fffffu);
-		oakAsm->ORR(OAK_WSCRATCH, OAK_WSCRATCH, oak::util::W4);
-		oakAsm->FMOV(oakSRegister(EEREC_D), OAK_WSCRATCH);
-		oakAsm->AND(OAK_WSCRATCH2, OAK_WSCRATCH2, 0x7f800000u);
-		oakAsm->MOV(OAK_WSCRATCH, FPUflagI | FPUflagSI);
-		oakAsm->MOV(oak::util::W4, FPUflagD | FPUflagSD);
-		oakAsm->CMP(OAK_WSCRATCH2, 0);
-		oakAsm->CSEL(OAK_WSCRATCH, OAK_WSCRATCH, oak::util::W4, oak::util::EQ);
-		oakLoad32(OAK_WSCRATCH2, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, fpuRegs.fprc[31]))});
-		oakAsm->ORR(OAK_WSCRATCH2, OAK_WSCRATCH2, OAK_WSCRATCH);
-		oakStore32(OAK_WSCRATCH2, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, fpuRegs.fprc[31]))});
+	oakLoad32(OAK_WSCRATCH2, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, fpuRegs.fprc[31]))});
+	oakAsm->AND(OAK_WSCRATCH2, OAK_WSCRATCH2, ~static_cast<u32>(FPUflagD | FPUflagI));
+	oakStore32(OAK_WSCRATCH2, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, fpuRegs.fprc[31]))});
+	if (EmuConfig.Cpu.FPUFPCR.GetFlushToZero())
+	{
+		oakAsm->FCMP(t_op, 0.0); // a denormal is zero here as well; a NaN is not
+	}
+	else
+	{
+		oakAsm->FMOV(OAK_WSCRATCH, t_op);
+		oakAsm->TST(OAK_WSCRATCH, 0x7f800000u);
+	}
+	u8* const to_zero = oakGetCurrentCodePointer();
+	if (cold)
+	{
+		oakAsm->NOP();
+	}
+	else
+	{
+		oak::Label nonzero_divisor;
+		oakAsm->B(oak::util::NE, nonzero_divisor);
+		recDivByZero_emit_oaknut(EEREC_D, raw_s, raw_t);
 		oakAsm->B(done);
+		oakAsm->l(nonzero_divisor);
 	}
 
-	oakAsm->l(nonzero_divisor);
-	recFpuDoubleClampOperand_emit_oaknut(sreg);
-	recFpuDoubleClampOperand_emit_oaknut(treg);
-	if (EmuConfig.Cpu.FPUFPCR.bitmask != EmuConfig.Cpu.FPUDivFPCR.bitmask)
-		recFpuLoadConfiguredFpcr_emit_oaknut(
-			static_cast<s64>(offsetof(cpuRegistersPack, Cpu.FPUDivFPCR.bitmask)));
-	oakAsm->FDIV(oakSRegister(EEREC_D), oakSRegister(sreg), oakSRegister(treg));
-	if (EmuConfig.Cpu.FPUFPCR.bitmask != EmuConfig.Cpu.FPUDivFPCR.bitmask)
-		recFpuLoadConfiguredFpcr_emit_oaknut(
-			static_cast<s64>(offsetof(cpuRegistersPack, Cpu.FPUFPCR.bitmask)));
-	recFpuClampFloatResult_emit_oaknut(EEREC_D);
+	if (CHECK_FPU_EXTRA_OVERFLOW && !s_finite)
+	{
+		recFpuClampSign_emit_oaknut(OAK_SSCRATCH.index(), raw_s);
+		s_op = OAK_SSCRATCH;
+	}
+	if (CHECK_FPU_EXTRA_OVERFLOW && !t_finite)
+	{
+		recFpuClampSign_emit_oaknut(OAK_SSCRATCH2.index(), raw_t);
+		t_op = OAK_SSCRATCH2;
+	}
+	if (recFpuNearestByDouble(EmuConfig.Cpu.FPUDivFPCR))
+	{
+		const bool finite = (s_finite && t_finite) || CHECK_FPU_EXTRA_OVERFLOW;
+		const oak::DReg s_wide = oakDRegister(OAK_SSCRATCH.index()), t_wide = oakDRegister(OAK_SSCRATCH2.index());
+		oakAsm->FCVT(s_wide, s_op);
+		oakAsm->FCVT(t_wide, t_op);
+		oakAsm->FDIV(s_wide, s_wide, t_wide);
+		recFpuNarrowToNearest_emit_oaknut(EEREC_D, s_wide.index(), t_wide.index(), finite);
+		recFpuClampFloatResult_emit_oaknut(EEREC_D, finite);
+	}
+	else
+	{
+		if (EmuConfig.Cpu.FPUFPCR.bitmask != EmuConfig.Cpu.FPUDivFPCR.bitmask)
+			recFpuLoadConfiguredFpcr_emit_oaknut(
+				static_cast<s64>(offsetof(cpuRegistersPack, Cpu.FPUDivFPCR.bitmask)));
+		oakAsm->FDIV(oakSRegister(EEREC_D), s_op, t_op);
+		if (EmuConfig.Cpu.FPUFPCR.bitmask != EmuConfig.Cpu.FPUDivFPCR.bitmask)
+			recFpuLoadConfiguredFpcr_emit_oaknut(
+				static_cast<s64>(offsetof(cpuRegistersPack, Cpu.FPUFPCR.bitmask)));
+		recFpuClampFloatResult_emit_oaknut(EEREC_D);
+	}
 
 	oakAsm->l(done);
+	if (cold)
+	{
+		recAddColdCode({[](const EeColdCode& code) {
+							recDivByZero_emit_oaknut(code.args[0], code.args[1], code.args[2]);
+							oakEmitJmp(code.back);
+						},
+			to_zero, oakGetCurrentCodePointer(), FPU_ORACLE_RULE(5) ? oak::Cond::MI : oak::Cond::EQ,
+			{static_cast<u8>(EEREC_D), raw_s, raw_t, 0}});
+	}
 	recEndOaknutEmit();
 }
 
@@ -956,23 +1123,21 @@ static void recFpuMaddProduct_emit_oaknut(int productreg, int sreg, int treg, bo
 	recFpuDoubleClampOperand_emit_oaknut(sreg);
 	recFpuDoubleClampOperand_emit_oaknut(treg);
 	oakAsm->FMUL(oakSRegister(productreg), oakSRegister(sreg), oakSRegister(treg));
-	if (clamp_product && CHECK_FPU_EXTRA_OVERFLOW)
+	if (clamp_product && CHECK_FPU_EXTRA_OVERFLOW && !recFpuFiniteStaysFinite())
 		recFpuClampFloatResult_emit_oaknut(productreg);
 }
 
 static void recFpuMaddSub_emit_oaknut(int info, int regd, bool is_sub)
 {
 	recBeginOaknutEmit();
-	if (!CHECK_FPU_EXTRA_OVERFLOW && !CHECK_FPU_GUARDED)
+	oak::SReg product = OAK_SSCRATCH, acc_op = OAK_SSCRATCH2;
+	const bool finite = (recFpuFinite(EE_FPU_FINITE_S | EE_FPU_FINITE_T | EE_FPU_FINITE_ACC) || CHECK_FPU_EXTRA_OVERFLOW) && recFpuFiniteStaysFinite();
+	if (!CHECK_FPU_EXTRA_OVERFLOW)
 	{
 		const oak::SReg s_op = recFpuGetScalarReg_emit_oaknut(OAK_SSCRATCH.index(), _Fs_, EEREC_S, info & PROCESS_EE_S);
 		const oak::SReg t_op = recFpuGetScalarReg_emit_oaknut(OAK_SSCRATCH2.index(), _Ft_, EEREC_T, info & PROCESS_EE_T);
-		oakAsm->FMUL(OAK_SSCRATCH, s_op, t_op);
-		const oak::SReg acc_op = recFpuGetAccReg_emit_oaknut(OAK_SSCRATCH2.index(), EEREC_ACC, info & PROCESS_EE_ACC);
-		if (is_sub)
-			oakAsm->FSUB(oakSRegister(regd), acc_op, OAK_SSCRATCH);
-		else
-			oakAsm->FADD(oakSRegister(regd), acc_op, OAK_SSCRATCH);
+		oakAsm->FMUL(product, s_op, t_op);
+		acc_op = recFpuGetAccReg_emit_oaknut(OAK_SSCRATCH2.index(), EEREC_ACC, info & PROCESS_EE_ACC);
 	}
 	else
 	{
@@ -980,15 +1145,11 @@ static void recFpuMaddSub_emit_oaknut(int info, int regd, bool is_sub)
 		recFpuLoadScalarOperand_emit_oaknut(OAK_SSCRATCH2.index(), _Ft_, EEREC_T, info & PROCESS_EE_T);
 		recFpuMaddProduct_emit_oaknut(OAK_SSCRATCH.index(), OAK_SSCRATCH.index(), OAK_SSCRATCH2.index(), true);
 		recFpuLoadAccOperand_emit_oaknut(OAK_SSCRATCH2.index(), EEREC_ACC, info & PROCESS_EE_ACC);
-		if (CHECK_FPU_EXTRA_OVERFLOW)
+		if (!recFpuFinite(EE_FPU_FINITE_ACC))
 			recFpuClampFloat3Operand_emit_oaknut(OAK_SSCRATCH2.index());
-		recFpuGuardMask_emit_oaknut(OAK_SSCRATCH2.index(), OAK_SSCRATCH.index());
-		if (is_sub)
-			oakAsm->FSUB(oakSRegister(regd), OAK_SSCRATCH2, OAK_SSCRATCH);
-		else
-			oakAsm->FADD(oakSRegister(regd), OAK_SSCRATCH2, OAK_SSCRATCH);
 	}
-	recFpuClampFloatResult_emit_oaknut(regd);
+	recFpuGuardedAddSub_emit_oaknut(regd, acc_op, product, is_sub);
+	recFpuClampFloatResult_emit_oaknut(regd, finite);
 	recEndOaknutEmit();
 }
 
@@ -1044,24 +1205,18 @@ static void recFpuLoadScalarBitsOperand_emit_oaknut(oak::WReg dst, int fpu_reg, 
 static void recMaxMin_emit_oaknut(int info, bool is_max)
 {
 	const bool clamp = CHECK_FPU_OVERFLOW;
-	const bool load_s = clamp || !(info & PROCESS_EE_S);
-	const bool load_t = clamp || !(info & PROCESS_EE_T);
-
 	recBeginOaknutEmit();
 	int sreg = EEREC_S, treg = EEREC_T;
-	if (load_s)
+	if (clamp)
 	{
-		sreg = OAK_SSCRATCH.index();
-		recFpuLoadScalarOperand_emit_oaknut(sreg, _Fs_, EEREC_S, info & PROCESS_EE_S);
-		if (clamp)
-			recFpuClampSign_emit_oaknut(sreg);
+		sreg = recFpuGetClampedReg_emit_oaknut(OAK_SSCRATCH.index(), _Fs_, EEREC_S, info & PROCESS_EE_S, recFpuFinite(EE_FPU_FINITE_S)).index();
+		treg = recFpuGetClampedReg_emit_oaknut(OAK_SSCRATCH2.index(), _Ft_, EEREC_T, info & PROCESS_EE_T, recFpuFinite(EE_FPU_FINITE_T)).index();
+		recFpuMarkFinite(EEREC_D);
 	}
-	if (load_t)
+	else
 	{
-		treg = OAK_SSCRATCH2.index();
-		recFpuLoadScalarOperand_emit_oaknut(treg, _Ft_, EEREC_T, info & PROCESS_EE_T);
-		if (clamp)
-			recFpuClampSign_emit_oaknut(treg);
+		sreg = recFpuGetScalarReg_emit_oaknut(OAK_SSCRATCH.index(), _Fs_, EEREC_S, info & PROCESS_EE_S).index();
+		treg = recFpuGetScalarReg_emit_oaknut(OAK_SSCRATCH2.index(), _Ft_, EEREC_T, info & PROCESS_EE_T).index();
 	}
 	if (clamp)
 	{
@@ -1122,6 +1277,8 @@ static void recMOV_S_emit_oaknut(int info)
 	{
 		if (EEREC_D != EEREC_S)
 			oakAsm->FMOV(oakSRegister(EEREC_D), oakSRegister(EEREC_S));
+		if (recFpuFinite(EE_FPU_FINITE_S))
+			recFpuMarkFinite(EEREC_D);
 	}
 	else
 	{
@@ -1173,20 +1330,16 @@ FPURECOMPILE_CONSTCODE(MSUBA_S, XMMINFO_WRITEACC | XMMINFO_READACC | XMMINFO_REA
 //------------------------------------------------------------------
 // MUL XMM
 //------------------------------------------------------------------
-static void recFpuFinishMulResult_emit_oaknut(int regd)
-{
-	recFpuClampFloatResult_emit_oaknut(regd);
-}
-
 static void recFpuMulExact_emit_oaknut(int info, int regd)
 {
+	const bool finite = (recFpuFinite(EE_FPU_FINITE_S | EE_FPU_FINITE_T) || CHECK_FPU_EXTRA_OVERFLOW) && recFpuFiniteStaysFinite();
 	recBeginOaknutEmit();
 	if (!CHECK_FPUMULHACK && !CHECK_FPU_EXTRA_OVERFLOW)
 	{
 		const oak::SReg s_op = recFpuGetScalarReg_emit_oaknut(OAK_SSCRATCH.index(), _Fs_, EEREC_S, info & PROCESS_EE_S);
 		const oak::SReg t_op = recFpuGetScalarReg_emit_oaknut(OAK_SSCRATCH2.index(), _Ft_, EEREC_T, info & PROCESS_EE_T);
 		oakAsm->FMUL(oakSRegister(regd), s_op, t_op);
-		recFpuClampFloatResult_emit_oaknut(regd);
+		recFpuClampFloatResult_emit_oaknut(regd, finite);
 		recEndOaknutEmit();
 		return;
 	}
@@ -1220,7 +1373,7 @@ static void recFpuMulExact_emit_oaknut(int info, int regd)
 	{
 		recFpuMaddProduct_emit_oaknut(regd, sreg, treg, false);
 	}
-	recFpuFinishMulResult_emit_oaknut(regd);
+	recFpuClampFloatResult_emit_oaknut(regd, finite);
 	recEndOaknutEmit();
 }
 
@@ -1263,7 +1416,9 @@ static void recNEG_S_emit_oaknut(int info)
 	recBeginOaknutEmit();
 	const oak::SReg s_op = recFpuGetScalarReg_emit_oaknut(OAK_SSCRATCH.index(), _Fs_, EEREC_S, info & PROCESS_EE_S);
 	oakAsm->FNEG(oakSRegister(EEREC_D), s_op);
-	recFpuClampSign_emit_oaknut(EEREC_D);
+	if (!recFpuFinite(EE_FPU_FINITE_S))
+		recFpuClampSign_emit_oaknut(EEREC_D);
+	recFpuMarkFinite(EEREC_D);
 	recEndOaknutEmit();
 }
 
@@ -1321,6 +1476,39 @@ static void recSQRT_S_emit_oaknut(int info)
 	FPControlRegister sqrt_fpcr = EmuConfig.Cpu.FPUFPCR;
 	sqrt_fpcr.SetRoundMode(FPRoundMode::Nearest);
 
+	if (recFpuNearestByDouble(sqrt_fpcr) && recHasColdRoom())
+	{
+		recFpuForgetCompare();
+		const bool finite = recFpuFinite(EE_FPU_FINITE_T);
+		const int wide = OAK_SSCRATCH.index(), spare = OAK_SSCRATCH2.index();
+		recBeginOaknutEmit();
+		const oak::SReg t_op = recFpuGetScalarReg_emit_oaknut(wide, _Ft_, EEREC_T, info & PROCESS_EE_T);
+		oakAsm->FMOV(OAK_WSCRATCH, t_op);
+		oakLoad32(OAK_WSCRATCH2, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, fpuRegs.fprc[31]))});
+		oakAsm->AND(OAK_WSCRATCH2, OAK_WSCRATCH2, ~static_cast<u32>(FPUflagD | FPUflagI));
+		oakStore32(OAK_WSCRATCH2, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, fpuRegs.fprc[31]))});
+		oakAsm->TST(OAK_WSCRATCH, 0x80000000u);
+		u8* const to_negative = oakGetCurrentCodePointer();
+		oakAsm->NOP();
+		const u8* const back = oakGetCurrentCodePointer();
+		oakAsm->FABS(oakSRegister(wide), t_op);
+		if (!finite)
+			oakAsm->SMIN(oakQRegister(wide).S4(), oakQRegister(wide).S4(), oakQRegister(8).S4());
+		oakAsm->FCVT(oakDRegister(wide), oakSRegister(wide));
+		oakAsm->FSQRT(oakDRegister(wide), oakDRegister(wide));
+		recFpuNarrowToNearest_emit_oaknut(EEREC_D, wide, spare, true);
+		recFpuMarkFinite(EEREC_D);
+		recAddColdCode({[](const EeColdCode& code) {
+							oakAsm->MOV(OAK_WSCRATCH, FPUflagI | FPUflagSI);
+							oakAsm->ORR(OAK_WSCRATCH2, OAK_WSCRATCH2, OAK_WSCRATCH);
+							oakStore32(OAK_WSCRATCH2, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, fpuRegs.fprc[31]))});
+							oakEmitJmp(code.back);
+						},
+			to_negative, back, FPU_ORACLE_RULE(5) ? oak::Cond::EQ : oak::Cond::NE, {}});
+		recEndOaknutEmit();
+		return;
+	}
+
 	recBeginOaknutEmit();
 	recFpuLoadScalarBitsOperand_emit_oaknut(OAK_WSCRATCH, _Ft_, EEREC_T, info & PROCESS_EE_T);
 	oakLoad32(OAK_WSCRATCH2, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, fpuRegs.fprc[31]))});
@@ -1346,6 +1534,8 @@ static void recSQRT_S_emit_oaknut(int info)
 		recFpuSetFpcr_emit_oaknut(EmuConfig.Cpu.FPUFPCR.bitmask);
 	if (CHECK_FPU_EXTRA_OVERFLOW)
 		recFpuClampFloat3Operand_emit_oaknut(EEREC_D);
+	if (CHECK_FPU_OVERFLOW) // the operand was at most the largest number, so the root is far below it
+		recFpuMarkFinite(EEREC_D);
 	recEndOaknutEmit();
 }
 

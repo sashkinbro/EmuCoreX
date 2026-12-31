@@ -140,3 +140,28 @@ namespace GSBlendConstantPolicy
         return true;
     }
 }
+
+// A failing pixel of AFAIL RGB_ONLY keeps the target's alpha: the shader says which through the alpha
+// of its second output, and the blend unit picks. In a blend of two passes only one of them writes
+// alpha, and it is that one which has to pick - and to have the second output, which a second pass
+// goes without unless its colour factors ask for it.
+namespace GSBlendConstantPolicy
+{
+    inline void SelectAlphaBySecondOutput(GSHWDrawConfig& config)
+    {
+        if (!config.blend.enable)
+        {
+            config.blend = GSHWDrawConfig::BlendState(true, GSDevice::CONST_ONE, GSDevice::CONST_ZERO,
+                GSDevice::OP_ADD, GSDevice::SRC1_ALPHA, GSDevice::INV_SRC1_ALPHA, false, 0);
+            return;
+        }
+
+        const bool second_writes = config.blend_multi_pass.enable &&
+            config.blend_multi_pass.blend.src_factor_alpha != GSDevice::CONST_ZERO;
+        GSHWDrawConfig::BlendState& blend = second_writes ? config.blend_multi_pass.blend : config.blend;
+        blend.src_factor_alpha = GSDevice::SRC1_ALPHA;
+        blend.dst_factor_alpha = GSDevice::INV_SRC1_ALPHA;
+        if (second_writes)
+            config.blend_multi_pass.no_color1 = false;
+    }
+}

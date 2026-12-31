@@ -693,10 +693,15 @@ namespace vuaot
 	void PipeAnalyzer::setBranchA(int pass, int x, int x_)
 	{
 		bool isBranchDelaySlot = false;
-		incPC(-2);
-		if (info().lOp.branch)
-			isBranchDelaySlot = true;
-		incPC(2);
+		if (pass == 3)
+			isBranchDelaySlot = InBranchDelaySlot(reinterpret_cast<const u32*>(micro_), cfg_.microMemSize() / 4 - 1, iPC_);
+		else
+		{
+			incPC(-2);
+			if (info().lOp.branch)
+				isBranchDelaySlot = true;
+			incPC(2);
+		}
 
 		const bool optimized = (Imm11() == 1 && !x_ && !isBranchDelaySlot);
 		if (pass == 0)
@@ -930,7 +935,8 @@ namespace vuaot
 		u32 aBranchAddr = 0;
 		iPC_ = startPC / 4;
 		branch_ = 0;
-		for (int branch = 0; sCount < 4; sCount += found)
+		u32 left = cfg_.microMemSize() / 4; // two rounds of micro memory, as in _mVUflagPass
+		for (int branch = 0; sCount < 4 && left; sCount += found, --left)
 		{
 			regs_.needExactMatch &= 7;
 			incPC(1);

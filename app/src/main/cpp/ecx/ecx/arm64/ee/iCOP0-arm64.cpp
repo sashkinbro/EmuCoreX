@@ -497,7 +497,7 @@ static void recCOP0MoveGPRToArg1_emit_oaknut(int fromgpr)
 		return;
 	}
 
-	int gprreg = _checkX86reg(X86TYPE_GPR, fromgpr, MODE_READ);
+	int gprreg = _checkX86reg(X86TYPE_GPR, fromgpr, MODE_READ | MODE_LOW32);
 	int xmmreg = _checkXMMreg(XMMTYPE_GPRREG, fromgpr, MODE_READ);
 
 	if (gprreg < 0 && xmmreg < 0)
@@ -505,7 +505,7 @@ static void recCOP0MoveGPRToArg1_emit_oaknut(int fromgpr)
 		if (EEINST_XMM_USEDTEST(fromgpr))
 			xmmreg = _allocGPRtoXMMreg(fromgpr, MODE_READ);
 		else if (EEINST_USEDTEST(fromgpr))
-			gprreg = _allocX86reg(X86TYPE_GPR, fromgpr, MODE_READ);
+			gprreg = _allocX86reg(X86TYPE_GPR, fromgpr, MODE_READ | MODE_LOW32);
 	}
 
 	recBeginOaknutEmit();
@@ -541,7 +541,7 @@ static void recMTC0StoreGPR32_emit_oaknut(s64 offset, int fromgpr)
 		return;
 	}
 
-	int gprreg = _checkX86reg(X86TYPE_GPR, fromgpr, MODE_READ);
+	int gprreg = _checkX86reg(X86TYPE_GPR, fromgpr, MODE_READ | MODE_LOW32);
 	int xmmreg = _checkXMMreg(XMMTYPE_GPRREG, fromgpr, MODE_READ);
 
 	if (gprreg < 0 && xmmreg < 0)
@@ -549,7 +549,7 @@ static void recMTC0StoreGPR32_emit_oaknut(s64 offset, int fromgpr)
 		if (EEINST_XMM_USEDTEST(fromgpr))
 			xmmreg = _allocGPRtoXMMreg(fromgpr, MODE_READ);
 		else if (EEINST_USEDTEST(fromgpr))
-			gprreg = _allocX86reg(X86TYPE_GPR, fromgpr, MODE_READ);
+			gprreg = _allocX86reg(X86TYPE_GPR, fromgpr, MODE_READ | MODE_LOW32);
 	}
 
 	recBeginOaknutEmit();

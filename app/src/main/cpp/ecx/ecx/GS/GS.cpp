@@ -882,6 +882,9 @@ void GSgifTransfer3(u8* mem, u32 size)
 
 void GSvsync(u32 field, bool registers_written)
 {
+	// Waiting draws saw the registers of their own frame. With two objects the back one has a copy of its own.
+	if (!g_gs_front)
+		g_gs_renderer->DrainBackQueue();
 	// Update this here because we need to check if the pending draw affects the current frame, so our regs need to be updated.
 	GSParseTarget()->PCRTCDisplays.SetVideoMode(GSParseTarget()->GetVideoMode());
 	GSParseTarget()->PCRTCDisplays.EnableDisplays(g_gs_renderer->m_regs->PMODE, g_gs_renderer->m_regs->SMODE2, g_gs_renderer->isReallyInterlaced());

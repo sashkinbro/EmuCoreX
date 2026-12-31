@@ -373,9 +373,8 @@ static __fi void mVUUpperClampProduct_oaknut(mV)
 		oakAsm->UMIN(OAK_QSCRATCH.S4(), OAK_QSCRATCH.S4(), OAK_QSCRATCH3.S4());
 		return;
 	}
+	oakAsm->FMAX(OAK_QSCRATCH.S4(), OAK_QSCRATCH.S4(), OAK_QSCRATCH3.S4());
 	oakAsm->FMINNM(OAK_QSCRATCH.S4(), OAK_QSCRATCH.S4(), OAK_QSCRATCH2.S4());
-	oakAsm->FMINNM(OAK_QSCRATCH.S4(), OAK_QSCRATCH.S4(), OAK_QSCRATCH2.S4());
-	oakAsm->FMAXNM(OAK_QSCRATCH.S4(), OAK_QSCRATCH.S4(), OAK_QSCRATCH3.S4());
 }
 
 static __fi void mVUUpperFmlaPs_oaknut(mV, int acc, int left, int right)
@@ -4788,7 +4787,7 @@ static bool mVUTrySharedFTOI(mV, u32 fractional_bits)
 	return true;
 }
 
-static void mVU_FTOI_saturate_oaknut(int Fs)
+static void mVU_FTOI_saturate_oaknut(int Fs, int fraction)
 {
 	const oak::QReg fs_q = oakQRegister(Fs);
 	// FCVTZS already saturates every finite overflow and infinity. Cap NaN
@@ -4797,7 +4796,11 @@ static void mVU_FTOI_saturate_oaknut(int Fs)
 	mVULoadClampLimits_oaknut(OAK_QSCRATCH3, OAK_QSCRATCH2);
 	oakAsm->SMIN(fs_q.S4(), fs_q.S4(), OAK_QSCRATCH2.S4());
 	oakAsm->UMIN(fs_q.S4(), fs_q.S4(), OAK_QSCRATCH3.S4());
-	oakAsm->FCVTZS(fs_q.S4(), fs_q.S4());
+	// The conversion scales by itself, so nothing is multiplied before it.
+	if (fraction)
+		oakAsm->FCVTZS(fs_q.S4(), fs_q.S4(), fraction);
+	else
+		oakAsm->FCVTZS(fs_q.S4(), fs_q.S4());
 }
 
 static void mVU_FTOI0_direct_emit_oaknut(mP)
@@ -4806,7 +4809,7 @@ static void mVU_FTOI0_direct_emit_oaknut(mP)
 		return;
 	const int Fs = mVU.regAlloc->allocRegId(_Fs_, _Ft_, _X_Y_Z_W, !((_Fs_ == _Ft_) && (_X_Y_Z_W == 0xf)));
 	recBeginOaknutEmit();
-	mVU_FTOI_saturate_oaknut(Fs);
+	mVU_FTOI_saturate_oaknut(Fs, 0);
 	recEndOaknutEmit();
 	mVU.regAlloc->clearNeededXmmId(Fs);
 }
@@ -4833,9 +4836,7 @@ static void mVU_FTOI4_direct_emit_oaknut(mP)
 		return;
 	const int Fs = mVU.regAlloc->allocRegId(_Fs_, _Ft_, _X_Y_Z_W, !((_Fs_ == _Ft_) && (_X_Y_Z_W == 0xf)));
 	recBeginOaknutEmit();
-	oakLoad128(OAK_QSCRATCH3, mVUUpperOakGlobMem(offsetof(mVU_Globals, FTOI_4)));
-	oakAsm->FMUL(oakQRegister(Fs).S4(), oakQRegister(Fs).S4(), OAK_QSCRATCH3.S4());
-	mVU_FTOI_saturate_oaknut(Fs);
+	mVU_FTOI_saturate_oaknut(Fs, 4);
 	recEndOaknutEmit();
 	mVU.regAlloc->clearNeededXmmId(Fs);
 }
@@ -4862,9 +4863,7 @@ static void mVU_FTOI12_direct_emit_oaknut(mP)
 		return;
 	const int Fs = mVU.regAlloc->allocRegId(_Fs_, _Ft_, _X_Y_Z_W, !((_Fs_ == _Ft_) && (_X_Y_Z_W == 0xf)));
 	recBeginOaknutEmit();
-	oakLoad128(OAK_QSCRATCH3, mVUUpperOakGlobMem(offsetof(mVU_Globals, FTOI_12)));
-	oakAsm->FMUL(oakQRegister(Fs).S4(), oakQRegister(Fs).S4(), OAK_QSCRATCH3.S4());
-	mVU_FTOI_saturate_oaknut(Fs);
+	mVU_FTOI_saturate_oaknut(Fs, 12);
 	recEndOaknutEmit();
 	mVU.regAlloc->clearNeededXmmId(Fs);
 }
@@ -4891,9 +4890,7 @@ static void mVU_FTOI15_direct_emit_oaknut(mP)
 		return;
 	const int Fs = mVU.regAlloc->allocRegId(_Fs_, _Ft_, _X_Y_Z_W, !((_Fs_ == _Ft_) && (_X_Y_Z_W == 0xf)));
 	recBeginOaknutEmit();
-	oakLoad128(OAK_QSCRATCH3, mVUUpperOakGlobMem(offsetof(mVU_Globals, FTOI_15)));
-	oakAsm->FMUL(oakQRegister(Fs).S4(), oakQRegister(Fs).S4(), OAK_QSCRATCH3.S4());
-	mVU_FTOI_saturate_oaknut(Fs);
+	mVU_FTOI_saturate_oaknut(Fs, 15);
 	recEndOaknutEmit();
 	mVU.regAlloc->clearNeededXmmId(Fs);
 }

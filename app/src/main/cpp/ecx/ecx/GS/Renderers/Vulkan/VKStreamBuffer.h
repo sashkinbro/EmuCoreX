@@ -42,6 +42,12 @@ public:
 	bool ReserveMemory(u32 num_bytes, u32 alignment);
 	void CommitMemory(u32 final_num_bytes);
 
+	/// What is reserved from here on is read by draws that are not in a command buffer yet, so no submission may
+	/// free it, and the buffer may not be replaced, until Release(). By then they are recorded.
+	__fi void Hold() { m_held = true; }
+	void Release();
+	__fi bool IsHeld() const { return m_held; }
+
 	/// Cleans everything committed since the last call out of the CPU's caches, on a ring whose
 	/// memory type is not coherent. A no-op on every other ring, and on a non-coherent ring that
 	/// has not been written since the last flush.
@@ -80,6 +86,7 @@ private:
 	u32 m_current_offset = 0;
 	u32 m_current_space = 0;
 	u32 m_current_gpu_position = 0;
+	bool m_held = false;
 
 	VkBufferUsageFlags m_usage = 0;
 	const char* m_name = "";

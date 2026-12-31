@@ -15,12 +15,32 @@ bool recCop2IsNative(); // COP2 arithmetic is compiled by microVU_MacroNative-ar
 
 // Register containing a pointer to our fastmem (4GB) area
 
+// Compiles blocks the game is known to need, until the given tick. For the time between frames.
+void recCompileListedUntil(u64 deadline);
+
 extern u32 maxrecmem;
 extern u32 pc;             // recompiler pc
 extern int g_branch;       // set for branch
 extern u32 target;         // branch target
 extern u32 s_nBlockCycles; // cycles of current block recompiling
 extern bool s_nBlockInterlocked; // Current block has VU0 interlocking
+
+// Called behind the delay slot of a JAL: the block goes on with the function called, see EeInline.
+bool recEnterInline(u32 call_pc);
+// Called behind the delay slot of a J or a JAL (with where the function returns to, otherwise 0): the block goes on where it
+// jumps to, up to the next branch, see EeTail.
+bool recEnterTail(u32 jump_pc, u32 ret_pc);
+bool recHasTailAt(u32 jump_pc);
+
+// Several loads and stores by the same guest register share a host register with the address it stands for in this process:
+// each of them is a single instruction then. Returns that register for the current instruction, or -1 if it has to compute
+// its address itself. Call it before a register is picked for the value.
+int recHostPointer();
+#if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
+bool EmuCoreXOraclePointerRule(int rule); // is that one broken? see EmuCoreXOracleSetPointerRule
+#endif
+u32 recPointerUses(u32 base, bool quad); // from the current instruction on, until the guest register changes
+bool recFitsPointer(u32 code, bool& quad); // is it a load or store whose displacement fits into the instruction?
 
 namespace oaknut
 {
@@ -60,6 +80,7 @@ namespace oaknut
 
 extern bool g_recompilingDelaySlot;
 extern bool g_cpuFlushedPC, g_cpuFlushedCode;
+u32 recNextGuestPc(); // where the guest goes on after the instruction that is compiled; not pc at the end of a function that was taken in
 
 // Used for generating backpatch thunks for fastmem.
 u8* recBeginThunk();
@@ -75,7 +96,8 @@ void SetBranchReg();
 void SetBranchImm(u32 imm);
 void SetBranchCallImm(u32 imm, u32 ret_pc);
 void SetBranchCallReg(u32 ret_pc);
-void SetBranchReturn();
+void SetBranchReturn(bool from_pin);
+bool recReturnsFromPin();
 
 enum class SuperblockPatchKind : u8
 {
@@ -84,6 +106,7 @@ enum class SuperblockPatchKind : u8
 };
 
 bool recIsSuperblockGuardBranch(u32 branch_pc);
+void recSkipLikelySlot();
 void recRecordSuperblockSideExit(SuperblockPatchKind kind, u8* branch_site, oaknut::Cond cond,
 	int reg_operand, u32 branch_to, bool need_delay_slot);
 void recRecordSuperblockConstFallthrough();
@@ -212,6 +235,29 @@ void eeRecompileCodeRC2(R5900FNPTR constcode, R5900FNPTR_INFO noconstcode, int x
 // rd = rs op rt (all regs need to be in xmm)
 int eeRecompileCodeXMM(int xmminfo);
 void eeFPURecompileCode(R5900FNPTR_INFO xmmcode, R5900FNPTR fpucode, int xmminfo);
+
+// The sources of the FPU instruction being compiled which cannot be Inf or NaN (exponent 255).
+enum : u8
+{
+	EE_FPU_FINITE_S = 1,
+	EE_FPU_FINITE_T = 2,
+	EE_FPU_FINITE_ACC = 4,
+};
+extern u8 g_eeFpuFiniteSources;
+
+// Code that seldom runs, kept out of the block. The caller leaves one instruction free at `branch_site` for the
+// conditional branch, and at the end of its own code calls recAddColdCode: `emit` runs once the block is complete and has to
+// jump to `back` by itself. Ask recHasColdRoom before leaving the code out: a block has a limited number of these.
+struct EeColdCode
+{
+	void (*emit)(const EeColdCode& code);
+	u8* branch_site;
+	const u8* back;
+	oaknut::Cond cond;
+	u8 args[4];
+};
+bool recHasColdRoom();
+void recAddColdCode(const EeColdCode& code);
 
 // Host pointer to the guest instruction at a PC. PSM() only drops the top three address bits, which
 // turns the RAM mirror at 0x30000000 (a valid PC for recLUT) into hardware registers and returns null.

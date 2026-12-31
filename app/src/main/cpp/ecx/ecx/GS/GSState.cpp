@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0+
 
 #include "GS/GSState.h"
+#include "GS/GSDrawWeave.h"
 #include "GS/Renderers/Common/GSFastStencilShadow.h"
 #include "VMManager.h"
 #include "PerformanceMetrics.h"
@@ -474,7 +475,10 @@ void GSState::DrainBackQueue()
 	// Keyed on the channel, not this object's producer flag, so drains work
 	// from either side of the two-object split.
 	if (!m_chan || !m_chan->consumer_running)
+	{
+		FlushWeave();
 		return;
+	}
 
 	// Only the thread that started the consumer may wait for empty; a second
 	// waiter hangs for good. Checked here rather than relying on WaitForEmpty's
@@ -521,6 +525,8 @@ void GSState::BackThreadLoop()
 			m_chan->ring.Pop();
 			m_chan->space.NotifyRetired([this]() { return m_chan->ring.Size(); });
 		}
+		// Whoever waits for the queue to be empty expects all draws to be made.
+		FlushWeave();
 		m_chan->space.NotifyIdle();
 	}
 
@@ -632,6 +638,7 @@ void GSState::Reset(bool hardware_reset)
 	m_channel_shuffle = false;
 	m_dirty_gs_regs = 0;
 	m_backed_up_ctx = -1;
+	WeaveForget();
 
 	memcpy(&m_prev_env, &m_env, sizeof(m_prev_env));
 
@@ -2254,7 +2261,10 @@ void GSState::GIFRegHandlerTEX1(const GIFReg* RESTRICT r)
 
 	if (i == m_prev_env.PRIM.CTXT)
 	{
-		if ((m_prev_env.CTXT[i].TEX1.U64 ^ m_env.CTXT[i].TEX1.U64) & TEX1_REG_MASK)
+		// Without mip levels (MXL 0) nothing takes a level of detail: K and L are then free to change. Games
+		// write one K for each object even so (Need for Speed: Most Wanted, a quarter of its draws).
+		const bool no_levels = m_prev_env.CTXT[i].TEX1.MXL == 0 && m_env.CTXT[i].TEX1.MXL == 0;
+		if ((m_prev_env.CTXT[i].TEX1.U64 ^ m_env.CTXT[i].TEX1.U64) & TEX1_REG_MASK & ~(no_levels ? TEX1_LEVEL_MASK : 0ULL))
 			m_dirty_gs_regs |= (1 << DIRTY_REG_TEX1);
 		else
 			m_dirty_gs_regs &= ~(1 << DIRTY_REG_TEX1);
@@ -2825,6 +2835,7 @@ void GSState::FlushWrite()
 		}
 	}
 
+	FlushWeave();
 	InvalidateVideoMem(m_env.BITBLTBUF, r);
 
 	const GSLocalMemory::writeImage wi = GSLocalMemory::m_psm[m_env.BITBLTBUF.DPSM].wi;
@@ -3084,9 +3095,6 @@ void GSState::FlushPrim()
 				GSVector4i v = vert_ptr[1];
 				v = v.xxxx().u16to32().sub32(m_xyof);
 				m_vertex.xy[i & 3] = v;
-				const int wx = static_cast<int>(m_vertex.buff[i].XYZ.X) - m_xyof.I32[0];
-				const int wy = static_cast<int>(m_vertex.buff[i].XYZ.Y) - m_xyof.I32[1];
-				m_vertex.kick_ring[i & 3].xyp = static_cast<u64>(static_cast<u32>(wx)) | (static_cast<u64>(static_cast<u32>(wy))<<32);
 				m_vertex.xy_tail = unused;
 			}
 		}
@@ -3097,7 +3105,7 @@ void GSState::FlushPrim()
 		m_vertex.next = 0;
 	}
 }
-GSVector4i GSState::GetTEX0Rect(GSDrawingContext prev_ctx)
+GSVector4i GSState::GetTEX0Rect(const GSDrawingContext& prev_ctx)
 {
 	GSVector4i ret = GSVector4i::zero();
 
@@ -3145,6 +3153,16 @@ void GSState::CheckWriteOverlap(bool req_write, bool req_read)
 	const GSVector4i write_rect = GSVector4i(m_env.TRXPOS.DSAX, m_env.TRXPOS.DSAY, m_env.TRXPOS.DSAX + w, m_env.TRXPOS.DSAY + h);
 	const u32 write_start_bp = GSLocalMemory::GetStartBlockAddress(blit.DBP, blit.DBW, blit.DPSM, write_rect);
 	const u32 write_end_bp = ((GSLocalMemory::GetEndBlockAddress(blit.DBP, blit.DBW, blit.DPSM, write_rect) + 1) + (GS_BLOCKS_PER_PAGE - 1)) & ~(GS_BLOCKS_PER_PAGE - 1);
+	const GSVector4i read_rect = GSVector4i(m_env.TRXPOS.SSAX, m_env.TRXPOS.SSAY, m_env.TRXPOS.SSAX + w, m_env.TRXPOS.SSAY + h);
+	// The same for every draw that waits, so worked out once.
+	const GSLocalMemory::BlockSpan write_span = req_write ? GSLocalMemory::GetBlockSpan(blit.DBP, blit.DBW, blit.DPSM, write_rect) : GSLocalMemory::BlockSpan{};
+	const GSLocalMemory::BlockSpan read_span = req_read ? GSLocalMemory::GetBlockSpan(blit.SBP, blit.SBW, blit.SPSM, read_rect) : GSLocalMemory::BlockSpan{};
+	const auto written = [&write_span](u32 bp, u32 bw, u32 psm, const GSVector4i& rect) {
+		return GSLocalMemory::HasOverlap(write_span, GSLocalMemory::GetBlockSpan(bp, bw, psm, rect));
+	};
+	const auto read = [&read_span](u32 bp, u32 bw, u32 psm, const GSVector4i& rect) {
+		return GSLocalMemory::HasOverlap(read_span, GSLocalMemory::GetBlockSpan(bp, bw, psm, rect));
+	};
 
 	for (int i = 0; i < m_used_buffers_idx; i++)
 	{
@@ -3152,16 +3170,14 @@ void GSState::CheckWriteOverlap(bool req_write, bool req_read)
 		GSVertexBuff* cur_vertex_buff = &m_vertex_buffers[i];
 		const GSDrawingEnvironment& prev_env = BufferEnv(i);
 		const GSDrawingContext& prev_ctx = prev_env.CTXT[prev_env.PRIM.CTXT];
-		GSVector4i tex_rect = prev_env.PRIM.TME ? GetTEX0Rect(prev_ctx) : GSVector4i::zero();
 
 		if (cur_index_buff->tail > 0)
 		{
+			GSVector4i tex_rect = prev_env.PRIM.TME ? GetTEX0Rect(prev_ctx) : GSVector4i::zero();
 			// Only flush on a NEW transfer if a pending one is using the same address or overlap.
 			// Check Fast & Furious (Hardare mode) and Assault Suits Valken (either renderer) and Tomb Raider - Angel of Darkness menu (TBP != DBP but overlaps).
 			// Cartoon Network overwrites its own Z buffer in the middle of a draw.
 			// Alias wraps its transfers, so be careful
-			const GSVector4i read_rect = GSVector4i(m_env.TRXPOS.SSAX, m_env.TRXPOS.SSAY, m_env.TRXPOS.SSAX + w, m_env.TRXPOS.SSAY + h);
-
 			if (req_write && prev_env.PRIM.TME)
 			{
 				// Tex rect could be invalid showing 1024x1024 when it isn't. If the frame is only 1 page wide, it's either a big strip or a single page draw.
@@ -3207,7 +3223,7 @@ void GSState::CheckWriteOverlap(bool req_write, bool req_read)
 					tex_rect = tex_rect.rintersect(tex_draw_rect);
 				}
 
-				if (GSLocalMemory::HasOverlap(blit.DBP, blit.DBW, blit.DPSM, write_rect, prev_ctx.TEX0.TBP0, prev_ctx.TEX0.TBW, prev_ctx.TEX0.PSM, tex_rect))
+				if (written(prev_ctx.TEX0.TBP0, prev_ctx.TEX0.TBW, prev_ctx.TEX0.PSM, tex_rect))
 				{
 					Flush(GSFlushReason::UPLOADDIRTYTEX);
 					continue;
@@ -3217,42 +3233,42 @@ void GSState::CheckWriteOverlap(bool req_write, bool req_read)
 					switch (prev_ctx.TEX1.MXL)
 					{
 						case 6:
-							if (GSLocalMemory::HasOverlap(blit.DBP, blit.DBW, blit.DPSM, write_rect, prev_ctx.MIPTBP2.TBP6, prev_ctx.MIPTBP2.TBW6, prev_ctx.TEX0.PSM, GSVector4i(tex_rect.x >> 6, tex_rect.y >> 6, tex_rect.z >> 6, tex_rect.w >> 6)))
+							if (written(prev_ctx.MIPTBP2.TBP6, prev_ctx.MIPTBP2.TBW6, prev_ctx.TEX0.PSM, GSVector4i(tex_rect.x >> 6, tex_rect.y >> 6, tex_rect.z >> 6, tex_rect.w >> 6)))
 							{
 								Flush(GSFlushReason::UPLOADDIRTYTEX);
 								continue;
 							}
 							[[fallthrough]];
 						case 5:
-							if (GSLocalMemory::HasOverlap(blit.DBP, blit.DBW, blit.DPSM, write_rect, prev_ctx.MIPTBP2.TBP5, prev_ctx.MIPTBP2.TBW5, prev_ctx.TEX0.PSM, GSVector4i(tex_rect.x >> 5, tex_rect.y >> 5, tex_rect.z >> 5, tex_rect.w >> 5)))
+							if (written(prev_ctx.MIPTBP2.TBP5, prev_ctx.MIPTBP2.TBW5, prev_ctx.TEX0.PSM, GSVector4i(tex_rect.x >> 5, tex_rect.y >> 5, tex_rect.z >> 5, tex_rect.w >> 5)))
 							{
 								Flush(GSFlushReason::UPLOADDIRTYTEX);
 								continue;
 							}
 							[[fallthrough]];
 						case 4:
-							if (GSLocalMemory::HasOverlap(blit.DBP, blit.DBW, blit.DPSM, write_rect, prev_ctx.MIPTBP2.TBP4, prev_ctx.MIPTBP2.TBW4, prev_ctx.TEX0.PSM, GSVector4i(tex_rect.x >> 4, tex_rect.y >> 4, tex_rect.z >> 4, tex_rect.w >> 4)))
+							if (written(prev_ctx.MIPTBP2.TBP4, prev_ctx.MIPTBP2.TBW4, prev_ctx.TEX0.PSM, GSVector4i(tex_rect.x >> 4, tex_rect.y >> 4, tex_rect.z >> 4, tex_rect.w >> 4)))
 							{
 								Flush(GSFlushReason::UPLOADDIRTYTEX);
 								continue;
 							}
 							[[fallthrough]];
 						case 3:
-							if (GSLocalMemory::HasOverlap(blit.DBP, blit.DBW, blit.DPSM, write_rect, prev_ctx.MIPTBP1.TBP3, prev_ctx.MIPTBP1.TBW3, prev_ctx.TEX0.PSM, GSVector4i(tex_rect.x >> 3, tex_rect.y >> 3, tex_rect.z >> 3, tex_rect.w >> 3)))
+							if (written(prev_ctx.MIPTBP1.TBP3, prev_ctx.MIPTBP1.TBW3, prev_ctx.TEX0.PSM, GSVector4i(tex_rect.x >> 3, tex_rect.y >> 3, tex_rect.z >> 3, tex_rect.w >> 3)))
 							{
 								Flush(GSFlushReason::UPLOADDIRTYTEX);
 								continue;
 							}
 							[[fallthrough]];
 						case 2:
-							if (GSLocalMemory::HasOverlap(blit.DBP, blit.DBW, blit.DPSM, write_rect, prev_ctx.MIPTBP1.TBP2, prev_ctx.MIPTBP1.TBW2, prev_ctx.TEX0.PSM, GSVector4i(tex_rect.x >> 2, tex_rect.y >> 2, tex_rect.z >> 2, tex_rect.w >> 2)))
+							if (written(prev_ctx.MIPTBP1.TBP2, prev_ctx.MIPTBP1.TBW2, prev_ctx.TEX0.PSM, GSVector4i(tex_rect.x >> 2, tex_rect.y >> 2, tex_rect.z >> 2, tex_rect.w >> 2)))
 							{
 								Flush(GSFlushReason::UPLOADDIRTYTEX);
 								continue;
 							}
 							[[fallthrough]];
 						case 1:
-							if (GSLocalMemory::HasOverlap(blit.DBP, blit.DBW, blit.DPSM, write_rect, prev_ctx.MIPTBP1.TBP1, prev_ctx.MIPTBP1.TBW1, prev_ctx.TEX0.PSM, GSVector4i(tex_rect.x >> 1, tex_rect.y >> 1, tex_rect.z >> 1, tex_rect.w >> 1)))
+							if (written(prev_ctx.MIPTBP1.TBP1, prev_ctx.MIPTBP1.TBW1, prev_ctx.TEX0.PSM, GSVector4i(tex_rect.x >> 1, tex_rect.y >> 1, tex_rect.z >> 1, tex_rect.w >> 1)))
 							{
 								Flush(GSFlushReason::UPLOADDIRTYTEX);
 								continue;
@@ -3269,8 +3285,8 @@ void GSState::CheckWriteOverlap(bool req_write, bool req_read)
 			{
 				const GSFlushReason reason = req_write ? (req_read ? GSFlushReason::LOCALTOLOCALMOVE : GSFlushReason::UPLOADDIRTYFRAME) : GSFlushReason::DOWNLOADFIFO;
 
-				if ((req_write && (blit.DBP == prev_ctx.FRAME.Block() || GSLocalMemory::HasOverlap(blit.DBP, blit.DBW, blit.DPSM, write_rect, prev_ctx.FRAME.Block(), prev_ctx.FRAME.FBW, prev_ctx.FRAME.PSM, draw_rect))) ||
-					(req_read && (blit.DBP == prev_ctx.FRAME.Block() || GSLocalMemory::HasOverlap(blit.SBP, blit.SBW, blit.SPSM, read_rect, prev_ctx.FRAME.Block(), prev_ctx.FRAME.FBW, prev_ctx.FRAME.PSM, draw_rect))))
+				if ((req_write && (blit.DBP == prev_ctx.FRAME.Block() || written(prev_ctx.FRAME.Block(), prev_ctx.FRAME.FBW, prev_ctx.FRAME.PSM, draw_rect))) ||
+					(req_read && (blit.DBP == prev_ctx.FRAME.Block() || read(prev_ctx.FRAME.Block(), prev_ctx.FRAME.FBW, prev_ctx.FRAME.PSM, draw_rect))))
 				{
 					Flush(reason);
 					continue;
@@ -3282,8 +3298,8 @@ void GSState::CheckWriteOverlap(bool req_write, bool req_read)
 			{
 				const GSFlushReason reason = req_write ? (req_read ? GSFlushReason::LOCALTOLOCALMOVE : GSFlushReason::UPLOADDIRTYZBUF) : GSFlushReason::DOWNLOADFIFO;
 
-				if ((req_write && (blit.DBP == prev_ctx.ZBUF.Block() || GSLocalMemory::HasOverlap(blit.DBP, blit.DBW, blit.DPSM, write_rect, prev_ctx.ZBUF.Block(), prev_ctx.FRAME.FBW, prev_ctx.ZBUF.PSM, draw_rect))) ||
-					(req_read && (blit.DBP == prev_ctx.ZBUF.Block() || GSLocalMemory::HasOverlap(blit.SBP, blit.SBW, blit.SPSM, read_rect, prev_ctx.ZBUF.Block(), prev_ctx.FRAME.FBW, prev_ctx.ZBUF.PSM, draw_rect))))
+				if ((req_write && (blit.DBP == prev_ctx.ZBUF.Block() || written(prev_ctx.ZBUF.Block(), prev_ctx.FRAME.FBW, prev_ctx.ZBUF.PSM, draw_rect))) ||
+					(req_read && (blit.DBP == prev_ctx.ZBUF.Block() || read(prev_ctx.ZBUF.Block(), prev_ctx.FRAME.FBW, prev_ctx.ZBUF.PSM, draw_rect))))
 				{
 					Flush(reason);
 					continue;
@@ -3318,6 +3334,7 @@ void GSState::Write(const u8* mem, int len)
 
 	if (m_tr.end == 0)
 	{
+		FlushWeave();
 		GSVector4i r;
 
 		r = m_tr.rect;
@@ -4685,6 +4702,11 @@ bool GSState::TrianglesAreQuadsImpl()
 	return are_quads;
 }
 
+bool GSState::TwoTrianglesAreQuad() const
+{
+	return AreTrianglesQuadNonAA(m_vertex.buff, &m_index.buff[0], &m_index.buff[3]);
+}
+
 bool GSState::TrianglesAreQuads(bool shuffle_check)
 {
 	return shuffle_check ? TrianglesAreQuadsImpl<true>() : TrianglesAreQuadsImpl<false>();
@@ -5194,6 +5216,9 @@ GSState::PRIM_OVERLAP GSState::GetPrimitiveOverlapDrawlist(bool save_drawlist, b
 
 GSState::PRIM_OVERLAP GSState::PrimitiveOverlap(bool save_drawlist)
 {
+	// A group of draws has to be blended as each of them would be.
+	if (m_weave && m_weave->apart)
+		return PRIM_OVERLAP_NO;
 	// Assume that 1 triangle, 1 sprite, 1 line, or 3 points can't overlap.
 	// Not fully accurate for points but low probability that they overlap.
 	if (m_vertex.next < 4)
@@ -5818,7 +5843,7 @@ __fi bool GSState::AllScaleKickApplies()
 #if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
     if(!s_gsAllScaleKernelEnabled)return false;
 #endif
-    if(m_cull_grid.ShiftFor<primclass>()==0 || m_scissor_invalid)return false;
+    if(m_scissor_invalid)return false;
     // Native rounding and native sampling must describe the same live state.
     // In particular, differential callers can deliberately select a non-native
     // legacy rectangle while retaining the configuration's native grid.
@@ -5829,32 +5854,17 @@ __fi bool GSState::AllScaleKickApplies()
     return true;
 }
 
-void GSState::SyncKickFmmFromTrace(u32 shade)
+/// The state of a draw is that of its first primitive.
+__forceinline void GSState::SnapshotDrawEnv()
 {
-    const auto& t=m_fused_trace;
-    m_vertex.fmm_valid=t.valid && t.indices==m_index.tail && t.key==shade &&
-        t.vertexEnd<=m_vertex.tail && t.watermark<=t.vertexEnd;
-    m_vertex.fmm_watermark=t.watermark;
-    if(m_vertex.fmm_valid)
-    {
-        auto& a=m_vertex.fmm_acc;
-        a.pmin=t.acc.pmin;a.pmax=t.acc.pmax;a.tmin=t.acc.tmin;a.tmax=t.acc.tmax;
-        a.tnan=t.acc.tnan;a.cmin=t.acc.cmin;a.cmax=t.acc.cmax;
-    }
-}
-
-void GSState::SyncTraceFromKickFmm(u32 shade)
-{
-    auto& t=m_fused_trace;
-    t.valid=m_vertex.fmm_valid;
-    if(t.valid)
-    {
-        const auto& a=m_vertex.fmm_acc;
-        t.acc.pmin=a.pmin;t.acc.pmax=a.pmax;t.acc.tmin=a.tmin;t.acc.tmax=a.tmax;
-        t.acc.tnan=a.tnan;t.acc.cmin=a.cmin;t.acc.cmax=a.cmax;
-        t.watermark=m_vertex.fmm_watermark;t.indices=m_index.tail;
-        t.vertexEnd=m_vertex.next;t.key=shade;
-    }
+    if(m_backed_up_ctx==m_env.PRIM.CTXT && !m_dirty_gs_regs)return;
+    const int ctx=m_env.PRIM.CTXT;
+    std::memcpy(&m_prev_env,&m_env,88);
+    std::memcpy(&m_prev_env.CTXT[ctx],&m_env.CTXT[ctx],96);
+    std::memcpy(&m_prev_env.CTXT[ctx].offset,&m_env.CTXT[ctx].offset,sizeof(m_env.CTXT[ctx].offset));
+    std::memcpy(&m_prev_env.CTXT[ctx].scissor,&m_env.CTXT[ctx].scissor,sizeof(m_env.CTXT[ctx].scissor));
+    m_dirty_gs_regs=0;
+    m_backed_up_ctx=ctx;
 }
 
 template<GSVertexKernels::PackedLayout layout>
@@ -5905,9 +5915,6 @@ __noinline void GSState::KickAllScaleOne(const GIFPackedReg* r,u64 uvfog,GSLimit
         c.Store(*this);
     }
     if(GSConfig.UserHacks_DrawBuffering)FinishBufferedVertex<prim>(previous_tail,previous_serial);
-    // Scalar kicks retain the local fused authority. Keep the exact accumulator
-    // metadata coherent too before the next chunk (no per-native-vertex cost).
-    SyncKickFmmFromTrace(GSFusedVertexTrace::Key(*PRIM));
 }
 
 template<u32 prim,GSVertexKernels::PackedLayout layout>
@@ -5936,7 +5943,25 @@ __noinline void GSState::KickAllScaleStagedRun(const GIFPackedReg* r,u32 count)
         if(GSConfig.UserHacks_DrawBuffering)FinishBufferedVertex<prim>(previous_tail,previous_serial);
         r+=stride;
     }
-    SyncKickFmmFromTrace(GSFusedVertexTrace::Key(*PRIM));
+}
+
+/// Vertices that cannot end a primitive yet, right after a PRIM write: they are only kept. Returns how many there were.
+template<u32 prim,GSVertexKernels::PackedLayout layout>
+__fi u32 GSState::StoreAheadOfPrimitive(const GIFPackedReg* r,u32 count,u64 uvfog,GSLimit24BitDepth depth)
+{
+    constexpr u32 last=NumIndicesForPrim(prim)-1;
+    const u32 pending=m_vertex.tail-m_vertex.head,stored=pending<last?std::min(count,last-pending):0;
+    for(u32 i=0;i<stored;++i,r+=GSVertexKernels::LayoutStride<layout>(m_packed_layout))
+    {
+        GSVector4i m0,m1;
+        GSVertexKernels::ParsePackedRecord_Fast<layout>(r,m_packed_layout,uvfog,GSVector4i::zero(),m0,m1);
+        GSCarryingVertex::ClampDepth(m1,depth);
+        m_v.m[0]=m0;m_v.m[1]=m1;
+        GSVertex& kept=m_vertex.buff[m_vertex.tail++];
+        kept.m[0]=m0;kept.m[1]=m1;
+        m_vertex.xy[m_vertex.xy_tail++&3]=m1.upl16().xyxy().sub32(m_xyof);
+    }
+    return stored;
 }
 
 template<u32 prim,GSVertexKernels::PackedLayout layout,bool auto_flush>
@@ -5956,7 +5981,7 @@ void GSState::KickPackedAllScale(const GIFPackedReg* r,u32 count)
     inv.track_native_rect=m_track_native_draw_rect;
     for(u32 k=0;k<count;)
     {
-        const bool cull_ok=AllScaleKickApplies<prim>();
+        bool cull_ok=AllScaleKickApplies<prim>();
         if constexpr(auto_flush)
         {
             if(!cull_ok)
@@ -5965,10 +5990,28 @@ void GSState::KickPackedAllScale(const GIFPackedReg* r,u32 count)
                 KickAllScaleStagedRun<prim,layout>(r+k*stride,run);k+=run;continue;
             }
         }
-        // The local environment snapshot is taken on the first ACCEPTED prim,
-        // so retain scalar kicks until it actually exists. Every later scalar
-        // seam can flush; all invariants below are re-read after that seam.
-        if(!cull_ok || m_index.tail==0 || (GSConfig.UserHacks_DrawBuffering && m_recent_buffer_switch))
+        // The first primitive of a buffer is looked at before it is kicked. Its last vertex has to be the
+        // current one for that, and those before it have to be in the buffer.
+        if constexpr(!auto_flush && GSVertexKernels::LayoutIsContiguousTriple(layout))
+        {
+            if(cull_ok && GSConfig.UserHacks_DrawBuffering && m_recent_buffer_switch)
+            {
+                k+=StoreAheadOfPrimitive<prim,layout>(r+k*stride,count-k,uvfog,depth);
+                if(k==count)
+                {
+                    InvalidateNativeMirror();
+                    break;
+                }
+                GSVector4i m0,m1;
+                GSVertexKernels::ParsePackedRecord_Fast<layout>(r+k*stride,m_packed_layout,uvfog,GSVector4i::zero(),m0,m1);
+                m_v.m[0]=m0;m_v.m[1]=m1;
+                BeforeBufferedVertex<prim>();
+                cull_ok=AllScaleKickApplies<prim>(); // that may have flushed: everything below is read after it
+            }
+        }
+        // Where the primitives themselves may flush, one vertex at a time until there is one: the state of the
+        // draw has to be known then. Every such vertex can flush; all that is below is read again after it.
+        if(!cull_ok || (auto_flush && m_index.tail==0) || (GSConfig.UserHacks_DrawBuffering && m_recent_buffer_switch))
         {
             KickAllScaleOne<prim,layout,auto_flush>(r+k*stride,uvfog,depth);++k;continue;
         }
@@ -5996,6 +6039,9 @@ void GSState::KickPackedAllScale(const GIFPackedReg* r,u32 count)
         }
         while(m_vertex.tail+chunk+3>m_vertex.maxcount)GrowVertexBuffer();
         inv.xyof=m_xyof;inv.grid=m_cull_grid;
+        // Above native a sprite has no grid, whatever the triangles' one is: its bands must not be theirs.
+        if constexpr(prim==GS_SPRITE)
+            if(inv.grid.sprite_shift!=inv.grid.shift)inv.grid=GSVertexKernels::MakeCullGrid(0,0);
         inv.bounds=inv.grid.shift==4?GSVertexKernels::MakeBandedCullBounds(m_context->scissor.cull):
             GSVertexKernels::MakeRawCullBounds(m_context->scissor.cull);
         inv.shade=GSFusedVertexTrace::Key(*PRIM);
@@ -6006,19 +6052,19 @@ void GSState::KickPackedAllScale(const GIFPackedReg* r,u32 count)
             inv.carry_m0=GSVertexKernels::MakeLayoutCarry(layout,GSVector4i(m_v.m[0]),m_q);
         }
         // xy is authoritative across old native kernels, scalar kicks, flush
-        // carry and scissor changes; rebuild only four entries at each entry.
-        for(u32 i=0;i<4;++i)
+        // carry and scissor changes; only the vertices that wait for a primitive are made of it, newest first.
+        for(u32 i=0;i<std::min(m_vertex.tail-m_vertex.head,2u);++i)
         {
-            const auto xy=m_vertex.xy[i];
-            m_vertex.kick_ring[i]=inv.grid.shift==4?
+            const auto& xy=m_vertex.xy[(m_vertex.xy_tail-1-i)&3];
+            inv.pending[i]=inv.grid.shift==4?
                 GSVertexKernels::MakeCullMirrorEntry<true>(xy.x,xy.y,inv.bounds,inv.grid.shift,inv.grid.band_bias_x,inv.grid.band_bias_y):
                 GSVertexKernels::MakeCullMirrorEntry<false>(xy.x,xy.y,inv.bounds,inv.grid.shift,inv.grid.band_bias_x,inv.grid.band_bias_y);
         }
-        SyncKickFmmFromTrace(inv.shade);
+        const bool first_of_draw=m_index.tail==0;
         u32 acc_state=GSVertexKickKernel::kAccEmpty;GSVector4i native_rect=GSVector4i::zero();
         const auto rect=GSVertexKickKernel::RunChunk<prim,layout>(r+k*stride,chunk,&m_vertex,&m_index,
-            m_strip_side_xy,m_strip_side_meta,inv,&acc_state,&native_rect);
-        SyncTraceFromKickFmm(inv.shade);
+            m_strip_side_xy,m_strip_side_meta,inv,&acc_state,&native_rect,m_fused_trace);
+        if(first_of_draw && m_index.tail!=0)SnapshotDrawEnv();
         InvalidateNativeMirror();
         if(acc_state!=GSVertexKickKernel::kAccEmpty)
             temp_draw_rect=(acc_state==GSVertexKickKernel::kAccReplace?rect:temp_draw_rect.runion(rect)).rintersect(m_context->scissor.in);
@@ -6031,6 +6077,8 @@ void GSState::KickPackedAllScale(const GIFPackedReg* r,u32 count)
 #endif
         k+=chunk;
     }
+    // Chunks take Q from the records and leave the latch behind; the next RGBAQ write reads it.
+    if(count!=0)LatchAllScaleQ<layout>(r+(count-1)*stride);
 }
 
 
@@ -7493,6 +7541,13 @@ void GSState::CalcAlphaMinMax(const int tex_alpha_min, const int tex_alpha_max)
 	if (m_vt.m_alpha.valid && tex_alpha_min == 0 && tex_alpha_max == 255)
 		return;
 
+	m_texture_alpha = {tex_alpha_min, tex_alpha_max};
+	std::tie(m_vt.m_alpha.min, m_vt.m_alpha.max) = SourceAlpha(m_vt.m_min.c.a, m_vt.m_max.c.a, tex_alpha_min, tex_alpha_max);
+	m_vt.m_alpha.valid = true;
+}
+
+std::pair<int, int> GSState::SourceAlpha(int vertex_min, int vertex_max, int tex_alpha_min, int tex_alpha_max)
+{
 	// We wanted to force an update as we now know the alpha of the non-indexed texture.
 	// Limit max to 255 as we send 500 when we don't know, makes calculating 24/16bit easier.
 	int min = tex_alpha_min, max = std::min(tex_alpha_max, 255);
@@ -7508,7 +7563,7 @@ void GSState::CalcAlphaMinMax(const int tex_alpha_min, const int tex_alpha_max)
 	else
 	{
 		const GSDrawingContext* context = m_context;
-		GSVector4i a = m_vt.m_min.c.uph32(m_vt.m_max.c).zzww();
+		GSVector4i a(vertex_min, vertex_min, vertex_max, vertex_max);
 		if (PRIM->TME && context->TEX0.TCC)
 		{
 			const GSDrawingEnvironment& env = *m_draw_env;
@@ -7580,9 +7635,7 @@ void GSState::CalcAlphaMinMax(const int tex_alpha_min, const int tex_alpha_max)
 		max = a.z;
 	}
 
-	m_vt.m_alpha.min = min;
-	m_vt.m_alpha.max = max;
-	m_vt.m_alpha.valid = true;
+	return {min, max};
 }
 
 void GSState::CorrectATEAlphaMinMax(const u32 atst, const int aref)
@@ -9011,6 +9064,7 @@ void GSState::FlushWriteSlow()
 
 void GSState::ExecTransferRecord(const GSBackQueue::TransferRecord& rec)
 {
+	FlushWeave();
 	if (rec.first_slice)
 	{
 		m_exec_tr_x = rec.init_x;
@@ -9136,6 +9190,7 @@ void GSState::SubmitMove()
 
 void GSState::ExecMoveRecord(const GSBackQueue::MoveRecord& rec)
 {
+	FlushWeave();
 	// Install the record's registers and run the virtual Move chain (HW hack ->
 	// TC move -> software blit) unchanged. Inline this is a self-assignment; on
 	// the back object (GV7-1) it is the real record install.
@@ -9165,6 +9220,12 @@ void GSState::SubmitClutLoad(const GIFRegTEX0& TEX0, const GIFRegTEXCLUT& TEXCLU
 }
 
 void GSState::ExecClutLoadRecord(const GSBackQueue::ClutLoadRecord& rec)
+{
+	if (!WeaveTakeClut(rec))
+		LoadClut(rec);
+}
+
+void GSState::LoadClut(const GSBackQueue::ClutLoadRecord& rec)
 {
 	// The palette's source memory must be current before it is read: the software renderer
 	// waits for rasterizer threads still drawing into it, the hardware renderer reads back
@@ -9233,6 +9294,7 @@ void GSState::SubmitPcrtcSync()
 
 void GSState::ExecPcrtcSyncRecord(const GSBackQueue::PcrtcSyncRecord& rec)
 {
+	FlushWeave();
 	// Inline this re-writes the digest it was captured from; on the back object
 	// (GV7-1) it refreshes the copy read by the Draw() heuristics and the Merge
 	// circuit. Merge's scanmask decrement stays back-side; the front mirrors it
@@ -9403,6 +9465,61 @@ GSBackQueue::DrawPrivRegs GSState::CaptureDrawPrivRegs()
 }
 void GSState::DrawRecordTail(u64 draw_serial)
 {
+	if (!m_weave || !WeaveTake(draw_serial))
+		RunDrawTail(draw_serial);
+}
+
+bool GSState::RoundsTexels()
+{
+	// Texel coordinate rounding
+	// Helps Manhunt (lights shining through objects).
+	// Can help with some alignment issues when upscaling too, and is for both Software and Hardware renderers.
+	// Sometimes hardware doesn't get affected, likely due to the difference in how GPU's handle textures (Persona minimap).
+	return PRIM->TME && (GSUtil::GetPrimClass(PRIM->PRIM) == GS_PRIM_CLASS::GS_SPRITE_CLASS || m_vt.m_eq.z) && !BuildsConsolePlane();
+}
+
+void GSState::RoundTexels()
+{
+	if (!PRIM->FST) // STQ's
+	{
+		const bool is_sprite = GSUtil::GetPrimClass(PRIM->PRIM) == GS_PRIM_CLASS::GS_SPRITE_CLASS;
+		// ST's have the lowest 9 bits (or greater depending on exponent difference) rounding down (from hardware tests).
+		for (int i = m_index.tail - 1; i >= 0; i--)
+		{
+			GSVertex* v = &m_vertex.buff[m_index.buff[i]];
+
+			// Only Q on the second vertex is valid
+			if (!(i & 1) && is_sprite)
+				v->RGBAQ.Q = m_vertex.buff[m_index.buff[i + 1]].RGBAQ.Q;
+
+			int T = std::bit_cast<int>(v->ST.T);
+			int Q = std::bit_cast<int>(v->RGBAQ.Q);
+			int S = std::bit_cast<int>(v->ST.S);
+			const int expS = (S >> 23) & 0xff;
+			const int expT = (T >> 23) & 0xff;
+			const int expQ = (Q >> 23) & 0xff;
+			int max_exp = std::max(expS, expQ);
+
+			u32 mask = CalcMask(expS, max_exp);
+			S &= ~mask;
+			v->ST.S = std::bit_cast<float>(S);
+			max_exp = std::max(expT, expQ);
+			mask = CalcMask(expT, max_exp);
+			T &= ~mask;
+			v->ST.T = std::bit_cast<float>(T);
+			Q &= ~0xff;
+
+			if (!is_sprite || (i & 1))
+				v->RGBAQ.Q = std::bit_cast<float>(Q);
+
+			m_vt.m_min.t.x = std::min(m_vt.m_min.t.x, (v->ST.S / v->RGBAQ.Q) * (1 << m_context->TEX0.TW));
+			m_vt.m_min.t.y = std::min(m_vt.m_min.t.y, (v->ST.T / v->RGBAQ.Q) * (1 << m_context->TEX0.TH));
+		}
+	}
+}
+
+void GSState::RunDrawTail(u64 draw_serial)
+{
 	const u32 FRAME_FBP=m_context->FRAME.FBP;
 	if ((m_draw_priv.dispfb_fbp[0]==FRAME_FBP && m_draw_priv.display_enabled[0]) ||
 		(m_draw_priv.dispfb_fbp[1]==FRAME_FBP && m_draw_priv.display_enabled[1]))
@@ -9419,55 +9536,17 @@ void GSState::DrawRecordTail(u64 draw_serial)
 	// Update scissor, it may have been modified by a previous draw
 	m_env.CTXT[PRIM->CTXT].UpdateScissor();
 	m_vt.Update(m_vertex.buff, m_index.buff, m_vertex.tail, m_index.tail, GSUtil::GetPrimClass(PRIM->PRIM));
+	const bool weave_watches = m_weave && !WeaveIsRunning();
+	if (weave_watches)
+		WeaveNote();
 #if defined(ARCH_ARM64)
 	// Rounding and renderer transforms may mutate referenced vertex bytes.
 	// Any carried window belongs to a fresh draw after this point.
 	m_fused_trace.Invalidate();
 #endif
 
-	// Texel coordinate rounding
-	// Helps Manhunt (lights shining through objects).
-	// Can help with some alignment issues when upscaling too, and is for both Software and Hardware renderers.
-	// Sometimes hardware doesn't get affected, likely due to the difference in how GPU's handle textures (Persona minimap).
-	if (PRIM->TME && (GSUtil::GetPrimClass(PRIM->PRIM) == GS_PRIM_CLASS::GS_SPRITE_CLASS || m_vt.m_eq.z) && !BuildsConsolePlane())
-	{
-		if (!PRIM->FST) // STQ's
-		{
-			const bool is_sprite = GSUtil::GetPrimClass(PRIM->PRIM) == GS_PRIM_CLASS::GS_SPRITE_CLASS;
-			// ST's have the lowest 9 bits (or greater depending on exponent difference) rounding down (from hardware tests).
-			for (int i = m_index.tail - 1; i >= 0; i--)
-			{
-				GSVertex* v = &m_vertex.buff[m_index.buff[i]];
-
-				// Only Q on the second vertex is valid
-				if (!(i & 1) && is_sprite)
-					v->RGBAQ.Q = m_vertex.buff[m_index.buff[i + 1]].RGBAQ.Q;
-
-				int T = std::bit_cast<int>(v->ST.T);
-				int Q = std::bit_cast<int>(v->RGBAQ.Q);
-				int S = std::bit_cast<int>(v->ST.S);
-				const int expS = (S >> 23) & 0xff;
-				const int expT = (T >> 23) & 0xff;
-				const int expQ = (Q >> 23) & 0xff;
-				int max_exp = std::max(expS, expQ);
-
-				u32 mask = CalcMask(expS, max_exp);
-				S &= ~mask;
-				v->ST.S = std::bit_cast<float>(S);
-				max_exp = std::max(expT, expQ);
-				mask = CalcMask(expT, max_exp);
-				T &= ~mask;
-				v->ST.T = std::bit_cast<float>(T);
-				Q &= ~0xff;
-
-				if (!is_sprite || (i & 1))
-					v->RGBAQ.Q = std::bit_cast<float>(Q);
-
-				m_vt.m_min.t.x = std::min(m_vt.m_min.t.x, (v->ST.S / v->RGBAQ.Q) * (1 << m_context->TEX0.TW));
-				m_vt.m_min.t.y = std::min(m_vt.m_min.t.y, (v->ST.T / v->RGBAQ.Q) * (1 << m_context->TEX0.TH));
-			}
-		}
-	}
+	if (RoundsTexels())
+		RoundTexels();
 
 	// Skip draw if Z test is enabled, but set to fail all pixels.
 	const bool skip_draw = (m_context->TEST.ZTE && m_context->TEST.ZTST == ZTST_NEVER);
@@ -9492,6 +9571,8 @@ void GSState::DrawRecordTail(u64 draw_serial)
 
 	if (!skip_draw)
 		Draw();
+	if (weave_watches)
+		m_weave->slots[m_weave->order[GSDrawWeave::MAX_LAYERS - 1]].plain = WeaveDrawWasPlain() && !skip_draw;
 
 	g_perfmon.Put(GSPerfMon::Draw, 1);
 	g_perfmon.Put(GSPerfMon::Prim, m_index.tail / GSUtil::GetVertexCount(PRIM->PRIM));
@@ -9570,9 +9651,151 @@ void GSState::ResetDrawBuffers()
 	for (int i=0;i<MAX_DRAW_BUFFERS;i++)
 	{
 		auto& vb=m_vertex_buffers[i];vb.head=vb.tail=vb.next=vb.xy_tail=0;
-		vb.fmm_watermark=0;vb.fmm_valid=false;vb.native_mirror.valid_mask=0;vb.native_mirror.bounds_valid=false;
+		vb.native_mirror.valid_mask=0;vb.native_mirror.bounds_valid=false;
 		m_index_buffers[i].tail=0;m_env_buffers[i]={};m_env_buffers[i].m_dirty_regs=0xffff;
 	}
+	ResetLayers();
+}
+
+// Buffers were flushed: tracking starts again when nothing is pending, else it waits for the next flush.
+void GSState::ResetLayers()
+{
+	m_layers.exact = m_layers.enabled && GSConfig.UserHacks_DrawBuffering && m_used_buffers_idx == 1 && m_index.tail == 0;
+	m_layers.pieces = 0;
+	m_layers.base_start = m_layers.base_end = 0;
+	std::fill(std::begin(m_layers.start), std::end(m_layers.start), 0u);
+	std::fill_n(m_layers.first_prim[0], 3, 0u);
+	if (m_layers.exact)
+		m_recent_buffer_switch = true; // the first primitive of the first piece is to be noted too
+}
+
+bool GSState::LayerTextureIsApart(const GSDrawBufferEnv& buf) const
+{
+	const GSDrawingEnvironment& env = buf.m_env;
+	if (!env.PRIM.TME)
+		return true;
+
+	const GSDrawingContext& ctx = env.CTXT[env.PRIM.CTXT];
+	if (ctx.TEX0.TBW == 0 || ctx.TEX1.MXL != 0)
+		return false;
+
+	const GSVector4i tex_rect(0, 0, 1 << std::min<u32>(ctx.TEX0.TW, 10), 1 << std::min<u32>(ctx.TEX0.TH, 10));
+	const u32 tex_end = GSLocalMemory::GetEndBlockAddress(ctx.TEX0.TBP0, ctx.TEX0.TBW, ctx.TEX0.PSM, tex_rect);
+	const u32 frame_start = ctx.FRAME.Block(), z_start = ctx.ZBUF.Block();
+	const GSVector4i rect = GSVector4i(0, 0, std::max(buf.draw_rect.z, 1), std::max(buf.draw_rect.w, 1));
+	const u32 frame_end = GSLocalMemory::GetEndBlockAddress(frame_start, std::max<u32>(ctx.FRAME.FBW, 1), ctx.FRAME.PSM, rect);
+	const u32 z_end = GSLocalMemory::GetEndBlockAddress(z_start, std::max<u32>(ctx.FRAME.FBW, 1), ctx.ZBUF.PSM, rect);
+
+	// A range that wraps around the end of memory is not worth telling apart.
+	if (tex_end < ctx.TEX0.TBP0 || frame_end < frame_start || z_end < z_start)
+		return false;
+	return (tex_end < frame_start || ctx.TEX0.TBP0 > frame_end) && (tex_end < z_start || ctx.TEX0.TBP0 > z_end);
+}
+
+// Every pixel the base passes gets its colour and its Z, and nothing of what was there stays.
+bool GSState::IsLayerBase(const GSDrawBufferEnv& buf) const
+{
+	const GSDrawingEnvironment& env = buf.m_env;
+	const GSDrawingContext& ctx = env.CTXT[env.PRIM.CTXT];
+	const bool all_texels_pass = !ctx.TEST.ATE || ctx.TEST.ATST == ATST_ALWAYS || (ctx.TEST.ATST == ATST_GEQUAL && ctx.TEST.AREF == 0);
+	return (!env.PRIM.ABE || (ctx.ALPHA.IsOpaque() && !env.PABE.PABE)) && !env.PRIM.AA1 && all_texels_pass &&
+		!ctx.TEST.DATE && ctx.TEST.ZTE && ctx.TEST.ZTST == ZTST_GEQUAL && !ctx.ZBUF.ZMSK && env.SCANMSK.MSK < 2 &&
+		LayerTextureIsApart(buf);
+}
+
+// A repeat tests Z against its own base, writes none, and touches only what the base has written.
+bool GSState::IsLayerRepeat(const GSDrawBufferEnv& buf) const
+{
+	const GSDrawingEnvironment& env = buf.m_env;
+	const GSDrawingContext& ctx = env.CTXT[env.PRIM.CTXT];
+	const GSDrawingEnvironment& base_env = m_env_buffers[0].m_env;
+	const GSDrawingContext& base = base_env.CTXT[base_env.PRIM.CTXT];
+	return env.PRIM.ABE && !env.PRIM.AA1 && !ctx.TEST.DATE && ctx.TEST.ZTE && ctx.TEST.ZTST == ZTST_GEQUAL && ctx.ZBUF.ZMSK &&
+		env.SCANMSK.MSK < 2 && ctx.FRAME.FBP == base.FRAME.FBP && ctx.FRAME.FBW == base.FRAME.FBW && ctx.FRAME.PSM == base.FRAME.PSM &&
+		ctx.ZBUF.ZBP == base.ZBUF.ZBP && ctx.ZBUF.PSM == base.ZBUF.PSM && !(base.FRAME.FBMSK & ~ctx.FRAME.FBMSK) &&
+		ctx.XYOFFSET.U64 == base.XYOFFSET.U64 && LayerTextureIsApart(buf);
+}
+
+// The buffer in use is about to be left: is what it got since it was entered a base piece or a true repeat of one?
+void GSState::FinishLayerPiece()
+{
+	if (!m_layers.exact)
+		return;
+
+	const int cur = m_current_buffer_idx;
+	const u32 begin = m_layers.start[cur], end = m_index.tail;
+	if (cur == 0)
+	{
+		if (end < begin + 3 || m_layers.pieces == LayeredPieces::MAX_PIECES || !IsLayerBase(m_env_buffers[0]) ||
+			GSUtil::GetPrimClass(m_env_buffers[0].m_env.PRIM.PRIM) != GS_TRIANGLE_CLASS)
+		{
+			m_layers.exact = false;
+			return;
+		}
+		m_layers.pieces++;
+		m_layers.base_start = begin;
+		m_layers.base_end = end;
+		return;
+	}
+
+	// The base goes on in one piece over primitives that got no repeat, so a repeat is the end of it.
+	const u32 count = end - begin;
+	if (end < begin || count > m_layers.base_end - m_layers.base_start || !IsLayerRepeat(m_env_buffers[cur]))
+	{
+		m_layers.exact = false;
+		return;
+	}
+
+	const GSVertex* const base_vertex = m_vertex_buffers[0].buff;
+	const u16* const base_index = m_index_buffers[0].buff + (m_layers.base_end - count);
+	const GSVertex* const vertex = m_vertex.buff;
+	const u16* const index = m_index.buff + begin;
+	u64 differs = 0;
+	for (u32 i = 0; i < count; i++)
+		differs |= base_vertex[base_index[i]].XYZ.U64 ^ vertex[index[i]].XYZ.U64;
+	if (differs)
+		m_layers.exact = false;
+}
+
+void GSState::BeginLayerPiece()
+{
+	if (!m_layers.exact)
+		return;
+
+	m_layers.start[m_current_buffer_idx] = m_index.tail;
+
+	// A piece of the first repeat is drawn before the older pieces of the second one, and only its end tells
+	// that it was other geometry. Sums come out the same in any order, so with two repeats both have to add.
+	if (m_current_buffer_idx == 2)
+	{
+		const auto adds = [](const GSDrawingEnvironment& env) {
+			const GIFRegALPHA& alpha = env.CTXT[env.PRIM.CTXT].ALPHA;
+			return alpha.A == 0 && alpha.B == 2 && alpha.D == 1 && env.COLCLAMP.CLAMP && !env.PABE.PABE;
+		};
+		m_layers.exact = adds(m_env_buffers[1].m_env) && adds(m_env);
+	}
+}
+
+// Called with the first primitive of a piece, whose last vertex has only its position in m_v yet. A repeat may
+// always join. A new base may not when it is an older piece once more: equal Z would let the waiting repeats through.
+bool GSState::LayerPieceFits(u32 n)
+{
+	if (m_current_buffer_idx != 0)
+		return true;
+	if (n != 3 || m_layers.pieces == LayeredPieces::MAX_PIECES)
+		return false;
+
+	const u32 oldest = m_env.PRIM.PRIM == GS_TRIANGLEFAN ? m_vertex.head : m_vertex.tail - 2;
+	const u32 p[3] = {m_vertex.buff[oldest].XYZ.U32[0], m_vertex.buff[m_vertex.tail - 1].XYZ.U32[0], m_v.XYZ.U32[0]};
+	for (u32 i = 0; i < m_layers.pieces; i++)
+	{
+		const u32* const q = m_layers.first_prim[i];
+		if ((p[0] == q[0] || p[0] == q[1] || p[0] == q[2]) && (p[1] == q[0] || p[1] == q[1] || p[1] == q[2]) &&
+			(p[2] == q[0] || p[2] == q[1] || p[2] == q[2]))
+			return false;
+	}
+	std::copy_n(p, 3, m_layers.first_prim[m_layers.pieces]);
+	return true;
 }
 
 void GSState::ResetDrawBufferIdx()
@@ -9598,6 +9821,7 @@ void GSState::ResetDrawBufferIdx()
 			temp_draw_rect = m_env_buffers[0].draw_rect;
 			temp_native_draw_rect = m_env_buffers[0].native_draw_rect;
 		}
+		ResetLayers();
 		return;
 	}
 
@@ -9639,10 +9863,6 @@ void GSState::ResetDrawBufferIdx()
 			if (m_vertex_buffers[entry_ptr].tail != 0)
 			{
 				memcpy(m_vertex_buffers[entry_ptr].xy, m_vertex_buffers[i].xy, sizeof(m_vertex_buffers[i].xy));
-				memcpy(m_vertex_buffers[entry_ptr].kick_ring, m_vertex_buffers[i].kick_ring, sizeof(m_vertex_buffers[i].kick_ring));
-				m_vertex_buffers[entry_ptr].fmm_acc = m_vertex_buffers[i].fmm_acc;
-				m_vertex_buffers[entry_ptr].fmm_watermark = m_vertex_buffers[i].fmm_watermark;
-				m_vertex_buffers[entry_ptr].fmm_valid = m_vertex_buffers[i].fmm_valid;
 				m_vertex_buffers[entry_ptr].xyhead = m_vertex_buffers[i].xyhead;
 				m_vertex_buffers[entry_ptr].xy_tail = m_vertex_buffers[i].xy_tail;
 			}
@@ -9666,8 +9886,6 @@ void GSState::ResetDrawBufferIdx()
 			memset(&m_env_buffers[i], 0, sizeof(GSDrawBufferEnv));
 			m_vertex_buffers[i].head = m_vertex_buffers[i].tail = m_vertex_buffers[i].next = 0;
 			m_vertex_buffers[i].xy_tail = 0;
-			m_vertex_buffers[i].fmm_watermark = 0;
-			m_vertex_buffers[i].fmm_valid = false;
 		}
 	}
 
@@ -9694,6 +9912,7 @@ void GSState::ResetDrawBufferIdx()
 		temp_draw_rect = m_env_buffers[m_current_buffer_idx].draw_rect;
 		temp_native_draw_rect = m_env_buffers[m_current_buffer_idx].native_draw_rect;
 	}
+	ResetLayers();
 }
 
 void GSState::FlushBuffers(bool flush_base_only, bool use_flush_reason, GSFlushReason flush_reason)
@@ -9821,7 +10040,6 @@ void GSState::PushBuffer()
 			{
 				const u32 src = ((m_vertex_buffers[m_current_buffer_idx].xy_tail - copy_amt) + i) & 3;
 				m_vertex.xy[i & 3] = m_vertex_buffers[m_current_buffer_idx].xy[src];
-				m_vertex.kick_ring[i & 3] = m_vertex_buffers[m_current_buffer_idx].kick_ring[src];
 				m_vertex.xy_tail++;
 
 				if (i == 0)
@@ -9830,9 +10048,6 @@ void GSState::PushBuffer()
 		}
 		else
 			m_vertex.xy_tail = 0;
-
-		m_vertex.fmm_watermark = 0;
-		m_vertex.fmm_valid = false;
 
 		m_current_buffer_idx = m_used_buffers_idx;
 		m_backed_up_ctx=-1;
@@ -9935,7 +10150,8 @@ bool GSState::CanBufferNewDraw()
 
 			if (i != m_current_buffer_idx)
 			{
-				if (i != ((m_current_buffer_idx + 1) % m_used_buffers_idx))
+				FinishLayerPiece();
+				if (!m_layers.exact && i != ((m_current_buffer_idx + 1) % m_used_buffers_idx))
 				{
 					if (i == 1 && !m_env_buffers[i].draw_rect.eq(m_env_buffers[0].draw_rect))
 					{
@@ -9990,7 +10206,6 @@ bool GSState::CanBufferNewDraw()
 					{
 						const u32 src = ((m_vertex_buffers[m_current_buffer_idx].xy_tail - copy_amt) + i) & 3;
 						m_vertex.xy[m_vertex.xy_tail & 3] = m_vertex_buffers[m_current_buffer_idx].xy[src];
-						m_vertex.kick_ring[m_vertex.xy_tail & 3] = m_vertex_buffers[m_current_buffer_idx].kick_ring[src];
 						m_vertex.xy_tail++;
 
 						if (i == 0)
@@ -10005,7 +10220,7 @@ bool GSState::CanBufferNewDraw()
 					m_vertex.xy_tail = 0;
 
 				m_current_buffer_idx = i;
-
+				BeginLayerPiece();
 			}
 
 			m_dirty_gs_regs = 0;
@@ -10033,7 +10248,9 @@ bool GSState::CanBufferNewDraw()
 							 cur_context.ALPHA.IsOpaque() || (cur_context.ALPHA.C == 2 && cur_context.ALPHA.FIX > 120))))
 		return false;
 
+	FinishLayerPiece();
 	PushBuffer();
+	BeginLayerPiece();
 
 	return true;
 }
@@ -10127,8 +10344,17 @@ __noinline bool GSState::CheckOverlapVertsSlow(u32 n)
 	{
 		m_recent_buffer_switch = false;
 
+		if (m_used_buffers_idx == 1 && m_layers.exact)
+			LayerPieceFits(n);
+
 		if (m_used_buffers_idx > 1)
 		{
+			if (m_layers.exact)
+				return !LayerPieceFits(n);
+			// Bases already went ahead of their repeats, so nothing may join them after one that is not a repeat.
+			if (!m_layers.exact && m_layers.pieces > 1 && m_current_buffer_idx == 0)
+				return true;
+
 			const GSVertex* v = &m_vertex.buff[0];
 			GSVector2i cur_verts[3];
 
@@ -10251,7 +10477,11 @@ __noinline bool GSState::CheckOverlapVertsSlow(u32 n)
 template<u32 prim> void GSState::BeforeBufferedVertex()
 {
     if constexpr(prim!=GS_INVALID)
-        if(CheckOverlapVerts(NumIndicesForPrim(prim))) Flush(GSFlushReason::AUTOFLUSH);
+        if(CheckOverlapVerts(NumIndicesForPrim(prim)))
+        {
+            Flush(GSFlushReason::AUTOFLUSH);
+            CheckOverlapVerts(NumIndicesForPrim(prim)); // the same primitive now begins the first piece
+        }
 }
 template<u32 prim> void GSState::FinishBufferedVertex(u32 previous_tail,u64 previous_serial)
 {
@@ -10259,13 +10489,10 @@ template<u32 prim> void GSState::FinishBufferedVertex(u32 previous_tail,u64 prev
     constexpr u32 n=NumIndicesForPrim(prim);
     constexpr int primclass=GSUtil::GetPrimClass(prim);
     if(m_index.tail<n || (m_index.tail==previous_tail && ParseDrawSerial()==previous_serial))return;
-    GSVector4i bbox=GSVector4i::zero();
-    for(u32 i=0;i<n;i++)
-    {
-        const auto& v=m_vertex.buff[m_index.buff[m_index.tail-n+i]];
-        const GSVector4i xy=(GetVertexXY(v)-m_xyof).xyxy();
-        bbox=i==0?xy:bbox.runion(xy);
-    }
+    // The window positions the primitive was accepted with, as chunks take them: XYOFFSET may have moved since.
+    GSVector4i bbox=m_vertex.xy[(m_vertex.xy_tail-1)&3];
+    for(u32 i=1;i<n;i++)
+        bbox=bbox.runion(prim==GS_TRIANGLEFAN&&i==2?m_vertex.xyhead:m_vertex.xy[(m_vertex.xy_tail-1-i)&3]);
     const bool aa1=PRIM->AA1 && IsCoverageAlphaSupported();
     bbox=GSVertexKernels::RoundCullRect<primclass>(bbox,m_cull_grid,aa1);
     const auto rect=GSVertexKernels::PrimNativeDrawRectOrNone<primclass>(bbox);
@@ -10312,6 +10539,8 @@ void GSState::BufferedPackedLayout(const GIFPackedReg* r,u32 size)
         }
     }
     if constexpr(GSVertexKernels::LayoutIsContiguousTriple(layout)) m_q=r[size-3].STQ.Q;
+    if constexpr(layout==GSVertexKernels::PackedLayout::PairUVXYZ2 || layout==GSVertexKernels::PackedLayout::UvTripleXYZF2)
+        if(GSConfig.UserHacks_ForceEvenSpritePosition)m_isPackedUV_HackFlag=true;
 }
 template<u32 prim,GSCarryingVertex::Layout layout,bool auto_flush>
 constexpr GSState::GIFPackedRegHandlerC GSState::BufferedCarryingHandlerOrNull()

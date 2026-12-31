@@ -196,7 +196,7 @@ static u32 findOp(const char* name)
 		if (!std::strcmp(kIntOps[i].name, name)) return i;
 	return 0;
 }
-static const u32 kSubIdx = findOp("SUB"), kDsubIdx = findOp("DSUB");
+static const u32 kSubIdx = findOp("SUB"), kDsubIdx = findOp("DSUB"), kQfsrvIdx = findOp("QFSRV");
 
 // Independent model of the six overflow-checking arithmetic ops as the x86 JIT executes them: upstream x86 iR5900Arit.cpp:17 ("TODO:
 // overflow checks") and iR5900AritImm.cpp recADDI_/recDADDI_ emit a plain add/sub, so ADD/SUB/ADDI/DADD/DSUB/DADDI never trap and
@@ -300,7 +300,9 @@ static void runIntRand()
 			if (!onlyMatch(gname)) continue;
 			gBegin(gname);
 			Rng r(baseSeed() * 0x9e3779b1ull + op * 7919ull + variant * 104729ull + 17);
-			for (u32 k = 0; k < perOp; ++k)
+			// QFSRV has a way of its own for every amount, for $zero on either side and for registers beside each other.
+			const u32 cases = op == kQfsrvIdx ? perOp * 20 : perOp;
+			for (u32 k = 0; k < cases; ++k)
 			{
 				IntCase c;
 				c.constVariant = variant != 0;

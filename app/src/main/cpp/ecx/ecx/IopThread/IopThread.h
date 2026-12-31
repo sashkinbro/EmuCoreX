@@ -20,8 +20,10 @@
 //   Any thread: PostHostCommand, TryPostHostCommand, IsHostCommandDone, ReapplyFpcr, and the accessors.
 //
 // The EE has three waits: CheckLag (the lag bound), ScopedHold (the holds) and PostE2I (a full queue).
-// None of them sleeps in the emulation path. Each spins with the CPU's yield hint, empties the
-// IOP-to-EE queue and runs CallOnEE functions on every iteration. The lag wait and the E2I-full wait
+// None of them sleeps in the kernel in the emulation path. Each empties the IOP-to-EE queue and runs
+// CallOnEE functions on every iteration. The lag wait and the wait for a hold sleep in WFE on the line
+// of iop_pos and held_gen between iterations (PostI2E ends that sleep as well); the third spins with
+// the CPU's yield hint. The lag wait and the E2I-full wait
 // ask Params::should_stop every kSpinCheckInterval iterations; a hold never gives up (see ScopedHold).
 // A ScopedHold of kind Lifecycle may fall back to short sleeps after SPIN_TIME_NS, because pause,
 // savestate and reset are not on the emulation path.
@@ -165,6 +167,8 @@ namespace IopThread
 
 	/// How many iterations a spin makes between asking Params::should_stop and waking a parked IOP.
 	inline constexpr u32 kSpinCheckInterval = 1024;
+	/// The same for the lag wait, whose iterations are WFE sleeps (up to one period of the event stream).
+	inline constexpr u32 kSleepCheckInterval = 16;
 	static_assert((kSpinCheckInterval & (kSpinCheckInterval - 1)) == 0);
 
 	/// What hold_target holds when no hold is requested. No EE cycle reaches it.
@@ -215,6 +219,10 @@ namespace IopThread
 		/// unless an item is due at the end of the slice, an IOP event is pending or the EE is
 		/// spinning. 0, the default, runs whenever there is budget.
 		s32 min_slice = 0;
+
+		/// The lag wait and the wait for a hold sleep in WFE until the IOP publishes, posts to the EE or the event stream fires,
+		/// instead of polling. The wait is as long either way; asleep, the EE's core uses no power for it.
+		bool lag_wait_sleeps = true;
 
 		/// Where the clocks start: the EE's cycle (the first watermark) and the IOP's position.
 		u64 start_ee_cycle = 0;
@@ -586,7 +594,7 @@ namespace IopThread
 		IopThreadMode m_mode = IopThreadMode::Off;
 		s64 m_lag = 0;
 		s64 m_min_slice = 0;
-		u64 m_idle_spin_ns = 0;
+		u64 m_idle_spin_ticks = 0; // Params::idle_spin_ns
 		bool m_use_membarrier = false; // the IOP's half of the sleep handshake
 
 		Threading::Thread m_thread;
@@ -666,7 +674,7 @@ namespace IopThread
 		// under a hold or while stopped.
 		alignas(kChannelLineSize) u64 m_iop_pos = 0;
 		detail::Counter m_slices, m_items_applied, m_parks, m_holds_entered, m_calls_posted, m_calls_cancelled;
-		detail::Counter m_i2e_full_waits, m_kicks_applied, m_idle_waits, m_idle_ns;
+		detail::Counter m_i2e_full_waits, m_kicks_applied, m_idle_waits, m_idle_ticks;
 	};
 
 	/// A full stop of the IOP, for the EE thread to touch IOP state safely. Re-entrant.

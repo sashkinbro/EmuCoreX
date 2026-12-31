@@ -31,6 +31,25 @@ void GSDeviceVK::TestBlendConstant(void (*check)(bool, const char*))
         c.ps.blend_c = 2; c.ps.no_color1 = true; c.cb_ps.TA_MaxDepth_Af.a = -99.0f;
         return c;
     };
+    {
+        const auto writes = [](bool zwe, bool discards, bool second, bool second_zwe) {
+            GSHWDrawConfig c{};
+            c.depth.zwe = zwe;
+            c.ps.atst = discards ? GSShader::PS_ATST::GEQUAL : GSShader::PS_ATST::NONE;
+            c.alpha_second_pass.enable = second;
+            c.alpha_second_pass.depth.zwe = second_zwe;
+            c.alpha_second_pass.ps = c.ps;
+            c.WriteDepthFromDiscardingShaders();
+            return c.ps.zwrite | c.alpha_second_pass.ps.zwrite << 1;
+        };
+        bool exact = true;
+        for (u32 i = 0; i < 16; ++i)
+        {
+            const bool zwe = i & 1, discards = i & 2, second = i & 4, second_zwe = i & 8;
+            exact &= writes(zwe, discards, second, second_zwe) == ((zwe && discards) | (second && second_zwe && discards) << 1);
+        }
+        check(exact, "Adreno 8xx: exactly the passes that write depth and may drop pixels write it from the shader");
+    }
     const auto bytes = [](const GSHWDrawConfig& c) {
         std::array<u8,sizeof(c)> out; std::memcpy(out.data(), &c, out.size()); return out;
     };
@@ -107,6 +126,58 @@ void GSDeviceVK::TestBlendConstant(void (*check)(bool, const char*))
     check(eligible && positive>0, "AF actual adapter maps eligible fixed factors outputs uniform and required source1 selector exactly");
     check(forbidden && negative>0, "AF actual adapter rejects absent dual source PABE output ownership limits and irrelevant blends");
     check(untouched, "AF route changes no config bytes on every Mali default or other rejected case");
+    {
+        // The pass that writes alpha picks it by the second output, the other leaves it alone, and a
+        // pass that reads the second output has one. how: 0 no blend, 1 one pass, 2 the second of two
+        // writes alpha, 3 the first of two does.
+        bool picks=true,has_output=true,others=true;
+        for(u32 how=0;how<4;++how)
+        {
+            GSHWDrawConfig c{};
+            c.ps.no_color1=false;c.blend_multi_pass.no_color1=true;
+            if(how)c.blend=GSHWDrawConfig::BlendState(true,GSDevice::DST_COLOR,GSDevice::CONST_ONE,GSDevice::OP_ADD,
+                how==2?GSDevice::CONST_ZERO:GSDevice::CONST_ONE,how==2?GSDevice::CONST_ONE:GSDevice::CONST_ZERO,false,0);
+            if(how>=2)
+            {
+                c.blend_multi_pass.enable=true;
+                c.blend_multi_pass.blend=GSHWDrawConfig::BlendState(true,GSDevice::DST_COLOR,GSDevice::CONST_ONE,GSDevice::OP_ADD,
+                    how==2?GSDevice::CONST_ONE:GSDevice::CONST_ZERO,how==2?GSDevice::CONST_ZERO:GSDevice::CONST_ONE,false,0);
+            }
+            const auto was=c;
+            SelectAlphaBySecondOutput(c);
+            const auto& writes=how==2?c.blend_multi_pass.blend:c.blend;
+            const auto& other=how==2?c.blend:c.blend_multi_pass.blend;
+            const auto& other_was=how==2?was.blend:was.blend_multi_pass.blend;
+            picks&=writes.enable&&writes.src_factor_alpha==GSDevice::SRC1_ALPHA&&writes.dst_factor_alpha==GSDevice::INV_SRC1_ALPHA;
+            others&=other.key==other_was.key&&(!how||(writes.src_factor==GSDevice::DST_COLOR&&writes.dst_factor==GSDevice::CONST_ONE));
+            has_output&=!(ReadsSecondOutput(c.blend)&&c.ps.no_color1)&&
+                !(ReadsSecondOutput(c.blend_multi_pass.blend)&&c.blend_multi_pass.no_color1);
+        }
+        // Two passes over the same pixels: both pass the same tests, and what the draw writes is written once.
+        bool same_pixels=true,written=true;
+        for(u32 key=0;key<128;++key)for(u32 own=1;own<4;++own)for(u32 there=0;there<4;++there)for(u32 stencil=0;stencil<2;++stencil)
+        {
+            GSHWDrawConfig::DepthStencilSelector dss(static_cast<u8>(key));
+            u32 z=there,s=stencil;
+            const auto draw=[&](GSHWDrawConfig::DepthStencilSelector d) {
+                const bool passes=(d.ztst==ZTST_ALWAYS||(d.ztst==ZTST_GEQUAL&&own>=z)||(d.ztst==ZTST_GREATER&&own>z))&&(!d.date||s==1);
+                if(passes&&d.zwe)z=own;
+                if(passes&&d.date&&d.date_one)s=0;
+                return passes;
+            };
+            const bool once=draw(dss);
+            const u32 once_z=z,once_s=s;
+            z=there;s=stencil;
+            same_pixels&=draw(dss.BeforeAnotherPass())==once;
+            same_pixels&=draw(dss)==once;
+            written&=z==once_z&&s==once_s;
+        }
+        check(same_pixels,"a blend of two passes draws the same pixels in both");
+        check(written,"a blend of two passes leaves the depth and the stencil of one");
+        check(picks,"alpha test RGB_ONLY picks alpha by the second output in the pass that writes alpha");
+        check(others,"alpha test RGB_ONLY leaves the colour factors and the other pass alone");
+        check(has_output,"alpha test RGB_ONLY never blends by a second output the pass does not have");
+    }
     DrawInputs input; input.broken_blend_constant=true; input.blend_c=2;
     input.blend_factor_in_alpha=true;
     check(!CanRouteFixedFactorToSecondOutput(make().blend,input), "AF pure policy rejects upstream alpha-output substitution even though local core does not implement it");

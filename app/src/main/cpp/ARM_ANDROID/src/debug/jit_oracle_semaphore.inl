@@ -70,6 +70,33 @@ struct UserspaceSemaphoreOracle
             }
         }
 
+        // One consumer that takes all there is at once, and sleeps where there is nothing.
+        {
+            UserspaceSemaphore sem;
+            constexpr int POSTS = 200000;
+            std::thread producer([&] {
+                for (int i = 0; i < POSTS; ++i)
+                {
+                    sem.Post();
+                    if (i % 5000 == 0)
+                        std::this_thread::sleep_for(std::chrono::microseconds(200));
+                }
+            });
+            int taken = 0;
+            u32 batches = 0, waits = 0;
+            while (taken < POSTS)
+            {
+                if (const int some = sem.TryTakeAll())
+                    taken += some, ++batches;
+                else
+                    sem.Wait(), ++taken, ++waits;
+            }
+            producer.join();
+            std::printf("SEMAPHORE taken all at once: %d of %d in %u batches and %u waits\n", taken, POSTS, batches, waits);
+            check(taken == POSTS && sem.m_counter.load() == 0 && sem.TryTakeAll() == 0 && !sem.m_sema.TryWait() && batches && waits,
+                "semaphore whoever takes all at once gets every permit once");
+        }
+
         // Several producers can publish into one batch semaphore concurrently.
         // Repeated rounds exercise consumers already blocked and posts in flight.
         for (u32 round = 0; round < 32; ++round)

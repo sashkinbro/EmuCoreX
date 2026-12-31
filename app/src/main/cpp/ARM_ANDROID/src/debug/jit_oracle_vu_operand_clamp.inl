@@ -165,7 +165,7 @@ void VUInputFlushCodegenTests()
                                 oakSetAsmPtr(SysMemory::GetEERec() + 0x2000000 + reference * 0x1000, 0x1000);
                                 u8* entry = oakStartBlock();
                                 oakAsm->SUB(oak::util::SP, oak::util::SP, 16);
-                                oakAsm->STR(oak::util::X26, oak::util::SP);
+                                oakAsm->STR(OAK_XVUCLAMP, oak::util::SP);
                                 oakMoveAddressToReg(OAK_XVUCLAMP, &g_cpuRegistersPack.mVUglob);
                                 oak::Label loop;
                                 oakAsm->l(loop);
@@ -176,7 +176,7 @@ void VUInputFlushCodegenTests()
                                 oakAsm->ADD(oak::util::X1, oak::util::X1, 16);
                                 oakAsm->SUBS(oak::util::W2, oak::util::W2, 1);
                                 oakAsm->B(oak::Cond::NE, loop);
-                                oakAsm->LDR(oak::util::X26, oak::util::SP);
+                                oakAsm->LDR(OAK_XVUCLAMP, oak::util::SP);
                                 oakAsm->ADD(oak::util::SP, oak::util::SP, 16);
                                 oakAsm->RET();
                                 oakEndBlock();

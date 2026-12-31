@@ -42,7 +42,7 @@ namespace vuaot::persist
 	// The meaning of a record: what a root (PC, key) and a read set stand for, and what region code
 	// assumes of microVU (its boundary state, the bail record, the placeholders). Bump it with any
 	// change to them.
-	constexpr u32 kVuAotAbiVersion = 3; // local native end tails and job ProgramCounters target
+	constexpr u32 kVuAotAbiVersion = 4; // 4: the clamp constants are at X29; 3: local native end tails and job ProgramCounters target
 
 	constexpr u32 kMicroWords = 0x4000 / 4;
 	constexpr u32 kReadBitmapBytes = kMicroWords / 8;

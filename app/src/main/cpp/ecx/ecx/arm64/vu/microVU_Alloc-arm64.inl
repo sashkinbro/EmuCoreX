@@ -37,6 +37,15 @@ __fi static void mVUSetBitSFLAG_emit_oaknut(oak::WReg dst, oak::WReg src, u32 bi
 	oakAsm->l(skip);
 }
 
+// Whether anything is set in each of the four groups of four lanes: ZS, SS in bits 0, 1 and Z, S in bits 8, 9.
+__fi static void mVUFoldSFLAGGroups_emit_oaknut(oak::WReg dst, oak::WReg src)
+{
+	oakAsm->ORR(dst, src, src, oak::LogShift::LSR, 1);
+	oakAsm->ORR(dst, dst, dst, oak::LogShift::LSR, 2); // bit 0 of a group: any of its four
+	oakAsm->AND(dst, dst, 0x11111111); // (what is above does not get down to them)
+	oakAsm->ORR(dst, dst, dst, oak::LogShift::LSR, 3); // (the groups' bits go in pairs)
+}
+
 // Convert the four denormalized lane groups into the four aggregate bits in
 // the architectural status flag. This code is emitted into hot VU blocks, so
 // keep it branchless: the old TST/B/ORR sequence added four runtime branches
@@ -47,20 +56,23 @@ __fi static void mVUNormalizeSFLAGGroups_emit_oaknut(oak::WReg dst, oak::WReg sr
 	pxAssert(dst.index() != OAK_WSCRATCH.index());
 	pxAssert(src.index() != OAK_WSCRATCH.index());
 
-	oakAsm->TST(src, 0x0f00);
-	oakAsm->CSET(dst, oak::Cond::NE);
+	mVUFoldSFLAGGroups_emit_oaknut(OAK_WSCRATCH, src);
+	oakAsm->UBFX(dst, OAK_WSCRATCH, 8, 2);
+	oakAsm->BFI(dst, OAK_WSCRATCH, 6, 2);
+}
 
-	oakAsm->TST(src, 0xf000);
-	oakAsm->CSET(OAK_WSCRATCH, oak::Cond::NE);
-	oakAsm->ORR(dst, dst, OAK_WSCRATCH, oak::LogShift::LSL, 1);
+// The whole architectural word: the groups, and the O/U/I/D bits with their sticky ones from bit 16 on.
+// Bits 20 and 21 of the denormalized word, which would come where ZS and SS go, are never set.
+__fi static void mVUNormalizeSFLAG_emit_oaknut(oak::WReg dst, oak::WReg src)
+{
+	pxAssert(dst.index() != src.index());
+	pxAssert(dst.index() != OAK_WSCRATCH.index());
+	pxAssert(src.index() != OAK_WSCRATCH.index());
 
-	oakAsm->TST(src, 0x000f);
-	oakAsm->CSET(OAK_WSCRATCH, oak::Cond::NE);
-	oakAsm->ORR(dst, dst, OAK_WSCRATCH, oak::LogShift::LSL, 6);
-
-	oakAsm->TST(src, 0x00f0);
-	oakAsm->CSET(OAK_WSCRATCH, oak::Cond::NE);
-	oakAsm->ORR(dst, dst, OAK_WSCRATCH, oak::LogShift::LSL, 7);
+	mVUFoldSFLAGGroups_emit_oaknut(OAK_WSCRATCH, src);
+	oakAsm->LSR(dst, src, 14);
+	oakAsm->BFXIL(dst, OAK_WSCRATCH, 8, 2);
+	oakAsm->BFI(dst, OAK_WSCRATCH, 6, 2);
 }
 
 __fi void setBitSFLAG(int reg, int regT, int bitTest, int bitSet)
@@ -116,13 +128,13 @@ __ri void mVUallocSFLAGc(int reg, int regT, int fInstance)
 {
 	recBeginOaknutEmit();
 	const oak::WReg dst = oakWRegister(reg);
-	const oak::WReg tmp = oakWRegister(regT);
-	oakAsm->MOV(tmp, oakWRegister(getFlagRegId(fInstance)));
-
-	mVUNormalizeSFLAGGroups_emit_oaknut(dst, tmp);
-	oakAsm->AND(tmp, tmp, 0xffff0000);
-	oakAsm->LSR(tmp, tmp, 14);
-	oakAsm->ORR(dst, dst, tmp);
+	oak::WReg src = oakWRegister(getFlagRegId(fInstance));
+	if (src.index() == dst.index())
+	{
+		oakAsm->MOV(oakWRegister(regT), src);
+		src = oakWRegister(regT);
+	}
+	mVUNormalizeSFLAG_emit_oaknut(dst, src);
 	recEndOaknutEmit();
 }
 

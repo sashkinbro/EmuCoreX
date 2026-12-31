@@ -16,6 +16,7 @@
 #define MODE_WRITE       2
 #define MODE_CALLEESAVED  0x20 // can't flush reg to mem
 #define MODE_COP2 0x40 // don't allow using reserved VU registers
+#define MODE_LOW32 0x80 // with MODE_READ: the reader looks at the low 32 bits only
 
 #define PROCESS_EE_XMM 0x01
 
@@ -62,6 +63,8 @@ enum xmminfo : u16
 	XMMINFO_WRITEACC = 0x400,
 	XMMINFO_WRITET = 0x800,
 
+	XMMINFO_LOW32 = 0x100, // reads only the low 32 bits of its operands
+
 	XMMINFO_64BITOP = 0x1000,
 	XMMINFO_FORCEREGS = 0x2000,
 	XMMINFO_FORCEREGT = 0x4000,
@@ -79,7 +82,10 @@ enum x86type : u8
 	X86TYPE_VIREG = 3,
 	X86TYPE_PCWRITEBACK = 4,
 	X86TYPE_PSX = 5,
-	X86TYPE_PSX_PCWRITEBACK = 6
+	X86TYPE_PSX_PCWRITEBACK = 6,
+	// The numbers in between are XMMTYPE_ ones, and EEINST keeps both kinds in the same fields.
+	X86TYPE_POINTER = 9, // where a guest register points to in this process, see recHostPointer
+	X86TYPE_POINTER16 = 10, // the same rounded down to 16 bytes
 };
 
 struct _x86regs
@@ -91,15 +97,72 @@ struct _x86regs
 	u8 type; // X86TYPE_
 	u8 looppin;
 	u16 counter;
-	u32 extra; // extra info assoc with the reg
+	u32 low32; // the upper half does not hold the sign of the lower one yet (_finishLow32X86reg)
 };
 
 extern thread_local _x86regs x86regs[iREGCNT_GPR], s_saveX86regs[iREGCNT_GPR];
 
+// EE registers that keep a host register of their own through all blocks, calls and returns. At a block boundary only the
+// host register is right: the memory may hold an older value. Whatever calls C++ code that may look at guest registers between
+// two blocks needs recStoreEePins before and recLoadEePins after it. Inside a block the allocator treats such a register like any other, except that
+// it lives nowhere else and its host register takes nothing else. The last four are registers that C++ code changes: a flush
+// for a call inside a block writes them to memory, and the end of the block loads them again.
+struct EePin
+{
+	u8 guest;
+	u8 host;
+};
+static constexpr EePin kEePins[] = {{29, 25}, {16, 28}, {4, 22}, {2, 23}, {31, 26}, // sp, s0, a0, v0, ra
+	{3, 15}, {5, 14}, {17, 13}, {18, 12}}; // v1, a1, s1, s2
+extern int g_eePinCount; // how many of them are in use; changes only when the whole code is dropped
+extern thread_local bool g_noEePins; // this thread is building code that is not EE code
+
+// The IOP builds its code with the same allocator, on its own thread or inside an event of the EE. It keeps nothing for the
+// EE: its unaligned loads and stores alone need three of the registers which the pins would take away.
+struct ScopedNoEePins
+{
+	const bool saved = g_noEePins;
+	ScopedNoEePins() { g_noEePins = true; }
+	~ScopedNoEePins() { g_noEePins = saved; }
+	ScopedNoEePins(const ScopedNoEePins&) = delete;
+	ScopedNoEePins& operator=(const ScopedNoEePins&) = delete;
+};
+
+static __fi int _eePinHost(int guest)
+{
+	if (g_noEePins)
+		return -1;
+	for (int p = 0; p < g_eePinCount; ++p)
+	{
+		if (kEePins[p].guest == guest)
+			return kEePins[p].host;
+	}
+	return -1;
+}
+
+static __fi bool _isEePinHost(int host)
+{
+	if (g_noEePins)
+		return false;
+	for (int p = 0; p < g_eePinCount; ++p)
+	{
+		if (kEePins[p].host == host)
+			return true;
+	}
+	return false;
+}
+
 bool _isAllocatableX86reg(int x86reg);
 void _initX86regs();
 int _getFreeX86reg(int mode, int type = X86TYPE_TEMP);
+bool _hasFreeX86reg(); // without evicting another one
+void _dropPointers(int reg); // the guest register changes
 int _allocX86reg(int type, int reg, int mode);
+
+// The 32-bit instructions of the EE sign-extend their results, but the upper half is often never read. After an instruction
+// that left a 32-bit result in a host register of a GPR this either extends it at once or notes that it is still to be done:
+// whoever reads all of the register, or stores it, gets it extended first.
+void _finishLow32X86reg(int x86reg);
 int _checkX86reg(int type, int reg, int mode);
 bool _hasX86reg(int type, int reg, int required_mode = 0);
 void _addNeededX86reg(int type, int reg);
@@ -107,7 +170,7 @@ void _clearNeededX86regs();
 void _freeX86reg(int x86reg);
 void _freeX86regWithoutWriteback(int x86reg);
 void _freeX86regs();
-void _flushX86regs(bool skip_looppins = false);
+void _flushX86regs(bool skip_pins = false); // registers that stay in their host registers past the end of the block
 bool _isLoopPinnedGPR(int gprreg);
 void _flushConstRegs(bool delete_const);
 void _flushConstReg(int reg);
@@ -138,7 +201,9 @@ enum : int
 	COP2_CONST_MIN = 36, // its negative
 	COP2_CONST_CLIP = 37, // bit weights of VCLIP
 	COP2_VF_STICKY = 38, // sign and zero of the FMAC results whose flags are still to be committed, see COP2LazyFlagPass
+	COP2_CONST_SIGN = 39, // the sign bit in every lane
 	COP2_CLAMPED_VF = 40, // + VF number: a copy of that VF without Inf and NaN
+	COP2_CONST_NAN = 75, // the NaN ARM makes of an invalid operation, in every lane
 };
 
 // lo and hi regs
@@ -170,7 +235,7 @@ struct _xmmregs
 	u8 type;
 	u8 mode;
 	u8 needed;
-	u8 finite; // XMMTYPE_VFREG: lanes that cannot be Inf or NaN, X in bit 0. Cleared whenever the value may change.
+	u8 finite; // XMMTYPE_VFREG, FPREG and FPACC: lanes that cannot be Inf or NaN, X in bit 0. Cleared whenever the value may change.
 	u16 counter;
 };
 
@@ -232,6 +297,10 @@ void _flushXMMregs();
 #define EEINST_LASTUSE   8 // if var isn't written/read anymore
 #define EEINST_XMM    0x20 // var will be used in ARM64 vector ops
 #define EEINST_USED   0x40
+// HI and LO only: this half is written again before anything reads it, whatever way the block goes on.
+#define EEINST_HILO_DEAD_LOW  0x02
+#define EEINST_HILO_DEAD_HIGH 0x04
+#define EEINST_HILO_DEAD (EEINST_HILO_DEAD_LOW | EEINST_HILO_DEAD_HIGH)
 
 #define EEINST_COP2_DENORMALIZE_STATUS_FLAG 0x100
 #define EEINST_COP2_NORMALIZE_STATUS_FLAG 0x200
@@ -298,6 +367,13 @@ static __fi bool EEINST_VIUSEDTEST(u32 reg)
 static __fi bool EEINST_LIVETEST(u32 reg)
 {
 	return EE_WRITE_DEAD_VALUES || ((g_pCurInstInfo->regs[reg] & EEINST_LIVE) != 0);
+}
+
+/// Returns true if one of the halves (EEINST_HILO_DEAD_*) of HI or LO may still be read. EEINST_LIVE cannot tell: a write of
+/// the low half clears it for both.
+static __fi bool EEINST_HILO_WANTED(u32 reg, u32 halves)
+{
+	return (~g_pCurInstInfo->regs[reg] & halves) != 0;
 }
 
 /// Returns true if the register can be renamed into another.

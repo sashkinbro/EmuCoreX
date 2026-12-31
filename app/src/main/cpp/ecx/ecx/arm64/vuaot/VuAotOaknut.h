@@ -6,6 +6,8 @@
 #include "common/EcxDefs.h"
 #include "VuAotConstants.h"
 #include <oaknut/oaknut.hpp>
+#include <algorithm>
+#include <atomic>
 #include <memory>
 #include <stdexcept>
 #include <type_traits>
@@ -169,8 +171,49 @@ namespace vuaot
 			size_t capacity_;
 			void Check(size_t n = 32) const
 			{
-				if (static_cast<size_t>(Cursor() - begin_) + n > capacity_)
+				if (static_cast<size_t>(At() - begin_) + n > capacity_)
 					throw std::runtime_error("VU AOT code buffer exhausted");
+			}
+			// The last load and the last store by a plain offset. When the next instruction is another one of the same kind right
+			// beside it in memory, the two become one LDP or STP. Nobody may have asked where the code stood between them.
+			struct Access
+			{
+				u8* at = nullptr;
+				int bits = 0, reg = 0, base = 0;
+				bool vector = false;
+				int64_t offset = 0;
+			};
+			mutable Access load_, store_;
+			template <class R>
+			bool Pair(Access& last, bool store, R r, const MemOperand& m)
+			{
+				const int bits = static_cast<int>(r.bitsize()), size = bits / 8;
+				const bool vector = !std::is_base_of_v<oaknut::RReg, R>;
+				const int reg = r.index(), base = m.base.index();
+				const int64_t low = std::min(last.offset, m.offset);
+				if (!last.at || last.at + 4 != At() || last.bits != bits || last.vector != vector || last.base != base ||
+					last.offset - m.offset != (low == m.offset ? size : -size) || low > 63 * size || low < -64 * size ||
+					(!store && (last.reg == reg || (!vector && last.reg == base))) || AccessPairs::mutation == 1)
+				{
+					last = {At(), bits, reg, base, vector, m.offset};
+					return false;
+				}
+				cg_->set_wptr(reinterpret_cast<u32*>(last.at));
+				const int first = (low == m.offset) != (AccessPairs::mutation == 2) ? reg : last.reg, second = (low == m.offset) != (AccessPairs::mutation == 2) ? last.reg : reg;
+				const auto emit = [&](auto a, auto b) {
+					if (store)
+						cg_->STP(a, b, m.base, low);
+					else
+						cg_->LDP(a, b, m.base, low);
+				};
+				if (vector && bits == 128) emit(oaknut::QReg{first}, oaknut::QReg{second});
+				else if (vector && bits == 64) emit(oaknut::DReg{first}, oaknut::DReg{second});
+				else if (vector) emit(oaknut::SReg{first}, oaknut::SReg{second});
+				else if (bits == 64) emit(oaknut::XReg{first}, oaknut::XReg{second});
+				else emit(oaknut::WReg{first}, oaknut::WReg{second});
+				last.at = nullptr;
+				AccessPairs::made.fetch_add(1, std::memory_order_relaxed);
+				return true;
 			}
 
 		public:
@@ -187,14 +230,25 @@ namespace vuaot
 				, capacity_(size)
 			{
 			}
-			u8* Cursor() const { return cg_->wptr<u8*>(); }
+			u8* At() const { return cg_->wptr<u8*>(); }
+			// where the next instruction goes: from here on somebody counts on it
+			u8* Cursor() const
+			{
+				load_.at = store_.at = nullptr;
+				return At();
+			}
 			size_t GetSizeOfCodeGenerated() const { return Cursor() - begin_; }
 			oaknut::CodeGenerator& Raw()
 			{
 				Check();
+				Cursor();
 				return *cg_;
 			}
-			void Bind(Label* l) { cg_->l(*l); }
+			void Bind(Label* l)
+			{
+				Cursor();
+				cg_->l(*l);
+			}
 			void B(Label* l)
 			{
 				Check();
@@ -300,6 +354,12 @@ namespace vuaot
 				cg_->CSEL(a...);
 			}
 			template <class... A>
+			void Cinc(A... a)
+			{
+				Check();
+				cg_->CINC(a...);
+			}
+			template <class... A>
 			void Cset(A... a)
 			{
 				Check();
@@ -364,6 +424,12 @@ namespace vuaot
 			{
 				Check();
 				cg_->FDIV(a...);
+			}
+			template <class... A>
+			void Fmax(A... a)
+			{
+				Check();
+				cg_->FMAX(a...);
 			}
 			template <class... A>
 			void Fmaxnm(A... a)
@@ -496,6 +562,12 @@ namespace vuaot
 			{
 				Check();
 				cg_->UZP1(a...);
+			}
+			template <class... A>
+			void Bfi(A... a)
+			{
+				Check();
+				cg_->BFI(a...);
 			}
 			template <class... A>
 			void Bfxil(A... a)
@@ -746,6 +818,12 @@ namespace vuaot
 				Check();
 				cg_->MOVI(d, v, oaknut::LslSymbol::LSL, n);
 			}
+			// v << n with ones below it
+			void MoviOnes(oaknut::VReg_4S d, u32 v, int n)
+			{
+				Check();
+				cg_->MOVI(d, v, oaknut::MslSymbol::MSL, n);
+			}
 			void Movi(oaknut::VReg_2D d, u64 v)
 			{
 				Check();
@@ -813,8 +891,11 @@ namespace vuaot
 				Check();
 				if (m.index >= 0)
 					cg_->LDR(r, m.base, oaknut::XReg{m.index});
-				else if (m.offset >= 0 && m.offset < 4096 && m.offset % (r.bitsize() / 8) == 0)
-					cg_->LDR(r, m.base, m.offset);
+				else if (m.offset >= 0 && m.offset < 4096 * static_cast<int>(r.bitsize() / 8) && m.offset % (r.bitsize() / 8) == 0)
+				{
+					if (!Pair(load_, false, r, m))
+						cg_->LDR(r, m.base, m.offset);
+				}
 				else
 				{
 					cg_->MOV(oaknut::XReg{17}, static_cast<u64>(m.offset));
@@ -828,8 +909,11 @@ namespace vuaot
 				Check();
 				if (m.index >= 0)
 					cg_->STR(r, m.base, oaknut::XReg{m.index});
-				else if (m.offset >= 0 && m.offset < 4096 && m.offset % (r.bitsize() / 8) == 0)
-					cg_->STR(r, m.base, m.offset);
+				else if (m.offset >= 0 && m.offset < 4096 * static_cast<int>(r.bitsize() / 8) && m.offset % (r.bitsize() / 8) == 0)
+				{
+					if (!Pair(store_, true, r, m))
+						cg_->STR(r, m.base, m.offset);
+				}
 				else
 				{
 					cg_->MOV(oaknut::XReg{17}, static_cast<u64>(m.offset));
@@ -843,8 +927,12 @@ namespace vuaot
 				Check();
 				if (m.index >= 0)
 					cg_->LDRH(r, m.base, oaknut::XReg{m.index});
-				else if (m.offset >= 0 && m.offset < 4096 && m.offset % (r.bitsize() / 8) == 0)
-					cg_->LDRH(r, m.base, m.offset);
+				else if (m.offset >= 0 && m.offset < 8192 && m.offset % 2 == 0)
+				{
+					if (m.offset >= 4096)
+						AccessPairs::far.fetch_add(1, std::memory_order_relaxed);
+					cg_->LDRH(r, m.base, AccessPairs::mutation == 3 ? m.offset & 4095 : m.offset);
+				}
 				else
 				{
 					cg_->MOV(oaknut::XReg{17}, static_cast<u64>(m.offset));
@@ -858,7 +946,7 @@ namespace vuaot
 				Check();
 				if (m.index >= 0)
 					cg_->STRH(r, m.base, oaknut::XReg{m.index});
-				else if (m.offset >= 0 && m.offset < 4096 && m.offset % (r.bitsize() / 8) == 0)
+				else if (m.offset >= 0 && m.offset < 8192 && m.offset % 2 == 0)
 					cg_->STRH(r, m.base, m.offset);
 				else
 				{
@@ -873,7 +961,7 @@ namespace vuaot
 				Check();
 				if (m.index >= 0)
 					cg_->LDRSW(r, m.base, oaknut::XReg{m.index});
-				else if (m.offset >= 0 && m.offset < 4096 && m.offset % (r.bitsize() / 8) == 0)
+				else if (m.offset >= 0 && m.offset < 16384 && m.offset % 4 == 0)
 					cg_->LDRSW(r, m.base, m.offset);
 				else
 				{
@@ -889,6 +977,14 @@ namespace vuaot
 				if (m.index >= 0)
 					throw std::runtime_error("LDP indexed");
 				cg_->LDP(a, b, m.base, m.offset);
+			}
+			template <class R>
+			void Stp(R a, R b, MemOperand m)
+			{
+				Check();
+				if (m.index >= 0)
+					throw std::runtime_error("STP indexed");
+				cg_->STP(a, b, m.base, m.offset);
 			}
 		};
 	} // namespace a64

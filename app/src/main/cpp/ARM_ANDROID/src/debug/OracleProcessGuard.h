@@ -16,6 +16,10 @@ struct Limits
 constexpr Limits LimitsForGSSuite(std::string_view suite)
 {
     const bool hw_copy = suite == "gs-hw-software-copies" || suite == "gs-hw-software-copies-jit";
+    // Real devices, thousands of submissions: an Adreno 610 needs twice what a flagship does.
+    if (suite == "gs-restarts") return {40000, 384u * 1024, 1024, 128, 30};
+    // Thousands of scripts, each of them four times: a Cortex-A73 needs 20 s.
+    if (suite == "gs-draw-weave") return {60000, 384u * 1024, 1024, 128, 45};
     return {20000, (hw_copy ? 192u : 384u) * 1024, 1024, 128, 12};
 }
 struct Usage

@@ -35,7 +35,8 @@ struct GifCopyProbe
         else
             consumed.insert(consumed.end(), path.buffer + packet.offset, path.buffer + packet.offset + packet.size);
         const s32 amount = static_cast<s32>(packet.size) + packet.readAmount;
-        if (path.readAmount.fetch_sub(amount, std::memory_order_release) < amount) queue_ok = false;
+        if (path.readAmount.Load() < amount) queue_ok = false;
+        path.readAmount.Take(amount);
         path.PopGSPacketMTVU(); // Match MTGS: free queue entry last.
     }
     static void Wait(Gif_Path& path)
@@ -132,10 +133,10 @@ void GifCopyTests()
                 path.FinishGSPacketMTVU();
                 // Source mutation precedes the delayed consumer.
                 std::memset(VU1.Mem, 0x5a, 0x4000);
-                queue &= path.GetPendingGSPackets() == 1 && path.readAmount.load() == static_cast<int>(bytes);
+                queue &= path.GetPendingGSPackets() == 1 && path.readAmount.Load() == static_cast<int>(bytes);
                 consume_all();
                 exact &= probe.consumed == expected;
-                queue &= probe.queue_ok && path.readAmount.load() == 0 && !path.GetPendingGSPackets();
+                queue &= probe.queue_ok && path.readAmount.Load() == 0 && !path.GetPendingGSPackets();
                 const u32 expected_calls = address + bytes > 0x4000 ? 2 : 1;
                 if (!legacy)
                 {
@@ -173,7 +174,7 @@ void GifCopyTests()
         for (u32 i = 0; i < source.size(); ++i) source[i] = static_cast<u8>(i * 17 + bytes);
         std::memset(path.buffer, 0xa5, bytes + 32);
         path.CopyGSPacketData(source.data() + 1, bytes, false);
-        byte_boundaries &= path.curSize == bytes && path.curOffset == 0 && path.readAmount.load() == 0 &&
+        byte_boundaries &= path.curSize == bytes && path.curOffset == 0 && path.readAmount.Load() == 0 &&
             std::memcmp(path.buffer, source.data() + 1, bytes) == 0;
         for (u32 i = bytes; i < bytes + 32; ++i) byte_boundaries &= path.buffer[i] == 0xa5;
     }
@@ -190,7 +191,7 @@ void GifCopyTests()
         path.ExecuteGSPacketMTVU(); path.FinishGSPacketMTVU();
         std::fill(source.begin(), source.end(), 0);
         consume_all();
-        unaligned &= probe.consumed == expected && probe.queue_ok && path.readAmount.load() == 0;
+        unaligned &= probe.consumed == expected && probe.queue_ok && path.readAmount.Load() == 0;
     }
     Check(unaligned, "GIF memcpy retains unaligned source bytes and owned lifetime without changing alignment policy");
 
@@ -248,7 +249,7 @@ void GifCopyTests()
             std::memset(VU1.Mem, 0x7c, 0x4000);
         }
         consume_all(); observed_waits += probe.waits;
-        pressure &= probe.queue_ok && probe.consumed == expected && path.readAmount.load() == 0;
+        pressure &= probe.queue_ok && probe.consumed == expected && path.readAmount.Load() == 0;
     }
     Check(pressure && observed_waits > 0, "GIF ring pressure drains real queued owners before reuse and preserves repeated wraps");
     path.buffSize = saved_size; path.buffLimit = saved_limit;

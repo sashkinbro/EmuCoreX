@@ -364,6 +364,14 @@ static void recBEQ_process()
 
 void recBEQ()
 {
+	if (_Rs_ == _Rt_ && recHasTailAt(pc - 4)) // a jump
+	{
+		const u32 jump_pc = pc - 4;
+		recompileNextInstruction(true, false);
+		recEnterTail(jump_pc, 0);
+		return;
+	}
+
 	// prefer using the host register over an immediate, it'll be smaller code.
 	if (GPR_IS_CONST2(_Rs_, _Rt_))
 		recBEQ_const();
@@ -471,6 +479,13 @@ void recBNE()
 //// BEQL
 static void recBEQL_const()
 {
+	if (recIsSuperblockGuardBranch(pc - 4) && (g_cpuConstRegs[_Rs_].SD[0] == g_cpuConstRegs[_Rt_].SD[0]) != true)
+	{
+		recRecordSuperblockConstFallthrough();
+		recSkipLikelySlot();
+		return;
+	}
+
 	if (g_cpuConstRegs[_Rs_].SD[0] == g_cpuConstRegs[_Rt_].SD[0])
 	{
 		u32 branchTo = ((s32)_Imm_ * 4) + pc;
@@ -487,6 +502,14 @@ template <int Process>
 static void recBEQL_process()
 {
 	u32 branchTo = ((s32)_Imm_ * 4) + pc;
+
+	if (recIsSuperblockGuardBranch(pc - 4))
+	{
+		const RecEqBranchPatchpoint patch = recSetBranchEQExact_emit_oaknut<Process, false>();
+		recRecordSuperblockSideExit(SuperblockPatchKind::Eq, patch.branch, oak::Cond::EQ, patch.zero_register, branchTo, true);
+		recSkipLikelySlot();
+		return;
+	}
 
 	const RecEqBranchPatchpoint j32Ptr = recSetBranchEQExact_emit_oaknut<Process>();
 
@@ -515,6 +538,13 @@ void recBEQL()
 //// BNEL
 static void recBNEL_const()
 {
+	if (recIsSuperblockGuardBranch(pc - 4) && (g_cpuConstRegs[_Rs_].SD[0] == g_cpuConstRegs[_Rt_].SD[0]) != false)
+	{
+		recRecordSuperblockConstFallthrough();
+		recSkipLikelySlot();
+		return;
+	}
+
 	if (g_cpuConstRegs[_Rs_].SD[0] != g_cpuConstRegs[_Rt_].SD[0])
 	{
 		u32 branchTo = ((s32)_Imm_ * 4) + pc;
@@ -531,6 +561,14 @@ template <int Process>
 static void recBNEL_process()
 {
 	u32 branchTo = ((s32)_Imm_ * 4) + pc;
+
+	if (recIsSuperblockGuardBranch(pc - 4))
+	{
+		const RecEqBranchPatchpoint patch = recSetBranchEQExact_emit_oaknut<Process, false>();
+		recRecordSuperblockSideExit(SuperblockPatchKind::Eq, patch.branch, oak::Cond::NE, patch.zero_register, branchTo, true);
+		recSkipLikelySlot();
+		return;
+	}
 
 	const RecEqBranchPatchpoint j32Ptr = recSetBranchEQExact_emit_oaknut<Process>();
 

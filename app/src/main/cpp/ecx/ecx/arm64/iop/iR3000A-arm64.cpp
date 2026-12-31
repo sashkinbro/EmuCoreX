@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2002-2025 PCSX2 Dev Team
 // SPDX-License-Identifier: GPL-3.0+
 
+#include <sys/mman.h>
+#include <vector>
 #include "arm64/iop/iR3000A-arm64.h"
 #include "R3000A.h"
 #include "arm64/iop/IopIrLifter-arm64.h"
@@ -129,6 +131,13 @@ static __fi u32 HWADDR(u32 mem) { return psxhwLUT[mem >> 16] + mem; }
 
 static BASEBLOCK* recRAM = nullptr; // and the ptr to the blocks here
 static BASEBLOCK* recROM = nullptr; // and here
+#if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
+static int s_oracleIopRule = 0; // 1: the words of a block behind its first are not marked, 2: an exit out of time stores no pc
+extern "C" void EmuCoreXOracleSetIopRule(int rule)
+{
+	s_oracleIopRule = rule;
+}
+#endif
 static BASEBLOCK* recROM1 = nullptr; // also here
 static BASEBLOCK* recROM2 = nullptr; // also here
 static BaseBlocks recBlocks;
@@ -165,6 +174,8 @@ static u32 s_savenBlockCycles = 0;
 static bool s_recompilingDelaySlot = false;
 
 static void iPsxBranchTest(u32 newpc, u32 cpuBranch);
+static void iPsxAddBlockCycles(oak::WReg reg, u32 cycles);
+static void iPsxSubBlockCyclesAndSetFlags(oak::WReg reg, u32 cycles);
 //void psxRecompileNextInstruction(int delayslot);
 
 extern void (*rpsxBSC[64])();
@@ -263,6 +274,12 @@ static void iopRecRecompile(u32 startpc);
 static const void* iopDispatcherEvent = nullptr;
 static const void* iopDispatcherReg = nullptr;
 static const void* iopJITCompile = nullptr;
+static const void* iopJITCompileInBlock = nullptr; // for the words of a block behind its first: a store there has to remove it
+
+static bool iopHasNoBlock(const BASEBLOCK* block)
+{
+	return block->GetFnptr() == (uptr)iopJITCompile || block->GetFnptr() == (uptr)iopJITCompileInBlock;
+}
 static const void* iopEnterRecompiledCode = nullptr;
 static const void* iopExitRecompiledCode = nullptr;
 
@@ -277,6 +294,28 @@ static void recEventTest()
 		return;
 #endif
 	_cpuEventTest_Shared();
+}
+
+// A table for stores like recRAM where every word seems to have code: X24 holds it while the cache is isolated, so that
+// stores need no test of their own for that. Only read, so it is the zero page and takes no memory.
+static BASEBLOCK* s_isolatedTable = nullptr;
+static size_t s_isolatedTableSize = 0;
+
+static void iopLoadStoreTable_emit_oaknut()
+{
+	oak::Label normal;
+	oakLoad32(OAK_WSCRATCH, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, psxRegs.CP0.n.Status))});
+	oakMoveAddressToReg(oak::util::X24, recRAM);
+	oakAsm->TBZ(OAK_WSCRATCH, 16, normal);
+	oakMoveAddressToReg(oak::util::X24, s_isolatedTable);
+	oakAsm->l(normal);
+}
+
+void iopRefreshStoreTable_emit_oaknut()
+{
+	recBeginOaknutEmit();
+	iopLoadStoreTable_emit_oaknut();
+	recEndOaknutEmit();
 }
 
 static void iopOakBeginStackFrame()
@@ -376,10 +415,10 @@ static const void* _DynGen_EnterRecompiledCode()
 
 	{ // Properly scope the frame prologue/epilogue
 		iopOakBeginStackFrame();
-		oakMoveAddressToReg(X24, recRAM);
 		oakMoveAddressToReg(X25, iopJITCompile);
 		oakMoveAddressToReg(X26, iopMem->Main);
 		oakMoveAddressToReg(X27, &g_cpuRegistersPack);
+		iopLoadStoreTable_emit_oaknut();
 		oakMoveAddressToReg(X29, &psxRecLUT);
 
 		oakEmitJmp(iopDispatcherReg);
@@ -407,6 +446,8 @@ static void _DynGen_Dispatchers()
 	iopDispatcherReg = _DynGen_DispatcherReg();
 
 	iopJITCompile = _DynGen_JITCompile();
+	iopJITCompileInBlock = oakGetCurrentCodePointer();
+	oakEmitJmp(iopJITCompile);
 	iopEnterRecompiledCode = _DynGen_EnterRecompiledCode();
 
 	recBlocks.SetJITCompile(iopJITCompile);
@@ -1041,6 +1082,14 @@ static void recReserve()
 	u8* curpos = m_recBlockAlloc;
 	recRAM = (BASEBLOCK*)curpos;
 	curpos += (Ps2MemSize::TotalIopRam / 4) * sizeof(BASEBLOCK);
+	if (!s_isolatedTable)
+	{
+		s_isolatedTableSize = (Ps2MemSize::TotalIopRam / 4) * sizeof(BASEBLOCK);
+		void* const table = mmap(nullptr, s_isolatedTableSize, PROT_READ, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+		if (table == MAP_FAILED)
+			pxFailRel("Failed to map the IOP table for the isolated cache");
+		s_isolatedTable = static_cast<BASEBLOCK*>(table);
+	}
 	recROM = (BASEBLOCK*)curpos;
 	curpos += (Ps2MemSize::Rom / 4) * sizeof(BASEBLOCK);
 	recROM1 = (BASEBLOCK*)curpos;
@@ -1198,17 +1247,18 @@ static __fi u32 psxRecClearMem(u32 pc)
 
 	pc = HWADDR(pc);
 
+	// Blocks may overlap and do not cross a page: every one from its start on may reach here.
 	u32 lowerextent = pc, upperextent = pc + 4;
-	int blockidx = recBlocks.Index(pc);
-	pxAssert(blockidx != -1);
-
-	while (BASEBLOCKEX* pexblock = recBlocks[blockidx - 1])
+	int blockidx = recBlocks.LastIndex(pc) + 1;
+	for (int index = blockidx - 1; index >= 0; index--)
 	{
-		if (pexblock->startpc + pexblock->size * 4 <= lowerextent)
+		const BASEBLOCKEX* const pexblock = recBlocks[index];
+		if (pexblock->startpc < (pc & ~0xfffu))
 			break;
-
+		if (pexblock->startpc + pexblock->size * 4 <= lowerextent)
+			continue;
 		lowerextent = std::min(lowerextent, pexblock->startpc);
-		blockidx--;
+		blockidx = index;
 	}
 
 	int toRemoveFirst = blockidx;
@@ -1239,22 +1289,6 @@ static __fi void recClearIOP(u32 Addr, u32 Size)
 	u32 pc = Addr;
 	while (pc < Addr + (Size << 2)) // Size * 4
 		pc += PSXREC_CLEARM(pc);
-}
-
-const void* iopGetRecRam()
-{
-	static_assert(sizeof(BASEBLOCK) == 8, "IOP inline SMC check assumes 8-byte BASEBLOCK");
-	return recRAM;
-}
-
-const void* iopGetJitCompileFn()
-{
-	return reinterpret_cast<const void*>(iopJITCompile);
-}
-
-void iopRecClearSingleWord(u32 canonical_ram_offset)
-{
-	recClearIOP(canonical_ram_offset, 1);
 }
 
 void psxSetBranchReg(u32 reg)
@@ -1307,8 +1341,162 @@ void psxSetBranchReg(u32 reg)
 	recEndOaknutEmit();
 }
 
+static __fi u32 psxScaleBlockCycles()
+{
+	return s_psxBlockCycles;
+}
+
+void rpsxEmitSaveCallerSaved(u32 mask);
+void rpsxEmitRestoreCallerSaved(u32 mask);
+
+static constexpr u32 kColdAccessBytes = 160; // more than one takes
+static constexpr ptrdiff_t kMaxColdDistance = 24 * 1024;
+static std::vector<IopColdAccess> s_coldAccesses;
+
+// The ends of a block to a known pc, which is only stored where something needs it.
+struct IopColdExit
+{
+	u8* out_of_time; // B.LE
+	u8* link;
+	u32 pc;
+	bool tested; // the branch before `link` leaves for an event
+};
+static std::vector<IopColdExit> s_coldExits;
+
+void iopAddColdAccess(const IopColdAccess& access)
+{
+	s_coldAccesses.push_back(access);
+}
+
+static void iopEmitColdAccesses()
+{
+	recBeginOaknutEmit();
+	for (const IopColdAccess& access : s_coldAccesses)
+	{
+		u8* const start = oakGetCurrentCodePointer();
+		if (access.store)
+		{
+			oakPatchCondBranch(access.site, start, oak::Cond::NE, false);
+			oakPatchCondBranch(access.site2, start, oak::Cond::NE, false);
+		}
+		else
+		{
+			const s64 words = (start - access.site) / 4;
+			pxAssertRel(words < 0x2000, "IOP cold code too far");
+			const u32 tbnz = 0x37000000u | (28u << 19) | (static_cast<u32>(words) << 5) | OAK_WSCRATCH.index();
+			std::memcpy(access.site, &tbnz, sizeof(tbnz));
+		}
+
+		const OakMemOperand guest = IOP_CPU(psxRegs.GPR.r[access.guest]);
+		rpsxEmitSaveCallerSaved(access.caller_mask);
+		if (access.store)
+		{
+			if (access.value_known)
+				oakAsm->MOV(OAK_WARG2, access.value);
+			else if (access.host >= 0)
+				oakAsm->MOV(OAK_WARG2, oakWRegister(access.host));
+			else
+				oakLoad32(OAK_WARG2, guest);
+		}
+		oakAsm->MOV(OAK_WARG1, OAK_WSCRATCH);
+		oakEmitCall(access.fn);
+		if (!access.store && access.guest != 0)
+		{
+			const oak::WReg result = access.host >= 0 ? oakWRegister(access.host) : OAK_WARG1;
+			if (access.bits == 32)
+				oakAsm->MOV(result, OAK_WARG1);
+			else if (access.is_signed)
+				oakAsm->SBFX(result, OAK_WARG1, 0, access.bits);
+			else
+				oakAsm->UBFX(result, OAK_WARG1, 0, access.bits);
+			if (access.host < 0)
+				oakStore32(result, guest);
+		}
+		rpsxEmitRestoreCallerSaved(access.caller_mask);
+		oakEmitJmp(access.back);
+		pxAssert(static_cast<u32>(oakGetCurrentCodePointer() - start) <= kColdAccessBytes);
+	}
+	recEndOaknutEmit();
+	s_coldAccesses.clear();
+}
+
+static void iopEmitColdExits()
+{
+	recBeginOaknutEmit();
+	for (const IopColdExit& exit : s_coldExits)
+	{
+		const auto store_pc = [&] {
+			oakAsm->MOV(OAK_WSCRATCH, exit.pc);
+			oakStore32(OAK_WSCRATCH, IOP_CPU(psxRegs.pc));
+		};
+		u8* const unlinked = oakGetCurrentCodePointer();
+		store_pc();
+		if (exit.tested)
+		{
+			// Here for an event, or without one because the target has no code yet.
+			oakEmitCondBranch(oak::Cond::MI, iopJITCompile);
+			oakEmitCall(reinterpret_cast<const void*>(iopEventTest));
+			oakLoad32(OAK_WSCRATCH, IOP_CPU(psxRegs.pc));
+			oakAsm->MOV(OAK_WSCRATCH2, exit.pc);
+			oakAsm->CMP(OAK_WSCRATCH, OAK_WSCRATCH2);
+			oakEmitCondBranch(oak::Cond::NE, iopDispatcherReg);
+			oakAsm->MOVN(OAK_WSCRATCH, 0);
+			oakAsm->TST(OAK_WSCRATCH, OAK_WSCRATCH); // as without an event
+			oakEmitJmp(exit.link - 4);
+		}
+		else
+			oakEmitJmp(iopJITCompile);
+
+		if (exit.out_of_time)
+		{
+			oakPatchCondBranch(exit.out_of_time, oakGetCurrentCodePointer(), oak::Cond::LE, false);
+#if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
+			if (s_oracleIopRule != 2)
+#endif
+				store_pc();
+			oakEmitJmp(iopExitRecompiledCode);
+		}
+
+		// Unmapped targets have no physical block address (hwLUT is 0 there), so HWADDR() would produce a garbage key that
+		// can never hit a real block. Canonicalize KUSEG aliases so branches reuse the canonical block, and leave truly
+		// unmapped targets to iopJITCompile, which skips them.
+		const u32 link_pc = iopRecCanonicalPC(exit.pc);
+		if (link_pc != 0)
+			recBlocks.Link(HWADDR(link_pc), reinterpret_cast<s32*>(exit.link), unlinked, exit.tested);
+		else if (exit.tested)
+			BaseBlocks::PatchTestedExit(reinterpret_cast<uptr>(exit.link), reinterpret_cast<uptr>(unlinked), reinterpret_cast<uptr>(unlinked));
+		else
+			oakEmitJmpPtr(exit.link, unlinked);
+	}
+	recEndOaknutEmit();
+	s_coldExits.clear();
+}
+
 void psxSetBranchImm(u32 imm)
 {
+	if (!(EmuConfig.Speedhacks.WaitLoop && s_nBlockFF && imm == s_branchTo) && !(psxHu32(HW_ICFG) & (1 << 3)))
+	{
+		psxbranch = 1;
+		_psxFlushCall(FLUSH_EVERYTHING);
+
+		const u32 cycles = psxScaleBlockCycles();
+		oakLoad32(OAK_EBX, IOP_CPU(psxRegs.cycle));
+		oakLoad32(OAK_WSCRATCH, IOP_CPU(psxRegs.iopCycleEE));
+		iPsxAddBlockCycles(OAK_EBX, cycles);
+		iPsxSubBlockCyclesAndSetFlags(OAK_WSCRATCH, cycles * 8);
+		oakStore32(OAK_EBX, IOP_CPU(psxRegs.cycle));
+		oakStore32(OAK_WSCRATCH, IOP_CPU(psxRegs.iopCycleEE));
+		IopColdExit exit{oakGetCurrentCodePointer(), nullptr, imm, true};
+		oakAsm->NOP(); // B.LE: the time of the IOP is over
+		oakLoad32(OAK_EEX, IOP_CPU(psxRegs.iopNextEventCycle));
+		oakAsm->CMP(OAK_EBX, OAK_EEX);
+		oakAsm->NOP();
+		exit.link = oakGetCurrentCodePointer();
+		oakAsm->NOP();
+		s_coldExits.push_back(exit);
+		return;
+	}
+
 	psxbranch = 1;
 	// Address zero is valid IOP RAM and uses the same cycle/WaitLoop tail.
 
@@ -1333,10 +1521,6 @@ void psxSetBranchImm(u32 imm)
 		oakEmitJmpPtr(link_patch, (void*)iopDispatcherReg);
 }
 
-static __fi u32 psxScaleBlockCycles()
-{
-	return s_psxBlockCycles;
-}
 
 // AArch64 ADD/SUB immediates can only encode 12 bits, optionally shifted by 12.
 // Long IOP blocks can exceed that range, so fall back to a register operand.
@@ -1733,6 +1917,8 @@ void psxRecompileNextInstruction(bool delayslot, bool swapped_delayslot)
 		oakAsm->MOV(OAK_WSCRATCH, static_cast<u32>(psxRegs.code));
 		oakStore32(OAK_WSCRATCH, IOP_CPU(psxRegs.code));
 		oakEmitCall(reinterpret_cast<void*>(&iopInterpretCurrentInstruction));
+		if ((static_cast<u32>(psxRegs.code) >> 26) == 16)
+			iopRefreshStoreTable_emit_oaknut();
 		if (!s_recompilingDelaySlot)
 			psxbranch = 2;
 	}
@@ -1910,6 +2096,7 @@ static bool TryIopIrSequence()
 
 static void iopRecRecompile(u32 startpc)
 {
+	const ScopedNoEePins no_ee_pins;
 	u32 i;
 	u32 willbranch3 = 0;
 
@@ -1981,7 +2168,7 @@ static void iopRecRecompile(u32 startpc)
 
 	s_pCurBlock = PSX_GETBLOCK(startpc);
 
-	pxAssert(s_pCurBlock->GetFnptr() == (uptr)iopJITCompile);
+	pxAssert(iopHasNoBlock(s_pCurBlock));
 
 	s_pCurBlockEx = recBlocks.Get(HWADDR(startpc));
 
@@ -2004,6 +2191,8 @@ static void iopRecRecompile(u32 startpc)
 	g_psxHasConstReg = g_psxFlushedConstReg = 1;
 
 	_initX86regs();
+	s_coldAccesses.clear();
+	s_coldExits.clear();
 
 	if ((psxHu32(HW_ICFG) & 8) && (HWADDR(startpc) == 0xa0 || HWADDR(startpc) == 0xb0 || HWADDR(startpc) == 0xc0))
 	{
@@ -2031,7 +2220,7 @@ static void iopRecRecompile(u32 startpc)
 				break;
 			}
 			BASEBLOCK* pblock = PSX_GETBLOCK(i);
-			if (pblock->GetFnptr() != (uptr)iopJITCompile)
+			if (!iopHasNoBlock(pblock))
 			{
 				// branch = 3
 				willbranch3 = 1;
@@ -2166,12 +2355,21 @@ StartRecomp:
         // bounded emission and the normal linking tail. Without IR only the end
         // of the cache matters, so other long blocks stay whole.
         if ((use_ir && oakGetCurrentCodePointer() - recPtr >= _32kb) ||
-            physical_end - oakGetCurrentCodePointer() < _32kb) [[unlikely]]
+            physical_end - oakGetCurrentCodePointer() < _32kb + static_cast<ptrdiff_t>(s_coldAccesses.size() * kColdAccessBytes)) [[unlikely]]
         {
             s_nEndBlock = psxpc;
             willbranch3 = 1;
             break;
         }
+		// TBNZ reaches 32 KiB.
+		if (!s_coldAccesses.empty() && oakGetCurrentCodePointer() - s_coldAccesses.front().site +
+			static_cast<ptrdiff_t>(s_coldAccesses.size() * kColdAccessBytes) > kMaxColdDistance) [[unlikely]]
+		{
+			u8* const over = oakGetCurrentCodePointer();
+			oakAsm->NOP();
+			iopEmitColdAccesses();
+			oakEmitJmpPtr(over, oakGetCurrentCodePointer(), false);
+		}
 #ifdef EMUCOREX_IOP_IR_COMPILED
         if (use_ir && TryIopIrSequence()) continue;
 #endif
@@ -2180,6 +2378,15 @@ StartRecomp:
 
 	pxAssert((psxpc - startpc) >> 2 <= 0xffff);
 	s_pCurBlockEx->size = (psxpc - startpc) >> 2;
+	for (i = 1; i < s_pCurBlockEx->size; i++)
+	{
+#if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
+		if (s_oracleIopRule == 1)
+			break;
+#endif
+		if (s_pCurBlock[i].GetFnptr() == (uptr)iopJITCompile)
+			s_pCurBlock[i].SetFnptr((uptr)iopJITCompileInBlock);
+	}
 
 	if (!(psxpc & 0x10000000))
 		g_psxMaxRecMem = std::max((psxpc & ~0xa0000000), g_psxMaxRecMem);
@@ -2208,23 +2415,14 @@ StartRecomp:
 		{
 			pxAssert(psxpc == s_nEndBlock);
 			_psxFlushCall(FLUSH_EVERYTHING);
-			oakAsm->MOV(OAK_WSCRATCH, psxpc);
-			oakStore32(OAK_WSCRATCH, IOP_CPU(psxRegs.pc));
-			u8* link_patch = oakGetCurrentCodePointer();
+			s_coldExits.push_back({nullptr, oakGetCurrentCodePointer(), s_nEndBlock, false});
 			oakAsm->NOP();
-			// s_nEndBlock can be the first unmapped address past the block
-			// (block scan stops at unmapped pages/4K boundaries). Linking it
-			// with HWADDR() would insert a garbage key; go via the dispatcher
-			// so unmapped fall-through uses the skip path.
-			const u32 linkPC = iopRecCanonicalPC(s_nEndBlock);
-			if (linkPC != 0)
-				recBlocks.Link(HWADDR(linkPC), reinterpret_cast<s32*>(link_patch));
-			else
-				oakEmitJmpPtr(link_patch, (void*)iopDispatcherReg);
 			psxbranch = 3;
 		}
 	}
 
+	iopEmitColdAccesses();
+	iopEmitColdExits();
 	pxAssert(oakGetCurrentCodePointer() < SysMemory::GetIOPRecEnd());
 
 	s_pCurBlockEx->x86size = oakGetCurrentCodePointer() - recPtr;

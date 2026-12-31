@@ -31,7 +31,9 @@ void _deleteEEreg(int reg, int flush)
 	}
 	GPR_DEL_CONST(reg);
 	_deleteGPRtoXMMreg(reg, flush ? DELETE_REG_FREE : DELETE_REG_FLUSH_AND_FREE);
-	_deleteGPRtoX86reg(reg, flush ? DELETE_REG_FREE : DELETE_REG_FLUSH_AND_FREE);
+	// Without a flush the register is about to be written. Its host register holds the lower half only, which nobody wants
+	// any more; an XMM register has the upper one too, and that stays.
+	_deleteGPRtoX86reg(reg, flush ? DELETE_REG_FREE : DELETE_REG_FREE_NO_WRITEBACK);
 }
 
 void _deleteEEreg128(int reg)
@@ -62,7 +64,8 @@ int _eeTryRenameReg(int to, int from, int fromx86, int other, int xmminfo)
 {
 	// can't rename when in form Rd = Rs op Rt and Rd == Rs or Rd == Rt
 	if ((xmminfo & XMMINFO_NORENAME) || fromx86 < 0 || to == from || to == other ||
-		!EEINST_RENAMETEST(from) || x86regs[fromx86].looppin || _isLoopPinnedGPR(to))
+		!EEINST_RENAMETEST(from) || x86regs[fromx86].looppin || _isLoopPinnedGPR(to) ||
+		_isEePinHost(fromx86) || _eePinHost(to) >= 0)
 		return -1;
 
 
@@ -78,9 +81,15 @@ int _eeTryRenameReg(int to, int from, int fromx86, int other, int xmminfo)
 	// and do the actual rename, new register has been modified.
 	x86regs[fromx86].reg = to;
 	x86regs[fromx86].mode |= MODE_READ | MODE_WRITE;
+	x86regs[fromx86].low32 = 0;
 	return fromx86;
 }
 
+
+static int _operandReadMode(int xmminfo)
+{
+	return (xmminfo & XMMINFO_LOW32) ? (MODE_READ | MODE_LOW32) : MODE_READ;
+}
 
 static bool FitsInImmediate(int reg, int fprinfo)
 {
@@ -131,12 +140,13 @@ void eeRecompileCodeRC0(R5900FNPTR constcode, R5900FNPTR_INFO constscode, R5900F
 	// when it doesn't fit in an immediate, we'll flush it to a reg early to save code
 	u32 info = 0;
 	int regs = -1, regt = -1;
+	const int read = _operandReadMode(xmminfo);
 	if (xmminfo & XMMINFO_READS)
 	{
-		regs = _checkX86reg(X86TYPE_GPR, _Rs_, MODE_READ);
+		regs = _checkX86reg(X86TYPE_GPR, _Rs_, read);
 		if (regs < 0 && (!s_is_const || !FitsInImmediate(_Rs_, xmminfo)) && (s_is_used || s_in_xmm || ((xmminfo & XMMINFO_WRITED) && _Rd_ == _Rs_) || (xmminfo & XMMINFO_FORCEREGS)))
 		{
-			regs = _allocX86reg(X86TYPE_GPR, _Rs_, MODE_READ);
+			regs = _allocX86reg(X86TYPE_GPR, _Rs_, read);
 		}
 		if (regs >= 0)
 			info |= PROCESS_EE_SET_S(regs);
@@ -144,10 +154,10 @@ void eeRecompileCodeRC0(R5900FNPTR constcode, R5900FNPTR_INFO constscode, R5900F
 
 	if (xmminfo & XMMINFO_READT)
 	{
-		regt = _checkX86reg(X86TYPE_GPR, _Rt_, MODE_READ);
+		regt = _checkX86reg(X86TYPE_GPR, _Rt_, read);
 		if (regt < 0 && (!t_is_const || !FitsInImmediate(_Rt_, xmminfo)) && (t_is_used || t_in_xmm || ((xmminfo & XMMINFO_WRITED) && _Rd_ == _Rt_) || (xmminfo & XMMINFO_FORCEREGT)))
 		{
-			regt = _allocX86reg(X86TYPE_GPR, _Rt_, MODE_READ);
+			regt = _allocX86reg(X86TYPE_GPR, _Rt_, read);
 		}
 		if (regt >= 0)
 			info |= PROCESS_EE_SET_T(regt);
@@ -207,9 +217,10 @@ void eeRecompileCodeRC1(R5900FNPTR constcode, R5900FNPTR_INFO noconstcode, int x
 	const bool s_in_xmm = _hasXMMreg(XMMTYPE_GPRREG, _Rs_);
 
 	u32 info = 0;
-	int regs = _checkX86reg(X86TYPE_GPR, _Rs_, MODE_READ);
+	const int read = _operandReadMode(xmminfo);
+	int regs = _checkX86reg(X86TYPE_GPR, _Rs_, read);
 	if (regs < 0 && (s_is_used || s_in_xmm || _Rt_ == _Rs_ || (xmminfo & XMMINFO_FORCEREGS)))
-		regs = _allocX86reg(X86TYPE_GPR, _Rs_, MODE_READ);
+		regs = _allocX86reg(X86TYPE_GPR, _Rs_, read);
 	if (regs >= 0)
 		info |= PROCESS_EE_SET_S(regs);
 
@@ -246,9 +257,10 @@ void eeRecompileCodeRC2(R5900FNPTR constcode, R5900FNPTR_INFO noconstcode, int x
 	const bool t_in_xmm = _hasXMMreg(XMMTYPE_GPRREG, _Rt_);
 
 	u32 info = 0;
-	int regt = _checkX86reg(X86TYPE_GPR, _Rt_, MODE_READ);
+	const int read = _operandReadMode(xmminfo);
+	int regt = _checkX86reg(X86TYPE_GPR, _Rt_, read);
 	if (regt < 0 && (t_is_used || t_in_xmm || (_Rd_ == _Rt_) || (xmminfo & XMMINFO_FORCEREGT)))
-		regt = _allocX86reg(X86TYPE_GPR, _Rt_, MODE_READ);
+		regt = _allocX86reg(X86TYPE_GPR, _Rt_, read);
 	if (regt >= 0)
 		info |= PROCESS_EE_SET_T(regt);
 
@@ -343,6 +355,8 @@ int eeRecompileCodeXMM(int xmminfo)
 #define _Fd_ _Sa_
 
 // rd = rs op rt
+u8 g_eeFpuFiniteSources = 0;
+
 void eeFPURecompileCode(R5900FNPTR_INFO xmmcode, R5900FNPTR fpucode, int xmminfo)
 {
 	int mmregs = -1, mmregt = -1, mmregd = -1, mmregacc = -1;
@@ -395,6 +409,12 @@ void eeFPURecompileCode(R5900FNPTR_INFO xmmcode, R5900FNPTR fpucode, int xmminfo
 			mmregacc = _allocFPACCtoXMMreg(MODE_READ);
 	}
 
+	// What is known of the sources, before the destination takes over one of their registers.
+	g_eeFpuFiniteSources = static_cast<u8>(
+		((xmminfo & XMMINFO_READS) && mmregs >= 0 && (xmmregs[mmregs].finite & 1) ? EE_FPU_FINITE_S : 0) |
+		((xmminfo & XMMINFO_READT) && mmregt >= 0 && (xmmregs[mmregt].finite & 1) ? EE_FPU_FINITE_T : 0) |
+		((xmminfo & XMMINFO_READACC) && mmregacc >= 0 && (xmmregs[mmregacc].finite & 1) ? EE_FPU_FINITE_ACC : 0));
+
 	if (xmminfo & XMMINFO_WRITEACC)
 	{
 
@@ -430,6 +450,7 @@ void eeFPURecompileCode(R5900FNPTR_INFO xmmcode, R5900FNPTR fpucode, int xmminfo
 		}
 
 		xmmregs[mmregacc].mode |= MODE_WRITE;
+		xmmregs[mmregacc].finite = 0;
 	}
 	else if (xmminfo & XMMINFO_WRITED)
 	{
@@ -491,6 +512,7 @@ void eeFPURecompileCode(R5900FNPTR_INFO xmmcode, R5900FNPTR fpucode, int xmminfo
 		}
 
 		xmmregs[mmregd].mode |= MODE_WRITE;
+		xmmregs[mmregd].finite = 0;
 	}
 
 	pxAssert(mmregs >= 0 || mmregt >= 0 || mmregd >= 0 || mmregacc >= 0);

@@ -86,7 +86,7 @@ StereoOut32 V_Core::ReadInput_HiFi()
 
 StereoOut32 V_Core::ReadInput()
 {
-	StereoOut32 retval;
+	StereoOut32 retval(StereoOut32::Empty);
 	u16 ReadIndex = OutPos;
 
 	for (int i = 0; i < 2; i++)

@@ -31,12 +31,14 @@
 //
 // Supported: VU1, clamp modes 0-3, no clamp-affecting gamefixes.
 
+#include "VuAotConstants.h"
 #include "VuAotIR.h"
 
 #include <bitset>
 #include <memory>
 #include <string>
 #include <utility>
+#include <atomic>
 #include <vector>
 
 namespace vuaot
@@ -66,6 +68,8 @@ namespace vuaot
 		// microVU's micro mode keeps VURegs::Mem in x29 (gprVUMem) for the
 		// whole dispatch: memory operations address off it.
 		bool vuMemPinned = false;
+		// ... with the memory mapped a second time behind itself: an offset below its size needs no wrap.
+		bool vuMemTwice = false;
 		// Region mode: the sticky half of STATUS is the OR of every FMAC's zero
 		// and sign lanes since the last reset, but only the instances somebody
 		// reads (a reader, a bail or exit to microVU, a program end) are ever
@@ -184,6 +188,13 @@ namespace vuaot
 	void EmitLoadHomes(const HomeMap& homes, const LowerEnv& env, s32 cyclesOff);
 	// After EmitLoadHomes and the clamp bounds: the clamped homes.
 	void EmitClampHomes(const HomeMap& homes, const LowerEnv& env);
+
+	// The accumulators of the sticky zero and sign flags (HomeMap::saZ / saS) are the least of the results since they were cleared,
+	// lane by lane: saZ of them as unsigned numbers, which is 0 once one of them was +0, and saS as signed ones, which is negative
+	// once one of them was, and 0x80000000 once one was -0. (A result is never denormal: VU arithmetic flushes them.)
+	void EmitClearAcc(int z, int s);
+	// Their pack into dst: lane l's zero at bit l, its sign at bit l + 4. t and w are free vector registers.
+	void EmitReduceAcc(int dst, int z, int s, int t, int w);
 	// A region node's lowering, analysed once when the region is built and
 	// emitted once its homes are known.
 	class NodeLowering
@@ -221,6 +232,35 @@ namespace vuaot
 		// Whether the accumulators may hold such bits when the node is entered
 		// (default yes). Set before Emit.
 		void SetDirtyIn(bool dirty);
+		// Test only: MAC words of one lane made in general registers (Lowerer::MacLane), and the rule broken on purpose
+		// (1: a NaN of an invalid operation is not negative, 2: -0 is not zero, -1: every word is made with vectors).
+		static inline std::atomic<u64> macLanes{0};
+		static inline std::atomic<int> macMutation{0};
+		// Test only: CLIPs that took the limit of another one, and what is broken on purpose (1: the limit of any w,
+		// 2: the older half of the history is lost, 3: FMAND with a made mask reads the lanes one too low).
+		static inline std::atomic<u64> clipShared{0};
+		// Test only: results known to be no NaN, and the rule broken on purpose (1: every result is said to be none,
+		// 2: the accumulators miss a NaN's sign), 3: an integer operation's constant operand is off by one bit.
+		// Updates that leave the NaN to the result their ACC goes into, and runs of updates that leave the lanes outside their field
+		// alone (4: any later update takes the NaN over, 5: also a product that may be another NaN, 6: the accumulators keep what
+		// the run put into those lanes).
+		static inline std::atomic<u64> noNans{0}, nansLater{0}, laneRuns{0};
+		static inline std::atomic<int> nanMutation{0};
+		// Test only: a vector register (1) or a general one (2) that a kick's call does not keep.
+		static inline std::atomic<int> kickMutation{0};
+		// Test only: the call changes every register it may.
+		static inline std::atomic<bool> kickClobbers{false};
+		static inline std::atomic<int> clipMutation{0};
+		// Test only: loads and stores through a pointer that another one made, steps of a VI taken together, and what is broken on
+		// purpose (1: the steps of the VI are left out of the offset, 2: the wrap comes at half of the memory, 3: a step is lost in a
+		// sum, 4: a lane that comes out of another vector's register is read after that register got its new value; -1: every address is
+		// made by itself).
+		static inline std::atomic<u64> memShared{0}, stepsMerged{0}, lanesKept{0};
+		static inline std::atomic<int> memMutation{0};
+		// vectors stored whole at the end of a block though several values made them; 1: never, 2: put together in a register that is
+		// still needed, 3: the wrong lanes
+		static inline std::atomic<u64> joined{0};
+		static inline std::atomic<int> joinMutation{0};
 		~NodeLowering();
 		struct Impl;
 

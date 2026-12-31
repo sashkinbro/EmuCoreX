@@ -51,6 +51,7 @@ struct GSPackedBatchOracle final : GSState
         Append(out, m_vertex.head); Append(out, m_vertex.tail); Append(out, m_vertex.next);
         Append(out, m_vertex.xy_tail); Append(out, m_vertex.xy); Append(out, m_vertex.xyhead);
         Append(out, m_index.tail); Append(out, temp_draw_rect);
+        if(m_track_native_draw_rect&&m_index.tail)Append(out, temp_native_draw_rect);
         Append(out, m_dirty_gs_regs); Append(out, m_backed_up_ctx);
         // Register bytes and scissor state are observable. Context offset structs
         // contain internal pointers and are not serialized as an oracle result.
@@ -142,6 +143,8 @@ struct GSPackedBatchOracle final : GSState
 
     void SetKnownTraceCarry() { m_v.FOG = 31; }
 
+    void ClearPackedUv() { m_isPackedUV_HackFlag = false; }
+    bool PackedUv() const { return m_isPackedUV_HackFlag; }
     void SeedCarryingLayout(u32 latch = 0x40000000)
     {
         std::memset(&m_path, 0, sizeof(m_path));
@@ -190,6 +193,25 @@ struct GSPackedBatchOracle final : GSState
         m_nativeres=GSConfig.UpscaleMultiplier==1.0f;
         SetCullGrid(ConfigCullGrid());
     }
+    void BeginShortDraws(bool buffering, bool layers)
+    {
+        GSConfig.UserHacks_DrawBuffering = buffering;
+        m_layers.enabled = layers;
+        Reset(true); ResetDrawBuffers(); SetAllScalePolicy(); ResetHandlers(); UpdateContext(); UpdateVertexKick();
+        // What the buffers of earlier scripts have left is of no draw, but it is in the snapshots.
+        for (u32 slot = 0; slot < MAX_DRAW_BUFFERS; slot++)
+        {
+            for (auto& xy : m_vertex_buffers[slot].xy) xy = GSVector4i::zero();
+            m_vertex_buffers[slot].xyhead = GSVector4i::zero();
+        }
+        temp_draw_rect = temp_native_draw_rect = GSVector4i::zero();
+        m_v = {}; m_q = 1.0f;
+        m_vt.m_min = {}; m_vt.m_max = {}; m_vt.m_eq.value = 0; m_vt.nan.value = 0; m_vt.m_lod = {}; m_vt.m_filter = {}; // some draws leave these alone
+        draws.clear(); drawCount = vertexFlushes = autoFlushes = 0;
+        captureTrace = true;
+    }
+    u32 DrawBuffersInUse() const { return static_cast<u32>(m_used_buffers_idx); }
+    void EndShortDraws() { Flush(GSFlushReason::GSREOPEN); captureTrace = false; m_layers.enabled = false; }
     bool FusedCoverageComplete() const
     {
         const bool complete=m_index.tail && m_fused_trace.valid && m_fused_trace.indices==m_index.tail &&

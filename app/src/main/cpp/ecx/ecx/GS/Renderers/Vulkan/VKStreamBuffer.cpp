@@ -192,6 +192,7 @@ void VKStreamBuffer::Destroy(bool defer)
 	m_max_size = 0;
 	m_current_offset = 0;
 	m_current_gpu_position = 0;
+	m_held = false;
 	m_tracked_fences.clear();
 	m_buffer = VK_NULL_HANDLE;
 	m_allocation = VK_NULL_HANDLE;
@@ -207,7 +208,7 @@ bool VKStreamBuffer::ReserveMemory(u32 num_bytes, u32 alignment)
 	// Check for sane allocations. A ring with headroom grows to hold a request larger than itself.
 	if (required_bytes > m_size)
 	{
-		const u32 grown_size = GSStreamRingGrowth::SizeInsteadOfWait(m_size, m_max_size, required_bytes);
+		const u32 grown_size = m_held ? 0 : GSStreamRingGrowth::SizeInsteadOfWait(m_size, m_max_size, required_bytes);
 		if (grown_size != 0 && Grow(grown_size))
 			return true;
 
@@ -269,7 +270,7 @@ bool VKStreamBuffer::ReserveMemory(u32 num_bytes, u32 alignment)
 			return ReserveMemory(num_bytes, alignment);
 	}
 
-	const u32 grown_size = GSStreamRingGrowth::SizeInsteadOfWait(m_size, m_max_size, required_bytes);
+	const u32 grown_size = m_held ? 0 : GSStreamRingGrowth::SizeInsteadOfWait(m_size, m_max_size, required_bytes);
 	if (grown_size != 0 && Grow(grown_size))
 		return true;
 
@@ -315,6 +316,16 @@ void VKStreamBuffer::CommitMemory(u32 final_num_bytes)
 
 	m_current_offset += final_num_bytes;
 	m_current_space -= final_num_bytes;
+	// While something is held the fences know only of what came before it.
+	if (!m_held)
+		UpdateCurrentFencePosition();
+}
+
+void VKStreamBuffer::Release()
+{
+	if (!m_held)
+		return;
+	m_held = false;
 	UpdateCurrentFencePosition();
 }
 

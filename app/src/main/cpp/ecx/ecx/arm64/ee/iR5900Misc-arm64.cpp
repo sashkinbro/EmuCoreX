@@ -58,7 +58,7 @@ static void recMiscMoveGPRtoOakW(oak::WReg to, int fromgpr)
 		return;
 	}
 
-	const int gprreg = _checkX86reg(X86TYPE_GPR, fromgpr, MODE_READ);
+	const int gprreg = _checkX86reg(X86TYPE_GPR, fromgpr, MODE_READ | MODE_LOW32);
 	if (gprreg >= 0)
 	{
 		oakAsm->MOV(to, oakWRegister(gprreg));

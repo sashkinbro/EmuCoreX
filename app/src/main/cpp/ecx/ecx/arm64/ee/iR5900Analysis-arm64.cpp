@@ -400,12 +400,54 @@ void COP2MicroFinishPass::Run(u32 start, u32 end, EEINST* inst_cache)
 		} \
 	} while (0)
 
+// What a write of HI or LO makes dead before it. A read after it in the same case takes that back.
+#if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
+// 1 nothing is dead, as before; wrong on purpose: 2 a branch does not matter, 3 a 128-bit read does not matter, 4 a write of the
+// low half is one of both, 5 an instruction that may trap does not matter
+static int s_oracleHiLoRule = 0;
+extern "C" void EmuCoreXOracleSetHiLoRule(int rule) { s_oracleHiLoRule = rule; }
+#define HILO_ORACLE_RULE(n) (s_oracleHiLoRule == (n))
+#else
+#define HILO_ORACLE_RULE(n) false
+#endif
+
+static __fi void recBackpropHiLoWrite(EEINST* prev, u32 reg, u32 halves)
+{
+	if (reg >= XMMGPR_HI && !HILO_ORACLE_RULE(1))
+		prev->regs[reg] |= HILO_ORACLE_RULE(4) ? EEINST_HILO_DEAD : halves;
+}
+
+// Around a branch: its delay slot may not run, and the block may be left for good.
+void recBackpropHiLoBranch(EEINST* prev, EEINST* pinst)
+{
+	if (HILO_ORACLE_RULE(2))
+		return;
+	for (const u32 reg : {XMMGPR_HI, XMMGPR_LO})
+	{
+		prev->regs[reg] &= ~EEINST_HILO_DEAD;
+		pinst->regs[reg] &= ~EEINST_HILO_DEAD;
+	}
+}
+
+// SYSCALL, BREAK and the traps: the block may be left in front of them, and the handler sees every register. (Loads and stores do
+// not raise exceptions in recompiled code, see vtlb_Miss; nor do overflows.)
+void recBackpropHiLoTrap(u32 code, EEINST* prev)
+{
+	const u32 op = code >> 26, funct = code & 63, rt = code >> 16 & 31;
+	const bool traps = op == 0 ? (funct == 12 || funct == 13 || (funct >= 48 && funct <= 54)) : (op == 1 && rt >= 8 && rt <= 14);
+	if (!traps || HILO_ORACLE_RULE(5))
+		return;
+	for (const u32 reg : {XMMGPR_HI, XMMGPR_LO})
+		prev->regs[reg] &= ~EEINST_HILO_DEAD;
+}
+
 #define recBackpropSetGPRWrite(reg) \
 	do \
 	{ \
 		if ((reg) != 0) \
 		{ \
 			prev->regs[reg] &= ~(EEINST_XMM | EEINST_LIVE | EEINST_USED); \
+			recBackpropHiLoWrite(prev, reg, EEINST_HILO_DEAD_LOW); \
 			if (!(pinst->regs[reg] & EEINST_USED)) \
 				pinst->regs[reg] |= EEINST_LASTUSE; \
 			pinst->regs[reg] |= EEINST_USED; \
@@ -421,6 +463,8 @@ void COP2MicroFinishPass::Run(u32 start, u32 end, EEINST* inst_cache)
 			if (!(pinst->regs[reg] & EEINST_USED)) \
 				pinst->regs[reg] |= EEINST_LASTUSE; \
 			prev->regs[reg] |= EEINST_LIVE | EEINST_USED | EEINST_XMM; \
+			if ((reg) >= XMMGPR_HI && !HILO_ORACLE_RULE(3)) \
+				prev->regs[reg] &= ~EEINST_HILO_DEAD; \
 			pinst->regs[reg] |= EEINST_USED | EEINST_XMM; \
 			_recFillRegister(*pinst, XMMTYPE_GPRREG, reg, 0); \
 		} \
@@ -445,6 +489,7 @@ void COP2MicroFinishPass::Run(u32 start, u32 end, EEINST* inst_cache)
 		if ((reg) != 0) \
 		{ \
 			prev->regs[reg] &= ~(EEINST_LIVE | EEINST_USED); \
+			recBackpropHiLoWrite(prev, reg, EEINST_HILO_DEAD); \
 			if (!(pinst->regs[reg] & EEINST_USED)) \
 				pinst->regs[reg] |= EEINST_LASTUSE; \
 			pinst->regs[reg] |= EEINST_USED | EEINST_XMM; \
@@ -1350,6 +1395,8 @@ void recBackpropMMI(u32 code, EEINST* prev, EEINST* pinst)
 		case 33: // maddu1
 			recBackpropSetGPRPartialWrite128(XMMGPR_LO);
 			recBackpropSetGPRPartialWrite128(XMMGPR_HI);
+			recBackpropHiLoWrite(prev, XMMGPR_LO, EEINST_HILO_DEAD_HIGH);
+			recBackpropHiLoWrite(prev, XMMGPR_HI, EEINST_HILO_DEAD_HIGH);
 			recBackpropSetGPRRead(rs);
 			recBackpropSetGPRRead(rt);
 			recBackpropSetGPRRead128(XMMGPR_LO);
@@ -1360,6 +1407,8 @@ void recBackpropMMI(u32 code, EEINST* prev, EEINST* pinst)
 		case 25: // multu1
 			recBackpropSetGPRPartialWrite128(XMMGPR_LO);
 			recBackpropSetGPRPartialWrite128(XMMGPR_HI);
+			recBackpropHiLoWrite(prev, XMMGPR_LO, EEINST_HILO_DEAD_HIGH);
+			recBackpropHiLoWrite(prev, XMMGPR_HI, EEINST_HILO_DEAD_HIGH);
 			recBackpropSetGPRRead(rs);
 			recBackpropSetGPRRead(rt);
 			recBackpropSetGPRWrite(rd);
@@ -1369,6 +1418,8 @@ void recBackpropMMI(u32 code, EEINST* prev, EEINST* pinst)
 		case 27: // divu1
 			recBackpropSetGPRPartialWrite128(XMMGPR_LO);
 			recBackpropSetGPRPartialWrite128(XMMGPR_HI);
+			recBackpropHiLoWrite(prev, XMMGPR_LO, EEINST_HILO_DEAD_HIGH);
+			recBackpropHiLoWrite(prev, XMMGPR_HI, EEINST_HILO_DEAD_HIGH);
 			recBackpropSetGPRRead(rs);
 			recBackpropSetGPRRead(rt);
 			break;
@@ -1380,6 +1431,7 @@ void recBackpropMMI(u32 code, EEINST* prev, EEINST* pinst)
 
 		case 17: // mthi1
 			recBackpropSetGPRPartialWrite128(XMMGPR_HI);
+			recBackpropHiLoWrite(prev, XMMGPR_HI, EEINST_HILO_DEAD_HIGH);
 			recBackpropSetGPRRead(rs);
 			break;
 
@@ -1390,6 +1442,7 @@ void recBackpropMMI(u32 code, EEINST* prev, EEINST* pinst)
 
 		case 19: // mtlo1
 			recBackpropSetGPRPartialWrite128(XMMGPR_LO);
+			recBackpropHiLoWrite(prev, XMMGPR_LO, EEINST_HILO_DEAD_HIGH);
 			recBackpropSetGPRRead(rs);
 			break;
 
@@ -1514,9 +1567,7 @@ void recBackpropMMI(u32 code, EEINST* prev, EEINST* pinst)
 				case 0: // PMADDW
 				case 4: // PMSUBW
 				case 16: // PMADDH
-				case 17: // PHMADH
 				case 20: // PMSUBH
-				case 21: // PHMSBH
 					recBackpropSetGPRWrite128(rd);
 					recBackpropSetGPRWrite128(XMMGPR_LO);
 					recBackpropSetGPRWrite128(XMMGPR_HI);
@@ -1527,6 +1578,8 @@ void recBackpropMMI(u32 code, EEINST* prev, EEINST* pinst)
 					break;
 
 				case 12: // PMULTW
+				case 17: // PHMADH, which adds up its own products and not HI and LO
+				case 21: // PHMSBH
 				case 28: // PMULTH
 					recBackpropSetGPRWrite128(rd);
 					recBackpropSetGPRWrite128(XMMGPR_LO);

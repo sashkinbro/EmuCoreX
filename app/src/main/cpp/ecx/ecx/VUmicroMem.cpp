@@ -5,21 +5,63 @@
 #include "VUmicro.h"
 #include "MTVU.h"
 
+#include "common/HostSys.h"
+
 alignas(16) VURegs vuRegs[2];
+
+u8* vu1MemTwice = nullptr;
+u8* vu1MemHome = nullptr;
+static std::unique_ptr<SharedMemoryMappingArea> s_vu1_mem_area;
+
+// The address of an LQ or SQ wraps around at the end of the memory. With the memory mapped a second time behind itself, only the
+// register has to be masked: the constant part of the address goes into the load or the store.
+static void vuMapMemTwice()
+{
+	const size_t offset = VU1.Mem - SysMemory::GetDataPtr(0);
+	const size_t page = HostSys::GetRuntimePageSize();
+	if (!page || (offset % page) || (VU1_MEMSIZE % page))
+		return;
+	auto area = SharedMemoryMappingArea::Create(VU1_MEMSIZE * 2);
+	if (!area)
+		return;
+	u32 mapped = 0;
+	while (mapped < 2 && area->Map(SysMemory::GetDataFileHandle(), offset, area->OffsetPointer(VU1_MEMSIZE * mapped), VU1_MEMSIZE, PageAccess_ReadWrite()))
+		mapped++;
+	if (mapped < 2)
+	{
+		while (mapped--)
+			area->Unmap(area->OffsetPointer(VU1_MEMSIZE * mapped), VU1_MEMSIZE);
+		return;
+	}
+	s_vu1_mem_area = std::move(area);
+	vu1MemTwice = s_vu1_mem_area->BasePointer();
+}
 
 void vuMemAllocate()
 {
 	u8* curpos = SysMemory::GetVUMem();
-	VU0.Micro	= curpos; curpos += VU0_PROGSIZE;
-	VU0.Mem		= curpos; curpos += VU0_MEMSIZE;
+	// (VU1 first: its memory begins on a page of 16 KB too)
 	VU1.Micro	= curpos; curpos += VU1_PROGSIZE;
 	VU1.Mem		= curpos; curpos += VU1_MEMSIZE;
+	VU0.Micro	= curpos; curpos += VU0_PROGSIZE;
+	VU0.Mem		= curpos; curpos += VU0_MEMSIZE;
+	vu1MemHome = VU1.Mem;
+	vuMapMemTwice();
+	if (vu1MemTwice)
+		VU1.Mem = vu1MemTwice;
 }
 
 void vuMemRelease()
 {
+	if (s_vu1_mem_area)
+	{
+		vu1MemTwice = nullptr;
+		s_vu1_mem_area->Unmap(s_vu1_mem_area->OffsetPointer(VU1_MEMSIZE), VU1_MEMSIZE);
+		s_vu1_mem_area->Unmap(s_vu1_mem_area->BasePointer(), VU1_MEMSIZE);
+		s_vu1_mem_area.reset();
+	}
 	VU0.Micro = VU0.Mem = nullptr;
-	VU1.Micro = VU1.Mem = nullptr;
+	VU1.Micro = VU1.Mem = vu1MemHome = nullptr;
 }
 
 void vuMemReset()

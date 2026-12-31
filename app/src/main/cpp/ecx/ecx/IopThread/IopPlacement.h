@@ -46,9 +46,21 @@ namespace IopThread
 
 	/// What ResolveMode needs to know about a host, from the topology: the performance-core count is
 	/// the number of processors in the mask.
-	HostCpuInfo MakeHostInfo(bool is_arm64, u32 total_cores, u64 performance_mask);
-	/// One performance core per emulation worker plus one spare performance core for the GPU driver / GS back thread,
-	/// and two spare cores overall for the OS/audio.
+	HostCpuInfo MakeHostInfo(bool is_arm64, u32 total_cores, u64 performance_mask, u64 slow_mask = 0);
+	/// The first-thread processors PerformanceMask leaves out; 0 when it could not tell the cores apart.
+	u64 SlowMask(const std::vector<CpuCapacity>& cpus);
+
+	/// Where the IOP thread goes. Its work is a fraction of a frame, and the EE carries it when it has no thread.
+	enum class IopCores : u8
+	{
+		None, // no thread: the IOP runs on the EE thread
+		Performance, // beside the other emulation threads, one performance core still free for the GPU driver / GS back thread
+		Slow, // the performance tier is full: on the slow cores, where it is in nobody's way
+	};
+	/// Slow needs a performance core for each of EE, GS and VU1, and kMinSlowCores slow ones: one for the IOP and one for
+	/// the OS and the audio. With fewer performance cores the other threads already overflow onto the slow ones.
+	inline constexpr u32 kMinSlowCores = 2;
+	IopCores ChooseIopCores(const HostCpuInfo& host, bool mtvu);
 	bool HasIopThreadCores(const HostCpuInfo& host, bool mtvu);
 
 	/// The processor numbers in the order pinned threads take them: fastest first, one entry per core (the second hardware

@@ -129,6 +129,8 @@ protected:
     bool bAutoSeekSetting;
     bool isBeginning;
 
+    int expectedOffs;   ///< where the input goes on with what is in pMidBuffer, or outside of the seek window
+
     SAMPLETYPE *pMidBuffer;
     SAMPLETYPE *pMidBufferUnaligned;
 
@@ -144,6 +146,11 @@ protected:
     virtual double calcCrossCorrAccumulate(const SAMPLETYPE *mixingPos, const SAMPLETYPE *compare, double &norm);
 
     virtual int seekBestOverlapPositionFull(const SAMPLETYPE *refPos);
+#ifdef SOUNDTOUCH_FLOAT_SAMPLES
+    // (one body for both users: under -ffast-math two could round differently)
+    __attribute__((noinline)) double accumulateNorm(const float *mixingPos, double norm) const;
+    int seekBestOverlapPositionBounded(const float *refPos);
+#endif
     virtual int seekBestOverlapPositionQuick(const SAMPLETYPE *refPos);
     virtual int seekBestOverlapPosition(const SAMPLETYPE *refPos);
 

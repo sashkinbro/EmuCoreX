@@ -60,7 +60,7 @@ static void recADDI_emit_oaknut(int info)
 		if (_Imm_ != 0)
 			oakAddSignedImm(regt_w, regt_w, static_cast<s32>(_Imm_), W16);
 	}
-	oakAsm->SXTW(regt_x, regt_w);
+	_finishLow32X86reg(EEREC_T);
 
 	recEndOaknutEmit();
 }
@@ -74,14 +74,14 @@ static void recADDI_(int info)
 void recADDI(void)
 {
 	EE::Profiler.EmitOp(eeOpcode::ADDI);
-	eeRecompileCodeRC1(recADDI_const, recADDI_, (XMMINFO_WRITET | XMMINFO_READS));
+	eeRecompileCodeRC1(recADDI_const, recADDI_, (XMMINFO_LOW32 | XMMINFO_WRITET | XMMINFO_READS));
 }
 
 ////////////////////////////////////////////////////
 void recADDIU(void)
 {
 	EE::Profiler.EmitOp(eeOpcode::ADDIU);
-	eeRecompileCodeRC1(recADDI_const, recADDI_, (XMMINFO_WRITET | XMMINFO_READS));
+	eeRecompileCodeRC1(recADDI_const, recADDI_, (XMMINFO_LOW32 | XMMINFO_WRITET | XMMINFO_READS));
 }
 
 static void recDADDI_const()
@@ -305,7 +305,7 @@ static void recANDI_(int info)
 	recLogicalOpI_emit_oaknut(info, LogicalImmOp::AND);
 }
 
-EERECOMPILE_CODEX(eeRecompileCodeRC1, ANDI, XMMINFO_WRITET | XMMINFO_READS | XMMINFO_64BITOP);
+EERECOMPILE_CODEX(eeRecompileCodeRC1, ANDI, XMMINFO_LOW32 | XMMINFO_WRITET | XMMINFO_READS | XMMINFO_64BITOP);
 
 ////////////////////////////////////////////////////
 static void recORI_const()

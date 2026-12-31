@@ -9,7 +9,7 @@ void VUZeroTailDividePrimitiveTests()
     using Kernel=void(*)(const u32*,u32*,u64,u64);
     const auto compile=[&](bool optimized,u32 offset,u32& bytes){
         oakSetAsmPtr(SysMemory::GetEERec()+0x2000000+offset,0x1000);u8* entry=oakStartBlock();
-        oakAsm->SUB(oak::util::SP,oak::util::SP,16);oakAsm->STR(oak::util::X26,oak::util::SP);
+        oakAsm->SUB(oak::util::SP,oak::util::SP,16);oakAsm->STR(OAK_XVUCLAMP,oak::util::SP);
         oakMoveAddressToReg(OAK_XVUCLAMP,&g_cpuRegistersPack.mVUglob);
         oakAsm->MRS(oak::util::X4,oak::SystemReg::FPCR);oakAsm->MRS(oak::util::X5,oak::SystemReg::FPSR);
         oakAsm->MSR(oak::SystemReg::FPCR,oak::util::X2);oakAsm->MSR(oak::SystemReg::FPSR,oak::util::X3);
@@ -18,11 +18,11 @@ void VUZeroTailDividePrimitiveTests()
         bytes=EmuCoreXOracleEmitZeroTailClamp(optimized);oakAsm->STR(oak::QReg(0),oak::util::X1);
         oakAsm->MRS(oak::util::X2,oak::SystemReg::FPSR);oakAsm->STR(oak::util::X2,oak::util::X1,16);
         oakAsm->MSR(oak::SystemReg::FPCR,oak::util::X4);oakAsm->MSR(oak::SystemReg::FPSR,oak::util::X5);
-        oakAsm->LDR(oak::util::X26,oak::util::SP);oakAsm->ADD(oak::util::SP,oak::util::SP,16);
+        oakAsm->LDR(OAK_XVUCLAMP,oak::util::SP);oakAsm->ADD(oak::util::SP,oak::util::SP,16);
         oakAsm->RET();oakEndBlock();return reinterpret_cast<Kernel>(entry);
     };
     u32 oldBytes=0,newBytes=0;const auto reference=compile(false,0,oldBytes),actual=compile(true,0x1000,newBytes);
-    Check(oldBytes==20&&newBytes==16,"FDIV zero-tail numeric clamp removes one INS"); // 20/16 since x86 clamp1 got its second FMINNM (765e433ae1)
+    Check(oldBytes==16&&newBytes==12,"FDIV zero-tail numeric clamp removes one INS");
     constexpr std::array<u32,16> edges{0,0x80000000,1,0x807fffff,0x00800000,0x80800000,
         0x3f800000,0xbf800000,0x7f7fffff,0xff7fffff,0x7f800000,0xff800000,
         0x7fc12345,0xffa00001,0x7f800001,0xffffffff};

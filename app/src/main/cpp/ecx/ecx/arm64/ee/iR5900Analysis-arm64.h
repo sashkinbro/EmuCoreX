@@ -71,3 +71,5 @@ namespace R5900
 } // namespace R5900
 
 void recBackpropBSC(u32 code, EEINST* prev, EEINST* pinst);
+void recBackpropHiLoBranch(EEINST* prev, EEINST* pinst);
+void recBackpropHiLoTrap(u32 code, EEINST* prev);

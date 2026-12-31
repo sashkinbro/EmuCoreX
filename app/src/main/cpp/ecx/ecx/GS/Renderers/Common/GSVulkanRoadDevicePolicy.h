@@ -241,7 +241,10 @@ inline Facts ResolveFacts(const Identity& id, bool roaa, u32 max_push)
     f.measured_layout = id.driver == Driver::Turnip || honeykrisp;
     f.measured_barrier = honeykrisp;
     f.avoid_push = (f.mali && !(f.malisx2 && max_push >= 7)) ||
-        (f.adreno && id.driver != Driver::Qualcomm && id.driver != Driver::Turnip);
+        (f.adreno && id.driver != Driver::Qualcomm && id.driver != Driver::Turnip) ||
+        // Every push makes Qualcomm's driver for the small a6xx copy the set before it out of uncached memory: half of
+        // the time of all vkCmd calls on the 610 (Harry Potter 6: 15.1 -> 15.9 fps with sets). Not so on the 750.
+        (f.adreno && id.driver == Driver::Qualcomm && f.model >= 600 && f.model < 620);
     return f;
 }
 // The same decision is used before logical-device creation and after PFN load,

@@ -20,7 +20,7 @@ void RunVUZeroTailClampTests()
             oakSetAsmPtr(SysMemory::GetEERec()+0x2000000+offset,0x1000);
             u8* entry=oakStartBlock();
             oakAsm->SUB(oak::util::SP,oak::util::SP,16);
-            oakAsm->STR(oak::util::X26,oak::util::SP);
+            oakAsm->STR(OAK_XVUCLAMP,oak::util::SP);
             oakMoveAddressToReg(OAK_XVUCLAMP,&g_cpuRegistersPack.mVUglob);
             oakAsm->MRS(oak::util::X4,oak::SystemReg::FPCR);
             oakAsm->MRS(oak::util::X5,oak::SystemReg::FPSR);
@@ -36,13 +36,13 @@ void RunVUZeroTailClampTests()
             oakAsm->STR(oak::util::X2,oak::util::X1,16);
             oakAsm->MSR(oak::SystemReg::FPCR,oak::util::X4);
             oakAsm->MSR(oak::SystemReg::FPSR,oak::util::X5);
-            oakAsm->LDR(oak::util::X26,oak::util::SP);
+            oakAsm->LDR(OAK_XVUCLAMP,oak::util::SP);
             oakAsm->ADD(oak::util::SP,oak::util::SP,16);oakAsm->RET();oakEndBlock();
             return reinterpret_cast<Kernel>(entry);
         };
         u32 old_bytes=0,new_bytes=0;
         const auto reference=compile(false,0,old_bytes),actual=compile(true,0x1000,new_bytes);
-        Check(old_bytes==20&&new_bytes==16,"zero-tail numeric result clamp removes exactly one INS"); // 20/16 since x86 clamp1 got its second FMINNM (765e433ae1)
+        Check(old_bytes==16&&new_bytes==12,"zero-tail numeric result clamp removes exactly one INS");
         bool exact=true,zero=true,unit=true;
         u32 cases=0;
         for(u64 rounding=0;rounding<4;++rounding)

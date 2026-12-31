@@ -116,15 +116,14 @@ static bool PoolHasRoom()
 	return available >= 4;
 }
 
-// microVU's clamp (x86 MINPS, MAXPS): NaN becomes +max, infinities the largest finite value. The second MINNM is for a
-// signaling NaN, which the first one only makes quiet.
+// microVU's clamp (x86 MINPS, MAXPS): NaN becomes +max, infinities the largest finite value. FMAX keeps a NaN and
+// makes a signaling one quiet, FMINNM then takes the limit instead of it.
 static void EmitClamp(int dst, int src)
 {
 	const int limit_max = Hold(COP2_CONST_MAX);
 	const int limit_min = Hold(COP2_CONST_MIN);
-	oakAsm->FMINNM(Q(dst).S4(), Q(src).S4(), Q(limit_max).S4());
+	oakAsm->FMAX(Q(dst).S4(), Q(src).S4(), Q(limit_min).S4());
 	oakAsm->FMINNM(Q(dst).S4(), Q(dst).S4(), Q(limit_max).S4());
-	oakAsm->FMAXNM(Q(dst).S4(), Q(dst).S4(), Q(limit_min).S4());
 }
 
 // Makes the lanes the instruction uses finite. The VF itself keeps its bits: only a copy is clamped.
@@ -290,6 +289,83 @@ static bool WantsFlags() { return WantsStatus() || WantsMac() || WantsSticky(); 
 static bool StickyPending() { return !CHECK_VU_FLAGHACK && (g_pCurInstInfo->info & EEINST_COP2_STICKY_PENDING); }
 static bool WantsClip() { return !CHECK_VU_FLAGHACK || (g_pCurInstInfo->info & EEINST_COP2_CLIP_FLAG); }
 
+// Whether a constant can stay in a register: it is in one, or there is one to spare.
+static bool RoomForConst(int constant)
+{
+	return _checkXMMreg(XMMTYPE_VFREG, constant, MODE_READ) >= 0 || PoolHasRoom();
+}
+
+// Sign (bit 31) and zero (all bits below) of the written lanes of a result, with nothing in the other lanes; which lane a bit
+// ends up in does not matter. Into `to`, or kTmp1 or kTmp2 if that is negative: returns the register, or -1 if there is no room
+// for the constants. Changes kTmp1 and kTmp2 and keeps `result`.
+static int EmitSignZero(int to, int result, u32 mask, bool finite)
+{
+	if (COP2_ORACLE_BREAK(8) || !RoomForConst(COP2_CONST_SIGN))
+		return -1;
+	const int sign = Hold(COP2_CONST_SIGN);
+	if (!finite && !RoomForConst(COP2_CONST_NAN))
+		return -1;
+	const int nan = finite ? -1 : Hold(COP2_CONST_NAN);
+
+	// One lane, or the upper two, are taken out first; the short forms of the instructions clear what is above them.
+	const u8 lanes = COP2_ORACLE_BREAK(9) ? 0xf : kLanes[mask];
+	const bool one = std::popcount(lanes) == 1, narrow = one || lanes == 0x3 || lanes == 0xc;
+	int from = result;
+	if (one)
+	{
+		from = kTmp1;
+		oakAsm->DUP(S(from), Q(result).Selem()[std::countr_zero(lanes)]);
+	}
+	else if (lanes == 0xc)
+	{
+		from = kTmp1;
+		oakAsm->DUP(oakDRegister(from), Q(result).Delem()[1]);
+	}
+	int signs = from;
+	if (!finite)
+	{
+		// x86 makes a negative NaN of 0*Inf and Inf-Inf, ARM this positive one.
+		signs = kTmp2;
+		if (narrow)
+		{
+			oakAsm->CMEQ(oakDRegister(signs).S2(), oakDRegister(from).S2(), oakDRegister(nan).S2());
+			oakAsm->ORR(oakDRegister(signs).B8(), oakDRegister(signs).B8(), oakDRegister(from).B8());
+		}
+		else
+		{
+			oakAsm->CMEQ(Q(signs).S4(), Q(from).S4(), Q(nan).S4());
+			oakAsm->ORR(Q(signs).B16(), Q(signs).B16(), Q(from).B16());
+		}
+	}
+	const int zero = to >= 0 ? to : signs == kTmp1 ? kTmp2 : kTmp1;
+	if (one)
+		oakAsm->FCMEQ(S(zero), S(from), 0.0);
+	else if (narrow)
+		oakAsm->FCMEQ(oakDRegister(zero).S2(), oakDRegister(from).S2(), 0.0);
+	else
+		oakAsm->FCMEQ(Q(zero).S4(), Q(from).S4(), 0.0);
+	if (narrow)
+		oakAsm->BIT(oakDRegister(zero).B8(), oakDRegister(signs).B8(), oakDRegister(sign).B8());
+	else
+		oakAsm->BIT(Q(zero).B16(), Q(signs).B16(), Q(sign).B16());
+	if (!narrow && lanes != 0xf)
+	{
+		if (lanes == 0x5 || lanes == 0xa)
+		{
+			const int keep = zero == kTmp1 ? kTmp2 : kTmp1;
+			oakAsm->MOVI(Q(keep).D2(), oak::RepImm(lanes == 0x5 ? 0x0f : 0xf0));
+			oakAsm->AND(Q(zero).B16(), Q(zero).B16(), Q(keep).B16());
+		}
+		else
+		{
+			for (int i = 0; i < 4; ++i)
+				if (!(lanes & (1 << i)))
+					oakAsm->MOV(Q(zero).Selem()[i], oak::util::WZR);
+		}
+	}
+	return zero;
+}
+
 // Adds the sign (bit 31) and zero (all bits below) of every written lane to COP2_VF_STICKY.
 static void EmitCollectSticky(int result, u32 mask, bool finite)
 {
@@ -305,6 +381,12 @@ static void EmitCollectSticky(int result, u32 mask, bool finite)
 	}
 	const int sticky = pending ? _allocVFtoXMMreg(COP2_VF_STICKY, MODE_READ | MODE_WRITE) :
 								 _allocVFtoXMMreg(COP2_VF_STICKY, MODE_WRITE);
+	if (const int now = EmitSignZero(pending ? -1 : sticky, result, mask, finite); now >= 0)
+	{
+		if (pending)
+			oakAsm->ORR(Q(sticky).B16(), Q(sticky).B16(), Q(now).B16());
+		return;
+	}
 	const int bits = pending ? kTmp2 : sticky;
 	oakAsm->FCMEQ(Q(kTmp1).S4(), Q(result).S4(), 0.0);
 	oakAsm->MOV(Q(bits).B16(), Q(result).B16());
@@ -343,6 +425,42 @@ static void EmitFmacFlags(int result, u32 mask, bool finite)
 	if (!status && !mac)
 		return;
 	const int sticky = StickyPending() ? Hold(COP2_VF_STICKY) : -1;
+
+	if (const int bits = status && !mac && mask != 0 ? EmitSignZero(-1, result, mask, finite) : -1; bits >= 0)
+	{
+		// All lanes together, for this instruction in the low half of X2 and for the collected ones in the high half.
+		const oak::WReg now = oak::util::W0, status_w = oak::util::W1;
+		const oak::XReg all = oak::util::X2;
+		const int spare = bits == kTmp1 ? kTmp2 : kTmp1;
+		if (sticky >= 0)
+		{
+			oakAsm->ZIP2(Q(spare).S4(), Q(bits).S4(), Q(sticky).S4());
+			oakAsm->ZIP1(Q(bits).S4(), Q(bits).S4(), Q(sticky).S4());
+			oakAsm->ORR(Q(bits).B16(), Q(bits).B16(), Q(spare).B16());
+		}
+		oakAsm->EXT(Q(spare).B16(), Q(bits).B16(), Q(bits).B16(), 8);
+		oakAsm->ORR(oakDRegister(bits).B8(), oakDRegister(bits).B8(), oakDRegister(spare).B8());
+		oakAsm->FMOV(all, oakDRegister(bits));
+		if (sticky < 0)
+			oakAsm->ORR(all, all, all, oak::util::LSR, 32);
+		oakAsm->UBFX(now, oak::util::W2, 30, 2);
+		oakLoad32(status_w, Vi(REG_STATUS_FLAG));
+		oakAsm->AND(status_w, status_w, 0xff0);
+		oakAsm->ORR(status_w, status_w, now);
+		if (!COP2_ORACLE_BREAK(2))
+			oakAsm->ORR(status_w, status_w, now, oak::util::LSL, 6);
+		if (sticky >= 0)
+		{
+			if (!COP2_ORACLE_BREAK(6))
+			{
+				oakAsm->LSR(all, all, 62);
+				oakAsm->ORR(status_w, status_w, oak::util::W2, oak::util::LSL, 6);
+			}
+			_freeXMMregWithoutWriteback(sticky);
+		}
+		oakStore32(status_w, Vi(REG_STATUS_FLAG));
+		return;
+	}
 
 	const oak::WReg mac_w = oak::util::W0, status_w = oak::util::W1, bits_w = oak::util::W2;
 	if (mask == 0)
@@ -743,10 +861,7 @@ static void EmitDivide(u32 idx)
 		if (idx == 57) // VSQRT
 		{
 			if (clamp)
-			{
-				oakAsm->FMINNM(S(kTmp1), S(kTmp1), S(limit_max));
-				oakAsm->FMINNM(S(kTmp1), S(kTmp1), S(limit_max));
-			}
+				oakAsm->SMIN(Q(kTmp1).S4(), Q(kTmp1).S4(), Q(limit_max).S4()); // no sign is left
 			oakAsm->FSQRT(S(q), S(kTmp1));
 		}
 		else // VRSQRT

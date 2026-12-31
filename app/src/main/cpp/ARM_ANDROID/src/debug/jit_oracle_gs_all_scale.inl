@@ -9,16 +9,17 @@ void GSAllScalePackedTests()
     const ScopedGuard restore([&](){GSConfig=saved;EmuCoreXOracleSetGSAllScaleKernel(true);
         EmuCoreXOracleSetGSCarryingLayouts(true,false);EmuCoreXOracleSetGSPackedBatch(true,false);});
     auto state=std::make_unique<GSPackedBatchOracle>();
-    bool snapshots=true,draws=true,trace=true,coverage=true,phases=true,aaGate=true;
+    bool snapshots=true,draws=true,trace=true,coverage=true,phases=true,aaGate=true,gridless=true,buffered=true;
     u64 cases=0,chunks=0,vertices=0,falseChunks=0,liveRuns=0;
-    for(float scale:{1.0f,1.5f,2.0f,4.0f,8.0f})
+    for(float scale:{0.5f,1.0f,1.5f,2.0f,3.0f,4.0f,8.0f})
     for(auto hpo:{GSHalfPixelOffset::Normal,GSHalfPixelOffset::Native,GSHalfPixelOffset::NativeWTexOffset})
     for(u32 family=0;family<7;++family)
     for(u32 prim:{GS_TRIANGLESTRIP,GS_TRIANGLELIST,GS_SPRITE})
-    for(u32 mode=0;mode<3;++mode)
+    for(u32 mode=0;mode<4;++mode)
     {
+        GSConfig.UserHacks_DrawBuffering=mode==3;GSConfig.UserHacks_ForceEvenSpritePosition=mode==3;
         GSConfig.UpscaleMultiplier=scale;GSConfig.UserHacks_HalfPixelOffset=hpo;
-        GSConfig.UserHacks_AutoFlush=mode?GSHWAutoFlushLevel::Enabled:GSHWAutoFlushLevel::Disabled;
+        GSConfig.UserHacks_AutoFlush=mode==1||mode==2?GSHWAutoFlushLevel::Enabled:GSHWAutoFlushLevel::Disabled;
         GSConfig.AutoFlushSW=false;GSConfig.UserHacks_ReadTCOnClose=false;
         GSConfig.UserHacks_Limit24BitDepth=GSLimit24BitDepth::Disabled;
         const bool aa=mode==2;
@@ -45,7 +46,19 @@ void GSAllScalePackedTests()
         {
             const u32 xyz=static_cast<u32>(std::find_if(descriptors.begin(),descriptors.end(),[](u8 d){return d==GIF_REG_XYZ2||d==GIF_REG_XYZF2;})-descriptors.begin());
             packet[1+i*descriptors.size()+xyz].U32[3]&=~0x8000u;
-            if(i%11<2)packet[1+i*descriptors.size()+xyz].U32[3]|=0x8000u;
+            if(i%11<2&&prim!=GS_SPRITE)packet[1+i*descriptors.size()+xyz].U32[3]|=0x8000u;
+            auto& at=packet[1+i*descriptors.size()+xyz];
+            if(prim==GS_SPRITE)
+            {
+                // Pairs with an area, a pair with ADC now and then, and one sub-texel ending on a pixel edge.
+                const u32 pair=i/2,far=i&1;
+                at.XYZ2.X=pair%5==2?111+far:100+(pair*37)%200+far*(20+pair%50);
+                at.XYZ2.Y=pair%7==3?111+far:100+(pair*53)%200+far*(20+pair%40);
+                // Inside one band of the triangles' grid, which sprites do not have above native.
+                if(pair%11==5){at.XYZ2.X=113+pair%3+far*2;at.XYZ2.Y=113+far*3;}
+                if(pair%9==4&&far)at.U32[3]|=0x8000u;
+            }
+            else if(i%29>=26)at.XYZ2.X=111+(i&1);
         }
         std::vector<u8> expected,expectedDraws,expectedTrace;
         for(bool candidate:{false,true})
@@ -66,6 +79,11 @@ void GSAllScalePackedTests()
                 const bool equal=actual==expected&&state->draws==expectedDraws&&actualTrace==expectedTrace;
                 if(!equal)std::printf("GS_ALL_SCALE_DIFF scale=%g hpo=%u family=%u prim=%u mode=%u state=%zu/%zu chunks=%llu\n",scale,static_cast<u32>(hpo),family,prim,mode,actual.size(),expected.size(),static_cast<unsigned long long>(stats[0]));
                 snapshots&=actual==expected;draws&=state->draws==expectedDraws;trace&=actualTrace==expectedTrace;
+                // Every scale without a cull grid, and sprites above native, take chunks too.
+                if(!aa&&scale!=1.0f&&(family>=5||(prim==GS_TRIANGLESTRIP&&(family==0||family==3||family==4)))&&stats[0]==0)
+                {gridless=false;std::printf("GS_ALL_SCALE_ROUTE scale=%g hpo=%u family=%u prim=%u mode=%u runs=%llu\n",scale,static_cast<u32>(hpo),family,prim,mode,static_cast<unsigned long long>(stats[3]));}
+                if(mode==3&&(family>=5||(prim==GS_TRIANGLESTRIP&&family==0))&&stats[0]==0)
+                {buffered=false;std::printf("GS_ALL_SCALE_ROUTE scale=%g family=%u prim=%u mode=3\n",scale,family,prim);}
                 if(scale==2.0f||scale==4.0f||scale==8.0f)
                 {
                     if(prim!=GS_SPRITE&&!aa&&hpo!=GSHalfPixelOffset::Normal&&
@@ -80,6 +98,22 @@ void GSAllScalePackedTests()
     Check(snapshots,"all-scale actual PACKED Transfer matches previous scalar/direct consumer state across seven layouts and ADC/Q/fog/chunk seams");
     Check(draws&&trace,"all-scale actual draw snapshots and trace match across upscale phase and AA1 fallback");
     Check(phases,"actual known-phase 2x/4x/8x triangles enter two-pass chunks for disabled and invariant-false autoFlush");
+    Check(gridless,"scales without a cull grid and upscaled sprites enter two-pass chunks");
+    Check(buffered,"draw buffering enters two-pass chunks and keeps the scalar native-grid rectangle");
+    // The even-position hack asks whether UV came packed; whole buffered packets have to leave that mark by themselves.
+    bool marked=true;
+    GSConfig.UserHacks_DrawBuffering=true;GSConfig.UserHacks_ForceEvenSpritePosition=true;
+    GSConfig.UserHacks_AutoFlush=GSHWAutoFlushLevel::Disabled;GSConfig.UpscaleMultiplier=2.0f;
+    for(u32 family:{2u,4u})
+    {
+        EmuCoreXOracleSetGSAllScaleKernel(true);
+        state->Prepare(GS_SPRITE,false,false,false,true);state->SetTraceFlags(true,true,false,false);state->SetAllScalePolicy();
+        const auto packet=Packet(family,1,64,0);
+        state->Submit(packet,0);state->ClearPackedUv();state->Submit(packet,0);
+        if(!state->PackedUv()){marked=false;std::printf("GS_ALL_SCALE_UV family=%u unmarked\n",family);}
+    }
+    Check(marked,"whole buffered packets mark packed UV for the even-position hack");
+    GSConfig.UserHacks_DrawBuffering=false;GSConfig.UserHacks_ForceEvenSpritePosition=saved.UserHacks_ForceEvenSpritePosition;
     Check(aaGate,"actual AA1 coverage expansion retains scalar kick without two-pass cull");
     Check(coverage,"all-scale chunk and scalar seams retain complete fused-trace coverage");
     Check(chunks>0&&falseChunks>0,"autoFlush invariant-false packed runs enter the real chunk consumer");

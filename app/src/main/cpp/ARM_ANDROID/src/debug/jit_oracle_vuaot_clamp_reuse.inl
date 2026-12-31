@@ -359,7 +359,7 @@ void CheckClampSourceShapeAndHelper()
         Compare(baseline, actual, "typed cache preserves source writes broadcast shapes memory alias and helper GIF output");
         Check(baseline.regs.cycle == actual.regs.cycle &&
             baseline.regs.pending_p == actual.regs.pending_p && baseline.regs.pending_q == actual.regs.pending_q &&
-            !std::memcmp(baseline.regs.micro_statusflags, actual.regs.micro_statusflags, sizeof(baseline.regs.micro_statusflags)) &&
+            SameStatusRings(baseline.regs, actual.regs) &&
             !std::memcmp(baseline.regs.micro_macflags, actual.regs.micro_macflags, sizeof(baseline.regs.micro_macflags)) &&
             !std::memcmp(baseline.regs.micro_clipflags, actual.regs.micro_clipflags, sizeof(baseline.regs.micro_clipflags)),
             "source shape and helper fixture preserves exact cycles pending values and all flag rings");
@@ -422,7 +422,7 @@ void RunVuAotClampReuseTests()
                     Check(baseline.regs.cycle == actual.regs.cycle &&
                         baseline.regs.pending_p == actual.regs.pending_p &&
                         baseline.regs.pending_q == actual.regs.pending_q &&
-                        !std::memcmp(baseline.regs.micro_statusflags, actual.regs.micro_statusflags, sizeof(baseline.regs.micro_statusflags)) &&
+                        SameStatusRings(baseline.regs, actual.regs) &&
                         !std::memcmp(baseline.regs.micro_macflags, actual.regs.micro_macflags, sizeof(baseline.regs.micro_macflags)) &&
                         !std::memcmp(baseline.regs.micro_clipflags, actual.regs.micro_clipflags, sizeof(baseline.regs.micro_clipflags)),
                         "exact-clamp reuse preserves exact cycles, pending PQ and flag rings");

@@ -2,13 +2,14 @@
 // SPDX-License-Identifier: GPL-3.0+
 
 #include "arm64/ee/BaseblockEx-arm64.h"
+#include "common/HostSys.h"
 
 BASEBLOCKEX* BaseBlocks::New(u32 startpc, uptr fnptr)
 {
 	std::pair<linkiter_t, linkiter_t> range = links.equal_range(startpc);
 	for (auto i = range.first; i != range.second; ++i) {
 //        *(u32 *) i->second = fnptr - (i->second + 4);
-        oakPatchBranchPreserveLink((void*)(i->second.site), (void*)fnptr, true);
+        Patch(i->second, fnptr);
     }
 
 	return blocks.insert(startpc, fnptr);
@@ -59,10 +60,31 @@ BASEBLOCKEX* BaseBlocks::GetByX86(uptr ip)
 }
 #endif
 
-void BaseBlocks::Link(u32 pc, s32* jumpptr, const void* unlinked)
+void BaseBlocks::PatchTestedExit(uptr site, uptr unlinked, uptr target)
+{
+	void* const test = reinterpret_cast<void*>(site - 4);
+	const s64 distance = static_cast<s64>(target - (site - 4));
+	const bool close = target != unlinked && distance >= -(1ll << 20) && distance < (1ll << 20);
+#if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
+	s_oracleShortExits += close;
+	if (!close && s_oracleKeepBranch)
+		return;
+#endif
+	oakPatchCondBranch(test, reinterpret_cast<const void*>(close ? target : unlinked), close ? oak::Cond::MI : oak::Cond::PL, false);
+	oakEmitJmpPtr(reinterpret_cast<void*>(site), reinterpret_cast<const void*>(close ? unlinked : target), false);
+	HostSys::FlushInstructionCache(test, 8);
+}
+
+void BaseBlocks::Link(u32 pc, s32* jumpptr, const void* unlinked, bool tested)
 {
 	BASEBLOCKEX* targetblock = Get(pc);
-	if (targetblock && targetblock->startpc == pc) {
+	if (tested)
+	{
+		const bool found = targetblock && targetblock->startpc == pc;
+		PatchTestedExit(reinterpret_cast<uptr>(jumpptr), reinterpret_cast<uptr>(unlinked),
+			found ? targetblock->fnptr : reinterpret_cast<uptr>(unlinked));
+	}
+	else if (targetblock && targetblock->startpc == pc) {
 //        *jumpptr = (s32) (targetblock->fnptr - (sptr) (jumpptr + 1));
         oakEmitJmpPtr(jumpptr, (void*)targetblock->fnptr);
     }
@@ -70,8 +92,14 @@ void BaseBlocks::Link(u32 pc, s32* jumpptr, const void* unlinked)
 //        *jumpptr = (s32) (recompiler - (sptr) (jumpptr + 1));
         oakEmitJmpPtr(jumpptr, unlinked ? unlinked : (void*)recompiler);
     }
-	const auto link = links.emplace(pc, LinkSite{reinterpret_cast<uptr>(jumpptr), reinterpret_cast<uptr>(unlinked)});
+	const auto link = links.emplace(pc, LinkSite{reinterpret_cast<uptr>(jumpptr), reinterpret_cast<uptr>(unlinked), tested, false});
 	source_links.emplace(reinterpret_cast<uptr>(jumpptr), link);
+}
+
+void BaseBlocks::LinkFollowing(u32 pc, u8* site, const void* unlinked)
+{
+	const auto link = links.emplace(pc, LinkSite{reinterpret_cast<uptr>(site), reinterpret_cast<uptr>(unlinked), false, true});
+	source_links.emplace(reinterpret_cast<uptr>(site), link);
 }
 
 void BaseBlocks::LinkCall(u32 pc, s32* jumpptr, const void* unlinked)
@@ -81,6 +109,15 @@ void BaseBlocks::LinkCall(u32 pc, s32* jumpptr, const void* unlinked)
 		oakEmitCallPtr(jumpptr, (void*)targetblock->fnptr);
 	else
 		oakEmitCallPtr(jumpptr, unlinked ? unlinked : (void*)recompiler);
-	const auto link = links.emplace(pc, LinkSite{reinterpret_cast<uptr>(jumpptr), reinterpret_cast<uptr>(unlinked)});
+	const auto link = links.emplace(pc, LinkSite{reinterpret_cast<uptr>(jumpptr), reinterpret_cast<uptr>(unlinked), false, false});
 	source_links.emplace(reinterpret_cast<uptr>(jumpptr), link);
 }
+
+#if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
+// Returns how many exits got a single branch so far.
+extern "C" u64 EmuCoreXOracleSetKeepBranch(bool keep)
+{
+	BaseBlocks::s_oracleKeepBranch = keep;
+	return BaseBlocks::s_oracleShortExits;
+}
+#endif

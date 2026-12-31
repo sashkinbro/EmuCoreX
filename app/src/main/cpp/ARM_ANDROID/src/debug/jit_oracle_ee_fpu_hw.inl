@@ -245,6 +245,69 @@ void FpuHwCheckSignedZeroCompare()
             }
 }
 
+// Every difference of the exponents, both ways round, in all eight forms and with the operands in every kind of place:
+// loaded by the instruction itself, left in registers by the one before, the same register twice, the result over an
+// operand. Against the interpreter, and add and subtract also against the exact model.
+void FpuHwCheckExponents()
+{
+    std::mt19937 rng(0x9e37 + static_cast<u32>(StressSalt()));
+    u32 bad = 0, masked = 0, model = 0;
+    const auto run = [&](const std::vector<u32>& code, const u32* fpr, const char* what, int d, EESnapshot& jit) {
+        const EESnapshot interp = RunEEProgram(false, code, false, nullptr, nullptr, nullptr, fpr);
+        jit = RunEEProgram(true, code, false, nullptr, nullptr, nullptr, fpr);
+        const bool same = std::memcmp(interp.fpr, jit.fpr, sizeof(interp.fpr)) == 0 && interp.acc == jit.acc;
+        if (!same && bad++ < 8)
+            std::printf("DIFF ee-fpu-hw %s d=%d f1=%08x f2=%08x f4=%08x\n", what, d, fpr[1], fpr[2], fpr[4]);
+        return same;
+    };
+    for (int d = -254; d <= 254; ++d)
+    {
+        const int from = std::max(1, 1 + d), to = std::min(254, 254 + d); // exponents 0 and 255 have their own tests
+        if (from > to)
+            continue;
+        const int ea = from + static_cast<int>(rng() % static_cast<u32>(to - from + 1)), eb = ea - d;
+        u32 fpr[32]{};
+        for (u32 i = 0; i < 32; ++i)
+            fpr[i] = (rng() & 0x807fffff) | (1 + rng() % 254) << 23;
+        fpr[1] = (rng() & 0x807fffff) | static_cast<u32>(ea) << 23;
+        fpr[2] = (rng() & 0x807fffff) | static_cast<u32>(eb) << 23;
+        fpr[4] = fpr[1];
+        fpr[5] = 0;
+        fpr[6] = 0x3f800000u;
+        masked += d > 1 || d < -1;
+        std::vector<u32> adds = {MipsCop1(16, 2, 1, 3, FpuHwFn(HW_ADD)), MipsCop1(16, 2, 1, 7, FpuHwFn(HW_SUB)),
+            MipsCop1(16, 2, 1, 0, FpuHwFn(HW_ADDA)), MipsCop1(16, 5, 5, 0, FpuHwFn(HW_MADD)), MipsCop1(16, 2, 1, 0, FpuHwFn(HW_SUBA))};
+        std::vector<u32> madds;
+        for (u32 form = 0; form < 4; ++form)
+        {
+            // both operands and then one of them left in registers, the result over an operand, the same operand twice
+            const u32 fn = FpuHwFn(static_cast<FpuHwForm>(form)), r = 8 + form * 6, madd = FpuHwFn(static_cast<FpuHwForm>(form + HW_MADD));
+            if (form < HW_ADDA)
+                adds.insert(adds.end(), {MipsCop1(16, 0, 1, r, 6), MipsCop1(16, 0, 2, r + 1, 6), MipsCop1(16, r + 1, r, r + 2, fn),
+                    MipsCop1(16, 2, r, r, fn), MipsCop1(16, r + 1, 1, r + 1, fn), MipsCop1(16, 1, 1, r + 3, fn), MipsCop1(16, r, r, r + 4, fn)});
+            // ACC = f4, product = f2 * 1.0; an ACC result ends in a register too
+            madds.insert(madds.end(), {MipsCop1(16, 5, 4, 0, 0x18), MipsCop1(16, 6, 2, r, madd), MipsCop1(16, 5, 5, r + 1, 0x1c),
+                MipsCop1(16, 5, 4, 0, 0x18), MipsCop1(16, 0, 2, r + 2, 6), MipsCop1(16, 6, r + 2, r + 2, madd), MipsCop1(16, 5, 5, r + 3, 0x1c)});
+        }
+        // SUBA has to stay the last word in ACC
+        adds.push_back(MipsCop1(16, 2, 1, 0, FpuHwFn(HW_SUBA)));
+        EESnapshot jit;
+        run(adds, fpr, "add", d, jit);
+        const u32 got[4] = {jit.fpr[3], jit.fpr[7], jit.fpr[0], jit.acc};
+        for (u32 form = 0; form < 4; ++form)
+        {
+            const u32 want = FpuHwModel(fpr[1], fpr[2], form & 1);
+            if ((want & 0x7f800000u) != 0x7f800000u && got[form] != want && model++ < 8)
+                std::printf("DIFF ee-fpu-hw %s d=%d f1=%08x f2=%08x got=%08x want=%08x\n", kFpuHwNames[form], d, fpr[1], fpr[2], got[form], want);
+        }
+        run(madds, fpr, "madd", d, jit);
+    }
+    std::printf("ee-fpu-hw: 507 exponent differences, %u of them masked\n", masked);
+    Check(masked == 504, "ee-fpu-hw every exponent difference was tried");
+    Check(bad == 0, "ee-fpu-hw masks for every exponent difference like the interpreter");
+    Check(model == 0, "ee-fpu-hw masks for every exponent difference like the exact model");
+}
+
 void EeFpuHwTests()
 {
     const auto saved = EmuConfig.Cpu.Recompiler;
@@ -254,6 +317,7 @@ void EeFpuHwTests()
     EmuConfig.Cpu.Recompiler.fpuGuardedAddSub = true;
     FpuHwCheckRows();
     FpuHwCheckBoundaries();
+    FpuHwCheckExponents();
     FpuHwCheckCompareSurvives();
     FpuHwCheckSignedZeroCompare();
     EmuConfig.Cpu.Recompiler = saved;

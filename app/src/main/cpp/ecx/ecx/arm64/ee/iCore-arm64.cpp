@@ -18,6 +18,8 @@ _xmmregs xmmregs[EE_XMM_COUNT], s_saveXMMregs[EE_XMM_COUNT];
 
 // ARM64 host GPR caching
 thread_local _x86regs x86regs[iREGCNT_GPR], s_saveX86regs[iREGCNT_GPR];
+int g_eePinCount = 0;
+thread_local bool g_noEePins = false;
 
 static void eeSharedLoadFpu32ToXmm_emit_oaknut(int xmmreg, int fpreg)
 {
@@ -175,6 +177,12 @@ static void eeSharedLoadCop2Special_emit_oaknut(int special, int xmmreg)
 		case COP2_CONST_MIN:
 			oakLoad128(oakQRegister(xmmreg), {OAK_XVUCLAMP, static_cast<s64>(offsetof(mVU_Globals, minvals))});
 			break;
+		case COP2_CONST_SIGN:
+			oakAsm->MOVI(oakQRegister(xmmreg).S4(), 0x80, oak::util::LSL, 24);
+			break;
+		case COP2_CONST_NAN:
+			oakLoad128(oakQRegister(xmmreg), {OAK_XVUCLAMP, static_cast<s64>(offsetof(mVU_Globals, defNaN))});
+			break;
 		case COP2_CONST_CLIP:
 			oakMoveAddressToReg(OAK_XSCRATCH2, clip_weights);
 			oakAsm->LDR(oakQRegister(xmmreg), OAK_XSCRATCH2);
@@ -221,11 +229,12 @@ bool _isAllocatableX86reg(int x86reg)
 	if (x86reg == 4)
 		return false;
 
-	// Pinned EE JIT registers: X19=fastmem base, X24=RECCYCLE, X25=old fastmem base,
-	// X26=mVU clamp base, X27=cpuRegistersPack, X28=psxRegs, X29=recLUT.
-	// X26 must stay reserved: real-game COP2 testing showed that allocating it lets
-	// a guest value replace the clamp base used by subsequently generated VU code.
+	// Pinned EE JIT registers: X19=fastmem base, X24=RECCYCLE, X27=cpuRegistersPack; X25, X26 and X28 are for kEePins
+	// only (X12-X15, X22 and X23 as long as those are in use). X29, the base of the VU clamp constants, is beyond the allocator's reach.
 	if (x86reg == 19 || x86reg == 24 || x86reg == 25 || x86reg == 26 || x86reg == 27 || x86reg == 28 || x86reg == 29)
+		return false;
+
+	if (_isEePinHost(x86reg))
 		return false;
 
 	return true;
@@ -425,6 +434,8 @@ int _checkXMMreg(int type, int reg, int mode)
 				xmmregs[i].finite = 0;
 				_invalidateClampedVF(reg);
 			}
+			if ((type == XMMTYPE_FPREG || type == XMMTYPE_FPACC) && (mode & MODE_WRITE))
+				xmmregs[i].finite = 0;
 
 			xmmregs[i].mode |= mode;
 			xmmregs[i].counter = g_xmmAllocCounter++; // update counter
@@ -478,6 +489,8 @@ int _allocFPtoXMMreg(int fpreg, int mode)
 		xmmregs[i].counter = g_xmmAllocCounter++; // update counter
 		xmmregs[i].needed = 1;
 		xmmregs[i].mode |= mode;
+		if (mode & MODE_WRITE)
+			xmmregs[i].finite = 0;
 		return i;
 	}
 
@@ -486,6 +499,7 @@ int _allocFPtoXMMreg(int fpreg, int mode)
 	g_xmmtypes[xmmreg] = XMMT_FPS;
 	xmmregs[xmmreg].inuse = 1;
 	xmmregs[xmmreg].type = XMMTYPE_FPREG;
+	xmmregs[xmmreg].finite = 0;
 	xmmregs[xmmreg].reg = fpreg;
 	xmmregs[xmmreg].mode = mode;
 	xmmregs[xmmreg].needed = 1;
@@ -632,6 +646,8 @@ int _allocFPACCtoXMMreg(int mode)
 		xmmregs[i].counter = g_xmmAllocCounter++; // update counter
 		xmmregs[i].needed = 1;
 		xmmregs[i].mode |= mode;
+		if (mode & MODE_WRITE)
+			xmmregs[i].finite = 0;
 		return i;
 	}
 
@@ -640,6 +656,7 @@ int _allocFPACCtoXMMreg(int mode)
 	g_xmmtypes[xmmreg] = XMMT_FPS;
 	xmmregs[xmmreg].inuse = 1;
 	xmmregs[xmmreg].type = XMMTYPE_FPACC;
+	xmmregs[xmmreg].finite = 0;
 	xmmregs[xmmreg].mode = mode;
 	xmmregs[xmmreg].needed = 1;
 	xmmregs[xmmreg].reg = 0;
@@ -802,7 +819,7 @@ void _deleteGPRtoX86reg(int reg, int flush)
 					if (x86regs[i].mode & MODE_WRITE)
 					{
 						pxAssert(reg != 0);
-						eeSharedStoreGpr64FromHost_emit_oaknut(reg, i);
+						_writebackX86Reg(i);
 
 						// get rid of MODE_WRITE since don't want to flush again
 						x86regs[i].mode &= ~MODE_WRITE;

@@ -30,6 +30,7 @@
 #include "VuAotLower.h"
 #include "VuAotMvuTrace.h"
 
+#include <atomic>
 #include <cstdio>
 #include <map>
 #include <memory>
@@ -113,6 +114,31 @@ namespace vuaot
 		bool stickyAcc = true;
 		// ... even where the static estimate says they would not pay (tests, A/B).
 		bool accAlways = false;
+		// A STATUS update whose current (not sticky) flags nobody can read only collects its
+		// sticky ones (RegionBuilder::RelaxStatus).
+		bool relaxStatus = true;
+		// Test only: how many updates that was in every region so far, and the rule broken on
+		// purpose (1: the readers are not seen, 2: the exits to microVU, 3: the program ends; -1: every update stays as it was).
+		static inline std::atomic<u64> statusRelaxed{0};
+		static inline std::atomic<int> statusMutation{0};
+		static void NoteStatusRelaxed() { statusRelaxed.fetch_add(1, std::memory_order_relaxed); }
+		// With the accumulators, the newest STATUS instance is put together from the chain word and them
+		// where the region is left, instead of at the end of every node that a way out follows.
+		bool lazyHead = true;
+		// Test only: nodes that were spared it so far, links out that make it, and the rule broken on purpose (1: not at a loop
+		// head's bail, 2: not on a branch out of the region, 3: without what the accumulators hold; -1: every
+		// node makes it). And links inside a region that move it to where the next block has it (RegionBuilder::Moves; 4: they
+		// do not; 5: a bail does not give microVU the newest in every instance, Node::bailCopies).
+		static inline std::atomic<u64> headsLeft{0}, headLinks{0}, headMoves{0};
+		// Loops of one block run the rounds with another one behind them in a twin of the block that leaves out what only the ways
+		// out see (RegionBuilder::AddTwins).
+		bool twins = true;
+		// Test only: twins made so far, and the rule broken on purpose (1: the twin runs with too few cycles for the next round's test,
+		// 2: it runs by the wrong value of the branch's condition, 3: it does not know what the accumulators owe; -1: no twins).
+		static inline std::atomic<u64> twinsMade{0};
+		static inline std::atomic<int> twinMutation{0};
+		static inline std::atomic<bool> packAll{false}; // test only: no region accumulates
+		static inline std::atomic<int> headMutation{0};
 		// Flag-ring instances at a hand-off to microVU (a bail at a loop head):
 		// only the instances microVU's code for the block can still see are
 		// handed over exactly. Off: all twelve.

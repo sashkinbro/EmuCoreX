@@ -70,7 +70,7 @@ static void recMoveGPRtoOakW(oak::WReg to, int fromgpr)
 		return;
 	}
 
-	const int gprreg = _checkX86reg(X86TYPE_GPR, fromgpr, MODE_READ);
+	const int gprreg = _checkX86reg(X86TYPE_GPR, fromgpr, MODE_READ | MODE_LOW32);
 	if (gprreg >= 0)
 	{
 		oakAsm->MOV(to, oakWRegister(gprreg));
@@ -128,7 +128,7 @@ static void recLoadAddressToECX_emit_oaknut(bool align16)
 	if (_Rs_ != 0)
 	{
 		const int base = !GPR_IS_CONST1(_Rs_) && _Imm_ >= -4095 && _Imm_ <= 4095
-			? _checkX86reg(X86TYPE_GPR, _Rs_, MODE_READ) : -1;
+			? _checkX86reg(X86TYPE_GPR, _Rs_, MODE_READ | MODE_LOW32) : -1;
 		if (base >= 0)
 		{
 			oakAddSignedImm(addr, oakWRegister(base), _Imm_, oak::util::W4);
@@ -155,6 +155,73 @@ static u32 recLoadStoreGuestPC()
 	return g_recompilingDelaySlot ? pc : (pc - 4);
 }
 
+} // namespace R5900::Dynarec::OpcodeImpl
+
+#if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
+// 1: a pointer stays when its guest register changes, 2: the displacement is lost when an access turns out not to be memory,
+// 3: the pointer of 128-bit accesses is not rounded, 4: no pointers.
+static int s_oraclePointerRule = 0;
+static u64 s_oraclePointers = 0;
+bool EmuCoreXOraclePointerRule(int rule) { return s_oraclePointerRule == rule; }
+extern "C" u64 EmuCoreXOracleSetPointerRule(int rule)
+{
+	s_oraclePointerRule = rule;
+	return s_oraclePointers;
+}
+#endif
+
+int recHostPointer()
+{
+	using namespace R5900::Dynarec::OpcodeImpl;
+	bool quad;
+	if (_Rs_ == 0 || GPR_IS_CONST1(_Rs_) || !CHECK_FASTMEM || !recFitsPointer(static_cast<u32>(cpuRegs.code), quad) ||
+		vtlb_IsFaultingPC(recLoadStoreGuestPC()))
+	{
+		return -1;
+	}
+	const int type = quad ? X86TYPE_POINTER16 : X86TYPE_POINTER;
+	const int known = _checkX86reg(type, _Rs_, MODE_READ);
+	if (known >= 0)
+		return known;
+#if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
+	if (s_oraclePointerRule == 4)
+		return -1;
+#endif
+	if (recPointerUses(_Rs_, quad) < 2 || !_hasFreeX86reg())
+		return -1;
+
+	const int host = _getFreeX86reg(0, type);
+	x86regs[host] = {};
+	x86regs[host].inuse = 1;
+	x86regs[host].type = static_cast<u8>(type);
+	x86regs[host].reg = static_cast<s8>(_Rs_);
+	x86regs[host].mode = MODE_READ;
+	x86regs[host].needed = 1;
+
+	recBeginOaknutEmit();
+	oak::WReg base = oakWRegister(host);
+	if (const int cached = _checkX86reg(X86TYPE_GPR, _Rs_, MODE_READ | MODE_LOW32); cached >= 0)
+		base = oakWRegister(cached);
+	else
+		recMoveGPRtoOakW(base, _Rs_);
+#if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
+	s_oraclePointers++;
+	if (s_oraclePointerRule == 3)
+		quad = false;
+#endif
+	if (quad)
+	{
+		oakAsm->AND(oakWRegister(host), base, oak::BitImm32(~0x0fu));
+		base = oakWRegister(host);
+	}
+	oakAsm->ADD(oakXRegister(host), oak::util::X19, base, oak::util::UXTW);
+	recEndOaknutEmit();
+	return host;
+}
+
+namespace R5900::Dynarec::OpcodeImpl
+{
+
 // EE timer/counter count reads can require an immediate event test to deliver overflow IRQs.
 static bool recLoadNeedsEEHwCounterEventTest()
 {
@@ -176,7 +243,9 @@ static bool recLoadNeedsEEHwCounterEventTest()
 
 static void recForceEEHwCounterEventTest()
 {
+	const u32 after = std::exchange(pc, recNextGuestPc());
 	iFlushCall(FLUSH_INTERPRETER);
+	pc = after;
 	g_branch = 2;
 }
 
@@ -193,7 +262,7 @@ static void recStoreAddressToECX_emit_oaknut(bool align16)
 		// Small displacements need no scratch register, so a cached base can
 		// feed ADD/SUB directly even when it occupies W4.
 		const int base = !GPR_IS_CONST1(_Rs_) && _Imm_ >= -4095 && _Imm_ <= 4095
-			? _checkX86reg(X86TYPE_GPR, _Rs_, MODE_READ) : -1;
+			? _checkX86reg(X86TYPE_GPR, _Rs_, MODE_READ | MODE_LOW32) : -1;
 		if (base >= 0)
 		{
 			oakAddSignedImm(addr, oakWRegister(base), _Imm_, oak::util::W4);
@@ -248,12 +317,41 @@ static bool recIsZeroStoreGPR(int gpr, u32 bits)
 	}
 }
 
+// Keeps a base which the block reads again in a host register, or every access would load it from cpuRegs.
+// Must come before the instruction picks a register for its value, and before it emits any branch.
+static void recCacheLoadStoreBase(bool rt_is_fpr)
+{
+	if (_Rs_ == 0 || GPR_IS_CONST1(_Rs_) || (!rt_is_fpr && _Rs_ == _Rt_))
+		return;
+
+	// The slow path flushes everything before its call.
+	if (!CHECK_FASTMEM || vtlb_IsFaultingPC(recLoadStoreGuestPC()))
+		return;
+
+	// Without EEINST_LIVE the next use overwrites it.
+	if (!EEINST_USEDTEST(_Rs_) || EEINST_XMM_USEDTEST(_Rs_) || !(g_pCurInstInfo->regs[_Rs_] & EEINST_LIVE))
+		return;
+
+	if (_hasX86reg(X86TYPE_GPR, _Rs_) || _hasXMMreg(XMMTYPE_GPRREG, _Rs_))
+		return;
+
+	_allocX86reg(X86TYPE_GPR, _Rs_, MODE_READ);
+}
+
 static int recReadNonQuadWithAddress(u32 bits, bool sign, bool xmm, const vtlb_ReadRegAllocCallback& alloc_cb)
 {
+	if (_Rt_ != 0 || xmm)
+	{
+		if (const int pointer = recHostPointer(); pointer >= 0)
+			return vtlb_DynGenReadPointer(bits, sign, xmm, pointer, _Imm_, alloc_cb);
+	}
+
+	recCacheLoadStoreBase(xmm);
+
 	if ((_Rt_ != 0 || xmm) && !GPR_IS_CONST1(_Rs_) && _Imm_ == 0 && _Rs_ != 0 &&
 		CHECK_FASTMEM && !vtlb_IsFaultingPC(recLoadStoreGuestPC()))
 	{
-		const int base = _checkX86reg(X86TYPE_GPR, _Rs_, MODE_READ);
+		const int base = _checkX86reg(X86TYPE_GPR, _Rs_, MODE_READ | MODE_LOW32);
 		if (base >= 0)
 		{
 			_addNeededX86reg(X86TYPE_GPR, _Rs_);
@@ -267,12 +365,21 @@ static int recReadNonQuadWithAddress(u32 bits, bool sign, bool xmm, const vtlb_R
 
 static void recWriteNonQuadGpr_emit_oaknut(u32 bits)
 {
+	if (const int pointer = recHostPointer(); pointer >= 0)
+	{
+		const int value = recIsZeroStoreGPR(_Rt_, bits) ? 31 : _allocX86reg(X86TYPE_GPR, _Rt_, MODE_READ | (bits <= 32 ? MODE_LOW32 : 0));
+		vtlb_DynGenWritePointer(bits, false, pointer, _Imm_, value);
+		return;
+	}
+
+	recCacheLoadStoreBase(false);
+
 	const bool try_direct_base = !GPR_IS_CONST1(_Rs_) && _Imm_ == 0 && _Rs_ != 0 &&
 		CHECK_FASTMEM && !vtlb_IsFaultingPC(recLoadStoreGuestPC());
 	if (try_direct_base)
 		_addNeededX86reg(X86TYPE_GPR, _Rs_);
 
-	const int regt = recIsZeroStoreGPR(_Rt_, bits) ? 31 : _allocX86reg(X86TYPE_GPR, _Rt_, MODE_READ);
+	const int regt = recIsZeroStoreGPR(_Rt_, bits) ? 31 : _allocX86reg(X86TYPE_GPR, _Rt_, MODE_READ | (bits <= 32 ? MODE_LOW32 : 0));
 	if (GPR_IS_CONST1(_Rs_))
 	{
 		vtlb_DynGenWrite_Const(bits, false, g_cpuConstRegs[_Rs_].UL[0] + _Imm_, regt);
@@ -281,7 +388,7 @@ static void recWriteNonQuadGpr_emit_oaknut(u32 bits)
 
 	if (try_direct_base)
 	{
-		const int base = _checkX86reg(X86TYPE_GPR, _Rs_, MODE_READ);
+		const int base = _checkX86reg(X86TYPE_GPR, _Rs_, MODE_READ | MODE_LOW32);
 		if (base >= 0)
 		{
 			vtlb_DynGenWrite(bits, false, base, regt);
@@ -436,6 +543,17 @@ void recLD()
 static void recLQ_emit_oaknut()
 {
 	vtlb_ReadRegAllocCallback alloc_cb = _Rt_ ? []() { return _allocGPRtoXMMreg(_Rt_, MODE_WRITE); } : nullptr;
+	if (_Rt_)
+	{
+		if (const int pointer = recHostPointer(); pointer >= 0)
+		{
+			vtlb_DynGenReadPointer(128, false, true, pointer, _Imm_, alloc_cb);
+			return;
+		}
+	}
+
+	recCacheLoadStoreBase(false);
+
 	const int xmmreg = GPR_IS_CONST1(_Rs_) ?
 		vtlb_DynGenReadQuad_Const(128, (g_cpuConstRegs[_Rs_].UL[0] + _Imm_) & ~0x0f, _Rt_ ? alloc_cb : nullptr) :
 		(recLoadAddressToECX_emit_oaknut(true), vtlb_DynGenReadQuad(128, EE_HOST_RCX, _Rt_ ? alloc_cb : nullptr));
@@ -496,6 +614,14 @@ void recSD()
 
 static void recSQ_emit_oaknut()
 {
+	if (const int pointer = recHostPointer(); pointer >= 0)
+	{
+		vtlb_DynGenWritePointer(128, true, pointer, _Imm_, _allocGPRtoXMMreg(_Rt_, MODE_READ));
+		return;
+	}
+
+	recCacheLoadStoreBase(false);
+
 	const int regt = _allocGPRtoXMMreg(_Rt_, MODE_READ);
 	if (GPR_IS_CONST1(_Rs_))
 		vtlb_DynGenWrite_Const(128, true, (g_cpuConstRegs[_Rs_].UL[0] + _Imm_) & ~0x0f, regt);
@@ -1426,6 +1552,14 @@ static void recSWC1_emit_oaknut()
 #ifndef FPU_RECOMPILE
 	recCall(::R5900::Interpreter::OpcodeImpl::SWC1);
 #else
+	if (const int pointer = recHostPointer(); pointer >= 0)
+	{
+		vtlb_DynGenWritePointer(32, true, pointer, _Imm_, _allocFPtoXMMreg(_Rt_, MODE_READ));
+		return;
+	}
+
+	recCacheLoadStoreBase(true);
+
 	const bool try_direct_base = !GPR_IS_CONST1(_Rs_) && _Imm_ == 0 && _Rs_ != 0 &&
 		CHECK_FASTMEM && !vtlb_IsFaultingPC(recLoadStoreGuestPC());
 	if (try_direct_base)
@@ -1439,7 +1573,7 @@ static void recSWC1_emit_oaknut()
 	}
 	else if (try_direct_base)
 	{
-		const int base = _checkX86reg(X86TYPE_GPR, _Rs_, MODE_READ);
+		const int base = _checkX86reg(X86TYPE_GPR, _Rs_, MODE_READ | MODE_LOW32);
 		if (base >= 0)
 			vtlb_DynGenWrite(32, true, base, regt);
 		else

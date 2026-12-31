@@ -442,42 +442,23 @@ static __fi void mVUClamp1ScalarPairBits_oaknut(int first, int second)
 		mVUClamp1ScalarBits_oaknut(second, true);
 }
 
-#if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
-extern "C" u32 EmuCoreXOracleEmitScalarClamp(u32 mode)
-{
-	const u8* start = oakGetCurrentCodePointer();
-	recBeginOaknutEmit();
-	if (!mode)
-		mVUClamp1ScalarBits_oaknut(0);
-	else
-		mVUClamp1ScalarPairBits_oaknut(0, mode == 1 ? 1 : 0);
-	recEndOaknutEmit();
-	return static_cast<u32>(oakGetCurrentCodePointer() - start);
-}
-#endif
-
-static __fi void mVUClamp1ScalarFast_oaknut(int reg, bool result_only = false)
+static __fi void mVUClamp1ScalarFast_oaknut(int reg)
 {
 	mVULoadClampLimits_oaknut(OAK_QSCRATCH3, OAK_QSCRATCH);
-	oakAsm->FMINNM(OAK_SSCRATCH2, oakSRegister(reg), OAK_SSCRATCH);
-	// MINNM twice for unvalidated inputs: first quiets an sNaN, second maps any NaN to +max.
-	if (!result_only)
-		oakAsm->FMINNM(OAK_SSCRATCH2, OAK_SSCRATCH2, OAK_SSCRATCH);
-	oakAsm->FMAXNM(OAK_SSCRATCH2, OAK_SSCRATCH2, OAK_SSCRATCH3);
+	// FMAX keeps a NaN and makes a signaling one quiet, FMINNM takes the limit instead of it: NaN is +max as on x86.
+	oakAsm->FMAX(OAK_SSCRATCH2, oakSRegister(reg), OAK_SSCRATCH3);
+	oakAsm->FMINNM(OAK_SSCRATCH2, OAK_SSCRATCH2, OAK_SSCRATCH);
 	oakAsm->MOV(oakQRegister(reg).Selem()[0], OAK_QSCRATCH2.Selem()[0]);
 }
 
-static __fi void mVUClamp1VectorFast_oaknut(int reg, bool limits_ready = false, bool result_only = false)
+static __fi void mVUClamp1VectorFast_oaknut(int reg, bool limits_ready = false)
 {
 	const oak::QReg reg_q = oakQRegister(reg);
 
 	if (!limits_ready)
 		mVULoadClampLimits_oaknut(OAK_QSCRATCH3, OAK_QSCRATCH);
+	oakAsm->FMAX(reg_q.S4(), reg_q.S4(), OAK_QSCRATCH3.S4());
 	oakAsm->FMINNM(reg_q.S4(), reg_q.S4(), OAK_QSCRATCH.S4());
-	// MINNM twice for unvalidated inputs: first quiets an sNaN, second maps any NaN to +max.
-	if (!result_only)
-		oakAsm->FMINNM(reg_q.S4(), reg_q.S4(), OAK_QSCRATCH.S4());
-	oakAsm->FMAXNM(reg_q.S4(), reg_q.S4(), OAK_QSCRATCH3.S4());
 }
 
 static __fi void mVUClamp1VectorBits_oaknut(int reg, bool limits_ready = false)
@@ -489,6 +470,29 @@ static __fi void mVUClamp1VectorBits_oaknut(int reg, bool limits_ready = false)
 	oakAsm->SMIN(reg_q.S4(), reg_q.S4(), OAK_QSCRATCH.S4());
 	oakAsm->UMIN(reg_q.S4(), reg_q.S4(), OAK_QSCRATCH3.S4());
 }
+
+#if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
+// 0: one scalar by its bits, 1 and 2: two of them, 3 and 4: a scalar and a vector by value (mVUclamp1), 5: 4 with the quieting left out
+extern "C" u32 EmuCoreXOracleEmitScalarClamp(u32 mode)
+{
+	const u8* start = oakGetCurrentCodePointer();
+	recBeginOaknutEmit();
+	switch (mode)
+	{
+		case 0: mVUClamp1ScalarBits_oaknut(0); break;
+		case 1: case 2: mVUClamp1ScalarPairBits_oaknut(0, mode == 1 ? 1 : 0); break;
+		case 3: mVUClamp1ScalarFast_oaknut(0); break;
+		case 4: mVUClamp1VectorFast_oaknut(0); break;
+		default:
+			mVULoadClampLimits_oaknut(OAK_QSCRATCH3, OAK_QSCRATCH);
+			oakAsm->FMAXNM(oakQRegister(0).S4(), oakQRegister(0).S4(), OAK_QSCRATCH3.S4());
+			oakAsm->FMINNM(oakQRegister(0).S4(), oakQRegister(0).S4(), OAK_QSCRATCH.S4());
+			break;
+	}
+	recEndOaknutEmit();
+	return static_cast<u32>(oakGetCurrentCodePointer() - start);
+}
+#endif
 
 static void mVUTBit()
 {

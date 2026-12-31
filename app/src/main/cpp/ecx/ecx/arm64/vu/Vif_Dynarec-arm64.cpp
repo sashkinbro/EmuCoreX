@@ -11,6 +11,10 @@
 
 #if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
 static thread_local bool s_vifPairCopyEnabled = true;
+int g_vifRecentRule = 0; // 1: a reset leaves the recent routines, 2: they are told apart without the mask, 3: they are not used,
+                         // 4: expanded rows always go to the same registers, 5: an UNPACK round the end of the memory
+                         // begins at its start, 6: the data of a packet is taken right after its words,
+                         // 7: what is left at the end of the ring is not counted as read, 8: the mask is always sent as unused
 #endif
 
 static void vifStoreLane32(oak::QReg reg, int lane, OakMemOperand addr)
@@ -41,10 +45,10 @@ static void vifLoadQFromAddress(oak::QReg dst, const void* addr)
 	oakAsm->LDR(dst, OAK_XSCRATCH2);
 }
 
-static void vifStoreQToAddress(oak::QReg src, const void* addr)
+// The routine's third argument.
+static OakMemOperand vifField(size_t offset)
 {
-	oakMoveAddressToReg(OAK_XSCRATCH2, addr);
-	oakAsm->STR(src, OAK_XSCRATCH2);
+	return {OAK_XARG3, static_cast<s64>(offset)};
 }
 
 static void mVUmergeRegs(oak::QReg dest, oak::QReg src, int xyzw, bool modXYZW = false, bool canModifySrc = false)
@@ -197,6 +201,8 @@ void dVifReset(int idx)
 {
 	u8* const old_high_water = nVif[idx].recWritePtr;
 	nVif[idx].vifBlocks.reset();
+	if (VIF_RULE(1))
+		nVif[idx].recent.Reset();
 
 	const size_t offset = idx ? HostMemoryMap::VIF1recOffset : HostMemoryMap::VIF0recOffset;
 	const size_t size = idx ? HostMemoryMap::VIF1recSize : HostMemoryMap::VIF0recSize;
@@ -208,6 +214,7 @@ void dVifReset(int idx)
 void dVifRelease(int idx)
 {
 	nVif[idx].vifBlocks.clear();
+	nVif[idx].recent.Reset();
 }
 
 VifUnpackNEON_Dynarec::VifUnpackNEON_Dynarec(const nVifStruct& vif_, const nVifBlock& vifBlock_)
@@ -230,9 +237,6 @@ __fi void makeMergeMask(u32& x)
 
 __fi void VifUnpackNEON_Dynarec::SetMasks(int cS) const
 {
-	const int idx = v.idx;
-	const vifStruct& vif = MTVU_VifX;
-
 	//This could have ended up copying the row when there was no row to write.1810080
 	u32 m0 = vB.mask; //The actual mask example 0x03020100
 	u32 m3 = ((m0 & 0xaaaaaaaa) >> 1) & ~m0; //all the upper bits, so our example 0x01010000 & 0xFCFDFEFF = 0x00010000 just the cols (shifted right for maskmerge)
@@ -240,11 +244,11 @@ __fi void VifUnpackNEON_Dynarec::SetMasks(int cS) const
 
 	if ((doMask && m2) || doMode)
 	{
-		vifLoadQFromAddress(VIF_Q_ROW, &vif.MaskRow);
+		oakLoad128(VIF_Q_ROW, vifField(offsetof(vifStruct, MaskRow)));
 	}
 	if (doMask && m3)
 	{
-		vifLoadQFromAddress(VIF_Q_COL0, &vif.MaskCol);
+		oakLoad128(VIF_Q_COL0, vifField(offsetof(vifStruct, MaskCol)));
 		if ((cS >= 2) && (m3 & 0x0000ff00))
 			oakAsm->DUP(VIF_Q_COL1.S4(), VIF_Q_COL0.Selem()[1]);
 		if ((cS >= 3) && (m3 & 0x00ff0000))
@@ -259,7 +263,7 @@ __fi void VifUnpackNEON_Dynarec::SetMasks(int cS) const
 
 void VifUnpackNEON_Dynarec::doMaskWrite(oak::QReg regX) const
 {
-	pxAssertMsg(regX.index() <= 1, "Reg Overflow! XMM2 thru XMM6 are reserved for masking.");
+	pxAssertMsg(regX.index() <= 1 || regX.index() >= VIF_BATCH, "Reg Overflow! Q2 to Q7 are reserved for masking.");
 
 	const int cc = std::min(vCL, 3);
 	u32 m0 = (vB.mask >> (cc * 8)) & 0xff; //The actual mask example 0xE4 (protect, col, row, clear)
@@ -271,6 +275,19 @@ void VifUnpackNEON_Dynarec::doMaskWrite(oak::QReg regX) const
 	makeMergeMask(m3);
 	makeMergeMask(m4);
 
+	// The row is added to every channel first: those that it is not meant for are replaced below or not written.
+	const u32 added = doMask ? ~(m2 | m3 | m4) & 0xf : 0xf;
+	bool addsFirst = (doMode == 1 || doMode == 2) && doMask && added != 0 && added != 0xf;
+#if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
+	addsFirst &= s_vifPairCopyEnabled;
+#endif
+	if (addsFirst)
+	{
+		oakAsm->ADD(regX.S4(), regX.S4(), VIF_Q_ROW.S4());
+		if (doMode == 2)
+			mVUmergeRegs(VIF_Q_ROW, regX, added, false, false);
+	}
+
 	if (doMask && m2) // Merge MaskRow
 	{
 		mVUmergeRegs(regX, VIF_Q_ROW, m2);
@@ -281,7 +298,7 @@ void VifUnpackNEON_Dynarec::doMaskWrite(oak::QReg regX) const
 		mVUmergeRegs(regX, oakQRegister(VIF_Q_COL0.index() + cc), m3);
 	}
 
-	if (doMode)
+	if (doMode && !addsFirst)
 	{
 		u32 m5 = ~(m2 | m3 | m4) & 0xf;
 
@@ -322,15 +339,15 @@ void VifUnpackNEON_Dynarec::doMaskWrite(oak::QReg regX) const
 
 	if (doMask && m4)
 		maskedVecWrite(regX, dstIndirect, m4 ^ 0xf);
+	else if (pairStores)
+		StoreRow(regX);
 	else
 		oakStore128(regX, dstIndirect);
 }
 
 void VifUnpackNEON_Dynarec::writeBackRow() const
 {
-	const int idx = v.idx;
-	vifStoreQToAddress(VIF_Q_ROW, &(MTVU_VifX.MaskRow));
-
+	oakStore128(VIF_Q_ROW, vifField(offsetof(vifStruct, MaskRow)));
 }
 
 void VifUnpackNEON_Dynarec::ModUnpack(int upknum, bool PostOp)
@@ -454,6 +471,201 @@ void VifUnpackNEON_Dynarec::EmitCopyRows(const std::vector<CopyRow>& rows) const
 	}
 }
 
+// Makes 12 bytes of V3-8 into four rows of V4-8 with a W of zero.
+alignas(16) static constexpr u8 s_vifSpreadV3_8[16] = {0, 1, 2, 0xff, 3, 4, 5, 0xff, 6, 7, 8, 0xff, 9, 10, 11, 0xff};
+
+// The next row of V4-16, V4-8 or V3-8, from a register that a load for two or four rows has filled: the packet has them side by
+// side whatever the cycle does with the memory. False if this row has to be loaded alone. destReg is the row's register then.
+bool VifUnpackNEON_Dynarec::NextBatchRow(int upknum, uint rowsLeft, int cycleSize)
+{
+	if (batchRow == batchRows)
+	{
+		batchRow = batchRows = 0;
+		int rows = (upknum == 14 && rowsLeft >= 4) ? 4 : (rowsLeft >= 2 ? 2 : 0);
+		if (upknum == 10)
+		{
+			// The load is for 16 bytes, all of them of this packet. W is not zero in the row IsAligned says; UnpkLoopIteration
+			// has been moved on to this row's number already.
+			const bool whole = IsAligned >= UnpkLoopIteration && IsAligned < UnpkLoopIteration + 4;
+			rows = (spreadsV3 && rowsLeft >= 6 && !whole) ? 4 : 0;
+		}
+		if (!rows)
+			return false;
+
+		// Rows whose every channel comes from elsewhere need no data.
+		bool needed[4] = {}, any = false;
+		for (int i = 0, cl = vCL; i < rows; i++)
+		{
+			const u32 mask = (vB.mask >> (std::min(cl, 3) * 8)) & 0xff;
+			needed[i] = !doMask || (((mask >> 1) | mask) & 0x55) != 0x55;
+			any |= needed[i];
+			if (++cl == cycleSize)
+				cl = 0;
+		}
+		batchRows = rows;
+		// The last row of the batch before may still wait to be stored.
+		if (VIF_RULE(4))
+			batchBank ^= VIF_BATCH ^ VIF_BATCH2;
+		const auto row = [this](int i) { return oakQRegister(batchBank + i); };
+		const auto widen = [this](oak::QReg low, oak::QReg high, oak::QReg src, bool want_low, bool want_high) {
+			// `src` may be one of the two, the first use of it leaves it alone.
+			if (want_high && high.index() != src.index())
+			{
+				if (usn)
+					oakAsm->USHLL2(high.S4(), src.H8(), 0);
+				else
+					oakAsm->SSHLL2(high.S4(), src.H8(), 0);
+			}
+			if (want_low)
+			{
+				if (usn)
+					oakAsm->USHLL(low.S4(), src.toD().H4(), 0);
+				else
+					oakAsm->SSHLL(low.S4(), src.toD().H4(), 0);
+			}
+		};
+		if (any && upknum == 13)
+		{
+			oakLoad128(row(0), srcIndirect);
+			widen(row(0), row(1), row(0), needed[0], needed[1]);
+		}
+		else if (any)
+		{
+			if (rows == 4)
+			{
+				oakLoad128(row(0), srcIndirect);
+				if (upknum == 10)
+					oakAsm->TBL(row(0).B16(), oak::List{row(0).B16()}, VIF_Q_SPREAD.B16());
+				if (needed[2] || needed[3])
+				{
+					if (usn)
+						oakAsm->USHLL2(row(2).H8(), row(0).B16(), 0);
+					else
+						oakAsm->SSHLL2(row(2).H8(), row(0).B16(), 0);
+					widen(row(2), row(3), row(2), needed[2], needed[3]);
+				}
+			}
+			else
+			{
+				oakLoadVector64(row(0).toD(), srcIndirect);
+			}
+			if (needed[0] || needed[1])
+			{
+				if (usn)
+					oakAsm->USHLL(row(0).H8(), row(0).toD().B8(), 0);
+				else
+					oakAsm->SSHLL(row(0).H8(), row(0).toD().B8(), 0);
+				widen(row(0), row(1), row(0), needed[0], needed[1]);
+			}
+		}
+	}
+	destReg = oakQRegister(batchBank + batchRow++);
+	return true;
+}
+
+// V4-5: the shift and the mask that bring each field of the 16 bits to its lane.
+alignas(16) static constexpr s32 s_vifShiftV4_5[4] = {3, -2, -7, -8};
+alignas(16) static constexpr u32 s_vifMaskV4_5[4] = {0xf8, 0xf8, 0xf8, 0x80};
+
+// The formats whose rows have a shorter way than the general one, written as well where that is part of it.
+bool VifUnpackNEON_Dynarec::UnpackShort(int upknum, uint rowsLeft)
+{
+	if (upknum == 15)
+	{
+		if (!IsInputMasked())
+		{
+			oakLoad16(workGprW, srcIndirect);
+			oakAsm->DUP(destReg.S4(), workGprW);
+			oakAsm->USHL(destReg.S4(), destReg.S4(), VIF_Q_SPREAD.S4());
+			oakAsm->AND(destReg.B16(), destReg.B16(), VIF_Q_SPREAD2.B16());
+		}
+		return false;
+	}
+	if (upknum == 4)
+	{
+		// v0 v1 v0 v1, or v0 v1 v0 0.
+		oakLoadVector64(destReg.toD(), srcIndirect);
+		if (IsAligned)
+			oakAsm->FMOV(workReg.toS(), destReg.toS());
+		oakAsm->STP(destReg.toD(), (IsAligned ? workReg : destReg).toD(), dstIndirect.base, oak::SOffset<10, 3>(dstIndirect.offset));
+		return true;
+	}
+
+	// V2-16 and V2-8: the even row of a pair is the low half twice.
+	if (UnpkLoopIteration == 0)
+	{
+		if (batchRows == 0 && rowsLeft >= 4)
+		{
+			if (upknum == 5)
+			{
+				oakLoad128(workReg, srcIndirect);
+				if (usn)
+					oakAsm->USHLL2(oakQRegister(VIF_BATCH).S4(), workReg.H8(), 0);
+				else
+					oakAsm->SSHLL2(oakQRegister(VIF_BATCH).S4(), workReg.H8(), 0);
+			}
+			else
+			{
+				oakLoadVector64(workReg.toD(), srcIndirect);
+				if (usn)
+				{
+					oakAsm->USHLL(workReg.H8(), workReg.toD().B8(), 0);
+					oakAsm->USHLL2(oakQRegister(VIF_BATCH).S4(), workReg.H8(), 0);
+				}
+				else
+				{
+					oakAsm->SSHLL(workReg.H8(), workReg.toD().B8(), 0);
+					oakAsm->SSHLL2(oakQRegister(VIF_BATCH).S4(), workReg.H8(), 0);
+				}
+			}
+			if (usn)
+				oakAsm->USHLL(workReg.S4(), workReg.toD().H4(), 0);
+			else
+				oakAsm->SSHLL(workReg.S4(), workReg.toD().H4(), 0);
+			batchRows = 1;
+		}
+		else if (batchRows)
+		{
+			workReg = oakQRegister(VIF_BATCH);
+			batchRows = 0;
+		}
+		else if (upknum == 5)
+			xPMOVXX16(workReg);
+		else
+			xPMOVXX8(workReg);
+		oakAsm->STP(workReg.toD(), workReg.toD(), dstIndirect.base, oak::SOffset<10, 3>(dstIndirect.offset));
+	}
+	else
+	{
+		oakAsm->DUP(destReg.D2(), workReg.Delem()[1]);
+		oakStore128(destReg, dstIndirect);
+		workReg = VIF_Q_WORK;
+	}
+	return true;
+}
+
+void VifUnpackNEON_Dynarec::StoreWaiting()
+{
+	if (rowWaits)
+		oakStore128(waitingReg, {dstIndirect.base, dstIndirect.offset - 16});
+	rowWaits = false;
+}
+
+// For rows of which every channel is written.
+void VifUnpackNEON_Dynarec::StoreRow(oak::QReg reg) const
+{
+	if (rowWaits)
+	{
+		oakAsm->STP(waitingReg, reg, dstIndirect.base, oak::SOffset<11, 4>(dstIndirect.offset - 16));
+		rowWaits = false;
+	}
+	else
+	{
+		waitingReg = reg;
+		rowWaits = true;
+	}
+}
+
 void VifUnpackNEON_Dynarec::CompileRoutine()
 {
 	const int wl = vB.wl ? vB.wl : 256; //0 is taken as 256 (KH2)
@@ -480,6 +692,30 @@ void VifUnpackNEON_Dynarec::CompileRoutine()
 	if (straightCopy)
 		copyRows.reserve(vNum);
 
+	bool shorter = !isFill && !straightCopy;
+#if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
+	shorter &= s_vifPairCopyEnabled;
+#endif
+	spreadsV3 = shorter && upkNum == 10 && vNum >= 8;
+	if (spreadsV3)
+		vifLoadQFromAddress(VIF_Q_SPREAD, s_vifSpreadV3_8);
+	const bool batches = shorter && (upkNum == 13 || upkNum == 14 || spreadsV3);
+	bool protects = false;
+	for (int cl = 0; doMask && cl < std::min(cycleSize, 4); cl++)
+	{
+		const u32 mask = (vB.mask >> (cl * 8)) & 0xff;
+		protects |= (mask & (mask >> 1) & 0x55) != 0;
+	}
+	pairStores = shorter && !protects && (cycleSize >= 2 || skipSize == 0);
+	halfStores = shorter && IsUnmaskedOp() && !pairStores && (upkNum == 4 || upkNum == 5 || upkNum == 6);
+	const bool colours = shorter && upkNum == 15;
+	if (colours)
+	{
+		vifLoadQFromAddress(VIF_Q_SPREAD, s_vifShiftV4_5);
+		vifLoadQFromAddress(VIF_Q_SPREAD2, s_vifMaskV4_5);
+	}
+	const oak::QReg alternate[2] = {destReg, VIF_Q_DEST2};
+
 	while (vNum)
 	{
 		// Determine if reads/processing can be skipped.
@@ -498,12 +734,34 @@ void VifUnpackNEON_Dynarec::CompileRoutine()
 				copyRows.emplace_back(dstIndirect.offset, srcIndirect.offset);
 			else
 			{
-				xUnpack(upkNum);
-				xMovDest();
+				// STP reaches 1008 bytes, or 504 with halves.
+				if ((pairStores && !rowWaits && dstIndirect.offset > 976) || (halfStores && dstIndirect.offset > 504))
+				{
+					oakAddSignedImm(dstIndirect.base, dstIndirect.base, dstIndirect.offset, OAK_XSCRATCH);
+					dstIndirect.offset = 0;
+				}
+				bool written = false;
+				if (!batches || !NextBatchRow(upkNum, vNum, cycleSize))
+				{
+					destReg = alternate[rowWaits];
+					if (halfStores || colours)
+						written = UnpackShort(upkNum, vNum);
+					else
+						xUnpack(upkNum);
+				}
+				if (written)
+					;
+				else if (pairStores && IsUnmaskedOp())
+					StoreRow(destReg);
+				else
+					xMovDest();
 			}
 			ModUnpack(upkNum, true);
 
 			dstIndirect.offset += 16;
+			// The next row is not beside this one, or there is none.
+			if (rowWaits && (vNum == 1 || (skipSize && vCL + 1 == cycleSize)))
+				StoreWaiting();
 			srcIndirect.offset += vift;
 
 			vNum--;
@@ -611,84 +869,60 @@ _vifT __fi nVifBlock* dVifCompile(nVifBlock& block, bool isFill)
 	return &block;
 }
 
-_vifT __fi void dVifUnpack(const u8* data, bool isFill)
+// The routine of a key that was not among the recent ones, found or made. It is far from the way that nearly every
+// UNPACK takes, so that this one keeps no registers and ends with a jump to the routine.
+_vifT __noinline static void dVifFind(const nVifUnpackKey& key, nVifRecent::Entry& entry)
 {
-	nVifStruct& v = nVif[idx];
-	vifStruct& vif = MTVU_VifX;
-	VIFregisters& vifRegs = MTVU_VifXRegs;
-
-	const u8 upkType = (vif.cmd & 0x1f) | (vif.usn << 5);
-	const int doMask = isFill ? 1 : (vif.cmd & 0x10);
-
 	nVifBlock block;
-
-	// Performance note: initial code was using u8/u16 field of the struct
-	// directly. However reading back the data (as u32) in HashBucket.find
-	// leads to various memory stalls. So it is way faster to manually build the data
-	// in u32 (aka ARM64 host register).
-	//
-	// Warning the order of data in hash_key/key0/key1 depends on the nVifBlock struct
-	u32 hash_key = (u32)(upkType & 0xFF) << 8 | (vifRegs.num & 0xFF);
-
-	u32 key1 = ((u32)vifRegs.cycle.wl << 24) | ((u32)vifRegs.cycle.cl << 16) | ((u32)(vif.start_aligned & 0xFF) << 8) | ((u32)vifRegs.mode & 0xFF);
-	if ((upkType & 0xf) != 9)
-		key1 &= 0xFFFF01FF;
-
-	// Zero out the mask parameter if it's unused -- games leave random junk
-	// values here which cause false recblock cache misses.
-	u32 key0 = doMask ? vifRegs.mask : 0;
-
-	block.hash_key = hash_key;
-	block.key0 = key0;
-	block.key1 = key1;
-
-	//	block.num, block.upkType, block.scl, block.cl, block.wl, block.mode,
-	//	doMask >> 4, doMask ? wxsFormat( L"0x%08x", block.mask ).c_str() : L"ignored"
-	//);
+	block.hash_key = key.hash_key;
+	block.key0 = key.key0;
+	block.key1 = key.key1;
 
 	// Seach in cache before trying to compile the block
-	nVifBlock* b = v.vifBlocks.find(block);
+	const nVifBlock* b = nVif[idx].vifBlocks.find(block);
 	if (!b) [[unlikely]]
+		b = dVifCompile<idx>(block, key.IsFill());
+	entry = {key.hash_key, key.key0, key.key1, b->length, b->startPtr};
+}
+
+// What an UNPACK writes would go round the end of the memory.
+__noinline static void dVifUnpackWrap(int idx, const nVifUnpackKey& key, const u8* data, vifStruct& vif)
+{
+	if (idx && THREAD_VU1)
 	{
-		b = dVifCompile<idx>(block, isFill);
+		key.Apply(vif, vu1Thread.vifRegs);
+		if (!VIF_RULE(5))
+			vif.tag.addr = 0;
 	}
+	_nVifUnpack(idx, data, key.key1 & 0xFF, key.IsFill());
+}
 
-	{ // Execute the block
-		const VURegs& VU = g_cpuRegistersPack.vuRegs[idx];
-		const uint vuMemLimit = idx ? 0x4000 : 0x1000;
+_vifT static __fi void dVifRun(const nVifUnpackKey& key, const u8* data, vifStruct& vif)
+{
+	const u64 type_and_mask = key.TypeAndMask() & (VIF_RULE(2) ? ~0ull : 0xFFFFFFFFull);
+	nVifRecent::Entry& found = nVif[idx].recent.Slot(type_and_mask, key.key1);
+	bool known = found.Is(key.TypeAndMask(), key.key1) && VIF_RULE(3);
+	if (!VIF_RULE(2))
+		known = found.hash_key == key.hash_key && found.key1 == key.key1;
+	if (!known) [[unlikely]]
+		dVifFind<idx>(key, found);
 
-		u8* startmem = VU.Mem + (vif.tag.addr & (vuMemLimit - 0x10));
-		u8* endmem = VU.Mem + vuMemLimit;
+	constexpr u32 vuMemLimit = idx ? 0x4000 : 0x1000;
+	const u32 start = key.addr & (vuMemLimit - 0x10);
+	if (start + found.length > vuMemLimit) [[unlikely]]
+		return dVifUnpackWrap(idx, key, data, vif);
+	((nVifrecCall)found.startPtr)((uptr)g_cpuRegistersPack.vuRegs[idx].Mem + start, (uptr)data, &vif);
+}
 
-		if ((startmem + b->length) <= endmem) [[likely]]
-		{
-#if 1
-			// No wrapping, you can run the fast dynarec
-			((nVifrecCall)b->startPtr)((uptr)startmem, (uptr)data);
-#else
-			// comparison mode
-			static u8 tmpbuf[512 * 1024];
-			((nVifrecCall)b->startPtr)((uptr)tmpbuf, (uptr)data);
+_vifT __fi void dVifUnpack(const u8* data, bool isFill)
+{
+	vifStruct& vif = MTVU_VifX;
+	dVifRun<idx>(nVifUnpackKey::Make(vif, MTVU_VifXRegs, isFill), data, vif);
+}
 
-			_nVifUnpack(idx, data, vifRegs.mode, isFill);
-
-			const u32 words = b->length / 4;
-			for (u32 i = 0; i < words; i++)
-			{
-				if (*((u32*)tmpbuf + i) != *((u32*)startmem + i))
-				{
-					pauseCCC(*((u32*)tmpbuf + i), *((u32*)startmem + i), i);
-					((nVifrecCall)b->startPtr)((uptr)tmpbuf, (uptr)data);
-					break;
-				}
-			}
-#endif
-		}
-		else
-		{
-			_nVifUnpack(idx, data, vifRegs.mode, isFill);
-		}
-	}
+void dVifUnpackMTVU(const nVifUnpackKey& key, const u8* data, vifStruct& vif)
+{
+	dVifRun<1>(key, data, vif);
 }
 
 template void dVifUnpack<0>(const u8* data, bool isFill);

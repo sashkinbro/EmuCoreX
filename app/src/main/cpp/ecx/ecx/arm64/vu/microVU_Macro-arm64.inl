@@ -123,10 +123,7 @@ static void mVUNormalizeStatusFlagForMacro_emit_oaknut()
 	const oak::WReg denormalized = oakWRegister(VU_HOST_F0);
 	pxAssert(normalized.index() != denormalized.index());
 
-	mVUNormalizeSFLAGGroups_emit_oaknut(normalized, denormalized);
-	oakAsm->AND(denormalized, denormalized, 0xffff0000);
-	oakAsm->LSR(denormalized, denormalized, 14);
-	oakAsm->ORR(normalized, normalized, denormalized);
+	mVUNormalizeSFLAG_emit_oaknut(normalized, denormalized);
 	oakStore32(normalized, mVUOakCpuMemVu0Status());
 	recEndOaknutEmit();
 }
@@ -2038,7 +2035,7 @@ static void recMoveGPRtoOakWForMacroVU(oak::WReg to, int fromgpr)
 // The register with the base address of LQC2/SQC2: the cached guest register itself, or scratch after loading it there.
 static oak::WReg recMacroVUBaseRegister(oak::WReg scratch)
 {
-	const int host = _Rs_ && !GPR_IS_CONST1(_Rs_) ? _checkX86reg(X86TYPE_GPR, _Rs_, MODE_READ) : -1;
+	const int host = _Rs_ && !GPR_IS_CONST1(_Rs_) ? _checkX86reg(X86TYPE_GPR, _Rs_, MODE_READ | MODE_LOW32) : -1;
 	if (host >= 0)
 		return oakWRegister(host);
 	recMoveGPRtoOakWForMacroVU(scratch, _Rs_);
@@ -2104,6 +2101,10 @@ static void recLQC2_emit_oaknut()
 		const u32 addr = (g_cpuConstRegs[_Rs_].UL[0] + _Imm_) & ~0xFu;
 		xmmreg = vtlb_DynGenReadQuad_Const(128, addr, alloc_cb);
 	}
+	else if (const int pointer = _Rt_ ? recHostPointer() : -1; pointer >= 0)
+	{
+		xmmreg = vtlb_DynGenReadPointer(128, false, true, pointer, _Imm_, alloc_cb);
+	}
 	else
 	{
 		recLQC2AddressToECX_emit_oaknut();
@@ -2139,6 +2140,8 @@ static void recSQC2_emit_oaknut()
 	else if (g_pCurInstInfo->info & EEINST_COP2_FINISH_VU0)
 		mVUFinishVU0();
 
+	const int pointer = recHostPointer();
+
 	// vf00 has to be special cased here, because of the microvu temps...
 	const int ftreg = _Rt_ ? _allocVFtoXMMreg(_Rt_, MODE_READ) : _allocTempXMMreg(XMMT_FPS);
 	if (!_Rt_)
@@ -2150,6 +2153,10 @@ static void recSQC2_emit_oaknut()
 	{
 		const u32 addr = (g_cpuConstRegs[_Rs_].UL[0] + _Imm_) & ~0xFu;
 		vtlb_DynGenWrite_Const(128, true, addr, ftreg);
+	}
+	else if (pointer >= 0)
+	{
+		vtlb_DynGenWritePointer(128, true, pointer, _Imm_, ftreg);
 	}
 	else
 	{

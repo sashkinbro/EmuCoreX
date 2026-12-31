@@ -32,12 +32,13 @@ u32 Cycles;
 
 int PlayMode;
 
-static bool has_to_call_irq_dma[2] = {false, false};
+bool has_to_call_irq_dma[2] = {false, false};
 StereoOut32 (*ReverbUpsample)(V_Core& core);
 s32 (*ReverbDownsample)(V_Core& core, bool right);
 
 // Function pointer for multi-isa mixer 
 void (*spu2Mix)();
+bool (*spu2MixBlock)(u32 count);
 
 static bool psxmode = false;
 
@@ -338,12 +339,9 @@ __forceinline void TimeUpdate(u64 cClocks)
 	}
 
 	//Update Mixing Progress
+	bool blocks = true;
 	while (dClocks >= TickInterval)
 	{
-		dClocks -= TickInterval;
-		lClocks += TickInterval;
-		Cycles++;
-
 		for(int c = 0; c < 2; c++)
 		{
 			if (Cores[c].KeyOff)
@@ -359,6 +357,22 @@ __forceinline void TimeUpdate(u64 cClocks)
 			}
 		}
 
+		// Nothing but the samples themselves changes the state between here and cClocks.
+		if (blocks && dClocks >= TickInterval * 4)
+		{
+			const u32 count = std::min(dClocks / TickInterval, SPU2_MIX_BLOCK);
+			blocks = spu2MixBlock(count);
+			if (blocks)
+			{
+				dClocks -= count * TickInterval;
+				lClocks += count * TickInterval;
+				continue;
+			}
+		}
+
+		dClocks -= TickInterval;
+		lClocks += TickInterval;
+		Cycles++;
 		spu2Mix();
 	}
 

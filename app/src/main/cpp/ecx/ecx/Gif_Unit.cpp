@@ -204,7 +204,7 @@ bool SaveStateBase::gifPathFreeze(u32 path)
 {
 
 	Gif_Path& gifPath = gifUnit.gifPath[path];
-	pxAssertMsg(!gifPath.readAmount, "Gif Path readAmount should be 0!");
+	pxAssertMsg(!gifPath.readAmount.Load(), "Gif Path readAmount should be 0!");
 	pxAssertMsg(!gifPath.gsPack.readAmount, "GS Pack readAmount should be 0!");
 	pxAssertMsg(!gifPath.GetPendingGSPackets(), "MTVU GS Pack Queue should be 0!");
 
@@ -222,7 +222,7 @@ bool SaveStateBase::gifPathFreeze(u32 path)
 	gifPath.buffer = bufferPtr;
 	if (!IsSaving())
 	{
-		gifPath.readAmount = 0;
+		gifPath.readAmount.Reset();
 		gifPath.gsPack.readAmount = 0;
 		gifPath.mtvu.cachedReadAmount = 0;
 	}

@@ -35,6 +35,7 @@ namespace mvu_aot
 			void* baseline = nullptr;
 			microBlock* baselineBlock = nullptr;
 			void* entry = nullptr;
+			void* inner = nullptr; // behind the entry, for code that has the region's registers already
 			void* bailBridge = nullptr;
 			PipeState jumpEnd{};
 			BuildJob* job = nullptr;
@@ -194,6 +195,7 @@ namespace mvu_aot
 			std::unordered_map<void*, std::vector<size_t>> inboundBranches;
 			std::unordered_map<const void*, NativeBinding> privateForNative;
 			std::unordered_map<void*, NativeBinding> nativeForPrivate;
+			std::unordered_map<void*, void*> innerForEntry;
 			u64 generation = 1;
 			static constexpr size_t kProgramCacheSlots = 1024; // games run a few hundred programs in a frame
 			struct ProgramCacheSlot
@@ -219,6 +221,107 @@ namespace mvu_aot
 		};
 		Runtime& runtime = *new Runtime(); // Generated entries outlive static destructor ordering.
 		std::atomic<u64> regionCount{0};
+
+		// Where a JR of a region goes: from region to region without microVU's registers in between. A cell holds for the program that
+		// is live at the target now, as those of microJumpCache do; a target microVU has no region for leads to the way through those.
+		struct JumpCells
+		{
+			struct Cell
+			{
+				u64 key;
+				void* to;
+			};
+			static constexpr u32 kCells = 16, kMaxFills = 4096;
+			Cell cell[kCells];
+			Node* node;
+			void* outside;
+			u32 fills;
+			static u64 Key(const void* program, u32 pc) { return reinterpret_cast<u64>(program) ^ (static_cast<u64>(pc) << 49); }
+			void Clear()
+			{
+				for (Cell& c : cell)
+					c = {~0ull, nullptr};
+				fills = 0;
+			}
+		};
+		// Where a program starts, when all that TryFastDispatch asks has been answered: the same program at the same address, with
+		// nothing in the pipeline. What may have changed since is looked at again, but without a search for anything.
+		struct StartCell
+		{
+			const microProgram* owner;
+			void* entry;
+			const microBlock* block; // has the entry now, unless a region was made for it
+			Program* program;
+			u64 epoch, rootEpoch; // the epoch before the pointers: they are gone after a reset
+			u32 planEpoch, pc;
+		};
+		alignas(64) StartCell s_starts[512];
+		// The configuration the cells were filled under, byte by byte: a difference in the padding costs a search, no more.
+		struct StartConfig
+		{
+			static constexpr size_t kCpu = sizeof(EcxConfig::CpuOptions), kSpeed = sizeof(EcxConfig::SpeedhackOptions), kFixes = sizeof(EcxConfig::GamefixOptions);
+			u8 bytes[kCpu + kSpeed + kFixes];
+			template <size_t N>
+			static __fi u64 Differs(const void* a, const void* b)
+			{
+				const u8* const x = static_cast<const u8*>(a);
+				const u8* const y = static_cast<const u8*>(b);
+				u64 all = 0;
+				size_t at = 0;
+				for (; at + 8 <= N; at += 8)
+				{
+					u64 l, r;
+					std::memcpy(&l, x + at, 8);
+					std::memcpy(&r, y + at, 8);
+					all |= l ^ r;
+				}
+				for (; at < N; at += 4)
+				{
+					static_assert(N % 4 == 0);
+					u32 l, r;
+					std::memcpy(&l, x + at, 4);
+					std::memcpy(&r, y + at, 4);
+					all |= l ^ r;
+				}
+				return all;
+			}
+			__fi bool Holds() const
+			{
+				return !(Differs<kCpu>(bytes, &EmuConfig.Cpu) | Differs<kSpeed>(bytes + kCpu, &EmuConfig.Speedhacks) |
+					Differs<kFixes>(bytes + kCpu + kSpeed, &EmuConfig.Gamefixes));
+			}
+			void Take()
+			{
+				std::memcpy(bytes, &EmuConfig.Cpu, kCpu);
+				std::memcpy(bytes + kCpu, &EmuConfig.Speedhacks, kSpeed);
+				std::memcpy(bytes + kCpu + kSpeed, &EmuConfig.Gamefixes, kFixes);
+			}
+		};
+		StartConfig s_startConfig;
+		const Program::FastEntry* s_lastFast = nullptr; // what the last dispatch found without a search, if it did
+#if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
+		// Test only: 1: the program is not looked at, 2: the address, 3: the pipeline, 4: whether the block has another entry now,
+		// 5: the configuration, 6: whether something waits to be done for the program, 7: the counts of its runs, -1: no cells
+		int s_startMutation = 0;
+		bool s_startCheck = false; // every hit is compared with what the long way finds, which then runs
+		u64 s_startHits = 0, s_startWrong = 0, s_startEvicted = 0;
+#else
+		constexpr int s_startMutation = 0;
+#endif
+		static StartCell& StartCellFor(const microProgram* owner, u32 pc)
+		{
+			return s_starts[(SlotHash(s_startMutation == 1 ? nullptr : owner) ^ (pc >> 3)) % std::size(s_starts)];
+		}
+		alignas(64) JumpCells s_jumpCells[2048];
+		u32 s_jumpCellsUsed = 0;
+		u64 s_jumpCellFills = 0;
+		int s_endMutation = 0; // test only: the state is cleared always, the other Q, P, status, MAC, CLIP, the end is not told
+		int s_jumpMutation = 0; // test only: 1: the program at the target is not looked at, 2: nor which of the targets it is, -1: no cells
+		void ClearJumpCells()
+		{
+			for (u32 i = 0; i < s_jumpCellsUsed; ++i)
+				s_jumpCells[i].Clear();
+		}
 		bool forceSync = false;
 		u32 tierUpRuns = 200;
 		u32 jumpTierUpRuns = 32;
@@ -672,9 +775,76 @@ namespace mvu_aot
 			oakAsm->MOV(W14, W23);
 			oakAsm->MOV(oakQRegister(15).B16(), oakQRegister(28).B16());
 			oakAsm->MOV(X25, X29);
-			oakMoveAddressToReg(X26, &g_cpuRegistersPack.mVUglob);
+			oakMoveAddressToReg(OAK_XVUCLAMP, &g_cpuRegistersPack.mVUglob);
 			oakMoveAddressToReg(X27, &g_cpuRegistersPack);
 			oakMoveAddressToReg(X28, &g_vuRegistersPack);
+		}
+		// The end of a program, all of whose registers the region has stored: what microVU's end does
+		// (mVUBranchClearLpState, mVUSavePQRegs, mVUSaveFlagRegs, the TPC, the E bit), from the region's registers.
+		// Nothing else is needed after it: the dispatcher restores what its caller had.
+		void EndProgram(microVU& mvu, const vuaot::ir::EndInfo& end, const void* leave = nullptr)
+		{
+			using namespace oak::util;
+			const auto reg = [](size_t offset) { return OakMemOperand{X19, static_cast<s64>(offset)}; };
+			const auto vi = [&](u32 index) { return reg(offsetof(VURegs, VI) + index * sizeof(REG_VI)); };
+
+			// The state of the pipeline, unless the dispatcher has to look at it.
+			oak::Label kept;
+			static_assert(sizeof(microRegInfo) == 96);
+			oakMoveAddressToReg(X9, &mvu.prog.lpState);
+			oakLoad32(W10, {X9, static_cast<s64>(offsetof(microProgManager, cleared)) - static_cast<s64>(offsetof(microProgManager, lpState))});
+			if (s_endMutation != 1)
+				oakAsm->CBNZ(W10, kept);
+			oakAsm->MOVI(Q0.B16(), 0);
+			for (int offset = 0; offset < 96; offset += 32)
+				oakAsm->STP(Q0, Q0, X9, oak::SOffset<11, 4>(offset));
+			oakAsm->l(kept);
+
+			// Q and P, and what is still on its way to them.
+			const auto lane = [&](size_t offset, int from) {
+				if (from)
+					oakAsm->MOV(S0, Q28.Selem()[from]);
+				oakStoreScalar32(from ? S0 : S28, reg(offset));
+			};
+			const int q = end.qInst ^ (s_endMutation == 2), p = end.pInst ^ (s_endMutation == 3);
+			lane(offsetof(VURegs, VI) + REG_Q * sizeof(REG_VI), q);
+			lane(offsetof(VURegs, pending_q), q ^ 1);
+			lane(offsetof(VURegs, VI) + REG_P * sizeof(REG_VI), 2 + p);
+			lane(offsetof(VURegs, pending_p), 2 + (p ^ 1));
+
+			// The flags: the instances of the end become all four.
+			const oak::WReg status(20 + (end.fS ^ (s_endMutation == 4)));
+			mVUNormalizeSFLAG_emit_oaknut(W9, status);
+			oakLoad16(W10, {X24, (end.fM ^ (s_endMutation == 5)) * 4});
+			oakLoad32(W11, {X24, static_cast<s64>(offsetof(microVU, clipFlag) - offsetof(microVU, macFlag)) + (end.fC ^ (s_endMutation == 6)) * 4});
+			oakStore32(W9, vi(REG_STATUS_FLAG));
+			oakStore32(W10, vi(REG_MAC_FLAG));
+			oakStore32(W11, vi(REG_CLIP_FLAG));
+			oakAsm->DUP(V0.S4(), W10);
+			oakAsm->DUP(V1.S4(), W11);
+			oakAsm->DUP(V2.S4(), status);
+			oakStore128(Q0, reg(offsetof(VURegs, micro_macflags)));
+			oakStore128(Q1, reg(offsetof(VURegs, micro_clipflags)));
+			oakStore128(Q2, reg(offsetof(VURegs, micro_statusflags)));
+
+			oakAsm->MOV(W9, end.tpc);
+			oakStore32(W9, vi(REG_TPC));
+			if (THREAD_VU1)
+			{
+				// VU_Thread::NoteVUEnd
+				oakMoveAddressToReg(X9, &vu1Thread.m_ato_ends);
+				oakAsm->LDR(X10, X9);
+				if (s_endMutation != 7)
+					oakAsm->ADD(X10, X10, 1);
+				oakAsm->STLR(X10, X9);
+			}
+			else
+			{
+				oakMoveAddressToReg(X27, &g_cpuRegistersPack);
+				oakMoveAddressToReg(X28, &g_vuRegistersPack);
+				mVUBranchAndVu0VpuStat_emit_oaknut(~0x100u);
+			}
+			oakEmitJmp(leave ? leave : mvu.exitFunct);
 		}
 		void* ResolveJump(Node* node)
 		{
@@ -689,6 +859,21 @@ namespace mvu_aot
 			OnJumpMiss(mvu);
 			void* result = mVUsearchProg<1>(target, reinterpret_cast<uptr>(node->jumpEnd.bytes));
 			return AfterJump(mvu, target, node->jumpEnd.bytes, result);
+		}
+		void* ResolveJumpCell(JumpCells* cells)
+		{
+			void* const entry = ResolveJump(cells->node); // (may publish a region, which clears the cells)
+			const u32 target = microVU1.branch & 0x3ff8;
+			const auto inner = runtime.innerForEntry.find(entry);
+			void* const to = inner != runtime.innerForEntry.end() ? inner->second : cells->outside;
+			if (const microProgram* program = microVU1.prog.quick[target >> 3].prog)
+			{
+				JumpCells::Cell& cell = cells->cell[s_jumpMutation == 2 ? 0 : (target >> 3) % JumpCells::kCells];
+				cell = {s_jumpMutation == 2 ? 0 : JumpCells::Key(s_jumpMutation == 1 ? nullptr : program, target), to};
+				++cells->fills;
+				++s_jumpCellFills;
+			}
+			return to;
 		}
 		void* Baseline(microVU& mvu, u32 pc, const PipeState& key, microBlock** outBlock = nullptr)
 		{
@@ -949,16 +1134,7 @@ namespace mvu_aot
 						oakAsm->STR(oak::util::X10, oak::util::X9, oak::POffset<15, 3>(0));
 					}
 #endif
-					ExitAbi();
-					mVUBranchClearLpState_emit_oaknut(mvu);
-					mVUSavePQRegs_emit_oaknut(mvu, site.end.qInst, site.end.pInst);
-					mVUSaveFlagRegs_emit_oaknut(mvu, site.end.fS, site.end.fM, site.end.fC, false);
-					mVUBranchStoreTpcImm_emit_oaknut(mvu, site.end.tpc);
-					if (!THREAD_VU1)
-						mVUBranchAndVu0VpuStat_emit_oaknut(~0x100u);
-					else
-						mVUBranchCallEBit_emit_oaknut();
-					oakEmitJmp(mvu.exitFunct);
+					EndProgram(mvu, site.end);
 					continue;
 				}
 				if (!site.jump)
@@ -967,6 +1143,48 @@ namespace mvu_aot
 					continue;
 				}
 				site.target = oakGetCurrentCodePointer();
+				if (site.jump->baselineBlock && doJumpCaching && s_jumpCellsUsed < std::size(s_jumpCells) && s_jumpMutation >= 0)
+				{
+					using namespace oak::util;
+					static_assert(sizeof(microProgramQuick) == 8 && sizeof(JumpCells::Cell) == 16);
+					JumpCells& cells = s_jumpCells[s_jumpCellsUsed++];
+					cells.Clear();
+					cells.node = site.jump;
+					oak::Label miss, outside;
+					oakLoad32(W0, {X24, static_cast<s64>(offsetof(microVU, branch) - offsetof(microVU, macFlag))}); // (a multiple of 8 below 0x4000)
+					if (!doJumpAsSameProgram)
+						oakStore32(W0, {X19, static_cast<s64>(offsetof(VURegs, start_pc))});
+					oakMoveAddressToReg(X10, mvu.prog.quick);
+					oakMoveAddressToReg(X9, cells.cell);
+					if (s_jumpMutation == 1)
+						oakAsm->MOV(X10, XZR);
+					else
+						oakAsm->LDR(X10, X10, X0);
+					if (s_jumpMutation != 2)
+					{
+						oakAsm->UBFX(W11, W0, 3, 4);
+						oakAsm->ADD(X9, X9, X11, LSL, 4);
+					}
+					oakAsm->LDP(X11, X12, X9);
+					oakAsm->EOR(X10, X10, X0, LSL, 49);
+					if (s_jumpMutation == 2)
+						oakAsm->MOV(X10, XZR);
+					oakAsm->CMP(X10, X11);
+					oakAsm->B(oak::Cond::NE, miss);
+					oakAsm->BR(X12);
+					oakAsm->l(miss);
+					// (a jump with more targets than cells takes the longer way)
+					oakMoveAddressToReg(X0, &cells);
+					oakLoad32(W9, {X0, static_cast<s64>(offsetof(JumpCells, fills))});
+					oakAsm->CMP(W9, JumpCells::kMaxFills);
+					oakAsm->B(oak::Cond::HS, outside);
+					oakStore128(oakQRegister(28), {X24, static_cast<s64>(offsetof(microVU, aotBackup) - offsetof(microVU, macFlag) + 28 * 16)});
+					oakEmitCall(reinterpret_cast<void*>(ResolveJumpCell));
+					oakLoad128(oakQRegister(28), {X24, static_cast<s64>(offsetof(microVU, aotBackup) - offsetof(microVU, macFlag) + 28 * 16)});
+					oakAsm->BR(X0);
+					oakAsm->l(outside);
+					cells.outside = oakGetCurrentCodePointer();
+				}
                 // Match mVUcompileJIT's cache guard before crossing the C++ ABI.
                 // Entries may name an older baseline block or an AOT trampoline;
                 // both use the local ABI and remain alive until cache reset.
@@ -1070,6 +1288,24 @@ namespace mvu_aot
 				}
 #endif
 				oakEmitJmp(base + n->codeOffset);
+				n->inner = base + n->codeOffset;
+#if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
+				if (forceSync || countEntries)
+				{
+					// the same counters for a jump that comes from another region
+					using namespace oak::util;
+					n->inner = oakGetCurrentCodePointer();
+					for (u64* counter : {&entryCount, job->body ? nullptr : &nativeRegionEntries[(n->pc & 0x3ff8) >> 3]})
+						if (counter)
+						{
+							oakMoveAddressToReg(X9, counter);
+							oakAsm->LDR(X10, X9, oak::POffset<15, 3>(0));
+							oakAsm->ADD(X10, X10, 1);
+							oakAsm->STR(X10, X9, oak::POffset<15, 3>(0));
+						}
+					oakEmitJmp(base + n->codeOffset);
+				}
+#endif
 			}
 			mvu.prog.x86ptr = oakEndBlock();
             if (patched && job->dropped)
@@ -1112,6 +1348,7 @@ namespace mvu_aot
                     replacedSlots.push_back(n->pc >> 3);
 					block->x86ptrStart = static_cast<u8*>(n->entry);
 					runtime.programs[job->program].entries.insert(n->entry);
+					runtime.innerForEntry[n->entry] = n->inner;
 				}
                 // Canonically equivalent nodes may replace the same block in
                 // this batch. Resolve those short chains to its final entry.
@@ -1123,6 +1360,7 @@ namespace mvu_aot
                         entry.second=next->second;
                     }
                 RelinkCachedEntries(mvu, job->program, replacements, std::move(replacedSlots));
+				ClearJumpCells(); // (they may name what this one replaces)
 				auto& program = runtime.programs[job->program];
 				++program.planEpoch;
 				if (program.jobs.empty() || job->retier)
@@ -1226,6 +1464,7 @@ namespace mvu_aot
 			e.softwareFlush = !mVUUpperUseHardwareInputFlush_oaknut(1);
 			e.flagHack = EmuConfig.Speedhacks.vuFlagHack;
 			e.vuMemPinned = true;
+			e.vuMemTwice = vu1MemTwice != nullptr;
 			e.threadVU1 = THREAD_VU1;
 			// This config snapshot is also validated at publication; affected gamefixes decline.
 			e.xgkickHack = CHECK_XGKICKHACK;
@@ -1292,6 +1531,9 @@ namespace mvu_aot
 		runtime.readyBytes = runtime.readyJobs = 0;
 		runtime.readySerial = 0;
 		runtime.original.clear();
+		runtime.innerForEntry.clear();
+		ClearJumpCells();
+		s_jumpCellsUsed = 0;
 		#if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS) && !defined(NDEBUG)
 		vuaot::spandump::BeginEpochFromProperties();
 		#endif
@@ -1840,12 +2082,91 @@ namespace mvu_aot
 #if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
 			pxAssert(!program->pending && program->ready.empty() && program->savedPlans.empty() && program->automaticRoots.empty());
 #endif
+			s_lastFast = &fe;
 			return program;
 		}
 		return nullptr;
 	}
+	// Nothing in the pipeline: what the end of a program leaves.
+	static __fi bool EmptyState(const microRegInfo& state)
+	{
+		static_assert(sizeof(microRegInfo) == 96);
+		const u32* const words = reinterpret_cast<const u32*>(&state);
+		const uint32x4_t a = vorrq_u32(vorrq_u32(vld1q_u32(words), vld1q_u32(words + 4)), vorrq_u32(vld1q_u32(words + 8), vld1q_u32(words + 12)));
+		return vmaxvq_u32(vorrq_u32(a, vorrq_u32(vld1q_u32(words + 16), vld1q_u32(words + 20)))) == 0;
+	}
+	void* Start(microVU& mvu, u32 pc)
+	{
+		microProgram* const owner = mvu.prog.quick[mvu.regs().start_pc >> 3].prog;
+		const StartCell& c = StartCellFor(owner, s_startMutation == 2 ? 0 : pc);
+		if ((c.owner != owner && s_startMutation != 1) || c.epoch != runtime.fastDispatchEpoch || (c.pc != pc && s_startMutation != 2) ||
+			!owner || forceSync || !Enabled() || runtime.worker.CompletedCount())
+			return nullptr;
+		if ((c.block->x86ptrStart != c.entry && s_startMutation != 4) || (!EmptyState(mvu.prog.lpState) && s_startMutation != 3) ||
+			(!s_startConfig.Holds() && s_startMutation != 5))
+			return nullptr;
+		Program& program = *c.program;
+		if (s_startMutation != 6 && (program.pending || !program.ready.empty() || !program.savedPlans.empty() || !program.automaticRoots.empty() ||
+			c.rootEpoch != program.rootEpoch || c.planEpoch != program.planEpoch))
+			return nullptr;
+		const u32 total = program.runs + program.jumpRuns + 1;
+		constexpr u32 quiet = live::kRetierCheckMask + 1;
+		if (s_startMutation != 7 && ((!program.settled && (total >> 10) != program.checkBucket) ||
+			(program.saveDirty && total - program.publishRuns >= quiet && total - program.saveAttemptRuns >= quiet)))
+			return nullptr;
+#if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
+		++s_startHits;
+		if (s_startCheck)
+		{
+			// What the long way would do, without doing it.
+			microRegInfo canonical;
+			microBlockManager* const manager = owner->block[pc >> 3];
+			microBlock* const block = manager ? manager->search(mvu, mVUcanonicalizeSearchState(&mvu.prog.lpState, canonical)) : nullptr;
+			mvu.prog.cur = owner;
+			const bool found = block && block->x86ptrStart == c.entry && TryFastDispatch(mvu, c.entry, false) == &program;
+			if (!found)
+			{
+				// (a job may have ended just now, and the few entries a program keeps may have pushed this one out)
+				const auto& set = program.FastEntrySet(c.entry);
+				const bool pushed = block && block->x86ptrStart == c.entry && set[0].entry != c.entry && set[1].entry != c.entry;
+				// (or another program has its place among those that are looked up by their address; the cell does not need it)
+				const bool evicted = !LookupCachedProgram(owner);
+				s_startEvicted += evicted;
+				s_startWrong += !runtime.worker.CompletedCount() && !pushed && !evicted;
+				return nullptr;
+			}
+		}
+#endif
+		mvu.prog.isSame = -1;
+		mvu.prog.cur = owner;
+		CountDispatch(program, false);
+		++runtime.stats.dispatchFastEntries;
+		return c.entry;
+	}
+	void NoteStart(microVU& mvu, u32 pc, void* entry)
+	{
+		const Program::FastEntry* const fe = std::exchange(s_lastFast, nullptr);
+		if (!fe || fe->kind == Program::FastEntryKind::QuietCold || fe->entry != entry || !EmptyState(mvu.prog.lpState) || s_startMutation < 0)
+			return;
+		microProgram* const owner = mvu.prog.cur;
+		if (owner != mvu.prog.quick[mvu.regs().start_pc >> 3].prog)
+			return;
+		microRegInfo canonical;
+		microBlockManager* const manager = owner->block[pc >> 3];
+		const microBlock* const block = manager ? manager->search(mvu, mVUcanonicalizeSearchState(&mvu.prog.lpState, canonical)) : nullptr;
+		Program* const program = LookupCachedProgram(owner);
+		if (!block || block->x86ptrStart != entry || !program)
+			return;
+		if (!s_startConfig.Holds())
+		{
+			std::memset(s_starts, 0, sizeof(s_starts));
+			s_startConfig.Take();
+		}
+		StartCellFor(owner, s_startMutation == 2 ? 0 : pc) = {owner, entry, block, program, runtime.fastDispatchEpoch, program->rootEpoch, program->planEpoch, pc};
+	}
 	static void* DispatchState(microVU& mvu, u32 pc, const void* state, void* baselineEntry, bool viaJump)
 	{
+		s_lastFast = nullptr;
 		if (Program* fastProgram = TryFastDispatch(mvu, baselineEntry, viaJump))
 		{
 			CountDispatch(*fastProgram, viaJump);
@@ -2163,6 +2484,54 @@ namespace mvu_aot
     void AllowStickyElisionForTest(bool enabled) { sticky::state.keepExact = !enabled; sticky::state.manualKeepExact = true; }
 	u64 RegionCount() { return regionCount.load(std::memory_order_relaxed); }
 	u64 EntryCount() { return entryCount; }
+	u64 JumpCellFillsForTest() { return s_jumpCellFills; }
+	void BreakJumpCellsForTest(int mutation) { s_jumpMutation = mutation; }
+	void BreakStartsForTest(int mutation) { s_startMutation = mutation; }
+	void CheckStartsForTest(bool on) { s_startCheck = on; s_startHits = s_startWrong = s_startEvicted = 0; }
+	u64 StartsEvictedForTest() { return s_startEvicted; }
+	std::pair<u64, u64> StartHitsForTest() { return {s_startHits, s_startWrong}; }
+	bool WithdrawEntryForTest(u32 pc)
+	{
+		microVU& mvu = microVU1;
+		microProgram* const owner = mvu.prog.quick[pc >> 3].prog;
+		microBlockManager* const manager = owner ? owner->block[pc >> 3] : nullptr;
+		microRegInfo state{};
+		microBlock* const block = manager ? manager->search(mvu, &state) : nullptr;
+		const auto original = block ? runtime.original.find(block) : runtime.original.end();
+		if (original == runtime.original.end() || block->x86ptrStart == original->second)
+			return false;
+		block->x86ptrStart = static_cast<u8*>(original->second);
+		return true;
+	}
+	EndWords EndWordsForTest()
+	{
+		microVU& mvu = microVU1;
+		return {mvu.macFlag, mvu.clipFlag, &mvu.prog.lpState, sizeof(mvu.prog.lpState), &mvu.prog.cleared};
+	}
+	// The end of a program by the region's way, or by microVU's from the same registers; jumps to leave. Returns its size.
+	u32 EmitEndForTest(const vuaot::ir::EndInfo& end, bool region, int mutation, const void* leave)
+	{
+		microVU& mvu = microVU1;
+		const u8* start = oakGetCurrentCodePointer();
+		s_endMutation = mutation;
+		if (region)
+			EndProgram(mvu, end, leave);
+		else
+		{
+			ExitAbi();
+			mVUBranchClearLpState_emit_oaknut(mvu);
+			mVUSavePQRegs_emit_oaknut(mvu, end.qInst, end.pInst);
+			mVUSaveFlagRegs_emit_oaknut(mvu, end.fS, end.fM, end.fC, false);
+			mVUBranchStoreTpcImm_emit_oaknut(mvu, end.tpc);
+			if (!THREAD_VU1)
+				mVUBranchAndVu0VpuStat_emit_oaknut(~0x100u);
+			else
+				mVUBranchCallEBit_emit_oaknut();
+			oakEmitJmp(leave);
+		}
+		s_endMutation = 0;
+		return static_cast<u32>(oakGetCurrentCodePointer() - start);
+	}
 	u64 NativeEndCount() { return nativeEndCount; }
 	u64 InlineBodyEntryCount(u32 pc) { return inlineBodyEntries[(pc & 0x3ff8) >> 3]; }
 	u64 NativeRegionEntryCount(u32 pc) { return nativeRegionEntries[(pc & 0x3ff8) >> 3]; }

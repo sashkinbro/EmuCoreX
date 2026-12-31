@@ -24,6 +24,7 @@
 #include "GS/Renderers/Common/GSReplacementAlphaSnap.h"
 #include "GS/GSGL.h"
 #include "GS/GSPerfMon.h"
+#include "GS/GSDrawWeave.h"
 #include "GS/GSUtil.h"
 #include "platform/host/Host.h"
 #include "common/Console.h"
@@ -215,6 +216,7 @@ GSRendererHW::GSRendererHW()
 	m_unsplit_stencil_counter = g_gs_device && g_gs_device->Features().fast_stencil_shadow;
 	MULTI_ISA_SELECT(GSRendererHWPopulateFunctions)(*this);
 	m_mipmap = GSConfig.HWMipmap;
+	m_weave = std::make_unique<GSDrawWeave::State>();
 	SetTCOffset();
 
 	pxAssert(!g_texture_cache);
@@ -230,10 +232,193 @@ GSRendererHW::GSRendererHW()
 	ResetStates();
 }
 
+bool GSRendererHW::WeaveAllowed() const
+{
+#if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
+	if (s_weave_off)
+		return false;
+#endif
+	// Hooks of single games count draws.
+	return !m_gsc && !m_oi && m_skip == 0 && m_skip_offset == 0 && !m_channel_shuffle && !m_texture_shuffle &&
+	       !GSConfig.UserHacks_EstimateTextureRegion && !GSConfig.SaveInfo && !GSConfig.SaveDrawStats && !GSConfig.DumpGSData;
+}
+
+bool GSRendererHW::WeaveDrawWasPlain()
+{
+	return g_gs_device->WeaveSawOnePlainDraw();
+}
+
+void GSRendererHW::WeaveBeginPart(u32 part)
+{
+	if (part == 0)
+	{
+		m_weave_taken = true;
+		m_weave_grounds.clear();
+		m_weave_targets.clear();
+		for (const int type : {GSTextureCache::RenderTarget, GSTextureCache::DepthStencil})
+		{
+			for (GSTextureCache::Target* const target : g_texture_cache->GetTargets(type))
+				m_weave_targets.push_back({target, target->GetDrawnState()});
+		}
+	}
+	m_weave_part = part;
+	g_gs_device->BeginWeaveCapture(part);
+}
+
+bool GSRendererHW::WeaveGround::Holds() const
+{
+	return target->m_alpha_min == alpha_min && target->m_alpha_max == alpha_max && target->m_alpha_known == alpha_known &&
+	       target->m_alpha_range == alpha_range && target->m_rt_alpha_scale == alpha_scale;
+}
+
+void GSRendererHW::WeaveReliesOn(const GSTextureCache::Target* target)
+{
+	if (target && WeaveIsRunning())
+	{
+		m_weave_grounds.push_back({target, target->m_alpha_min, target->m_alpha_max, target->m_alpha_known,
+			target->m_alpha_range, target->m_rt_alpha_scale});
+	}
+}
+
+bool GSRendererHW::WeaveLetsConvertAlpha(const GSTextureCache::Target* target, bool scaled, bool to_draw)
+{
+	if (!WeaveIsRunning() || !g_gs_device->IsWeaveCapturing())
+		return true;
+	if (m_weave_part != 0 && g_gs_device->WeaveReferences(target->m_texture))
+	{
+		// Pieces of the parts before it are still to be drawn with the target as it is.
+		m_weave_taken = false;
+		if (to_draw)
+			return false;
+		// What is made of it now, as a texture or in local memory, stays after the group and has to be right.
+	}
+	// Else the first piece of the part would do the same.
+	for (WeaveTarget& known : m_weave_targets)
+	{
+		if (known.target == target)
+			known.state.m_rt_alpha_scale = scaled;
+	}
+	return true;
+}
+
+bool GSRendererHW::WeaveRefusesGrowth(bool grows)
+{
+	if (!grows || !WeaveIsRunning() || !g_gs_device->IsWeaveCapturing())
+		return false;
+	m_weave_taken = false;
+	return true;
+}
+
+bool GSRendererHW::WeaveReadsTarget(const GIFRegTEX0& TEX0, const GSVector4i& texels) const
+{
+	if (!WeaveIsRunning() || !g_gs_device->IsWeaveCapturing())
+		return false;
+	for (const int type : {GSTextureCache::RenderTarget, GSTextureCache::DepthStencil})
+	{
+		for (const GSTextureCache::Target* const target : g_texture_cache->GetTargets(type))
+		{
+			if (target->Overlaps(TEX0.TBP0, TEX0.TBW, TEX0.PSM, texels))
+				return true;
+		}
+	}
+	return !CanPreloadTextureSize(TEX0.TW, TEX0.TH);
+}
+
+void GSRendererHW::WeaveTargetUpdated(const GSTextureCache::Target* target, const GSTextureCache::Target::DrawnState& before)
+{
+	if (!WeaveIsRunning() || !g_gs_device->IsWeaveCapturing())
+		return;
+	// What came from local memory is in the texture and stays there, whatever becomes of the group.
+	for (WeaveTarget& known : m_weave_targets)
+	{
+		if (known.target != target)
+			continue;
+		GSTextureCache::Target::DrawnState& state = known.state;
+		// With draws of the group in it, there is no telling what it would be without them.
+		m_weave_taken &= state.m_alpha_min == before.m_alpha_min && state.m_alpha_max == before.m_alpha_max &&
+		                 state.m_alpha_known == before.m_alpha_known && state.m_rt_alpha_scale == before.m_rt_alpha_scale;
+		state.m_alpha_min = target->m_alpha_min;
+		state.m_alpha_max = target->m_alpha_max;
+		state.m_alpha_range = target->m_alpha_range;
+		state.m_alpha_known = target->m_alpha_known;
+		state.m_alpha_known_via_union = target->m_alpha_known_via_union;
+		state.m_rt_alpha_scale = target->m_rt_alpha_scale;
+	}
+}
+
+void GSRendererHW::WeaveTakeBack()
+{
+	for (const int type : {GSTextureCache::RenderTarget, GSTextureCache::DepthStencil})
+	{
+		for (GSTextureCache::Target* const target : g_texture_cache->GetTargets(type))
+		{
+			const auto known = std::find_if(m_weave_targets.begin(), m_weave_targets.end(),
+				[target](const WeaveTarget& t) { return t.target == target; });
+			if (known != m_weave_targets.end())
+				target->SetDrawnState(known->state);
+		}
+	}
+}
+
+bool GSRendererHW::WeaveEndPart(u32 part, u32 vertices, bool holds)
+{
+	// Kept draws are counted from 0 without gaps, so after a failure the others are not of use either.
+	m_weave_taken &= g_gs_device->EndWeaveCapture(m_vertex.buff, vertices, m_index.buff,
+		m_weave->indices.data(), static_cast<u32>(m_weave->indices.size()));
+	m_weave_taken &= holds;
+	return m_weave_taken;
+}
+
+bool GSRendererHW::WeaveEmit(const GSDrawWeave::Step* steps, u32 count)
+{
+	static_assert(sizeof(GSDrawWeave::Step) == sizeof(GSDevice::WeaveStep) &&
+	              offsetof(GSDrawWeave::Step, count) == offsetof(GSDevice::WeaveStep, count));
+	for (const WeaveGround& ground : m_weave_grounds)
+		m_weave_taken = m_weave_taken && ground.Holds();
+	g_gs_device->RenderWeave(reinterpret_cast<const GSDevice::WeaveStep*>(steps), m_weave_taken ? count : 0);
+	if (!m_weave_taken)
+		WeaveTakeBack();
+	return m_weave_taken;
+}
+
+void GSRendererHW::WeaveDone()
+{
+	// What the group did is not a part of the next draw.
+	g_gs_device->WeaveSawOnePlainDraw();
+}
+
+void GSRendererHW::ResolveColClip(GSTextureCache::Target* rt)
+{
+	GSTexture* const colclip_texture = g_gs_device->GetColorClipTexture();
+	if (rt && rt->m_texture && rt->m_texture->GetSize() == colclip_texture->GetSize())
+	{
+		const GSVector4 colclip_texture_dims = GSVector4(GSVector4i(colclip_texture->GetSize()).xyxy());
+		g_gs_device->StretchRect(
+			colclip_texture, GSVector4(m_conf.colclip_update_area) / colclip_texture_dims,
+			rt->m_texture, GSVector4(m_conf.colclip_update_area),
+			ShaderConvert::COLCLIP_RESOLVE, Nearest);
+	}
+	else
+	{
+		// Its target is gone. Kept, it would be taken for the start of the next draw's.
+		DevCon.Warning("HW: Error resolving colclip texture");
+	}
+	g_gs_device->Recycle(colclip_texture);
+	g_gs_device->SetColorClipTexture(nullptr);
+}
+
+void GSRendererHW::FinishColClip()
+{
+	// The last draw left its colors in the colclip texture for a next one that the registers promised. Games change
+	// registers without drawing too, then the target has to get them before anybody looks at it or writes to it.
+	if (g_gs_device->GetColorClipTexture()) [[unlikely]]
+		ResolveColClip(g_texture_cache->GetTargetWithSharedBits(m_conf.colclip_frame.Block(), m_conf.colclip_frame.PSM));
+}
+
 __fi void GSRendererHW::InvalidateBlendCarry() { m_blend_carry.valid = false; }
 __fi void GSRendererHW::CarryBlendBeforeSubmit(GSTextureCache::Target* rt, GSTextureCache::Target* ds, bool identity)
 {
-	if (m_channel_shuffle_width || !g_gs_device->Features().dual_source_blend || !m_conf.rt ||
+	if (m_channel_shuffle_width || WeaveIsRunning() || !g_gs_device->Features().dual_source_blend || !m_conf.rt ||
 		m_conf.rt->GetFormat() != GSTexture::Format::Color || g_gs_device->GetColorClipTexture() ||
 		(GSConfig.CoalesceRenderPasses && GSPassScheduler::IsDeferrable(m_conf)))
 	{
@@ -335,6 +520,7 @@ GSRendererHW::~GSRendererHW()
 
 void GSRendererHW::Destroy()
 {
+	FinishColClip();
 	g_texture_cache->RemoveAll(true, true, true);
 	GSRenderer::Destroy();
 }
@@ -342,6 +528,7 @@ void GSRendererHW::Destroy()
 void GSRendererHW::PurgeTextureCache(bool sources, bool targets, bool hash_cache)
 {
 	InvalidateBlendCarry();
+	FinishColClip();
 	// Purges can precede GS device replacement while the renderer survives.
 	g_texture_cache->ReleaseClearPatterns();
 	g_texture_cache->RemoveAll(sources, targets, hash_cache);
@@ -349,6 +536,7 @@ void GSRendererHW::PurgeTextureCache(bool sources, bool targets, bool hash_cache
 
 void GSRendererHW::ReadbackTextureCache()
 {
+	FinishColClip();
 	g_texture_cache->ReadbackAll();
 }
 
@@ -370,6 +558,7 @@ float GSRendererHW::GetUpscaleMultiplier()
 void GSRendererHW::Reset(bool hardware_reset)
 {
 	InvalidateBlendCarry();
+	FinishColClip();
 	// Read back on CSR Reset, conditional downloading on render swap etc handled elsewhere.
 	if (!hardware_reset)
 		g_texture_cache->ReadbackAll();
@@ -404,6 +593,7 @@ void GSRendererHW::UpdateSettings(const EcxConfig::GSOptions& old_config)
 void GSRendererHW::VSync(u32 field, bool registers_written, bool idle_frame)
 {
 	InvalidateBlendCarry();
+	FinishColClip();
 	g_texture_cache->ProcessPendingDownloads();
 
 	if (GSConfig.LoadTextureReplacements)
@@ -1596,8 +1786,6 @@ void GSRendererHW::ConvertSpriteTextureShuffleImpl(GSTextureCache::Target* rt, G
 	m_index.tail = iout - m_index.buff;
 	m_vertex.head = m_vertex.tail = m_vertex.next = vout - m_vertex.buff;
 	InvalidateNativeMirror();
-	m_vertex.fmm_valid = false;
-	m_vertex.fmm_watermark = 0;
 #if defined(ARCH_ARM64)
 	m_fused_trace.Invalidate();
 #endif
@@ -2753,6 +2941,8 @@ void GSRendererHW::InvalidateVideoMem(const GIFRegBITBLTBUF& BITBLTBUF, const GS
 {
 	// printf("HW: [%d] InvalidateVideoMem %d,%d - %d,%d %05x (%d)\n", static_cast<int>(g_perfmon.GetFrame()), r.left, r.top, r.right, r.bottom, static_cast<int>(BITBLTBUF.DBP), static_cast<int>(BITBLTBUF.DPSM));
 
+	FinishColClip();
+
 	// This is gross, but if the EE write loops, we need to split it on the 2048 border.
 	GSVector4i rect = r;
 	bool loop_h = false;
@@ -2793,6 +2983,8 @@ void GSRendererHW::InvalidateLocalMem(const GIFRegBITBLTBUF& BITBLTBUF, const GS
 	if (clut)
 		return; // FIXME
 
+	FinishColClip();
+
 	auto iter = m_draw_transfers.end();
 	bool skip = false;
 	// If the EE write overlaps the readback and was done since the last draw, there's no need to read it back.
@@ -2827,6 +3019,8 @@ void GSRendererHW::Move()
 
 	if (m_env.TRXDIR.XDIR == 3)
 		return;
+
+	FinishColClip();
 
 	const int sx = m_env.TRXPOS.SSAX;
 	const int sy = m_env.TRXPOS.SSAY;
@@ -3692,22 +3886,8 @@ void GSRendererHW::Draw()
 		GSTextureCache::Target* old_rt = g_texture_cache->LookupTarget(FRAME, GSVector2i(1, 1), GetTextureScaleFactor(), GSTextureCache::RenderTarget, true,
 			fm, false, false, true, true, GSVector4i(0, 0, 1, 1), true, false, false);
 
-		if (old_rt)
-		{
-			GL_CACHE("HW: Pre-draw resolve of colclip! Address: %x", FRAME.TBP0);
-			GSTexture* colclip_texture = g_gs_device->GetColorClipTexture();
-			const GSVector4 colclip_texture_dims = GSVector4(GSVector4i(colclip_texture->GetSize()).xyxy());
-			g_gs_device->StretchRect(
-				colclip_texture, GSVector4(m_conf.colclip_update_area) / colclip_texture_dims,
-				old_rt->m_texture, GSVector4(m_conf.colclip_update_area),
-				ShaderConvert::COLCLIP_RESOLVE, Nearest);
-
-			g_gs_device->Recycle(colclip_texture);
-
-			g_gs_device->SetColorClipTexture(nullptr);
-		}
-		else
-			DevCon.Warning("HW: Error resolving colclip texture for pre-draw resolve");
+		GL_CACHE("HW: Pre-draw resolve of colclip! Address: %x", FRAME.TBP0);
+		ResolveColClip(old_rt);
 	}
 
 	const bool draw_sprite_tex = PRIM->TME && (m_vt.m_primclass == GS_SPRITE_CLASS);
@@ -4078,60 +4258,9 @@ void GSRendererHW::Draw()
 		// Code from the SW renderer
 		if (IsMipMapActive())
 		{
-			const int interpolation = (context->TEX1.MMIN & 1) + 1; // 1: round, 2: tri
-
-			int k = (m_context->TEX1.K + 8) >> 4;
-			int lcm = m_context->TEX1.LCM;
+			pxAssert(!PRIM->FST || m_context->TEX1.LCM == 1 || static_cast<int>(m_vt.m_lod.x) >= static_cast<int>(m_context->TEX1.MXL));
 			const int mxl = std::min<int>(static_cast<int>(m_context->TEX1.MXL), 6);
-
-			if (static_cast<int>(m_vt.m_lod.x) >= mxl)
-			{
-				k = mxl; // set lod to max level
-				lcm = 1; // constant lod
-			}
-
-			if (PRIM->FST)
-			{
-				pxAssert(lcm == 1);
-				//pxAssert(((m_vt.m_min.t.uph(m_vt.m_max.t) == GSVector4::zero()).mask() & 3) == 3); // ratchet and clank (menu)
-
-				lcm = 1;
-			}
-
-			if (lcm == 1)
-			{
-				m_lod.x = std::max<int>(k, 0);
-				m_lod.y = m_lod.x;
-			}
-			else
-			{
-				// Not constant but who care !
-				if (interpolation == 2)
-				{
-					// Mipmap Linear. Both layers are sampled, only take the big one
-					m_lod.x = std::max<int>(static_cast<int>(floor(m_vt.m_lod.x)), 0);
-				}
-				else
-				{
-					// On GS lod is a fixed float number 7:4 (4 bit for the frac part)
-#if 0
-					m_lod.x = std::max<int>(static_cast<int>(round(m_vt.m_lod.x + 0.0625)), 0);
-#else
-					// Same as above with a bigger margin on rounding
-					// The goal is to avoid 1 undrawn pixels around the edge which trigger the load of the big
-					// layer.
-					if (ceil(m_vt.m_lod.x) < m_vt.m_lod.y)
-						m_lod.x = std::max<int>(static_cast<int>(round(m_vt.m_lod.x + 0.0625 + 0.01)), 0);
-					else
-						m_lod.x = std::max<int>(static_cast<int>(round(m_vt.m_lod.x + 0.0625)), 0);
-#endif
-				}
-
-				m_lod.y = std::max<int>(static_cast<int>(ceil(m_vt.m_lod.y)), 0);
-			}
-
-			m_lod.x = std::min<int>(m_lod.x, mxl);
-			m_lod.y = std::min<int>(m_lod.y, mxl);
+			m_lod = GSDrawWeave::MipLevels(m_context->TEX1, m_vt.m_lod, PRIM->FST);
 
 			TEX0 = (m_lod.x == 0) ? m_cached_ctx.TEX0 : GetTex0Layer(m_lod.x);
 
@@ -4158,6 +4287,9 @@ void GSRendererHW::Draw()
 		}
 
 		tmm = GetTextureMinMax(TEX0, MIP_CLAMP, m_vt.IsLinear(), false);
+		// What is loaded of a target goes by this, and has to be the same as without a group.
+		if (WeaveReadsTarget(TEX0, tmm.coverage)) [[unlikely]]
+			tmm.coverage = WeaveTexels(TEX0, MIP_CLAMP, m_lod.x);
 
 		// Snowblind games set TW/TH to 1024, and use UVs for smaller textures inside that.
 		// Such textures usually contain junk in local memory, so try to make them smaller based on UVs.
@@ -4361,6 +4493,15 @@ void GSRendererHW::Draw()
 	const bool can_expand = !(m_cached_ctx.ZBUF.ZMSK && output_black);
 
 	// Estimate size based on the scissor rectangle and height cache.
+	if (WeaveIsRunning())
+	{
+		const GSVector2i size = GetValidSize(src, possible_shuffle);
+		if (WeaveRefusesGrowth(g_texture_cache->WouldGrowTargetSize(m_cached_ctx.FRAME.Block(), m_cached_ctx.FRAME.FBW, m_cached_ctx.FRAME.PSM, size.x, size.y)))
+		{
+			CleanupDraw(true);
+			return;
+		}
+	}
 	GSVector2i t_size = GetTargetSize(src, can_expand, possible_shuffle);
 	const GSVector4i t_size_rect = GSVector4i::loadh(t_size);
 
@@ -4471,6 +4612,7 @@ void GSRendererHW::Draw()
 			// If it failed to check depth test earlier, we can now check the top bits from the alpha to get a bit more accurate picture.
 			if (((zm && m_cached_ctx.TEST.ZTST > ZTST_ALWAYS) || (m_vt.m_eq.z && m_cached_ctx.TEST.ZTST == ZTST_GEQUAL)) && GSLocalMemory::m_psm[m_cached_ctx.ZBUF.PSM].trbpp == 32)
 			{
+				WeaveReliesOn(ds);
 				if (ds->m_alpha_max != 0)
 				{
 					const u32 max_z = (static_cast<u64>(ds->m_alpha_max + 1) << 24) - 1;
@@ -4622,6 +4764,11 @@ void GSRendererHW::Draw()
 			GSVector2i new_size = GetValidSize(src, possible_shuffle);
 			if (new_size.x > ds->m_unscaled_size.x || new_size.y > ds->m_unscaled_size.y)
 			{
+				if (WeaveRefusesGrowth(true))
+				{
+					CleanupDraw(true);
+					return;
+				}
 				const u32 new_width = std::max(new_size.x, ds->m_unscaled_size.x);
 				const u32 new_height = std::max(new_size.y, ds->m_unscaled_size.y);
 
@@ -4922,6 +5069,11 @@ void GSRendererHW::Draw()
 			GSVector2i new_size = GetValidSize(src, possible_shuffle);
 			if (new_size.x > rt->m_unscaled_size.x || new_size.y > rt->m_unscaled_size.y)
 			{
+				if (WeaveRefusesGrowth(true))
+				{
+					CleanupDraw(true);
+					return;
+				}
 				const u32 new_width = std::max(new_size.x, rt->m_unscaled_size.x);
 				const u32 new_height = std::max(new_size.y, rt->m_unscaled_size.y);
 
@@ -5111,6 +5263,7 @@ void GSRendererHW::Draw()
 			// If it failed to check depth test earlier, we can now check the top bits from the alpha to get a bit more accurate picture.
 			if (((zm && m_cached_ctx.TEST.ZTST > ZTST_ALWAYS) || (m_vt.m_eq.z && m_cached_ctx.TEST.ZTST == ZTST_GEQUAL)) && GSLocalMemory::m_psm[m_cached_ctx.ZBUF.PSM].trbpp == 32)
 			{
+				WeaveReliesOn(ds);
 				if (ds->m_alpha_max != 0)
 				{
 					const u32 max_z = (static_cast<u64>(ds->m_alpha_max + 1) << 24) - 1;
@@ -5247,6 +5400,8 @@ void GSRendererHW::Draw()
 			}
 			else
 			{
+				// How far the whole group goes says nothing about its pieces, some of them would have been clamped.
+				m_weave_taken &= !WeaveIsRunning();
 				m_cached_ctx.CLAMP.WMS = CLAMP_REGION_REPEAT;
 				m_cached_ctx.CLAMP.MINU = (1 << m_cached_ctx.TEX0.TW) - 1;
 				m_cached_ctx.CLAMP.MAXU = 0;
@@ -5260,6 +5415,7 @@ void GSRendererHW::Draw()
 			}
 			else
 			{
+				m_weave_taken &= !WeaveIsRunning();
 				m_cached_ctx.CLAMP.WMT = CLAMP_REGION_REPEAT;
 				m_cached_ctx.CLAMP.MINV = (1 << m_cached_ctx.TEX0.TH) - 1;
 				m_cached_ctx.CLAMP.MAXV = 0;
@@ -8316,7 +8472,7 @@ void GSRendererHW::EmulateBlending(int rt_alpha_min, int rt_alpha_max, DATEOptio
 					// alpha double-scaled. Make sure it does; a no-op when it is already scaled.
 					if (!rt->m_rt_alpha_scale)
 					{
-						rt->ScaleRTAlpha();
+						rt->ScaleRTAlpha(true);
 						m_conf.rt = rt->m_texture;
 					}
 
@@ -8401,7 +8557,7 @@ void GSRendererHW::EmulateBlending(int rt_alpha_min, int rt_alpha_max, DATEOptio
 
 			if (!full_cover)
 			{
-				rt->ScaleRTAlpha();
+				rt->ScaleRTAlpha(true);
 				m_conf.rt = rt->m_texture;
 			}
 
@@ -10609,24 +10765,7 @@ void GSRendererHW::EmulateAlphaTestSecondPass()
 		if (m_conf.alpha_test == GSHWDrawConfig::AlphaTestMode::SIMPLE_RGB_ONLY)
 		{
 			pxAssert(!m_conf.ps.no_color1); // Make sure dual source blend didn't accidentally get disabled.
-			if (!m_conf.blend.enable)
-			{
-				m_conf.blend = GSHWDrawConfig::BlendState(true, GSDevice::CONST_ONE, GSDevice::CONST_ZERO,
-					GSDevice::OP_ADD, GSDevice::SRC1_ALPHA, GSDevice::INV_SRC1_ALPHA, false, 0);
-			}
-			else
-			{
-				if (m_conf.blend_multi_pass.enable)
-				{
-					m_conf.blend_multi_pass.blend.src_factor_alpha = GSDevice::SRC1_ALPHA;
-					m_conf.blend_multi_pass.blend.dst_factor_alpha = GSDevice::INV_SRC1_ALPHA;
-				}
-				else
-				{
-					m_conf.blend.src_factor_alpha = GSDevice::SRC1_ALPHA;
-					m_conf.blend.dst_factor_alpha = GSDevice::INV_SRC1_ALPHA;
-				}
-			}
+			GSBlendConstantPolicy::SelectAlphaBySecondOutput(m_conf);
 		}
 	}
 	else if (m_conf.alpha_test == GSHWDrawConfig::AlphaTestMode::SPLIT_RGB_ONLY)
@@ -10875,6 +11014,7 @@ __ri void GSRendererHW::DrawPrims(GSTextureCache::Target* rt, GSTextureCache::Ta
 		area_out.x, area_out.y, area_out.z, area_out.w);
 #endif
 
+	WeaveReliesOn(rt);
 	const GSDrawingEnvironment& env = *m_draw_env;
 	DATEOptions date_options;
 	date_options.enabled = rt && m_cached_ctx.TEST.DATE && m_cached_ctx.FRAME.PSM != PSMCT24;
@@ -11156,7 +11296,7 @@ __ri void GSRendererHW::DrawPrims(GSTextureCache::Target* rt, GSTextureCache::Ta
 				{
 					can_scale_rt_alpha = false;
 
-					rt->UnscaleRTAlpha();
+					rt->UnscaleRTAlpha(true);
 					m_conf.rt = rt->m_texture;
 
 					if (req_src_update)
@@ -11172,7 +11312,7 @@ __ri void GSRendererHW::DrawPrims(GSTextureCache::Target* rt, GSTextureCache::Ta
 					else if (m_cached_ctx.FRAME.FBMSK & 0xFFFC0000)
 					{
 						can_scale_rt_alpha = false;
-						rt->UnscaleRTAlpha();
+						rt->UnscaleRTAlpha(true);
 						m_conf.rt = rt->m_texture;
 
 						if (req_src_update)
@@ -11185,7 +11325,7 @@ __ri void GSRendererHW::DrawPrims(GSTextureCache::Target* rt, GSTextureCache::Ta
 				if (m_conf.ps.tales_of_abyss_hle || (tex && tex->m_from_target && tex->m_from_target == rt && m_conf.ps.channel == ChannelFetch_ALPHA) || partial_fbmask || rt_new_alpha_max > 128)
 				{
 					can_scale_rt_alpha = false;
-					rt->UnscaleRTAlpha();
+					rt->UnscaleRTAlpha(true);
 					m_conf.rt = rt->m_texture;
 
 					if (req_src_update)
@@ -11200,7 +11340,7 @@ __ri void GSRendererHW::DrawPrims(GSTextureCache::Target* rt, GSTextureCache::Ta
 			else
 			{
 				can_scale_rt_alpha = false;
-				rt->UnscaleRTAlpha();
+				rt->UnscaleRTAlpha(true);
 				m_conf.rt = rt->m_texture;
 
 				if (req_src_update)
@@ -11272,6 +11412,7 @@ __ri void GSRendererHW::DrawPrims(GSTextureCache::Target* rt, GSTextureCache::Ta
 	if (no_rt && no_ds)
 	{
 		GL_INS("HW: Late draw cancel DrawPrims().");
+		g_gs_device->NoteUnseenDraw();
 		return;
 	}
 
