@@ -1388,6 +1388,11 @@ void GSDevice::RenderWeave(const WeaveStep* steps, u32 count)
 		ReleaseDrawGeometry();
 	else
 		m_pass_scheduler->NoteHeld(held_vertices, held_indices);
+#if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
+	// What is held is known to the queue that draws from it, and nothing stays held for no one.
+	pxAssertRel(m_deferred_draw_count != 0 ? m_pass_scheduler->GetHeldVertices() >= held_vertices : m_held_geometry == 0,
+		"Geometry is held and its queue does not know of it");
+#endif
 	w.count = 0;
 	std::vector<GSTexture*> pending;
 	pending.swap(w.recycle);

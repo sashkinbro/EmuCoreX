@@ -1757,6 +1757,9 @@ protected:
 	virtual bool HoldDrawGeometry(GSHWDrawConfig& config) { return false; }
 	/// All that was held is in the command buffer now.
 	virtual void ReleaseDrawGeometry() {}
+#if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
+	u32 m_held_geometry = 0; ///< vertices that HoldDrawGeometry() has taken and ReleaseDrawGeometry() not yet let go
+#endif
 	virtual void DoStretchRect(GSTexture* sTex, const GSVector4& sRect, GSTexture* dTex, const GSVector4& dRect,
 		ShaderConvertSelector shader, Filter filter) = 0;
 	virtual void DoStretchRect(GSTexture* sTex, const GSVector4& sRect, const GSVector4& dRect,

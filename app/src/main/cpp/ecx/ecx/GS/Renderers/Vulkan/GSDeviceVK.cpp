@@ -12527,6 +12527,7 @@ bool GSDeviceVK::HoldDrawGeometry(GSHWDrawConfig& config)
 	config.indices = nullptr;
 #if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
 	s_held_draws++;
+	m_held_geometry += config.nverts;
 #endif
 	return true;
 }
@@ -12535,12 +12536,18 @@ void GSDeviceVK::ReleaseDrawGeometry()
 {
 	m_vertex_stream_buffer.Release();
 	m_index_stream_buffer.Release();
+#if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
+	m_held_geometry = 0;
+#endif
 }
 
 void GSDeviceVK::UploadHWDrawVerticesAndIndices(GSHWDrawConfig& config)
 {
 	if (!config.verts)
 	{
+#if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
+		pxAssertRel(m_held_geometry != 0, "The geometry of a draw was let go before the draw");
+#endif
 		const bool own_indices = !config.vs.UseFixedExpandIndexBuffer();
 		m_vertex.start = config.first_vertex;
 		m_vertex.count = config.nverts;

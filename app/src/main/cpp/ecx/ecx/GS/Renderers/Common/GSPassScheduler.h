@@ -77,6 +77,7 @@ public:
 	Disposition TryEnqueue(const GSHWDrawConfig& config, GSDevice* dev = nullptr, bool held = false);
 
 	/// So much is held for draws that came in as held ones; it stays until the queue is emptied.
+	u32 GetHeldVertices() const { return m_held_vertices; }
 	void NoteHeld(u32 vertices, u32 indices)
 	{
 		m_held_vertices += vertices;
