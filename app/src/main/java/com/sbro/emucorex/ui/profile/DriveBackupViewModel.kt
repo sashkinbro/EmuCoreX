@@ -176,7 +176,7 @@ class DriveBackupViewModel(application: Application) : AndroidViewModel(applicat
     fun cancel() { DriveBackupWork.cancel(getApplication()) }
     fun dismissMessage() {
         mutable.update { it.copy(message = "") }
-        viewModelScope.launch(Dispatchers.IO) { store.update { it.copy(lastError = "") } }
+        viewModelScope.launch(Dispatchers.IO) { val _ = runCatching { store.update { it.copy(lastError = "") } } }
     }
     fun restore(entry: DriveBackupEntry, categories: Set<String>) {
         if (categories.isNotEmpty() && !mutable.value.busy) {
@@ -210,7 +210,7 @@ class DriveBackupViewModel(application: Application) : AndroidViewModel(applicat
                 Log.w("DriveBackup", "Account operation failed: $diagnostic")
                 mutable.update { it.copy(message = (error as? DriveBackupException)?.reason ?: "failed") }
                 if ((error as? DriveBackupException)?.reason == "auth") withContext(Dispatchers.IO) {
-                    store.update { it.copy(needsAuthorization = true) }
+                    val _ = runCatching { store.update { it.copy(needsAuthorization = true) } }
                 }
             } finally {
                 mutable.update { it.copy(loading = false, authInProgress = pendingEmail.isNotEmpty()) }
