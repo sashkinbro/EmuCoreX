@@ -80,7 +80,10 @@ extern "C" void EmuCoreXOracleGetEeSuperblockColdMetrics(u64* cold_blocks, u64* 
 #include "VMManager.h"
 
 extern int g_vifRecentRule;
-namespace IopThread { extern int g_iopLagWaitRule; }
+namespace IopThread { extern int g_iopLagWaitRule; u64 OracleRunSlice(u64 from, u64 target); }
+extern int g_iopProgressRule;
+extern IopThread::Thread* g_iopProgressThread;
+extern void (*g_iopProgressSeen)(u64 pos);
 namespace soundtouch
 {
 extern int g_seekRule;
@@ -12369,6 +12372,7 @@ void IOPSharedStateTests()
 #include "jit_oracle_iop_avsz_fusion.inl"
 #include "jit_oracle_iop_address.inl"
 #include "jit_oracle_iop_thread.inl"
+#include "jit_oracle_iop_progress.inl"
 #include "jit_oracle_gap_misc.inl"
 
 void IOPTests(bool cop2_only = false, bool cop2_memory_only = false, bool nclip_only = false,
@@ -13089,6 +13093,8 @@ extern "C" __attribute__((visibility("default"))) int EmuCoreXRunJitOracle(const
         IOPTests(false, false, false, false, true);
     else if (std::strcmp(suite, "iop-thread") == 0)
         IopThreadNativeTests();
+    else if (std::strcmp(suite, "iop-progress") == 0)
+        IopProgressTests();
     else if (std::strcmp(suite, "iop-sleep") == 0)
         IopSleepHandshakeTests();
     else if (std::strcmp(suite, "iop-lagwait") == 0)

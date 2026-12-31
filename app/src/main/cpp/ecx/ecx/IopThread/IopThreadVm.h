@@ -70,6 +70,10 @@ namespace IopThread
 	/// The same with the host and the VM conditions given, for the tests.
 	void ChooseModeFor(const HostCpuInfo& host, const VmConditions& vm);
 
+	/// The IOP is at an event test: the EE need not wait for the end of the slice to know how far it has got.
+	extern u64 g_slice_target; // of the Threaded slice that runs; 0 outside
+	void PublishSliceProgress();
+
 	/// Makes the thread match the mode in effect: starts it when the mode is Lockstep or Threaded and it is
 	/// not running, stops it when the mode is Off and it is. The IOP's clocks are taken from the EE's, so
 	/// call it with the CPU state in place (after cpuReset). With a hold live the thread starts held.

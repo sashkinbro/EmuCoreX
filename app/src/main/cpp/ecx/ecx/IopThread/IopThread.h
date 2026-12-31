@@ -498,6 +498,15 @@ namespace IopThread
 		/// Sets the IOP thread's FPCR after a settings change, through a host command.
 		void ReapplyFpcr(FPControlRegister value);
 
+		/// IOP thread, inside run_slice: everything the IOP does before the cycle `pos` is done. The EE's lag wait ends as soon
+		/// as the IOP is near enough, not at the end of the slice, which may be the whole lag bound long. `pos` has to be below
+		/// the slice's target: an item at the target is applied only after the slice.
+		__fi void PublishProgress(u64 pos)
+		{
+			if (static_cast<s64>(pos - m_iop.pos_pub.load(std::memory_order_relaxed)) > 0)
+				m_iop.pos_pub.store(pos, std::memory_order_release); // as in RunOneSlice()
+		}
+
 		u64 PublishedPos() const { return m_iop.pos_pub.load(std::memory_order_acquire); }
 		u64 Watermark() const { return m_ee.wm.load(std::memory_order_acquire); }
 		/// The IOP has nothing to do: idle (watching the watermark) or asleep, in the pacing loop or in any park.

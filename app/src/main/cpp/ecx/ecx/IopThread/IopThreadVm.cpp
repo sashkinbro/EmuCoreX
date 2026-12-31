@@ -107,6 +107,40 @@ namespace IopThread
 
 	bool g_start_hold_pending = false;
 
+	u64 g_slice_target = 0;
+
+#if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
+} // namespace IopThread
+int g_iopProgressRule = 0; // 1: not told within a slice, 2: with the events that are due
+IopThread::Thread* g_iopProgressThread = nullptr; // a thread of a test in place of g_thread
+void (*g_iopProgressSeen)(u64 pos) = nullptr;
+namespace IopThread
+{
+#define PROGRESS_RULE(n) (g_iopProgressRule != (n))
+#else
+#define PROGRESS_RULE(n) true
+#endif
+
+	void PublishSliceProgress()
+	{
+		if (!PROGRESS_RULE(1))
+			return;
+		// What the slice has left, in EE cycles, and how long ago the first event that is due should have come: those run after
+		// this, so the IOP is done with what comes before them.
+		const s64 left = static_cast<s64>(psxRegs.iopBreak) + psxRegs.iopCycleEE;
+		const s64 late = PROGRESS_RULE(2) ? std::max<s64>(static_cast<s32>(psxRegs.cycle - psxRegs.iopNextEventCycle), 0) * 8 : -1;
+		const u64 pos = g_slice_target - std::max<s64>(left + late, 0) - 1;
+#if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
+		if (g_iopProgressThread)
+		{
+			g_iopProgressThread->PublishProgress(pos);
+			g_iopProgressSeen(pos);
+			return;
+		}
+#endif
+		g_thread.PublishProgress(pos);
+	}
+
 	std::atomic<bool> g_pause_requested{false};
 
 	namespace
@@ -161,7 +195,9 @@ namespace IopThread
 				iopEventAction = true;
 			if (iopEventAction)
 			{
+				g_slice_target = target;
 				remaining = psxCpu->ExecuteBlock(budget);
+				g_slice_target = 0;
 				iopEventAction = false;
 			}
 			iopEventTest();
@@ -250,6 +286,10 @@ namespace IopThread
 			g_thread.Stop();
 		}
 	} // namespace
+
+#if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
+	u64 OracleRunSlice(u64 from, u64 target) { return RunIopSliceThreaded(from, target); }
+#endif
 
 	HostCpuInfo CurrentHostInfo()
 	{

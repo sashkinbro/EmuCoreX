@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0+
 
 #include "IopThread/EeBridge.h"
+#include "IopThread/IopThreadVm.h"
 #include "IopThread/OwnerAsserts.h"
 #include "IopThread/OwnerAsserts.h"
 #include "R3000A.h"
@@ -229,6 +230,8 @@ __ri void iopEventTest()
 	if (EmuCoreXOracleSkipEvents())
 		return;
 #endif
+	if (IopThread::g_slice_target != 0)
+		IopThread::PublishSliceProgress();
 	psxRegs.iopNextEventCycle = psxRegs.cycle + iopWaitCycles;
 
 	if (psxTestCycle(psxNextStartCounter, psxNextDeltaCounter))
