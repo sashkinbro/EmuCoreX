@@ -222,9 +222,16 @@ void IopSleepHandshakeTests()
                 std::this_thread::sleep_for(std::chrono::microseconds(20));
             const auto sent = Clock::now();
             worker.PublishWatermark(cycle);
-            while (worker.PublishedPos() < cycle)
+            // The last time when it was not idle yet for sure: this thread may be held up as well.
+            auto idle_from = sent;
+            for (;;)
+            {
+                const auto look = Clock::now();
+                if (worker.PublishedPos() >= cycle)
+                    break;
+                idle_from = look;
                 std::this_thread::yield();
-            const auto idle_from = Clock::now();
+            }
             while (!worker.IsAsleep())
                 std::this_thread::sleep_for(std::chrono::microseconds(20));
             soonest = std::min(soonest, us(Clock::now() - sent));
