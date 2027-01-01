@@ -34,6 +34,7 @@ internal val graphicsFixPreviews: List<Pair<Int, CustomPreview>> = listOf(
     R.string.settings_help_blending_accuracy to onScene(gfxBlendingAccuracy, R.string.settings_blending_accuracy_minimum to R.string.settings_blending_accuracy_maximum),
     R.string.settings_help_hw_rov to onScene(gfxRov, OFF_ON),
     R.string.settings_help_shadeboost to onScene(gfxShadeBoost, OFF_ON),
+    R.string.settings_help_color_presets to onScene(gfxShadeBoost, R.string.color_preset_original to R.string.color_preset_ps2),
     R.string.settings_help_display_crop to onScene(gfxDisplayCrop, R.string.settings_display_crop_off to R.string.settings_display_crop_thin),
     R.string.settings_help_target_fps to onScene(gfxTargetFps, LESS_MORE),
     R.string.settings_help_skip_duplicate_frames to onScene(gfxSkipDuplicates, OFF_ON),

@@ -764,11 +764,12 @@ bool GSDeviceOGL::Create(GSVSyncMode vsync_mode, bool allow_present_throttle)
 		}
 
 		std::string present_vs(GetShaderSource("vs_main", GL_VERTEX_SHADER, *shader));
+		const std::string with_colours = "#define PICTURE_COLOURS 1\n" + *shader;
 
 		for (size_t i = 0; i < std::size(m_present); i++)
 		{
-			const char* name = ShaderEntryPoint(static_cast<PresentShader>(i));
-			const std::string ps(GetShaderSource(name, GL_FRAGMENT_SHADER, *shader));
+			const char* name = ShaderEntryPoint(static_cast<PresentShader>(i / 2));
+			const std::string ps(GetShaderSource(name, GL_FRAGMENT_SHADER, (i & 1) ? with_colours : *shader));
 			if (!m_shader_cache.GetProgram(&m_present[i], present_vs, ps))
 				return false;
 			m_present[i].SetFormattedName("Present pipe %s", name);
@@ -783,6 +784,7 @@ bool GSDeviceOGL::Create(GSVSyncMode vsync_mode, bool allow_present_throttle)
 			m_present[i].RegisterUniform("u_source_resolution");
 			m_present[i].RegisterUniform("u_rcp_source_resolution");
 			m_present[i].RegisterUniform("u_time");
+			m_present[i].RegisterUniform("u_colours");
 		}
 	}
 
@@ -2735,7 +2737,7 @@ void GSDeviceOGL::PresentRect(GSTexture* sTex, const GSVector4& sRect, GSTexture
 	cb.SetTarget(dRect, ds);
 	cb.SetTime(shaderTime);
 
-	GLProgram& prog = m_present[static_cast<int>(shader)];
+	GLProgram& prog = m_present[static_cast<int>(shader) * 2 + PresentsColours()];
 	prog.Bind();
 	prog.Uniform4fv(0, cb.SourceRect.F32);
 	prog.Uniform4fv(1, cb.TargetRect.F32);
@@ -2746,6 +2748,7 @@ void GSDeviceOGL::PresentRect(GSTexture* sTex, const GSVector4& sRect, GSTexture
 	prog.Uniform2fv(6, &cb.SourceResolution.x);
 	prog.Uniform2fv(7, &cb.RcpSourceResolution.x);
 	prog.Uniform1f(8, cb.TimeAndPad.x);
+	prog.Uniform4fv(9, ColourConstants(GSConfig).v);
 
 	OMSetDepthStencilState(m_convert.dss);
 	OMSetBlendState(false);

@@ -5,6 +5,7 @@ import android.os.Looper
 import com.google.firebase.FirebaseApp
 import com.google.firebase.FirebaseOptions
 import com.sbro.emucorex.data.AppPreferences
+import com.sbro.emucorex.data.ColorPreset
 import com.sbro.emucorex.data.PerGameSettingsRepository
 import java.util.concurrent.CountDownLatch
 import kotlin.concurrent.thread
@@ -129,6 +130,31 @@ class EmulationSettingsMutationTest {
         val saved = requireNotNull(PerGameSettingsRepository(app).get(gameKey))
         assertEquals(80, saved.shadeBoostBrightness)
         assertTrue(saved.shadeBoostEnabled)
+    }
+
+    @Test fun colorPresetOfAGameSetsAllSlidersAtOnce() {
+        vm.attachPerGameKeyForTest(gameKey)
+        vm.setColorPreset(ColorPreset.VIVID.id)
+        awaitSettingsWork()
+        val saved = requireNotNull(PerGameSettingsRepository(app).get(gameKey))
+        val expected = ColorPreset.VIVID.colors
+        assertEquals(
+            listOf(expected.brightness, expected.contrast, expected.saturation, expected.gamma),
+            vm.uiState.value.run { listOf(shadeBoostBrightness, shadeBoostContrast, shadeBoostSaturation, shadeBoostGamma) }
+        )
+        assertEquals(expected.saturation, saved.shadeBoostSaturation)
+        vm.setColorPreset(ColorPreset.ORIGINAL.id)
+        assertFalse(vm.uiState.value.shadeBoostEnabled)
+    }
+
+    @Test fun oneSliderLeavesTheOtherColorsOfThePreset() {
+        val preferences = AppPreferences(app)
+        vm.setColorPreset(ColorPreset.PS2.id)
+        vm.setShadeBoostGamma(70)
+        awaitSettingsWork()
+        assertEquals(ColorPreset.PS2.colors.copy(gamma = 70), runBlocking { preferences.pictureColors.first() })
+        vm.setColorPreset(ColorPreset.PS2.id)
+        awaitSettingsWork()
     }
 
     @Test fun withoutGameTheGlobalSettingIsWritten() {

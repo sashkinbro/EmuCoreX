@@ -1496,6 +1496,7 @@ void GSDevice::Merge(GSTexture* sTex[3], GSVector4* sRect, GSVector4* dRect, con
 		DoMerge(sTex, sRect, m_merge, dRect, top_band, PMODE, EXTBUF, c, BilnIf(GSConfig.PCRTCOffsets));
 
 	m_current = m_merge;
+	m_current_has_colours = false;
 }
 
 void GSDevice::Interlace(const GSVector2i& ds, int field, int mode, float yoffset)
@@ -1620,17 +1621,26 @@ void GSDevice::ShadeBoost()
 {
 	if (ResizeRenderTarget(&m_target_tmp, m_current->GetWidth(), m_current->GetHeight(), false, false))
 	{
-		// predivide to avoid the divide (multiply) in the shader
-		const GSVector4 params(
-			static_cast<float>(GSConfig.ShadeBoost_Brightness) * (1.0f / 50.0f),
-			static_cast<float>(GSConfig.ShadeBoost_Contrast) * (1.0f / 50.0f),
-			static_cast<float>(GSConfig.ShadeBoost_Saturation) * (1.0f / 50.0f),
-			static_cast<float>(GSConfig.ShadeBoost_Gamma) * (1.0f / 50.0f));
-
-		DoShadeBoost(m_current, m_target_tmp, params.v);
+		ApplyColours(m_current, m_target_tmp);
 
 		m_current = m_target_tmp;
+		m_current_has_colours = true;
 	}
+}
+
+bool GSDevice::HasColours(const EcxConfig::GSOptions& options)
+{
+	return options.ShadeBoost && (options.ShadeBoost_Brightness != 50 || options.ShadeBoost_Contrast != 50 ||
+		options.ShadeBoost_Saturation != 50 || options.ShadeBoost_Gamma != 50);
+}
+
+GSVector4 GSDevice::ColourConstants(const EcxConfig::GSOptions& options)
+{
+	// 50 is the picture as the game made it. The contrast turns around the middle.
+	const float brightness = static_cast<float>(options.ShadeBoost_Brightness) * (1.0f / 50.0f);
+	const float contrast = static_cast<float>(options.ShadeBoost_Contrast) * (1.0f / 50.0f);
+	return GSVector4(brightness * contrast, static_cast<float>(options.ShadeBoost_Saturation) * (1.0f / 50.0f),
+		0.5f * (1.0f - contrast), 50.0f / static_cast<float>(std::max<int>(options.ShadeBoost_Gamma, 1)));
 }
 
 void GSDevice::Resize(int width, int height)

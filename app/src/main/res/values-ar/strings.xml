@@ -1028,6 +1028,14 @@
     <string name="settings_cas_mode_off">إيقاف</string>
     <string name="settings_cas_mode_sharpen_only">زيادة الحدة فقط</string>
     <string name="settings_cas_mode_sharpen_resize">زيادة الحدة + تغيير الحجم</string>
+    <string name="settings_color_presets">إعدادات الألوان الجاهزة</string>
+    <string name="settings_help_color_presets">مظاهر جاهزة: لمسة واحدة تضبط المنزلقات الأربعة أدناه. خيار PS2 قريب مما كان الجهاز يعرضه على التلفاز، بظلال أعمق وألوان أغنى. خيار «الأصلي» يترك الألوان كما صنعتها اللعبة. حرّك أي منزلق لتحصل على مظهرك الخاص.</string>
+    <string name="color_preset_ps2">PS2</string>
+    <string name="color_preset_original">الأصلي</string>
+    <string name="color_preset_vivid">زاهٍ</string>
+    <string name="color_preset_soft">ناعم</string>
+    <string name="color_preset_cinema">سينمائي</string>
+    <string name="color_preset_bright">ساطع</string>
     <string name="settings_shadeboost_brightness">السطوع</string>
     <string name="settings_shadeboost_contrast">التباين</string>
     <string name="settings_shadeboost_saturation">التشبع</string>

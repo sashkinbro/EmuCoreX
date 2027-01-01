@@ -6,6 +6,13 @@ import java.io.File
 
 class StringsLocalizationTest {
     private val requiredKeys = listOf(
+        "settings_color_presets",
+        "settings_help_color_presets",
+        "color_preset_original",
+        "color_preset_vivid",
+        "color_preset_soft",
+        "color_preset_cinema",
+        "color_preset_bright",
         "hardware_warning_title",
         "hardware_warning_body",
         "hardware_warning_gpu",

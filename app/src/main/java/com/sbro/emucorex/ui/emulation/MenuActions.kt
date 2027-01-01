@@ -121,6 +121,7 @@ interface MenuActions {
     fun setRightStickSensitivity(value: Int)
     fun setRoundSprite(value: Int)
     fun setSgsrMode(value: Int)
+    fun setColorPreset(id: Int)
     fun setShadeBoostBrightness(value: Int)
     fun setShadeBoostContrast(value: Int)
     fun setShadeBoostGamma(value: Int)

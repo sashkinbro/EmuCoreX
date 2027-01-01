@@ -727,7 +727,7 @@ public:
 	{
 		NUM_TFX_DYNAMIC_OFFSETS = 2,
 		NUM_UTILITY_SAMPLERS = 1,
-		CONVERT_PUSH_CONSTANTS_SIZE = 96,
+		CONVERT_PUSH_CONSTANTS_SIZE = 112,
 
 		NUM_CAS_PIPELINES = 2,
 		NUM_FSR1_PIPELINES=2,
@@ -773,7 +773,7 @@ private:
 	std::unordered_map<u32, VkSampler> m_samplers;
 
 	std::vector<VkPipeline> m_convert;
-	std::array<VkPipeline, static_cast<int>(PresentShader::Count)> m_present{};
+	std::array<std::array<VkPipeline, static_cast<int>(PresentShader::Count)>, 2> m_present{}; // [with the colour settings]
 	std::array<VkPipeline, 2> m_merge{};
 	std::array<VkPipeline, NUM_INTERLACE_SHADERS> m_interlace{};
 	VkPipeline m_colclip_setup_pipelines[2][2] = {}; // [depth][feedback_loop]

@@ -908,6 +908,14 @@
     <string name="detail_comment_unknown_user">Joueur</string>
     <string name="detail_comments_load_more">Charger 3 de plus</string>
     <string name="emulation_screen_tab">Écran</string>
+    <string name="settings_color_presets">Préréglages de couleur</string>
+    <string name="settings_help_color_presets">Des rendus prêts à l’emploi : un appui règle les quatre curseurs ci-dessous. PS2 se rapproche de ce que la console affichait sur un téléviseur, avec des ombres plus profondes et des couleurs plus riches. Original laisse les couleurs telles que le jeu les a créées. Déplacez un curseur pour créer votre propre rendu.</string>
+    <string name="color_preset_ps2">PS2</string>
+    <string name="color_preset_original">Original</string>
+    <string name="color_preset_vivid">Vif</string>
+    <string name="color_preset_soft">Doux</string>
+    <string name="color_preset_cinema">Cinéma</string>
+    <string name="color_preset_bright">Lumineux</string>
     <string name="settings_shadeboost_brightness">Luminosité</string>
     <string name="settings_shadeboost_contrast">Contraste</string>
     <string name="settings_shadeboost_saturation">Saturation</string>

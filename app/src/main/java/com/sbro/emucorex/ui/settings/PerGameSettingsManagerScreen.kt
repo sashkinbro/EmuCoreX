@@ -107,6 +107,8 @@ import com.sbro.emucorex.core.buildUpscaleOptions
 import com.sbro.emucorex.core.upscaleKeyToMultiplier
 import com.sbro.emucorex.core.upscaleMultiplierValue
 import com.sbro.emucorex.data.AppPreferences
+import com.sbro.emucorex.data.ColorPreset
+import com.sbro.emucorex.data.PictureColors
 import com.sbro.emucorex.data.GameLibraryCacheRepository
 import com.sbro.emucorex.data.GameItem
 import com.sbro.emucorex.data.GamepadBindingRules
@@ -2999,11 +3001,45 @@ private fun GameSettingsManagerTab.title(): String = when (this) {
     GameSettingsManagerTab.MemoryCards -> stringResource(R.string.game_settings_manager_tab_memory_cards)
 }
 
+private fun PerGameSettings.withPictureColors(colors: PictureColors) = copy(
+    shadeBoostEnabled = colors.isActive,
+    shadeBoostBrightness = colors.brightness,
+    shadeBoostContrast = colors.contrast,
+    shadeBoostSaturation = colors.saturation,
+    shadeBoostGamma = colors.gamma
+)
+
 private fun EditorRows.shadeBoostRows(
     draft: PerGameSettings,
     defaultProfile: PerGameSettings,
     onDraftChange: (PerGameSettings) -> Unit
 ) {
+    row(R.string.settings_color_presets) {
+        SelectionRow(
+            title = stringResource(R.string.settings_color_presets),
+            options = ColorPreset.entries.map { it.id to stringResource(it.title) },
+            selectedValue = ColorPreset.idOf(
+                brightness = draft.shadeBoostBrightness,
+                contrast = draft.shadeBoostContrast,
+                saturation = draft.shadeBoostSaturation,
+                gamma = draft.shadeBoostGamma
+            ),
+            onSelected = { id -> ColorPreset.byId(id)?.let { onDraftChange(draft.withPictureColors(it.colors)) } },
+            helpText = stringResource(R.string.settings_help_color_presets),
+            onResetToDefault = {
+                onDraftChange(
+                    draft.withPictureColors(
+                        PictureColors(
+                            brightness = defaultProfile.shadeBoostBrightness,
+                            contrast = defaultProfile.shadeBoostContrast,
+                            saturation = defaultProfile.shadeBoostSaturation,
+                            gamma = defaultProfile.shadeBoostGamma
+                        )
+                    )
+                )
+            }
+        )
+    }
     row(R.string.settings_shadeboost_brightness) {
         SliderRow(
             title = stringResource(R.string.settings_shadeboost_brightness),

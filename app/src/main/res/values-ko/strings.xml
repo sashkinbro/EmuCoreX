@@ -1028,6 +1028,14 @@
     <string name="settings_cas_mode_off">끄기</string>
     <string name="settings_cas_mode_sharpen_only">선명하게만</string>
     <string name="settings_cas_mode_sharpen_resize">선명하게 + 크기 조절</string>
+    <string name="settings_color_presets">색상 프리셋</string>
+    <string name="settings_help_color_presets">미리 준비된 색감입니다. 한 번 누르면 아래 슬라이더 네 개가 모두 설정됩니다. PS2는 콘솔을 TV에 연결했을 때와 비슷하게 그림자가 깊고 색이 풍부합니다. 원본은 게임이 만든 색을 그대로 둡니다. 슬라이더를 움직이면 나만의 색감을 만들 수 있습니다.</string>
+    <string name="color_preset_ps2">PS2</string>
+    <string name="color_preset_original">원본</string>
+    <string name="color_preset_vivid">선명하게</string>
+    <string name="color_preset_soft">부드럽게</string>
+    <string name="color_preset_cinema">시네마</string>
+    <string name="color_preset_bright">밝게</string>
     <string name="settings_shadeboost_brightness">밝기</string>
     <string name="settings_shadeboost_contrast">대비</string>
     <string name="settings_shadeboost_saturation">채도</string>

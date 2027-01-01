@@ -5006,7 +5006,7 @@ void GSDeviceVK::DoStretchRect(GSTexture* sTex, const GSVector4& sRect, const GS
 	PresentShader shader, Filter filter)
 {
 	DoStretchRect(static_cast<GSTextureVK*>(sTex), sRect, nullptr, dRect,
-		m_present.at(static_cast<u32>(shader)), filter, true);
+		m_present[0].at(static_cast<u32>(shader)), filter, true);
 }
 
 void GSDeviceVK::PresentRect(GSTexture* sTex, const GSVector4& sRect, GSTexture* dTex, const GSVector4& dRect,
@@ -5017,10 +5017,11 @@ void GSDeviceVK::PresentRect(GSTexture* sTex, const GSVector4& sRect, GSTexture*
 	cb.SetSource(sRect, sTex->GetSize());
 	cb.SetTarget(dRect, dTex ? dTex->GetSize() : GetPresentationSize());
 	cb.SetTime(shaderTime);
+	cb.Colours = ColourConstants(GSConfig);
 	SetUtilityPushConstants(&cb, sizeof(cb));
 
 	DoStretchRect(static_cast<GSTextureVK*>(sTex), sRect, static_cast<GSTextureVK*>(dTex), dRect,
-		m_present[static_cast<int>(shader)], filter, true);
+		m_present[PresentsColours()][static_cast<int>(shader)], filter, true);
 }
 
 void GSDeviceVK::DrawMultiStretchRects(
@@ -6694,22 +6695,25 @@ bool GSDeviceVK::CompilePresentPipelines()
 	gpb.SetNoStencilState();
 	gpb.SetRenderPass(m_swap_chain_render_pass, 0);
 
-	for (PresentShader i = PresentShader::COPY; i < PresentShader::Count; i = static_cast<PresentShader>(static_cast<int>(i) + 1))
+	const std::string with_colours = "#define PICTURE_COLOURS 1\n" + *shader;
+	for (int n = 0; n < static_cast<int>(PresentShader::Count) * 2; n++)
 	{
-		const int index = static_cast<int>(i);
+		const PresentShader i = static_cast<PresentShader>(n / 2);
+		const bool colours = (n & 1) != 0;
 
-		VkShaderModule ps = GetUtilityFragmentShader(*shader, ShaderEntryPoint(i));
+		VkShaderModule ps = GetUtilityFragmentShader(colours ? with_colours : *shader, ShaderEntryPoint(i));
 		if (ps == VK_NULL_HANDLE)
 			return false;
 
 		ScopedGuard ps_guard([this, &ps]() { vkDestroyShaderModule(m_device, ps, nullptr); });
 		gpb.SetFragmentShader(ps);
 
-		m_present[index] = CreateWithLiveCache(gpb, m_device);
-		if (!m_present[index])
+		VkPipeline& pipeline = m_present[colours][n / 2];
+		pipeline = CreateWithLiveCache(gpb, m_device);
+		if (!pipeline)
 			return false;
 
-		Vulkan::SetObjectName(m_device, m_present[index], "Present pipeline %d", i);
+		Vulkan::SetObjectName(m_device, pipeline, "Present pipeline %d%s", n / 2, colours ? " with colours" : "");
 	}
 
 	return true;
@@ -7239,11 +7243,12 @@ void GSDeviceVK::DestroyResources()
 		if (it != VK_NULL_HANDLE)
 			vkDestroyPipeline(m_device, it, nullptr);
 	}
-	for (VkPipeline it : m_present)
-	{
-		if (it != VK_NULL_HANDLE)
-			vkDestroyPipeline(m_device, it, nullptr);
-	}
+	for (const auto& pipelines : m_present)
+		for (VkPipeline it : pipelines)
+		{
+			if (it != VK_NULL_HANDLE)
+				vkDestroyPipeline(m_device, it, nullptr);
+		}
 	for (const auto& pipe : m_convert)
 	{
 		if (pipe != VK_NULL_HANDLE)

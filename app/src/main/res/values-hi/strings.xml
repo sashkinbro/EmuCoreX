@@ -931,6 +931,14 @@
     <string name="settings_cas_mode_off">बंद</string>
     <string name="settings_cas_mode_sharpen_only">सिर्फ़ तीखापन</string>
     <string name="settings_cas_mode_sharpen_resize">तीखापन + आकार बदलना</string>
+    <string name="settings_color_presets">रंग प्रीसेट</string>
+    <string name="settings_help_color_presets">तैयार लुक: एक टैप से नीचे के चारों स्लाइडर सेट हो जाते हैं। PS2 वैसा ही है जैसा कंसोल टीवी पर दिखाता था, गहरी छाया और भरपूर रंगों के साथ। मूल रंगों को वैसा ही रखता है जैसा गेम ने बनाया। अपना लुक बनाने के लिए कोई भी स्लाइडर हिलाएँ।</string>
+    <string name="color_preset_ps2">PS2</string>
+    <string name="color_preset_original">मूल</string>
+    <string name="color_preset_vivid">जीवंत</string>
+    <string name="color_preset_soft">कोमल</string>
+    <string name="color_preset_cinema">सिनेमा</string>
+    <string name="color_preset_bright">चमकीला</string>
     <string name="settings_shadeboost_brightness">चमक</string>
     <string name="settings_shadeboost_contrast">कंट्रास्ट</string>
     <string name="settings_shadeboost_saturation">रंगों की गहराई</string>

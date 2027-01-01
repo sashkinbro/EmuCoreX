@@ -232,7 +232,7 @@ private:
 		return m_convert.ps[ShaderConvertSelector(shader).Index()];
 	}
 
-	GLProgram m_present[static_cast<int>(PresentShader::Count)];
+	GLProgram m_present[static_cast<int>(PresentShader::Count) * 2]; // [shader * 2 + with the colour settings]
 
 	struct
 	{

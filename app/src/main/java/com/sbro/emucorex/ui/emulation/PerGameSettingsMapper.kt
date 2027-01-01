@@ -6,6 +6,7 @@ package com.sbro.emucorex.ui.emulation
 import com.sbro.emucorex.core.FrameGenerationManager
 import com.sbro.emucorex.data.AppPreferences
 import com.sbro.emucorex.data.PerGameSettings
+import com.sbro.emucorex.data.PictureColors
 import com.sbro.emucorex.data.resolvePerGameMemoryCardOverride
 import com.sbro.emucorex.data.resolveShaderChain
 import com.sbro.emucorex.data.TouchControlsLayoutProfile
@@ -116,7 +117,13 @@ import kotlinx.coroutines.flow.first
             sgsrMode = pick("sgsrMode", sgsrMode) { sgsrMode },
             casSharpness = pick("casSharpness", casSharpness) { casSharpness },
             tvShader = pick("tvShader", tvShader) { tvShader },
-            shadeBoostEnabled = pick("shadeBoostEnabled", shadeBoostEnabled) { shadeBoostEnabled },
+            // Follows from the values: the game may have its own ones while the switch is the same as the global one was.
+            shadeBoostEnabled = PictureColors(
+                brightness = pick("shadeBoostBrightness", shadeBoostBrightness) { shadeBoostBrightness },
+                contrast = pick("shadeBoostContrast", shadeBoostContrast) { shadeBoostContrast },
+                saturation = pick("shadeBoostSaturation", shadeBoostSaturation) { shadeBoostSaturation },
+                gamma = pick("shadeBoostGamma", shadeBoostGamma) { shadeBoostGamma }
+            ).isActive,
             shadeBoostBrightness = pick("shadeBoostBrightness", shadeBoostBrightness) { shadeBoostBrightness },
             shadeBoostContrast = pick("shadeBoostContrast", shadeBoostContrast) { shadeBoostContrast },
             shadeBoostSaturation = pick("shadeBoostSaturation", shadeBoostSaturation) { shadeBoostSaturation },
@@ -281,7 +288,13 @@ import kotlinx.coroutines.flow.first
             sgsrMode = pick("sgsrMode", sgsrMode) { sgsrMode },
             casSharpness = pick("casSharpness", casSharpness) { casSharpness },
             tvShader = pick("tvShader", tvShader) { tvShader },
-            shadeBoostEnabled = pick("shadeBoostEnabled", shadeBoostEnabled) { shadeBoostEnabled },
+            // Follows from the values: the game may have its own ones while the switch is the same as the global one was.
+            shadeBoostEnabled = PictureColors(
+                brightness = pick("shadeBoostBrightness", shadeBoostBrightness) { shadeBoostBrightness },
+                contrast = pick("shadeBoostContrast", shadeBoostContrast) { shadeBoostContrast },
+                saturation = pick("shadeBoostSaturation", shadeBoostSaturation) { shadeBoostSaturation },
+                gamma = pick("shadeBoostGamma", shadeBoostGamma) { shadeBoostGamma }
+            ).isActive,
             shadeBoostBrightness = pick("shadeBoostBrightness", shadeBoostBrightness) { shadeBoostBrightness },
             shadeBoostContrast = pick("shadeBoostContrast", shadeBoostContrast) { shadeBoostContrast },
             shadeBoostSaturation = pick("shadeBoostSaturation", shadeBoostSaturation) { shadeBoostSaturation },

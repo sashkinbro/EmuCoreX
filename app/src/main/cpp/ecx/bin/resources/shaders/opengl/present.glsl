@@ -43,6 +43,7 @@ uniform vec2 u_rcp_target_resolution; // 1 / u_target_resolution
 uniform vec2 u_source_resolution;
 uniform vec2 u_rcp_source_resolution; // 1 / u_source_resolution
 uniform float u_time;
+uniform vec4 u_colours;
 
 in vec4 PSin_p;
 in vec2 PSin_t;
@@ -51,6 +52,18 @@ in vec4 PSin_c;
 layout(binding = 0) uniform sampler2D TextureSampler;
 
 layout(location = 0) out vec4 SV_Target0;
+
+#ifdef PICTURE_COLOURS
+// Brightness and contrast, saturation, contrast's own shift, gamma (GSDevice::ColourConstants()).
+vec4 picture_colours(vec4 c, vec4 k)
+{
+	vec3 grey = vec3(dot(c.rgb, vec3(0.2125, 0.7154, 0.0721)));
+	return vec4(pow(clamp(mix(grey, c.rgb, k.y) * k.x + k.z, 0.0, 1.0), vec3(k.w)), c.a);
+}
+#define shown(c) picture_colours(c, u_colours)
+#else
+#define shown(c) (c)
+#endif
 
 vec4 sample_c()
 {
@@ -75,7 +88,7 @@ vec4 ps_crt(uint i)
 #ifdef ps_copy
 void ps_copy()
 {
-	SV_Target0 = sample_c();
+	SV_Target0 = shown(sample_c());
 }
 #endif
 #ifdef ps_sgsr
@@ -151,7 +164,7 @@ void ps_sgsr()
 		color.rgb = clamp(color.rgb + vec3(delta_y), vec3(0.0), vec3(1.0));
 	}
 
-	SV_Target0 = color;
+	SV_Target0 = shown(color);
 }
 #endif
 
@@ -174,7 +187,7 @@ void ps_filter_scanlines() // scanlines
 
 	vec4 c = ps_scanlines(p.y % 2u);
 
-	SV_Target0 = c;
+	SV_Target0 = shown(c);
 }
 #endif
 
@@ -185,7 +198,7 @@ void ps_filter_diagonal() // diagonal
 
 	vec4 c = ps_crt((p.x + (p.y % 3u)) % 3u);
 
-	SV_Target0 = c;
+	SV_Target0 = shown(c);
 }
 #endif
 
@@ -196,7 +209,7 @@ void ps_filter_triangular() // triangular
 
 	vec4 c = ps_crt(((p.x + ((p.y >> 1u) & 1u) * 3u) >> 1u) % 3u);
 
-	SV_Target0 = c;
+	SV_Target0 = shown(c);
 }
 #endif
 
@@ -208,7 +221,7 @@ void ps_filter_complex()
 	float factor = (0.9f - 0.4f * cos(2.0f * PI * PSin_t.y * texdim.y));
 	vec4 c = factor * texture(TextureSampler, vec2(PSin_t.x, (floor(PSin_t.y * texdim.y) + 0.5f) / texdim.y));
 
-	SV_Target0 = c;
+	SV_Target0 = shown(c);
 }
 #endif
 
@@ -505,7 +518,7 @@ vec4 LottesCRTPass()
 
 void ps_filter_lottes()
 {
-	SV_Target0 = LottesCRTPass();
+	SV_Target0 = shown(LottesCRTPass());
 }
 
 #endif
@@ -524,7 +537,7 @@ void ps_4x_rgss()
 	color += sample_c(PSin_t + vec2(-s,-l) * dxy).rgb;
 	color += sample_c(PSin_t + vec2(-l, s) * dxy).rgb;
 
-	SV_Target0 = vec4(color * 0.25,1);
+	SV_Target0 = shown(vec4(color * 0.25,1));
 }
 #endif
 
@@ -546,7 +559,7 @@ void ps_automagical_supersampling()
 		}
 	}
 
-	SV_Target0 = vec4(col / div, 1);
+	SV_Target0 = shown(vec4(col / div, 1));
 }
 #endif
 

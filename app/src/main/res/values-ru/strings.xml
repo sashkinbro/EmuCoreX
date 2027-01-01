@@ -912,6 +912,14 @@
     <string name="detail_comment_unknown_user">Игрок</string>
     <string name="detail_comments_load_more">Загрузить ещё 3</string>
     <string name="emulation_screen_tab">Экран</string>
+    <string name="settings_color_presets">Пресеты цвета</string>
+    <string name="settings_help_color_presets">Готовые стили: одно нажатие настраивает все четыре ползунка ниже. PS2 близок к тому, что приставка показывала на телевизоре: тени глубже, цвета насыщеннее. Оригинал оставляет цвета такими, какими их создала игра. Сдвиньте любой ползунок, чтобы получить свой стиль.</string>
+    <string name="color_preset_ps2">PS2</string>
+    <string name="color_preset_original">Оригинал</string>
+    <string name="color_preset_vivid">Яркие цвета</string>
+    <string name="color_preset_soft">Мягкий</string>
+    <string name="color_preset_cinema">Кино</string>
+    <string name="color_preset_bright">Светлый</string>
     <string name="settings_shadeboost_brightness">Яркость</string>
     <string name="settings_shadeboost_contrast">Контрастность</string>
     <string name="settings_shadeboost_saturation">Насыщенность</string>

@@ -952,6 +952,14 @@
     <string name="detail_comment_unknown_user">Гравець</string>
     <string name="detail_comments_load_more">Завантажити ще 3</string>
     <string name="emulation_screen_tab">Екран</string>
+    <string name="settings_color_presets">Пресети кольорів</string>
+    <string name="settings_help_color_presets">Готові стилі: один дотик налаштовує всі чотири повзунки нижче. PS2 близький до того, що консоль показувала на телевізорі: глибші тіні й насиченіші кольори. Оригінал лишає кольори такими, якими їх створила гра. Посуньте будь-який повзунок, щоб отримати власний стиль.</string>
+    <string name="color_preset_ps2">PS2</string>
+    <string name="color_preset_original">Оригінал</string>
+    <string name="color_preset_vivid">Соковитий</string>
+    <string name="color_preset_soft">М’який</string>
+    <string name="color_preset_cinema">Кіно</string>
+    <string name="color_preset_bright">Світлий</string>
     <string name="settings_shadeboost_brightness">Яскравість</string>
     <string name="settings_shadeboost_contrast">Контрастність</string>
     <string name="settings_shadeboost_saturation">Насиченість</string>

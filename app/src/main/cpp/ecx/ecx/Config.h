@@ -1063,6 +1063,9 @@ struct EcxConfig
 		/// (i.e. renderer change, swap chain mode change, etc.)
 		bool RestartOptionsAreEqual(const GSOptions& right) const;
 
+		/// Compares what the picture's colours are made with (ShadeBoost).
+		bool ColoursAreEqual(const GSOptions& right) const;
+
 		/// Returns false if any options need to be applied to the MTGS.
 		bool OptionsAreEqual(const GSOptions& right) const;
 

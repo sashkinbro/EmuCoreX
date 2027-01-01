@@ -156,7 +156,7 @@ void GSRenderer::NotePresentGeometryForCurrentFrame(const GSVector4i& src_rect,c
     const bool plain=GSConfig.Upscaler==GSUpscaler::Off&&GSConfig.SGSRMode==GSSGSRMode::Disabled&&
         GSConfig.CASMode==GSCASMode::Disabled&&s_tv_shader_indices[GSConfig.TVShader]==PresentShader::COPY&&
         GSConfig.LocalMultiplayerMode==0&&PresentHasNoSBS(GSConfig)&&GSConfig.LinearPresent!=GSPostBilinearMode::BilinearSharp&&
-        PresentIsUnrotated(*g_gs_device)&&!g_gs_device->UsesLowerLeftOrigin();
+        PresentIsUnrotated(*g_gs_device)&&!g_gs_device->UsesLowerLeftOrigin()&&!g_gs_device->PresentsColours();
     g_gs_device->NotePresentGeometry(src_rect,draw_rect,GSConfig.LinearPresent!=GSPostBilinearMode::Off,plain);
 }
 
@@ -538,7 +538,9 @@ bool GSRenderer::Merge(int field)
 		return true;
 	}
 
-	if (GSConfig.ShadeBoost)
+	// The colours are given while the frame is presented, which has to be done anyway. Only those who take the picture
+	// before that need a pass for them: frame generation works on the game's own image, and a video is written from it.
+	if (GSDevice::HasColours(GSConfig) && (GSConfig.LsfgEnabled || GSCapture::IsCapturingVideo()))
 		g_gs_device->ShadeBoost();
 
 	if (GSConfig.FXAA)
@@ -1659,6 +1661,15 @@ bool GSRenderer::SaveSnapshotToMemory(u32 window_width, u32 window_height, bool 
 		{
 			const GSVector4i rc(0, 0, draw_width, draw_height);
 			g_gs_device->StretchRect(current, src_uv, rt, GSVector4(rc), ShaderConvert::TRANSPARENCY_FILTER, Biln);
+			if (g_gs_device->PresentsColours())
+			{
+				if (GSTexture* const coloured = g_gs_device->CreateRenderTarget(draw_width, draw_height, GSTexture::Format::Color, false))
+				{
+					g_gs_device->ApplyColours(rt, coloured);
+					g_gs_device->Recycle(rt);
+					rt = coloured;
+				}
+			}
 			dl->CopyFromTexture(rc, rt, rc, 0);
 			EmuCoreXLatency::Span readback_span("save.screenshot.readback");
 			dl->Flush();

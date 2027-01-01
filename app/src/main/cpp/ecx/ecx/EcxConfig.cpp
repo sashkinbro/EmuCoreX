@@ -956,6 +956,15 @@ bool EcxConfig::GSOptions::operator!=(const GSOptions& right) const
 	return !operator==(right);
 }
 
+bool EcxConfig::GSOptions::ColoursAreEqual(const GSOptions& right) const
+{
+	return OpEqu(ShadeBoost) &&
+		   OpEqu(ShadeBoost_Brightness) &&
+		   OpEqu(ShadeBoost_Contrast) &&
+		   OpEqu(ShadeBoost_Saturation) &&
+		   OpEqu(ShadeBoost_Gamma);
+}
+
 bool EcxConfig::GSOptions::RestartOptionsAreEqual(const GSOptions& right) const
 {
 	return OpEqu(BackThread) && OpEqu(LsfgFp16) && OpEqu(Renderer) &&

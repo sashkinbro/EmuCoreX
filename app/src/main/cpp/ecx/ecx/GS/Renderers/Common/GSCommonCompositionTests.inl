@@ -103,13 +103,42 @@ void GSRenderer::TestCommonComposition(void(*check)(bool,const char*))
     regs.SYNCV.VFP=1;regs.SMODE2.INT=1;regs.SMODE2.FFMD=1;r.PCRTCDisplays.interlaced=1;r.PCRTCDisplays.FFMD=1;r.m_scanmask_used=0;
     check(r.isReallyInterlaced(),"GS fixture interlaced branch restores actual CMOD/VFP field predicate");
     check(r.SelectMergeModeForVSync(true)==MergeMode::InterlaceHistoryOnly,"GS actual interlaced cap skip retains history update");
-    GSConfig.ShadeBoost=GSConfig.FXAA=true;d.interlace_shaders.clear();const u32 b=d.boosts,f=d.fxaas,m=d.merges;
+    GSConfig.ShadeBoost=GSConfig.FXAA=GSConfig.LsfgEnabled=true;GSConfig.ShadeBoost_Gamma=40;d.interlace_shaders.clear();const u32 b=d.boosts,f=d.fxaas,m=d.merges;
     r.Merge<MergeMode::InterlaceHistoryOnly>(1);
     check(d.merges==m+1&&!d.interlace_shaders.empty()&&d.boosts==b&&d.fxaas==f,"GS actual history-only merge updates deinterlace banks while omitting optional postprocessing");
     r.Merge(0);check(d.boosts==b+1&&d.fxaas==f+1,"GS actual full merge retains both visual postprocess consumers");
+    check(!d.PresentsColours(),"GS a picture that frame generation takes has its colours before it is presented");
+    GSConfig.LsfgEnabled=false;r.Merge(0);check(d.boosts==b+1&&d.PresentsColours(),"GS the colours take no pass of their own when the picture only goes to the screen");
+    GSConfig.ShadeBoost_Gamma=50;check(!d.PresentsColours(),"GS neutral colour settings leave the picture alone");
+    GSConfig.ShadeBoost=false;GSConfig.ShadeBoost_Gamma=40;check(!d.PresentsColours(),"GS colour settings that are switched off leave the picture alone");
+    GSConfig.ShadeBoost=true;
+    for(const auto& s:{std::array<int,4>{50,50,50,50},{51,52,57,47},{1,100,1,100},{100,1,100,1},{80,30,70,20}})
+    {
+        GSConfig.ShadeBoost_Brightness=s[0];GSConfig.ShadeBoost_Contrast=s[1];GSConfig.ShadeBoost_Saturation=s[2];GSConfig.ShadeBoost_Gamma=s[3];
+        const GSVector4 k=GSDevice::ColourConstants(GSConfig);float worst=0;
+        for(int i=0;i<512;i++)
+        {
+            const float in[3]={(i&7)/7.f,((i>>3)&7)/7.f,(i>>6)/7.f};
+            const float light=s[0]/50.f*(in[0]*.2125f+in[1]*.7154f+in[2]*.0721f),grey=in[0]*.2125f+in[1]*.7154f+in[2]*.0721f;
+            for(float v:in)
+            {
+                // step by step: brightness, saturation, contrast around the middle, gamma
+                const float lit=v*s[0]/50.f,sat=light+(lit-light)*s[2]/50.f,con=.5f+(sat-.5f)*s[1]/50.f;
+                const float expected=std::pow(std::clamp(con,0.f,1.f),50.f/s[3]);
+                const float got=std::pow(std::clamp((grey+(v-grey)*k.y)*k.x+k.z,0.f,1.f),k.w);
+                worst=std::max(worst,std::abs(expected-got));
+            }
+        }
+        check(worst<1e-3f,"GS the colour constants do what the four sliders say");
+    }
 #else
     check(false,"GS actual VSync cap guards and specialized merge consumers are available");
 #endif
     CheckCompositionPool(d,check);r.Destroy();
+    // a paused picture is shown again when any of the colour settings changes, and only then
+    const EcxConfig::GSOptions was;bool seen=was.ColoursAreEqual(was);
+    for(int i=0;i<5;i++){EcxConfig::GSOptions now(was);if(!i)now.ShadeBoost=!now.ShadeBoost;else (i==1?now.ShadeBoost_Brightness:i==2?now.ShadeBoost_Contrast:i==3?now.ShadeBoost_Saturation:now.ShadeBoost_Gamma)++;seen&=!now.ColoursAreEqual(was);}
+    EcxConfig::GSOptions other(was);other.UpscaleMultiplier+=1;other.LinearPresent=GSPostBilinearMode::Off;
+    check(seen && other.ColoursAreEqual(was),"each colour setting counts as a change of the colours, other settings do not");
 }
 extern "C" void EmuCoreXOracleCommonComposition(void(*check)(bool,const char*)){GSRenderer::TestCommonComposition(check);}

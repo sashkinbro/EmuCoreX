@@ -8,6 +8,7 @@ import android.os.ParcelFileDescriptor
 import android.util.Log
 import android.view.Surface
 import com.sbro.emucorex.data.AppPreferences
+import com.sbro.emucorex.data.PictureColors
 import com.sbro.emucorex.BuildConfig
 import com.sbro.emucorex.ui.settings.OpcodeFamiliesModel
 import com.sbro.emucorex.network.NetPlaySession
@@ -1550,6 +1551,21 @@ object EmulatorBridge {
                     NativeApp.onNativeSurfaceChanged(surface, width, height, refreshRate, generation)
                 } catch (_: Exception) { }
             }
+        )
+    }
+
+    /** All of them as one change: the picture does not pass through a mix of two looks. */
+    suspend fun setPictureColors(colors: PictureColors) {
+        if (!isNativeLoaded) return
+        performRuntimeOps(
+            listOf(
+                settingOp("EmuCore/GS", "ShadeBoost", "bool", colors.isActive.toString()),
+                settingOp("EmuCore/GS", "ShadeBoost_Brightness", "int", colors.brightness.toString()),
+                settingOp("EmuCore/GS", "ShadeBoost_Contrast", "int", colors.contrast.toString()),
+                settingOp("EmuCore/GS", "ShadeBoost_Saturation", "int", colors.saturation.toString()),
+                settingOp("EmuCore/GS", "ShadeBoost_Gamma", "int", colors.gamma.toString())
+            ),
+            skipUnchangedSetting = true
         )
     }
 

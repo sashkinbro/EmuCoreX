@@ -257,6 +257,7 @@ import com.sbro.emucorex.core.utils.RetroAchievementsLoginRequestReason
 import com.sbro.emucorex.core.utils.RetroAchievementsSessionStatus
 import com.sbro.emucorex.data.CompanionDisplaySettings
 import com.sbro.emucorex.data.AppPreferences
+import com.sbro.emucorex.data.ColorPreset
 import com.sbro.emucorex.data.AppPreferences.Companion.FPS_OVERLAY_MODE_DETAILED
 import com.sbro.emucorex.data.AppPreferences.Companion.FPS_OVERLAY_MODE_SIMPLE
 import com.sbro.emucorex.data.DisplayCrop
@@ -6301,6 +6302,24 @@ internal fun EmulationSidebarMenu(
                                                 topPadding = sectionLabelTopPadding,
                                                 horizontalInset = sectionLabelInset,
                                                 helpText = stringResource(R.string.screen_settings_menu_desc)
+                                            )
+                                        }
+
+                                        row("settings_color_presets", "LiveSelectionRow") {
+                                            LiveSelectionRow(
+                                                title = stringResource(R.string.settings_color_presets),
+                                                options = ColorPreset.entries.map { LiveSelectionOption(it.id, stringResource(it.title)) },
+                                                currentValue = ColorPreset.idOf(
+                                                    brightness = uiState.shadeBoostBrightness,
+                                                    contrast = uiState.shadeBoostContrast,
+                                                    saturation = uiState.shadeBoostSaturation,
+                                                    gamma = uiState.shadeBoostGamma
+                                                ),
+                                                onValueChange = actions::setColorPreset,
+                                                allowWrap = false,
+                                                horizontalScrolling = true,
+                                                helpText = stringResource(R.string.settings_help_color_presets),
+                                                onResetToDefault = { actions.setColorPreset(ColorPreset.DEFAULT.id) }
                                             )
                                         }
 

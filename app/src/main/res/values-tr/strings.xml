@@ -1028,6 +1028,14 @@
     <string name="settings_cas_mode_off">Kapalı</string>
     <string name="settings_cas_mode_sharpen_only">Yalnızca keskinleştir</string>
     <string name="settings_cas_mode_sharpen_resize">Keskinleştir + ölçekle</string>
+    <string name="settings_color_presets">Renk ön ayarları</string>
+    <string name="settings_help_color_presets">Hazır görünümler: tek dokunuş aşağıdaki dört kaydırıcıyı birden ayarlar. PS2, konsolun televizyonda gösterdiğine yakındır; gölgeler daha derin, renkler daha zengindir. Orijinal, renkleri oyunun oluşturduğu gibi bırakır. Kendi görünümünüz için herhangi bir kaydırıcıyı oynatın.</string>
+    <string name="color_preset_ps2">PS2</string>
+    <string name="color_preset_original">Orijinal</string>
+    <string name="color_preset_vivid">Canlı</string>
+    <string name="color_preset_soft">Yumuşak</string>
+    <string name="color_preset_cinema">Sinema</string>
+    <string name="color_preset_bright">Parlak</string>
     <string name="settings_shadeboost_brightness">Parlaklık</string>
     <string name="settings_shadeboost_contrast">Kontrast</string>
     <string name="settings_shadeboost_saturation">Doygunluk</string>

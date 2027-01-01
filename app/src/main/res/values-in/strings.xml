@@ -1411,6 +1411,14 @@
     <string name="settings_tv_shader_lottes_crt">Lottes CRT</string>
     <string name="settings_tv_shader_4x_rgss">4xRGSS</string>
     <string name="settings_tv_shader_nx_agss">NxAGSS</string>
+    <string name="settings_color_presets">Preset warna</string>
+    <string name="settings_help_color_presets">Tampilan siap pakai: satu ketukan mengatur keempat penggeser di bawah. PS2 mendekati tampilan konsol di TV, dengan bayangan lebih dalam dan warna lebih kaya. Asli membiarkan warna seperti yang dibuat game. Geser salah satu penggeser untuk membuat tampilan sendiri.</string>
+    <string name="color_preset_ps2">PS2</string>
+    <string name="color_preset_original">Asli</string>
+    <string name="color_preset_vivid">Hidup</string>
+    <string name="color_preset_soft">Lembut</string>
+    <string name="color_preset_cinema">Sinema</string>
+    <string name="color_preset_bright">Terang</string>
     <string name="settings_shadeboost_brightness">Kecerahan</string>
     <string name="settings_shadeboost_contrast">Kontras</string>
     <string name="settings_shadeboost_saturation">Saturasi</string>

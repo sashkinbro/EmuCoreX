@@ -91,6 +91,7 @@ import com.sbro.emucorex.core.buildUpscaleOptions
 import com.sbro.emucorex.core.upscaleKeyToMultiplier
 import com.sbro.emucorex.core.upscaleMultiplierValue
 import com.sbro.emucorex.data.AppPreferences
+import com.sbro.emucorex.data.ColorPreset
 import com.sbro.emucorex.data.AppPreferences.Companion.FPS_OVERLAY_MODE_DETAILED
 import com.sbro.emucorex.data.AppPreferences.Companion.FPS_OVERLAY_MODE_SIMPLE
 import com.sbro.emucorex.data.CustomThemeConfig
@@ -1221,6 +1222,21 @@ private fun SettingsListBuilder<SettingsTabEnv>.graphicsTab() {
     }
     section("emulation-screen-tab", R.string.emulation_screen_tab) {
         with(env) {
+            row("color-presets", searchAs(R.string.settings_color_presets, R.string.settings_help_color_presets)) {
+                ChoiceSection(
+                    title = stringResource(R.string.settings_color_presets),
+                    options = ColorPreset.entries.map { it.id to stringResource(it.title) },
+                    selectedValue = ColorPreset.idOf(
+                        brightness = uiState.shadeBoostBrightness,
+                        contrast = uiState.shadeBoostContrast,
+                        saturation = uiState.shadeBoostSaturation,
+                        gamma = uiState.shadeBoostGamma
+                    ),
+                    onSelect = viewModel::setColorPreset,
+                    helpText = stringResource(R.string.settings_help_color_presets),
+                    onResetToDefault = { viewModel.setColorPreset(ColorPreset.DEFAULT.id) }
+                )
+            }
             row("shadeboost-brightness", searchAs(R.string.settings_shadeboost_brightness, R.string.settings_help_shadeboost_brightness)) {
                 SliderItem(
                     icon = Icons.Rounded.GraphicEq,

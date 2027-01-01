@@ -53,6 +53,8 @@ import com.sbro.emucorex.core.utils.RetroAchievementsStateManager
 import com.sbro.emucorex.core.normalizeUpscale
 import com.sbro.emucorex.data.ActivePatchNotice
 import com.sbro.emucorex.data.AppPreferences
+import com.sbro.emucorex.data.ColorPreset
+import com.sbro.emucorex.data.PictureColors
 import com.sbro.emucorex.data.GameMenuMotionSpec
 import com.sbro.emucorex.data.InputRemapRepository
 import com.sbro.emucorex.data.AppPreferences.Companion.FPS_OVERLAY_MODE_SIMPLE
@@ -307,11 +309,11 @@ data class EmulationUiState(
     val sgsrMode: Int = 0,
     val casSharpness: Int = 50,
     val tvShader: Int = GsHackDefaults.TV_SHADER_DEFAULT,
-    val shadeBoostEnabled: Boolean = false,
-    val shadeBoostBrightness: Int = 50,
-    val shadeBoostContrast: Int = 50,
-    val shadeBoostSaturation: Int = 50,
-    val shadeBoostGamma: Int = 50,
+    val shadeBoostEnabled: Boolean = ColorPreset.DEFAULT.colors.isActive,
+    val shadeBoostBrightness: Int = ColorPreset.DEFAULT.colors.brightness,
+    val shadeBoostContrast: Int = ColorPreset.DEFAULT.colors.contrast,
+    val shadeBoostSaturation: Int = ColorPreset.DEFAULT.colors.saturation,
+    val shadeBoostGamma: Int = ColorPreset.DEFAULT.colors.gamma,
     val anisotropicFiltering: Int = 0,
     val enableHwMipmapping: Boolean = GsHackDefaults.HW_MIPMAPPING_DEFAULT,
     val antiBlur: Boolean = GsHackDefaults.ANTI_BLUR_DEFAULT,
@@ -1372,28 +1374,8 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
             }
         }
         viewModelScope.launch {
-            preferences.shadeBoostEnabled.collect { value ->
-                applyGlobalRuntimePreferenceUpdate { it.copy(shadeBoostEnabled = value) }
-            }
-        }
-        viewModelScope.launch {
-            preferences.shadeBoostBrightness.collect { value ->
-                applyGlobalRuntimePreferenceUpdate { it.copy(shadeBoostBrightness = value) }
-            }
-        }
-        viewModelScope.launch {
-            preferences.shadeBoostContrast.collect { value ->
-                applyGlobalRuntimePreferenceUpdate { it.copy(shadeBoostContrast = value) }
-            }
-        }
-        viewModelScope.launch {
-            preferences.shadeBoostSaturation.collect { value ->
-                applyGlobalRuntimePreferenceUpdate { it.copy(shadeBoostSaturation = value) }
-            }
-        }
-        viewModelScope.launch {
-            preferences.shadeBoostGamma.collect { value ->
-                applyGlobalRuntimePreferenceUpdate { it.copy(shadeBoostGamma = value) }
+            preferences.pictureColors.collect { value ->
+                applyGlobalRuntimePreferenceUpdate { it.withPictureColors(value) }
             }
         }
         viewModelScope.launch {
@@ -4303,114 +4285,36 @@ class EmulationViewModel(application: Application) : AndroidViewModel(applicatio
         ) { markPerformancePresetCustom(it).copy(tvShader = clamped) }
     }
 
-    override fun setShadeBoostBrightness(value: Int) {
-        val clamped = value.coerceIn(1, 100)
-        mutateRuntimeSettings(
-            persistGlobal = { state ->
-                preferences.setPerformancePreset(PerformancePresets.CUSTOM)
-                preferences.setShadeBoostEnabled(state.shadeBoostEnabled)
-                preferences.setShadeBoostBrightness(clamped)
-            },
-            apply = { state ->
-                EmulatorBridge.setSetting("EmuCore/GS", "ShadeBoost", "bool", state.shadeBoostEnabled.toString())
-                EmulatorBridge.setSetting("EmuCore/GS", "ShadeBoost_Brightness", "int", clamped.toString())
-            }
-        ) { current ->
-            markPerformancePresetCustom(current).copy(
-                shadeBoostEnabled = isShadeBoostActive(
-                    brightness = clamped,
-                    contrast = current.shadeBoostContrast,
-                    saturation = current.shadeBoostSaturation,
-                    gamma = current.shadeBoostGamma
-                ),
-                shadeBoostBrightness = clamped
-            )
-        }
+    override fun setShadeBoostBrightness(value: Int) = changePictureColors { it.copy(brightness = value) }
+
+    override fun setShadeBoostContrast(value: Int) = changePictureColors { it.copy(contrast = value) }
+
+    override fun setShadeBoostSaturation(value: Int) = changePictureColors { it.copy(saturation = value) }
+
+    override fun setShadeBoostGamma(value: Int) = changePictureColors { it.copy(gamma = value) }
+
+    override fun setColorPreset(id: Int) {
+        val preset = ColorPreset.byId(id) ?: return
+        changePictureColors { preset.colors }
     }
 
-    override fun setShadeBoostContrast(value: Int) {
-        val clamped = value.coerceIn(1, 100)
+    private fun changePictureColors(change: (PictureColors) -> PictureColors) {
         mutateRuntimeSettings(
-            persistGlobal = { state ->
-                preferences.setPerformancePreset(PerformancePresets.CUSTOM)
-                preferences.setShadeBoostEnabled(state.shadeBoostEnabled)
-                preferences.setShadeBoostContrast(clamped)
-            },
-            apply = { state ->
-                EmulatorBridge.setSetting("EmuCore/GS", "ShadeBoost", "bool", state.shadeBoostEnabled.toString())
-                EmulatorBridge.setSetting("EmuCore/GS", "ShadeBoost_Contrast", "int", clamped.toString())
-            }
-        ) { current ->
-            markPerformancePresetCustom(current).copy(
-                shadeBoostEnabled = isShadeBoostActive(
-                    brightness = current.shadeBoostBrightness,
-                    contrast = clamped,
-                    saturation = current.shadeBoostSaturation,
-                    gamma = current.shadeBoostGamma
-                ),
-                shadeBoostContrast = clamped
-            )
-        }
+            persistGlobal = { state -> preferences.updatePictureColors { state.pictureColors() } },
+            apply = { state -> EmulatorBridge.setPictureColors(state.pictureColors()) }
+        ) { it.withPictureColors(change(it.pictureColors()).coerced()) }
     }
 
-    override fun setShadeBoostSaturation(value: Int) {
-        val clamped = value.coerceIn(1, 100)
-        mutateRuntimeSettings(
-            persistGlobal = { state ->
-                preferences.setPerformancePreset(PerformancePresets.CUSTOM)
-                preferences.setShadeBoostEnabled(state.shadeBoostEnabled)
-                preferences.setShadeBoostSaturation(clamped)
-            },
-            apply = { state ->
-                EmulatorBridge.setSetting("EmuCore/GS", "ShadeBoost", "bool", state.shadeBoostEnabled.toString())
-                EmulatorBridge.setSetting("EmuCore/GS", "ShadeBoost_Saturation", "int", clamped.toString())
-            }
-        ) { current ->
-            markPerformancePresetCustom(current).copy(
-                shadeBoostEnabled = isShadeBoostActive(
-                    brightness = current.shadeBoostBrightness,
-                    contrast = current.shadeBoostContrast,
-                    saturation = clamped,
-                    gamma = current.shadeBoostGamma
-                ),
-                shadeBoostSaturation = clamped
-            )
-        }
-    }
+    private fun EmulationUiState.pictureColors() =
+        PictureColors(shadeBoostBrightness, shadeBoostContrast, shadeBoostSaturation, shadeBoostGamma)
 
-    override fun setShadeBoostGamma(value: Int) {
-        val clamped = value.coerceIn(1, 100)
-        mutateRuntimeSettings(
-            persistGlobal = { state ->
-                preferences.setPerformancePreset(PerformancePresets.CUSTOM)
-                preferences.setShadeBoostEnabled(state.shadeBoostEnabled)
-                preferences.setShadeBoostGamma(clamped)
-            },
-            apply = { state ->
-                EmulatorBridge.setSetting("EmuCore/GS", "ShadeBoost", "bool", state.shadeBoostEnabled.toString())
-                EmulatorBridge.setSetting("EmuCore/GS", "ShadeBoost_Gamma", "int", clamped.toString())
-            }
-        ) { current ->
-            markPerformancePresetCustom(current).copy(
-                shadeBoostEnabled = isShadeBoostActive(
-                    brightness = current.shadeBoostBrightness,
-                    contrast = current.shadeBoostContrast,
-                    saturation = current.shadeBoostSaturation,
-                    gamma = clamped
-                ),
-                shadeBoostGamma = clamped
-            )
-        }
-    }
-
-    private fun isShadeBoostActive(
-        brightness: Int,
-        contrast: Int,
-        saturation: Int,
-        gamma: Int
-    ): Boolean {
-        return brightness != 50 || contrast != 50 || saturation != 50 || gamma != 50
-    }
+    private fun EmulationUiState.withPictureColors(colors: PictureColors) = copy(
+        shadeBoostEnabled = colors.isActive,
+        shadeBoostBrightness = colors.brightness,
+        shadeBoostContrast = colors.contrast,
+        shadeBoostSaturation = colors.saturation,
+        shadeBoostGamma = colors.gamma
+    )
 
     override fun setEnableWidescreenPatches(enabled: Boolean) {
         // Turning them off needs no restart: the core puts back what the patches wrote

@@ -1489,6 +1489,14 @@
     <string name="settings_tv_shader_lottes_crt">Lottes CRT</string>
     <string name="settings_tv_shader_4x_rgss">4xRGSS</string>
     <string name="settings_tv_shader_nx_agss">NxAGSS</string>
+    <string name="settings_color_presets">Presety kolorów</string>
+    <string name="settings_help_color_presets">Gotowe style: jedno dotknięcie ustawia wszystkie cztery suwaki poniżej. PS2 jest bliski temu, co konsola pokazywała na telewizorze, z głębszymi cieniami i bogatszymi kolorami. Oryginalny zostawia kolory takie, jakie stworzyła gra. Przesuń dowolny suwak, aby uzyskać własny styl.</string>
+    <string name="color_preset_ps2">PS2</string>
+    <string name="color_preset_original">Oryginalny</string>
+    <string name="color_preset_vivid">Żywy</string>
+    <string name="color_preset_soft">Miękki</string>
+    <string name="color_preset_cinema">Kinowy</string>
+    <string name="color_preset_bright">Jasny</string>
     <string name="settings_shadeboost_brightness">Jasność</string>
     <string name="settings_shadeboost_contrast">Kontrast</string>
     <string name="settings_shadeboost_saturation">Nasycenie</string>

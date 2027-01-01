@@ -29,6 +29,10 @@ layout(push_constant) uniform cb10
 	vec2 u_source_resolution;
 	vec2 u_rcp_source_resolution; // 1 / u_source_resolution
 	float u_time;
+	float u_pad0;
+	float u_pad1;
+	float u_pad2;
+	vec4 u_colours;
 };
 
 layout(location = 0) in vec2 v_tex;
@@ -36,6 +40,18 @@ layout(location = 0) in vec2 v_tex;
 layout(location = 0) out vec4 o_col0;
 
 layout(set = 0, binding = 0) uniform sampler2D samp0;
+
+#ifdef PICTURE_COLOURS
+// Brightness and contrast, saturation, contrast's own shift, gamma (GSDevice::ColourConstants()).
+vec4 picture_colours(vec4 c, vec4 k)
+{
+	vec3 grey = vec3(dot(c.rgb, vec3(0.2125, 0.7154, 0.0721)));
+	return vec4(pow(clamp(mix(grey, c.rgb, k.y) * k.x + k.z, 0.0, 1.0), vec3(k.w)), c.a);
+}
+#define shown(c) picture_colours(c, u_colours)
+#else
+#define shown(c) (c)
+#endif
 
 vec4 sample_c(vec2 uv)
 {
@@ -65,7 +81,7 @@ vec4 ps_scanlines(uint i)
 #ifdef ps_copy
 void ps_copy()
 {
-	o_col0 = sample_c(v_tex);
+	o_col0 = shown(sample_c(v_tex));
 }
 #endif
 #ifdef ps_sgsr
@@ -141,7 +157,7 @@ void ps_sgsr()
 		color.rgb = clamp(color.rgb + vec3(delta_y), vec3(0.0), vec3(1.0));
 	}
 
-	o_col0 = color;
+	o_col0 = shown(color);
 }
 #endif
 
@@ -151,7 +167,7 @@ void ps_filter_scanlines() // scanlines
 {
 	uvec4 p = uvec4(gl_FragCoord);
 
-	o_col0 = ps_scanlines(p.y % 2);
+	o_col0 = shown(ps_scanlines(p.y % 2));
 }
 #endif
 
@@ -159,7 +175,7 @@ void ps_filter_scanlines() // scanlines
 void ps_filter_diagonal() // diagonal
 {
 	uvec4 p = uvec4(gl_FragCoord);
-	o_col0 = ps_crt((p.x + (p.y % 3)) % 3);
+	o_col0 = shown(ps_crt((p.x + (p.y % 3)) % 3));
 }
 #endif
 
@@ -169,7 +185,7 @@ void ps_filter_triangular() // triangular
 	uvec4 p = uvec4(gl_FragCoord);
 
 	// output.c = ps_crt(input, ((p.x + (p.y & 1) * 3) >> 1) % 3);
-	o_col0 = ps_crt(((p.x + ((p.y >> 1) & 1) * 3) >> 1) % 3);
+	o_col0 = shown(ps_crt(((p.x + ((p.y >> 1) & 1) * 3) >> 1) % 3));
 }
 #endif
 
@@ -179,7 +195,7 @@ void ps_filter_complex() // triangular
 	const float PI = 3.14159265359f;
 	vec2 texdim = vec2(textureSize(samp0, 0));
 
-	o_col0 = (0.9 - 0.4 * cos(2 * PI * v_tex.y * texdim.y)) * sample_c(vec2(v_tex.x, (floor(v_tex.y * texdim.y) + 0.5) / texdim.y));
+	o_col0 = shown((0.9 - 0.4 * cos(2 * PI * v_tex.y * texdim.y)) * sample_c(vec2(v_tex.x, (floor(v_tex.y * texdim.y) + 0.5) / texdim.y)));
 }
 #endif
 
@@ -475,7 +491,7 @@ vec4 LottesCRTPass()
 
 void ps_filter_lottes()
 {
-	o_col0 = LottesCRTPass();
+	o_col0 = shown(LottesCRTPass());
 }
 
 #endif
@@ -494,7 +510,7 @@ void ps_4x_rgss()
 	color += sample_c(v_tex + vec2(-s,-l) * dxy).rgb;
 	color += sample_c(v_tex + vec2(-l, s) * dxy).rgb;
 
-	o_col0 = vec4(color * 0.25,1);
+	o_col0 = shown(vec4(color * 0.25,1));
 }
 #endif
 
@@ -516,7 +532,7 @@ void ps_automagical_supersampling()
 		}
 	}
 
-	o_col0 = vec4(col / div, 1);
+	o_col0 = shown(vec4(col / div, 1));
 }
 #endif
 

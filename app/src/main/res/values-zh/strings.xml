@@ -908,6 +908,14 @@
     <string name="detail_comment_unknown_user">玩家</string>
     <string name="detail_comments_load_more">再加载 3 条</string>
     <string name="emulation_screen_tab">屏幕</string>
+    <string name="settings_color_presets">色彩预设</string>
+    <string name="settings_help_color_presets">现成的画面风格：点一下即可设置下方全部四个滑块。PS2 接近主机在电视上显示的效果，阴影更深、色彩更浓。“原始”保留游戏本来的颜色。拖动任意滑块即可得到自己的风格。</string>
+    <string name="color_preset_ps2">PS2</string>
+    <string name="color_preset_original">原始</string>
+    <string name="color_preset_vivid">鲜艳</string>
+    <string name="color_preset_soft">柔和</string>
+    <string name="color_preset_cinema">电影</string>
+    <string name="color_preset_bright">明亮</string>
     <string name="settings_shadeboost_brightness">亮度</string>
     <string name="settings_shadeboost_contrast">对比度</string>
     <string name="settings_shadeboost_saturation">饱和度</string>

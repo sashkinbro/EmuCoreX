@@ -1028,6 +1028,14 @@
     <string name="settings_cas_mode_off">オフ</string>
     <string name="settings_cas_mode_sharpen_only">シャープのみ</string>
     <string name="settings_cas_mode_sharpen_resize">シャープ + 拡大縮小</string>
+    <string name="settings_color_presets">カラープリセット</string>
+    <string name="settings_help_color_presets">用意された色合いです。タップひとつで下の4つのスライダーがまとめて設定されます。PS2は本体をテレビにつないだときの見た目に近く、影が深く色が豊かです。オリジナルはゲーム本来の色をそのまま表示します。スライダーを動かすと自分だけの色合いになります。</string>
+    <string name="color_preset_ps2">PS2</string>
+    <string name="color_preset_original">オリジナル</string>
+    <string name="color_preset_vivid">鮮やか</string>
+    <string name="color_preset_soft">ソフト</string>
+    <string name="color_preset_cinema">シネマ</string>
+    <string name="color_preset_bright">明るい</string>
     <string name="settings_shadeboost_brightness">明るさ</string>
     <string name="settings_shadeboost_contrast">コントラスト</string>
     <string name="settings_shadeboost_saturation">彩度</string>

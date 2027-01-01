@@ -1565,6 +1565,14 @@
     <string name="settings_tv_shader_lottes_crt">Lottes CRT</string>
     <string name="settings_tv_shader_4x_rgss">4xRGSS</string>
     <string name="settings_tv_shader_nx_agss">NxAGSS</string>
+    <string name="settings_color_presets">Color presets</string>
+    <string name="settings_help_color_presets">Ready-made looks: one tap sets all four sliders below. PS2 is close to what the console showed on a TV, with deeper shadows and richer colors. Original leaves the colors as the game made them. Move any slider to get a look of your own.</string>
+    <string name="color_preset_ps2">PS2</string>
+    <string name="color_preset_original">Original</string>
+    <string name="color_preset_vivid">Vivid</string>
+    <string name="color_preset_soft">Soft</string>
+    <string name="color_preset_cinema">Cinema</string>
+    <string name="color_preset_bright">Bright</string>
     <string name="settings_shadeboost_brightness">Brightness</string>
     <string name="settings_shadeboost_contrast">Contrast</string>
     <string name="settings_shadeboost_saturation">Saturation</string>

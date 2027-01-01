@@ -931,6 +931,14 @@
     <string name="settings_cas_mode_off">Disattivato</string>
     <string name="settings_cas_mode_sharpen_only">Solo nitidezza</string>
     <string name="settings_cas_mode_sharpen_resize">Nitidezza + ridimensionamento</string>
+    <string name="settings_color_presets">Preset colore</string>
+    <string name="settings_help_color_presets">Stili pronti: un tocco imposta tutti e quattro i cursori qui sotto. PS2 si avvicina a ciò che la console mostrava sul televisore, con ombre più profonde e colori più ricchi. Originale lascia i colori come li ha creati il gioco. Sposta un cursore per creare il tuo stile.</string>
+    <string name="color_preset_ps2">PS2</string>
+    <string name="color_preset_original">Originale</string>
+    <string name="color_preset_vivid">Vivace</string>
+    <string name="color_preset_soft">Morbido</string>
+    <string name="color_preset_cinema">Cinema</string>
+    <string name="color_preset_bright">Luminoso</string>
     <string name="settings_shadeboost_brightness">Luminosità</string>
     <string name="settings_shadeboost_contrast">Contrasto</string>
     <string name="settings_shadeboost_saturation">Saturazione</string>

@@ -1167,7 +1167,12 @@ void MTGS::ApplySettings()
 	pxAssertRel(IsOpen(), "MTGS is running");
 
 	RunOnGSThread([opts = EmuConfig.GS]() {
+		const EcxConfig::GSOptions old_config(GSConfig);
 		GSUpdateConfig(opts);
+
+		// The colours are given on the way to the screen, so those who choose them in a paused game can see them at once.
+		if (VMManager::GetState() == VMState::Paused && !GSConfig.ColoursAreEqual(old_config))
+			GSPresentCurrentFrame();
 	});
 
 	// Android changes these settings from the in-game UI and may immediately perform another

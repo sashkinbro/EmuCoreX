@@ -908,6 +908,14 @@
     <string name="detail_comment_unknown_user">Jogador</string>
     <string name="detail_comments_load_more">Carregar mais 3</string>
     <string name="emulation_screen_tab">Tela</string>
+    <string name="settings_color_presets">Predefinições de cor</string>
+    <string name="settings_help_color_presets">Visuais prontos: um toque ajusta os quatro controles abaixo. PS2 fica próximo do que o console mostrava na TV, com sombras mais profundas e cores mais ricas. Original mantém as cores como o jogo as criou. Mova qualquer controle para criar o seu próprio visual.</string>
+    <string name="color_preset_ps2">PS2</string>
+    <string name="color_preset_original">Original</string>
+    <string name="color_preset_vivid">Vívido</string>
+    <string name="color_preset_soft">Suave</string>
+    <string name="color_preset_cinema">Cinema</string>
+    <string name="color_preset_bright">Claro</string>
     <string name="settings_shadeboost_brightness">Brilho</string>
     <string name="settings_shadeboost_contrast">Contraste</string>
     <string name="settings_shadeboost_saturation">Saturação</string>

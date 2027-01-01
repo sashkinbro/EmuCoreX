@@ -213,11 +213,11 @@ data class SettingsSnapshot(
     val casMode: Int = 0,
     val casSharpness: Int = 50,
     val tvShader: Int = GsHackDefaults.TV_SHADER_DEFAULT,
-    val shadeBoostEnabled: Boolean = false,
-    val shadeBoostBrightness: Int = 50,
-    val shadeBoostContrast: Int = 50,
-    val shadeBoostSaturation: Int = 50,
-    val shadeBoostGamma: Int = 50,
+    val shadeBoostEnabled: Boolean = ColorPreset.DEFAULT.colors.isActive,
+    val shadeBoostBrightness: Int = ColorPreset.DEFAULT.colors.brightness,
+    val shadeBoostContrast: Int = ColorPreset.DEFAULT.colors.contrast,
+    val shadeBoostSaturation: Int = ColorPreset.DEFAULT.colors.saturation,
+    val shadeBoostGamma: Int = ColorPreset.DEFAULT.colors.gamma,
     val enableWidescreenPatches: Boolean = false,
     val enableNoInterlacingPatches: Boolean = false,
     val deinterlaceMode: Int = GsHackDefaults.DEINTERLACE_MODE_DEFAULT,
@@ -1078,6 +1078,14 @@ class AppPreferences(private val context: Context) {
         private val SHADEBOOST_CONTRAST = intPreferencesKey("shadeboost_contrast")
         private val SHADEBOOST_SATURATION = intPreferencesKey("shadeboost_saturation")
         private val SHADEBOOST_GAMMA = intPreferencesKey("shadeboost_gamma")
+
+        /** The preset is for those who never touched the colors. Whoever did keeps them, with the neutral 50 for a missing one. */
+        internal fun Preferences.pictureColors(): PictureColors {
+            val stored = listOf(SHADEBOOST_BRIGHTNESS, SHADEBOOST_CONTRAST, SHADEBOOST_SATURATION, SHADEBOOST_GAMMA).map { this[it] }
+            if (stored.all { it == null } && this[SHADEBOOST_ENABLED] == null) return ColorPreset.DEFAULT.colors
+            val (brightness, contrast, saturation, gamma) = stored.map { it ?: PictureColors.NEUTRAL }
+            return PictureColors(brightness, contrast, saturation, gamma)
+        }
         private val ENABLE_WIDESCREEN_PATCHES = booleanPreferencesKey("enable_widescreen_patches")
         private val ENABLE_NO_INTERLACING_PATCHES = booleanPreferencesKey("enable_no_interlacing_patches")
         private val DEINTERLACE_MODE = intPreferencesKey("deinterlace_mode")
@@ -2763,17 +2771,11 @@ class AppPreferences(private val context: Context) {
                 casMode = prefs[CAS_MODE] ?: 0,
                 casSharpness = prefs[CAS_SHARPNESS] ?: 50,
                 tvShader = prefs[TV_SHADER]?.let(GsHackDefaults::coerceTvShader) ?: GsHackDefaults.TV_SHADER_DEFAULT,
-                shadeBoostEnabled = resolveShadeBoostEnabled(
-                    explicitValue = prefs[SHADEBOOST_ENABLED],
-                    brightness = prefs[SHADEBOOST_BRIGHTNESS] ?: 50,
-                    contrast = prefs[SHADEBOOST_CONTRAST] ?: 50,
-                    saturation = prefs[SHADEBOOST_SATURATION] ?: 50,
-                    gamma = prefs[SHADEBOOST_GAMMA] ?: 50
-                ),
-                shadeBoostBrightness = prefs[SHADEBOOST_BRIGHTNESS] ?: 50,
-                shadeBoostContrast = prefs[SHADEBOOST_CONTRAST] ?: 50,
-                shadeBoostSaturation = prefs[SHADEBOOST_SATURATION] ?: 50,
-                shadeBoostGamma = prefs[SHADEBOOST_GAMMA] ?: 50,
+                shadeBoostEnabled = prefs.pictureColors().isActive,
+                shadeBoostBrightness = prefs.pictureColors().brightness,
+                shadeBoostContrast = prefs.pictureColors().contrast,
+                shadeBoostSaturation = prefs.pictureColors().saturation,
+                shadeBoostGamma = prefs.pictureColors().gamma,
                 enableWidescreenPatches = prefs[ENABLE_WIDESCREEN_PATCHES] ?: false,
                 enableNoInterlacingPatches = prefs[ENABLE_NO_INTERLACING_PATCHES] ?: false,
                 deinterlaceMode = GsHackDefaults.coerceDeinterlaceMode(
@@ -4364,50 +4366,20 @@ class AppPreferences(private val context: Context) {
         context.dataStore.edit { it[TV_SHADER] = GsHackDefaults.coerceTvShader(value) }
     }
 
-    val shadeBoostEnabled: Flow<Boolean> = context.dataStore.data.map { prefs ->
-        resolveShadeBoostEnabled(
-            explicitValue = prefs[SHADEBOOST_ENABLED],
-            brightness = prefs[SHADEBOOST_BRIGHTNESS] ?: 50,
-            contrast = prefs[SHADEBOOST_CONTRAST] ?: 50,
-            saturation = prefs[SHADEBOOST_SATURATION] ?: 50,
-            gamma = prefs[SHADEBOOST_GAMMA] ?: 50
-        )
-    }.distinctUntilChanged()
+    val pictureColors: Flow<PictureColors> = context.dataStore.data.map { it.pictureColors() }.distinctUntilChanged()
 
-    suspend fun setShadeBoostEnabled(enabled: Boolean) {
-        context.dataStore.edit { it[SHADEBOOST_ENABLED] = enabled }
-    }
-
-    val shadeBoostBrightness: Flow<Int> = context.dataStore.data.map { prefs ->
-        prefs[SHADEBOOST_BRIGHTNESS] ?: 50
-    }.distinctUntilChanged()
-
-    suspend fun setShadeBoostBrightness(value: Int) {
-        context.dataStore.edit { it[SHADEBOOST_BRIGHTNESS] = value.coerceIn(1, 100) }
-    }
-
-    val shadeBoostContrast: Flow<Int> = context.dataStore.data.map { prefs ->
-        prefs[SHADEBOOST_CONTRAST] ?: 50
-    }.distinctUntilChanged()
-
-    suspend fun setShadeBoostContrast(value: Int) {
-        context.dataStore.edit { it[SHADEBOOST_CONTRAST] = value.coerceIn(1, 100) }
-    }
-
-    val shadeBoostSaturation: Flow<Int> = context.dataStore.data.map { prefs ->
-        prefs[SHADEBOOST_SATURATION] ?: 50
-    }.distinctUntilChanged()
-
-    suspend fun setShadeBoostSaturation(value: Int) {
-        context.dataStore.edit { it[SHADEBOOST_SATURATION] = value.coerceIn(1, 100) }
-    }
-
-    val shadeBoostGamma: Flow<Int> = context.dataStore.data.map { prefs ->
-        prefs[SHADEBOOST_GAMMA] ?: 50
-    }.distinctUntilChanged()
-
-    suspend fun setShadeBoostGamma(value: Int) {
-        context.dataStore.edit { it[SHADEBOOST_GAMMA] = value.coerceIn(1, 100) }
+    /** Returns the colors as they are after [change]. All of them are written: one alone would take the preset from the rest. */
+    suspend fun updatePictureColors(change: (PictureColors) -> PictureColors): PictureColors {
+        var result = PictureColors()
+        context.dataStore.edit { prefs ->
+            result = change(prefs.pictureColors()).coerced()
+            prefs[SHADEBOOST_ENABLED] = result.isActive
+            prefs[SHADEBOOST_BRIGHTNESS] = result.brightness
+            prefs[SHADEBOOST_CONTRAST] = result.contrast
+            prefs[SHADEBOOST_SATURATION] = result.saturation
+            prefs[SHADEBOOST_GAMMA] = result.gamma
+        }
+        return result
     }
 
     // Widescreen Patches
@@ -6879,29 +6851,5 @@ class AppPreferences(private val context: Context) {
             has("upscaleMultiplier") -> optInt("upscaleMultiplier", 1).toFloat()
             else -> 1f
         }.let(::normalizeUpscale)
-    }
-
-    private fun resolveShadeBoostEnabled(
-        explicitValue: Boolean?,
-        brightness: Int,
-        contrast: Int,
-        saturation: Int,
-        gamma: Int
-    ): Boolean {
-        return explicitValue == true || isShadeBoostActive(
-            brightness = brightness,
-            contrast = contrast,
-            saturation = saturation,
-            gamma = gamma
-        )
-    }
-
-    private fun isShadeBoostActive(
-        brightness: Int,
-        contrast: Int,
-        saturation: Int,
-        gamma: Int
-    ): Boolean {
-        return brightness != 50 || contrast != 50 || saturation != 50 || gamma != 50
     }
 }

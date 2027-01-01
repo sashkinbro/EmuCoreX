@@ -604,8 +604,9 @@ struct alignas(16) DisplayConstantBuffer
 	GSVector2 RcpTargetResolution; // +56,zw
 	GSVector2 SourceResolution; // +64,xy
 	GSVector2 RcpSourceResolution; // +72,zw
-	GSVector4 TimeAndPad; // seconds since GS init +76,xyzw
-	// +96
+	GSVector4 TimeAndPad; // seconds since GS init +80,xyzw
+	GSVector4 Colours; // +96,xyzw, GSDevice::ColourConstants()
+	// +112
 
 	// assumes that sRect is normalized
 	void SetSource(const GSVector4& sRect, const GSVector2i& sSize)
@@ -627,7 +628,7 @@ struct alignas(16) DisplayConstantBuffer
 		TimeAndPad = GSVector4(time);
 	}
 };
-static_assert(sizeof(DisplayConstantBuffer) == 96, "DisplayConstantBuffer is correct size");
+static_assert(sizeof(DisplayConstantBuffer) == 112, "DisplayConstantBuffer is correct size");
 
 struct alignas(16) MergeConstantBuffer
 {
@@ -1672,6 +1673,7 @@ protected:
 		bool plain = false;                       ///< the present is nothing but that scaled blit
 	};
 	PresentGeometry m_present_geometry;
+	bool m_current_has_colours = false;
 	u64 m_last_frame_displayed_time = 0;
 
 	GSTexture* m_merge = nullptr;
@@ -1842,6 +1844,14 @@ public:
 	__fi bool IsPresentThrottleAllowed() const { return m_allow_present_throttle; }
 
 	__fi GSTexture* GetCurrent() const { return m_current; }
+
+	/// The colour settings, as the shaders take them: brightness * contrast, saturation, contrast's own shift, 1 / gamma.
+	static GSVector4 ColourConstants(const EcxConfig::GSOptions& options);
+	static bool HasColours(const EcxConfig::GSOptions& options);
+	/// Whether the picture that is shown gets its colours only on the way to the screen. That costs no pass of its own.
+	__fi bool PresentsColours() const { return !m_current_has_colours && HasColours(GSConfig); }
+	/// Gives a copy of the picture its colours, for what does not go to the screen.
+	void ApplyColours(GSTexture* sTex, GSTexture* dTex) { DoShadeBoost(sTex, dTex, ColourConstants(GSConfig).v); }
 	__fi GSTexture* GetMAD() const { return m_mad; }
 	
 	void Recycle(GSTexture* t);
@@ -2049,6 +2059,7 @@ public:
 	void Interlace(const GSVector2i& ds, int field, int mode, float yoffset);
 	void Interlace(const GSVector2i& ds, int field, int mode, float yoffset, const GSFieldPadRows& top_pad, float line_rows = 1.0f, float line_origin = 0.0f);
 	void FXAA();
+	/// Gives the picture its colours in a pass of its own: for those who take it before it is presented.
 	void ShadeBoost();
 	/// Runs the configured RetroArch (.slangp) shader chain over m_current, after
 	/// ShadeBoost/FXAA, rendering at `output_size` — the frame's ON-SCREEN size, so shaders

@@ -1411,6 +1411,14 @@
     <string name="settings_tv_shader_lottes_crt">Lottes CRT</string>
     <string name="settings_tv_shader_4x_rgss">4xRGSS</string>
     <string name="settings_tv_shader_nx_agss">NxAGSS</string>
+    <string name="settings_color_presets">پیش‌تنظیم‌های رنگ</string>
+    <string name="settings_help_color_presets">جلوه‌های آماده: با یک لمس هر چهار لغزنده پایین تنظیم می‌شوند. PS2 به آنچه کنسول روی تلویزیون نشان می‌داد نزدیک است، با سایه‌های عمیق‌تر و رنگ‌های غنی‌تر. «اصلی» رنگ‌ها را همان‌طور که بازی ساخته نگه می‌دارد. با جابه‌جا کردن هر لغزنده جلوه خودتان را بسازید.</string>
+    <string name="color_preset_ps2">PS2</string>
+    <string name="color_preset_original">اصلی</string>
+    <string name="color_preset_vivid">زنده</string>
+    <string name="color_preset_soft">ملایم</string>
+    <string name="color_preset_cinema">سینمایی</string>
+    <string name="color_preset_bright">روشن</string>
     <string name="settings_shadeboost_brightness">روشنایی</string>
     <string name="settings_shadeboost_contrast">کنتراست</string>
     <string name="settings_shadeboost_saturation">اشباع رنگ</string>

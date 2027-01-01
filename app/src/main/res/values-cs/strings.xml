@@ -1491,6 +1491,14 @@
     <string name="settings_tv_shader_lottes_crt">Lottes CRT</string>
     <string name="settings_tv_shader_4x_rgss">4xRGSS</string>
     <string name="settings_tv_shader_nx_agss">NxAGSS</string>
+    <string name="settings_color_presets">Předvolby barev</string>
+    <string name="settings_help_color_presets">Hotové vzhledy: jedno klepnutí nastaví všechny čtyři posuvníky níže. PS2 se blíží tomu, co konzole ukazovala na televizi, s hlubšími stíny a sytějšími barvami. Původní nechává barvy tak, jak je vytvořila hra. Posunutím kteréhokoli posuvníku získáte vlastní vzhled.</string>
+    <string name="color_preset_ps2">PS2</string>
+    <string name="color_preset_original">Původní</string>
+    <string name="color_preset_vivid">Živé</string>
+    <string name="color_preset_soft">Jemné</string>
+    <string name="color_preset_cinema">Filmové</string>
+    <string name="color_preset_bright">Světlé</string>
     <string name="settings_shadeboost_brightness">Jas</string>
     <string name="settings_shadeboost_contrast">Kontrast</string>
     <string name="settings_shadeboost_saturation">Sytost</string>
