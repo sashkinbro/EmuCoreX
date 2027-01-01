@@ -37,8 +37,9 @@ class HomeLibraryVirtualizationInstrumentedTest {
             })
         }
         compose.setContent {
+            val clear = rememberRecentGamesClear<GameItem>()
             LazyVerticalGrid(GridCells.Fixed(1), Modifier.testTag("library")) {
-                homeLibraryItems(sections, 6, listView,
+                homeLibraryItems(clear, sections, 6, listView,
                     header = { Box(Modifier.fillMaxWidth().height(32.dp)) },
                     row = { games, _ ->
                         Row(Modifier.fillMaxWidth().height(120.dp)) {
