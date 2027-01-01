@@ -203,6 +203,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -228,6 +229,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import com.sbro.emucorex.R
 import com.sbro.emucorex.core.AndroidTouchHaptics
 import com.sbro.emucorex.core.UiSoundManager
@@ -1239,6 +1241,16 @@ fun EmulationScreen(
                 restoreHostUi()
             }
         }
+    }
+
+    // Started from a shortcut the game opens over the library, which still puts its navigation bar back on its way
+    // out. So the bars go once more when this screen is the one in front.
+    val windowFocused = LocalWindowInfo.current.isWindowFocused
+    LaunchedEffect(activity, lifecycleOwner, windowFocused) {
+        if (!windowFocused) return@LaunchedEffect
+        lifecycleOwner.lifecycle.currentStateFlow.first { it.isAtLeast(Lifecycle.State.RESUMED) }
+        val window = activity?.window ?: return@LaunchedEffect
+        WindowCompat.getInsetsController(window, window.decorView).hide(WindowInsetsCompat.Type.systemBars())
     }
 
     DisposableEffect(lifecycleOwner, context, showControlsEditor, uiState.showMenu) {
