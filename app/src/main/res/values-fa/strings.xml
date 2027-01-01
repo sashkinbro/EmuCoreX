@@ -636,7 +636,7 @@
     <string name="settings_about">دربارهٔ برنامه</string>
     <string name="settings_version">نسخه</string>
     <string name="settings_emulator_core">هستهٔ شبیه‌سازی</string>
-    <string name="settings_emulator_core_desc">ECX 0.4</string>
+    <string name="settings_emulator_core_desc">ECX 0.5</string>
     <string name="settings_about_app">دربارهٔ EmuCoreX</string>
     <string name="settings_about_app_desc">EmuCoreX کتابخانه و لانچر PlayStation 2 با هستهٔ شبیه‌سازی ECX است: راه‌اندازی سریع، پیمایش آسان و بازی راحت روی دستگاه‌های دستی.</string>
     <string name="settings_about_studio">توسعه‌دهنده</string>

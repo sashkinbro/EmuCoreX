@@ -421,7 +421,7 @@
     <string name="settings_about">حول التطبيق</string>
     <string name="settings_version">الإصدار</string>
     <string name="settings_emulator_core">نواة المحاكاة</string>
-    <string name="settings_emulator_core_desc">ECX 0.4</string>
+    <string name="settings_emulator_core_desc">ECX 0.5</string>
     <string name="settings_about_app">حول EmuCoreX</string>
     <string name="settings_about_app_desc">EmuCoreX مكتبة ومشغّل لألعاب PlayStation 2 مبني على نواة المحاكاة ECX: إعداد سريع وتنقل سهل ولعب مريح على الأجهزة المحمولة.</string>
     <string name="settings_about_studio">المطور</string>

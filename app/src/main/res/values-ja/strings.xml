@@ -421,7 +421,7 @@
     <string name="settings_about">このアプリについて</string>
     <string name="settings_version">バージョン</string>
     <string name="settings_emulator_core">エミュレーションコア</string>
-    <string name="settings_emulator_core_desc">ECX 0.4</string>
+    <string name="settings_emulator_core_desc">ECX 0.5</string>
     <string name="settings_about_app">EmuCoreXについて</string>
     <string name="settings_about_app_desc">EmuCoreXは、エミュレーションコアECXを使ったPlayStation 2のゲームライブラリ兼ランチャーです。すぐに設定でき、分かりやすく、携帯ゲーム機でも快適に使えます。</string>
     <string name="settings_about_studio">開発者</string>

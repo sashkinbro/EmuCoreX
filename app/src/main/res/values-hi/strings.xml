@@ -348,7 +348,7 @@
     <string name="settings_about">ऐप के बारे में</string>
     <string name="settings_version">संस्करण</string>
     <string name="settings_emulator_core">एमुलेशन कोर</string>
-    <string name="settings_emulator_core_desc">ECX 0.4</string>
+    <string name="settings_emulator_core_desc">ECX 0.5</string>
     <string name="settings_about_app">EmuCoreX के बारे में</string>
     <string name="settings_about_app_desc">EmuCoreX, ECX एमुलेशन कोर पर बनी PlayStation 2 की लाइब्रेरी और लॉन्चर है: झटपट सेटअप, आसान मेनू और हैंडहेल्ड पर आराम से खेलना।</string>
     <string name="settings_about_studio">डेवलपर</string>

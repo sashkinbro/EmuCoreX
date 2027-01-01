@@ -249,7 +249,7 @@
     <string name="settings_about">关于</string>
     <string name="settings_version">版本</string>
     <string name="settings_emulator_core">模拟核心</string>
-    <string name="settings_emulator_core_desc">ECX 0.4</string>
+    <string name="settings_emulator_core_desc">ECX 0.5</string>
     <string name="settings_about_app">关于 EmuCoreX</string>
     <string name="settings_about_app_desc">EmuCoreX 是基于 ECX 模拟核心的 PlayStation 2 游戏库和启动器：设置快捷，界面清晰，也很适合掌机。</string>
     <string name="settings_about_studio">开发者</string>

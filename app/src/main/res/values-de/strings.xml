@@ -249,7 +249,7 @@
     <string name="settings_about">Über die App</string>
     <string name="settings_version">Version</string>
     <string name="settings_emulator_core">Emulationskern</string>
-    <string name="settings_emulator_core_desc">ECX 0.4</string>
+    <string name="settings_emulator_core_desc">ECX 0.5</string>
     <string name="settings_about_app">Über EmuCoreX</string>
     <string name="settings_about_app_desc">EmuCoreX ist eine Bibliothek und ein Launcher für PlayStation 2 auf Basis des Emulationskerns ECX: schnell eingerichtet, übersichtlich und auch auf Handhelds bequem zu bedienen.</string>
     <string name="settings_about_studio">Entwickler</string>

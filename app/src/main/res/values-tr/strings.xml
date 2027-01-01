@@ -421,7 +421,7 @@
     <string name="settings_about">Hakkında</string>
     <string name="settings_version">Sürüm</string>
     <string name="settings_emulator_core">Emülasyon çekirdeği</string>
-    <string name="settings_emulator_core_desc">ECX 0.4</string>
+    <string name="settings_emulator_core_desc">ECX 0.5</string>
     <string name="settings_about_app">EmuCoreX hakkında</string>
     <string name="settings_about_app_desc">EmuCoreX, ECX emülasyon çekirdeği üzerine kurulu bir PlayStation 2 kitaplığı ve başlatıcısıdır: hızlı kurulum, sade gezinme ve el konsollarında rahat kullanım.</string>
     <string name="settings_about_studio">Geliştirici</string>
