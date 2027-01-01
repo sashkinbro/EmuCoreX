@@ -221,6 +221,8 @@ fun HomeScreen(
     viewModel: HomeViewModel = viewModel()
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    val recentClear = rememberRecentGamesClear<GameItem>()
+    val recentGames = recentClear.shown(uiState.recentGames)
     // Games sent to the TV from its menu show up without asking for a refresh.
     val filesManaged = LocalTvFilePicker.current?.managed ?: 0
     var filesShown by rememberSaveable { mutableIntStateOf(filesManaged) }
@@ -692,7 +694,7 @@ fun HomeScreen(
                                     }
                                 }
                             } else {
-                                if (uiState.recentGames.isNotEmpty()) {
+                                if (recentGames.isNotEmpty()) {
                                     item(key = "recent", contentType = "recent", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
                                         val recentFocusRequester = libraryFocusRegistry.rememberRowRequester("recent")
                                         val recentRowState = rememberLazyListState()
@@ -702,6 +704,7 @@ fun HomeScreen(
                                         Column(
                                             modifier = Modifier
                                                 .fillMaxWidth()
+                                                .then(recentClear.row())
                                                 .padding(top = sectionTopSpacing)
                                         ) {
                                             Row(
@@ -718,7 +721,16 @@ fun HomeScreen(
                                                     color = MaterialTheme.colorScheme.onSurface
                                                 )
                                                 HomeSectionDivider(modifier = Modifier.weight(1f))
-                                                ClearRecentGames(viewModel::clearRecentGames)
+                                                ClearRecentGames(ready = { !recentClear.running }) {
+                                                    recentClear.start(
+                                                        now = { uiState.recentGames },
+                                                        onClear = viewModel::clearRecentGames,
+                                                        onFocusLost = {
+                                                            val rows = gridState.layoutInfo.visibleItemsInfo.sortedBy { it.offset.y }.map { it.key }
+                                                            libraryFocusRegistry.visibleRequester(rows)?.requestFocus()
+                                                        }
+                                                    )
+                                                }
                                             }
                                             Spacer(modifier = Modifier.height(sectionInnerSpacing))
                                             FadingLazyRow(
@@ -729,7 +741,7 @@ fun HomeScreen(
                                                 horizontalArrangement = Arrangement.spacedBy(10.dp)
                                             ) {
                                                 rowItemsIndexed(
-                                                    items = uiState.recentGames,
+                                                    items = recentGames,
                                                     key = { _, game -> "recent_${game.path}" }
                                                 ) { index, game ->
                                                     val showCoverPlaceholder = uiState.isCoverArtDisabled &&
@@ -738,8 +750,9 @@ fun HomeScreen(
                                                         modifier = Modifier
                                                             .padding(
                                                                 start = if (index == 0) horizontalInset else 0.dp,
-                                                                end = if (index == uiState.recentGames.lastIndex) horizontalInset else 0.dp
-                                                            ),
+                                                                end = if (index == recentGames.lastIndex) horizontalInset else 0.dp
+                                                            )
+                                                            .then(recentClear.cover { index - recentRowState.firstVisibleItemIndex }),
                                                         focusModifier = if (index == recentFocusIndex) Modifier.focusRequester(recentFocusRequester) else Modifier,
                                                         game = game,
                                                         showCenteredTitlePlaceholder = showCoverPlaceholder,
@@ -775,6 +788,7 @@ fun HomeScreen(
                                 }
 
                                 homeLibraryItems(
+                                    clear = recentClear,
                                     sections = uiState.librarySections,
                                     columns = columnsCount,
                                     listView = isListView,
@@ -941,10 +955,10 @@ fun HomeScreen(
 
 /** The button at the end of the "Recently opened" line; it asks first. */
 @Composable
-private fun ClearRecentGames(onClear: () -> Unit) {
-    var asking by remember { mutableStateOf(false) }
+private fun ClearRecentGames(ready: () -> Boolean, onClear: () -> Unit) {
+    var asking by rememberSaveable { mutableStateOf(false) }
     TextButton(
-        onClick = { asking = true },
+        onClick = { if (ready()) asking = true },
         contentPadding = PaddingValues(horizontal = 10.dp),
         modifier = Modifier.heightIn(min = 36.dp)
     ) {
