@@ -158,6 +158,7 @@ int _getFreeX86reg(int mode, int type = X86TYPE_TEMP);
 bool _hasFreeX86reg(); // without evicting another one
 void _dropPointers(int reg); // the guest register changes
 int _allocX86reg(int type, int reg, int mode);
+int _allocCalleeSavedTempX86reg();
 
 // The 32-bit instructions of the EE sign-extend their results, but the upper half is often never read. After an instruction
 // that left a 32-bit result in a host register of a GPR this either extends it at once or notes that it is still to be done:

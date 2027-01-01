@@ -653,7 +653,7 @@ static void recLWL_emit_oaknut()
 	if (_Rs_)
 		_addNeededX86reg(X86TYPE_GPR, _Rs_);
 
-	const int temp = _allocX86reg(X86TYPE_TEMP, 0, MODE_CALLEESAVED);
+	const int temp = _allocCalleeSavedTempX86reg();
 
 	recBeginOaknutEmit();
 
@@ -724,7 +724,7 @@ static void recLWR_emit_oaknut()
 	if (_Rs_)
 		_addNeededX86reg(X86TYPE_GPR, _Rs_);
 
-	const int temp = _allocX86reg(X86TYPE_TEMP, 0, MODE_CALLEESAVED);
+	const int temp = _allocCalleeSavedTempX86reg();
 
 	recBeginOaknutEmit();
 
@@ -804,7 +804,7 @@ static void recSWL_emit_oaknut()
 	else
 		_addNeededX86reg(X86TYPE_GPR, _Rt_);
 
-	const int temp = _allocX86reg(X86TYPE_TEMP, 0, MODE_CALLEESAVED);
+	const int temp = _allocCalleeSavedTempX86reg();
 	_freeX86reg(EE_HOST_RAX);
 	_freeX86reg(EE_HOST_RCX);
 	_freeX86reg(EE_HOST_RDX);
@@ -894,7 +894,7 @@ static void recSWR_emit_oaknut()
 	else
 		_addNeededX86reg(X86TYPE_GPR, _Rt_);
 
-	const int temp = _allocX86reg(X86TYPE_TEMP, 0, MODE_CALLEESAVED);
+	const int temp = _allocCalleeSavedTempX86reg();
 	_freeX86reg(EE_HOST_RCX);
 	_freeX86reg(EE_HOST_RDX);
 
@@ -1041,7 +1041,7 @@ static void recLDL_emit_oaknut()
 	if (_Rs_)
 		_addNeededX86reg(X86TYPE_GPR, _Rs_);
 
-	const int temp1 = _allocX86reg(X86TYPE_TEMP, 0, MODE_CALLEESAVED);
+	const int temp1 = _allocCalleeSavedTempX86reg();
 	_freeX86reg(EE_HOST_RAX);
 	_freeX86reg(EE_HOST_RCX);
 	_freeX86reg(EE_HOST_RDX);
@@ -1142,7 +1142,7 @@ static void recLDR_emit_oaknut()
 	if (_Rs_)
 		_addNeededX86reg(X86TYPE_GPR, _Rs_);
 
-	const int temp1 = _allocX86reg(X86TYPE_TEMP, 0, MODE_CALLEESAVED);
+	const int temp1 = _allocCalleeSavedTempX86reg();
 	_freeX86reg(EE_HOST_RAX);
 	_freeX86reg(EE_HOST_RCX);
 	_freeX86reg(EE_HOST_RDX);
@@ -1240,8 +1240,8 @@ static void recSDLR_fastmem_emit_oaknut()
 {
 	// These owned temporaries survive a first-fault helper under the local
 	// AAPCS ABI. Unlike an untracked scratch, the shift is part of its site.
-	const int shift_reg = _allocX86reg(X86TYPE_TEMP, 0, MODE_CALLEESAVED);
-	const int source_reg = _allocX86reg(X86TYPE_TEMP, 0, MODE_CALLEESAVED);
+	const int shift_reg = _allocCalleeSavedTempX86reg();
+	const int source_reg = _allocCalleeSavedTempX86reg();
 	const oak::WReg addr = oakWRegister(EE_HOST_RCX);
 	const oak::WReg shift_w = oakWRegister(shift_reg);
 	const oak::XReg shift_x = oakXRegister(shift_reg);
@@ -1335,8 +1335,8 @@ static void recSDL_emit_oaknut()
 		}
 #endif
 
-		const int temp1 = _allocX86reg(X86TYPE_TEMP, 0, MODE_CALLEESAVED);
-		const int temp2 = _allocX86reg(X86TYPE_TEMP, 0, MODE_CALLEESAVED);
+		const int temp1 = _allocCalleeSavedTempX86reg();
+		const int temp2 = _allocCalleeSavedTempX86reg();
 
 		// Full-width stores also need dirty register writeback; the alignment
 		// branch must not skip the flush while its tracker state is discarded.
@@ -1450,8 +1450,8 @@ static void recSDR_emit_oaknut()
 		}
 #endif
 
-		const int temp1 = _allocX86reg(X86TYPE_TEMP, 0, MODE_CALLEESAVED);
-		const int temp2 = _allocX86reg(X86TYPE_TEMP, 0, MODE_CALLEESAVED);
+		const int temp1 = _allocCalleeSavedTempX86reg();
+		const int temp2 = _allocCalleeSavedTempX86reg();
 
 		// Full-width stores also need dirty register writeback; the alignment
 		// branch must not skip the flush while its tracker state is discarded.

@@ -690,6 +690,30 @@ void _addNeededX86reg(int type, int reg)
 	}
 }
 
+// A temporary in a register that survives calls. With kEePins in use only two of those are left, and a guest register that the
+// instruction has marked as needed may be in one. That one goes to memory then: whoever calls this has to look for guest
+// registers anew afterwards (recMoveGPRtoOakW, recMoveGPRtoOakX, _allocX86reg) and may not hold on to their host registers.
+int _allocCalleeSavedTempX86reg()
+{
+	int spill = -1;
+	for (int i = 0; i < static_cast<int>(iREGCNT_GPR); ++i)
+	{
+		if (!_isAllocatableX86reg(i) || !oakIsCalleeSavedRegister(i))
+			continue;
+
+		if (!x86regs[i].inuse || !x86regs[i].needed)
+			return _allocX86reg(X86TYPE_TEMP, 0, MODE_CALLEESAVED);
+
+		if (x86regs[i].type == X86TYPE_GPR && (spill < 0 || x86regs[i].counter < x86regs[spill].counter))
+			spill = i;
+	}
+
+	if (spill >= 0)
+		_freeX86reg(spill);
+
+	return _allocX86reg(X86TYPE_TEMP, 0, MODE_CALLEESAVED);
+}
+
 void _clearNeededX86regs()
 {
     u32 i;
