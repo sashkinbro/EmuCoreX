@@ -1,7 +1,9 @@
 package com.sbro.emucorex.data
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class MemoryCardRepositoryTest {
@@ -59,5 +61,18 @@ class MemoryCardRepositoryTest {
         )
         assertEquals("Mcd002.ps2", resolved.slot1)
         assertEquals("Mcd001.ps2", resolved.slot2)
+    }
+
+    @Test
+    fun defaultCardIsMadeWhenThereIsNone() {
+        // a new install, and settings that came back from a backup without the card
+        assertTrue(needsDefaultCard(MemoryCardAssignments(null, null), emptySet()))
+        assertTrue(needsDefaultCard(MemoryCardAssignments("Mcd001.ps2", null), emptySet()))
+        // a card of one's own is not replaced: its place may only be out of reach for now
+        assertFalse(needsDefaultCard(MemoryCardAssignments("Mine.ps2", null), emptySet()))
+        assertFalse(needsDefaultCard(MemoryCardAssignments(null, "Mcd001.ps2"), emptySet()))
+        // with cards in the folder nothing is made, even for empty slots
+        assertFalse(needsDefaultCard(MemoryCardAssignments(null, null), setOf("Mine.ps2")))
+        assertFalse(needsDefaultCard(MemoryCardAssignments("Mcd001.ps2", null), setOf("Mine.ps2")))
     }
 }

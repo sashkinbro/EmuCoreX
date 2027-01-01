@@ -10,6 +10,8 @@ extern "C" void EmuCoreXOraclePresentationGeometry(void(*check)(bool,const char*
 extern "C" void EmuCoreXOracleVKPresentRotation(void(*check)(bool,const char*));
 extern "C" void EmuCoreXOracleVKSurfaceRotation(void(*check)(bool,const char*));
 #include "Common.h"
+#include "SIO/Memcard/MemoryCardFile.h"
+#include "common/Path.h"
 extern "C" void EmuCoreXOracleResetEeSelfLoopStats();
 extern "C" void EmuCoreXOracleGetEeSelfLoopStats(u64* blocks, u64* pins, u64* backedges);
 extern "C" bool EmuCoreXOracleGetEeBlockBackedge(u32 guest_pc, uptr* site, uptr* stub);
@@ -2526,6 +2528,7 @@ void VUSharedTransferBenchmarks()
 
 #include "jit_oracle_vu_pq.inl"
 #include "jit_oracle_vif_mpg.inl"
+#include "jit_oracle_memcard_create.inl"
 #include "jit_oracle_vu_div_zero.inl"
 #include "jit_oracle_arm64_branches.inl"
 #include "jit_oracle_ee_vu_sync.inl"
@@ -12992,6 +12995,8 @@ extern "C" __attribute__((visibility("default"))) int EmuCoreXRunJitOracle(const
         RunVifNarrowLoadTests();
     else if (std::strcmp(suite, "spu2-volume") == 0)
         EmuCoreXOracleTestVolumeSlide(Check);
+    else if (std::strcmp(suite, "memcard-create") == 0)
+        MemcardCreateTests();
     else if (std::strcmp(suite, "vif-mpg") == 0)
         VifMpgTests();
     else if (std::strcmp(suite, "vu-div-zero") == 0)

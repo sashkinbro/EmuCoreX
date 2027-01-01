@@ -43,16 +43,16 @@ class MemoryCardRepository(
 
     /**
      * Returns the cards the emulator should mount, without ever creating, renaming or
-     * rewriting a card the user already has. A default card is created only on a pristine
-     * install (no cards in the folder and nothing assigned). A slot may be empty, and a
-     * stored name whose file is gone resolves to an empty slot instead of being recreated.
+     * rewriting a card the user already has. A default card is created only when there are
+     * no cards at all, see [needsDefaultCard]. A slot may be empty, and any other stored name
+     * whose file is gone resolves to an empty slot instead of being recreated.
      */
     suspend fun ensureDefaultCardsAssigned(): MemoryCardAssignments {
         syncNativeMemoryCardDirectory()
         var current = currentAssignments()
-        if (current.slot1 == null && current.slot2 == null && listCards().isEmpty()) {
+        if (needsDefaultCard(current, listCards().map { it.name }.toSet())) {
             if (createStandardDefaultCard(DEFAULT_CARD_SLOT_1)) {
-                current = MemoryCardAssignments(slot1 = DEFAULT_CARD_SLOT_1, slot2 = null)
+                current = current.copy(slot1 = DEFAULT_CARD_SLOT_1)
                 assignSlots(current.slot1, current.slot2)
             }
         }
@@ -358,6 +358,8 @@ class MemoryCardRepository(
 
     private fun createStandardDefaultCard(cardName: String): Boolean {
         if (!NativeApp.hasNativeCore) return false
+        // A file that is not recognised as a card is not in the list, and still is not ours to write over.
+        if (File(memoryCardsDir(), cardName).exists()) return false
         return NativeApp.createMemoryCard(
             cardName,
             STANDARD_DEFAULT_MEMORY_CARD_SPEC.type,
@@ -460,6 +462,14 @@ private fun ZipOutputStream.putMemoryCard(file: File, entryName: String) {
  * Maps the stored slot names onto cards that actually exist. Names are used exactly as
  * stored (spaces included); a missing card or one already used by slot 1 leaves the slot empty.
  */
+/**
+ * A game without any card cannot save. The folder is empty on a new install, and also when the
+ * settings came back from a backup but the card did not: then they name the default card.
+ */
+internal fun needsDefaultCard(current: MemoryCardAssignments, existingNames: Set<String>): Boolean =
+    existingNames.isEmpty() && ((current.slot1 == null && current.slot2 == null) ||
+        current.slot1.equals(DEFAULT_CARD_SLOT_1, ignoreCase = true))
+
 internal fun resolveMemoryCardAssignments(
     current: MemoryCardAssignments,
     existingNames: Set<String>

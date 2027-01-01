@@ -999,6 +999,13 @@ bool FileMcd_CreateNewCard(const std::string_view name, MemoryCardType type, Mem
 {
 	const std::string full_path(Path::Combine(EmuFolders::MemoryCards, name));
 
+	// What is there may be a card that could not be read just now, and somebody's saves with it.
+	if (FileSystem::FileExists(full_path.c_str()) || FileSystem::DirectoryExists(full_path.c_str()))
+	{
+		Console.Error("(FileMcd) A new card does not take the place of an existing file: '%s'", full_path.c_str());
+		return false;
+	}
+
 	if (type == MemoryCardType::Folder)
 	{
 		Console.WriteLn("(FileMcd) Creating new PS2 folder memory card: '%.*s'", static_cast<int>(name.size()), name.data());
@@ -1058,6 +1065,9 @@ bool FileMcd_CreateNewCard(const std::string_view name, MemoryCardType type, Mem
 				{
 					Host::ReportErrorAsync("Memory Card Creation Failed",
 						fmt::format("Failed to write memory card file:\n{}", full_path));
+					// Half a card is of no use, and would stand in the way of the next try.
+					fp.reset();
+					FileSystem::DeleteFilePath(full_path.c_str());
 					return false;
 				}
 			}
