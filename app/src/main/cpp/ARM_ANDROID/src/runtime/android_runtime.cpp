@@ -525,7 +525,7 @@ void AndroidRuntime::Initialize(std::string data_root, int api_version)
 #endif
 	api_version_ = api_version;
 	initialized_ = true;
-	EMUCOREX_DIAGNOSTIC_LOG_WRITE(ANDROID_LOG_INFO, LOG_TAG, "Android runtime initialized for the ECX 0.4 core");
+	EMUCOREX_DIAGNOSTIC_LOG_WRITE(ANDROID_LOG_INFO, LOG_TAG, "Android runtime initialized for the ECX 0.5 core");
 }
 
 void AndroidRuntime::ReloadDataRoot(std::string data_root)

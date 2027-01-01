@@ -63,12 +63,12 @@ if(EMUCOREX_LINK_ECX)
 	file(MAKE_DIRECTORY "${CMAKE_BINARY_DIR}/common/include")
 	file(WRITE "${CMAKE_BINARY_DIR}/common/include/svnrev.h"
 		"#define GIT_HASH \"c10a5c9ad951c517dc48b722b5b84eb9bf7fdb42\"\n"
-		"#define GIT_TAG \"v0.4\"\n"
+		"#define GIT_TAG \"v0.5\"\n"
 		"#define GIT_DATE \"2026-08-28\"\n"
-		"#define GIT_REV \"v0.4\"\n"
+		"#define GIT_REV \"v0.5\"\n"
 		"#define GIT_TAGGED_COMMIT 1\n"
 		"#define GIT_TAG_HI 0\n"
-		"#define GIT_TAG_MID 4\n"
+		"#define GIT_TAG_MID 5\n"
 		"#define GIT_TAG_LO 0\n"
 	)
 

@@ -1,6 +1,6 @@
 # ECX
 
-ECX 0.4 is the PlayStation 2 emulation core of EmuCoreX, for Android on ARM64.
+ECX 0.5 is the PlayStation 2 emulation core of EmuCoreX, for Android on ARM64.
 
 - `ecx/` the emulator: EE, IOP, VU, GS, SPU2, CDVD and the ARM64 recompilers (`ecx/arm64`)
 - `common/` shared helpers

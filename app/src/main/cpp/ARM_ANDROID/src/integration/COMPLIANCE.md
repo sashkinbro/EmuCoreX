@@ -98,7 +98,7 @@ These must be corrected before the application is submitted:
   transfer details, or a complete GDPR basis. RetroAchievements processing and
   Google Play Billing are also not described.
 - The public website still describes the core as PCSX2 `2.7.217`, while the
-  core is ECX `0.4` and the client identity names PCSX2 `2.8.0`.
+  core is ECX `0.5` and the client identity names PCSX2 `2.8.0`.
 - A public Free-versus-Pro matrix and complete shipped-dependency/license page
   were not found on the public website.
 

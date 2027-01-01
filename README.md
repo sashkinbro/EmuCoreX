@@ -5,13 +5,13 @@
 [![Support EmuCoreX on Patreon](https://img.shields.io/badge/Patreon-Support%20EmuCoreX-ff424d?logo=patreon&logoColor=white)](https://www.patreon.com/c/emucore/membership)
 [![Join the EmuCoreX Discord](https://img.shields.io/badge/Discord-Join%20our%20server-5865F2?logo=discord&logoColor=white)](https://discord.gg/c5EBeNRpz2)
 
-EmuCoreX is a PlayStation 2 library, launcher, and emulator frontend for Android. It pairs a purpose-built interface with ECX 0.4, the EmuCoreX emulation core made for Android devices.
+EmuCoreX is a PlayStation 2 library, launcher, and emulator frontend for Android. It pairs a purpose-built interface with ECX 0.5, the EmuCoreX emulation core made for Android devices.
 
 Official website: https://emucorex.web.app/
 
 ## Highlights
 
-- ECX 0.4 emulation core: ARM64 recompilers, Vulkan and OpenGL renderers, Android only
+- ECX 0.5 emulation core: ARM64 recompilers, Vulkan and OpenGL renderers, Android only
 - Home screen with cover art, game metadata, recent games, and search
 - BIOS and game folder setup, with recovery when folders become invalid
 - In-game overlay for renderer, aspect ratio, resolution, speedhacks, cheats, FPS, and quick actions
