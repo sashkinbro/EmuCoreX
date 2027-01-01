@@ -358,13 +358,14 @@ if(NOT CMAKE_BUILD_TYPE STREQUAL "Debug")
 endif()
 
 # Profile-guided optimisation of the core and the JNI glue. OFF adds nothing to any command line.
+# Gradle builds a release core with pgo/ecx.profdata; a new one is taken like this:
 #   1. ./gradlew :app:assembleDebug -Pemucorex.releaseNative=true -Pemucorex.pgo=generate
 #      and play. The core is slow; use several games and both hardware renderers, since what is
 #      not played is treated as cold. The profile is written when the VM pauses and when it stops,
 #      to <data folder>/pgo/emucore-<pid>.profraw.
 #   2. Pull the files and merge them with the NDK that compiled the core:
-#      <ndk>/toolchains/llvm/prebuilt/<host>/bin/llvm-profdata merge -o emucore.profdata *.profraw
-#   3. Add -Pemucorex.pgo=use -Pemucorex.pgoProfile=<path to emucore.profdata> to the build.
+#      <ndk>/toolchains/llvm/prebuilt/<host>/bin/llvm-profdata merge -o ecx.profdata *.profraw
+#   3. Put it in the place of pgo/ecx.profdata, or add -Pemucorex.pgoProfile=<path to it> to the build.
 # Functions changed after the profile was taken are compiled as if there were none.
 set(EMUCOREX_PGO "OFF" CACHE STRING "Profile-guided optimisation: OFF, generate or use")
 set(EMUCOREX_PGO_PROFILE "" CACHE FILEPATH "Merged .profdata for EMUCOREX_PGO=use")
@@ -394,6 +395,9 @@ if(NOT EMUCOREX_PGO STREQUAL "OFF")
 		set(_emucorex_pgo_flags "-fprofile-use=${_emucorex_pgo_file}"
 			-Wno-profile-instr-out-of-date -Wno-profile-instr-unprofiled -Wno-backend-plugin)
 	endif()
+	# A static function goes by the name of its file alone, without the folder: a profile taken in one checkout
+	# has to fit the build in any other.
+	list(APPEND _emucorex_pgo_flags "SHELL:-mllvm -static-func-full-module-prefix=false")
 	foreach(_emucorex_pgo_target ECX ECX_LTO common emucore)
 		if(TARGET ${_emucorex_pgo_target})
 			target_compile_options(${_emucorex_pgo_target} PRIVATE ${_emucorex_pgo_flags})

@@ -47,13 +47,13 @@ val emucorexCmakeVersion = "3.22.1"
 val emucorexNdkVersion = "29.0.14206865"
 val nativeTuneEnabled = providers.gradleProperty("emucorex.nativeTune").orNull != "false"
 val releaseNativeEnabled = providers.gradleProperty("emucorex.releaseNative").orNull == "true"
-// Profile-guided optimisation, off unless asked for: the steps are at EMUCOREX_PGO in
-// src/main/cpp/ARM_ANDROID/CMakeLists.txt.
-val pgoMode = providers.gradleProperty("emucorex.pgo").orNull ?: "OFF"
+// Profile-guided optimisation: a release core is built with the profile of the repository. -Pemucorex.pgo=OFF
+// leaves it out, and how a new one is taken is at EMUCOREX_PGO in src/main/cpp/ARM_ANDROID/CMakeLists.txt.
+val pgoMode = providers.gradleProperty("emucorex.pgo").orNull ?: "use"
 val pgoArguments = if (pgoMode == "OFF") emptyList() else listOf(
     "-DEMUCOREX_PGO=$pgoMode",
-    "-DEMUCOREX_PGO_PROFILE=" + providers.gradleProperty("emucorex.pgoProfile").orNull
-        ?.let { rootProject.file(it).invariantSeparatorsPath }.orEmpty()
+    "-DEMUCOREX_PGO_PROFILE=" + (providers.gradleProperty("emucorex.pgoProfile").orNull?.let { rootProject.file(it) }
+        ?: file("src/main/cpp/ARM_ANDROID/pgo/ecx.profdata")).invariantSeparatorsPath
 )
 check(pgoMode != "generate" || releaseNativeEnabled) {
     "emucorex.pgo=generate needs emucorex.releaseNative=true: the profile has to come from the release core."
