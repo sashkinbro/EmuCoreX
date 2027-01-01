@@ -17,6 +17,7 @@
 #include "GS/Renderers/Common/GSFeedbackBarrierPlan.h"
 #include "GS/Renderers/Common/GSBlendConstantPolicy.h"
 #include "GS/Renderers/Common/GSPassScheduler.h"
+#include "GS/Renderers/HW/GSShuffleRect.h"
 #include "GS/Renderers/HW/GSSpriteEdgeSnap.h"
 #include "GS/Renderers/HW/GSHwHack.h"
 #include "GS/Renderers/HW/GSTextureReplacements.h"
@@ -1424,6 +1425,13 @@ void GSRendererHW::ConvertSpriteTextureShuffleImpl(GSTextureCache::Target* rt, G
 			GL_INS("HW: Translate to texel center for bilinear.");
 			uv += GSVector4(0.5f) / rt->GetScale();
 		}
+		else
+		{
+			const float scale = rt->GetScale();
+			const float u = GSShuffleRect::SampleOffset(xyi.width(), uvi.width(), scale);
+			const float v = GSShuffleRect::SampleOffset(xyi.height(), uvi.height(), scale);
+			uv += GSVector4(u, v, u, v);
+		}
 
 		if constexpr (primclass == GS_SPRITE_CLASS)
 		{
@@ -1515,6 +1523,10 @@ void GSRendererHW::ConvertSpriteTextureShuffleImpl(GSTextureCache::Target* rt, G
 	m_r = ShiftAlignRect(m_vt.m_min.p.xyxy(m_vt.m_max.p));
 	GSVector4i tex_r = ShiftAlignRect(m_vt.m_min.t.xyxy(m_vt.m_max.t));
 	GSVector4i scissor_r = ShiftAlignRect(GSVector4(m_context->scissor.in));
+	const bool row_for_row =
+		m_texture_shuffle_info.type != TextureShuffleType::TwoPixel &&
+		m_texture_shuffle_info.type != TextureShuffleType::GappedSwizzle &&
+		GSShuffleRect::ReadsRowForRow(m_vt.m_min.p.y, m_vt.m_max.p.y, m_vt.m_min.t.y, m_vt.m_max.t.y);
 
 	GL_PUSH("HW: Converting to single quad for texture shuffle.");
 
@@ -1758,6 +1770,9 @@ void GSRendererHW::ConvertSpriteTextureShuffleImpl(GSTextureCache::Target* rt, G
 
 		GL_CACHE("HW: Half width/double height shuffle detected, BW changed to %d", m_cached_ctx.FRAME.FBW);
 	}
+
+	// The two rects were rounded one by one, a row for row copy has to stay one.
+	tex_r.w = GSShuffleRect::SourceBottom(row_for_row, half_y == half_v, m_r.y, m_r.w, tex_r.y, tex_r.w);
 
 	GL_INS("HW: After adjustment: pos={%d, %d, %d, %d}, tex={%d, %d, %d, %d}, scissor={%d, %d, %d, %d}",
 		m_r.x, m_r.y, m_r.z, m_r.w, tex_r.x, tex_r.y, tex_r.z, tex_r.w,

@@ -112,6 +112,7 @@ extern "C" void EmuCoreXOracleBlendCarry(void (*check)(bool, const char*));
 extern "C" void EmuCoreXOracleHWSoftwareCopies(void (*check)(bool, const char*), bool jit);
 #include <GS/Renderers/Vulkan/VKShaderCache.h>
 #include <GS/Renderers/Vulkan/VKSwapchainCreate.h>
+#include <GS/Renderers/HW/GSShuffleRect.h>
 #include <GS/Renderers/HW/GSSpriteEdgeSnap.h>
 #include <GS/Renderers/HW/GSRendererHW.h>
 #include "GameDatabase.h"
@@ -545,8 +546,24 @@ void GSInitializationFailureTests()
 }
 #endif
 
+void GSShuffleRectTests()
+{
+    using namespace GSShuffleRect;
+    Check(ReadsRowForRow(0.0f, 895.0f, 0.5f, 895.5f) && ReadsRowForRow(0.0f, 448.0f, 0.0f, 447.99f) && ReadsRowForRow(2.0f, 10.0f, 34.5f, 42.5f),
+        "GS texture shuffle: as many rows read as drawn, wherever they begin");
+    Check(!ReadsRowForRow(0.0f, 895.0f, 0.0f, 896.0f) && !ReadsRowForRow(0.0f, 896.0f, 0.5f, 447.5f) && !ReadsRowForRow(0.0f, 448.0f, 0.0f, 448.0625f) && !ReadsRowForRow(0.0f, 448.0f, 0.0f, 447.9375f),
+        "GS texture shuffle: a stretched copy is left stretched");
+    Check(SourceBottom(true, true, 0, 447, 0, 448) == 447 && SourceBottom(true, true, 32, 64, 128, 161) == 160 && SourceBottom(true, true, 0, 448, 0, 448) == 448,
+        "GS texture shuffle: the source ends where the rows drawn do");
+    Check(SourceBottom(false, true, 0, 447, 0, 448) == 448 && SourceBottom(true, false, 0, 448, 0, 896) == 896,
+        "GS texture shuffle: other copies keep their source");
+    Check(SampleOffset(447, 447, 2.0f) == 0.25f && SampleOffset(512, 512, 1.0f) == 0.5f && SampleOffset(447, 448, 2.0f) == 0.0f,
+        "GS texture shuffle: a copy of the same size reads the middle of a pixel");
+}
+
 void ClassifierTests()
 {
+    GSShuffleRectTests();
     Check(GSPassScheduler::TestQueueSafety(), "GS deferred pass scheduler preserves attachment and sampling dependencies");
     Check(GameDatabaseSchema::GameEntry::TestBundledMobileDatabase(), "GameDB all bundled mobile overrides resolve against the real base database");
     Check(GameDatabaseSchema::GameEntry::TestMobileOverlayPolicy(), "GameDB mobile overlay replaces graphics maps and preserves independent core settings");
