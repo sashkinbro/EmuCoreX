@@ -146,6 +146,7 @@ void GSCompileQueue::WorkerMain(std::shared_ptr<Batch> batch)
 				if (batch->deadline_ns != 0 && SteadyNowNs() >= batch->deadline_ns)
 				{
 					batch->cancelled = true;
+					batch->job_cv.notify_all();
 					break;
 				}
 				while (batch->next_index < batch->jobs.size() &&
@@ -185,6 +186,7 @@ void GSCompileQueue::WorkerMain(std::shared_ptr<Batch> batch)
 					if (handle != 0)
 						batch->completed_count.fetch_add(1, std::memory_order_relaxed);
 				}
+				batch->job_cv.notify_all();
 			}
 			if (destroy_now && batch->destroy_fn)
 				batch->destroy_fn(handle);
@@ -215,11 +217,37 @@ u64 GSCompileQueue::Take(const Key& key)
 	if (!batch)
 		return 0;
 
-	std::lock_guard lock(batch->mutex);
+	std::unique_lock lock(batch->mutex);
 	const auto it = batch->index_by_key.find(key);
 	if (it == batch->index_by_key.end())
 		return 0;
 	Job& job = batch->jobs[it->second];
+	if (job.state == State::Running)
+	{
+		// G-1: wait briefly for an in-flight background compile instead of compiling twice on the GS thread.
+		const s64 start_ns = SteadyNowNs();
+		const size_t idx = it->second;
+		batch->job_cv.wait_for(lock, std::chrono::milliseconds(100), [&]() {
+			return batch->cancelled || batch->jobs[idx].state != State::Running;
+		});
+		const s64 elapsed = SteadyNowNs() - start_ns;
+		if (elapsed > 0)
+			batch->wait_running_ns.fetch_add(static_cast<u64>(elapsed), std::memory_order_relaxed);
+		Job& updated = batch->jobs[idx];
+		if (updated.state == State::Done)
+		{
+			const u64 handle = updated.handle;
+			updated.handle = 0;
+			updated.state = State::Taken;
+			if (handle != 0)
+			{
+				batch->taken_count.fetch_add(1, std::memory_order_relaxed);
+				batch->taken_while_running_count.fetch_add(1, std::memory_order_relaxed);
+			}
+			return handle;
+		}
+		return 0;
+	}
 	if (job.state == State::Done)
 	{
 		const u64 handle = job.handle;
@@ -255,6 +283,7 @@ void GSCompileQueue::CancelBatch(const DestroyFn& destroy_fn)
 	{
 		std::lock_guard lock(old_batch->mutex);
 		old_batch->cancelled = true;
+		old_batch->job_cv.notify_all();
 		DrainUntakenLocked(*old_batch, to_destroy);
 	}
 	const DestroyFn& dtor = destroy_fn ? destroy_fn : old_batch->destroy_fn;
@@ -282,6 +311,7 @@ void GSCompileQueue::Stop(const DestroyFn& destroy_fn)
 	{
 		std::lock_guard lock(old_batch->mutex);
 		old_batch->cancelled = true;
+		old_batch->job_cv.notify_all();
 	}
 	for (std::thread& t : to_join)
 	{
@@ -318,6 +348,8 @@ GSCompileQueue::Stats GSCompileQueue::GetStats() const
 		s.queued = batch->jobs.size();
 		s.completed = batch->completed_count.load(std::memory_order_relaxed);
 		s.taken = batch->taken_count.load(std::memory_order_relaxed);
+		s.taken_while_running = batch->taken_while_running_count.load(std::memory_order_relaxed);
+		s.wait_running_ns = batch->wait_running_ns.load(std::memory_order_relaxed);
 		s.cancelled = batch->cancelled_count.load(std::memory_order_relaxed);
 	}
 	return s;

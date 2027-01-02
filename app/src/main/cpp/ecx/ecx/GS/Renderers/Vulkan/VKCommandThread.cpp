@@ -53,6 +53,7 @@ namespace Vulkan::CommandThread
 
 	// Shared.
 	static std::atomic<uptr> s_recorder{0}; // whom the state above belongs to, 0 when not running
+	static std::atomic<u32> s_thread_id{0};
 	alignas(64) static std::atomic<u64> s_published{0};
 	alignas(64) static std::atomic<u64> s_read{0}; // written under s_replay_mutex
 	static std::mutex s_replay_mutex;
@@ -113,6 +114,7 @@ namespace Vulkan::CommandThread
 	{
 		EnterHelperThread("GSCommands");
 		Threading::ThreadHandle::GetForCallingThread().SetNicePriority(-4); // as the GS thread
+		s_thread_id.store(Threading::ThreadHandle::GetForCallingThread().GetNativeId(), std::memory_order_release);
 		for (;;)
 		{
 			const u64 published = s_published.load(std::memory_order_acquire);
@@ -128,7 +130,10 @@ namespace Vulkan::CommandThread
 			});
 			s_sleeping.store(false, std::memory_order_relaxed);
 			if (s_exit)
+			{
+				s_thread_id.store(0, std::memory_order_release);
 				return;
+			}
 		}
 	}
 
@@ -661,6 +666,11 @@ namespace Vulkan::CommandThread
 	bool IsRunning()
 	{
 		return s_recorder.load(std::memory_order_relaxed) != 0;
+	}
+
+	u32 GetThreadId()
+	{
+		return s_thread_id.load(std::memory_order_acquire);
 	}
 
 	Stats GetStats()

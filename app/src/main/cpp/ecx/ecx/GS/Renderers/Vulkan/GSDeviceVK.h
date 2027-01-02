@@ -799,8 +799,12 @@ private:
 	std::unordered_map<PipelineSelector, VkPipeline, PipelineSelectorHash> m_tfx_pipelines;
 	std::unordered_set<PipelineSelector, PipelineSelectorHash> m_failed_tfx_pipelines;
 	// GS-thread cache only; the shared pipeline map remains protected for compile workers.
+	// G-9: 256 sets x 2 ways with multiplicative hash avoids thrashing scenes with >40 live pipelines.
 	struct TFXPipelineCache
 	{
+		static constexpr size_t NUM_SETS = 256;
+		static constexpr size_t WAYS = 2;
+
 		struct Entry
 		{
 			PipelineSelector selector;
@@ -808,7 +812,8 @@ private:
 		};
 
 		Entry last;
-		std::array<Entry, 64> entries{};
+		std::array<std::array<Entry, WAYS>, NUM_SETS> sets{};
+		u64 misses = 0;
 		static size_t Index(const PipelineSelector& p);
 		VkPipeline Lookup(const PipelineSelector& p);
 		void Insert(const PipelineSelector& p, VkPipeline pipeline);

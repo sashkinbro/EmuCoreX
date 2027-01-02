@@ -37,6 +37,7 @@
 #include "common/HostSys.h"
 #include "common/Path.h"
 #include "common/ScopedGuard.h"
+#include "common/Threading.h"
 
 #include "ImGui/ImGuiManager.h"
 
@@ -1954,9 +1955,17 @@ void GSDeviceVK::EnqueueAsyncPresent(const PresentJob& job)
 		VKSwapChain::RecordGsPresentCost(VKSwapChain::PresentTimingNowNs() - t0, 0);
 }
 
+static std::atomic<u32> s_vk_present_thread_id{0};
+
+u32 GSDeviceVKGetPresentThreadId()
+{
+	return s_vk_present_thread_id.load(std::memory_order_acquire);
+}
+
 void GSDeviceVK::PresentThreadMain()
 {
 	Vulkan::EnterHelperThread("GSPresent");
+	s_vk_present_thread_id.store(Threading::ThreadHandle::GetForCallingThread().GetNativeId(), std::memory_order_release);
 	std::unique_lock lock(m_present_mutex);
 	for (;;)
 	{
@@ -1999,6 +2008,7 @@ void GSDeviceVK::StopPresentThread()
 	}
 	m_present_cv.notify_all();
 	m_present_thread.join();
+	s_vk_present_thread_id.store(0, std::memory_order_release);
 }
 
 float GSDeviceVK::GetAndResetAccumulatedGPUTime()
@@ -7704,13 +7714,16 @@ size_t GSDeviceVK::TFXPipelineCache::Index(const PipelineSelector& p)
 {
 	std::array<u32, sizeof(PipelineSelector) / sizeof(u32)> words;
 	std::memcpy(words.data(), &p, sizeof(p));
-	u32 hash = 0;
+	u32 hash = 0x811c9dc5u;
 	for (const u32 word : words)
+	{
 		hash ^= word;
+		hash *= 0x01000193u;
+	}
 	hash ^= hash >> 16;
-	hash ^= hash >> 8;
-	hash ^= hash >> 4;
-	return hash & 63;
+	hash *= 0x7feb352du;
+	hash ^= hash >> 15;
+	return hash & (NUM_SETS - 1);
 }
 
 VkPipeline GSDeviceVK::TFXPipelineCache::Lookup(const PipelineSelector& p)
@@ -7718,13 +7731,20 @@ VkPipeline GSDeviceVK::TFXPipelineCache::Lookup(const PipelineSelector& p)
 	if (last.pipeline != VK_NULL_HANDLE && last.selector == p)
 		return last.pipeline;
 
-	const Entry& entry = entries[Index(p)];
-	if (entry.pipeline == VK_NULL_HANDLE || entry.selector != p)
-		return VK_NULL_HANDLE;
-
-	std::memcpy(&last.selector, &p, sizeof(p));
-	last.pipeline = entry.pipeline;
-	return entry.pipeline;
+	auto& set = sets[Index(p)];
+	for (size_t w = 0; w < WAYS; ++w)
+	{
+		if (set[w].pipeline != VK_NULL_HANDLE && set[w].selector == p)
+		{
+			if (w != 0)
+				std::swap(set[0], set[w]);
+			std::memcpy(&last.selector, &p, sizeof(p));
+			last.pipeline = set[0].pipeline;
+			return set[0].pipeline;
+		}
+	}
+	++misses;
+	return VK_NULL_HANDLE;
 }
 
 void GSDeviceVK::TFXPipelineCache::Insert(const PipelineSelector& p, VkPipeline pipeline)
@@ -7735,16 +7755,30 @@ void GSDeviceVK::TFXPipelineCache::Insert(const PipelineSelector& p, VkPipeline 
 	// Copy bytes explicitly rather than creating an aggregate temporary with indeterminate padding.
 	std::memcpy(&last.selector, &p, sizeof(p));
 	last.pipeline = pipeline;
-	Entry& entry = entries[Index(p)];
-	std::memcpy(&entry.selector, &p, sizeof(p));
-	entry.pipeline = pipeline;
+	auto& set = sets[Index(p)];
+	if (set[0].pipeline != VK_NULL_HANDLE && set[0].selector == p)
+	{
+		set[0].pipeline = pipeline;
+		return;
+	}
+	if (set[1].pipeline != VK_NULL_HANDLE && set[1].selector == p)
+	{
+		set[1].pipeline = pipeline;
+		std::swap(set[0], set[1]);
+		return;
+	}
+	set[1] = set[0];
+	std::memcpy(&set[0].selector, &p, sizeof(p));
+	set[0].pipeline = pipeline;
 }
 
 void GSDeviceVK::TFXPipelineCache::Clear()
 {
 	last.pipeline = VK_NULL_HANDLE;
-	for (Entry& entry : entries)
-		entry.pipeline = VK_NULL_HANDLE;
+	for (auto& set : sets)
+		for (Entry& entry : set)
+			entry.pipeline = VK_NULL_HANDLE;
+	misses = 0;
 }
 
 #if defined(EMUCOREX_ENABLE_NATIVE_SELF_TESTS)
@@ -7756,6 +7790,7 @@ bool GSDeviceVK::TestTFXPipelineCache()
 	b.ps.key_lo = 1;
 	const auto first = reinterpret_cast<VkPipeline>(static_cast<uintptr_t>(1));
 	const auto second = reinterpret_cast<VkPipeline>(static_cast<uintptr_t>(2));
+	const auto third = reinterpret_cast<VkPipeline>(static_cast<uintptr_t>(3));
 	if (cache.Lookup(a) != VK_NULL_HANDLE)
 		return false;
 	cache.Insert(a, first);
@@ -7766,13 +7801,25 @@ bool GSDeviceVK::TestTFXPipelineCache()
 	if (cache.Lookup(a) != first)
 		return false;
 
-	PipelineSelector collision;
-	collision.ps.key_lo = 1;
-	collision.ps.key_hi = 1;
-	if (TFXPipelineCache::Index(a) != TFXPipelineCache::Index(collision))
+	// Find 2 distinct keys colliding into the same set as `a` to verify 2-way retention & LRU eviction.
+	const size_t target_set = TFXPipelineCache::Index(a);
+	std::vector<PipelineSelector> colliders;
+	for (u32 k = 2; colliders.size() < 2 && k < 100000; ++k)
+	{
+		PipelineSelector cand;
+		cand.ps.key_lo = k;
+		if (TFXPipelineCache::Index(cand) == target_set)
+			colliders.push_back(cand);
+	}
+	if (colliders.size() < 2)
 		return false;
-	cache.Insert(collision, second);
-	if (cache.Lookup(a) != VK_NULL_HANDLE || cache.Lookup(collision) != second)
+	cache.Clear();
+	cache.Insert(a, first);
+	cache.Insert(colliders[0], second);
+	if (cache.Lookup(a) != first || cache.Lookup(colliders[0]) != second)
+		return false;
+	cache.Insert(colliders[1], third);
+	if (cache.Lookup(a) != VK_NULL_HANDLE || cache.Lookup(colliders[0]) != second || cache.Lookup(colliders[1]) != third)
 		return false;
 
 	// Every bit participates in exact comparison, even if the small index collides.
@@ -12914,6 +12961,7 @@ bool GSDeviceVK::StartPipelineBatch(GSCompileQueue& queue, const std::vector<Pip
 		WarmupMarkerAcquire(warmup_id);
 #if defined(__ANDROID__)
 		setpriority(PRIO_PROCESS, 0, 19);
+		Threading::ThreadHandle::GetForCallingThread().SetAffinity(0);
 #endif
 		VkPipelineCache transient = g_vulkan_shader_cache ? g_vulkan_shader_cache->CreateTransientPipelineCache() : VK_NULL_HANDLE;
 #if VK_USE_64_BIT_PTR_DEFINES == 1

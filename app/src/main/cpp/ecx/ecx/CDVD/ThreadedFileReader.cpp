@@ -58,6 +58,7 @@ void ThreadedFileReader::Loop()
 	Threading::SetNameOfCurrentThread("ISO Decompress");
 #if defined(__ANDROID__)
 	Threading::ThreadHandle::GetForCallingThread().SetNicePriority(5);
+	Threading::ThreadHandle::GetForCallingThread().SetAffinity(0);
 #endif
 
 	std::unique_lock<std::mutex> lock(m_mtx);

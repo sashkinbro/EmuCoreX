@@ -974,8 +974,9 @@ namespace GSCacheFile
 	void PackWriter::Run()
 	{
 		Threading::SetNameOfCurrentThread("GS cache writer");
-		// Linux priority is per calling thread; keep cache I/O below emulation.
-        setpriority(PRIO_PROCESS, 0, 5);
+		// Linux priority is per calling thread; keep cache I/O below emulation and allow all cores (G-4).
+		setpriority(PRIO_PROCESS, 0, 5);
+		Threading::ThreadHandle::GetForCallingThread().SetAffinity(0);
 
 		static std::once_flag s_leftovers_once;
 		std::call_once(s_leftovers_once, [this]() { CleanLeftovers(m_cache_dir); });

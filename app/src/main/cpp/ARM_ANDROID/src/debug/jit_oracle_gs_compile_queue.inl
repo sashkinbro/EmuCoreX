@@ -302,5 +302,60 @@ static void RunGsCompileQueueTests()
         FileSystem::DeleteFilePath(path.c_str());
         FileSystem::DeleteDirectory(dir.c_str());
     }
+
+    // 7. G-1: Take() on an in-flight Running job waits briefly and returns the finished handle.
+    {
+        GSCompileQueue q;
+        std::atomic<bool> started{false};
+        std::atomic<bool> release{false};
+        std::atomic<s64> live{0};
+        std::vector<GSCompileQueue::Key> keys = {makeKey(42)};
+        q.StartBatch(
+            1, keys,
+            [&](const GSCompileQueue::Key&, void*) -> u64 {
+                started.store(true, std::memory_order_release);
+                while (!release.load(std::memory_order_acquire))
+                    std::this_thread::sleep_for(std::chrono::milliseconds(1));
+                live.fetch_add(1, std::memory_order_relaxed);
+                return 4242ull;
+            },
+            [&](u64 h) {
+                if (h != 0)
+                    live.fetch_sub(1, std::memory_order_relaxed);
+            },
+            {}, {}, 0);
+        while (!started.load(std::memory_order_acquire))
+            std::this_thread::yield();
+        std::thread releaser([&]() {
+            std::this_thread::sleep_for(std::chrono::milliseconds(15));
+            release.store(true, std::memory_order_release);
+        });
+        const u64 h = q.Take(makeKey(42));
+        releaser.join();
+        const auto st = q.GetStats();
+        Check(h == 4242ull && st.taken_while_running == 1,
+            "gs-compile-queue G-1 Take waits on Running job and avoids duplicate compile");
+        if (h != 0)
+            live.fetch_sub(1, std::memory_order_relaxed);
+        q.Stop();
+        Check(live.load() == 0, "gs-compile-queue G-1 Running handoff leaks 0 handles");
+    }
+
+    // 8. S-1: SurfaceOffsetKeyHash distributes distinct keys without XOR self-cancellation.
+    {
+        std::unordered_set<std::size_t> buckets;
+        GSTextureCache::SurfaceOffsetKeyHash hasher;
+        for (u32 bp = 0; bp < 16; ++bp)
+        {
+            for (u32 x = 0; x < 8; ++x)
+            {
+                GSTextureCache::SurfaceOffsetKey key;
+                key.elems[0] = {bp * 32u, 10u, 0u, GSVector4i(x, x, x, x)};
+                key.elems[1] = {bp * 32u, 10u, 0u, GSVector4i(x, x, x, x)};
+                buckets.insert(hasher(key) & 255u);
+            }
+        }
+        Check(buckets.size() >= 64, "gs-compile-queue S-1 SurfaceOffsetKeyHash distributes equal-field keys");
+    }
 }
 #endif // EMUCOREX_ENABLE_NATIVE_SELF_TESTS && !NDEBUG

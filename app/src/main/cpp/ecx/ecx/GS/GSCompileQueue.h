@@ -60,6 +60,8 @@ public:
 		u64 queued = 0;
 		u64 completed = 0;
 		u64 taken = 0;
+		u64 taken_while_running = 0;
+		u64 wait_running_ns = 0;
 		u64 cancelled = 0;
 		u32 active_workers = 0;
 	};
@@ -102,6 +104,7 @@ private:
 	{
 		std::mutex mutex;
 		std::condition_variable start_cv;
+		std::condition_variable job_cv;
 		bool start_released = false;
 		bool cancelled = false;
 		u32 remaining_workers = 0;
@@ -118,6 +121,8 @@ private:
 
 		std::atomic<u64> completed_count{0};
 		std::atomic<u64> taken_count{0};
+		std::atomic<u64> taken_while_running_count{0};
+		std::atomic<u64> wait_running_ns{0};
 		std::atomic<u64> cancelled_count{0};
 	};
 

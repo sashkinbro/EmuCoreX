@@ -50,7 +50,11 @@
 #include "SupportURLs.h"
 #include "USB/USB.h"
 #include "Vif_Dynarec.h"
+#include "GS/Renderers/Vulkan/VKCommandThread.h"
 #include "VMManager.h"
+#if defined(ENABLE_VULKAN)
+extern u32 GSDeviceVKGetPresentThreadId();
+#endif
 #include "ps2/BiosTools.h"
 #include "common/ARCADE.h"
 #if defined(EMUCOREX_ANDROID_JIT)
@@ -2832,6 +2836,17 @@ void VMManager::Internal::Throttle()
 	if (s_adpf_work_start_ticks != 0 && iEnd > s_adpf_work_start_ticks &&
 		s_limiter_mode == LimiterModeType::Nominal && s_target_speed > 0.0f && s_target_speed <= 1.05f)
 	{
+		// T-1: resync ADPF once lazy-started GSCommands / GSPresent appear.
+		static u32 s_last_vk_cmd_tid = 0;
+		static u32 s_last_vk_present_tid = 0;
+		const u32 vk_cmd_tid = Vulkan::CommandThread::GetThreadId();
+		const u32 vk_present_tid = GSDeviceVKGetPresentThreadId();
+		if (vk_cmd_tid != s_last_vk_cmd_tid || vk_present_tid != s_last_vk_present_tid)
+		{
+			s_last_vk_cmd_tid = vk_cmd_tid;
+			s_last_vk_present_tid = vk_present_tid;
+			SyncAndroidAdpfState(EmuConfig.Speedhacks.vuThread);
+		}
 		const u64 freq = GetTickFrequency();
 		if (freq > 0)
 		{
@@ -4158,7 +4173,7 @@ static void SyncAndroidAdpfState(bool mtvu)
 		return;
 	}
 
-	std::array<int32_t, 5> adpf_tids{};
+	std::array<int32_t, 7> adpf_tids{};
 	size_t adpf_count = 0;
 	if (const u32 tid = s_vm_thread_handle.GetNativeId(); tid != 0)
 		adpf_tids[adpf_count++] = static_cast<int32_t>(tid);
@@ -4181,6 +4196,12 @@ static void SyncAndroidAdpfState(bool mtvu)
 	}
 	if (gs_back_tid != 0)
 		adpf_tids[adpf_count++] = static_cast<int32_t>(gs_back_tid);
+#if defined(ENABLE_VULKAN)
+	if (const u32 tid = Vulkan::CommandThread::GetThreadId(); tid != 0)
+		adpf_tids[adpf_count++] = static_cast<int32_t>(tid);
+	if (const u32 tid = GSDeviceVKGetPresentThreadId(); tid != 0)
+		adpf_tids[adpf_count++] = static_cast<int32_t>(tid);
+#endif
 
 	AndroidAdpf::UpdateSessionThreads(adpf_tids.data(), adpf_count,
 		AndroidAdpf::ComputeTargetDurationNs(VMManager::GetFrameRate(), s_target_speed));

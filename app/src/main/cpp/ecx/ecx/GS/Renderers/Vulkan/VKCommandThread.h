@@ -28,6 +28,7 @@ namespace Vulkan::CommandThread
 	/// Drains and gives the entry points back.
 	void Stop();
 	bool IsRunning();
+	u32 GetThreadId();
 
 	/// Every command recorded so far is in the driver on return. Recording thread only; free when not running.
 	void Drain();
