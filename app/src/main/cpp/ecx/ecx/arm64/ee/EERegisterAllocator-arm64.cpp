@@ -161,7 +161,7 @@ int _getFreeX86reg(int mode, int type)
 static void eeCoreMoveHostXImm_emit_oaknut(int hostreg, u64 imm)
 {
 	recBeginOaknutEmit();
-	oakAsm->MOV(oakXRegister(hostreg), imm);
+	oakMovImm64(oakXRegister(hostreg), imm);
 	recEndOaknutEmit();
 }
 
@@ -239,7 +239,7 @@ static void eeCoreStoreGpr64Imm_emit_oaknut(int guestreg, u64 imm)
 	}
 	else
 	{
-		oakAsm->MOV(OAK_XSCRATCH, imm);
+		oakMovImm64(OAK_XSCRATCH, imm);
 		oakStore64(OAK_XSCRATCH, {oak::util::X27, eeGpr128Offset(guestreg)});
 	}
 	recEndOaknutEmit();

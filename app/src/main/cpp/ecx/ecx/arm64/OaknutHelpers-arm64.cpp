@@ -146,6 +146,64 @@ u8* oakEndBlock()
 	return oakAsmPtr;
 }
 
+void oakMovImm64(oak::XReg reg, u64 imm)
+{
+	pxAssert(oakAsm);
+	int zero_hw = 0;
+	int ones_hw = 0;
+	for (int i = 0; i < 4; ++i)
+	{
+		const u16 hw = static_cast<u16>(imm >> (i * 16));
+		if (hw == 0)
+			++zero_hw;
+		else if (hw == 0xFFFFu)
+			++ones_hw;
+	}
+	if (ones_hw > zero_hw)
+	{
+		int first = -1;
+		for (int i = 0; i < 4; ++i)
+		{
+			const u16 hw = static_cast<u16>(imm >> (i * 16));
+			if (hw != 0xFFFFu)
+			{
+				first = i;
+				break;
+			}
+		}
+		if (first < 0)
+		{
+			oakAsm->MOVN(reg, 0);
+			return;
+		}
+		const u16 inv = static_cast<u16>(~static_cast<u16>(imm >> (first * 16)));
+		switch (first)
+		{
+			case 0: oakAsm->MOVN(reg, inv); break;
+			case 1: oakAsm->MOVN(reg, {inv, oak::MovImm16Shift::SHL_16}); break;
+			case 2: oakAsm->MOVN(reg, {inv, oak::MovImm16Shift::SHL_32}); break;
+			case 3: oakAsm->MOVN(reg, {inv, oak::MovImm16Shift::SHL_48}); break;
+		}
+		for (int i = 0; i < 4; ++i)
+		{
+			if (i == first)
+				continue;
+			const u16 hw = static_cast<u16>(imm >> (i * 16));
+			if (hw == 0xFFFFu)
+				continue;
+			switch (i)
+			{
+				case 0: oakAsm->MOVK(reg, hw); break;
+				case 1: oakAsm->MOVK(reg, {hw, oak::MovImm16Shift::SHL_16}); break;
+				case 2: oakAsm->MOVK(reg, {hw, oak::MovImm16Shift::SHL_32}); break;
+				case 3: oakAsm->MOVK(reg, {hw, oak::MovImm16Shift::SHL_48}); break;
+			}
+		}
+		return;
+	}
+	oakAsm->MOV(reg, imm);
+}
+
 void oakMoveAddressToReg(oak::XReg reg, const void* addr)
 {
 	pxAssert(oakAsm);

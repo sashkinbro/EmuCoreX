@@ -72,6 +72,8 @@ u8* oakStartBlockHere(); // without the alignment
 u8* oakEndBlock();
 
 void oakMoveAddressToReg(oak::XReg reg, const void* addr);
+// Emits the shorter of MOVZ+MOVK and MOVN+MOVK for a 64-bit immediate.
+void oakMovImm64(oak::XReg reg, u64 imm);
 void oakEmitJmp(const void* ptr);
 void oakEmitCall(const void* ptr);
 void oakEmitCondBranch(oak::Cond cond, const void* ptr);

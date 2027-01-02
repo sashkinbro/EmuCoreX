@@ -166,6 +166,54 @@ static void runHiLoRand()
 			gFail("SB_DELAY", std::to_string(wrong) + " cases");
 		gEnd();
 	}
+	// D-1: exhaustive edge-case check for branchless ARM64 DIV/DIVU/DIV1/DIVU1.
+	{
+		gBegin("ee-hilo-div-edges");
+		constexpr u32 kEdges[][2] = {
+			{0x80000000u, 0xffffffffu}, // INT_MIN / -1
+			{0x80000000u, 0x00000000u}, // INT_MIN / 0
+			{0x00000001u, 0x00000000u}, // +1 / 0
+			{0xffffffffu, 0x00000000u}, // -1 / 0
+			{0x00000000u, 0x00000000u}, // 0 / 0
+			{0x7fffffffu, 0xffffffffu}, // INT_MAX / -1
+			{0x7fffffffu, 0x00000000u}, // INT_MAX / 0
+			{0x12345678u, 0x00000007u},
+			{0xedcba988u, 0x00000007u},
+			{0xedcba988u, 0xfffffff9u},
+		};
+		u32 wrong = 0;
+		for (int kind = 0; kind < 4; ++kind)
+		{
+			for (const auto& edge : kEdges)
+			{
+				GPR_reg init[32]{};
+				init[1].SD[0] = static_cast<s32>(edge[0]);
+				init[2].SD[0] = static_cast<s32>(edge[1]);
+				std::vector<u32> code(PAD_WORDS, NOP);
+				const u32 div_op = kind == 0 ? iR(1, 2, 0, 0, 26) : // DIV
+					kind == 1 ? iR(1, 2, 0, 0, 27) : // DIVU
+					kind == 2 ? (28u << 26 | iR(1, 2, 0, 0, 26)) : // DIV1
+					(28u << 26 | iR(1, 2, 0, 0, 27)); // DIVU1
+				code.push_back(div_op);
+				code.push_back(kind < 2 ? iR(0, 0, 8, 0, 16) : (28u << 26 | iR(0, 0, 8, 0, 16)));
+				code.push_back(kind < 2 ? iR(0, 0, 9, 0, 18) : (28u << 26 | iR(0, 0, 9, 0, 18)));
+				appendSentinel(code);
+				RunOpt ro;
+				ro.interpSteps = static_cast<u32>(code.size()) + 8;
+				DiffOpt diff;
+				const EESnapshot ref = gapRun(false, code, init, nullptr, ro);
+				const EESnapshot got = gapRun(true, code, init, nullptr, ro);
+				gCase();
+				std::vector<Dif> d;
+				snapDiff(ref, got, diff, d);
+				if (!d.empty() && !wrong++)
+					compareRecord(ref, got, diff, "div-edge kind=" + std::to_string(kind), code, init);
+			}
+		}
+		if (wrong)
+			gFail("DIV_EDGE", std::to_string(wrong) + " cases");
+		gEnd();
+	}
 	for (const int rule : {2, 3, 4, 5})
 	{
 		gBegin("ee-hilo-rand notices rule " + std::to_string(rule));

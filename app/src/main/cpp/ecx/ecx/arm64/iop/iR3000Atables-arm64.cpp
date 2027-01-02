@@ -1086,50 +1086,25 @@ static void rpsxDIVsuper_emit_oaknut(int info, bool sign, int process = 0)
 	else
 		rpsxMoveGuestToOakW_emit_oaknut(OAK_WSCRATCH2, _Rt_, (info & PROCESS_EE_T) ? EEREC_T : -1);
 
-	oak::Label normal_division;
-	oak::Label divide_by_zero;
-	oak::Label done;
 	const oak::WReg quotient = oak::util::W4;
-
+	// S-19 / D-1: branchless ARM64 divide preserving PS1/PS2 INT_MIN/-1 and /0 results.
+	// Neither MSUB, ASR nor ORN modifies NZCV, so CMP(Wt, 0) stays live into CSEL/CSINV.
 	if (sign)
 	{
-		oak::Label not_overflow;
-		oakAsm->MOV(quotient, 0x80000000);
-		oakAsm->CMP(OAK_WSCRATCH, quotient);
-		oakAsm->B(oak::Cond::NE, not_overflow);
-		oakAsm->MOV(quotient, 0xffffffff);
-		oakAsm->CMP(OAK_WSCRATCH2, quotient);
-		oakAsm->B(oak::Cond::NE, not_overflow);
-		oakAsm->MOV(OAK_WSCRATCH2, 0);
-		oakAsm->MOV(quotient, 0x80000000);
-		oakAsm->B(done);
-		oakAsm->l(not_overflow);
-	}
-
-	oakAsm->CBNZ(OAK_WSCRATCH2, normal_division);
-
-	oakAsm->l(divide_by_zero);
-	oakAsm->MOV(OAK_WSCRATCH2, OAK_WSCRATCH);
-	if (sign)
-	{
-		oakAsm->ASR(quotient, OAK_WSCRATCH, 31);
-		oakAsm->LSL(quotient, quotient, 1);
-		oakAsm->MVN(quotient, quotient);
-	}
-	else
-	{
-		oakAsm->MOV(quotient, 0xffffffff);
-	}
-	oakAsm->B(done);
-
-	oakAsm->l(normal_division);
-	if (sign)
 		oakAsm->SDIV(quotient, OAK_WSCRATCH, OAK_WSCRATCH2);
+		oakAsm->CMP(OAK_WSCRATCH2, 0);
+		oakAsm->MSUB(OAK_WSCRATCH2, quotient, OAK_WSCRATCH2, OAK_WSCRATCH);
+		oakAsm->ASR(OAK_WSCRATCH, OAK_WSCRATCH, 31);
+		oakAsm->ORN(OAK_WSCRATCH, oak::util::WZR, OAK_WSCRATCH, oak::util::LSL, 1);
+		oakAsm->CSEL(quotient, quotient, OAK_WSCRATCH, oak::Cond::NE);
+	}
 	else
+	{
 		oakAsm->UDIV(quotient, OAK_WSCRATCH, OAK_WSCRATCH2);
-	oakAsm->MSUB(OAK_WSCRATCH2, quotient, OAK_WSCRATCH2, OAK_WSCRATCH);
-
-	oakAsm->l(done);
+		oakAsm->CMP(OAK_WSCRATCH2, 0);
+		oakAsm->MSUB(OAK_WSCRATCH2, quotient, OAK_WSCRATCH2, OAK_WSCRATCH);
+		oakAsm->CSINV(quotient, quotient, oak::util::WZR, oak::Cond::NE);
+	}
 	rpsxWritebackHILO_emit_oaknut(info, quotient, OAK_WSCRATCH2);
 	recEndOaknutEmit();
 }

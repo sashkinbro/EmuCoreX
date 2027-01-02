@@ -1743,33 +1743,12 @@ static void mmi2SignedHalfProduct_emit_oaknut(int sreg, int treg, int half_lane,
 
 static void mmi2SignedWordDiv_emit_oaknut()
 {
-	oak::Label not_overflow;
-	oak::Label div_nonzero;
-	oak::Label done;
-
-	oakAsm->MOV(oak::util::W4, 0x80000000);
-	oakAsm->CMP(oak::util::W0, oak::util::W4);
-	oakAsm->B(oak::Cond::NE, not_overflow);
-	oakAsm->MOV(oak::util::W4, 0xffffffff);
-	oakAsm->CMP(oak::util::W1, oak::util::W4);
-	oakAsm->B(oak::Cond::NE, not_overflow);
-	oakAsm->MOV(oak::util::W2, 0);
-	oakAsm->B(done);
-
-	oakAsm->l(not_overflow);
-	oakAsm->CBNZ(oak::util::W1, div_nonzero);
-	oakAsm->MOV(oak::util::W2, oak::util::W0);
-	oakAsm->ASR(oak::util::W0, oak::util::W0, 31);
-	oakAsm->LSL(oak::util::W0, oak::util::W0, 1);
-	oakAsm->MVN(oak::util::W0, oak::util::W0);
-	oakAsm->B(done);
-
-	oakAsm->l(div_nonzero);
-	oakAsm->MOV(oak::util::W4, oak::util::W0);
-	oakAsm->SDIV(oak::util::W0, oak::util::W4, oak::util::W1);
-	oakAsm->MSUB(oak::util::W2, oak::util::W0, oak::util::W1, oak::util::W4);
-
-	oakAsm->l(done);
+	oakAsm->SDIV(OAK_WSCRATCH, oak::util::W0, oak::util::W1);
+	oakAsm->MSUB(oak::util::W2, OAK_WSCRATCH, oak::util::W1, oak::util::W0);
+	oakAsm->ASR(OAK_WSCRATCH2, oak::util::W0, 31);
+	oakAsm->ORN(OAK_WSCRATCH2, oak::util::WZR, OAK_WSCRATCH2, oak::util::LSL, 1);
+	oakAsm->CMP(oak::util::W1, 0);
+	oakAsm->CSEL(oak::util::W0, OAK_WSCRATCH, OAK_WSCRATCH2, oak::Cond::NE);
 }
 
 static void mmi2MulAccWordLane_emit_oaknut(int dstreg, int loreg, int hireg, int sreg, int treg, int dd, int ss, bool has_rd, bool rs_zero, bool rt_zero, bool add)
@@ -2527,20 +2506,10 @@ static void mmi3WriteUnsignedProductResult_emit_oaknut(int dstreg, int loreg, in
 
 static void mmi3UnsignedWordDiv_emit_oaknut()
 {
-	oak::Label div_nonzero;
-	oak::Label done;
-
-	oakAsm->CBNZ(oak::util::W1, div_nonzero);
-	oakAsm->MOV(oak::util::W2, oak::util::W0);
-	oakAsm->MOV(oak::util::W0, 0xffffffffu);
-	oakAsm->B(done);
-
-	oakAsm->l(div_nonzero);
-	oakAsm->MOV(oak::util::W4, oak::util::W0);
-	oakAsm->UDIV(oak::util::W0, oak::util::W4, oak::util::W1);
-	oakAsm->MSUB(oak::util::W2, oak::util::W0, oak::util::W1, oak::util::W4);
-
-	oakAsm->l(done);
+	oakAsm->UDIV(OAK_WSCRATCH, oak::util::W0, oak::util::W1);
+	oakAsm->MSUB(oak::util::W2, OAK_WSCRATCH, oak::util::W1, oak::util::W0);
+	oakAsm->CMP(oak::util::W1, 0);
+	oakAsm->CSINV(oak::util::W0, OAK_WSCRATCH, oak::util::WZR, oak::Cond::NE);
 }
 
 static void recPMADDUW_emit_oaknut(int dstreg, int loreg, int hireg, int sreg, int treg, bool has_rd, bool rs_zero, bool rt_zero)

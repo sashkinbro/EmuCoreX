@@ -1490,6 +1490,109 @@ void vtlb_DynV2P()
     recEndOaknutEmit();
 }
 
+static void vtlbBackpatchSaveRegs_emit_oaknut(const std::bitset<iREGCNT_GPR>& stack_gpr,
+	const std::bitset<EE_XMM_COUNT>& stack_xmm, u32 start_offset)
+{
+	// L-3: save GPRs first (all offsets fit STP SOffset<10,3>), then Q regs in STP pairs (SOffset<11,4>).
+	u32 stack_offset = start_offset;
+	int pending = -1;
+	for (u32 i = 0; i < iREGCNT_GPR; ++i)
+	{
+		if (!stack_gpr[i])
+			continue;
+		if (pending < 0)
+		{
+			pending = static_cast<int>(i);
+		}
+		else
+		{
+			if (stack_offset <= 504)
+				oakAsm->STP(oakXRegister(pending), oakXRegister(i), oak::util::SP, oak::SOffset<10, 3>(stack_offset));
+			else
+			{
+				vtlbBackpatchSaveX_emit_oaknut(oakXRegister(pending), stack_offset);
+				vtlbBackpatchSaveX_emit_oaknut(oakXRegister(i), stack_offset + 8);
+			}
+			stack_offset += 16;
+			pending = -1;
+		}
+	}
+	if (pending >= 0)
+	{
+		vtlbBackpatchSaveX_emit_oaknut(oakXRegister(pending), stack_offset);
+		stack_offset += 16;
+	}
+	pending = -1;
+	for (u32 i = 0; i < EE_XMM_COUNT; ++i)
+	{
+		if (!stack_xmm[i])
+			continue;
+		if (pending < 0)
+		{
+			pending = static_cast<int>(i);
+		}
+		else
+		{
+			oakAsm->STP(oakQRegister(pending), oakQRegister(i), oak::util::SP, oak::SOffset<11, 4>(stack_offset));
+			stack_offset += 32;
+			pending = -1;
+		}
+	}
+	if (pending >= 0)
+		vtlbBackpatchSaveQ_emit_oaknut(oakQRegister(pending), stack_offset);
+}
+
+static void vtlbBackpatchRestoreRegs_emit_oaknut(const std::bitset<iREGCNT_GPR>& stack_gpr,
+	const std::bitset<EE_XMM_COUNT>& stack_xmm, u32 start_offset)
+{
+	u32 stack_offset = start_offset;
+	int pending = -1;
+	for (u32 i = 0; i < iREGCNT_GPR; ++i)
+	{
+		if (!stack_gpr[i])
+			continue;
+		if (pending < 0)
+		{
+			pending = static_cast<int>(i);
+		}
+		else
+		{
+			if (stack_offset <= 504)
+				oakAsm->LDP(oakXRegister(pending), oakXRegister(i), oak::util::SP, oak::SOffset<10, 3>(stack_offset));
+			else
+			{
+				vtlbBackpatchRestoreX_emit_oaknut(oakXRegister(pending), stack_offset);
+				vtlbBackpatchRestoreX_emit_oaknut(oakXRegister(i), stack_offset + 8);
+			}
+			stack_offset += 16;
+			pending = -1;
+		}
+	}
+	if (pending >= 0)
+	{
+		vtlbBackpatchRestoreX_emit_oaknut(oakXRegister(pending), stack_offset);
+		stack_offset += 16;
+	}
+	pending = -1;
+	for (u32 i = 0; i < EE_XMM_COUNT; ++i)
+	{
+		if (!stack_xmm[i])
+			continue;
+		if (pending < 0)
+		{
+			pending = static_cast<int>(i);
+		}
+		else
+		{
+			oakAsm->LDP(oakQRegister(pending), oakQRegister(i), oak::util::SP, oak::SOffset<11, 4>(stack_offset));
+			stack_offset += 32;
+			pending = -1;
+		}
+	}
+	if (pending >= 0)
+		vtlbBackpatchRestoreQ_emit_oaknut(oakQRegister(pending), stack_offset);
+}
+
 static void DynBackpatchLoadStoreImpl(uptr code_address, u32 code_size, u32 guest_pc, u32 guest_addr,
 	u32 gpr_bitmask, u32 fpr_bitmask, u8 address_register, u8 data_register,
 	u8 size_in_bits, bool is_signed, bool is_load, bool is_xmm, bool ir_fastmem_load,
@@ -1530,25 +1633,7 @@ static void DynBackpatchLoadStoreImpl(uptr code_address, u32 code_size, u32 gues
 	{
         recBeginOaknutEmit();
         vtlbBackpatchSubSp_emit_oaknut(stack_size);
-
-		stack_offset = SHADOW_SIZE;
-        for (i = 0; i < EE_XMM_COUNT; ++i)
-        {
-            if(stack_xmm[i])
-			{
-                vtlbBackpatchSaveQ_emit_oaknut(oakQRegister(i), stack_offset);
-                stack_offset += XMM_SIZE;
-            }
-        }
-        ////
-        for (i = 0; i < iREGCNT_GPR; ++i)
-        {
-            if(stack_gpr[i])
-            {
-                vtlbBackpatchSaveX_emit_oaknut(oakXRegister(i), stack_offset);
-                stack_offset += GPR_SIZE;
-            }
-        }
+        vtlbBackpatchSaveRegs_emit_oaknut(stack_gpr, stack_xmm, SHADOW_SIZE);
         recEndOaknutEmit();
 	}
 
@@ -1629,26 +1714,8 @@ static void DynBackpatchLoadStoreImpl(uptr code_address, u32 code_size, u32 gues
 	// restore regs
 	if (stack_size > 0)
 	{
-		stack_offset = SHADOW_SIZE;
         recBeginOaknutEmit();
-		for (i = 0; i < EE_XMM_COUNT; ++i)
-		{
-            if(stack_xmm[i])
-			{
-                vtlbBackpatchRestoreQ_emit_oaknut(oakQRegister(i), stack_offset);
-				stack_offset += XMM_SIZE;
-			}
-		}
-        ////
-		for (i = 0; i < iREGCNT_GPR; ++i)
-		{
-            if(stack_gpr[i])
-			{
-                vtlbBackpatchRestoreX_emit_oaknut(oakXRegister(i), stack_offset);
-				stack_offset += GPR_SIZE;
-			}
-		}
-
+        vtlbBackpatchRestoreRegs_emit_oaknut(stack_gpr, stack_xmm, SHADOW_SIZE);
         vtlbBackpatchAddSp_emit_oaknut(stack_size);
         recEndOaknutEmit();
 	}
@@ -1870,23 +1937,7 @@ void vtlb_DynBackpatchUnalignedPair(uptr code_address, u32 guest_pc,
 	{
 		recBeginOaknutEmit();
 		vtlbBackpatchSubSp_emit_oaknut(stack_size);
-		u32 stack_offset = 0;
-		for (u32 i = 0; i < EE_XMM_COUNT; ++i)
-		{
-			if (stack_xmm[i])
-			{
-				vtlbBackpatchSaveQ_emit_oaknut(oakQRegister(i), stack_offset);
-				stack_offset += XMM_SIZE;
-			}
-		}
-		for (u32 i = 0; i < iREGCNT_GPR; ++i)
-		{
-			if (stack_gpr[i])
-			{
-				vtlbBackpatchSaveX_emit_oaknut(oakXRegister(i), stack_offset);
-				stack_offset += GPR_SIZE;
-			}
-		}
+		vtlbBackpatchSaveRegs_emit_oaknut(stack_gpr, stack_xmm, 0);
 		recEndOaknutEmit();
 	}
 
@@ -1924,23 +1975,7 @@ void vtlb_DynBackpatchUnalignedPair(uptr code_address, u32 guest_pc,
 	if (stack_size > 0)
 	{
 		recBeginOaknutEmit();
-		u32 stack_offset = 0;
-		for (u32 i = 0; i < EE_XMM_COUNT; ++i)
-		{
-			if (stack_xmm[i])
-			{
-				vtlbBackpatchRestoreQ_emit_oaknut(oakQRegister(i), stack_offset);
-				stack_offset += XMM_SIZE;
-			}
-		}
-		for (u32 i = 0; i < iREGCNT_GPR; ++i)
-		{
-			if (stack_gpr[i])
-			{
-				vtlbBackpatchRestoreX_emit_oaknut(oakXRegister(i), stack_offset);
-				stack_offset += GPR_SIZE;
-			}
-		}
+		vtlbBackpatchRestoreRegs_emit_oaknut(stack_gpr, stack_xmm, 0);
 		vtlbBackpatchAddSp_emit_oaknut(stack_size);
 		recEndOaknutEmit();
 	}

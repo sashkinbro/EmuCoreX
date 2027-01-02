@@ -497,56 +497,24 @@ static void recDIVExact(int info)
 	else
 		recMoveGPRtoOakW(oak::util::W0, _Rs_);
 
-	oak::Label end1;
-	if constexpr (Signed) //test for overflow (host CPU behavior differs here)
+	// D-1: ARM64 SDIV/UDIV do not trap on INT_MIN / -1 or divide-by-zero, and MSUB gives
+	// the exact PS2 remainder in HI (0 for INT_MIN / -1, Ws for /0). Only LO on /0 differs.
+	if constexpr (Signed)
 	{
-		oak::Label not_overflow;
-		oakAsm->MOV(oak::util::W4, 0x80000000u);
-		oakAsm->CMP(oak::util::W0, oak::util::W4);
-		oakAsm->B(oak::Cond::NE, not_overflow);
-		oakAsm->MOV(oak::util::W4, 0xffffffffu);
-		oakAsm->CMP(oak::util::W1, oak::util::W4);
-		oakAsm->B(oak::Cond::NE, not_overflow);
-		//overflow case:
-		oakAsm->EOR(oak::util::W2, oak::util::W2, oak::util::W2); // W0 remains 0x80000000.
-		oakAsm->B(end1);
-
-		oakAsm->l(not_overflow);
-	}
-
-	oak::Label cont3;
-	oakAsm->CBNZ(oak::util::W1, cont3);
-	//divide by zero
-	oakAsm->MOV(oak::util::W2, oak::util::W0);
-	if constexpr (Signed) //set EAX to (EAX < 0)?1:-1
-	{
-		oakAsm->ASR(oak::util::W0, oak::util::W0, 31); //(EAX < 0)?-1:0
-		oakAsm->LSL(oak::util::W0, oak::util::W0, 1); //(EAX < 0)?-2:0
-		oakAsm->MVN(oak::util::W0, oak::util::W0); //(EAX < 0)?1:-1
+		oakAsm->SDIV(OAK_WSCRATCH, oak::util::W0, oak::util::W1);
+		oakAsm->MSUB(oak::util::W2, OAK_WSCRATCH, oak::util::W1, oak::util::W0);
+		oakAsm->ASR(OAK_WSCRATCH2, oak::util::W0, 31);
+		oakAsm->ORN(OAK_WSCRATCH2, oak::util::WZR, OAK_WSCRATCH2, oak::util::LSL, 1);
+		oakAsm->CMP(oak::util::W1, 0);
+		oakAsm->CSEL(oak::util::W0, OAK_WSCRATCH, OAK_WSCRATCH2, oak::Cond::NE);
 	}
 	else
 	{
-		oakAsm->MOV(oak::util::W0, 0xffffffffu);
+		oakAsm->UDIV(OAK_WSCRATCH, oak::util::W0, oak::util::W1);
+		oakAsm->MSUB(oak::util::W2, OAK_WSCRATCH, oak::util::W1, oak::util::W0);
+		oakAsm->CMP(oak::util::W1, 0);
+		oakAsm->CSINV(oak::util::W0, OAK_WSCRATCH, oak::util::WZR, oak::Cond::NE);
 	}
-	oak::Label end2;
-	oakAsm->B(end2);
-
-	oakAsm->l(cont3);
-
-	oakAsm->MOV(oak::util::W4, oak::util::W0);
-	if constexpr (Signed)
-	{
-		oakAsm->SDIV(oak::util::W0, oak::util::W4, oak::util::W1);
-	}
-	else
-	{
-		oakAsm->UDIV(oak::util::W0, oak::util::W4, oak::util::W1);
-	}
-	oakAsm->MSUB(oak::util::W2, oak::util::W0, oak::util::W1, oak::util::W4);
-
-	if constexpr (Signed)
-		oakAsm->l(end1);
-	oakAsm->l(end2);
 
 	recEndOaknutEmit();
 
@@ -656,36 +624,12 @@ static void recDIV1_safe_emit_oaknut()
 	recMoveGPRtoOakW(oak::util::W1, _Rt_);
 	recMoveGPRtoOakW(oak::util::W0, _Rs_);
 
-	oak::Label end1;
-	oak::Label not_overflow;
-	oakAsm->MOV(oak::util::W4, 0x80000000u);
-	oakAsm->CMP(oak::util::W0, oak::util::W4);
-	oakAsm->B(oak::Cond::NE, not_overflow);
-	oakAsm->MOV(oak::util::W4, 0xffffffffu);
-	oakAsm->CMP(oak::util::W1, oak::util::W4);
-	oakAsm->B(oak::Cond::NE, not_overflow);
-	oakAsm->MOV(oak::util::W2, 0);
-	oakAsm->B(end1);
-
-	oakAsm->l(not_overflow);
-
-	oak::Label cont3;
-	oakAsm->CBNZ(oak::util::W1, cont3);
-	oakAsm->MOV(oak::util::W2, oak::util::W0);
-	oakAsm->ASR(oak::util::W0, oak::util::W0, 31);
-	oakAsm->LSL(oak::util::W0, oak::util::W0, 1);
-	oakAsm->MVN(oak::util::W0, oak::util::W0);
-	oak::Label end2;
-	oakAsm->B(end2);
-
-	oakAsm->l(cont3);
-
-	oakAsm->MOV(oak::util::W4, oak::util::W0);
-	oakAsm->SDIV(oak::util::W0, oak::util::W4, oak::util::W1);
-	oakAsm->MSUB(oak::util::W2, oak::util::W0, oak::util::W1, oak::util::W4);
-
-	oakAsm->l(end1);
-	oakAsm->l(end2);
+	oakAsm->SDIV(OAK_WSCRATCH, oak::util::W0, oak::util::W1);
+	oakAsm->MSUB(oak::util::W2, OAK_WSCRATCH, oak::util::W1, oak::util::W0);
+	oakAsm->ASR(OAK_WSCRATCH2, oak::util::W0, 31);
+	oakAsm->ORN(OAK_WSCRATCH2, oak::util::WZR, OAK_WSCRATCH2, oak::util::LSL, 1);
+	oakAsm->CMP(oak::util::W1, 0);
+	oakAsm->CSEL(oak::util::W0, OAK_WSCRATCH, OAK_WSCRATCH2, oak::Cond::NE);
 
 	oakAsm->SXTW(oak::util::X0, oak::util::W0);
 	oakStore64(oak::util::X0, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, cpuRegs.LO.UD[1]))});
