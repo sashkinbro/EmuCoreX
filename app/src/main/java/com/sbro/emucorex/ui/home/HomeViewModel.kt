@@ -105,7 +105,11 @@ data class HomeUiState(
     val isProProductAvailable: Boolean = false,
     val isProPurchaseInProgress: Boolean = false,
     val proPurchaseMessageResId: Int? = null
-)
+) {
+    /** Whether the covers of the PS2 mode are on the screen; without games or a BIOS the usual screen asks for them, menu and all. */
+    val showsShelf: Boolean
+        get() = libraryViewMode == HomeLibraryViewMode.SHELF && (isBootstrapping || isLoading || (gameFolderSet && biosValid))
+}
 
 private data class DeferredLibraryScan(
     val rootPaths: List<String>,

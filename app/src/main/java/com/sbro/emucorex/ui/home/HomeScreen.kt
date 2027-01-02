@@ -278,7 +278,7 @@ fun HomeScreen(
     }
     val isTabletClass = configuration.smallestScreenWidthDp >= 600
     val isWide = isTabletClass && windowMetrics.widthDp >= 900
-    val isShelfView = uiState.libraryViewMode == HomeLibraryViewMode.SHELF
+    val isShelfView = uiState.showsShelf
     val topInset = if (isShelfView) 0.dp else appScreenTopPadding()
     val bottomInset = if (isShelfView) 0.dp else WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val horizontalSystemBarPadding = if (isShelfView) PaddingValues(0.dp) else navigationBarsHorizontalPaddingValues()
