@@ -3,6 +3,25 @@
 
 package com.sbro.emucorex.ui.playtime
 
+import kotlinx.coroutines.flow.collectLatest
+import com.sbro.emucorex.ui.common.turn
+import com.sbro.emucorex.ui.common.SwipedPages
+import com.sbro.emucorex.ui.common.SwipedPageList
+import com.sbro.emucorex.ui.common.ProvideGamepadShoulderActions
+import com.sbro.emucorex.ui.common.PagedTabsState
+import com.sbro.emucorex.ui.common.CollapsingHeaderState
+import com.sbro.emucorex.ui.common.CollapsingHeaderLayout
+import com.sbro.emucorex.core.LocalTvUiEnvironment
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -96,7 +115,16 @@ fun PlayTimeScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
     LaunchedEffect(focus) { viewModel.open(focus) }
+    PlayTimeContent(uiState, onBackClick, viewModel::refresh, viewModel::selectGame)
+}
 
+@Composable
+internal fun PlayTimeContent(
+    uiState: PlayTimeUiState,
+    onBackClick: () -> Unit,
+    onRefresh: () -> Unit,
+    onSelect: (String?) -> Unit
+) {
     val bottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     BoxWithConstraints(
         modifier = Modifier
@@ -105,106 +133,199 @@ fun PlayTimeScreen(
             .padding(navigationBarsHorizontalPaddingValues())
     ) {
         val wide = maxWidth >= WideContentWidth
+        val padding = PaddingValues(bottom = 28.dp + bottomInset)
+        val topBar = @Composable {
+            PlayTimeTopBar(
+                source = uiState.source.takeUnless { uiState.isLoading },
+                refreshing = uiState.isRefreshing,
+                onBackClick = onBackClick,
+                onRefresh = onRefresh
+            )
+        }
+        if (!uiState.isLoading && uiState.games.isNotEmpty() && !LocalTvUiEnvironment.current.enabled) {
+            PlayTimePages(uiState, wide, padding, onSelect, topBar)
+            return@BoxWithConstraints
+        }
         FadingLazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(bottom = 28.dp + bottomInset),
+            contentPadding = padding,
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            item(key = "top_bar") {
-                PlayTimeTopBar(
-                    source = uiState.source.takeUnless { uiState.isLoading },
-                    refreshing = uiState.isRefreshing,
-                    onBackClick = onBackClick,
-                    onRefresh = viewModel::refresh
-                )
-            }
+            item(key = "top_bar") { topBar() }
             if (uiState.isLoading) {
                 item(key = "skeleton") { PlayTimeSkeleton(wide = wide) }
                 return@FadingLazyColumn
             }
             if (uiState.games.isNotEmpty()) {
                 item(key = "selector") {
-                    GameSelector(
-                        games = uiState.games,
-                        selectedGameKey = uiState.selectedGameKey,
-                        onSelect = viewModel::selectGame
-                    )
+                    GameSelector(games = uiState.games, selectedGameKey = uiState.selectedGameKey, onSelect = onSelect)
                 }
             }
-            item(key = "summary") {
-                SummaryRow(uiState = uiState, modifier = Modifier.padding(horizontal = ScreenHorizontalPadding))
-            }
-            if (uiState.source == PlayTimeSource.DeviceFallback) {
-                item(key = "fallback") {
-                    NoticeRow(
-                        icon = Icons.Rounded.CloudOff,
-                        text = stringResource(R.string.play_time_source_fallback),
-                        modifier = Modifier.padding(horizontal = ScreenHorizontalPadding)
-                    )
-                }
-            }
+            playTimeItems(uiState, wide)
+        }
+    }
+}
 
-            val selected = uiState.selectedGame
-            val selectedHasTime = selected == null || selected.totalMs > 0L
-            if (!uiState.hasAnyPlayTime || !selectedHasTime) {
-                item(key = "empty") {
-                    EmptyPlayTimeCard(
-                        body = stringResource(
-                            if (selected == null) R.string.play_time_no_sessions_body else R.string.play_time_no_game_sessions_body
-                        ),
-                        modifier = Modifier.padding(horizontal = ScreenHorizontalPadding)
-                    )
-                }
-                return@FadingLazyColumn
-            }
-
-            if (selected == null) {
-                item(key = "charts") {
-                    ChartsBlock(
-                        days = uiState.days,
-                        games = uiState.games.filter { it.totalMs > 0L }.take(6),
-                        wide = wide,
-                        modifier = Modifier.padding(horizontal = ScreenHorizontalPadding)
-                    )
-                }
-            }
-
-            val sessions = uiState.visibleSessions.take(MAX_SESSIONS)
-            item(key = "sessions_header") {
-                SectionHeader(
-                    title = stringResource(R.string.play_time_recent_sessions),
-                    // Only a device-only log needs the hint; profile sessions cover every device.
-                    note = if (uiState.source == PlayTimeSource.Profile && !uiState.hasProfileSessions) {
-                        stringResource(R.string.play_time_device_sessions_note)
-                    } else {
-                        null
-                    },
-                    modifier = Modifier.padding(horizontal = ScreenHorizontalPadding)
+/** All the games together and every game are pages side by side, swiped as the tabs of the settings are. */
+@Composable
+private fun PlayTimePages(
+    uiState: PlayTimeUiState,
+    wide: Boolean,
+    padding: PaddingValues,
+    onSelect: (String?) -> Unit,
+    topBar: @Composable () -> Unit
+) {
+    val keys = remember(uiState.games) { listOf(ALL_GAMES) + uiState.games.map { it.gameKey } }
+    val pages = rememberSaveable(saver = playTimePagesSaver(keys)) { PlayTimePagesState(keys, uiState.selectedGameKey ?: ALL_GAMES) }
+    val tabs = pages.tabs
+    val scope = rememberCoroutineScope()
+    val select = rememberUpdatedState(onSelect)
+    val chosenCard = remember { FocusRequester() }
+    LaunchedEffect(keys) { tabs.update(keys) }
+    LaunchedEffect(pages) {
+        var open = tabs.settled
+        snapshotFlow { tabs.settled }.collectLatest { key ->
+            select.value(key.takeUnless { it == ALL_GAMES })
+            if (key == open) return@collectLatest
+            open = key
+            tabs.rewindOthers(key)
+            // The new page is at its top, and above it is the row that says which game it is.
+            pages.bar.comeBack()
+        }
+    }
+    ProvideGamepadShoulderActions(
+        onPrevious = { tabs.turn(-1, scope, chosenCard) },
+        onNext = { tabs.turn(1, scope, chosenCard) }
+    )
+    CollapsingHeaderLayout(
+        state = pages.bar,
+        list = { tabs.list(tabs.current) },
+        modifier = Modifier.fillMaxSize(),
+        bar = {
+            Column(Modifier.padding(bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                topBar()
+                GameSelector(
+                    games = uiState.games,
+                    selectedGameKey = tabs.current.takeUnless { it == ALL_GAMES },
+                    onSelect = { tabs.goTo(it ?: ALL_GAMES, scope) },
+                    selectedFocus = chosenCard
                 )
             }
-            if (sessions.isEmpty()) {
-                item(key = "sessions_empty") {
-                    NoticeRow(
-                        icon = Icons.Rounded.PhoneAndroid,
-                        text = stringResource(R.string.play_time_no_device_sessions),
-                        modifier = Modifier.padding(horizontal = ScreenHorizontalPadding)
-                    )
+        },
+        strip = {},
+        pages = {
+            SwipedPages(tabs) { key, modifier ->
+                val state = remember(uiState, key) { uiState.copy(selectedGameKey = key.takeUnless { it == ALL_GAMES }) }
+                // A game that is gone after a refresh: its page is taken away in the next moment.
+                if (key == ALL_GAMES || state.selectedGame != null) {
+                    SwipedPageList(
+                        list = tabs.list(key),
+                        modifier = modifier,
+                        contentPadding = padding,
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                    ) { playTimeItems(state, wide) }
                 }
+            }
+        }
+    )
+}
+
+/** The page of all the games; a game's key is never empty. */
+private const val ALL_GAMES = ""
+
+/** The page that is open, where it stands and how much of the bar is away; outlives a turn of the screen. */
+@Stable
+internal class PlayTimePagesState(keys: List<String>, open: String, scroll: IntArray? = null, barGone: Float = 0f) {
+    val tabs = PagedTabsState(keys, open.takeIf { it in keys } ?: keys.first(), scroll)
+    val bar = CollapsingHeaderState(barGone)
+}
+
+private fun playTimePagesSaver(keys: List<String>) = Saver<PlayTimePagesState, ArrayList<Any>>(
+    save = { state ->
+        val open = state.tabs.aimedAt
+        val list = state.tabs.list(open)
+        arrayListOf(open, list.firstVisibleItemIndex, list.firstVisibleItemScrollOffset, state.bar.gone)
+    },
+    restore = { saved ->
+        val open = saved[0] as String
+        if (open in keys) PlayTimePagesState(keys, open, intArrayOf(saved[1] as Int, saved[2] as Int), saved[3] as Float) else null
+    }
+)
+
+/** What is under the row of games: the whole of [state], or its chosen game. */
+private fun LazyListScope.playTimeItems(state: PlayTimeUiState, wide: Boolean) {
+    item(key = "summary") {
+        SummaryRow(uiState = state, modifier = Modifier.padding(horizontal = ScreenHorizontalPadding))
+    }
+    if (state.source == PlayTimeSource.DeviceFallback) {
+        item(key = "fallback") {
+            NoticeRow(
+                icon = Icons.Rounded.CloudOff,
+                text = stringResource(R.string.play_time_source_fallback),
+                modifier = Modifier.padding(horizontal = ScreenHorizontalPadding)
+            )
+        }
+    }
+
+    val selected = state.selectedGame
+    val selectedHasTime = selected == null || selected.totalMs > 0L
+    if (!state.hasAnyPlayTime || !selectedHasTime) {
+        item(key = "empty") {
+            EmptyPlayTimeCard(
+                body = stringResource(
+                    if (selected == null) R.string.play_time_no_sessions_body else R.string.play_time_no_game_sessions_body
+                ),
+                modifier = Modifier.padding(horizontal = ScreenHorizontalPadding)
+            )
+        }
+        return
+    }
+
+    if (selected == null) {
+        item(key = "charts") {
+            ChartsBlock(
+                days = state.days,
+                games = state.games.filter { it.totalMs > 0L }.take(6),
+                wide = wide,
+                modifier = Modifier.padding(horizontal = ScreenHorizontalPadding)
+            )
+        }
+    }
+
+    val sessions = state.visibleSessions.take(MAX_SESSIONS)
+    item(key = "sessions_header") {
+        SectionHeader(
+            title = stringResource(R.string.play_time_recent_sessions),
+            // Only a device-only log needs the hint; profile sessions cover every device.
+            note = if (state.source == PlayTimeSource.Profile && !state.hasProfileSessions) {
+                stringResource(R.string.play_time_device_sessions_note)
             } else {
-                val columns = if (wide) 2 else 1
-                items(sessions.chunked(columns), key = { row -> row.first().id }) { row ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = ScreenHorizontalPadding),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        row.forEach { session ->
-                            SessionRow(session = session, modifier = Modifier.weight(1f))
-                        }
-                        repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
-                    }
+                null
+            },
+            modifier = Modifier.padding(horizontal = ScreenHorizontalPadding)
+        )
+    }
+    if (sessions.isEmpty()) {
+        item(key = "sessions_empty") {
+            NoticeRow(
+                icon = Icons.Rounded.PhoneAndroid,
+                text = stringResource(R.string.play_time_no_device_sessions),
+                modifier = Modifier.padding(horizontal = ScreenHorizontalPadding)
+            )
+        }
+    } else {
+        val columns = if (wide) 2 else 1
+        items(sessions.chunked(columns), key = { row -> row.first().id }) { row ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = ScreenHorizontalPadding),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                row.forEach { session ->
+                    SessionRow(session = session, modifier = Modifier.weight(1f))
                 }
+                repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
     }
@@ -257,11 +378,12 @@ private fun PlayTimeTopBar(
 private fun GameSelector(
     games: List<PlayTimeGameEntry>,
     selectedGameKey: String?,
-    onSelect: (String?) -> Unit
+    onSelect: (String?) -> Unit,
+    selectedFocus: FocusRequester = remember { FocusRequester() }
 ) {
     val listState = rememberLazyListState()
+    var focused by remember { mutableStateOf(false) }
     // A TV starts at the game the page was opened for.
-    val selectedFocus = remember { FocusRequester() }
     val selectedShown by remember(selectedGameKey) {
         derivedStateOf { selectedGameKey == null || listState.layoutInfo.visibleItemsInfo.any { it.key == selectedGameKey } }
     }
@@ -269,7 +391,9 @@ private fun GameSelector(
     fun Modifier.chosen(chosen: Boolean) = if (chosen) tvChosen(true).focusRequester(selectedFocus) else this
     LaunchedEffect(selectedGameKey, games.size) {
         val index = games.indexOfFirst { it.gameKey == selectedGameKey }
-        if (index >= 0) listState.animateScrollToItem(index + 1) else listState.scrollToItem(0)
+        if (index >= 0) listState.animateScrollToItem(index + 1) else listState.animateScrollToItem(0)
+        // With keys the frame goes along with the choice.
+        if (focused) runCatching { selectedFocus.requestFocus() }
     }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         SectionHeader(
@@ -277,7 +401,7 @@ private fun GameSelector(
             modifier = Modifier.padding(horizontal = ScreenHorizontalPadding)
         )
         FadingLazyRow(
-            modifier = Modifier.tvFocusGroup(),
+            modifier = Modifier.onFocusChanged { focused = it.hasFocus }.tvFocusGroup(),
             state = listState,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically,
