@@ -831,6 +831,7 @@ struct EcxConfig
 					DisableAsyncTFXCompile : 1,
 					DisableFramebufferFetch : 1,
 					DisableVertexShaderExpand : 1,
+					DisableVKCommandThread : 1,
 					SkipDuplicateFrames : 1,
 					OsdShowSpeed : 1,
 					OsdShowFPS : 1,

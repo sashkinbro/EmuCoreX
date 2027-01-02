@@ -4036,7 +4036,8 @@ bool GSDeviceVK::CreateDeviceAndSwapChain()
 	if (!CreateAllocator() || !CreateGlobalDescriptorPool() || !CreateCommandBuffers())
 		return false;
 	StartPoolRecycler();
-	Vulkan::CommandThread::Start();
+	if (!GSConfig.DisableVKCommandThread)
+		Vulkan::CommandThread::Start();
 
 	VKShaderCache::Create();
 
@@ -7830,6 +7831,8 @@ VkPipeline GSDeviceVK::GetTFXPipeline(const PipelineSelector& p)
 			m_hot_tfx_pipelines.Insert(p, it->second);
 			return it->second;
 		}
+		if (m_failed_tfx_pipelines.find(p) != m_failed_tfx_pipelines.end())
+			return VK_NULL_HANDLE;
 	}
 
 	VkPipeline pipeline = TakePrecompiledTFXPipeline(p);
@@ -7846,6 +7849,12 @@ VkPipeline GSDeviceVK::GetTFXPipeline(const PipelineSelector& p)
 		PublishTFXPipeline(p, CreateTFXPipelineWithCache(p, VK_NULL_HANDLE, true));
 	if (pipeline != VK_NULL_HANDLE)
 		RecordTFXPipelineKey(p);
+	else
+	{
+		std::lock_guard lock(m_tfx_pipelines_mutex);
+		if (m_failed_tfx_pipelines.size() < 256)
+			m_failed_tfx_pipelines.insert(p);
+	}
 	m_hot_tfx_pipelines.Insert(p, pipeline);
 
 	// Persist the pipeline cache every N new compiles so an OOM-kill or crash mid-session does
@@ -9370,6 +9379,7 @@ void GSDeviceVK::DestroyTFXPreparationDevice()
 				vkDestroyPipeline(m_device, entry.second, nullptr);
 		}
 		m_tfx_pipelines.clear();
+		m_failed_tfx_pipelines.clear();
 		for (auto& entry : m_tfx_fragment_shaders)
 		{
 			if (entry.second != VK_NULL_HANDLE)

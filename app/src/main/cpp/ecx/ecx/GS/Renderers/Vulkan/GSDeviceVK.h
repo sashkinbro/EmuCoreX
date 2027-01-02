@@ -797,6 +797,7 @@ private:
 	std::unordered_map<GSHWDrawConfig::PSSelector, VkShaderModule, GSHWDrawConfig::PSSelectorHash>
 		m_tfx_fragment_shaders;
 	std::unordered_map<PipelineSelector, VkPipeline, PipelineSelectorHash> m_tfx_pipelines;
+	std::unordered_set<PipelineSelector, PipelineSelectorHash> m_failed_tfx_pipelines;
 	// GS-thread cache only; the shared pipeline map remains protected for compile workers.
 	struct TFXPipelineCache
 	{

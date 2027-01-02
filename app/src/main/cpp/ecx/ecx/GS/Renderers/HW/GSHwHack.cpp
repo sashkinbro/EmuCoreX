@@ -1181,7 +1181,9 @@ bool GSHwHack::OI_SonicUnleashed(GSRendererHW& r, GSTexture* rt, GSTexture* ds, 
 				std::max(rt_again->m_unscaled_size.y, src->m_unscaled_size.y));
 			rt_again->ResizeTexture(new_size.x, new_size.y);
 			rt = rt_again->m_texture;
-			rt_size = new_size * GSVector2i(src->GetScale());
+			rt_size = GSVector2i(
+				static_cast<int>(std::lround(new_size.x * src->GetScale())),
+				static_cast<int>(std::lround(new_size.y * src->GetScale())));
 			rt_again->UpdateDrawn(GSVector4i::loadh(new_size));
 		}
 	}

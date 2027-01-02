@@ -746,6 +746,7 @@ EcxConfig::GSOptions::GSOptions()
 	DisableAsyncTFXCompile = false;
 	DisableFramebufferFetch = false;
 	DisableVertexShaderExpand = false;
+	DisableVKCommandThread = false;
 	SkipDuplicateFrames = true;
 	OsdMessagesPos = OsdOverlayPos::TopLeft;
 	OsdPerformancePos = OsdOverlayPos::TopRight;
@@ -975,6 +976,7 @@ bool EcxConfig::GSOptions::RestartOptionsAreEqual(const GSOptions& right) const
 		   OpEqu(DisableAsyncTFXCompile) &&
 		   OpEqu(DisableFramebufferFetch) &&
 		   OpEqu(DisableVertexShaderExpand) &&
+		   OpEqu(DisableVKCommandThread) &&
 		   OpEqu(OverrideTextureBarriers) &&
 		   OpEqu(DepthFeedbackMode) &&
 		   OpEqu(HWAA1) &&
@@ -1044,6 +1046,7 @@ void EcxConfig::GSOptions::LoadSave(SettingsWrapper& wrap)
 	SettingsWrapBitBool(DisableAsyncTFXCompile);
 	SettingsWrapBitBool(DisableFramebufferFetch);
 	SettingsWrapBitBool(DisableVertexShaderExpand);
+	SettingsWrapBitBool(DisableVKCommandThread);
 	SettingsWrapBitBool(SkipDuplicateFrames);
 	SettingsWrapBitBool(OsdShowSpeed);
 	SettingsWrapBitBool(OsdShowFPS);

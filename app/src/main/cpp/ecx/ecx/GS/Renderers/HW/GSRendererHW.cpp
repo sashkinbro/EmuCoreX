@@ -5172,11 +5172,15 @@ void GSRendererHW::Draw()
 				const u32 horizontal_size = std::max(rt->m_unscaled_size.x, ds->m_unscaled_size.x);
 				const u32 vertical_size = std::max(rt->m_unscaled_size.y, ds->m_unscaled_size.y);
 
-				GSVector4i dRect = GSVector4i(horizontal_offset * ds->m_scale, vertical_offset * ds->m_scale, (horizontal_offset + (ds->m_unscaled_size.x - z_horizontal_offset)) * ds->m_scale, (vertical_offset + (ds->m_unscaled_size.y - z_vertical_offset)) * ds->m_scale);
+				GSVector4i dRect = GSVector4i(
+					static_cast<int>(std::lround(horizontal_offset * ds->m_scale)),
+					static_cast<int>(std::lround(vertical_offset * ds->m_scale)),
+					static_cast<int>(std::lround((horizontal_offset + (ds->m_unscaled_size.x - z_horizontal_offset)) * ds->m_scale)),
+					static_cast<int>(std::lround((vertical_offset + (ds->m_unscaled_size.y - z_vertical_offset)) * ds->m_scale)));
 
 				// Size here should match whichever is biggest, since that's probably what's going to happen with it further down.
-				const int new_height = std::min(2048, std::max(t_size.y, static_cast<int>(vertical_size))) * ds->m_scale;
-				const int new_width = std::min(2048, std::max(t_size.x, static_cast<int>(horizontal_size))) * ds->m_scale;
+				const int new_height = static_cast<int>(std::lround(std::min(2048, std::max(t_size.y, static_cast<int>(vertical_size))) * ds->m_scale));
+				const int new_width = static_cast<int>(std::lround(std::min(2048, std::max(t_size.x, static_cast<int>(horizontal_size))) * ds->m_scale));
 
 				if (GSTexture* tex = g_gs_device->CreateDepthStencil(new_width, new_height, true))
 				{
@@ -5187,7 +5191,11 @@ void GSRendererHW::Draw()
 					if (restricted_copy)
 					{
 						// m_r already has horizontal_offset (rt offset) applied)
-						dRect = GSVector4i(m_r.x * ds->m_scale, m_r.y * ds->m_scale, ((1 + m_r.z) * ds->m_scale), ((1 + m_r.w) * ds->m_scale));
+						dRect = GSVector4i(
+							static_cast<int>(std::lround(m_r.x * ds->m_scale)),
+							static_cast<int>(std::lround(m_r.y * ds->m_scale)),
+							static_cast<int>(std::lround((1 + m_r.z) * ds->m_scale)),
+							static_cast<int>(std::lround((1 + m_r.w) * ds->m_scale)));
 						sRect = GSVector4(static_cast<float>((m_r.x - horizontal_offset) + z_horizontal_offset) / static_cast<float>(ds->m_unscaled_size.x), static_cast<float>((m_r.y - vertical_offset) + z_vertical_offset) / static_cast<float>(ds->m_unscaled_size.y), (static_cast<float>((m_r.z - horizontal_offset) + z_horizontal_offset) + 1.0f) / static_cast<float>(ds->m_unscaled_size.x), (static_cast<float>((m_r.w - vertical_offset) + z_vertical_offset) + 1.0f) / static_cast<float>(ds->m_unscaled_size.y));
 					}
 
@@ -5225,8 +5233,10 @@ void GSRendererHW::Draw()
 		if (ds && ds->m_scale != target_scale)
 		{
 			const GSVector2i unscaled_size(ds->m_unscaled_size.x, ds->m_unscaled_size.y);
+			const int scaled_w = static_cast<int>(std::lround(ds->m_unscaled_size.x * target_scale));
+			const int scaled_h = static_cast<int>(std::lround(ds->m_unscaled_size.y * target_scale));
 			ds->m_scale = 1;
-			ds->ResizeTexture(ds->m_unscaled_size.x * target_scale, ds->m_unscaled_size.y * target_scale, true, true, GSVector4i::loadh(ds->m_unscaled_size * target_scale));
+			ds->ResizeTexture(scaled_w, scaled_h, true, true, GSVector4i(0, 0, scaled_w, scaled_h));
 			// Slightly abusing the texture resize.
 			ds->m_scale = target_scale;
 			ds->m_unscaled_size = unscaled_size;
@@ -5669,7 +5679,19 @@ void GSRendererHW::Draw()
 
 		// We still need to make sure the dimensions of the targets match.
 		// Limit new size to 2048, the GS can't address more than this so may avoid some bugs/crashes.
-		GSVector2i ds_size = m_using_temp_z ? GSVector2i(g_texture_cache->GetTemporaryZ()->GetSize() / ds->m_scale) : (ds ? ds->m_unscaled_size : GSVector2i(0,0));
+		// P-8: divide in float so fractional scales (1.25x/1.5x/1.75x) do not truncate and <1x never divides by zero.
+		GSVector2i ds_size = GSVector2i(0, 0);
+		if (m_using_temp_z && ds && ds->m_scale > 0.0f)
+		{
+			const GSVector2i tz_size = g_texture_cache->GetTemporaryZ()->GetSize();
+			ds_size = GSVector2i(
+				static_cast<int>(std::lround(static_cast<float>(tz_size.x) / ds->m_scale)),
+				static_cast<int>(std::lround(static_cast<float>(tz_size.y) / ds->m_scale)));
+		}
+		else if (ds)
+		{
+			ds_size = ds->m_unscaled_size;
+		}
 
 		const int new_w = std::min(2048, std::max(new_size.x, std::max(rt ? rt->m_unscaled_size.x : 0, ds ? ds_size.x : 0)));
 		const int new_h = std::min(2048, std::max(new_size.y, std::max(rt ? rt->m_unscaled_size.y : 0, ds ? ds_size.y : 0)));
@@ -11441,7 +11463,10 @@ __ri void GSRendererHW::DrawPrims(GSTextureCache::Target* rt, GSTextureCache::Ta
 		m_conf.ps.rta_source_correction = 1;
 
 	if (req_src_update && tex->m_texture != rt->m_texture)
+	{
 		tex->m_texture = rt->m_texture;
+		m_conf.tex = rt->m_texture;
+	}
 
 	if (rt)
 	{
@@ -12539,8 +12564,15 @@ void GSRendererHW::ClearGSLocalMemory(const GSOffset& off, const GSVector4i& r, 
 	}
 	else if (format == GSLocalMemory::PSM_FMT_16)
 	{
-		converted_mask = ((drawing_mask >> 16) & 0x8000) | ((drawing_mask >> 9) & 0x7C00) |
-		                 ((drawing_mask >> 6) & 0x7E0) | ((drawing_mask >> 3) & 0x1F);
+		if (GSLocalMemory::m_psm[psm].depth)
+		{
+			converted_mask = static_cast<u16>(drawing_mask & 0xFFFFu);
+		}
+		else
+		{
+			converted_mask = ((drawing_mask >> 16) & 0x8000) | ((drawing_mask >> 9) & 0x7C00) |
+			                 ((drawing_mask >> 6) & 0x3E0) | ((drawing_mask >> 3) & 0x1F);
+		}
 		if (converted_mask == 0xFFFFu)
 			return;
 	}
@@ -12567,8 +12599,11 @@ void GSRendererHW::ClearGSLocalMemory(const GSOffset& off, const GSVector4i& r, 
 		}
 		else if (format == GSLocalMemory::PSM_FMT_16)
 		{
-			const u16 converted_color = (((vert_color >> 16) & 0x8000) | ((vert_color >> 9) & 0x7C00) |
-			                            ((vert_color >> 6) & 0x7E0) | ((vert_color >> 3) & 0x1F)) & ~converted_mask;
+			const u16 raw_color = GSLocalMemory::m_psm[psm].depth
+				? static_cast<u16>(vert_color & 0xFFFFu)
+				: static_cast<u16>(((vert_color >> 16) & 0x8000) | ((vert_color >> 9) & 0x7C00) |
+				                   ((vert_color >> 6) & 0x3E0) | ((vert_color >> 3) & 0x1F));
+			const u16 converted_color = raw_color & ~converted_mask;
 			keep = converted_mask * 0x10001u;
 			color = converted_color * 0x10001u;
 		}
@@ -12622,7 +12657,11 @@ void GSRendererHW::ClearGSLocalMemory(const GSOffset& off, const GSVector4i& r, 
 	}
 	else if (format == GSLocalMemory::PSM_FMT_16)
 	{
-		const u16 converted_color = (((vert_color >> 16) & 0x8000) | ((vert_color >> 9) & 0x7C00) | ((vert_color >> 6) & 0x7E0) | ((vert_color >> 3) & 0x1F)) & ~converted_mask;
+		const u16 raw_color = GSLocalMemory::m_psm[psm].depth
+			? static_cast<u16>(vert_color & 0xFFFFu)
+			: static_cast<u16>(((vert_color >> 16) & 0x8000) | ((vert_color >> 9) & 0x7C00) |
+			                   ((vert_color >> 6) & 0x3E0) | ((vert_color >> 3) & 0x1F));
+		const u16 converted_color = raw_color & ~converted_mask;
 
 		// Based on WritePixel16
 		u16* vm = m_mem.vm16();
@@ -12698,6 +12737,10 @@ bool GSRendererHW::OI_BlitFMV(GSTextureCache::Target* _rt, GSTextureCache::Sourc
 				g_gs_device->StretchRectAuto(tex->m_texture, sRect, rt, dRect, BilnIf(m_vt.IsRealLinear()));
 				g_gs_device->CopyRect(rt, tex->m_texture, r_full_new, 0, 0);
 				g_gs_device->Recycle(rt);
+			}
+			else
+			{
+				g_gs_device->Recycle(temp_tex);
 			}
 
 			// Copy back the texture into the GS mem. I don't know why but it will be
