@@ -69,7 +69,7 @@ void VULocalEbitTargetTests()
             NOP_L, NOP_U,
             NOP_L, NOP_U,
             NOP_L, NOP_U,
-            (0x20u << 25) | 6u, NOP_U, // unconditional branch to next block
+            (0x20u << 25) | 1u, NOP_U, // unconditional branch to next block
             NOP_L, NOP_U,
             // Next block has no MAC-writing upper ops before E-bit.
             NOP_L, NOP_U | 0x40000000u,

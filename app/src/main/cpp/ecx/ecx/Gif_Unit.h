@@ -346,15 +346,25 @@ struct Gif_Path
 	void RealignPacket()
 	{
 		GUNIT_LOG("Path Buffer: Realigning packet!");
-		// P-4: hand off already-parsed MTVU bytes before shifting or waiting for room,
-		// so a single >8 MiB VU1 program cannot wedge or overrun the ring.
-		if (isMTVU() && gsPack.size > 0)
-			FlushPartialPacketMTVU();
 		s32 offset = curOffset - gsPack.size;
 		s32 sizeToAdd = curSize - offset;
 		s32 intersect = sizeToAdd - offset;
 		if (intersect < 0)
 			intersect = 0;
+		auto recompute = [&]() {
+			offset = curOffset - gsPack.size;
+			sizeToAdd = curSize - offset;
+			intersect = sizeToAdd - offset;
+			if (intersect < 0)
+				intersect = 0;
+		};
+		// P-4: only flush partial when MTGS has drained all prior packets (readAmount == 0),
+		// so normal packets are never split and >8 MiB single VU1 programs cannot deadlock.
+		if (isMTVU() && gsPack.size > 0 && offset == 0 && curSize >= buffLimit && readAmount.Load() == 0) [[unlikely]]
+		{
+			FlushPartialPacketMTVU();
+			recompute();
+		}
 		const s32 needed = sizeToAdd - intersect;
 		if ((offset - (mtvu.cachedReadAmount + gsPack.readAmount)) < needed) [[unlikely]]
 		{
@@ -362,10 +372,22 @@ struct Gif_Path
 			{
 				const s32 ra = readAmount.Load();
 				mtvu.cachedReadAmount = ra;
-				if ((offset - (ra + gsPack.readAmount)) >= needed)
+				const s32 freshNeeded = sizeToAdd - intersect;
+				if ((offset - (ra + gsPack.readAmount)) >= freshNeeded)
 					break;
+				if (isMTVU() && gsPack.size > 0 && ra == 0)
+				{
+					FlushPartialPacketMTVU();
+					recompute();
+					continue;
+				}
 				mtgsReadWait();
 			}
+		}
+		if (isMTVU() && gsPack.size > 0 && offset == 0 && curSize >= buffLimit && readAmount.Load() == 0) [[unlikely]]
+		{
+			FlushPartialPacketMTVU();
+			recompute();
 		}
 		if (offset < (s32)buffLimit)
 		{ // Needed for correct readAmount values
@@ -404,19 +426,19 @@ struct Gif_Path
 		};
 		if (!hasRoom(mtvu.cachedReadAmount)) [[unlikely]]
 		{
-			if (isMTVU() && gsPack.size > 0)
-				FlushPartialPacketMTVU();
-			const s32 freshOffset = curOffset - gsPack.size;
-			auto freshHasRoom = [&](s32 readAmt) {
-				const s32 readPos = freshOffset - (readAmt + gsPack.readAmount);
-				return (readPos >= 0) || (((s32)buffLimit + readPos) > ((s32)curSize + (s32)size));
-			};
 			for (;;)
 			{
 				const s32 ra = readAmount.Load();
 				mtvu.cachedReadAmount = ra;
-				if (freshHasRoom(ra))
+				const s32 curOff = curOffset - gsPack.size;
+				const s32 readPos = curOff - (ra + gsPack.readAmount);
+				if ((readPos >= 0) || (((s32)buffLimit + readPos) > ((s32)curSize + (s32)size)))
 					break;
+				if (isMTVU() && gsPack.size > 0 && ra == 0)
+				{
+					FlushPartialPacketMTVU();
+					continue;
+				}
 				mtgsReadWait(); // Let MTGS run to free up buffer space
 			}
 		}

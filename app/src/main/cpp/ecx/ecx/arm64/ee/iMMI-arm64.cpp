@@ -1942,12 +1942,13 @@ static void recPDIVBW_emit_oaknut(int loreg, int hireg, int sreg, int treg, bool
 {
 	recBeginOaknutEmit();
 	mmi2LoadSignedHalfSource_emit_oaknut(oak::util::W1, treg, 0, rt_zero);
-	oakAsm->MOV(OAK_WSCRATCH, oak::util::W1);
+	// Keep divisor in W4: mmi2SignedWordDiv_emit_oaknut() uses OAK_WSCRATCH/OAK_WSCRATCH2.
+	oakAsm->MOV(oak::util::W4, oak::util::W1);
 
 	for (int lane = 0; lane < 4; lane++)
 	{
 		mmi2LoadWordSource_emit_oaknut(oak::util::W0, sreg, lane, rs_zero);
-		oakAsm->MOV(oak::util::W1, OAK_WSCRATCH);
+		oakAsm->MOV(oak::util::W1, oak::util::W4);
 		mmi2SignedWordDiv_emit_oaknut();
 		oakAsm->MOV(oakQRegister(loreg).Selem()[lane], oak::util::W0);
 		oakAsm->MOV(oakQRegister(hireg).Selem()[lane], oak::util::W2);

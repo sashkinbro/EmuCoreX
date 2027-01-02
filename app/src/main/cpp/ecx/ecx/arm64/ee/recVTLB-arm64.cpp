@@ -1609,6 +1609,15 @@ static void DynBackpatchLoadStoreImpl(uptr code_address, u32 code_size, u32 gues
 
 	u8* thunk = recBeginThunk();
 
+	// Flush live callee-saved EE pins so VTLB handlers that raise an exception and longjmp leave cpuRegs exact.
+	recBeginOaknutEmit();
+	for (int p = 0; p < g_eePinCount; ++p)
+	{
+		if (gpr_bitmask & (1u << kEePins[p].host))
+			oakStore64(oakXRegister(kEePins[p].host), {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, cpuRegs.GPR.r[kEePins[p].guest].UD[0]))});
+	}
+	recEndOaknutEmit();
+
 	// save regs
 	u32 i, stack_offset;
     u32 num_gprs = 0, num_fprs = 0;
@@ -1932,6 +1941,16 @@ void vtlb_DynBackpatchUnalignedPair(uptr code_address, u32 guest_pc,
 	}
 
 	u8* thunk = recBeginThunk();
+
+	// Flush live callee-saved EE pins so VTLB handlers that raise an exception and longjmp leave cpuRegs exact.
+	recBeginOaknutEmit();
+	for (int p = 0; p < g_eePinCount; ++p)
+	{
+		if (gpr_bitmask & (1u << kEePins[p].host))
+			oakStore64(oakXRegister(kEePins[p].host), {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, cpuRegs.GPR.r[kEePins[p].guest].UD[0]))});
+	}
+	recEndOaknutEmit();
+
 	const u32 stack_size = (((num_gprs + 1) & ~1u) * GPR_SIZE) + (num_fprs * XMM_SIZE);
 	if (stack_size > 0)
 	{

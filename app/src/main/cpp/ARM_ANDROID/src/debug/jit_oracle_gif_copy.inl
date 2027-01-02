@@ -5,12 +5,14 @@ namespace
 {
 struct GifCopyProbe
 {
-    u32 copies = 0, zero_copies = 0, waits = 0;
+    u32 copies = 0, zero_copies = 0, waits = 0, partial_packets = 0;
+    u64 consumed_bytes = 0;
     std::vector<u32> sizes;
     std::vector<u8> consumed;
     std::vector<u64> ad;
     bool queue_ok = true;
     bool threaded = false;
+    bool record_bytes = true;
     static inline GifCopyProbe* current = nullptr;
 
     static void Copy(Gif_Path&, const u8*, u32 bytes)
@@ -33,7 +35,13 @@ struct GifCopyProbe
         if (static_cast<u64>(packet.offset) + packet.size > path.buffSize || (packet.size & 15))
             queue_ok = false;
         else
-            consumed.insert(consumed.end(), path.buffer + packet.offset, path.buffer + packet.offset + packet.size);
+        {
+            if (packet.cycles & GS_Packet::PARTIAL_FLAG)
+                ++partial_packets;
+            consumed_bytes += packet.size;
+            if (record_bytes)
+                consumed.insert(consumed.end(), path.buffer + packet.offset, path.buffer + packet.offset + packet.size);
+        }
         const s32 amount = static_cast<s32>(packet.size) + packet.readAmount;
         if (path.readAmount.Load() < amount) queue_ok = false;
         path.readAmount.Take(amount);
@@ -294,37 +302,18 @@ void GifCopyTests()
     // P-4: synthetic >10 MiB single VU1 program streams partial packets without hang or overflow.
     {
         reset();
-        const auto chunk = GifCopyImage(0x4000, 7);
+        probe.record_bytes = false;
+        const auto chunk = GifCopyImage(0x2000, 7); // 8 KiB (< 16 KiB full-VU bound)
         GifCopyPutVU(chunk, 0);
-        constexpr u32 kTotalChunks = 640; // 640 * 16 KiB = 10 MiB
-        u32 partial_seen = 0;
-        u64 total_bytes = 0;
+        constexpr u32 kTotalChunks = 1280; // 1280 * 8 KiB = 10 MiB
         for (u32 i = 0; i < kTotalChunks; ++i)
         {
             mVU_XGKICK_(0);
-            while (path.GetPendingGSPackets())
-            {
-                const GS_Packet pk = path.GetGSPacketMTVU();
-                if (pk.cycles & GS_Packet::PARTIAL_FLAG)
-                    ++partial_seen;
-                if (static_cast<u64>(pk.offset) + pk.size > path.buffSize || (pk.size & 15))
-                    probe.queue_ok = false;
-                total_bytes += pk.size;
-                path.readAmount.Take(static_cast<s32>(pk.size) + pk.readAmount);
-                path.PopGSPacketMTVU();
-            }
+            consume_all();
         }
         path.FinishGSPacketMTVU();
-        while (path.GetPendingGSPackets())
-        {
-            const GS_Packet pk = path.GetGSPacketMTVU();
-            if (static_cast<u64>(pk.offset) + pk.size > path.buffSize || (pk.size & 15))
-                probe.queue_ok = false;
-            total_bytes += pk.size;
-            path.readAmount.Take(static_cast<s32>(pk.size) + pk.readAmount);
-            path.PopGSPacketMTVU();
-        }
-        Check(probe.queue_ok && partial_seen > 0 && total_bytes == static_cast<u64>(kTotalChunks) * 0x4000 && path.readAmount.Load() == 0,
+        consume_all();
+        Check(probe.queue_ok && probe.partial_packets > 0 && probe.consumed_bytes == static_cast<u64>(kTotalChunks) * 0x2000 && path.readAmount.Load() == 0,
             "P-4 10 MiB single VU1 program streams partial packets without overrun or stall");
     }
 }

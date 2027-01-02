@@ -887,14 +887,12 @@ static void EmitDivide(u32 idx)
 			oakAsm->MOV(Q(kTmp0).B16(), Q(n).B16());
 		oakAsm->FCMP(S(n), 0.0);
 		oakAsm->MOV(bits, COP2_ORACLE_BREAK(3) ? kDivZero : kDivInvalid);
-		oakAsm->MOV(sign, COP2_ORACLE_BREAK(3) ? kDivInvalid : kDivZero);
-		oakAsm->CSEL(bits, bits, sign, oak::Cond::EQ);
+		oakAsm->MOV(OAK_WSCRATCH2, COP2_ORACLE_BREAK(3) ? kDivInvalid : kDivZero);
+		oakAsm->CSEL(bits, bits, OAK_WSCRATCH2, oak::Cond::EQ);
 		oakAsm->ORR(status, status, bits);
 		oakAsm->MOVI(Q(kTmp1).S4(), 0x80, oak::util::LSL, 24);
 		oakAsm->AND(Q(kTmp0).B16(), Q(kTmp0).B16(), Q(kTmp1).B16());
 		oakAsm->ORR(Q(q).B16(), Q(kTmp0).B16(), Q(limit_max).B16());
-		if (idx == 58)
-			oakAsm->B(done);
 		oakAsm->l(normal);
 	}
 	if (idx != 56)
@@ -905,8 +903,6 @@ static void EmitDivide(u32 idx)
 		oakAsm->ORR(status, status, bits);
 		oakAsm->l(negative_done);
 	}
-	if (idx == 58)
-		oakAsm->l(done);
 	oakStore32(status, Vi(REG_STATUS_FLAG));
 }
 

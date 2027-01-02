@@ -222,10 +222,12 @@ __fi void mVUsetFlags(mV, microFlagCycles& mFC)
 
 	if (!(mVUpBlock->pState.needExactMatch & 2))
 	{
+		xM = (mVUpBlock->pState.flagInfo >> 4) & 3;
 		mFC.xMac[0] = -1;
 		mFC.xMac[1] = -1;
 		mFC.xMac[2] = -1;
 		mFC.xMac[3] = -1;
+		mFC.xMac[(xM - 1) & 3] = 0;
 	}
 
 	if (!(mVUpBlock->pState.needExactMatch & 4))
@@ -306,7 +308,7 @@ __fi void mVUsetFlags(mV, microFlagCycles& mFC)
 	}
 
 	mVUregs.flagInfo |= ((__Status) ? 0 : (xS << 2));
-	mVUregs.flagInfo |= /*((__Mac||1) ? 0 :*/ (xM << 4)/*)*/; //TODO: Optimise this? Might help with number of blocks.
+	mVUregs.flagInfo |= ((__Mac)    ? 0 : (xM << 4));
 	mVUregs.flagInfo |= ((__Clip)   ? 0 : (xC << 6));
 	iPC = endPC;
 }

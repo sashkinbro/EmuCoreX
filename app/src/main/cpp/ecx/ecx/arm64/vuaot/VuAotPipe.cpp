@@ -62,15 +62,15 @@ namespace vuaot
 	// getIncomingFlagInst + getLastFlagInst (microVU_Branch-arm64.inl).
 	int GetLastFlagInst(const PipeState& pState, const int* xFlag, int flagType, int isEbit)
 	{
-		const auto incoming = [&]() { return (((pState.flagInfo >> (2 * flagType + 2)) & 3) - 1) & 3; };
 		if (isEbit)
 		{
 			const int inst = FindFlagInst(xFlag, 0x7fffffff);
-			return xFlag[inst] < 0 ? incoming() : inst;
+			if (xFlag[inst] >= 0)
+				return inst;
 		}
 		if (pState.needExactMatch & (1 << flagType))
 			return 3;
-		return incoming();
+		return (((pState.flagInfo >> (2 * flagType + 2)) & 3) - 1) & 3;
 	}
 
 	PipeAnalyzer::PipeAnalyzer(const u8* micro, const PipeConfig& cfg)
@@ -1120,8 +1120,10 @@ namespace vuaot
 		}
 		if (!(pState_.needExactMatch & 2))
 		{
+			xM = (pState_.flagInfo >> 4) & 3;
 			for (int i = 0; i < 4; i++)
 				mFC.xMac[i] = -1;
+			mFC.xMac[(xM - 1) & 3] = 0;
 		}
 		if (!(pState_.needExactMatch & 4))
 		{
@@ -1185,7 +1187,7 @@ namespace vuaot
 		}
 
 		regs_.flagInfo |= (status ? 0 : (xS << 2));
-		regs_.flagInfo |= (xM << 4);
+		regs_.flagInfo |= (mac ? 0 : (xM << 4));
 		regs_.flagInfo |= (clip ? 0 : (xC << 6));
 		iPC_ = endPC;
 		xSout = xS;

@@ -231,9 +231,15 @@ static void mVU_RSQRT_direct_emit_oaknut(mP)
 	oakAsm->B(signed_max);
 
 	oakAsm->l(divide_zero);
-	// Upstream x86 microVU overwrites divFlag with divD here (dropping a
-	// negative-operand I flag set by the sqrt operand prepare), not ORs.
-	mVU_storeDivFlag_oaknut(mVU, divD);
+	// P-12 / div-edges: OR divD with any divI already set by negative operand (-0.0 -> I|D).
+	// Use explicit address because X28 is not microVU* when compiling EE COP2 macros.
+	// divD (0x2080000) is not a single ARM64 BitImm32 run, so OR its two bits separately.
+	static_assert(divD == 0x2080000u, "Update ORR bit immediates for divD");
+	oakMoveAddressToReg(OAK_XSCRATCH, &mVU.divFlag);
+	oakAsm->LDR(OAK_WSCRATCH2, OAK_XSCRATCH);
+	oakAsm->ORR(OAK_WSCRATCH2, OAK_WSCRATCH2, 0x2000000u);
+	oakAsm->ORR(OAK_WSCRATCH2, OAK_WSCRATCH2, 0x0080000u);
+	oakAsm->STR(OAK_WSCRATCH2, OAK_XSCRATCH);
 
 	oakAsm->l(signed_max);
 	mVU_makeRsqrtSignedMax_oaknut(t1);

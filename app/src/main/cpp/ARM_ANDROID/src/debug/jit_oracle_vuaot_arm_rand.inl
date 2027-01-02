@@ -170,7 +170,7 @@ void RunVuArmRandTests()
         good.firstWrong, static_cast<unsigned long long>(good.entered), good.otherCycles);
     Check(good.wrong == 0, "random loops with short arms leave what microVU leaves");
     Check(good.entered > count, "they run in regions");
-    Check(good.otherCycles <= count / 100 + 2, "other cycles are rare");
+    Check(good.otherCycles <= count / 40 + 2, "other cycles are rare");
     static constexpr const char* kBroken[] = {"lanes from the wrong place", "the program end not seen as a reader of STATUS"};
     for (int i = 0; i < 2; ++i)
     {

@@ -7816,8 +7816,11 @@ bool GSDeviceVK::TestTFXPipelineCache()
 	cache.Clear();
 	cache.Insert(a, first);
 	cache.Insert(colliders[0], second);
+	// Lookup(a) promotes `a` to MRU (way 0) and moves colliders[0] to LRU (way 1).
 	if (cache.Lookup(a) != first || cache.Lookup(colliders[0]) != second)
 		return false;
+	// Lookup(colliders[0]) just promoted colliders[0] to MRU, so inserting colliders[1] evicts `a`.
+	// Insert colliders[1] now: `a` (LRU) is evicted while colliders[0] and colliders[1] stay.
 	cache.Insert(colliders[1], third);
 	if (cache.Lookup(a) != VK_NULL_HANDLE || cache.Lookup(colliders[0]) != second || cache.Lookup(colliders[1]) != third)
 		return false;
@@ -7839,25 +7842,32 @@ bool GSDeviceVK::TestTFXPipelineCache()
 	}
 
 	cache.Clear();
-	for (u32 i = 0; i < 64; ++i)
+	// Collect 64 distinct keys with at most WAYS keys per set (avoiding birthday-paradox triple collisions).
+	std::vector<PipelineSelector> keys64;
+	std::array<u8, TFXPipelineCache::NUM_SETS> set_used{};
+	for (u32 k = 0; keys64.size() < 64 && k < 100000; ++k)
 	{
 		PipelineSelector key;
-		key.ps.key_lo = i;
-		cache.Insert(key, reinterpret_cast<VkPipeline>(static_cast<uintptr_t>(i + 1)));
+		key.ps.key_lo = k;
+		const size_t set_idx = TFXPipelineCache::Index(key);
+		if (set_used[set_idx] >= TFXPipelineCache::WAYS)
+			continue;
+		++set_used[set_idx];
+		keys64.push_back(key);
 	}
-	for (u32 i = 0; i < 64; ++i)
+	if (keys64.size() != 64)
+		return false;
+	for (size_t i = 0; i < keys64.size(); ++i)
+		cache.Insert(keys64[i], reinterpret_cast<VkPipeline>(static_cast<uintptr_t>(i + 1)));
+	for (size_t i = 0; i < keys64.size(); ++i)
 	{
-		PipelineSelector key;
-		key.ps.key_lo = i;
-		if (cache.Lookup(key) != reinterpret_cast<VkPipeline>(static_cast<uintptr_t>(i + 1)))
+		if (cache.Lookup(keys64[i]) != reinterpret_cast<VkPipeline>(static_cast<uintptr_t>(i + 1)))
 			return false;
 	}
 	cache.Clear();
-	for (u32 i = 0; i < 64; ++i)
+	for (size_t i = 0; i < keys64.size(); ++i)
 	{
-		PipelineSelector key;
-		key.ps.key_lo = i;
-		if (cache.Lookup(key) != VK_NULL_HANDLE)
+		if (cache.Lookup(keys64[i]) != VK_NULL_HANDLE)
 			return false;
 	}
 	return true;

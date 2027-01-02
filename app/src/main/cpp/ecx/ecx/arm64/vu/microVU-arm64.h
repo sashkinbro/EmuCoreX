@@ -385,8 +385,6 @@ static __fi u8 mVUcanonicalViBackup(const microRegInfo& state)
 static __fi u8 mVUcanonicalFlagInfo(const microRegInfo& state)
 {
 	u8 flagInfo = state.flagInfo;
-	if (!(state.needExactMatch & 2))
-		flagInfo &= ~0x30;
 	if (state.needExactMatch & 1)
 		flagInfo &= ~0x0c;
 	if (state.needExactMatch & 2)

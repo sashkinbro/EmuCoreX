@@ -3740,13 +3740,15 @@ namespace vuaot
 			}
 			if (op == LOp::RSQRT && nf >= 0)
 			{
-				// x86 mVU_RSQRT: a negative divisor sets I, but a zero divisor (-0.0
-				// included) then overwrites divFlag with I (0/0) or D, it does not OR.
+				// P-12 / div-edges: negative zero raises both I and D (matching interpreter & microVU).
 				armAsm->Tst(W(ftw), 0x80000000u);
 				armAsm->Csel(W(f), W(nf), a64::wzr, a64::ne);
 				armAsm->Tst(W(ftw), kExpMask);
 				if (zf >= 0)
-					armAsm->Csel(W(f), W(zf), W(f), a64::eq);
+				{
+					armAsm->Orr(a64::w16, W(f), W(zf));
+					armAsm->Csel(W(f), a64::w16, W(f), a64::eq);
+				}
 				else
 					armAsm->Csel(W(f), a64::wzr, W(f), a64::eq);
 			}
