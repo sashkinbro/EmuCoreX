@@ -1238,6 +1238,25 @@ static void RegWrite_Core(u16 value)
 			}
 			break;
 
+		// P-5: accumulate KON/KOFF writes between 768-cycle ticks so a second write
+		// to the same half does not overwrite the first pending voice mask.
+		case REG_S_KON:
+			thiscore.KeyOn |= value;
+			spu2regs[(omem | ((core == 1) ? 0x400 : 0)) >> 1] = value;
+			break;
+		case (REG_S_KON + 2):
+			thiscore.KeyOn |= static_cast<u32>(value) << 16;
+			spu2regs[(omem | ((core == 1) ? 0x400 : 0)) >> 1] = value;
+			break;
+		case REG_S_KOFF:
+			thiscore.KeyOff |= value;
+			spu2regs[(omem | ((core == 1) ? 0x400 : 0)) >> 1] = value;
+			break;
+		case (REG_S_KOFF + 2):
+			thiscore.KeyOff |= static_cast<u32>(value) << 16;
+			spu2regs[(omem | ((core == 1) ? 0x400 : 0)) >> 1] = value;
+			break;
+
 		default:
 		{
 			const int addr = omem | ((core == 1) ? 0x400 : 0);

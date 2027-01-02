@@ -503,28 +503,32 @@ void MTGS::MainLoop()
 
 		case Command::MTVUGSPacket:
 			{
-				MTVU_LOG("MTGS - Waiting on semaXGkick!");
-				if (s_XGkicksTaken == 0)
-					s_XGkicksTaken = static_cast<int>(vu1Thread.semaXGkick.TryTakeAll());
-				if (s_XGkicksTaken != 0)
+				bool partial = false;
+				do
 				{
-					s_XGkicksTaken--;
-				}
-				else
-				{
-					mtvu_lock.unlock();
+					MTVU_LOG("MTGS - Waiting on semaXGkick!");
+					if (s_XGkicksTaken == 0)
+						s_XGkicksTaken = static_cast<int>(vu1Thread.semaXGkick.TryTakeAll());
+					if (s_XGkicksTaken != 0)
+					{
+						s_XGkicksTaken--;
+					}
+					else
+					{
+						mtvu_lock.unlock();
 #ifdef EMUCOREX_SYNC_PROF
-					SyncProf::BlockTimer prof_xgkick(SyncProf::SiteMtgsXgkick);
+						SyncProf::BlockTimer prof_xgkick(SyncProf::SiteMtgsXgkick);
 #endif
-					// This command is queued before MTVU has completed the VU1 program, so this
-					// handoff is commonly not a short wait. Avoid burning the GS thread's full
-					// userspace spin budget while MTVU is still executing. The semaphore counter
-					// also makes a Post racing this call safe: Wait() consumes it without sleeping.
-					vu1Thread.semaXGkick.Wait();
-					mtvu_lock.lock();
-				}
+						// This command is queued before MTVU has completed the VU1 program, so this
+						// handoff is commonly not a short wait. Avoid burning the GS thread's full
+						// userspace spin budget while MTVU is still executing. The semaphore counter
+						// also makes a Post racing this call safe: Wait() consumes it without sleeping.
+						vu1Thread.semaXGkick.Wait();
+						mtvu_lock.lock();
+					}
 					Gif_Path& path = gifUnit.gifPath[GIF_PATH_1];
 					GS_Packet gsPack = path.GetGSPacketMTVU(); // Get vu1 program's xgkick packet(s)
+					partial = (gsPack.cycles & GS_Packet::PARTIAL_FLAG) != 0;
 					if (gsPack.size)
 					{
 						const u64 end = static_cast<u64>(gsPack.offset) + static_cast<u64>(gsPack.size);
@@ -619,6 +623,7 @@ void MTGS::MainLoop()
 					}
 					path.readAmount.Take(gsPack.size + gsPack.readAmount);
 					path.PopGSPacketMTVU(); // Should be done last, for proper Gif_MTGS_Wait()
+				} while (partial);
 				break;
 				}
 

@@ -3418,6 +3418,19 @@ void VMManager::CheckForCPUConfigChanges(const EcxConfig& old_config)
 	}
 
 	Console.WriteLn("Updating CPU configuration...");
+	// N-2: drain any pending VU1 execution when toggling MTVU before clearing caches.
+	if (EmuConfig.Speedhacks.vuThread != old_config.Speedhacks.vuThread)
+	{
+		if (old_config.Speedhacks.vuThread)
+		{
+			vu1Thread.WaitVU();
+		}
+		else if (VU0.VI[REG_VPU_STAT].UL & 0x100)
+		{
+			CpuVU1->Execute(vu1RunCycles);
+			VU0.VI[REG_VPU_STAT].UL &= ~0x100;
+		}
+	}
 	IopThread::OnCpuConfigChanged();
 	SetEmuThreadAffinities();
 	g_cpuRegistersPack.Cpu = EmuConfig.Cpu;

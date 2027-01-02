@@ -290,4 +290,41 @@ void GifCopyTests()
         cpuRegs.cycle = saved_cycle;
         cpuRegs.interrupt = saved_int;
     }
+
+    // P-4: synthetic >10 MiB single VU1 program streams partial packets without hang or overflow.
+    {
+        reset();
+        const auto chunk = GifCopyImage(0x4000, 7);
+        GifCopyPutVU(chunk, 0);
+        constexpr u32 kTotalChunks = 640; // 640 * 16 KiB = 10 MiB
+        u32 partial_seen = 0;
+        u64 total_bytes = 0;
+        for (u32 i = 0; i < kTotalChunks; ++i)
+        {
+            mVU_XGKICK_(0);
+            while (path.GetPendingGSPackets())
+            {
+                const GS_Packet pk = path.GetGSPacketMTVU();
+                if (pk.cycles & GS_Packet::PARTIAL_FLAG)
+                    ++partial_seen;
+                if (static_cast<u64>(pk.offset) + pk.size > path.buffSize || (pk.size & 15))
+                    probe.queue_ok = false;
+                total_bytes += pk.size;
+                path.readAmount.Take(static_cast<s32>(pk.size) + pk.readAmount);
+                path.PopGSPacketMTVU();
+            }
+        }
+        path.FinishGSPacketMTVU();
+        while (path.GetPendingGSPackets())
+        {
+            const GS_Packet pk = path.GetGSPacketMTVU();
+            if (static_cast<u64>(pk.offset) + pk.size > path.buffSize || (pk.size & 15))
+                probe.queue_ok = false;
+            total_bytes += pk.size;
+            path.readAmount.Take(static_cast<s32>(pk.size) + pk.readAmount);
+            path.PopGSPacketMTVU();
+        }
+        Check(probe.queue_ok && partial_seen > 0 && total_bytes == static_cast<u64>(kTotalChunks) * 0x4000 && path.readAmount.Load() == 0,
+            "P-4 10 MiB single VU1 program streams partial packets without overrun or stall");
+    }
 }

@@ -243,4 +243,25 @@ extern "C" void EmuCoreXOracleTestSpu2Wait(void (*check)(bool, const char*))
 		std::printf("WAIT without rule %d: noticed by program %u\n", rule, seen);
 		check(seen != 0, "the programs notice the rule left out");
 	}
+	// P-5: multiple KON/KOFF writes within one 768-cycle tick must accumulate instead of overwriting.
+	{
+		for (int c = 0; c < 2; c++)
+		{
+			Cores[c].KeyOn = 0;
+			Cores[c].KeyOff = 0;
+			const u32 base = c == 0 ? 0x1a0 : 0x5a0;
+			SPU2_FastWrite(base + 0, 0x0003); // voices 0,1 ON
+			SPU2_FastWrite(base + 0, 0x000c); // voices 2,3 ON
+			SPU2_FastWrite(base + 2, 0x0001); // voice 16 ON
+			SPU2_FastWrite(base + 2, 0x0002); // voice 17 ON
+			check(Cores[c].KeyOn == 0x0003000fu, "P-5 KON writes accumulate across both halves within a tick");
+			SPU2_FastWrite(base + 4, 0x0005); // voices 0,2 OFF
+			SPU2_FastWrite(base + 4, 0x0010); // voice 4 OFF
+			SPU2_FastWrite(base + 6, 0x0004); // voice 18 OFF
+			SPU2_FastWrite(base + 6, 0x0008); // voice 19 OFF
+			check(Cores[c].KeyOff == 0x000c0015u, "P-5 KOFF writes accumulate across both halves within a tick");
+			Cores[c].KeyOn = 0;
+			Cores[c].KeyOff = 0;
+		}
+	}
 }

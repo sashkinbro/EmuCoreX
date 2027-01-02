@@ -325,18 +325,9 @@ void mVUinit(microVU& mVU, uint vuIndex)
 // Resets Rec Data
 void mVUreset(microVU& mVU, bool resetReserve, bool vu1Idle)
 {
-	if (THREAD_VU1 && !vu1Idle)
-	{
-		DevCon.Warning("mVU Reset");
-		// If MTVU is toggled on during gameplay we need to flush the running VU1 program, else it gets in a mess
-		if (VU0.VI[REG_VPU_STAT].UL & 0x100)
-		{
-			CpuVU1->Execute(vu1RunCycles);
-		}
-		VU0.VI[REG_VPU_STAT].UL &= ~0x100;
-	}
-	// A pending program can still execute during the MTVU-toggle drain above.
-	// Keep its region nodes and bail targets alive until that execution ends.
+	(void)vu1Idle;
+	// N-2: never run VU1 from inside mVUreset (which can run on EE or recursively on MTVU).
+	// Mid-game THREAD_VU1 toggles drain VU1 in VMManager::CheckForCPUConfigChanges before cache reset.
 	mvu_aot::Reset(mVU);
 	// Snapshot the immutable baseline episodes before the cache is overwritten.
 	mVUProgCache::SaveAllPrograms(mVU);

@@ -149,11 +149,12 @@ struct Gif_Tag
 struct GS_Packet
 {
 	// PERF note: this struct is copied various time in hot path. Don't add
-	// new field
+	// new field (keep GIF_PATH_SAVED_SIZE == 0x78).
+	static constexpr s32 PARTIAL_FLAG = 1;
 
 	u32 offset;     // Path buffer offset for start of packet
 	u32 size;       // Full size of GS-Packet
-	s32 cycles;     // EE Cycles taken to process this GS packet
+	s32 cycles;     // EE Cycles taken to process this GS packet (MTVU: PARTIAL_FLAG)
 	s32 readAmount; // Dummy read-amount data needed for proper buffer calculations
 	GS_Packet() { Reset(); }
 	void Reset() { std::memset(this, 0, sizeof(*this)); }
@@ -345,6 +346,10 @@ struct Gif_Path
 	void RealignPacket()
 	{
 		GUNIT_LOG("Path Buffer: Realigning packet!");
+		// P-4: hand off already-parsed MTVU bytes before shifting or waiting for room,
+		// so a single >8 MiB VU1 program cannot wedge or overrun the ring.
+		if (isMTVU() && gsPack.size > 0)
+			FlushPartialPacketMTVU();
 		s32 offset = curOffset - gsPack.size;
 		s32 sizeToAdd = curSize - offset;
 		s32 intersect = sizeToAdd - offset;
@@ -399,11 +404,18 @@ struct Gif_Path
 		};
 		if (!hasRoom(mtvu.cachedReadAmount)) [[unlikely]]
 		{
+			if (isMTVU() && gsPack.size > 0)
+				FlushPartialPacketMTVU();
+			const s32 freshOffset = curOffset - gsPack.size;
+			auto freshHasRoom = [&](s32 readAmt) {
+				const s32 readPos = freshOffset - (readAmt + gsPack.readAmount);
+				return (readPos >= 0) || (((s32)buffLimit + readPos) > ((s32)curSize + (s32)size));
+			};
 			for (;;)
 			{
 				const s32 ra = readAmount.Load();
 				mtvu.cachedReadAmount = ra;
-				if (hasRoom(ra))
+				if (freshHasRoom(ra))
 					break;
 				mtgsReadWait(); // Let MTGS run to free up buffer space
 			}
@@ -563,6 +575,9 @@ struct Gif_Path
 		pxAssert(curOffset == curSize);
 		gifTag.isValid = false;
 	}
+
+	// MTVU: Flushes an in-progress packet chunk so >8 MiB VU1 programs can drain incrementally.
+	void FlushPartialPacketMTVU();
 
 	// MTVU: Gets called after VU1 execution on MTVU thread
 	void FinishGSPacketMTVU()

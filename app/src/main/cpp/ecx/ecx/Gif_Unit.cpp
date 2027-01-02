@@ -14,6 +14,29 @@ Gif_Unit gifUnit;
 thread_local GifCopyTestHooks* g_gif_copy_test_hooks = nullptr;
 #endif
 
+void Gif_Path::FlushPartialPacketMTVU()
+{
+	if (!isMTVU() || gsPack.size == 0)
+		return;
+
+	GS_Packet partial_pack = gsPack;
+	partial_pack.cycles |= GS_Packet::PARTIAL_FLAG;
+	addReadAmount(partial_pack.size + partial_pack.readAmount);
+	u32 push_attempts = 0;
+	while (!mtvu.gsPackQueue.push(partial_pack))
+	{
+		if ((++push_attempts & 15) == 0)
+			std::this_thread::yield();
+	}
+#ifdef EMUCOREX_ENABLE_NATIVE_SELF_TESTS
+	if (!g_gif_copy_test_hooks)
+#endif
+		vu1Thread.semaXGkick.Post();
+
+	gsPack.Reset();
+	gsPack.offset = curOffset;
+}
+
 // Returns true on stalling SIGNAL
 bool Gif_HandlerAD(u8* pMem)
 {
