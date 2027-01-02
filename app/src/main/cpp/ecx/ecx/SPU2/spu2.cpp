@@ -455,11 +455,11 @@ int g_spu2WaitRule = 0; // 1: never wait, 2: a refill of a stream may wait as we
 
 // How many samples may wait at most. More than a block of the mixer only where MixIdle() is called: elsewhere the wait would
 // make one long stop out of several short ones.
-static u32 s_longest_wait = SPU2_MIX_BLOCK;
+static std::atomic<u32> s_longest_wait{SPU2_MIX_BLOCK};
 
 void SPU2::SetIdleMixing(bool enabled)
 {
-	s_longest_wait = enabled ? SPU2_MIX_BLOCK * 8 : SPU2_MIX_BLOCK;
+	s_longest_wait.store(enabled ? SPU2_MIX_BLOCK * 8 : SPU2_MIX_BLOCK, std::memory_order_relaxed);
 }
 
 u32 SPU2waitTicks()
@@ -477,7 +477,8 @@ u32 SPU2waitTicks()
 	}
 	// A stream is refilled at every 0x80th sample, from memory that the IOP may change after that.
 	const u32 refill = ((0x80 - (OutPos & 0x7f)) & 0x7f) + 1;
-	return stream && WAIT_RULE(2) ? std::min(refill, s_longest_wait) : s_longest_wait;
+	const u32 longest = s_longest_wait.load(std::memory_order_relaxed);
+	return stream && WAIT_RULE(2) ? std::min(refill, longest) : longest;
 }
 
 bool SPU2::MixIdle(u32 samples)

@@ -86,16 +86,14 @@ void ThreadedFileReader::Loop()
 			if (ptr)
 				ok = Decompress(ptr, requestOffset, requestSize);
 
-			// There's a potential for a race here when doing synchronous reads. Basically, another request can come in,
-			// after we release the lock, but before we store null to indicate we're finished. So, we do a compare-exchange
-			// instead, to detect when this happens, and if so, reload all the inputs and try again.
+			// Hold m_mtx across the completion store and notify so FinishRead/CancelRead
+			// cannot miss a wakeup between checking m_requestPtr and entering wait().
+			lock.lock();
 			if (!m_requestPtr.compare_exchange_strong(ptr, nullptr, std::memory_order_release))
-			{
-				lock.lock();
 				continue;
-			}
 
 			m_condition.notify_one();
+			lock.unlock();
 			break;
 		}
 

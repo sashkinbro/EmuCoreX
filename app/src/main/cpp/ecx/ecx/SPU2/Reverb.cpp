@@ -169,10 +169,15 @@ StereoOut32 V_Core::DoReverb(StereoOut32 Input)
 	// According to no$psx the effects always run but don't always write back, see check in V_Core::Mix
 	if (FxEnable)
 	{
-		_spu2mem[same_dst] = clamp_mix(same);
-		_spu2mem[diff_dst] = clamp_mix(diff);
-		_spu2mem[apf1_dst] = clamp_mix(apf1);
-		_spu2mem[apf2_dst] = clamp_mix(apf2);
+		const auto write_fx = [](u32 addr, s16 value) {
+			if (addr >= SPU2_DYN_MEMLINE)
+				pcm_cache_data[addr / pcm_WordsPerBlock].Validated = false;
+			_spu2mem[addr] = value;
+		};
+		write_fx(same_dst, clamp_mix(same));
+		write_fx(diff_dst, clamp_mix(diff));
+		write_fx(apf1_dst, clamp_mix(apf1));
+		write_fx(apf2_dst, clamp_mix(apf2));
 	}
 
 	out = clamp_mix(out);

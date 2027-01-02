@@ -490,17 +490,26 @@ static bool gifTryHandleStdDrainStall()
 	return false;
 }
 
-static tDMA_TAG* gifTryReadPendingChainTag()
+enum class GifChainTagResult
 {
+	NotNeeded,
+	Read,
+	BusError
+};
+
+static GifChainTagResult gifTryReadPendingChainTag(tDMA_TAG*& out_tag)
+{
+	out_tag = nullptr;
 	if ((gifch.chcr.MOD != CHAIN_MODE) || gif.gspath3done || gifch.qwc != 0)
-		return nullptr;
+		return GifChainTagResult::NotNeeded;
 
 	tDMA_TAG* ptag = ReadTag();
 	if (ptag == nullptr)
-		return nullptr;
+		return GifChainTagResult::BusError;
 
 	gifRefreshActiveDmaFifoStatus();
-	return ptag;
+	out_tag = ptag;
+	return GifChainTagResult::Read;
 }
 
 static bool gifTryHandleStdStallOnChainTag(const tDMA_TAG* ptag)
@@ -533,7 +542,12 @@ void GIFdma()
 		if (gifTryHandleStdDrainStall())
 			return;
 
-		if (tDMA_TAG* ptag = gifTryReadPendingChainTag())
+		tDMA_TAG* ptag = nullptr;
+		const GifChainTagResult tag_result = gifTryReadPendingChainTag(ptag);
+		if (tag_result == GifChainTagResult::BusError)
+			return;
+
+		if (tag_result == GifChainTagResult::Read)
 		{
 			if (gifTryHandleStdStallOnChainTag(ptag))
 				return;

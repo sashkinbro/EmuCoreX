@@ -264,4 +264,30 @@ void GifCopyTests()
     path.FinishGSPacketMTVU(); consume_all();
     Check(probe.consumed == stream && probe.queue_ok && path.curOffset == path.curSize,
         "GIF wrapped multiple-tag packet retains zero-loop padding and final parse boundary");
+
+    // P-3: bad chain tag (unmapped TADR) must return from GIFdma() instead of looping forever.
+    {
+        const auto saved_gif = gif;
+        const auto saved_gifch = gifch;
+        const auto saved_dmac = dmacRegs;
+        const u64 saved_cycle = cpuRegs.cycle;
+        const u32 saved_int = cpuRegs.interrupt;
+        gif.gspath3done = false;
+        gif.prevcycles = 0;
+        gif.gscycles = 0;
+        gifch.chcr._u32 = 0;
+        gifch.chcr.STR = 1;
+        gifch.chcr.MOD = CHAIN_MODE;
+        gifch.qwc = 0;
+        gifch.tadr = 0x7ffffff0u; // unmapped address -> ReadTag() returns nullptr
+        dmacRegs.ctrl._u32 = 0;
+        dmacRegs.pcr._u32 = 0;
+        GIFdma();
+        Check(gifch.qwc == 0 && !gif.gspath3done, "P-3 GIFdma returns cleanly on unmapped chain tag");
+        gif = saved_gif;
+        gifch = saved_gifch;
+        dmacRegs = saved_dmac;
+        cpuRegs.cycle = saved_cycle;
+        cpuRegs.interrupt = saved_int;
+    }
 }

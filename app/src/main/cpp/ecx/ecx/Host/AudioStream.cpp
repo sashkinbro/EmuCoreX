@@ -443,6 +443,7 @@ void AudioStream::DestroyBuffer()
 
 void AudioStream::EmptyBuffer()
 {
+	const std::lock_guard lock(m_stretch_lock);
 	if (IsExpansionEnabled())
 	{
 		m_expander->Flush();
@@ -450,7 +451,6 @@ void AudioStream::EmptyBuffer()
 		m_expand_buffer_pos = 0;
 	}
 
-	const std::lock_guard lock(m_stretch_lock);
 	m_stretch_taken.store(m_stretch_added.load(std::memory_order_relaxed), std::memory_order_relaxed);
 
 	if (IsStretchEnabled())
