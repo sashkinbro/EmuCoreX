@@ -1670,7 +1670,7 @@ static void rpsxSYSCALL_emit_oaknut()
 	recBeginOaknutEmit();
 	oak::Label skip_cycle_update;
 	oakAsm->MOV(OAK_WARG1, 0x20);
-	oakAsm->MOV(OAK_WARG2, psxbranch == 1);
+	oakAsm->MOV(OAK_WARG2, s_recompilingDelaySlot);
 	oakEmitCall(reinterpret_cast<const void*>(psxException));
 	oakLoad32(OAK_WSCRATCH, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, psxRegs.pc))});
 	oakAsm->MOV(OAK_WSCRATCH2, exception_pc);
@@ -1707,7 +1707,7 @@ static void rpsxBREAK_emit_oaknut()
 	recBeginOaknutEmit();
 	oak::Label skip_cycle_update;
 	oakAsm->MOV(OAK_WARG1, 0x24);
-	oakAsm->MOV(OAK_WARG2, psxbranch == 1);
+	oakAsm->MOV(OAK_WARG2, s_recompilingDelaySlot);
 	oakEmitCall(reinterpret_cast<const void*>(psxException));
 	oakLoad32(OAK_WSCRATCH, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, psxRegs.pc))});
 	oakAsm->MOV(OAK_WSCRATCH2, exception_pc);

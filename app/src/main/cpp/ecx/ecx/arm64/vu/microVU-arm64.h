@@ -222,10 +222,6 @@ struct microVU
 	{
 		return (index && THREAD_VU1) ? vu1Thread.vifRegs : regs().GetVifRegs();
 	}
-
-	__fi u32 compareState(microRegInfo* lhs, microRegInfo* rhs) const {
-		return reinterpret_cast<u32(*)(void*, void*)>(compareStateF)(lhs, rhs);
-	}
 };
 
 static __fi void mVUclearBranchCondCarry(microVU& mVU)

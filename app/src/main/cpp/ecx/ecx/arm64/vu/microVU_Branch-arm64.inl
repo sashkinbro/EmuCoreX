@@ -8,11 +8,15 @@ extern void* mVUcompile(microVU& mVU, u32 startPC, uptr pState);
 
 __fi int getLastFlagInst(microRegInfo& pState, int* xFlag, int flagType, int isEbit)
 {
+	const int incoming = (((pState.flagInfo >> (2 * flagType + 2)) & 3) - 1) & 3;
 	if (isEbit)
-		return findFlagInst(xFlag, 0x7fffffff);
+	{
+		const int inst = findFlagInst(xFlag, 0x7fffffff);
+		return xFlag[inst] < 0 ? incoming : inst;
+	}
 	if (pState.needExactMatch & (1 << flagType))
 		return 3;
-	return (((pState.flagInfo >> (2 * flagType + 2)) & 3) - 1) & 3;
+	return incoming;
 }
 
 void mVU0clearlpStateJIT() { if (!microVU0.prog.cleared) std::memset(&microVU0.prog.lpState, 0, sizeof(microVU1.prog.lpState)); }

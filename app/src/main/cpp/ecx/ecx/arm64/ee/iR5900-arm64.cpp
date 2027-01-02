@@ -2779,6 +2779,13 @@ bool TrySwapDelaySlot(u32 rs, u32 rt, u32 rd, bool allow_loadstore)
 				}
 				break;
 
+				case 6: // CTC2
+				{
+					if (opcode_rd == REG_CMSAR1 || opcode_rd == REG_FBRST)
+						goto is_unsafe;
+				}
+				break;
+
 				default:
 					break;
 			}
@@ -4335,6 +4342,7 @@ static void recGoemonPreloadTlb_emit_oaknut()
 	recBeginOaknutEmit();
 	recStoreEePins();
 	oakEmitCall(reinterpret_cast<void*>(GoemonPreloadTlb));
+	recLoadEePins();
 	recEndOaknutEmit();
 }
 
@@ -4344,6 +4352,7 @@ static void recGoemonUnloadTlb_emit_oaknut()
 	recStoreEePins();
 	oakLoad32(oak::util::W0, {oak::util::X27, static_cast<s64>(offsetof(cpuRegistersPack, cpuRegs.GPR.r[4].UL[0]))});
 	oakEmitCall(reinterpret_cast<void*>(GoemonUnloadTlb));
+	recLoadEePins();
 	recEndOaknutEmit();
 }
 
@@ -5726,6 +5735,8 @@ StartRecomp:
 					{
 						for (u32 r = 0; r < std::size(pcur->regs); ++r)
 							pcur->regs[r] |= EEINST_LIVE;
+						pcur->regs[XMMGPR_HI] &= ~EEINST_HILO_DEAD;
+						pcur->regs[XMMGPR_LO] &= ~EEINST_HILO_DEAD;
 						for (u32 r = 0; r < std::size(pcur->fpuregs); ++r)
 							pcur->fpuregs[r] |= EEINST_LIVE;
 						for (u32 r = 0; r < std::size(pcur->vfregs); ++r)

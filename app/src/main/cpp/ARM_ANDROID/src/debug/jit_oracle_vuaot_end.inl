@@ -175,6 +175,17 @@ void RunVuEndTests()
     const u32 words = vuend::WrongWords();
     std::printf("VUEND status words wrong=%u of %u\n", words, 11 * 0x10000);
     Check(words == 0, "every status word is made the architectural one");
+    // N-4: 0xFFFFFFFF must not collide with the empty memo slot key (0).
+    {
+        const vuaot::UpperInst u1 = vuaot::DecodeUpper(0xFFFFFFFFu);
+        const vuaot::UpperInst u2 = vuaot::DecodeUpper(0xFFFFFFFFu);
+        const vuaot::LowerInst l1 = vuaot::DecodeLower(0xFFFFFFFFu);
+        const vuaot::LowerInst l2 = vuaot::DecodeLower(0xFFFFFFFFu);
+        Check(u1.word == 0xFFFFFFFFu && u2.word == 0xFFFFFFFFu && u1.op == u2.op,
+            "N-4 VuAotDecode upper 0xFFFFFFFF does not collide with empty slot");
+        Check(l1.word == 0xFFFFFFFFu && l2.word == 0xFFFFFFFFu && l1.op == l2.op,
+            "N-4 VuAotDecode lower 0xFFFFFFFF does not collide with empty slot");
+    }
     EmuConfig.Speedhacks.vuThread = false;
     CpuMicroVU1.Reset();
 }

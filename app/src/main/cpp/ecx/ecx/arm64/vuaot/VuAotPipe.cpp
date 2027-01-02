@@ -64,7 +64,10 @@ namespace vuaot
 	{
 		const auto incoming = [&]() { return (((pState.flagInfo >> (2 * flagType + 2)) & 3) - 1) & 3; };
 		if (isEbit)
-			return FindFlagInst(xFlag, 0x7fffffff);
+		{
+			const int inst = FindFlagInst(xFlag, 0x7fffffff);
+			return xFlag[inst] < 0 ? incoming() : inst;
+		}
 		if (pState.needExactMatch & (1 << flagType))
 			return 3;
 		return incoming();

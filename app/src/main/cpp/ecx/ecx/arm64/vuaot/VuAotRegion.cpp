@@ -291,6 +291,8 @@ namespace vuaot
 
 		int Visit(u32 pc, const PipeState& st);
 		void Expand(int id);
+		void DrainExpand();
+		std::vector<int> expandWorklist_;
 		void AssignHomes();
 		void ChooseHomes(int map, const std::vector<u32>& weight);
 		void ChooseWMem(const std::vector<u32>& weight);
@@ -411,6 +413,7 @@ namespace vuaot
 	}
 
 	// microVU's normBranchCompile / condBranch: search, else compile now.
+	// Iterative via expandWorklist_ so deep chains (e.g. The Getaway) do not overflow a 1 MiB thread stack.
 	int RegionBuilder::Visit(u32 pc, const PipeState& st)
 	{
 		pc &= 0x4000 - 8;
@@ -432,39 +435,59 @@ namespace vuaot
 		n->blk = env_.addBlock(env_.vuIndex, pc, st.bytes);
 		n->rep = id;
 		nodes_.push_back(std::move(n));
-		Expand(id);
+		expandWorklist_.push_back(id);
 		return id;
 	}
 
 	void RegionBuilder::Expand(int id)
 	{
-		const BlockResult& b = nodes_[id]->br;
-		const PipeState end = b.end;
-		const u32 takenPC = b.takenPC, fallPC = b.fallPC;
-		if (b.endKind == BlockEnd::EBit)
-			return;
-		if (b.endKind == BlockEnd::Jump)
+		expandWorklist_.push_back(id);
+		DrainExpand();
+	}
+
+	void RegionBuilder::DrainExpand()
+	{
+		while (!expandWorklist_.empty())
 		{
-			// A constant target is a plain link to microVU too (normJump ->
-			// normBranchCompile). Otherwise microVU links at run time, after the
-			// static closure: so do the recorded targets.
-			u32 target;
-			if (ConstJump(b, target))
+			const int id = expandWorklist_.back();
+			expandWorklist_.pop_back();
+			const BlockResult& b = nodes_[id]->br;
+			const PipeState end = b.end;
+			const u32 takenPC = b.takenPC, fallPC = b.fallPC;
+			if (b.endKind == BlockEnd::EBit)
+				continue;
+			if (b.endKind == BlockEnd::Jump)
 			{
-				const int t = Visit(target, end);
+				// A constant target is a plain link to microVU too (normJump ->
+				// normBranchCompile). Otherwise microVU links at run time, after the
+				// static closure: so do the recorded targets.
+				u32 target;
+				if (ConstJump(b, target))
+				{
+					const int t = Visit(target, end);
+					nodes_[id]->taken = t;
+				}
+				else
+					pendingJumps_.push_back(id);
+				continue;
+			}
+			// Push taken first when preserving DFS order (fall is popped before taken).
+			if (b.endKind == BlockEnd::CondBranch)
+			{
+				const size_t before = expandWorklist_.size();
+				const int f = Visit(fallPC, end);
+				nodes_[id]->fall = f;
+				const int t = Visit(takenPC, end);
 				nodes_[id]->taken = t;
+				if (expandWorklist_.size() - before == 2)
+					std::swap(expandWorklist_[before], expandWorklist_[before + 1]);
 			}
 			else
-				pendingJumps_.push_back(id);
-			return;
+			{
+				const int t = Visit(takenPC, end);
+				nodes_[id]->taken = t;
+			}
 		}
-		if (b.endKind == BlockEnd::CondBranch)
-		{
-			const int f = Visit(fallPC, end);
-			nodes_[id]->fall = f;
-		}
-		const int t = Visit(takenPC, end);
-		nodes_[id]->taken = t;
 	}
 
 	// Where the cycle budget is tested. microVU tests it at every block's entry
@@ -2241,6 +2264,7 @@ namespace vuaot
 			for (u32 pc : it->second)
 			{
 				const int t = Visit(pc, end);
+				DrainExpand();
 				nodes_[id]->jumps.push_back({pc & (0x4000 - 8), t});
 			}
 		}

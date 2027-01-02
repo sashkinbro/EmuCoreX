@@ -106,8 +106,64 @@ static void runHiLoRand()
 	for (const bool traps : {false, true})
 	{
 		gBegin(traps ? "ee-hilo-rand traps" : "ee-hilo-rand");
-		if (const u32 wrong = programs(knob("GAP_N", 4000), 1, 0, traps); wrong > 1)
+		if (const u32 wrong = programs(knob("GAP_N", 4000), 1, 0, traps); wrong > 0)
 			gFail("MORE", std::to_string(wrong) + " programs");
+		gEnd();
+	}
+	// P-1: superblock guard branch whose delay slot writes HI/LO while the fallthrough overwrites HI/LO before reading.
+	{
+		gBegin("ee-hilo-superblock-delay-slot");
+		u32 wrong = 0;
+		for (int kind = 0; kind < 4; ++kind)
+		{
+			GPR_reg init[32]{};
+			init[1].UD[0] = 0x12345678u;
+			init[2].UD[0] = 0x12345678u; // equal -> BEQ taken (side exit)
+			init[3].UD[0] = 0x00001003u;
+			init[4].UD[0] = 0x00002007u;
+			init[5].UD[0] = 0x00000005u;
+			init[6].UD[0] = 0x0000000bu;
+			init[24].UD[0] = 0xdeadbeefu;
+			init[25].UD[0] = 0xcafebabeu;
+			init[26].UD[0] = 0x11223344u;
+			init[27].UD[0] = 0x55667788u;
+			std::vector<u32> code(PAD_WORDS, NOP);
+			code.push_back(MTHI(24));
+			code.push_back(MTLO(25));
+			code.push_back(MTHI1(26));
+			code.push_back(MTLO1(27));
+			// BEQ $1, $2, +3 (jumps over fallthrough MULT/MULT1 overwrite to taken label)
+			code.push_back(MipsI(4, 1, 2, 3));
+			// Delay slot writes HI/LO (or HI1/LO1) via MULT/MULTU/MULT1/MULTU1.
+			const u32 slot = kind == 0 ? iR(3, 4, 0, 0, 24) : // MULT
+				kind == 1 ? iR(3, 4, 0, 0, 25) : // MULTU
+				kind == 2 ? (28u << 26 | iR(3, 4, 0, 0, 24)) : // MULT1
+				(28u << 26 | iR(3, 4, 0, 0, 25)); // MULTU1
+			code.push_back(slot);
+			// Fallthrough path immediately overwrites both halves before reading them.
+			code.push_back(kind < 2 ? iR(5, 6, 0, 0, 24) : (28u << 26 | iR(5, 6, 0, 0, 24)));
+			code.push_back(MipsI(4, 0, 0, 1)); // end fallthrough
+			code.push_back(NOP);
+			// Taken label: read both halves.
+			code.push_back(kind < 2 ? iR(0, 0, 8, 0, 16) : (28u << 26 | iR(0, 0, 8, 0, 16))); // MFHI / MFHI1
+			code.push_back(kind < 2 ? iR(0, 0, 9, 0, 18) : (28u << 26 | iR(0, 0, 9, 0, 18))); // MFLO / MFLO1
+			appendSentinel(code);
+			RunOpt ro;
+			ro.interpSteps = static_cast<u32>(code.size()) + 8;
+			DiffOpt diff;
+			const EESnapshot ref = gapRun(false, code, init, nullptr, ro);
+			const EESnapshot got = gapRun(true, code, init, nullptr, ro);
+			gCase();
+			std::vector<Dif> d;
+			snapDiff(ref, got, diff, d);
+			if (!d.empty())
+			{
+				if (!wrong++)
+					compareRecord(ref, got, diff, "sb-delay kind=" + std::to_string(kind), code, init);
+			}
+		}
+		if (wrong)
+			gFail("SB_DELAY", std::to_string(wrong) + " cases");
 		gEnd();
 	}
 	for (const int rule : {2, 3, 4, 5})

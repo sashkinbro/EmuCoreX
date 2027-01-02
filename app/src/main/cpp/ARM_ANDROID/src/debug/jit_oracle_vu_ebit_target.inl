@@ -57,5 +57,29 @@ void VULocalEbitTargetTests()
             "unexecuted STATUS/MAC readers cannot change the terminating branch result");
         EmuCoreXOracleSetVUIR(vu, -1);
     }
+    // P-2: E-bit in a block that executes no MAC-writing upper op must preserve incoming MAC flag.
+    for (u32 vu = 0; vu < 2; ++vu)
+    {
+        std::array<u32, 128> mac_in{};
+        mac_in[3] = 0x3f800000;
+        std::copy(two.begin(), two.end(), mac_in.begin() + 4);
+        std::copy(one.begin(), one.end(), mac_in.begin() + 8);
+        std::vector<u32> program = {
+            NOP_L, upper(0x28, 15, 3, 1, 2), // writes MAC (sets sign/zero bits)
+            NOP_L, NOP_U,
+            NOP_L, NOP_U,
+            NOP_L, NOP_U,
+            (0x20u << 25) | 6u, NOP_U, // unconditional branch to next block
+            NOP_L, NOP_U,
+            // Next block has no MAC-writing upper ops before E-bit.
+            NOP_L, NOP_U | 0x40000000u,
+            NOP_L, NOP_U
+        };
+        const Snapshot ref = RunVU(vu, false, program, 0x80, 0, 128, false, nullptr, mac_in.data());
+        const Snapshot got = RunVU(vu, true, program, 0x80, 0, 128, false, nullptr, mac_in.data());
+        Check(ref.regs.VI[REG_MAC_FLAG].UL != 0, "P-2 E-bit MAC test produces non-zero incoming MAC");
+        Check(got.regs.VI[REG_MAC_FLAG].UL == ref.regs.VI[REG_MAC_FLAG].UL,
+            "P-2 E-bit preserves incoming MAC flag when final block writes no MAC");
+    }
     EmuConfig = saved_config;
 }

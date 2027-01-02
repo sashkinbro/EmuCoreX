@@ -269,7 +269,7 @@ namespace vuaot
 		{
 			struct Entry
 			{
-				u32 key; // code + 1 (0: empty)
+				u64 key; // code + 1 (0: empty; u64 avoids 0xFFFFFFFF wrapping to 0)
 				alignas(T) unsigned char value[sizeof(T)];
 			};
 			static thread_local Entry* t_table = nullptr;
@@ -290,10 +290,11 @@ namespace vuaot
 			}
 			Entry& e = table[(code ^ (code >> 12) ^ (code >> 24)) & 4095];
 			T* v = reinterpret_cast<T*>(e.value);
-			if (e.key != code + 1)
+			const u64 key = static_cast<u64>(code) + 1;
+			if (e.key != key)
 			{
 				*v = Decode(code);
-				e.key = code + 1;
+				e.key = key;
 			}
 			return *v;
 		}

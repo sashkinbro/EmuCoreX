@@ -844,12 +844,12 @@ void recBackpropREGIMM(u32 code, EEINST* prev, EEINST* pinst)
 		case 1: // bgez
 		case 2: // bltzl
 		case 3: // bgezl
-		case 9: // tgei
-		case 10: // tgeiu
-		case 11: // tlti
-		case 12: // tltiu
-		case 13: // teqi
-		case 15: // tnei
+		case 8: // tgei
+		case 9: // tgeiu
+		case 10: // tlti
+		case 11: // tltiu
+		case 12: // teqi
+		case 14: // tnei
 		case 24: // mtsab
 		case 25: // mtsah
 			recBackpropSetGPRRead(rs);
