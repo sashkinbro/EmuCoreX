@@ -2152,7 +2152,10 @@ void SetBranchImm(u32 imm)
 		const u32 kept = recSettleEePins(true);
 		for (u32 i = 0; i < iREGCNT_GPR; ++i)
 		{
-			if (x86regs[i].inuse && !x86regs[i].looppin)
+			// What is left in the registers of kEePins belongs to the loop, also without the mark: that is lost when the guest
+			// register becomes a constant and is written again. Nothing but the host register has its value then, and the way
+			// out of the loop jumps over a store from here.
+			if (x86regs[i].inuse && !x86regs[i].looppin && !_isEePinHost(static_cast<int>(i)))
 				_freeX86reg(static_cast<int>(i));
 		}
 		for (u32 i = 0; i < EE_XMM_COUNT; ++i)

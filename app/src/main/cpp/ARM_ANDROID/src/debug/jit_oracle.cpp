@@ -12852,6 +12852,7 @@ extern "C" __attribute__((visibility("default"))) int EmuCoreXReplayVU1Fallback(
 #include "jit_oracle_ee_blocklist.inl"
 #include "jit_oracle_ee_pins.inl"
 #include "jit_oracle_ee_pressure.inl"
+#include "jit_oracle_ee_loop_pins.inl"
 #include "jit_oracle_mtgs_queue.inl"
 #include "jit_oracle_ee_wave4_superblock.inl"
 #include "jit_oracle_ee_slab_limits.inl"
@@ -13335,6 +13336,8 @@ extern "C" __attribute__((visibility("default"))) int EmuCoreXRunJitOracle(const
         eepins::Run();
     else if (std::strcmp(suite, "ee-pressure") == 0)
         eepressure::Run();
+    else if (std::strcmp(suite, "ee-loop-pins") == 0)
+        eelooppins::Run();
     else if (std::strcmp(suite, "ee-event-rand") == 0)
         eeeventrand::Run();
     else if (std::strcmp(suite, "ee-wave4-superblock") == 0)
