@@ -1110,6 +1110,7 @@ bool GSDownloadTextureVK::Poll()
 	if (!m_needs_flush)
 		return true;
 
+	GSDeviceVK::GetInstance()->ScanForCommandBufferCompletion();
 	if (GSDeviceVK::GetInstance()->GetCompletedFenceCounter() < m_copy_fence_counter)
 		return false;
 

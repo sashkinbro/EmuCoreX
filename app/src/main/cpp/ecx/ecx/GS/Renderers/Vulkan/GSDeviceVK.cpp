@@ -1493,6 +1493,8 @@ bool GSDeviceVK::CreateAllocator()
 	ci.physicalDevice = m_physical_device;
 	ci.device = m_device;
 	ci.instance = m_instance;
+	// Smaller blocks avoid ~80 ms kernel zeroing stalls on budget Adreno drivers (ARMSX2 7d65f6f673).
+	ci.preferredLargeHeapBlockSize = 32 * 1024 * 1024;
 
 	if (m_optional_extensions.vk_ext_memory_budget)
 		ci.flags |= VMA_ALLOCATOR_CREATE_EXT_MEMORY_BUDGET_BIT;

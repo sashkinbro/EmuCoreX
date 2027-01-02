@@ -3225,7 +3225,7 @@ void GSState::CheckWriteOverlap(bool req_write, bool req_read)
 					{
 						const GSVertex* v = &cur_vertex_buff->buff[cur_index_buff->buff[i]];
 						GSVector2i tex_coord;
-						if (PRIM->FST)
+						if (prev_env.PRIM.FST)
 						{
 							tex_coord.x = v->U >> 4;
 							tex_coord.y = v->V >> 4;
@@ -4788,11 +4788,18 @@ GSState::PRIM_OVERLAP GSState::GetPrimitiveOverlapDrawlistImpl(bool save_drawlis
 	if (primclass == GS_TRIANGLE_CLASS && m_quad_check_valid && m_are_quads)
 	{
 		// The triangles-are-quads check already ensures that there is no overlap.
-		m_drawlist.push_back(m_index.tail / n);
-		if (save_bbox)
+		if (save_drawlist)
 		{
-			const GSVector4i draw_area = GSVector4i(m_vt.m_min.p.upld(m_vt.m_max.p) * GSVector4(16.0f)) + xyof;
-			m_drawlist_bbox.push_back(ProcessBBox(draw_area));
+			m_drawlist.push_back(m_index.tail / n);
+			if (save_bbox)
+			{
+				const GSVector4i draw_area = GSVector4i(m_vt.m_min.p.upld(m_vt.m_max.p) * GSVector4(16.0f)) + xyof;
+				m_drawlist_bbox.push_back(ProcessBBox(draw_area));
+			}
+		}
+		else if (max_size)
+		{
+			*max_size = 1;
 		}
 		return PRIM_OVERLAP_NO;
 	}
@@ -5451,7 +5458,7 @@ __forceinline bool GSState::EarlyDetectShuffle(u32 prim)
 		// Handle shuffles where the source and destination are both 16 bits.
 
 		const int x0 = static_cast<int>(vertex[index[0]].XYZ.X) - static_cast<int>(m_context->XYOFFSET.OFX);
-		const int x1 = static_cast<int>(vertex[index[0]].XYZ.X) - static_cast<int>(m_context->XYOFFSET.OFX);
+		const int x1 = static_cast<int>(vertex[index[1]].XYZ.X) - static_cast<int>(m_context->XYOFFSET.OFX);
 		const int xn = static_cast<int>(m_v.XYZ.X) - static_cast<int>(static_cast<int>(m_context->XYOFFSET.OFX));
 
 		int u0, un;

@@ -7,6 +7,7 @@
 #include "GS/GSPng.h"
 #include <algorithm>
 #include <atomic>
+#include <mutex>
 #include <unordered_set>
 
 template <typename Fn>
@@ -66,6 +67,8 @@ GSLocalMemory::GSLocalMemory()
 
 	MULTI_ISA_SELECT(GSLocalMemoryPopulateFunctions)(*this);
 
+	static std::once_flag s_psm_init_once;
+	std::call_once(s_psm_init_once, []() {
 	for (psm_t& psm : m_psm)
 	{
 		psm.info = GSLocalMemory::swizzle32;
@@ -245,6 +248,7 @@ GSLocalMemory::GSLocalMemory()
 	m_psm[PSMZ24].fmsk = 0x00FFFFFF;
 	m_psm[PSMZ16].fmsk = 0x80F8F8F8;
 	m_psm[PSMZ16S].fmsk = 0x80F8F8F8;
+	});
 }
 
 GSLocalMemory::~GSLocalMemory()
