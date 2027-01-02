@@ -3,6 +3,10 @@
 
 package com.sbro.emucorex.navigation
 
+import com.sbro.emucorex.core.LocalTvUiEnvironment
+import com.sbro.emucorex.ui.home.HomeSwipeArea
+import com.sbro.emucorex.data.DrawerItemId
+import com.sbro.emucorex.data.HomeSwipes
 import com.sbro.emucorex.tv.TvUnderPage
 import android.net.Uri
 import android.util.Log
@@ -584,75 +588,96 @@ fun AppNavigation(
                     },
                     onOpenPs2Mode = openPs2Mode
                 ) { openDrawer ->
-                    HomeScreen(
-                        onGameClick = { game ->
-                            navController.navigate(EmulationRoute(gamePath = game.path)) {
-                                launchSingleTop = true
+                    val swipes by remember(preferences) { preferences.homeSwipes }.collectAsState(initial = HomeSwipes())
+                    val tvUi = LocalTvUiEnvironment.current.enabled
+                    val swiped = { target: DrawerItemId? ->
+                        when (target) {
+                            DrawerItemId.APP_SETTINGS -> ({ navController.navigate(SettingsRoute()) { launchSingleTop = true } })
+                            DrawerItemId.PS2_MODE -> openPs2Mode
+                            DrawerItemId.GAME_SETTINGS -> navigateGameSettingsManager
+                            DrawerItemId.HUB -> navigateHub
+                            DrawerItemId.CATALOG_SEARCH -> ({ navController.navigate(CatalogSearchRoute) { launchSingleTop = true } })
+                            DrawerItemId.ACHIEVEMENTS -> ({ navController.navigate(AchievementsRoute) { launchSingleTop = true } })
+                            DrawerItemId.PLAY_TIME -> navigatePlayTime
+                            DrawerItemId.SAVE_STATES -> ({ navController.navigate(SaveManagerRoute()) { launchSingleTop = true } })
+                            DrawerItemId.MEMORY_CARDS -> navigateMemoryCardManager
+                            DrawerItemId.TEXTURE_MANAGER -> navigateTextureManager
+                            DrawerItemId.CHEAT_MANAGER -> navigateCheatManager
+                            DrawerItemId.PROFILE -> navigateProfile
+                            else -> null
+                        }.takeIf { swipes.on && homeDrawerEnabled && !tvUi }
+                    }
+                    HomeSwipeArea(onLeft = swiped(swipes.left), onRight = swiped(swipes.right), drawer = openDrawer != null) {
+                        HomeScreen(
+                            onGameClick = { game ->
+                                navController.navigate(EmulationRoute(gamePath = game.path)) {
+                                    launchSingleTop = true
+                                }
+                            },
+                            onContinueGame = { game ->
+                                val saveSlot = saveStateRepository.findLatestSlot(game.path, game.serial)
+                                if (saveSlot == null) {
+                                    Toast.makeText(context, continueUnavailableMessage, Toast.LENGTH_SHORT).show()
+                                    return@HomeScreen
+                                }
+                                navController.navigate(EmulationRoute(gamePath = game.path, saveSlot = saveSlot)) {
+                                    launchSingleTop = true
+                                }
+                            },
+                            onLoadSaveClick = { game ->
+                                navController.navigate(
+                                    SaveManagerRoute(
+                                        gamePath = game.path,
+                                        gameTitle = game.title,
+                                        gameSerial = game.serial
+                                    )
+                                ) {
+                                    launchSingleTop = true
+                                }
+                            },
+                            onManageGameClick = { game ->
+                                navController.navigate(GameSettingsManagerRoute(gamePath = game.path)) {
+                                    launchSingleTop = true
+                                }
+                            },
+                            onCreateShortcutClick = { game ->
+                                GameLaunchShortcut.requestPinnedShortcut(context, game)
+                            },
+                            onOpenGameDbClick = { game ->
+                                navController.navigate(
+                                    GameDbBrowserRoute(query = game.serial?.takeIf { it.isNotBlank() } ?: game.title)
+                                ) {
+                                    launchSingleTop = true
+                                }
+                            },
+                            onOpenPlayTimeClick = { game ->
+                                navController.navigate(
+                                    PlayTimeRoute(gamePath = game.path, gameSerial = game.serial, gameTitle = game.title)
+                                ) {
+                                    launchSingleTop = true
+                                }
+                            },
+                            onGamePathClick = { gamePath ->
+                                navController.navigate(EmulationRoute(gamePath = gamePath)) {
+                                    launchSingleTop = true
+                                }
+                            },
+                            onSaveSelected = { gamePath, saveSlot ->
+                                navController.navigate(EmulationRoute(gamePath = gamePath, saveSlot = saveSlot)) {
+                                    launchSingleTop = true
+                                }
+                            },
+                            onMenuClick = openDrawer,
+                            onOpenProSettings = {
+                                navController.navigate(SettingsRoute(tab = "pro")) {
+                                    launchSingleTop = true
+                                }
+                            },
+                            onShelfModeChanged = { isShelfMode ->
+                                homeDrawerEnabled = !isShelfMode
                             }
-                        },
-                        onContinueGame = { game ->
-                            val saveSlot = saveStateRepository.findLatestSlot(game.path, game.serial)
-                            if (saveSlot == null) {
-                                Toast.makeText(context, continueUnavailableMessage, Toast.LENGTH_SHORT).show()
-                                return@HomeScreen
-                            }
-                            navController.navigate(EmulationRoute(gamePath = game.path, saveSlot = saveSlot)) {
-                                launchSingleTop = true
-                            }
-                        },
-                        onLoadSaveClick = { game ->
-                            navController.navigate(
-                                SaveManagerRoute(
-                                    gamePath = game.path,
-                                    gameTitle = game.title,
-                                    gameSerial = game.serial
-                                )
-                            ) {
-                                launchSingleTop = true
-                            }
-                        },
-                        onManageGameClick = { game ->
-                            navController.navigate(GameSettingsManagerRoute(gamePath = game.path)) {
-                                launchSingleTop = true
-                            }
-                        },
-                        onCreateShortcutClick = { game ->
-                            GameLaunchShortcut.requestPinnedShortcut(context, game)
-                        },
-                        onOpenGameDbClick = { game ->
-                            navController.navigate(
-                                GameDbBrowserRoute(query = game.serial?.takeIf { it.isNotBlank() } ?: game.title)
-                            ) {
-                                launchSingleTop = true
-                            }
-                        },
-                        onOpenPlayTimeClick = { game ->
-                            navController.navigate(
-                                PlayTimeRoute(gamePath = game.path, gameSerial = game.serial, gameTitle = game.title)
-                            ) {
-                                launchSingleTop = true
-                            }
-                        },
-                        onGamePathClick = { gamePath ->
-                            navController.navigate(EmulationRoute(gamePath = gamePath)) {
-                                launchSingleTop = true
-                            }
-                        },
-                        onSaveSelected = { gamePath, saveSlot ->
-                            navController.navigate(EmulationRoute(gamePath = gamePath, saveSlot = saveSlot)) {
-                                launchSingleTop = true
-                            }
-                        },
-                        onMenuClick = openDrawer,
-                        onOpenProSettings = {
-                            navController.navigate(SettingsRoute(tab = "pro")) {
-                                launchSingleTop = true
-                            }
-                        },
-                        onShelfModeChanged = { isShelfMode ->
-                            homeDrawerEnabled = !isShelfMode
-                        }
-                    )
+                        )
+                    }
                 }
             }
 

@@ -269,6 +269,11 @@
     <string name="settings_help_tv_interface">Automatic enables the TV layout only when Android reports a TV or Leanback device. Use TV for uncertified TV boxes, or Standard to disable it.</string>
     <string name="settings_tv_interface_detected_tv">Android TV / Google TV detected. Automatic uses the TV interface.</string>
     <string name="settings_tv_interface_detected_standard">Standard Android device detected. Automatic keeps the touch interface.</string>
+    <string name="settings_home_swipes">Swipes on the home screen</string>
+    <string name="settings_home_swipes_desc">Opens a chosen screen with a swipe to the left or to the right on the home screen</string>
+    <string name="settings_help_home_swipes">Opens a chosen screen with a swipe to the left or to the right on the home screen. The side menu still opens with a swipe from its edge, and the row of recent games scrolls as before.</string>
+    <string name="settings_home_swipe_left">Swipe to the left</string>
+    <string name="settings_home_swipe_right">Swipe to the right</string>
     <string name="tv_storage_picker_invalid_selection">That folder cannot be used. Pick it again or choose another storage location.</string>
     <string name="tv_reset_to_default">Reset to default</string>
     <string name="tv_hold_ok_options">Hold OK for options</string>

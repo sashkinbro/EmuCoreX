@@ -109,6 +109,11 @@
     <string name="settings_help_tv_interface">„Automatisch“ schaltet die TV-Oberfläche nur ein, wenn Android einen Fernseher oder ein Leanback-Gerät meldet. Wähle „TV“ für nicht zertifizierte TV-Boxen oder „Standard“, um sie auszuschalten.</string>
     <string name="settings_tv_interface_detected_tv">Android TV / Google TV erkannt. „Automatisch“ verwendet die TV-Oberfläche.</string>
     <string name="settings_tv_interface_detected_standard">Normales Android-Gerät erkannt. „Automatisch“ behält die Touch-Oberfläche bei.</string>
+    <string name="settings_home_swipes">Wischen auf dem Startbildschirm</string>
+    <string name="settings_home_swipes_desc">Öffnet mit einem Wisch nach links oder rechts auf dem Startbildschirm eine gewählte Seite</string>
+    <string name="settings_help_home_swipes">Öffnet mit einem Wisch nach links oder rechts auf dem Startbildschirm eine gewählte Seite. Das Seitenmenü öffnet sich weiterhin mit einem Wisch von seinem Rand, und die Reihe der letzten Spiele lässt sich wie gewohnt verschieben.</string>
+    <string name="settings_home_swipe_left">Nach links wischen</string>
+    <string name="settings_home_swipe_right">Nach rechts wischen</string>
     <string name="tv_storage_picker_invalid_selection">Dieser Ordner kann nicht verwendet werden. Wähle ihn erneut aus oder nimm einen anderen Speicherort.</string>
     <string name="tv_reset_to_default">Auf Standard zurücksetzen</string>
     <string name="tv_hold_ok_options">OK gedrückt halten für Optionen</string>

@@ -263,6 +263,11 @@
     <string name="settings_help_tv_interface">“Otomatis” mengaktifkan antarmuka TV hanya jika Android melaporkan TV atau perangkat Leanback. Pilih “TV” untuk TV box tanpa sertifikasi, atau “Standar” untuk mematikannya.</string>
     <string name="settings_tv_interface_detected_tv">Android TV / Google TV terdeteksi. “Otomatis” memakai antarmuka TV.</string>
     <string name="settings_tv_interface_detected_standard">Perangkat Android biasa terdeteksi. “Otomatis” tetap memakai antarmuka sentuh.</string>
+    <string name="settings_home_swipes">Geser di layar utama</string>
+    <string name="settings_home_swipes_desc">Membuka layar pilihan dengan geseran ke kiri atau ke kanan di layar utama</string>
+    <string name="settings_help_home_swipes">Membuka layar pilihan dengan geseran ke kiri atau ke kanan di layar utama. Menu samping tetap dibuka dengan geseran dari tepinya, dan baris game terbaru tetap bergulir seperti biasa.</string>
+    <string name="settings_home_swipe_left">Geser ke kiri</string>
+    <string name="settings_home_swipe_right">Geser ke kanan</string>
     <string name="tv_storage_picker_invalid_selection">Folder ini tidak dapat digunakan. Pilih lagi atau gunakan lokasi penyimpanan lain.</string>
     <string name="tv_reset_to_default">Kembalikan ke bawaan</string>
     <string name="tv_hold_ok_options">Tahan OK untuk melihat opsi</string>

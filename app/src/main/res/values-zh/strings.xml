@@ -109,6 +109,11 @@
     <string name="settings_help_tv_interface">选择“自动”时，只有 Android 识别为电视或 Leanback 设备才会使用电视界面。未认证的电视盒子请选择“电视”，不需要时选择“标准”。</string>
     <string name="settings_tv_interface_detected_tv">检测到 Android TV / Google TV。“自动”会使用电视界面。</string>
     <string name="settings_tv_interface_detected_standard">检测到普通 Android 设备。“自动”会保留触屏界面。</string>
+    <string name="settings_home_swipes">主屏幕滑动</string>
+    <string name="settings_home_swipes_desc">在主屏幕上向左或向右滑动即可打开所选界面</string>
+    <string name="settings_help_home_swipes">在主屏幕上向左或向右滑动即可打开所选界面。侧边菜单仍从其边缘滑动打开，最近游戏一行照常滚动。</string>
+    <string name="settings_home_swipe_left">向左滑动</string>
+    <string name="settings_home_swipe_right">向右滑动</string>
     <string name="tv_storage_picker_invalid_selection">无法使用此文件夹。请重新选择，或换一个存储位置。</string>
     <string name="tv_reset_to_default">恢复默认</string>
     <string name="tv_hold_ok_options">长按 OK 查看选项</string>

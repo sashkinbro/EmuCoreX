@@ -174,6 +174,11 @@
     <string name="settings_help_tv_interface">“Otomatik”, TV arayüzünü yalnızca Android bir TV veya Leanback cihazı bildirdiğinde açar. Sertifikasız TV kutuları için “TV”yi, kapatmak için “Standart”ı seçin.</string>
     <string name="settings_tv_interface_detected_tv">Android TV / Google TV algılandı. “Otomatik”, TV arayüzünü kullanır.</string>
     <string name="settings_tv_interface_detected_standard">Normal bir Android cihaz algılandı. “Otomatik”, dokunmatik arayüzü korur.</string>
+    <string name="settings_home_swipes">Ana ekranda kaydırma</string>
+    <string name="settings_home_swipes_desc">Ana ekranda sola veya sağa kaydırınca seçtiğiniz ekranı açar</string>
+    <string name="settings_help_home_swipes">Ana ekranda sola veya sağa kaydırınca seçtiğiniz ekranı açar. Yan menü yine kendi kenarından kaydırılarak açılır, son oyunlar sırası da eskisi gibi kayar.</string>
+    <string name="settings_home_swipe_left">Sola kaydırma</string>
+    <string name="settings_home_swipe_right">Sağa kaydırma</string>
     <string name="tv_storage_picker_invalid_selection">Bu klasör kullanılamıyor. Yeniden seçin veya başka bir depolama konumu seçin.</string>
     <string name="tv_reset_to_default">Varsayılana sıfırla</string>
     <string name="tv_hold_ok_options">Seçenekler için OK\'i basılı tutun</string>

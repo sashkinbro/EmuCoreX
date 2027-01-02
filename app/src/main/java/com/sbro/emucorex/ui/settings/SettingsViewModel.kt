@@ -36,6 +36,7 @@ import com.sbro.emucorex.core.TvInterfaceMode
 import com.sbro.emucorex.core.normalizeUpscale
 import com.sbro.emucorex.data.GyroSettings
 import com.sbro.emucorex.data.AppPreferences
+import com.sbro.emucorex.data.HomeSwipes
 import com.sbro.emucorex.data.ColorPreset
 import com.sbro.emucorex.data.PictureColors
 import com.sbro.emucorex.data.DisplayCrop
@@ -453,6 +454,8 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
     val orientationLock: StateFlow<Int> = preferences.orientationLock
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AppPreferences.ORIENTATION_LOCK_AUTO)
+    val homeSwipes: StateFlow<HomeSwipes> = preferences.homeSwipes
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeSwipes())
     val emulationAllowsBothOrientations: StateFlow<Boolean> = preferences.emulationAllowsBothOrientations
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
     val gameSerialEditingEnabled: StateFlow<Boolean> = preferences.gameSerialEditingEnabled
@@ -2475,6 +2478,9 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     }
     fun setOrientationLock(value: Int) {
         viewModelScope.launch { preferences.setOrientationLock(value) }
+    }
+    fun setHomeSwipes(swipes: HomeSwipes) {
+        viewModelScope.launch { preferences.setHomeSwipes(swipes) }
     }
     fun setEmulationAllowsBothOrientations(enabled: Boolean) {
         viewModelScope.launch { preferences.setEmulationAllowsBothOrientations(enabled) }

@@ -109,6 +109,11 @@
     <string name="settings_help_tv_interface">« Automatique » n\'active l\'interface TV que si Android signale un téléviseur ou un appareil Leanback. Choisissez « TV » pour les box TV non certifiées, ou « Standard » pour la désactiver.</string>
     <string name="settings_tv_interface_detected_tv">Android TV / Google TV détecté. En mode « Automatique », l\'interface TV est utilisée.</string>
     <string name="settings_tv_interface_detected_standard">Appareil Android classique détecté. En mode « Automatique », l\'interface tactile est conservée.</string>
+    <string name="settings_home_swipes">Balayages sur l’écran d’accueil</string>
+    <string name="settings_home_swipes_desc">Ouvre l’écran de votre choix d’un balayage vers la gauche ou vers la droite sur l’écran d’accueil</string>
+    <string name="settings_help_home_swipes">Ouvre l’écran de votre choix d’un balayage vers la gauche ou vers la droite sur l’écran d’accueil. Le menu latéral s’ouvre toujours en balayant depuis son bord et la rangée des jeux récents défile comme avant.</string>
+    <string name="settings_home_swipe_left">Balayage vers la gauche</string>
+    <string name="settings_home_swipe_right">Balayage vers la droite</string>
     <string name="tv_storage_picker_invalid_selection">Ce dossier ne peut pas être utilisé. Sélectionnez-le à nouveau ou choisissez un autre emplacement.</string>
     <string name="tv_reset_to_default">Rétablir la valeur par défaut</string>
     <string name="tv_hold_ok_options">Maintenez OK pour les options</string>

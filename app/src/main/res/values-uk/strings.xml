@@ -109,6 +109,11 @@
     <string name="settings_help_tv_interface">«Автоматично» вмикає ТВ-інтерфейс, лише коли Android визначає телевізор або пристрій Leanback. Для ТВ-приставок без сертифікації виберіть «ТВ», а щоб вимкнути — «Стандартний».</string>
     <string name="settings_tv_interface_detected_tv">Виявлено Android TV / Google TV. В автоматичному режимі використовується ТВ-інтерфейс.</string>
     <string name="settings_tv_interface_detected_standard">Виявлено звичайний пристрій Android. В автоматичному режимі залишається сенсорний інтерфейс.</string>
+    <string name="settings_home_swipes">Свайпи на головному екрані</string>
+    <string name="settings_home_swipes_desc">Відкриває вибраний екран свайпом вліво або вправо на головному екрані</string>
+    <string name="settings_help_home_swipes">Відкриває вибраний екран свайпом вліво або вправо на головному екрані. Бічне меню й далі відкривається свайпом від свого краю, а ряд нещодавніх ігор гортається, як раніше.</string>
+    <string name="settings_home_swipe_left">Свайп вліво</string>
+    <string name="settings_home_swipe_right">Свайп вправо</string>
     <string name="tv_storage_picker_invalid_selection">Цю папку не можна використати. Виберіть її знову або вкажіть інше розташування.</string>
     <string name="tv_reset_to_default">Скинути до типового</string>
     <string name="tv_hold_ok_options">Утримуйте OK, щоб побачити дії</string>

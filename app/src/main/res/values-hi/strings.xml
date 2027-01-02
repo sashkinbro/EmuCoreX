@@ -166,6 +166,11 @@
     <string name="settings_help_tv_interface">“ऑटोमैटिक” में टीवी लेआउट तभी चालू होता है जब Android बताए कि यह टीवी या Leanback डिवाइस है। बिना प्रमाणन वाले टीवी बॉक्स के लिए “टीवी” चुनें, और इसे बंद करने के लिए “सामान्य”।</string>
     <string name="settings_tv_interface_detected_tv">Android TV / Google TV मिला। “ऑटोमैटिक” में टीवी इंटरफ़ेस इस्तेमाल होगा।</string>
     <string name="settings_tv_interface_detected_standard">सामान्य Android डिवाइस मिला। “ऑटोमैटिक” में टच इंटरफ़ेस इस्तेमाल होगा।</string>
+    <string name="settings_home_swipes">होम स्क्रीन पर स्वाइप</string>
+    <string name="settings_home_swipes_desc">होम स्क्रीन पर बाएँ या दाएँ स्वाइप करने से चुनी हुई स्क्रीन खुलती है</string>
+    <string name="settings_help_home_swipes">होम स्क्रीन पर बाएँ या दाएँ स्वाइप करने से चुनी हुई स्क्रीन खुलती है। साइड मेन्यू पहले की तरह अपने किनारे से स्वाइप करने पर खुलता है और हाल के गेम की पंक्ति पहले की तरह चलती है।</string>
+    <string name="settings_home_swipe_left">बाएँ स्वाइप</string>
+    <string name="settings_home_swipe_right">दाएँ स्वाइप</string>
     <string name="tv_storage_picker_invalid_selection">यह फ़ोल्डर इस्तेमाल नहीं हो सकता। इसे दोबारा चुनें या कोई दूसरी जगह चुनें।</string>
     <string name="tv_reset_to_default">डिफ़ॉल्ट पर लौटाएँ</string>
     <string name="tv_hold_ok_options">विकल्पों के लिए OK दबाए रखें</string>

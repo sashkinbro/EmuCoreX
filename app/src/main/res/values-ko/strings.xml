@@ -174,6 +174,11 @@
     <string name="settings_help_tv_interface">“자동”은 Android가 TV나 Leanback 기기로 인식할 때만 TV 화면을 사용합니다. 인증되지 않은 TV 박스에서는 “TV”를, 끄려면 “표준”을 선택하세요.</string>
     <string name="settings_tv_interface_detected_tv">Android TV / Google TV를 감지했습니다. “자동”은 TV 화면을 사용합니다.</string>
     <string name="settings_tv_interface_detected_standard">일반 Android 기기를 감지했습니다. “자동”은 터치 화면을 유지합니다.</string>
+    <string name="settings_home_swipes">홈 화면 스와이프</string>
+    <string name="settings_home_swipes_desc">홈 화면에서 왼쪽이나 오른쪽으로 스와이프하면 선택한 화면이 열립니다</string>
+    <string name="settings_help_home_swipes">홈 화면에서 왼쪽이나 오른쪽으로 스와이프하면 선택한 화면이 열립니다. 사이드 메뉴는 그대로 가장자리에서 스와이프하여 열고, 최근 게임 줄도 그대로 스크롤됩니다.</string>
+    <string name="settings_home_swipe_left">왼쪽으로 스와이프</string>
+    <string name="settings_home_swipe_right">오른쪽으로 스와이프</string>
     <string name="tv_storage_picker_invalid_selection">이 폴더는 사용할 수 없습니다. 다시 선택하거나 다른 저장 위치를 선택하세요.</string>
     <string name="tv_reset_to_default">기본값으로 되돌리기</string>
     <string name="tv_hold_ok_options">OK를 길게 눌러 옵션 보기</string>

@@ -109,6 +109,11 @@
     <string name="settings_help_tv_interface">“Automático” ativa o layout de TV só quando o Android informa que o aparelho é uma TV ou um dispositivo Leanback. Use “TV” em TV Boxes não certificadas ou “Padrão” para desativá-lo.</string>
     <string name="settings_tv_interface_detected_tv">Android TV / Google TV detectada. No modo “Automático”, a interface de TV é usada.</string>
     <string name="settings_tv_interface_detected_standard">Aparelho Android comum detectado. No modo “Automático”, a interface de toque é mantida.</string>
+    <string name="settings_home_swipes">Deslizar na tela inicial</string>
+    <string name="settings_home_swipes_desc">Abre a tela escolhida ao deslizar para a esquerda ou para a direita na tela inicial</string>
+    <string name="settings_help_home_swipes">Abre a tela escolhida ao deslizar para a esquerda ou para a direita na tela inicial. O menu lateral continua abrindo ao deslizar da borda dele, e a fileira de jogos recentes rola como antes.</string>
+    <string name="settings_home_swipe_left">Deslizar para a esquerda</string>
+    <string name="settings_home_swipe_right">Deslizar para a direita</string>
     <string name="tv_storage_picker_invalid_selection">Não é possível usar essa pasta. Selecione-a de novo ou escolha outro local.</string>
     <string name="tv_reset_to_default">Restaurar padrão</string>
     <string name="tv_hold_ok_options">Segure OK para ver as opções</string>

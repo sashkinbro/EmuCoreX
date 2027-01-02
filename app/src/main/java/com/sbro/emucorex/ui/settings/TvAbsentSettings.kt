@@ -53,6 +53,9 @@ internal fun Context.hasGyroscope(): Boolean =
 private val SCREEN_ROWS = setOf("orientation-lock", "emulation-both-orientations", "respect-display-cutout")
 
 private val TOUCH_ROWS = setOf(
+    "home-swipes",
+    "home-swipe-left",
+    "home-swipe-right",
     "floating-quick-actions",
     "edit-global-controls",
     "overlay-scale",

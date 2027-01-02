@@ -174,6 +174,11 @@
     <string name="settings_help_tv_interface">「自動」では、Androidがテレビまたは Leanback 端末と認識した場合だけテレビ用の画面になります。未認証のTVボックスでは「テレビ」、使わない場合は「標準」を選んでください。</string>
     <string name="settings_tv_interface_detected_tv">Android TV / Google TVを検出しました。「自動」ではテレビ用の画面を使います。</string>
     <string name="settings_tv_interface_detected_standard">通常のAndroid端末を検出しました。「自動」ではタッチ用の画面のままです。</string>
+    <string name="settings_home_swipes">ホーム画面のスワイプ</string>
+    <string name="settings_home_swipes_desc">ホーム画面で左または右にスワイプすると、選んだ画面を開きます</string>
+    <string name="settings_help_home_swipes">ホーム画面で左または右にスワイプすると、選んだ画面を開きます。サイドメニューはこれまでどおり端からのスワイプで開き、最近のゲームの列もこれまでどおりスクロールします。</string>
+    <string name="settings_home_swipe_left">左へスワイプ</string>
+    <string name="settings_home_swipe_right">右へスワイプ</string>
     <string name="tv_storage_picker_invalid_selection">このフォルダーは使えません。選び直すか、別の保存先を選んでください。</string>
     <string name="tv_reset_to_default">デフォルトに戻す</string>
     <string name="tv_hold_ok_options">OK長押しでオプション</string>

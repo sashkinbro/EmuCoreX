@@ -31,6 +31,7 @@ internal fun settingsTestEnv(
         lightGunAimState = mutableStateOf(0),
         lightGunCursorEnabledState = mutableStateOf(false),
         orientationLockState = mutableStateOf(0),
+        homeSwipesState = mutableStateOf(com.sbro.emucorex.data.HomeSwipes()),
         emulationAllowsBothOrientationsState = mutableStateOf(false),
         gameSerialEditingEnabledState = mutableStateOf(false),
         touchscreenLeftStickState = mutableStateOf(false),

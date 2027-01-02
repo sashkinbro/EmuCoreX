@@ -269,6 +269,11 @@
     <string name="settings_help_tv_interface">„Automatycznie” włącza interfejs TV tylko wtedy, gdy Android zgłasza telewizor lub urządzenie Leanback. Wybierz „TV” na przystawkach bez certyfikatu albo „Standardowy”, aby go wyłączyć.</string>
     <string name="settings_tv_interface_detected_tv">Wykryto Android TV / Google TV. „Automatycznie” używa interfejsu TV.</string>
     <string name="settings_tv_interface_detected_standard">Wykryto zwykłe urządzenie z Androidem. „Automatycznie” zostawia interfejs dotykowy.</string>
+    <string name="settings_home_swipes">Przesunięcia na ekranie głównym</string>
+    <string name="settings_home_swipes_desc">Otwiera wybrany ekran przesunięciem w lewo lub w prawo na ekranie głównym</string>
+    <string name="settings_help_home_swipes">Otwiera wybrany ekran przesunięciem w lewo lub w prawo na ekranie głównym. Menu boczne nadal otwiera się przesunięciem od swojej krawędzi, a rząd ostatnich gier przewija się jak dotąd.</string>
+    <string name="settings_home_swipe_left">Przesunięcie w lewo</string>
+    <string name="settings_home_swipe_right">Przesunięcie w prawo</string>
     <string name="tv_storage_picker_invalid_selection">Tego folderu nie można użyć. Wskaż go ponownie lub wybierz inne miejsce.</string>
     <string name="tv_reset_to_default">Przywróć domyślne</string>
     <string name="tv_hold_ok_options">Przytrzymaj OK, aby zobaczyć opcje</string>

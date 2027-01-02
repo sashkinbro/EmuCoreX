@@ -864,6 +864,9 @@ class AppPreferences(private val context: Context) {
         private val CUSTOM_THEME_JSON = stringPreferencesKey("custom_theme_json")
         private val CUSTOM_THEME_LIBRARY_JSON = stringPreferencesKey("custom_theme_library_json")
         private val TV_INTERFACE_MODE = intPreferencesKey("tv_interface_mode")
+        private val HOME_SWIPES = booleanPreferencesKey("home_swipes")
+        private val HOME_SWIPE_LEFT = stringPreferencesKey("home_swipe_left")
+        private val HOME_SWIPE_RIGHT = stringPreferencesKey("home_swipe_right")
         private val APP_FONT_CHOICE = intPreferencesKey("app_font_choice")
         private val APP_FONT_SCALE = floatPreferencesKey("app_font_scale")
         private val INTERFACE_SCALE = floatPreferencesKey("interface_scale")
@@ -1348,6 +1351,28 @@ class AppPreferences(private val context: Context) {
     val tvInterfaceMode: Flow<TvInterfaceMode> = context.dataStore.data
         .map { prefs -> TvInterfaceMode.fromPreference(prefs[TV_INTERFACE_MODE]) }
         .distinctUntilChanged()
+
+    /** The swipes of the home screen: whether they are on and what each of them opens. */
+    val homeSwipes: Flow<HomeSwipes> = context.dataStore.data.map(::readHomeSwipes).distinctUntilChanged()
+
+    private fun readHomeSwipes(prefs: Preferences): HomeSwipes {
+        val usual = HomeSwipes()
+        return HomeSwipes(
+            on = prefs[HOME_SWIPES] ?: usual.on,
+            left = HomeSwipes.target(prefs[HOME_SWIPE_LEFT], usual.left),
+            right = HomeSwipes.target(prefs[HOME_SWIPE_RIGHT], usual.right)
+        )
+    }
+
+    private fun writeHomeSwipes(prefs: MutablePreferences, swipes: HomeSwipes) {
+        prefs[HOME_SWIPES] = swipes.on
+        prefs[HOME_SWIPE_LEFT] = swipes.left?.name ?: HomeSwipes.NOTHING
+        prefs[HOME_SWIPE_RIGHT] = swipes.right?.name ?: HomeSwipes.NOTHING
+    }
+
+    suspend fun setHomeSwipes(swipes: HomeSwipes) {
+        context.dataStore.edit { prefs -> writeHomeSwipes(prefs, swipes) }
+    }
 
     val appFontChoice: Flow<AppFontChoice> = context.dataStore.data
         .map { prefs -> AppFontChoice.fromPreference(prefs[APP_FONT_CHOICE]) }
@@ -5459,6 +5484,11 @@ class AppPreferences(private val context: Context) {
                 CustomTouchControlLibrary.decode(prefs[CUSTOM_TOUCH_CONTROLS_JSON]).encode()
             )
             put("tvInterfaceMode", TvInterfaceMode.fromPreference(prefs[TV_INTERFACE_MODE]).preferenceValue)
+            readHomeSwipes(prefs).let { swipes ->
+                put("homeSwipes", swipes.on)
+                put("homeSwipeLeft", swipes.left?.name ?: HomeSwipes.NOTHING)
+                put("homeSwipeRight", swipes.right?.name ?: HomeSwipes.NOTHING)
+            }
             put("appFontChoice", prefs[APP_FONT_CHOICE] ?: AppFontChoice.SYSTEM.preferenceValue)
             put("appFontScale", (prefs[APP_FONT_SCALE] ?: DEFAULT_APP_FONT_SCALE).toDouble())
             put("interfaceScale", readInterfaceScale(prefs).toDouble())
@@ -5918,6 +5948,18 @@ class AppPreferences(private val context: Context) {
             prefs[TV_INTERFACE_MODE] = TvInterfaceMode.fromPreference(
                 json.optInt("tvInterfaceMode", TvInterfaceMode.AUTO.preferenceValue)
             ).preferenceValue
+            // A backup of a version without them changes nothing.
+            if (json.has("homeSwipes")) {
+                val usual = HomeSwipes()
+                writeHomeSwipes(
+                    prefs,
+                    HomeSwipes(
+                        on = json.optBoolean("homeSwipes", usual.on),
+                        left = HomeSwipes.target(json.optString("homeSwipeLeft"), usual.left),
+                        right = HomeSwipes.target(json.optString("homeSwipeRight"), usual.right)
+                    )
+                )
+            }
             prefs[APP_FONT_CHOICE] = AppFontChoice.fromPreference(
                 json.optInt("appFontChoice", AppFontChoice.SYSTEM.preferenceValue)
             ).preferenceValue

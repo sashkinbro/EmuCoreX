@@ -269,6 +269,11 @@
     <string name="settings_help_tv_interface">„Automaticky“ zapne rozhraní pro TV jen tehdy, když Android hlásí televizi nebo zařízení Leanback. Pro TV boxy bez certifikace zvolte „TV“, pro vypnutí „Standardní“.</string>
     <string name="settings_tv_interface_detected_tv">Rozpoznáno zařízení Android TV / Google TV. „Automaticky“ použije rozhraní pro TV.</string>
     <string name="settings_tv_interface_detected_standard">Rozpoznáno běžné zařízení s Androidem. „Automaticky“ ponechá dotykové rozhraní.</string>
+    <string name="settings_home_swipes">Přejetí na domovské obrazovce</string>
+    <string name="settings_home_swipes_desc">Přejetím doleva nebo doprava na domovské obrazovce otevře zvolenou obrazovku</string>
+    <string name="settings_help_home_swipes">Přejetím doleva nebo doprava na domovské obrazovce otevře zvolenou obrazovku. Postranní nabídka se dál otevírá přejetím od svého okraje a řada nedávných her se posouvá jako dřív.</string>
+    <string name="settings_home_swipe_left">Přejetí doleva</string>
+    <string name="settings_home_swipe_right">Přejetí doprava</string>
     <string name="tv_storage_picker_invalid_selection">Tuto složku nelze použít. Vyberte ji znovu nebo zvolte jiné umístění.</string>
     <string name="tv_reset_to_default">Obnovit výchozí</string>
     <string name="tv_hold_ok_options">Podržením OK zobrazíte možnosti</string>

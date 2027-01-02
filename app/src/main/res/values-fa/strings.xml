@@ -263,6 +263,11 @@
     <string name="settings_help_tv_interface">در حالت «خودکار»، رابط تلویزیون فقط وقتی روشن می‌شود که Android تلویزیون یا دستگاه Leanback را تشخیص دهد. برای باکس‌های تأییدنشده «تلویزیون» و برای خاموش کردن آن «استاندارد» را انتخاب کنید.</string>
     <string name="settings_tv_interface_detected_tv">این دستگاه Android TV / Google TV است. در حالت «خودکار» رابط تلویزیون استفاده می‌شود.</string>
     <string name="settings_tv_interface_detected_standard">این یک دستگاه معمولی Android است. در حالت «خودکار» رابط لمسی استفاده می‌شود.</string>
+    <string name="settings_home_swipes">کشیدن در صفحهٔ اصلی</string>
+    <string name="settings_home_swipes_desc">با کشیدن به چپ یا راست در صفحهٔ اصلی، صفحهٔ انتخابی شما باز می‌شود</string>
+    <string name="settings_help_home_swipes">با کشیدن به چپ یا راست در صفحهٔ اصلی، صفحهٔ انتخابی شما باز می‌شود. منوی کناری همچنان با کشیدن از لبهٔ خودش باز می‌شود و ردیف بازی‌های اخیر مانند قبل حرکت می‌کند.</string>
+    <string name="settings_home_swipe_left">کشیدن به چپ</string>
+    <string name="settings_home_swipe_right">کشیدن به راست</string>
     <string name="tv_storage_picker_invalid_selection">از این پوشه نمی‌شود استفاده کرد. دوباره انتخابش کنید یا جای دیگری را انتخاب کنید.</string>
     <string name="tv_reset_to_default">بازگرداندن به پیش‌فرض</string>
     <string name="tv_hold_ok_options">برای گزینه‌ها OK را نگه دارید</string>
